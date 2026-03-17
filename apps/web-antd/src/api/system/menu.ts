@@ -1,0 +1,55 @@
+import { requestClient } from "#/api/request";
+
+export namespace MenuApi {
+  export interface Item {
+    id: number;
+    pid: number;
+    name: string;
+    title: string;
+    path: string;
+    component: string;
+    icon: string;
+    type: number;
+    authCode: string;
+    redirect: string;
+    hideInMenu: boolean;
+    affixTab: boolean;
+    status: number;
+    sort: number;
+    remark: string;
+    createdAt: string;
+    children?: Item[];
+  }
+  export interface EditParams {
+    id?: number;
+    pid?: number;
+    name: string;
+    title: string;
+    path?: string;
+    component?: string;
+    icon?: string;
+    type?: number;
+    authCode?: string;
+    redirect?: string;
+    hideInMenu?: boolean;
+    affixTab?: boolean;
+    status?: number;
+    sort?: number;
+    remark?: string;
+  }
+}
+
+/** 获取菜单列表 */
+export async function getMenuListApi() {
+  return requestClient.get<MenuApi.Item[]>("/admin/menu/list");
+}
+
+/** 编辑菜单 */
+export async function editMenuApi(data: MenuApi.EditParams) {
+  return requestClient.post("/admin/menu/edit", data);
+}
+
+/** 删除菜单 */
+export async function deleteMenuApi(ids: number[]) {
+  return requestClient.post("/admin/menu/delete", { ids });
+}

@@ -40,7 +40,7 @@
   "oxc.enable": true,
   "oxc.typeAware": true,
   "oxc.configPath": "oxlint.config.ts",
-  "oxc.fmt.configPath": "oxfmt.config.ts",
+  "oxc.fmt.configPath": "oxfmt.config.mjs",
   "eslint.useFlatConfig": true,
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": "explicit",

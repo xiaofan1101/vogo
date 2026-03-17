@@ -1,6 +1,6 @@
-import { defineConfig } from '@vben/vite-config';
+import { defineConfig } from "@vben/vite-config";
 
-import ElementPlus from 'unplugin-element-plus/vite';
+import ElementPlus from "unplugin-element-plus/vite";
 
 export default defineConfig(async () => {
   return {
@@ -8,16 +8,21 @@ export default defineConfig(async () => {
     vite: {
       plugins: [
         ElementPlus({
-          format: 'esm',
+          format: "esm",
         }),
       ],
       server: {
         proxy: {
-          '/api': {
+          "/admin": {
             changeOrigin: true,
-            rewrite: (path) => path.replace(/^\/api/, ''),
+            target: "http://127.0.0.1:8000",
+            ws: true,
+          },
+          "/api": {
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/api/, ""),
             // mock代理目标地址
-            target: 'http://localhost:5320/api',
+            target: "http://localhost:5320/api",
             ws: true,
           },
         },

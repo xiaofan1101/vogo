@@ -1,0 +1,71 @@
+import { requestClient } from "#/api/request";
+
+export namespace DictDataApi {
+  export interface Item {
+    id: number;
+    dictType: string;
+    label: string;
+    value: string;
+    cssClass: string;
+    listClass: string;
+    isDefault: number;
+    status: number;
+    sort: number;
+    remark: string;
+    createdAt: string;
+  }
+  export interface ListParams {
+    page?: number;
+    pageSize?: number;
+    dictType?: string;
+    label?: string;
+    status?: number;
+  }
+  export interface EditParams {
+    id?: number;
+    dictType: string;
+    label: string;
+    value: string;
+    cssClass?: string;
+    listClass?: string;
+    isDefault?: number;
+    status?: number;
+    sort?: number;
+    remark?: string;
+  }
+  export interface TypeOption {
+    label: string;
+    value: string;
+    cssClass: string;
+    listClass: string;
+  }
+}
+
+/** 获取字典数据列表 */
+export async function getDictDataListApi(params: DictDataApi.ListParams) {
+  return requestClient.get<{ items: DictDataApi.Item[]; total: number }>("/admin/dict-data/list", {
+    params,
+  });
+}
+
+/** 编辑字典数据 */
+export async function editDictDataApi(data: DictDataApi.EditParams) {
+  return requestClient.post("/admin/dict-data/edit", data);
+}
+
+/** 删除字典数据 */
+export async function deleteDictDataApi(ids: number[]) {
+  return requestClient.post("/admin/dict-data/delete", { ids });
+}
+
+/** 设置字典数据状态 */
+export async function setDictDataStatusApi(id: number, status: number) {
+  return requestClient.post("/admin/dict-data/status", { id, status });
+}
+
+/** 根据字典类型获取选项列表 */
+export async function getDictDataByTypeApi(dictType: string) {
+  return requestClient.get<DictDataApi.TypeOption[]>("/admin/dict-data/type", {
+    params: { dictType },
+  });
+}

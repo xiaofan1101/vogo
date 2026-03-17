@@ -40,6 +40,30 @@ const routes: RouteRecordRaw[] = [
         component: () => import("#/views/system/post/index.vue"),
         meta: { icon: "lucide:briefcase", title: "岗位管理" },
       },
+      {
+        name: "DictManagement",
+        path: "/system/dict",
+        component: () => import("#/views/system/dict/index.vue"),
+        meta: { icon: "lucide:book-open", title: "字典管理" },
+      },
+      {
+        name: "ConfigManagement",
+        path: "/system/config",
+        component: () => import("#/views/system/config/index.vue"),
+        meta: { icon: "lucide:sliders-horizontal", title: "系统配置" },
+      },
+      {
+        name: "OperLogManagement",
+        path: "/system/oper-log",
+        component: () => import("#/views/system/oper-log/index.vue"),
+        meta: { icon: "lucide:file-text", title: "操作日志" },
+      },
+      {
+        name: "LoginLogManagement",
+        path: "/system/login-log",
+        component: () => import("#/views/system/login-log/index.vue"),
+        meta: { icon: "lucide:log-in", title: "登录日志" },
+      },
     ],
   },
 ];

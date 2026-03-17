@@ -426,13 +426,14 @@ apps/server/
 │           └── role.go
 ├── internal/
 │   ├── cmd/              # 启动命令
-│   ├── controller/       # 控制器代码（业务逻辑、参数校验、调用 dao）
+│   ├── controller/       # 控制器（参数校验、调用 dao）
 │   ├── dao/              # 数据访问对象（gf gen dao 生成，禁止手动修改）
 │   ├── model/            # 数据模型
 │   │   ├── do/           # Domain Object（gf gen dao 生成）
 │   │   └── entity/       # 数据实体（gf gen dao 生成）
 │   ├── middleware/       # 中间件
 │   ├── consts/           # 常量定义
+│   ├── service/          # 业务实现，业务逻辑的具体实现和封装，如service/user用户模块、service/order订单模块等。
 │   └── packed/           # 打包资源
 ├── manifest/
 │   ├── config/           # 配置文件 (config.yaml)

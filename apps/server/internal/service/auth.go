@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 	"golang.org/x/crypto/bcrypt"
 
 	v1 "vogo/api/admin/v1"
@@ -49,20 +50,39 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 	}
 
-	roleIds := []int64{}
+	// 查询用户角色ID
+	var roleIds []int64
+	_ = g.DB().Ctx(ctx).Raw(
+		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+		user.Id, user.TenantId,
+	).Scan(&roleIds)
+	if roleIds == nil {
+		roleIds = []int64{}
+	}
+
 	accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds)
 	if err != nil {
 		return nil, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
 	}
 
-	roles := []string{"admin"}
+	// 查询用户角色编码
+	var roleCodes []string
+	_ = g.DB().Ctx(ctx).Raw(
+		`SELECT r.code FROM shared.admin_role r
+		INNER JOIN shared.admin_user_role ur ON ur.role_id = r.id
+		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
+		user.Id, user.TenantId,
+	).Scan(&roleCodes)
+	if roleCodes == nil {
+		roleCodes = []string{}
+	}
 
 	res = &v1.LoginRes{
 		UserId:      user.Id,
 		Username:    user.Username,
 		RealName:    user.RealName,
 		Avatar:      user.Avatar,
-		Roles:       roles,
+		Roles:       roleCodes,
 		AccessToken: accessToken,
 	}
 	return
@@ -103,13 +123,24 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		return "", gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
 	}
 
-	roleIds := []int64{}
+	// 查询用户角色ID
+	var roleIds []int64
+	_ = g.DB().Ctx(ctx).Raw(
+		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+		user.Id, tenantId,
+	).Scan(&roleIds)
+	if roleIds == nil {
+		roleIds = []int64{}
+	}
+
 	return utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, roleIds)
 }
 
-// GetAccessCodes 获取权限码
+// GetAccessCodes 获取权限码（从数据库查询真实权限）
 func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
-	return []string{"AC_100100", "AC_100110", "AC_100120", "AC_100010"}, nil
+	r := ghttp.RequestFromCtx(ctx)
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	return Menu().GetAccessCodes(ctx, userId)
 }
 
 // HashPassword 对密码进行 bcrypt 哈希

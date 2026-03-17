@@ -2,13 +2,17 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/consts"
+	"vogo/utility"
 )
 
 type sUser struct{}
@@ -21,6 +25,8 @@ func User() *sUser {
 
 // GetUserInfo 获取当前用户信息
 func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserInfoRes, err error) {
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
 	var user struct {
 		Id       int64  `json:"id"`
 		Username string `json:"username"`
@@ -36,15 +42,277 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 		return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
 	}
 
-	roles := []string{"admin"}
+	// 查询用户角色编码
+	var roleCodes []string
+	err = g.DB().Ctx(ctx).Raw(
+		`SELECT r.code FROM shared.admin_role r
+		INNER JOIN shared.admin_user_role ur ON ur.role_id = r.id
+		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
+		userId, tenantId,
+	).Scan(&roleCodes)
+	if err != nil {
+		return nil, err
+	}
+	if roleCodes == nil {
+		roleCodes = []string{}
+	}
 
 	return &v1.GetUserInfoRes{
 		UserId:   user.Id,
 		Username: user.Username,
 		RealName: user.RealName,
 		Avatar:   user.Avatar,
-		Roles:    roles,
+		Roles:    roleCodes,
 		HomePath: "/dashboard/analytics",
 		Desc:     "",
 	}, nil
+}
+
+// List 获取用户分页列表
+func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes, error) {
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	where := "u.tenant_id = $1 AND u.deleted_at IS NULL"
+	args := []interface{}{tenantId}
+	argIdx := 2
+
+	if req.Username != "" {
+		where += fmt.Sprintf(" AND u.username ILIKE $%d", argIdx)
+		args = append(args, "%"+req.Username+"%")
+		argIdx++
+	}
+	if req.RealName != "" {
+		where += fmt.Sprintf(" AND u.real_name ILIKE $%d", argIdx)
+		args = append(args, "%"+req.RealName+"%")
+		argIdx++
+	}
+	if req.DeptId > 0 {
+		where += fmt.Sprintf(" AND u.dept_id = $%d", argIdx)
+		args = append(args, req.DeptId)
+		argIdx++
+	}
+	if req.Status > 0 {
+		where += fmt.Sprintf(" AND u.status = $%d", argIdx)
+		args = append(args, req.Status)
+		argIdx++
+	}
+
+	// 查询总数
+	var total int
+	countArgs := make([]interface{}, len(args))
+	copy(countArgs, args)
+	err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_user u WHERE "+where, countArgs...).Scan(&total)
+	if err != nil {
+		return nil, err
+	}
+
+	// 查询列表
+	offset := (req.Page - 1) * req.PageSize
+	query := fmt.Sprintf(
+		`SELECT u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name
+		FROM shared.admin_user u
+		LEFT JOIN shared.admin_dept d ON d.id = u.dept_id AND d.deleted_at IS NULL
+		WHERE %s ORDER BY u.sort ASC, u.id ASC LIMIT $%d OFFSET $%d`,
+		where, argIdx, argIdx+1,
+	)
+	args = append(args, req.PageSize, offset)
+
+	var items []struct {
+		Id        int64  `json:"id"`
+		Username  string `json:"username"`
+		RealName  string `json:"real_name"`
+		Avatar    string `json:"avatar"`
+		Email     string `json:"email"`
+		Phone     string `json:"phone"`
+		Gender    int    `json:"gender"`
+		DeptId    int64  `json:"dept_id"`
+		DeptName  string `json:"dept_name"`
+		PostIds   string `json:"post_ids"`
+		Status    int    `json:"status"`
+		Sort      int    `json:"sort"`
+		Remark    string `json:"remark"`
+		CreatedAt string `json:"created_at"`
+	}
+	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]v1.UserItem, 0, len(items))
+	for _, item := range items {
+		// 查询用户角色ID
+		var roleIds []int64
+		_ = g.DB().Ctx(ctx).Raw(
+			"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+			item.Id, tenantId,
+		).Scan(&roleIds)
+		if roleIds == nil {
+			roleIds = []int64{}
+		}
+
+		result = append(result, v1.UserItem{
+			Id:        item.Id,
+			Username:  item.Username,
+			RealName:  item.RealName,
+			Avatar:    item.Avatar,
+			Email:     item.Email,
+			Phone:     item.Phone,
+			Gender:    item.Gender,
+			DeptId:    item.DeptId,
+			DeptName:  item.DeptName,
+			PostIds:   item.PostIds,
+			RoleIds:   roleIds,
+			Status:    item.Status,
+			Sort:      item.Sort,
+			Remark:    item.Remark,
+			CreatedAt: item.CreatedAt,
+		})
+	}
+
+	return &v1.UserListRes{Items: result, Total: total}, nil
+}
+
+// Edit 创建或更新用户
+func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	var targetUserId int64
+
+	if req.Id > 0 {
+		targetUserId = req.Id
+		// 更新用户基本信息
+		updateSQL := `UPDATE shared.admin_user SET username=$1, real_name=$2, avatar=$3, email=$4, phone=$5, gender=$6, dept_id=$7, post_ids=$8, status=$9, sort=$10, remark=$11, updated_by=$12, updated_at=$13 WHERE id=$14 AND tenant_id=$15 AND deleted_at IS NULL`
+		_, err := g.DB().Ctx(ctx).Exec(ctx, updateSQL,
+			req.Username, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
+		)
+		if err != nil {
+			return err
+		}
+
+		// 如果密码不为空则更新密码
+		if req.Password != "" {
+			hash, err := Auth().HashPassword(req.Password)
+			if err != nil {
+				return err
+			}
+			_, err = g.DB().Ctx(ctx).Exec(ctx,
+				`UPDATE shared.admin_user SET password=$1, updated_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+				hash, now, req.Id, tenantId,
+			)
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		// 创建用户 - 密码必填
+		if req.Password == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建用户时密码不能为空")
+		}
+
+		// 检查用户名是否重复
+		var count int
+		err := g.DB().Ctx(ctx).Raw(
+			"SELECT COUNT(*) FROM shared.admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			req.Username, tenantId,
+		).Scan(&count)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
+		}
+
+		hash, err := Auth().HashPassword(req.Password)
+		if err != nil {
+			return err
+		}
+
+		targetUserId = utility.GenID()
+		_, err = g.DB().Ctx(ctx).Exec(ctx,
+			`INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+			targetUserId, tenantId, req.Username, hash, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	// 更新用户角色关联
+	if req.RoleIds != nil {
+		_, _ = g.DB().Ctx(ctx).Exec(ctx,
+			`DELETE FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
+			targetUserId, tenantId,
+		)
+		for _, roleId := range req.RoleIds {
+			_, err := g.DB().Ctx(ctx).Exec(ctx,
+				`INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
+				utility.GenID(), tenantId, targetUserId, roleId, now,
+			)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// Delete 删除用户
+func (s *sUser) Delete(ctx context.Context, ids []int64) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	for _, id := range ids {
+		_, err := g.DB().Ctx(ctx).Exec(ctx,
+			`UPDATE shared.admin_user SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			userId, now, id, tenantId,
+		)
+		if err != nil {
+			return err
+		}
+		// 删除用户角色关联
+		_, _ = g.DB().Ctx(ctx).Exec(ctx,
+			`DELETE FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
+			id, tenantId,
+		)
+	}
+	return nil
+}
+
+// SetStatus 修改用户状态
+func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	_, err := g.DB().Ctx(ctx).Exec(ctx,
+		`UPDATE shared.admin_user SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		status, userId, now, id, tenantId,
+	)
+	return err
+}
+
+// ResetPassword 重置密码
+func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	hash, err := Auth().HashPassword(password)
+	if err != nil {
+		return err
+	}
+
+	_, err = g.DB().Ctx(ctx).Exec(ctx,
+		`UPDATE shared.admin_user SET password=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		hash, userId, now, id, tenantId,
+	)
+	return err
 }

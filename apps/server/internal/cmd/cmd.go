@@ -50,10 +50,39 @@ var (
 
 					group.Group("/user", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.User.GetUserInfo)
+						group.Bind(admin.User.List)
+						group.Bind(admin.User.Edit)
+						group.Bind(admin.User.Delete)
+						group.Bind(admin.User.SetStatus)
+						group.Bind(admin.User.ResetPassword)
 					})
 
 					group.Group("/menu", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Menu.GetAllMenus)
+						group.Bind(admin.Menu.List)
+						group.Bind(admin.Menu.Edit)
+						group.Bind(admin.Menu.Delete)
+					})
+
+					group.Group("/dept", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Dept.List)
+						group.Bind(admin.Dept.Edit)
+						group.Bind(admin.Dept.Delete)
+					})
+
+					group.Group("/post", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Post.List)
+						group.Bind(admin.Post.Edit)
+						group.Bind(admin.Post.Delete)
+						group.Bind(admin.Post.SetStatus)
+					})
+
+					group.Group("/role", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Role.List)
+						group.Bind(admin.Role.Edit)
+						group.Bind(admin.Role.Delete)
+						group.Bind(admin.Role.SetStatus)
+						group.Bind(admin.Role.GetMenuIds)
 					})
 				})
 			})

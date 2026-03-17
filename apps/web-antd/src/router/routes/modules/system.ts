@@ -64,6 +64,24 @@ const routes: RouteRecordRaw[] = [
         component: () => import("#/views/system/login-log/index.vue"),
         meta: { icon: "lucide:log-in", title: "登录日志" },
       },
+      {
+        name: "AttachmentManagement",
+        path: "/system/attachment",
+        component: () => import("#/views/system/attachment/index.vue"),
+        meta: { icon: "lucide:paperclip", title: "文件管理" },
+      },
+      {
+        name: "CronManagement",
+        path: "/system/cron",
+        component: () => import("#/views/system/cron/index.vue"),
+        meta: { icon: "lucide:clock", title: "定时任务" },
+      },
+      {
+        name: "NoticeManagement",
+        path: "/system/notice",
+        component: () => import("#/views/system/notice/index.vue"),
+        meta: { icon: "lucide:bell", title: "通知公告" },
+      },
     ],
   },
 ];

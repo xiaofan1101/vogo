@@ -75,7 +75,8 @@ func TenantResolver(r *ghttp.Request) {
 		_, err = g.DB().Ctx(ctx).Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", tenant.SchemaName))
 	} else {
 		// shared 模式：设置 RLS 变量（事务级别）
-		_, err = g.DB().Ctx(ctx).Exec(ctx, "SET LOCAL app.tenant_id = $1", tenantId)
+		// SET LOCAL 不支持参数化查询，tenantId 来自数据库查询结果，安全可控
+		_, err = g.DB().Ctx(ctx).Exec(ctx, fmt.Sprintf("SET LOCAL app.tenant_id = '%s'", tenantId))
 	}
 
 	if err != nil {

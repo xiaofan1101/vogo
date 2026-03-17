@@ -4,7 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // GetUserInfoReq 获取用户信息请求
 type GetUserInfoReq struct {
-	g.Meta `path:"/admin/user/info" method:"get" tags:"用户" summary:"获取当前用户信息"`
+	g.Meta `path:"/info" method:"get" tags:"用户" summary:"获取当前用户信息"`
 }
 
 // GetUserInfoRes 用户信息响应

@@ -4,7 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // LoginReq 登录请求
 type LoginReq struct {
-	g.Meta   `path:"/admin/auth/login" method:"post" tags:"认证" summary:"用户登录"`
+	g.Meta   `path:"/login" method:"post" tags:"认证" summary:"用户登录"`
 	Username string `json:"username" v:"required#用户名不能为空"`
 	Password string `json:"password" v:"required#密码不能为空"`
 }
@@ -21,7 +21,7 @@ type LoginRes struct {
 
 // RefreshTokenReq 刷新 Token 请求
 type RefreshTokenReq struct {
-	g.Meta `path:"/admin/auth/refresh" method:"post" tags:"认证" summary:"刷新 Token"`
+	g.Meta `path:"/refresh" method:"post" tags:"认证" summary:"刷新 Token"`
 }
 
 // RefreshTokenRes 刷新 Token 响应
@@ -32,7 +32,7 @@ type RefreshTokenRes struct {
 
 // LogoutReq 退出登录请求
 type LogoutReq struct {
-	g.Meta `path:"/admin/auth/logout" method:"post" tags:"认证" summary:"退出登录"`
+	g.Meta `path:"/logout" method:"post" tags:"认证" summary:"退出登录"`
 }
 
 // LogoutRes 退出登录响应
@@ -40,7 +40,7 @@ type LogoutRes struct{}
 
 // GetAccessCodesReq 获取权限码请求
 type GetAccessCodesReq struct {
-	g.Meta `path:"/admin/auth/codes" method:"get" tags:"认证" summary:"获取权限码"`
+	g.Meta `path:"/codes" method:"get" tags:"认证" summary:"获取权限码"`
 }
 
 // GetAccessCodesRes 获取权限码响应 - 直接返回 []string 数组

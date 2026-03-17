@@ -48,8 +48,13 @@ var (
 						group.Bind(admin.Auth.GetAccessCodes)
 					})
 
-					group.Bind(admin.User.GetUserInfo)
-					group.Bind(admin.Menu.GetAllMenus)
+					group.Group("/user", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.User.GetUserInfo)
+					})
+
+					group.Group("/menu", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Menu.GetAllMenus)
+					})
 				})
 			})
 

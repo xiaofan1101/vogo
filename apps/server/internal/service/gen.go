@@ -1,0 +1,387 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
+
+	v1 "vogo/api/admin/v1"
+	"vogo/hack/cli/generator"
+	"vogo/hack/cli/parser"
+	"vogo/internal/consts"
+	"vogo/utility"
+)
+
+type sGen struct{}
+
+var genService = &sGen{}
+
+func Gen() *sGen {
+	return genService
+}
+
+// getDSN 从配置文件构建数据库连接字符串
+func (s *sGen) getDSN(ctx context.Context) string {
+	cfg := g.Cfg()
+	host, _ := cfg.Get(ctx, "database.default.host", "127.0.0.1")
+	port, _ := cfg.Get(ctx, "database.default.port", "5432")
+	user, _ := cfg.Get(ctx, "database.default.user", "root")
+	pass, _ := cfg.Get(ctx, "database.default.pass", "123456")
+	name, _ := cfg.Get(ctx, "database.default.name", "vogo")
+	return fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
+		host.String(), port.String(), user.String(), pass.String(), name.String())
+}
+
+// GetTableList 获取数据库中未导入的表列表
+func (s *sGen) GetTableList(ctx context.Context, req *v1.GenTableListReq) (v1.GenTableListRes, error) {
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	// 查询所有数据库表
+	query := `
+		SELECT t.table_name, COALESCE(obj_description(c.oid), '') AS table_comment
+		FROM information_schema.tables t
+		LEFT JOIN pg_class c ON c.relname = t.table_name
+		LEFT JOIN pg_namespace n ON c.relnamespace = n.oid AND n.nspname = t.table_schema
+		WHERE t.table_schema = 'shared' AND t.table_type = 'BASE TABLE'
+		ORDER BY t.table_name
+	`
+	type tableRow struct {
+		TableName    string `json:"table_name"`
+		TableComment string `json:"table_comment"`
+	}
+	var tables []tableRow
+	err := g.DB().Ctx(ctx).Raw(query).Scan(&tables)
+	if err != nil {
+		return nil, err
+	}
+
+	// 查询已导入的表名
+	var imported []string
+	err = g.DB().Ctx(ctx).Raw(
+		"SELECT table_name FROM shared.gen_codes WHERE tenant_id = $1 AND deleted_at IS NULL",
+		tenantId,
+	).Scan(&imported)
+	if err != nil {
+		return nil, err
+	}
+	importedMap := make(map[string]bool, len(imported))
+	for _, name := range imported {
+		importedMap[name] = true
+	}
+
+	// 过滤
+	var result v1.GenTableListRes
+	for _, t := range tables {
+		if importedMap[t.TableName] {
+			continue
+		}
+		if req.TableName != "" {
+			if !contains(t.TableName, req.TableName) {
+				continue
+			}
+		}
+		result = append(result, v1.GenTableItem{
+			TableName:    t.TableName,
+			TableComment: t.TableComment,
+		})
+	}
+	if result == nil {
+		result = v1.GenTableListRes{}
+	}
+	return result, nil
+}
+
+// GetColumnList 获取表的列信息
+func (s *sGen) GetColumnList(ctx context.Context, req *v1.GenColumnListReq) (v1.GenColumnListRes, error) {
+	dsn := s.getDSN(ctx)
+	tableInfo, err := parser.ParseTable(dsn, req.Schema, req.TableName)
+	if err != nil {
+		return nil, err
+	}
+
+	var result v1.GenColumnListRes
+	for _, col := range tableInfo.Columns {
+		result = append(result, v1.GenColumnItem{
+			Name:       col.Name,
+			Type:       col.Type,
+			GoType:     col.GoType,
+			TsType:     col.TsType,
+			Comment:    col.Comment,
+			IsNullable: col.IsNullable,
+			IsPrimary:  col.IsPrimary,
+		})
+	}
+	if result == nil {
+		result = v1.GenColumnListRes{}
+	}
+	return result, nil
+}
+
+// List 获取生成配置分页列表
+func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesListRes, error) {
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	where := "tenant_id = $1 AND deleted_at IS NULL"
+	args := []interface{}{tenantId}
+	argIdx := 2
+
+	if req.TableName != "" {
+		where += fmt.Sprintf(" AND table_name ILIKE $%d", argIdx)
+		args = append(args, "%"+req.TableName+"%")
+		argIdx++
+	}
+
+	// 查询总数
+	countArgs := make([]interface{}, len(args))
+	copy(countArgs, args)
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.gen_codes WHERE "+where, countArgs...).Value()
+	if err != nil {
+		return nil, err
+	}
+	total := totalVal.Int()
+
+	// 查询列表
+	offset := (req.Page - 1) * req.PageSize
+	query := fmt.Sprintf(
+		"SELECT id, table_name, table_comment, module_name, business_name, schema_name, gen_type, gen_template, status, created_at FROM shared.gen_codes WHERE %s ORDER BY id DESC LIMIT $%d OFFSET $%d",
+		where, argIdx, argIdx+1,
+	)
+	args = append(args, req.PageSize, offset)
+
+	var result []v1.GenCodesItem
+	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
+	if err != nil {
+		return nil, err
+	}
+	if result == nil {
+		result = []v1.GenCodesItem{}
+	}
+
+	return &v1.GenCodesListRes{Items: result, Total: total}, nil
+}
+
+// Edit 创建或更新生成配置
+func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	if req.Id > 0 {
+		_, err := g.DB().Ctx(ctx).Exec(ctx,
+			`UPDATE shared.gen_codes SET table_name=$1, table_comment=$2, module_name=$3, business_name=$4, schema_name=$5, gen_type=$6, gen_template=$7, options=$8, master_columns=$9, remark=$10, updated_by=$11, updated_at=$12 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
+			req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.GenType, req.GenTemplate, req.Options, req.MasterColumns, req.Remark, userId, now, req.Id, tenantId,
+		)
+		return err
+	}
+
+	id := utility.GenID()
+	_, err := g.DB().Ctx(ctx).Exec(ctx,
+		`INSERT INTO shared.gen_codes (id, tenant_id, table_name, table_comment, module_name, business_name, schema_name, gen_type, gen_template, options, master_columns, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+		id, tenantId, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.GenType, req.GenTemplate, req.Options, req.MasterColumns, req.Remark, userId, now,
+	)
+	return err
+}
+
+// Delete 删除生成配置
+func (s *sGen) Delete(ctx context.Context, ids []int64) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	for _, id := range ids {
+		_, err := g.DB().Ctx(ctx).Exec(ctx,
+			`UPDATE shared.gen_codes SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			userId, now, id, tenantId,
+		)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Preview 预览生成代码
+func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPreviewRes, error) {
+	dsn := s.getDSN(ctx)
+	tableInfo, err := parser.ParseTable(dsn, req.Schema, req.TableName)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Comment == "" {
+		req.Comment = tableInfo.Comment
+	}
+
+	cfg := generator.Config{
+		Table:     req.TableName,
+		Module:    req.Module,
+		Comment:   req.Comment,
+		Schema:    req.Schema,
+		TableInfo: tableInfo,
+	}
+	data := generator.BuildTplData(cfg)
+	tplBase := filepath.Join("hack", "cli", "tpl")
+
+	// 定义所有模板及其输出路径
+	templates := []struct {
+		name    string
+		tplPath string
+		outPath string
+	}{
+		{
+			name:    "api.go",
+			tplPath: filepath.Join(tplBase, "go", "api.tpl"),
+			outPath: filepath.Join("api", "admin", "v1", req.TableName+".go"),
+		},
+		{
+			name:    "service.go",
+			tplPath: filepath.Join(tplBase, "go", "service.tpl"),
+			outPath: filepath.Join("internal", "service", req.TableName+".go"),
+		},
+		{
+			name:    "api.ts",
+			tplPath: filepath.Join(tplBase, "frontend", "antd", "api.ts.tpl"),
+			outPath: filepath.Join("apps", "web-antd", "src", "api", req.Module, data.ShortTable+".ts"),
+		},
+		{
+			name:    "index.vue",
+			tplPath: filepath.Join(tplBase, "frontend", "antd", "index.vue.tpl"),
+			outPath: filepath.Join("apps", "web-antd", "src", "views", req.Module, data.ShortTable, "index.vue"),
+		},
+		{
+			name:    "edit.vue",
+			tplPath: filepath.Join(tplBase, "frontend", "antd", "edit.vue.tpl"),
+			outPath: filepath.Join("apps", "web-antd", "src", "views", req.Module, data.ShortTable, "edit.vue"),
+		},
+		{
+			name:    "create_table.sql",
+			tplPath: filepath.Join(tplBase, "sql", "create_table.sql.tpl"),
+			outPath: filepath.Join("manifest", "migrations", req.TableName+".up.sql"),
+		},
+	}
+
+	var files []v1.GenPreviewFile
+	for _, t := range templates {
+		content, err := generator.RenderTemplateToString(t.tplPath, data)
+		if err != nil {
+			// 跳过读取失败的模板
+			continue
+		}
+		files = append(files, v1.GenPreviewFile{
+			Name:    t.name,
+			Path:    t.outPath,
+			Content: content,
+		})
+	}
+
+	return &v1.GenPreviewRes{Files: files}, nil
+}
+
+// Execute 执行代码生成（写入文件）
+func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecuteRes, error) {
+	dsn := s.getDSN(ctx)
+	tableInfo, err := parser.ParseTable(dsn, req.Schema, req.TableName)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Comment == "" {
+		req.Comment = tableInfo.Comment
+	}
+
+	cfg := generator.Config{
+		Table:     req.TableName,
+		Module:    req.Module,
+		Comment:   req.Comment,
+		Schema:    req.Schema,
+		TableInfo: tableInfo,
+	}
+	data := generator.BuildTplData(cfg)
+	tplBase := filepath.Join("hack", "cli", "tpl")
+
+	// 后端模板
+	templates := []struct {
+		tplPath string
+		outPath string
+	}{
+		{
+			tplPath: filepath.Join(tplBase, "go", "api.tpl"),
+			outPath: filepath.Join("api", "admin", "v1", req.TableName+".go"),
+		},
+		{
+			tplPath: filepath.Join(tplBase, "go", "service.tpl"),
+			outPath: filepath.Join("internal", "service", req.TableName+".go"),
+		},
+	}
+
+	// 前端模板（4 个变体）
+	variants := []string{"antd", "ele", "naive", "tdesign"}
+	for _, variant := range variants {
+		appDir := filepath.Join("..", "..", "apps", "web-"+variant, "src")
+		templates = append(templates,
+			struct{ tplPath, outPath string }{
+				tplPath: filepath.Join(tplBase, "frontend", variant, "api.ts.tpl"),
+				outPath: filepath.Join(appDir, "api", req.Module, data.ShortTable+".ts"),
+			},
+			struct{ tplPath, outPath string }{
+				tplPath: filepath.Join(tplBase, "frontend", variant, "index.vue.tpl"),
+				outPath: filepath.Join(appDir, "views", req.Module, data.ShortTable, "index.vue"),
+			},
+			struct{ tplPath, outPath string }{
+				tplPath: filepath.Join(tplBase, "frontend", variant, "edit.vue.tpl"),
+				outPath: filepath.Join(appDir, "views", req.Module, data.ShortTable, "edit.vue"),
+			},
+		)
+	}
+
+	var generatedFiles []string
+	for _, t := range templates {
+		if err := generator.RenderTemplate(t.tplPath, t.outPath, data); err != nil {
+			// 跳过渲染失败的模板（模板文件可能不存在）
+			continue
+		}
+		generatedFiles = append(generatedFiles, t.outPath)
+	}
+
+	return &v1.GenExecuteRes{Files: generatedFiles}, nil
+}
+
+// contains 简单的字符串包含检查（不区分大小写）
+func contains(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr ||
+		len(substr) == 0 ||
+		(func() bool {
+			for i := 0; i <= len(s)-len(substr); i++ {
+				if equalFold(s[i:i+len(substr)], substr) {
+					return true
+				}
+			}
+			return false
+		})())
+}
+
+// equalFold 简单的大小写不敏感比较
+func equalFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		ca, cb := a[i], b[i]
+		if ca >= 'A' && ca <= 'Z' {
+			ca += 32
+		}
+		if cb >= 'A' && cb <= 'Z' {
+			cb += 32
+		}
+		if ca != cb {
+			return false
+		}
+	}
+	return true
+}

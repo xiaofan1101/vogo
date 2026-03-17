@@ -1,0 +1,49 @@
+package admin
+
+import (
+	"context"
+
+	v1 "vogo/api/admin/v1"
+	"vogo/internal/service"
+)
+
+var Gen = cGen{}
+
+type cGen struct{}
+
+// TableList 获取数据库表列表
+func (c *cGen) TableList(ctx context.Context, req *v1.GenTableListReq) (res v1.GenTableListRes, err error) {
+	return service.Gen().GetTableList(ctx, req)
+}
+
+// ColumnList 获取表列信息
+func (c *cGen) ColumnList(ctx context.Context, req *v1.GenColumnListReq) (res v1.GenColumnListRes, err error) {
+	return service.Gen().GetColumnList(ctx, req)
+}
+
+// List 获取生成配置列表
+func (c *cGen) List(ctx context.Context, req *v1.GenCodesListReq) (res *v1.GenCodesListRes, err error) {
+	return service.Gen().List(ctx, req)
+}
+
+// Edit 保存或更新生成配置
+func (c *cGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (res *v1.GenCodesEditRes, err error) {
+	err = service.Gen().Edit(ctx, req)
+	return &v1.GenCodesEditRes{}, err
+}
+
+// Delete 删除生成配置
+func (c *cGen) Delete(ctx context.Context, req *v1.GenCodesDeleteReq) (res *v1.GenCodesDeleteRes, err error) {
+	err = service.Gen().Delete(ctx, req.Ids)
+	return &v1.GenCodesDeleteRes{}, err
+}
+
+// Preview 预览生成代码
+func (c *cGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (res *v1.GenPreviewRes, err error) {
+	return service.Gen().Preview(ctx, req)
+}
+
+// Execute 执行代码生成
+func (c *cGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (res *v1.GenExecuteRes, err error) {
+	return service.Gen().Execute(ctx, req)
+}

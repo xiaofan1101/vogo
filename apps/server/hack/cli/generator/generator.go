@@ -107,6 +107,34 @@ func RenderTemplate(tplPath, outputPath string, data interface{}) error {
 	return os.WriteFile(outputPath, buf.Bytes(), 0644)
 }
 
+// RenderTemplateToString 渲染模板为字符串（不写入文件）
+func RenderTemplateToString(tplPath string, data interface{}) (string, error) {
+	tplContent, err := os.ReadFile(tplPath)
+	if err != nil {
+		return "", fmt.Errorf("读取模板失败 %s: %w", tplPath, err)
+	}
+
+	funcMap := template.FuncMap{
+		"toPascal": SnakeToPascal,
+		"toCamel":  func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
+		"toSnake":  func(s string) string { return s },
+		"lower":    strings.ToLower,
+		"upper":    strings.ToUpper,
+	}
+
+	tmpl, err := template.New(filepath.Base(tplPath)).Funcs(funcMap).Parse(string(tplContent))
+	if err != nil {
+		return "", fmt.Errorf("解析模板失败: %w", err)
+	}
+
+	var buf bytes.Buffer
+	if err = tmpl.Execute(&buf, data); err != nil {
+		return "", fmt.Errorf("渲染模板失败: %w", err)
+	}
+
+	return buf.String(), nil
+}
+
 // SnakeToPascal admin_user -> AdminUser
 func SnakeToPascal(s string) string {
 	parts := strings.Split(s, "_")

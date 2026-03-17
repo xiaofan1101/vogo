@@ -142,6 +142,16 @@ var (
 					group.Group("/monitor", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Monitor.GetServerInfo)
 					})
+					// 代码生成
+					group.Group("/gen", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Gen.TableList)
+						group.Bind(admin.Gen.ColumnList)
+						group.Bind(admin.Gen.List)
+						group.Bind(admin.Gen.Edit)
+						group.Bind(admin.Gen.Delete)
+						group.Bind(admin.Gen.Preview)
+						group.Bind(admin.Gen.Execute)
+					})
 					// 在线用户
 					group.Group("/online", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Online.List)

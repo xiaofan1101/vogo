@@ -1,0 +1,82 @@
+package v1
+
+import "github.com/gogf/gf/v2/frame/g"
+
+// DictDataListReq 字典数据列表请求
+type DictDataListReq struct {
+	g.Meta   `path:"/list" method:"get" tags:"字典数据管理" summary:"获取字典数据列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	DictType string `json:"dictType"`
+	Label    string `json:"label"`
+	Status   int    `json:"status"`
+}
+
+// DictDataListRes 字典数据列表响应
+type DictDataListRes struct {
+	Items []DictDataItem `json:"items"`
+	Total int            `json:"total"`
+}
+
+// DictDataItem 字典数据项
+type DictDataItem struct {
+	Id        int64  `json:"id"`
+	DictType  string `json:"dictType"`
+	Label     string `json:"label"`
+	Value     string `json:"value"`
+	CssClass  string `json:"cssClass"`
+	ListClass string `json:"listClass"`
+	IsDefault bool   `json:"isDefault"`
+	Status    int    `json:"status"`
+	Sort      int    `json:"sort"`
+	Remark    string `json:"remark"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// DictDataEditReq 字典数据编辑请求（创建/更新）
+type DictDataEditReq struct {
+	g.Meta    `path:"/edit" method:"post" tags:"字典数据管理" summary:"创建或更新字典数据"`
+	Id        int64  `json:"id"`
+	DictType  string `json:"dictType" v:"required#字典类型不能为空"`
+	Label     string `json:"label" v:"required#字典标签不能为空"`
+	Value     string `json:"value" v:"required#字典值不能为空"`
+	CssClass  string `json:"cssClass"`
+	ListClass string `json:"listClass"`
+	IsDefault bool   `json:"isDefault"`
+	Status    int    `json:"status" d:"1"`
+	Sort      int    `json:"sort" d:"0"`
+	Remark    string `json:"remark"`
+}
+
+// DictDataEditRes 字典数据编辑响应
+type DictDataEditRes struct{}
+
+// DictDataDeleteReq 字典数据删除请求
+type DictDataDeleteReq struct {
+	g.Meta `path:"/delete" method:"post" tags:"字典数据管理" summary:"删除字典数据"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的字典数据"`
+}
+
+// DictDataDeleteRes 字典数据删除响应
+type DictDataDeleteRes struct{}
+
+// DictDataStatusReq 字典数据状态修改请求
+type DictDataStatusReq struct {
+	g.Meta `path:"/status" method:"post" tags:"字典数据管理" summary:"修改字典数据状态"`
+	Id     int64 `json:"id" v:"required#字典数据ID不能为空"`
+	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+// DictDataStatusRes 字典数据状态修改响应
+type DictDataStatusRes struct{}
+
+// DictDataGetByTypeReq 根据字典类型获取字典数据请求
+type DictDataGetByTypeReq struct {
+	g.Meta   `path:"/type" method:"get" tags:"字典数据管理" summary:"根据字典类型获取字典数据"`
+	DictType string `json:"dictType" v:"required#字典类型不能为空"`
+}
+
+// DictDataGetByTypeRes 根据字典类型获取字典数据响应
+type DictDataGetByTypeRes struct {
+	Items []DictDataItem `json:"items"`
+}

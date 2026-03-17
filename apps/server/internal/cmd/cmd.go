@@ -84,6 +84,40 @@ var (
 						group.Bind(admin.Role.SetStatus)
 						group.Bind(admin.Role.GetMenuIds)
 					})
+
+					// 字典管理
+					group.Group("/dict-type", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.DictType.List)
+						group.Bind(admin.DictType.Edit)
+						group.Bind(admin.DictType.Delete)
+						group.Bind(admin.DictType.SetStatus)
+					})
+					group.Group("/dict-data", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.DictData.List)
+						group.Bind(admin.DictData.Edit)
+						group.Bind(admin.DictData.Delete)
+						group.Bind(admin.DictData.SetStatus)
+						group.Bind(admin.DictData.GetByType)
+					})
+					// 系统配置
+					group.Group("/config", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Config.List)
+						group.Bind(admin.Config.Edit)
+						group.Bind(admin.Config.Delete)
+						group.Bind(admin.Config.GetByKey)
+					})
+					// 操作日志
+					group.Group("/oper-log", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.OperLog.List)
+						group.Bind(admin.OperLog.Delete)
+						group.Bind(admin.OperLog.Clean)
+					})
+					// 登录日志
+					group.Group("/login-log", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.LoginLog.List)
+						group.Bind(admin.LoginLog.Delete)
+						group.Bind(admin.LoginLog.Clean)
+					})
 				})
 			})
 

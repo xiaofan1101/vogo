@@ -1,0 +1,51 @@
+package v1
+
+import "github.com/gogf/gf/v2/frame/g"
+
+// LoginLogListReq 登录日志列表请求
+type LoginLogListReq struct {
+	g.Meta    `path:"/list" method:"get" tags:"登录日志管理" summary:"获取登录日志列表"`
+	Page      int    `json:"page" d:"1" v:"min:1"`
+	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Username  string `json:"username"`
+	Ip        string `json:"ip"`
+	Status    int    `json:"status"`
+	BeginTime string `json:"beginTime"`
+	EndTime   string `json:"endTime"`
+}
+
+// LoginLogListRes 登录日志列表响应
+type LoginLogListRes struct {
+	Items []LoginLogItem `json:"items"`
+	Total int            `json:"total"`
+}
+
+// LoginLogItem 登录日志项
+type LoginLogItem struct {
+	Id        int64  `json:"id"`
+	Username  string `json:"username"`
+	Ip        string `json:"ip"`
+	Location  string `json:"location"`
+	Browser   string `json:"browser"`
+	Os        string `json:"os"`
+	Status    int    `json:"status"`
+	Msg       string `json:"msg"`
+	LoginTime string `json:"loginTime"`
+}
+
+// LoginLogDeleteReq 登录日志删除请求
+type LoginLogDeleteReq struct {
+	g.Meta `path:"/delete" method:"post" tags:"登录日志管理" summary:"删除登录日志"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的日志"`
+}
+
+// LoginLogDeleteRes 登录日志删除响应
+type LoginLogDeleteRes struct{}
+
+// LoginLogCleanReq 清空登录日志请求
+type LoginLogCleanReq struct {
+	g.Meta `path:"/clean" method:"post" tags:"登录日志管理" summary:"清空登录日志"`
+}
+
+// LoginLogCleanRes 清空登录日志响应
+type LoginLogCleanRes struct{}

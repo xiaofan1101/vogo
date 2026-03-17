@@ -118,6 +118,35 @@ var (
 						group.Bind(admin.LoginLog.Delete)
 						group.Bind(admin.LoginLog.Clean)
 					})
+					// 文件管理
+					group.Group("/attachment", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Attachment.List)
+						group.Bind(admin.Attachment.Delete)
+						group.Bind(admin.Attachment.Upload)
+					})
+					// 定时任务
+					group.Group("/cron", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Cron.List)
+						group.Bind(admin.Cron.Edit)
+						group.Bind(admin.Cron.Delete)
+						group.Bind(admin.Cron.SetStatus)
+					})
+					// 通知公告
+					group.Group("/notice", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Notice.List)
+						group.Bind(admin.Notice.Edit)
+						group.Bind(admin.Notice.Delete)
+						group.Bind(admin.Notice.SetStatus)
+					})
+					// 服务监控
+					group.Group("/monitor", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Monitor.GetServerInfo)
+					})
+					// 在线用户
+					group.Group("/online", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Online.List)
+						group.Bind(admin.Online.Kick)
+					})
 				})
 			})
 

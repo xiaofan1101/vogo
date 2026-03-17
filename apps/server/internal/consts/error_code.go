@@ -1,0 +1,28 @@
+package consts
+
+// 认证/授权错误 10xxx
+const (
+	CodeNotLoggedIn  = 10001 // 未登录
+	CodeTokenExpired = 10002 // Token 过期
+	CodeNoPermission = 10003 // 无权限
+	CodeInvalidToken = 10004 // 无效 Token
+)
+
+// 参数校验错误 20xxx
+const (
+	CodeParamMissing = 20001 // 参数缺失
+	CodeParamInvalid = 20002 // 参数格式错误
+)
+
+// 业务错误 30xxx
+const (
+	CodeUserExists    = 30001 // 用户已存在
+	CodeUserNotFound  = 30002 // 用户不存在
+	CodePasswordWrong = 30003 // 密码错误
+)
+
+// 系统错误 50xxx
+const (
+	CodeDbError    = 50001 // 数据库异常
+	CodeRedisError = 50002 // Redis 异常
+)

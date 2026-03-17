@@ -63,7 +63,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 		RealName: user.RealName,
 		Avatar:   user.Avatar,
 		Roles:    roleCodes,
-		HomePath: "/dashboard/analytics",
+		HomePath: "/analytics",
 		Desc:     "",
 	}, nil
 }

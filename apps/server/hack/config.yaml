@@ -1,0 +1,12 @@
+gfcli:
+  gen:
+    dao:
+      - link: "pgsql:host=127.0.0.1 port=5432 user=vogo password=vogo_password dbname=vogo sslmode=disable"
+        tables: ""
+        descriptionTag: true
+        noModelComment: true
+        jsonCase: "camelCase"
+        gJsonSupport: true
+  docker:
+    build: "-a -installsuffix cgo"
+    tagName: "vogo"

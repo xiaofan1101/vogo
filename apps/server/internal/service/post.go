@@ -41,44 +41,26 @@ func (s *sPost) List(ctx context.Context, req *v1.PostListReq) (*v1.PostListRes,
 	}
 
 	// 查询总数
-	var total int
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_post WHERE "+where, countArgs...).Scan(&total)
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_post WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
+	total := totalVal.Int()
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf("SELECT id, name, code, status, sort, remark, created_at FROM shared.admin_post WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
-	var items []struct {
-		Id        int64  `json:"id"`
-		Name      string `json:"name"`
-		Code      string `json:"code"`
-		Status    int    `json:"status"`
-		Sort      int    `json:"sort"`
-		Remark    string `json:"remark"`
-		CreatedAt string `json:"created_at"`
-	}
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items)
+	var result []v1.PostItem
+	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
 	if err != nil {
 		return nil, err
 	}
-
-	result := make([]v1.PostItem, 0, len(items))
-	for _, item := range items {
-		result = append(result, v1.PostItem{
-			Id:        item.Id,
-			Name:      item.Name,
-			Code:      item.Code,
-			Status:    item.Status,
-			Sort:      item.Sort,
-			Remark:    item.Remark,
-			CreatedAt: item.CreatedAt,
-		})
+	if result == nil {
+		result = []v1.PostItem{}
 	}
 
 	return &v1.PostListRes{Items: result, Total: total}, nil

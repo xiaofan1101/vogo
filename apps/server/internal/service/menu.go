@@ -48,13 +48,16 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	// 1. 获取用户角色ID列表
-	var roleIds []int64
-	err := g.DB().Ctx(ctx).Raw(
+	roleVals, err := g.DB().Ctx(ctx).Raw(
 		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 		userId, tenantId,
-	).Scan(&roleIds)
+	).Array()
 	if err != nil {
 		return nil, err
+	}
+	roleIds := make([]int64, 0, len(roleVals))
+	for _, v := range roleVals {
+		roleIds = append(roleIds, v.Int64())
 	}
 
 	var rows []menuRow
@@ -64,13 +67,16 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	}
 
 	// 2. 获取角色关联的菜单ID
-	var menuIds []int64
-	err = g.DB().Ctx(ctx).Raw(
+	menuVals, err := g.DB().Ctx(ctx).Raw(
 		fmt.Sprintf("SELECT DISTINCT menu_id FROM shared.admin_role_menu WHERE role_id IN (%s) AND tenant_id = $1", buildInPlaceholders(roleIds, 2)),
 		buildInArgs(tenantId, roleIds)...,
-	).Scan(&menuIds)
+	).Array()
 	if err != nil {
 		return nil, err
+	}
+	menuIds := make([]int64, 0, len(menuVals))
+	for _, v := range menuVals {
+		menuIds = append(menuIds, v.Int64())
 	}
 
 	if len(menuIds) == 0 {
@@ -213,21 +219,23 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	// 获取用户角色ID
-	var roleIds []int64
-	err := g.DB().Ctx(ctx).Raw(
+	roleVals, err := g.DB().Ctx(ctx).Raw(
 		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 		userId, tenantId,
-	).Scan(&roleIds)
+	).Array()
 	if err != nil {
 		return nil, err
+	}
+	roleIds := make([]int64, 0, len(roleVals))
+	for _, v := range roleVals {
+		roleIds = append(roleIds, v.Int64())
 	}
 	if len(roleIds) == 0 {
 		return []string{}, nil
 	}
 
 	// 获取角色关联的菜单中 type=3 的 auth_code
-	var codes []string
-	err = g.DB().Ctx(ctx).Raw(
+	codeVals, err := g.DB().Ctx(ctx).Raw(
 		fmt.Sprintf(
 			`SELECT DISTINCT m.auth_code FROM shared.admin_menu m
 			INNER JOIN shared.admin_role_menu rm ON rm.menu_id = m.id
@@ -235,12 +243,13 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 			buildInPlaceholders(roleIds, 2),
 		),
 		buildInArgs(tenantId, roleIds)...,
-	).Scan(&codes)
+	).Array()
 	if err != nil {
 		return nil, err
 	}
-	if codes == nil {
-		codes = []string{}
+	codes := make([]string, 0, len(codeVals))
+	for _, v := range codeVals {
+		codes = append(codes, v.String())
 	}
 	return codes, nil
 }

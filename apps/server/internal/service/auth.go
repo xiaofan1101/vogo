@@ -51,13 +51,13 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	}
 
 	// 查询用户角色ID
-	var roleIds []int64
-	_ = g.DB().Ctx(ctx).Raw(
+	roleIdVals, _ := g.DB().Ctx(ctx).Raw(
 		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 		user.Id, user.TenantId,
-	).Scan(&roleIds)
-	if roleIds == nil {
-		roleIds = []int64{}
+	).Array()
+	roleIds := make([]int64, 0, len(roleIdVals))
+	for _, v := range roleIdVals {
+		roleIds = append(roleIds, v.Int64())
 	}
 
 	accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds)
@@ -66,15 +66,15 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	}
 
 	// 查询用户角色编码
-	var roleCodes []string
-	_ = g.DB().Ctx(ctx).Raw(
+	roleCodeVals, _ := g.DB().Ctx(ctx).Raw(
 		`SELECT r.code FROM shared.admin_role r
 		INNER JOIN shared.admin_user_role ur ON ur.role_id = r.id
 		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
 		user.Id, user.TenantId,
-	).Scan(&roleCodes)
-	if roleCodes == nil {
-		roleCodes = []string{}
+	).Array()
+	roleCodes := make([]string, 0, len(roleCodeVals))
+	for _, v := range roleCodeVals {
+		roleCodes = append(roleCodes, v.String())
 	}
 
 	res = &v1.LoginRes{
@@ -124,16 +124,16 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	}
 
 	// 查询用户角色ID
-	var roleIds []int64
-	_ = g.DB().Ctx(ctx).Raw(
+	refreshRoleVals, _ := g.DB().Ctx(ctx).Raw(
 		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 		user.Id, tenantId,
-	).Scan(&roleIds)
-	if roleIds == nil {
-		roleIds = []int64{}
+	).Array()
+	refreshRoleIds := make([]int64, 0, len(refreshRoleVals))
+	for _, v := range refreshRoleVals {
+		refreshRoleIds = append(refreshRoleIds, v.Int64())
 	}
 
-	return utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, roleIds)
+	return utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds)
 }
 
 // GetAccessCodes 获取权限码（从数据库查询真实权限）

@@ -41,46 +41,26 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	}
 
 	// 查询总数
-	var total int
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_role WHERE "+where, countArgs...).Scan(&total)
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_role WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
+	total := totalVal.Int()
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf("SELECT id, name, code, data_scope, status, sort, remark, created_at FROM shared.admin_role WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
-	var items []struct {
-		Id        int64  `json:"id"`
-		Name      string `json:"name"`
-		Code      string `json:"code"`
-		DataScope string `json:"data_scope"`
-		Status    int    `json:"status"`
-		Sort      int    `json:"sort"`
-		Remark    string `json:"remark"`
-		CreatedAt string `json:"created_at"`
-	}
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items)
+	var result []v1.RoleItem
+	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
 	if err != nil {
 		return nil, err
 	}
-
-	result := make([]v1.RoleItem, 0, len(items))
-	for _, item := range items {
-		result = append(result, v1.RoleItem{
-			Id:        item.Id,
-			Name:      item.Name,
-			Code:      item.Code,
-			DataScope: item.DataScope,
-			Status:    item.Status,
-			Sort:      item.Sort,
-			Remark:    item.Remark,
-			CreatedAt: item.CreatedAt,
-		})
+	if result == nil {
+		result = []v1.RoleItem{}
 	}
 
 	return &v1.RoleListRes{Items: result, Total: total}, nil
@@ -188,16 +168,16 @@ func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
 func (s *sRole) GetMenuIds(ctx context.Context, roleId int64) ([]int64, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	var menuIds []int64
-	err := g.DB().Ctx(ctx).Raw(
+	menuVals, err := g.DB().Ctx(ctx).Raw(
 		"SELECT menu_id FROM shared.admin_role_menu WHERE role_id = $1 AND tenant_id = $2",
 		roleId, tenantId,
-	).Scan(&menuIds)
+	).Array()
 	if err != nil {
 		return nil, err
 	}
-	if menuIds == nil {
-		menuIds = []int64{}
+	menuIds := make([]int64, 0, len(menuVals))
+	for _, v := range menuVals {
+		menuIds = append(menuIds, v.Int64())
 	}
 	return menuIds, nil
 }

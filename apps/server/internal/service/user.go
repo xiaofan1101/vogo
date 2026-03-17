@@ -43,18 +43,18 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 	}
 
 	// 查询用户角色编码
-	var roleCodes []string
-	err = g.DB().Ctx(ctx).Raw(
+	roleCodeVals, err := g.DB().Ctx(ctx).Raw(
 		`SELECT r.code FROM shared.admin_role r
 		INNER JOIN shared.admin_user_role ur ON ur.role_id = r.id
 		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
 		userId, tenantId,
-	).Scan(&roleCodes)
+	).Array()
 	if err != nil {
 		return nil, err
 	}
-	if roleCodes == nil {
-		roleCodes = []string{}
+	roleCodes := make([]string, 0, len(roleCodeVals))
+	for _, v := range roleCodeVals {
+		roleCodes = append(roleCodes, v.String())
 	}
 
 	return &v1.GetUserInfoRes{
@@ -98,13 +98,13 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	}
 
 	// 查询总数
-	var total int
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_user u WHERE "+where, countArgs...).Scan(&total)
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_user u WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
+	total := totalVal.Int()
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
@@ -117,7 +117,8 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	)
 	args = append(args, req.PageSize, offset)
 
-	var items []struct {
+	// 使用命名类型避免 GoFrame Scan 匿名结构体限制
+	type userRow struct {
 		Id        int64  `json:"id"`
 		Username  string `json:"username"`
 		RealName  string `json:"real_name"`
@@ -133,6 +134,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		Remark    string `json:"remark"`
 		CreatedAt string `json:"created_at"`
 	}
+	var items []userRow
 	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items)
 	if err != nil {
 		return nil, err
@@ -141,13 +143,13 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	result := make([]v1.UserItem, 0, len(items))
 	for _, item := range items {
 		// 查询用户角色ID
-		var roleIds []int64
-		_ = g.DB().Ctx(ctx).Raw(
+		roleIdVals, _ := g.DB().Ctx(ctx).Raw(
 			"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 			item.Id, tenantId,
-		).Scan(&roleIds)
-		if roleIds == nil {
-			roleIds = []int64{}
+		).Array()
+		roleIds := make([]int64, 0, len(roleIdVals))
+		for _, v := range roleIdVals {
+			roleIds = append(roleIds, v.Int64())
 		}
 
 		result = append(result, v1.UserItem{
@@ -213,15 +215,14 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		}
 
 		// 检查用户名是否重复
-		var count int
-		err := g.DB().Ctx(ctx).Raw(
+		countVal, err := g.DB().Ctx(ctx).Raw(
 			"SELECT COUNT(*) FROM shared.admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 			req.Username, tenantId,
-		).Scan(&count)
+		).Value()
 		if err != nil {
 			return err
 		}
-		if count > 0 {
+		if countVal.Int() > 0 {
 			return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
 		}
 

@@ -44,6 +44,8 @@
     "commit": "czg",
     "dev": "turbo-run dev",
     "dev:antd": "pnpm -F @vben/web-antd run dev",
+    "dev:antd-vogo": "pnpm -F @vben/web-antd-vogo run dev",
+    "build:antd-vogo": "pnpm run build --filter=@vben/web-antd-vogo",
     "dev:antdv-next": "pnpm -F @vben/web-antdv-next run dev",
     "dev:docs": "pnpm -F @vben/docs run dev",
     "dev:ele": "pnpm -F @vben/web-ele run dev",

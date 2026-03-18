@@ -22,7 +22,7 @@ const activeTab = ref("basic");
 
 // 表单数据
 const formData = ref<GenApi.CodesDetail>({
-  id: 0,
+  id: "",
   genType: 0,
   genTemplate: 0,
   varName: "",
@@ -136,8 +136,8 @@ const formGridSpanOptions = [
 
 /** 加载数据 */
 async function loadData() {
-  const id = Number(route.params.id);
-  if (!id) return;
+  const id = String(route.params.id);
+  if (!id || id === "undefined") return;
   loading.value = true;
   try {
     const [detail, selectsData] = await Promise.all([getGenDetailApi(id), getGenSelectsApi()]);

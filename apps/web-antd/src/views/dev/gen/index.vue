@@ -1,67 +1,53 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
-import { Modal, message } from "ant-design-vue";
+import { onMounted, reactive, ref } from 'vue';
 
 import {
   deleteGenCodesApi,
   editGenCodesApi,
+  executeGenCodeApi,
   type GenApi,
   getGenCodesListApi,
-  getGenSelectsApi,
   getGenTableListApi,
-} from "#/api/dev/gen";
+  previewGenCodeApi,
+} from '#/api/dev/gen';
 
-defineOptions({ name: "CodeGenerator" });
+import { Modal, message } from 'ant-design-vue';
 
-const router = useRouter();
+import GenEdit from './edit.vue';
 
-// ========== 选项数据 ==========
-const selects = ref<GenApi.SelectsData>({
-  genTypes: [],
-  formModes: [],
-  formRoles: [],
-  queryWheres: [],
-  tableAligns: [],
-  dictTypes: [],
-});
+defineOptions({ name: 'CodeGenerator' });
 
-// ========== 列表数据 ==========
+// ========== 已保存配置列表 ==========
 const loading = ref(false);
 const dataSource = ref<GenApi.CodesItem[]>([]);
-const selectedRowKeys = ref<string[]>([]);
+const editOpen = ref(false);
+const editRecord = ref<GenApi.CodesItem | undefined>();
 const pagination = reactive({
   current: 1,
   pageSize: 10,
   total: 0,
 });
-const searchForm = reactive<GenApi.ListParams>({
-  genType: undefined,
-  varName: undefined,
-  genStatus: undefined,
+const searchForm = reactive({
+  tableName: '',
 });
 
 const columns = [
-  { dataIndex: "id", title: "ID", width: 60 },
-  { dataIndex: "genType", title: "生成类型", width: 100 },
-  { dataIndex: "tableName", title: "数据库表", width: 160 },
-  { dataIndex: "varName", title: "实体命名", width: 140 },
-  { dataIndex: "businessName", title: "生成名称", width: 140 },
-  { dataIndex: "genStatus", title: "生成状态", width: 100 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
+  { dataIndex: 'tableName', title: '表名' },
+  { dataIndex: 'tableComment', title: '表注释' },
+  { dataIndex: 'moduleName', title: '模块名称' },
+  { dataIndex: 'businessName', title: '业务名称' },
+  { dataIndex: 'genTemplate', title: '生成模板' },
+  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
+  { fixed: 'right' as const, key: 'action', title: '操作', width: 260 },
 ];
 
-/** 加载列表数据 */
 async function loadData() {
   loading.value = true;
   try {
     const data = await getGenCodesListApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      genType: searchForm.genType,
-      varName: searchForm.varName || undefined,
-      genStatus: searchForm.genStatus,
+      tableName: searchForm.tableName || undefined,
     });
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -82,150 +68,148 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.genType = undefined;
-  searchForm.varName = undefined;
-  searchForm.genStatus = undefined;
+  searchForm.tableName = '';
   pagination.current = 1;
   loadData();
 }
 
-/** 获取生成类型标签文本 */
-function getGenTypeLabel(value: number): string {
-  const item = selects.value.genTypes.find((t) => t.value === value);
-  return item?.label || String(value);
+function handleEdit(record: GenApi.CodesItem) {
+  editRecord.value = record;
+  editOpen.value = true;
 }
 
-/** 删除单条 */
 function handleDelete(record: GenApi.CodesItem) {
   Modal.confirm({
-    content: `确定要删除"${record.varName}"的生成配置吗？`,
-    title: "确认删除",
+    content: `确定要删除"${record.tableName}"的生成配置吗？`,
+    title: '确认删除',
     async onOk() {
       await deleteGenCodesApi([record.id]);
-      message.success("删除成功");
+      message.success('操作成功');
       await loadData();
     },
   });
 }
 
-/** 批量删除 */
-function handleBatchDelete() {
-  if (selectedRowKeys.value.length === 0) {
-    message.warning("请先选择要删除的记录");
-    return;
-  }
-  Modal.confirm({
-    content: `确定要删除选中的 ${selectedRowKeys.value.length} 条记录吗？`,
-    title: "确认批量删除",
-    async onOk() {
-      await deleteGenCodesApi(selectedRowKeys.value);
-      message.success("删除成功");
-      selectedRowKeys.value = [];
-      await loadData();
-    },
-  });
+function handleSuccess() {
+  loadData();
 }
 
-// ========== 立即生成弹窗 ==========
-const createOpen = ref(false);
-const createLoading = ref(false);
+// ========== 数据库表导入 ==========
+const tableModalOpen = ref(false);
+const tableLoading = ref(false);
 const dbTables = ref<GenApi.TableItem[]>([]);
-const createForm = reactive({
-  genType: undefined as number | undefined,
-  tableName: "",
-  moduleName: "",
-  businessName: "",
-  varName: "",
+const tableSearchName = ref('');
+
+const tableColumns = [
+  { dataIndex: 'tableName', title: '表名' },
+  { dataIndex: 'tableComment', title: '表注释' },
+  { key: 'action', title: '操作', width: 120 },
+];
+
+async function openTableModal() {
+  tableModalOpen.value = true;
+  await loadDbTables();
+}
+
+async function loadDbTables() {
+  tableLoading.value = true;
+  try {
+    dbTables.value = await getGenTableListApi(
+      tableSearchName.value || undefined,
+    );
+  } finally {
+    tableLoading.value = false;
+  }
+}
+
+// 导入表：弹出简易表单
+const importModalOpen = ref(false);
+const importFormRef = ref();
+const importForm = reactive({
+  businessName: '',
+  moduleName: '',
+  tableComment: '',
+  tableName: '',
 });
 
-/** snake_case 转 PascalCase */
-function snakeToPascal(s: string): string {
-  return s
-    .split("_")
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join("");
+const importRules = {
+  businessName: [
+    { message: '请输入业务名称', required: true, trigger: 'blur' },
+  ],
+  moduleName: [{ message: '请输入模块名称', required: true, trigger: 'blur' }],
+};
+
+function handleImport(record: GenApi.TableItem) {
+  importForm.tableName = record.tableName;
+  importForm.tableComment = record.tableComment;
+  importForm.moduleName = '';
+  importForm.businessName = '';
+  importModalOpen.value = true;
 }
 
-/** 推断模块名称（取表名前缀） */
-function inferModuleName(tableName: string): string {
-  const prefixMap: Record<string, string> = {
-    sys: "system",
-    gen: "dev",
-  };
-  const parts = tableName.split("_");
-  if (parts.length > 1) {
-    const prefix = parts[0]!;
-    return prefixMap[prefix] || prefix;
-  }
-  return "";
-}
-
-/** 打开立即生成弹窗 */
-async function openCreateModal() {
-  createForm.genType = undefined;
-  createForm.tableName = "";
-  createForm.moduleName = "";
-  createForm.businessName = "";
-  createForm.varName = "";
-  createOpen.value = true;
+async function handleImportOk() {
   try {
-    dbTables.value = await getGenTableListApi();
-  } catch {
-    // 加载失败不阻塞弹窗
-  }
-}
-
-/** 选择表后自动填充 */
-function handleTableSelect(tableName: string) {
-  const table = dbTables.value.find((t) => t.tableName === tableName);
-  if (table) {
-    createForm.moduleName = inferModuleName(tableName);
-    createForm.businessName = table.tableComment;
-    createForm.varName = snakeToPascal(tableName);
-  }
-}
-
-/** 提交立即生成 */
-async function handleCreateSubmit() {
-  if (!createForm.genType) {
-    message.warning("请选择生成类型");
-    return;
-  }
-  if (!createForm.tableName) {
-    message.warning("请选择数据库表");
-    return;
-  }
-  if (!createForm.moduleName) {
-    message.warning("请输入模块名称");
-    return;
-  }
-  if (!createForm.varName) {
-    message.warning("请输入实体命名");
-    return;
-  }
-  createLoading.value = true;
-  try {
-    const result = await editGenCodesApi({
-      genType: createForm.genType,
-      tableName: createForm.tableName,
-      moduleName: createForm.moduleName,
-      businessName: createForm.businessName,
-      varName: createForm.varName,
+    await importFormRef.value?.validateFields();
+    await editGenCodesApi({
+      businessName: importForm.businessName,
+      moduleName: importForm.moduleName,
+      tableComment: importForm.tableComment,
+      tableName: importForm.tableName,
     });
-    message.success("创建成功");
-    createOpen.value = false;
-    router.push(`/dev/gen/config/${result.id}`);
-  } finally {
-    createLoading.value = false;
+    message.success('导入成功');
+    importModalOpen.value = false;
+    tableModalOpen.value = false;
+    await loadData();
+  } catch {
+    // 校验失败不处理
   }
 }
 
-onMounted(async () => {
+// ========== 代码预览 ==========
+const previewOpen = ref(false);
+const previewLoading = ref(false);
+const previewFiles = ref<GenApi.PreviewFile[]>([]);
+const previewActiveKey = ref('');
+
+async function handlePreview(record: GenApi.CodesItem) {
+  previewLoading.value = true;
+  previewOpen.value = true;
   try {
-    selects.value = await getGenSelectsApi();
-  } catch {
-    // 选项加载失败不阻塞页面
+    const data = await previewGenCodeApi({
+      comment: record.tableComment,
+      module: record.moduleName,
+      schema: record.schemaName,
+      tableName: record.tableName,
+    });
+    previewFiles.value = data.files;
+    previewActiveKey.value = data.files.length > 0 ? data.files[0]!.name : '';
+  } finally {
+    previewLoading.value = false;
   }
+}
+
+// ========== 代码生成 ==========
+async function handleExecute(record: GenApi.CodesItem) {
+  Modal.confirm({
+    content: `确定要生成"${record.tableName}"的代码吗？`,
+    title: '确认生成',
+    async onOk() {
+      const data = await executeGenCodeApi({
+        comment: record.tableComment,
+        module: record.moduleName,
+        schema: record.schemaName,
+        tableName: record.tableName,
+      });
+      Modal.success({
+        content: `已生成 ${data.files.length} 个文件：\n${data.files.join('\n')}`,
+        title: '生成成功',
+        width: 520,
+      });
+    },
+  });
+}
+
+onMounted(() => {
   loadData();
 });
 </script>
@@ -235,45 +219,27 @@ onMounted(async () => {
     <!-- 搜索区域 -->
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="生成类型">
-          <a-select
-            v-model:value="searchForm.genType"
-            :options="selects.genTypes"
+        <a-form-item label="表名">
+          <a-input
+            v-model:value="searchForm.tableName"
             allow-clear
-            placeholder="请选择"
-            style="width: 160px"
+            placeholder="请输入表名"
           />
         </a-form-item>
-        <a-form-item label="实体命名">
-          <a-input v-model:value="searchForm.varName" allow-clear placeholder="请输入实体命名" />
-        </a-form-item>
-        <a-form-item label="生成状态">
-          <a-select
-            v-model:value="searchForm.genStatus"
-            allow-clear
-            placeholder="请选择"
-            style="width: 120px"
-          >
-            <a-select-option :value="-1">全部</a-select-option>
-            <a-select-option :value="0">未生成</a-select-option>
-            <a-select-option :value="1">已生成</a-select-option>
-          </a-select>
-        </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">查询</a-button>
+          <a-button type="primary" @click="handleSearch">搜索</a-button>
           <a-button class="ml-2" @click="handleReset">重置</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
-    <!-- 操作按钮 + 列表 -->
+    <!-- 配置列表 -->
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">代码生成</span>
-        <a-space>
-          <a-button type="primary" @click="openCreateModal"> 立即生成 </a-button>
-          <a-button danger @click="handleBatchDelete">批量删除</a-button>
-        </a-space>
+        <a-button type="primary" @click="openTableModal">
+          选择数据库表
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -286,32 +252,28 @@ onMounted(async () => {
           showSizeChanger: true,
           showTotal: (total: number) => `共 ${total} 条`,
         }"
-        :row-selection="{
-          selectedRowKeys,
-          onChange: (keys: number[]) => (selectedRowKeys = keys),
-        }"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: 1000 }"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <!-- 生成类型 -->
-          <template v-if="column.dataIndex === 'genType'">
-            <a-tag color="blue">{{ getGenTypeLabel(record.genType) }}</a-tag>
-          </template>
-          <!-- 生成状态 -->
-          <template v-else-if="column.dataIndex === 'genStatus'">
-            <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
-              {{ record.genStatus === 1 ? "已生成" : "未生成" }}
-            </a-tag>
-          </template>
-          <!-- 操作 -->
-          <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="router.push(`/dev/gen/config/${record.id}`)">
-              生成配置
+          <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handlePreview(record)">
+              预览
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button size="small" type="link" @click="handleExecute(record)">
+              生成
+            </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              编辑
+            </a-button>
+            <a-button
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               删除
             </a-button>
           </template>
@@ -319,43 +281,101 @@ onMounted(async () => {
       </a-table>
     </a-card>
 
-    <!-- 立即生成弹窗 -->
+    <!-- 编辑弹窗 -->
+    <GenEdit
+      v-model:open="editOpen"
+      :record="editRecord"
+      @success="handleSuccess"
+    />
+
+    <!-- 数据库表选择弹窗 -->
     <a-modal
-      v-model:open="createOpen"
-      :confirm-loading="createLoading"
-      title="立即生成"
-      @ok="handleCreateSubmit"
+      v-model:open="tableModalOpen"
+      :footer="null"
+      title="选择数据库表"
+      width="700px"
     >
-      <a-form :label-col="{ span: 5 }">
-        <a-form-item label="生成类型" required>
-          <a-select
-            v-model:value="createForm.genType"
-            :options="selects.genTypes"
-            placeholder="请选择生成类型"
+      <div class="mb-4">
+        <a-input-search
+          v-model:value="tableSearchName"
+          allow-clear
+          placeholder="搜索表名"
+          style="width: 300px"
+          @search="loadDbTables"
+        />
+      </div>
+      <a-table
+        :columns="tableColumns"
+        :data-source="dbTables"
+        :loading="tableLoading"
+        :pagination="false"
+        row-key="tableName"
+        size="middle"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleImport(record)">
+              导入
+            </a-button>
+          </template>
+        </template>
+      </a-table>
+    </a-modal>
+
+    <!-- 导入配置表单弹窗 -->
+    <a-modal
+      v-model:open="importModalOpen"
+      title="导入表配置"
+      @ok="handleImportOk"
+    >
+      <a-form
+        ref="importFormRef"
+        :label-col="{ span: 5 }"
+        :model="importForm"
+        :rules="importRules"
+      >
+        <a-form-item label="表名">
+          <a-input :value="importForm.tableName" disabled />
+        </a-form-item>
+        <a-form-item label="表注释">
+          <a-input v-model:value="importForm.tableComment" disabled />
+        </a-form-item>
+        <a-form-item label="模块名称" name="moduleName">
+          <a-input
+            v-model:value="importForm.moduleName"
+            placeholder="请输入模块名称，如 system"
           />
         </a-form-item>
-        <a-form-item label="数据库表" required>
-          <a-select
-            v-model:value="createForm.tableName"
-            placeholder="请选择数据库表"
-            show-search
-            @change="handleTableSelect"
-          >
-            <a-select-option v-for="t in dbTables" :key="t.tableName" :value="t.tableName">
-              {{ t.tableName }} ({{ t.tableComment }})
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="模块名称" required>
-          <a-input v-model:value="createForm.moduleName" placeholder="请输入模块名称，如 system" />
-        </a-form-item>
-        <a-form-item label="业务名称">
-          <a-input v-model:value="createForm.businessName" placeholder="请输入业务名称" />
-        </a-form-item>
-        <a-form-item label="实体命名" required>
-          <a-input v-model:value="createForm.varName" placeholder="请输入实体命名，如 SysUser" />
+        <a-form-item label="业务名称" name="businessName">
+          <a-input
+            v-model:value="importForm.businessName"
+            placeholder="请输入业务名称，如 user"
+          />
         </a-form-item>
       </a-form>
+    </a-modal>
+
+    <!-- 代码预览弹窗 -->
+    <a-modal
+      v-model:open="previewOpen"
+      :footer="null"
+      title="代码预览"
+      width="900px"
+    >
+      <a-spin :spinning="previewLoading">
+        <a-tabs v-model:activeKey="previewActiveKey">
+          <a-tab-pane
+            v-for="file in previewFiles"
+            :key="file.name"
+            :tab="file.name"
+          >
+            <div class="text-xs text-gray-500 mb-2">{{ file.path }}</div>
+            <pre
+              class="max-h-[500px] overflow-auto rounded bg-gray-50 p-4"
+            ><code class="text-sm" style="font-family: 'Courier New', Courier, monospace;">{{ file.content }}</code></pre>
+          </a-tab-pane>
+        </a-tabs>
+      </a-spin>
     </a-modal>
   </div>
 </template>

@@ -7,8 +7,6 @@ import { initStores } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antd';
 
-import Antd from 'ant-design-vue';
-
 import { useTitle } from '@vueuse/core';
 
 import { $t, setupI18n } from '#/locales';
@@ -35,9 +33,6 @@ async function bootstrap(namespace: string) {
   // });
 
   const app = createApp(App);
-
-  // 全局注册 Ant Design Vue 组件（a-card、a-table、a-form 等）
-  app.use(Antd);
 
   // 注册v-loading指令
   registerLoadingDirective(app, {

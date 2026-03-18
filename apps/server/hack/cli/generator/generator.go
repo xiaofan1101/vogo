@@ -2,6 +2,7 @@ package generator
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,122 @@ import (
 
 	"vogo/hack/cli/parser"
 )
+
+// GenColumn 模板中使用的列配置（从 masterColumns JSON 解析）
+type GenColumn struct {
+	Name         string      `json:"name"`
+	Dc           string      `json:"dc"`
+	DataType     string      `json:"dataType"`
+	SqlType      string      `json:"sqlType"`
+	Length       int64       `json:"length"`
+	IsAllowNull  string      `json:"isAllowNull"`
+	DefaultValue interface{} `json:"defaultValue"`
+	GoName       string      `json:"goName"`
+	GoType       string      `json:"goType"`
+	TsName       string      `json:"tsName"`
+	TsType       string      `json:"tsType"`
+	IsEdit       bool        `json:"isEdit"`
+	Required     bool        `json:"required"`
+	Unique       bool        `json:"unique"`
+	FormMode     string      `json:"formMode"`
+	FormRole     string      `json:"formRole"`
+	FormGridSpan int         `json:"formGridSpan"`
+	DictType     interface{} `json:"dictType"`
+	IsList       bool        `json:"isList"`
+	IsExport     bool        `json:"isExport"`
+	IsSort       bool        `json:"isSort"`
+	IsQuery      bool        `json:"isQuery"`
+	QueryWhere   string      `json:"queryWhere"`
+	Align        string      `json:"align"`
+	Width        int64       `json:"width"`
+	IsPrimary    bool        `json:"isPrimary"`
+}
+
+// TplDataV2 模板数据（v2，基于 masterColumns 配置）
+type TplDataV2 struct {
+	Table        string
+	Module       string
+	Comment      string
+	Schema       string
+	EntityName   string
+	VarName      string
+	ModulePath   string
+	ShortTable   string
+	GenType      int
+	Options      map[string]interface{}
+	AllColumns   []GenColumn
+	EditColumns  []GenColumn // isEdit=true
+	ListColumns  []GenColumn // isList=true
+	QueryColumns []GenColumn // isQuery=true
+	SortColumns  []GenColumn // isSort=true
+	HasStatus    bool        // 是否有 status 字段
+}
+
+// BuildTplDataV2 构建 V2 模板数据（基于 masterColumns JSON）
+func BuildTplDataV2(tableName, moduleName, comment, schemaName string, genType int, optionsJson string, masterColumnsJson string) (TplDataV2, error) {
+	// 解析 masterColumns JSON
+	var allColumns []GenColumn
+	if masterColumnsJson != "" {
+		if err := json.Unmarshal([]byte(masterColumnsJson), &allColumns); err != nil {
+			return TplDataV2{}, fmt.Errorf("解析 masterColumns JSON 失败: %w", err)
+		}
+	}
+
+	// 解析 options JSON
+	var options map[string]interface{}
+	if optionsJson != "" {
+		if err := json.Unmarshal([]byte(optionsJson), &options); err != nil {
+			return TplDataV2{}, fmt.Errorf("解析 options JSON 失败: %w", err)
+		}
+	}
+
+	// 计算 EntityName、VarName、ShortTable
+	entityName := SnakeToPascal(tableName)
+	shortTable := tableName
+	if strings.HasPrefix(tableName, moduleName+"_") {
+		shortTable = strings.TrimPrefix(tableName, moduleName+"_")
+	}
+
+	// 按条件过滤列
+	var editColumns, listColumns, queryColumns, sortColumns []GenColumn
+	hasStatus := false
+	for _, col := range allColumns {
+		if col.Name == "status" {
+			hasStatus = true
+		}
+		if col.IsEdit {
+			editColumns = append(editColumns, col)
+		}
+		if col.IsList {
+			listColumns = append(listColumns, col)
+		}
+		if col.IsQuery {
+			queryColumns = append(queryColumns, col)
+		}
+		if col.IsSort {
+			sortColumns = append(sortColumns, col)
+		}
+	}
+
+	return TplDataV2{
+		Table:        tableName,
+		Module:       moduleName,
+		Comment:      comment,
+		Schema:       schemaName,
+		EntityName:   entityName,
+		VarName:      PascalToCamel(entityName),
+		ModulePath:   moduleName,
+		ShortTable:   shortTable,
+		GenType:      genType,
+		Options:      options,
+		AllColumns:   allColumns,
+		EditColumns:  editColumns,
+		ListColumns:  listColumns,
+		QueryColumns: queryColumns,
+		SortColumns:  sortColumns,
+		HasStatus:    hasStatus,
+	}, nil
+}
 
 // Config 生成器配置
 type Config struct {
@@ -75,6 +192,40 @@ func BuildTplData(cfg Config) TplData {
 	}
 }
 
+// newFuncMap 创建模板函数映射
+func newFuncMap() template.FuncMap {
+	return template.FuncMap{
+		"toPascal": SnakeToPascal,
+		"toCamel":  func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
+		"toSnake":  func(s string) string { return s },
+		"lower":    strings.ToLower,
+		"upper":    strings.ToUpper,
+		// V2 模板函数
+		"hasDictType": func(dt interface{}) bool {
+			if dt == nil {
+				return false
+			}
+			switch v := dt.(type) {
+			case string:
+				return v != "" && v != "0"
+			case float64:
+				return v != 0
+			case int:
+				return v != 0
+			default:
+				return false
+			}
+		},
+		"isSelectFormMode": func(fm string) bool {
+			switch fm {
+			case "Radio", "Checkbox", "Select", "SelectMultiple", "TreeSelect", "Cascader":
+				return true
+			}
+			return false
+		},
+	}
+}
+
 // RenderTemplate 渲染模板到文件
 func RenderTemplate(tplPath, outputPath string, data interface{}) error {
 	tplContent, err := os.ReadFile(tplPath)
@@ -82,13 +233,7 @@ func RenderTemplate(tplPath, outputPath string, data interface{}) error {
 		return fmt.Errorf("读取模板失败 %s: %w", tplPath, err)
 	}
 
-	funcMap := template.FuncMap{
-		"toPascal": SnakeToPascal,
-		"toCamel":  func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
-		"toSnake":  func(s string) string { return s },
-		"lower":    strings.ToLower,
-		"upper":    strings.ToUpper,
-	}
+	funcMap := newFuncMap()
 
 	tmpl, err := template.New(filepath.Base(tplPath)).Funcs(funcMap).Parse(string(tplContent))
 	if err != nil {
@@ -114,13 +259,7 @@ func RenderTemplateToString(tplPath string, data interface{}) (string, error) {
 		return "", fmt.Errorf("读取模板失败 %s: %w", tplPath, err)
 	}
 
-	funcMap := template.FuncMap{
-		"toPascal": SnakeToPascal,
-		"toCamel":  func(s string) string { return PascalToCamel(SnakeToPascal(s)) },
-		"toSnake":  func(s string) string { return s },
-		"lower":    strings.ToLower,
-		"upper":    strings.ToUpper,
-	}
+	funcMap := newFuncMap()
 
 	tmpl, err := template.New(filepath.Base(tplPath)).Funcs(funcMap).Parse(string(tplContent))
 	if err != nil {

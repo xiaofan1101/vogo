@@ -3,20 +3,20 @@ import { ref, onMounted } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 import {
   get{{.EntityName}}ListApi,
-  delete{{.EntityName}}Api,
-  set{{.EntityName}}StatusApi,
+  delete{{.EntityName}}Api,{{if .HasStatus}}
+  set{{.EntityName}}StatusApi,{{end}}
 } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
-import type { {{.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
+import type { {{$.EntityName}}Api } from '#/api/{{.ModulePath}}/{{.ShortTable}}';
 import EditModal from './edit.vue';
 
 defineOptions({ name: '{{.EntityName}}' });
 
 const loading = ref(false);
-const dataSource = ref<{{.EntityName}}Api.Item[]>([]);
+const dataSource = ref<{{$.EntityName}}Api.Item[]>([]);
 const total = ref(0);
-const queryParams = ref({ page: 1, pageSize: 10, status: undefined as number | undefined });
+const queryParams = ref<{{$.EntityName}}Api.ListParams>({ page: 1, pageSize: 10 });
 const editModalVisible = ref(false);
-const editRecord = ref<{{.EntityName}}Api.Item | null>(null);
+const editRecord = ref<{{$.EntityName}}Api.Item | null>(null);
 
 async function loadData() {
   loading.value = true;
@@ -35,7 +35,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  queryParams.value = { page: 1, pageSize: 10, status: undefined };
+  queryParams.value = { page: 1, pageSize: 10 };
   loadData();
 }
 
@@ -44,7 +44,7 @@ function handleAdd() {
   editModalVisible.value = true;
 }
 
-function handleEdit(record: {{.EntityName}}Api.Item) {
+function handleEdit(record: {{$.EntityName}}Api.Item) {
   editRecord.value = record;
   editModalVisible.value = true;
 }
@@ -59,13 +59,13 @@ function handleDelete(ids: number[]) {
     },
   });
 }
-
+{{if .HasStatus}}
 async function handleStatusChange(id: number, status: number) {
   await set{{.EntityName}}StatusApi(id, status);
   message.success('状态变更成功');
   loadData();
 }
-
+{{end}}
 function handlePageChange(page: number, pageSize: number) {
   queryParams.value.page = page;
   queryParams.value.pageSize = pageSize;
@@ -83,13 +83,32 @@ onMounted(loadData);
 <template>
   <div class="p-4">
     <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item label="状态">
-          <a-select v-model:value="queryParams.status" allow-clear placeholder="请选择" style="width: 120px">
-            <a-select-option :value="1">启用</a-select-option>
-            <a-select-option :value="2">禁用</a-select-option>
+      <a-form layout="inline">{{range .QueryColumns}}{{if eq .FormMode "Input"}}
+        <a-form-item label="{{.Dc}}">
+          <a-input v-model:value="queryParams.{{.TsName}}" allow-clear placeholder="请输入{{.Dc}}" />
+        </a-form-item>{{else if eq .FormMode "InputNumber"}}
+        <a-form-item label="{{.Dc}}">
+          <a-input-number v-model:value="queryParams.{{.TsName}}" placeholder="请输入{{.Dc}}" />
+        </a-form-item>{{else if isSelectFormMode .FormMode}}
+        <a-form-item label="{{.Dc}}">
+          <a-select v-model:value="queryParams.{{.TsName}}" allow-clear placeholder="请选择{{.Dc}}" style="width: 150px">
           </a-select>
-        </a-form-item>
+        </a-form-item>{{else if eq .FormMode "TimeRange"}}
+        <a-form-item label="{{.Dc}}">
+          <a-range-picker v-model:value="queryParams.{{.TsName}}" show-time />
+        </a-form-item>{{else if eq .FormMode "DateRange"}}
+        <a-form-item label="{{.Dc}}">
+          <a-range-picker v-model:value="queryParams.{{.TsName}}" />
+        </a-form-item>{{else if eq .FormMode "Date"}}
+        <a-form-item label="{{.Dc}}">
+          <a-date-picker v-model:value="queryParams.{{.TsName}}" />
+        </a-form-item>{{else if eq .FormMode "Time"}}
+        <a-form-item label="{{.Dc}}">
+          <a-date-picker v-model:value="queryParams.{{.TsName}}" show-time />
+        </a-form-item>{{else}}
+        <a-form-item label="{{.Dc}}">
+          <a-input v-model:value="queryParams.{{.TsName}}" allow-clear placeholder="请输入{{.Dc}}" />
+        </a-form-item>{{end}}{{end}}
         <a-form-item>
           <a-button type="primary" @click="handleSearch">查询</a-button>
           <a-button class="ml-2" @click="handleReset">重置</a-button>
@@ -100,13 +119,13 @@ onMounted(loadData);
       <div class="mb-4">
         <a-button type="primary" @click="handleAdd">新增</a-button>
       </div>
-      <a-table :data-source="dataSource" :loading="loading" :pagination="{ current: queryParams.page, pageSize: queryParams.pageSize, total, onChange: handlePageChange }" row-key="id">{{range .BizColumns}}
-        <a-table-column title="{{if .Comment}}{{.Comment}}{{else}}{{toPascal .Name}}{{end}}" data-index="{{toCamel .Name}}" />{{end}}
-        <a-table-column title="状态" data-index="status">
+      <a-table :data-source="dataSource" :loading="loading" :pagination="{ current: queryParams.page, pageSize: queryParams.pageSize, total, onChange: handlePageChange }" row-key="id">{{range .ListColumns}}{{if eq .Name "status"}}
+        <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}}>
           <template #default="{ record }">
             <a-switch :checked="record.status === 1" @change="handleStatusChange(record.id, record.status === 1 ? 2 : 1)" />
           </template>
-        </a-table-column>
+        </a-table-column>{{else}}
+        <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}} />{{end}}{{end}}
         <a-table-column title="操作" width="150">
           <template #default="{ record }">
             <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>

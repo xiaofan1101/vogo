@@ -6,8 +6,8 @@ import "github.com/gogf/gf/v2/frame/g"
 type {{.EntityName}}ListReq struct {
 	g.Meta   `path:"/admin/{{.ModulePath}}/{{.ShortTable}}/list" method:"get" tags:"{{.Comment}}" summary:"{{.Comment}}列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Status   int    `json:"status"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`{{range .QueryColumns}}
+	{{.GoName}} {{.GoType}} `json:"{{.TsName}}"` // {{.Dc}}{{end}}
 }
 
 // {{.EntityName}}ListRes {{.Comment}}列表响应
@@ -17,17 +17,15 @@ type {{.EntityName}}ListRes struct {
 }
 
 // {{.EntityName}}Item {{.Comment}}列表项
-type {{.EntityName}}Item struct { {{range .Columns}}
-	{{toPascal .Name}} {{.GoType}} `json:"{{toCamel .Name}}"` // {{.Comment}}{{end}}
+type {{.EntityName}}Item struct { {{range .ListColumns}}
+	{{.GoName}} {{.GoType}} `json:"{{.TsName}}"` // {{.Dc}}{{end}}
 }
 
 // {{.EntityName}}EditReq {{.Comment}}新增/编辑请求
 type {{.EntityName}}EditReq struct {
 	g.Meta `path:"/admin/{{.ModulePath}}/{{.ShortTable}}/edit" method:"post" tags:"{{.Comment}}" summary:"{{.Comment}}新增/编辑"`
-	Id     int64 `json:"id"`{{range .BizColumns}}
-	{{toPascal .Name}} {{.GoType}} `json:"{{toCamel .Name}}"` // {{.Comment}}{{end}}
-	Status int    `json:"status"`
-	Remark string `json:"remark"`
+	Id     int64 `json:"id"`{{range .EditColumns}}
+	{{.GoName}} {{.GoType}} `json:"{{.TsName}}"{{if .Required}} v:"required#{{.Dc}}不能为空"{{end}}` // {{.Dc}}{{end}}
 }
 
 // {{.EntityName}}EditRes {{.Comment}}新增/编辑响应
@@ -41,7 +39,7 @@ type {{.EntityName}}DeleteReq struct {
 
 // {{.EntityName}}DeleteRes {{.Comment}}删除响应
 type {{.EntityName}}DeleteRes struct{}
-
+{{if .HasStatus}}
 // {{.EntityName}}StatusReq {{.Comment}}状态变更请求
 type {{.EntityName}}StatusReq struct {
 	g.Meta `path:"/admin/{{.ModulePath}}/{{.ShortTable}}/status" method:"post" tags:"{{.Comment}}" summary:"{{.Comment}}状态变更"`
@@ -51,3 +49,4 @@ type {{.EntityName}}StatusReq struct {
 
 // {{.EntityName}}StatusRes {{.Comment}}状态变更响应
 type {{.EntityName}}StatusRes struct{}
+{{end}}

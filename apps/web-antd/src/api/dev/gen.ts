@@ -1,102 +1,206 @@
-import { requestClient } from '#/api/request';
+import { requestClient } from "#/api/request";
 
 export namespace GenApi {
+  // 数据库表
   export interface TableItem {
     tableName: string;
     tableComment: string;
   }
+
+  // 列信息
   export interface ColumnItem {
     name: string;
     type: string;
+    sqlType: string;
+    length: number;
     goType: string;
     tsType: string;
     comment: string;
     isNullable: boolean;
     isPrimary: boolean;
+    index: string;
   }
+
+  // 配置列表项
   export interface CodesItem {
     id: number;
+    genType: number;
+    genTemplate: number;
+    varName: string;
+    dbName: string;
+    tableName: string;
+    tableComment: string;
+    moduleName: string;
+    businessName: string;
+    genStatus: number;
+    createdAt: string;
+  }
+
+  // 配置详情
+  export interface CodesDetail {
+    id: number;
+    genType: number;
+    genTemplate: number;
+    varName: string;
+    options: GenOptions;
+    dbName: string;
     tableName: string;
     tableComment: string;
     moduleName: string;
     businessName: string;
     schemaName: string;
-    genType: number;
-    genTemplate: string;
-    status: number;
+    masterColumns: MasterColumn[];
+    genStatus: number;
     createdAt: string;
   }
+
+  // Options 结构
+  export interface GenOptions {
+    tree?: { titleColumn?: string; styleType?: number };
+    headOps?: string[];
+    columnOps?: string[];
+    autoOps?: string[];
+    menu?: { pid?: number; icon?: string; name?: string; sort?: number };
+    presetStep?: { formGridCols?: number };
+  }
+
+  // 字段配置
+  export interface MasterColumn {
+    id: number;
+    name: string;
+    dc: string;
+    dataType: string;
+    sqlType: string;
+    length: number;
+    isAllowNull: string;
+    defaultValue: any;
+    index: string;
+    extra: string;
+    goName: string;
+    goType: string;
+    tsName: string;
+    tsType: string;
+    isEdit: boolean;
+    required: boolean;
+    unique: boolean;
+    formMode: string;
+    formRole: string;
+    formGridSpan: number;
+    dictType: any;
+    isList: boolean;
+    isExport: boolean;
+    isSort: boolean;
+    isQuery: boolean;
+    queryWhere: string;
+    align: string;
+    width: number;
+  }
+
+  // 编辑参数
   export interface EditParams {
     id?: number;
+    genType: number;
+    genTemplate?: number;
+    varName: string;
+    dbName?: string;
     tableName: string;
     tableComment?: string;
     moduleName: string;
     businessName: string;
     schemaName?: string;
-    genType?: number;
-    genTemplate?: string;
     options?: string;
     masterColumns?: string;
     remark?: string;
   }
+
+  // 选项数据
+  export interface SelectOption {
+    value: any;
+    label: string;
+  }
+
+  export interface SelectsData {
+    genTypes: SelectOption[];
+    formModes: SelectOption[];
+    formRoles: SelectOption[];
+    queryWheres: SelectOption[];
+    tableAligns: SelectOption[];
+    dictTypes: SelectOption[];
+  }
+
+  // 预览文件
   export interface PreviewFile {
     name: string;
     path: string;
     content: string;
   }
+
+  // 列表查询参数
+  export interface ListParams {
+    page?: number;
+    pageSize?: number;
+    genType?: number;
+    varName?: string;
+    genStatus?: number;
+  }
 }
 
+/** 获取未导入的数据库表 */
 export async function getGenTableListApi(tableName?: string) {
-  return requestClient.get<GenApi.TableItem[]>('/admin/gen/table/list', {
+  return requestClient.get<GenApi.TableItem[]>("/admin/gen/table/list", {
     params: { tableName },
   });
 }
 
-export async function getGenColumnListApi(
-  tableName: string,
-  schema = 'shared',
-) {
-  return requestClient.get<GenApi.ColumnItem[]>('/admin/gen/column/list', {
+/** 获取表列信息 */
+export async function getGenColumnListApi(tableName: string, schema = "shared") {
+  return requestClient.get<GenApi.ColumnItem[]>("/admin/gen/column/list", {
     params: { tableName, schema },
   });
 }
 
-export async function getGenCodesListApi(params: {
-  page?: number;
-  pageSize?: number;
-  tableName?: string;
-}) {
-  return requestClient.get<{ items: GenApi.CodesItem[]; total: number }>(
-    '/admin/gen/list',
-    { params },
-  );
+/** 获取配置列表 */
+export async function getGenCodesListApi(params: GenApi.ListParams) {
+  return requestClient.get<{ items: GenApi.CodesItem[]; total: number }>("/admin/gen/list", {
+    params,
+  });
 }
 
+/** 获取配置详情 */
+export async function getGenDetailApi(id: number) {
+  return requestClient.get<GenApi.CodesDetail>("/admin/gen/detail", {
+    params: { id },
+  });
+}
+
+/** 保存配置 */
 export async function editGenCodesApi(data: GenApi.EditParams) {
-  return requestClient.post('/admin/gen/edit', data);
+  return requestClient.post<{ id: number }>("/admin/gen/edit", data);
 }
 
+/** 删除配置 */
 export async function deleteGenCodesApi(ids: number[]) {
-  return requestClient.post('/admin/gen/delete', { ids });
+  return requestClient.post("/admin/gen/delete", { ids });
 }
 
-export async function previewGenCodeApi(params: {
-  comment?: string;
-  module: string;
-  schema?: string;
-  tableName: string;
-}) {
-  return requestClient.get<{ files: GenApi.PreviewFile[] }>(
-    '/admin/gen/preview',
-    { params },
-  );
+/** 同步字段 */
+export async function syncGenColumnsApi(id: number, reset = false) {
+  return requestClient.post("/admin/gen/sync-columns", { id, reset });
 }
 
-export async function executeGenCodeApi(data: {
-  comment?: string;
-  module: string;
-  schema?: string;
-  tableName: string;
-}) {
-  return requestClient.post<{ files: string[] }>('/admin/gen/execute', data);
+/** 预览代码 */
+export async function previewGenCodeApi(id: number) {
+  return requestClient.get<{ files: GenApi.PreviewFile[] }>("/admin/gen/preview", {
+    params: { id },
+  });
+}
+
+/** 执行生成 */
+export async function executeGenCodeApi(id: number) {
+  return requestClient.post<{ files: string[] }>("/admin/gen/execute", { id });
+}
+
+/** 获取选项数据 */
+export async function getGenSelectsApi() {
+  return requestClient.get<GenApi.SelectsData>("/admin/gen/selects");
 }

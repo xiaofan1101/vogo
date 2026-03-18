@@ -3,19 +3,17 @@ import { requestClient } from '#/api/request';
 export namespace {{.EntityName}}Api {
   export interface ListParams {
     page?: number;
-    pageSize?: number;
-    status?: number;
+    pageSize?: number;{{range .QueryColumns}}
+    {{.TsName}}?: {{.TsType}};{{end}}
   }
 
-  export interface Item { {{range .Columns}}
-    {{toCamel .Name}}?: {{.TsType}};{{end}}
+  export interface Item { {{range .ListColumns}}
+    {{.TsName}}?: {{.TsType}};{{end}}
   }
 
   export interface EditParams {
-    id?: number;{{range .BizColumns}}
-    {{toCamel .Name}}?: {{.TsType}};{{end}}
-    status?: number;
-    remark?: string;
+    id?: number;{{range .EditColumns}}
+    {{.TsName}}?: {{.TsType}};{{end}}
   }
 
   export interface ListResult {
@@ -35,7 +33,8 @@ export async function edit{{.EntityName}}Api(data: {{.EntityName}}Api.EditParams
 export async function delete{{.EntityName}}Api(ids: number[]) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/delete', { ids });
 }
-
+{{if .HasStatus}}
 export async function set{{.EntityName}}StatusApi(id: number, status: number) {
   return requestClient.post('/admin/{{.ModulePath}}/{{.ShortTable}}/status', { id, status });
 }
+{{end}}

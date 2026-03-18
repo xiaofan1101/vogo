@@ -1,14 +1,15 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Modal, message } from "ant-design-vue";
+
+import { message, Modal } from "ant-design-vue";
 
 import {
   editGenCodesApi,
   executeGenCodeApi,
+  type GenApi,
   getGenDetailApi,
   getGenSelectsApi,
-  type GenApi,
   previewGenCodeApi,
   syncGenColumnsApi,
 } from "#/api/dev/gen";
@@ -262,7 +263,7 @@ onMounted(loadData);
     <!-- Tabs -->
     <a-card>
       <a-spin :spinning="loading">
-        <a-tabs v-model:activeKey="activeTab">
+        <a-tabs v-model:active-key="activeTab">
           <!-- 基本信息 -->
           <a-tab-pane key="basic" tab="基本信息">
             <a-form :label-col="{ span: 8 }" :wrapper-col="{ span: 16 }">
@@ -517,7 +518,7 @@ onMounted(loadData);
 
     <!-- 预览弹窗 -->
     <a-modal v-model:open="previewOpen" :footer="null" title="代码预览" width="900px">
-      <a-tabs v-model:activeKey="previewActiveKey">
+      <a-tabs v-model:active-key="previewActiveKey">
         <a-tab-pane v-for="file in previewFiles" :key="file.name" :tab="file.name">
           <div class="mb-2 text-xs text-gray-500">{{ file.path }}</div>
           <pre

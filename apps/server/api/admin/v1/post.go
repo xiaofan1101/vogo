@@ -6,7 +6,7 @@ import "github.com/gogf/gf/v2/frame/g"
 type PostListReq struct {
 	g.Meta   `path:"/list" method:"get" tags:"岗位管理" summary:"获取岗位列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
 	Name     string `json:"name"`
 	Status   int    `json:"status"`
 }

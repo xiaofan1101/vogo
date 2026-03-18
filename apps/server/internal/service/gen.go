@@ -217,6 +217,13 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 	if req.VarName == "" {
 		req.VarName = generator.SnakeToPascal(req.TableName)
 	}
+	// JSONB 字段不能为空字符串，需要合法的 JSON
+	if req.Options == "" {
+		req.Options = "{}"
+	}
+	if req.MasterColumns == "" {
+		req.MasterColumns = "[]"
+	}
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,

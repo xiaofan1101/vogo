@@ -102,12 +102,12 @@ func OperLog(r *ghttp.Request) {
 	// 异步写入日志（使用独立 context，避免请求结束后 ctx 被取消）
 	go func() {
 		asyncCtx := gctx.New()
-		_, err := g.DB().Raw(
+		_, err := g.DB().Ctx(asyncCtx).Exec(asyncCtx,
 			`INSERT INTO shared.sys_log (id, tenant_id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
 			id, tenantId, title, method, path, ip, userAgent,
 			requestBody, responseBody, status, duration, userId, username, time.Now(),
-		).Exec()
+		)
 		if err != nil {
 			g.Log().Errorf(asyncCtx, "写入操作日志失败: %v", err)
 		}

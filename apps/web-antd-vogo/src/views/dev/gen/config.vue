@@ -81,7 +81,7 @@ const masterColumns = [
   { dataIndex: "formMode", title: "表单组件", width: 140 },
   { dataIndex: "dictType", title: "绑定字典", width: 120 },
   { dataIndex: "formRole", title: "验证规则", width: 100 },
-  { dataIndex: "formGridSpan", title: "栅格", width: 80 },
+  { dataIndex: "formGridSpan", key: "formGridSpan", width: 140 },
   { dataIndex: "isList", title: "列表", width: 50 },
   { dataIndex: "isExport", title: "导出", width: 50 },
   { dataIndex: "isSort", title: "排序", width: 50 },
@@ -373,21 +373,10 @@ onMounted(loadData);
 
           <!-- 主表字段 -->
           <a-tab-pane key="columns" tab="主表字段">
-            <div class="mb-4 flex items-center justify-between">
+            <div class="mb-4">
               <a-space>
                 <a-button danger @click="handleSync(true)">重置字段</a-button>
                 <a-button @click="handleSync(false)">同步字段</a-button>
-              </a-space>
-              <a-space>
-                <span>栅格</span>
-                <a-tooltip title="设置生成代码中编辑表单的一行几列布局，下方每个字段可设置占几列位置">
-                  <span style="cursor: help">&#9432;</span>
-                </a-tooltip>
-                <a-select
-                  v-model:value="formData.options.presetStep!.formGridCols"
-                  :options="gridColsOptions"
-                  style="width: 120px"
-                />
               </a-space>
             </div>
             <a-table
@@ -398,6 +387,21 @@ onMounted(loadData);
               row-key="id"
               size="small"
             >
+              <!-- 自定义表头：栅格列 -->
+              <template #headerCell="{ column }">
+                <template v-if="column.key === 'formGridSpan'">
+                  <div style="display: flex; align-items: center; gap: 4px">
+                    <span>栅格</span>
+                    <a-select
+                      v-model:value="formData.options.presetStep!.formGridCols"
+                      :options="gridColsOptions"
+                      size="small"
+                      style="width: 90px"
+                      @click.stop
+                    />
+                  </div>
+                </template>
+              </template>
               <template #bodyCell="{ column, record }">
                 <!-- 字段列名（只读） -->
                 <template v-if="column.dataIndex === 'name'">

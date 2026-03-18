@@ -81,7 +81,7 @@ const masterColumns = [
   { dataIndex: "formMode", title: "表单组件", width: 140 },
   { dataIndex: "dictType", title: "绑定字典", width: 120 },
   { dataIndex: "formRole", title: "验证规则", width: 100 },
-  { dataIndex: "formGridSpan", key: "formGridSpan", width: 140 },
+  { dataIndex: "formGridSpan", key: "formGridSpan", width: 200 },
   { dataIndex: "isList", title: "列表", width: 50 },
   { dataIndex: "isExport", title: "导出", width: 50 },
   { dataIndex: "isSort", title: "排序", width: 50 },
@@ -396,7 +396,7 @@ onMounted(loadData);
                       v-model:value="formData.options.presetStep!.formGridCols"
                       :options="gridColsOptions"
                       size="small"
-                      style="width: 90px"
+                      style="width: 110px"
                       @click.stop
                     />
                   </div>

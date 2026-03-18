@@ -108,11 +108,14 @@ func (s *sGen) GetColumnList(ctx context.Context, req *v1.GenColumnListReq) (v1.
 		result = append(result, v1.GenColumnItem{
 			Name:       col.Name,
 			Type:       col.Type,
+			SqlType:    col.SqlType,
+			Length:     col.Length,
 			GoType:     col.GoType,
 			TsType:     col.TsType,
 			Comment:    col.Comment,
 			IsNullable: col.IsNullable,
 			IsPrimary:  col.IsPrimary,
+			Index:      col.Index,
 		})
 	}
 	if result == nil {
@@ -129,9 +132,21 @@ func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesL
 	args := []interface{}{tenantId}
 	argIdx := 2
 
-	if req.TableName != "" {
-		where += fmt.Sprintf(" AND table_name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.TableName+"%")
+	if req.GenType > 0 {
+		where += fmt.Sprintf(" AND gen_type = $%d", argIdx)
+		args = append(args, req.GenType)
+		argIdx++
+	}
+
+	if req.VarName != "" {
+		where += fmt.Sprintf(" AND var_name ILIKE $%d", argIdx)
+		args = append(args, "%"+req.VarName+"%")
+		argIdx++
+	}
+
+	if req.GenStatus >= 0 {
+		where += fmt.Sprintf(" AND gen_status = $%d", argIdx)
+		args = append(args, req.GenStatus)
 		argIdx++
 	}
 
@@ -147,7 +162,7 @@ func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesL
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(
-		"SELECT id, table_name, table_comment, module_name, business_name, schema_name, gen_type, gen_template, status, created_at FROM shared.gen_codes WHERE %s ORDER BY id DESC LIMIT $%d OFFSET $%d",
+		"SELECT id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at FROM shared.gen_codes WHERE %s ORDER BY id DESC LIMIT $%d OFFSET $%d",
 		where, argIdx, argIdx+1,
 	)
 	args = append(args, req.PageSize, offset)
@@ -164,8 +179,23 @@ func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesL
 	return &v1.GenCodesListRes{Items: result, Total: total}, nil
 }
 
+// Detail 获取生成配置详情
+func (s *sGen) Detail(ctx context.Context, req *v1.GenDetailReq) (*v1.GenDetailRes, error) {
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	var result v1.GenDetailRes
+	err := g.DB().Ctx(ctx).Raw(
+		"SELECT id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		req.Id, tenantId,
+	).Scan(&result)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // Edit 创建或更新生成配置
-func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) error {
+func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesEditRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
@@ -173,18 +203,24 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.gen_codes SET table_name=$1, table_comment=$2, module_name=$3, business_name=$4, schema_name=$5, gen_type=$6, gen_template=$7, options=$8, master_columns=$9, remark=$10, updated_by=$11, updated_at=$12 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
-			req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.GenType, req.GenTemplate, req.Options, req.MasterColumns, req.Remark, userId, now, req.Id, tenantId,
+			`UPDATE shared.gen_codes SET gen_type=$1, gen_template=$2, var_name=$3, db_name=$4, table_name=$5, table_comment=$6, module_name=$7, business_name=$8, schema_name=$9, options=$10, master_columns=$11, remark=$12, updated_by=$13, updated_at=$14 WHERE id=$15 AND tenant_id=$16 AND deleted_at IS NULL`,
+			req.GenType, req.GenTemplate, req.VarName, req.DbName, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.Options, req.MasterColumns, req.Remark, userId, now, req.Id, tenantId,
 		)
-		return err
+		if err != nil {
+			return nil, err
+		}
+		return &v1.GenCodesEditRes{Id: req.Id}, nil
 	}
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.gen_codes (id, tenant_id, table_name, table_comment, module_name, business_name, schema_name, gen_type, gen_template, options, master_columns, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		id, tenantId, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.GenType, req.GenTemplate, req.Options, req.MasterColumns, req.Remark, userId, now,
+		`INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, schema_name, options, master_columns, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		id, tenantId, req.GenType, req.GenTemplate, req.VarName, req.DbName, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.Options, req.MasterColumns, req.Remark, userId, now,
 	)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return &v1.GenCodesEditRes{Id: id}, nil
 }
 
 // Delete 删除生成配置
@@ -206,26 +242,50 @@ func (s *sGen) Delete(ctx context.Context, ids []int64) error {
 	return nil
 }
 
+// SyncColumns 同步表字段（暂未实现，后续 Task 完善）
+func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error {
+	// TODO: 实现字段同步逻辑
+	return nil
+}
+
 // Preview 预览生成代码
 func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPreviewRes, error) {
-	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, req.Schema, req.TableName)
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	// 从配置中获取表信息
+	type genConfig struct {
+		TableName    string `json:"table_name"`
+		TableComment string `json:"table_comment"`
+		ModuleName   string `json:"module_name"`
+		SchemaName   string `json:"schema_name"`
+	}
+	var cfg genConfig
+	err := g.DB().Ctx(ctx).Raw(
+		"SELECT table_name, table_comment, module_name, schema_name FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		req.Id, tenantId,
+	).Scan(&cfg)
 	if err != nil {
 		return nil, err
 	}
 
-	if req.Comment == "" {
-		req.Comment = tableInfo.Comment
+	dsn := s.getDSN(ctx)
+	tableInfo, err := parser.ParseTable(dsn, cfg.SchemaName, cfg.TableName)
+	if err != nil {
+		return nil, err
 	}
 
-	cfg := generator.Config{
-		Table:     req.TableName,
-		Module:    req.Module,
-		Comment:   req.Comment,
-		Schema:    req.Schema,
+	if cfg.TableComment == "" {
+		cfg.TableComment = tableInfo.Comment
+	}
+
+	genCfg := generator.Config{
+		Table:     cfg.TableName,
+		Module:    cfg.ModuleName,
+		Comment:   cfg.TableComment,
+		Schema:    cfg.SchemaName,
 		TableInfo: tableInfo,
 	}
-	data := generator.BuildTplData(cfg)
+	data := generator.BuildTplData(genCfg)
 	tplBase := filepath.Join("hack", "cli", "tpl")
 
 	// 定义所有模板及其输出路径
@@ -237,32 +297,32 @@ func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPrevi
 		{
 			name:    "api.go",
 			tplPath: filepath.Join(tplBase, "go", "api.tpl"),
-			outPath: filepath.Join("api", "admin", "v1", req.TableName+".go"),
+			outPath: filepath.Join("api", "admin", "v1", cfg.TableName+".go"),
 		},
 		{
 			name:    "service.go",
 			tplPath: filepath.Join(tplBase, "go", "service.tpl"),
-			outPath: filepath.Join("internal", "service", req.TableName+".go"),
+			outPath: filepath.Join("internal", "service", cfg.TableName+".go"),
 		},
 		{
 			name:    "api.ts",
 			tplPath: filepath.Join(tplBase, "frontend", "antd", "api.ts.tpl"),
-			outPath: filepath.Join("apps", "web-antd", "src", "api", req.Module, data.ShortTable+".ts"),
+			outPath: filepath.Join("apps", "web-antd", "src", "api", cfg.ModuleName, data.ShortTable+".ts"),
 		},
 		{
 			name:    "index.vue",
 			tplPath: filepath.Join(tplBase, "frontend", "antd", "index.vue.tpl"),
-			outPath: filepath.Join("apps", "web-antd", "src", "views", req.Module, data.ShortTable, "index.vue"),
+			outPath: filepath.Join("apps", "web-antd", "src", "views", cfg.ModuleName, data.ShortTable, "index.vue"),
 		},
 		{
 			name:    "edit.vue",
 			tplPath: filepath.Join(tplBase, "frontend", "antd", "edit.vue.tpl"),
-			outPath: filepath.Join("apps", "web-antd", "src", "views", req.Module, data.ShortTable, "edit.vue"),
+			outPath: filepath.Join("apps", "web-antd", "src", "views", cfg.ModuleName, data.ShortTable, "edit.vue"),
 		},
 		{
 			name:    "create_table.sql",
 			tplPath: filepath.Join(tplBase, "sql", "create_table.sql.tpl"),
-			outPath: filepath.Join("manifest", "migrations", req.TableName+".up.sql"),
+			outPath: filepath.Join("manifest", "migrations", cfg.TableName+".up.sql"),
 		},
 	}
 
@@ -285,24 +345,42 @@ func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPrevi
 
 // Execute 执行代码生成（写入文件）
 func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecuteRes, error) {
-	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, req.Schema, req.TableName)
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	// 从配置中获取表信息
+	type genConfig struct {
+		TableName    string `json:"table_name"`
+		TableComment string `json:"table_comment"`
+		ModuleName   string `json:"module_name"`
+		SchemaName   string `json:"schema_name"`
+	}
+	var cfg genConfig
+	err := g.DB().Ctx(ctx).Raw(
+		"SELECT table_name, table_comment, module_name, schema_name FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		req.Id, tenantId,
+	).Scan(&cfg)
 	if err != nil {
 		return nil, err
 	}
 
-	if req.Comment == "" {
-		req.Comment = tableInfo.Comment
+	dsn := s.getDSN(ctx)
+	tableInfo, err := parser.ParseTable(dsn, cfg.SchemaName, cfg.TableName)
+	if err != nil {
+		return nil, err
 	}
 
-	cfg := generator.Config{
-		Table:     req.TableName,
-		Module:    req.Module,
-		Comment:   req.Comment,
-		Schema:    req.Schema,
+	if cfg.TableComment == "" {
+		cfg.TableComment = tableInfo.Comment
+	}
+
+	genCfg := generator.Config{
+		Table:     cfg.TableName,
+		Module:    cfg.ModuleName,
+		Comment:   cfg.TableComment,
+		Schema:    cfg.SchemaName,
 		TableInfo: tableInfo,
 	}
-	data := generator.BuildTplData(cfg)
+	data := generator.BuildTplData(genCfg)
 	tplBase := filepath.Join("hack", "cli", "tpl")
 
 	// 后端模板
@@ -312,11 +390,11 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 	}{
 		{
 			tplPath: filepath.Join(tplBase, "go", "api.tpl"),
-			outPath: filepath.Join("api", "admin", "v1", req.TableName+".go"),
+			outPath: filepath.Join("api", "admin", "v1", cfg.TableName+".go"),
 		},
 		{
 			tplPath: filepath.Join(tplBase, "go", "service.tpl"),
-			outPath: filepath.Join("internal", "service", req.TableName+".go"),
+			outPath: filepath.Join("internal", "service", cfg.TableName+".go"),
 		},
 	}
 
@@ -327,15 +405,15 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 		templates = append(templates,
 			struct{ tplPath, outPath string }{
 				tplPath: filepath.Join(tplBase, "frontend", variant, "api.ts.tpl"),
-				outPath: filepath.Join(appDir, "api", req.Module, data.ShortTable+".ts"),
+				outPath: filepath.Join(appDir, "api", cfg.ModuleName, data.ShortTable+".ts"),
 			},
 			struct{ tplPath, outPath string }{
 				tplPath: filepath.Join(tplBase, "frontend", variant, "index.vue.tpl"),
-				outPath: filepath.Join(appDir, "views", req.Module, data.ShortTable, "index.vue"),
+				outPath: filepath.Join(appDir, "views", cfg.ModuleName, data.ShortTable, "index.vue"),
 			},
 			struct{ tplPath, outPath string }{
 				tplPath: filepath.Join(tplBase, "frontend", variant, "edit.vue.tpl"),
-				outPath: filepath.Join(appDir, "views", req.Module, data.ShortTable, "edit.vue"),
+				outPath: filepath.Join(appDir, "views", cfg.ModuleName, data.ShortTable, "edit.vue"),
 			},
 		)
 	}
@@ -349,7 +427,48 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 		generatedFiles = append(generatedFiles, t.outPath)
 	}
 
+	// 更新生成状态
+	_, _ = g.DB().Ctx(ctx).Exec(ctx,
+		"UPDATE shared.gen_codes SET gen_status = 1, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		req.Id, tenantId,
+	)
+
 	return &v1.GenExecuteRes{Files: generatedFiles}, nil
+}
+
+// Selects 获取选项数据
+func (s *sGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (*v1.GenSelectsRes, error) {
+	res := &v1.GenSelectsRes{}
+
+	// 生成类型
+	for k, v := range consts.GenTypeNameMap {
+		res.GenTypes = append(res.GenTypes, v1.GenSelectOption{Value: k, Label: v})
+	}
+
+	// 表单组件
+	for k, v := range consts.FormModeMap {
+		res.FormModes = append(res.FormModes, v1.GenSelectOption{Value: k, Label: v})
+	}
+
+	// 表单验证
+	for k, v := range consts.FormRoleMap {
+		res.FormRoles = append(res.FormRoles, v1.GenSelectOption{Value: k, Label: v})
+	}
+
+	// 查询方式
+	for k, v := range consts.WhereModeMap {
+		res.QueryWheres = append(res.QueryWheres, v1.GenSelectOption{Value: k, Label: v})
+	}
+
+	// 表格对齐
+	for k, v := range consts.TableAlignMap {
+		res.TableAligns = append(res.TableAligns, v1.GenSelectOption{Value: k, Label: v})
+	}
+
+	// 字典类型（暂返回空列表，后续从字典表查询）
+	res.DictTypes = []v1.GenSelectOption{}
+
+	return res, nil
 }
 
 // contains 简单的字符串包含检查（不区分大小写）

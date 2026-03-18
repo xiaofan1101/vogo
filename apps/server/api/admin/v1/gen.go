@@ -1,6 +1,11 @@
 package v1
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+)
+
+// ========== 数据库表发现 ==========
 
 // GenTableListReq 获取数据库表列表（未导入的）
 type GenTableListReq struct {
@@ -8,10 +13,8 @@ type GenTableListReq struct {
 	TableName string `json:"tableName"`
 }
 
-// GenTableListRes 数据库表列表响应
 type GenTableListRes []GenTableItem
 
-// GenTableItem 数据库表项
 type GenTableItem struct {
 	TableName    string `json:"tableName"`
 	TableComment string `json:"tableComment"`
@@ -24,66 +27,97 @@ type GenColumnListReq struct {
 	Schema    string `json:"schema" d:"shared"`
 }
 
-// GenColumnListRes 表列信息响应
 type GenColumnListRes []GenColumnItem
 
-// GenColumnItem 列信息项
 type GenColumnItem struct {
 	Name       string `json:"name"`
 	Type       string `json:"type"`
+	SqlType    string `json:"sqlType"`
+	Length     int64  `json:"length"`
 	GoType     string `json:"goType"`
 	TsType     string `json:"tsType"`
 	Comment    string `json:"comment"`
 	IsNullable bool   `json:"isNullable"`
 	IsPrimary  bool   `json:"isPrimary"`
+	Index      string `json:"index"`
 }
+
+// ========== 配置管理 ==========
 
 // GenCodesListReq 获取已保存的生成配置列表
 type GenCodesListReq struct {
 	g.Meta    `path:"/list" method:"get" tags:"代码生成" summary:"生成配置列表"`
 	Page      int    `json:"page" d:"1" v:"min:1"`
 	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	TableName string `json:"tableName"`
+	GenType   int    `json:"genType"`
+	VarName   string `json:"varName"`
+	GenStatus int    `json:"genStatus" d:"-1"`
 }
 
-// GenCodesListRes 生成配置列表响应
 type GenCodesListRes struct {
 	Items []GenCodesItem `json:"items"`
 	Total int            `json:"total"`
 }
 
-// GenCodesItem 生成配置项
 type GenCodesItem struct {
 	Id           int64  `json:"id"`
+	GenType      int    `json:"genType"`
+	GenTemplate  int    `json:"genTemplate"`
+	VarName      string `json:"varName"`
+	DbName       string `json:"dbName"`
 	TableName    string `json:"tableName"`
 	TableComment string `json:"tableComment"`
 	ModuleName   string `json:"moduleName"`
 	BusinessName string `json:"businessName"`
-	SchemaName   string `json:"schemaName"`
-	GenType      int    `json:"genType"`
-	GenTemplate  string `json:"genTemplate"`
-	Status       int    `json:"status"`
+	GenStatus    int    `json:"genStatus"`
 	CreatedAt    string `json:"createdAt"`
+}
+
+// GenDetailReq 获取生成配置详情
+type GenDetailReq struct {
+	g.Meta `path:"/detail" method:"get" tags:"代码生成" summary:"获取生成配置详情"`
+	Id     int64 `json:"id" v:"required#ID不能为空"`
+}
+
+type GenDetailRes struct {
+	Id            int64       `json:"id"`
+	GenType       int         `json:"genType"`
+	GenTemplate   int         `json:"genTemplate"`
+	VarName       string      `json:"varName"`
+	Options       *gjson.Json `json:"options"`
+	DbName        string      `json:"dbName"`
+	TableName     string      `json:"tableName"`
+	TableComment  string      `json:"tableComment"`
+	ModuleName    string      `json:"moduleName"`
+	BusinessName  string      `json:"businessName"`
+	SchemaName    string      `json:"schemaName"`
+	MasterColumns *gjson.Json `json:"masterColumns"`
+	GenStatus     int         `json:"genStatus"`
+	CreatedAt     string      `json:"createdAt"`
 }
 
 // GenCodesEditReq 保存/更新生成配置
 type GenCodesEditReq struct {
 	g.Meta        `path:"/edit" method:"post" tags:"代码生成" summary:"保存生成配置"`
 	Id            int64  `json:"id"`
+	GenType       int    `json:"genType" v:"required#生成类型不能为空"`
+	GenTemplate   int    `json:"genTemplate"`
+	VarName       string `json:"varName"`
+	DbName        string `json:"dbName" d:"default"`
 	TableName     string `json:"tableName" v:"required#表名不能为空"`
 	TableComment  string `json:"tableComment"`
 	ModuleName    string `json:"moduleName" v:"required#模块名不能为空"`
 	BusinessName  string `json:"businessName" v:"required#业务名称不能为空"`
 	SchemaName    string `json:"schemaName" d:"shared"`
-	GenType       int    `json:"genType" d:"1"`
-	GenTemplate   string `json:"genTemplate" d:"crud"`
 	Options       string `json:"options"`
 	MasterColumns string `json:"masterColumns"`
 	Remark        string `json:"remark"`
 }
 
-// GenCodesEditRes 保存生成配置响应
-type GenCodesEditRes struct{}
+// GenCodesEditRes 返回记录ID
+type GenCodesEditRes struct {
+	Id int64 `json:"id"`
+}
 
 // GenCodesDeleteReq 删除生成配置
 type GenCodesDeleteReq struct {
@@ -91,40 +125,64 @@ type GenCodesDeleteReq struct {
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的配置"`
 }
 
-// GenCodesDeleteRes 删除生成配置响应
 type GenCodesDeleteRes struct{}
 
-// GenPreviewReq 预览生成代码
-type GenPreviewReq struct {
-	g.Meta    `path:"/preview" method:"get" tags:"代码生成" summary:"预览生成代码"`
-	TableName string `json:"tableName" v:"required#表名不能为空"`
-	Module    string `json:"module" v:"required#模块名不能为空"`
-	Comment   string `json:"comment"`
-	Schema    string `json:"schema" d:"shared"`
+// ========== 字段同步 ==========
+
+// GenSyncColumnsReq 同步表字段
+type GenSyncColumnsReq struct {
+	g.Meta `path:"/sync-columns" method:"post" tags:"代码生成" summary:"同步表字段"`
+	Id     int64 `json:"id" v:"required#ID不能为空"`
+	Reset  bool  `json:"reset"` // true=重置为默认推断值，false=合并同步
 }
 
-// GenPreviewRes 预览生成代码响应
+type GenSyncColumnsRes struct{}
+
+// ========== 代码预览与生成 ==========
+
+// GenPreviewReq 预览生成代码（基于配置ID）
+type GenPreviewReq struct {
+	g.Meta `path:"/preview" method:"get" tags:"代码生成" summary:"预览生成代码"`
+	Id     int64 `json:"id" v:"required#ID不能为空"`
+}
+
 type GenPreviewRes struct {
 	Files []GenPreviewFile `json:"files"`
 }
 
-// GenPreviewFile 预览文件
 type GenPreviewFile struct {
 	Name    string `json:"name"`
 	Path    string `json:"path"`
 	Content string `json:"content"`
 }
 
-// GenExecuteReq 执行代码生成（写入文件）
+// GenExecuteReq 执行代码生成（基于配置ID）
 type GenExecuteReq struct {
-	g.Meta    `path:"/execute" method:"post" tags:"代码生成" summary:"执行代码生成"`
-	TableName string `json:"tableName" v:"required#表名不能为空"`
-	Module    string `json:"module" v:"required#模块名不能为空"`
-	Comment   string `json:"comment"`
-	Schema    string `json:"schema" d:"shared"`
+	g.Meta `path:"/execute" method:"post" tags:"代码生成" summary:"执行代码生成"`
+	Id     int64 `json:"id" v:"required#ID不能为空"`
 }
 
-// GenExecuteRes 执行代码生成响应
 type GenExecuteRes struct {
 	Files []string `json:"files"`
+}
+
+// ========== 选项数据 ==========
+
+// GenSelectsReq 获取选项数据（表单组件/查询方式/字典类型等）
+type GenSelectsReq struct {
+	g.Meta `path:"/selects" method:"get" tags:"代码生成" summary:"获取选项数据"`
+}
+
+type GenSelectOption struct {
+	Value interface{} `json:"value"`
+	Label string      `json:"label"`
+}
+
+type GenSelectsRes struct {
+	GenTypes    []GenSelectOption `json:"genTypes"`
+	FormModes   []GenSelectOption `json:"formModes"`
+	FormRoles   []GenSelectOption `json:"formRoles"`
+	QueryWheres []GenSelectOption `json:"queryWheres"`
+	TableAligns []GenSelectOption `json:"tableAligns"`
+	DictTypes   []GenSelectOption `json:"dictTypes"`
 }

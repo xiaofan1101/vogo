@@ -147,10 +147,13 @@ var (
 						group.Bind(admin.Gen.TableList)
 						group.Bind(admin.Gen.ColumnList)
 						group.Bind(admin.Gen.List)
+						group.Bind(admin.Gen.Detail)
 						group.Bind(admin.Gen.Edit)
 						group.Bind(admin.Gen.Delete)
+						group.Bind(admin.Gen.SyncColumns)
 						group.Bind(admin.Gen.Preview)
 						group.Bind(admin.Gen.Execute)
+						group.Bind(admin.Gen.Selects)
 					})
 					// 在线用户
 					group.Group("/online", func(group *ghttp.RouterGroup) {

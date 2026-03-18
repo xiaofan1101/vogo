@@ -26,16 +26,26 @@ func (c *cGen) List(ctx context.Context, req *v1.GenCodesListReq) (res *v1.GenCo
 	return service.Gen().List(ctx, req)
 }
 
+// Detail 获取生成配置详情
+func (c *cGen) Detail(ctx context.Context, req *v1.GenDetailReq) (res *v1.GenDetailRes, err error) {
+	return service.Gen().Detail(ctx, req)
+}
+
 // Edit 保存或更新生成配置
 func (c *cGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (res *v1.GenCodesEditRes, err error) {
-	err = service.Gen().Edit(ctx, req)
-	return &v1.GenCodesEditRes{}, err
+	return service.Gen().Edit(ctx, req)
 }
 
 // Delete 删除生成配置
 func (c *cGen) Delete(ctx context.Context, req *v1.GenCodesDeleteReq) (res *v1.GenCodesDeleteRes, err error) {
 	err = service.Gen().Delete(ctx, req.Ids)
 	return &v1.GenCodesDeleteRes{}, err
+}
+
+// SyncColumns 同步表字段
+func (c *cGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) (res *v1.GenSyncColumnsRes, err error) {
+	err = service.Gen().SyncColumns(ctx, req)
+	return &v1.GenSyncColumnsRes{}, err
 }
 
 // Preview 预览生成代码
@@ -46,4 +56,9 @@ func (c *cGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (res *v1.GenP
 // Execute 执行代码生成
 func (c *cGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (res *v1.GenExecuteRes, err error) {
 	return service.Gen().Execute(ctx, req)
+}
+
+// Selects 获取选项数据
+func (c *cGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (res *v1.GenSelectsRes, err error) {
+	return service.Gen().Selects(ctx, req)
 }

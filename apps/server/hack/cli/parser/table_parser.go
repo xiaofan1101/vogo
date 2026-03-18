@@ -12,12 +12,16 @@ import (
 type Column struct {
 	Name       string
 	Type       string
+	SqlType    string // SQL类型（如 "varchar(255)"）
+	Length     int64  // 字段长度
 	GoType     string
 	TsType     string
 	Comment    string
 	IsNullable bool
 	IsPrimary  bool
 	Default    string
+	Index      string // 索引类型（"PRI"/"UNI"/""）
+	Extra      string // 额外信息（PostgreSQL中为空）
 }
 
 // TableInfo 表信息
@@ -51,15 +55,23 @@ func ParseTable(dsn, schema, tableName string) (*TableInfo, error) {
 		SELECT
 			c.column_name,
 			c.data_type,
+			COALESCE(c.character_maximum_length::bigint, 0),
+			CASE
+				WHEN c.data_type = 'character varying' THEN 'varchar(' || COALESCE(c.character_maximum_length::text, '255') || ')'
+				WHEN c.data_type = 'character' THEN 'char(' || COALESCE(c.character_maximum_length::text, '1') || ')'
+				WHEN c.data_type = 'numeric' THEN 'numeric(' || COALESCE(c.numeric_precision::text, '10') || ',' || COALESCE(c.numeric_scale::text, '0') || ')'
+				ELSE c.data_type
+			END,
 			COALESCE(c.column_default, ''),
 			c.is_nullable = 'YES',
 			COALESCE(pgd.description, ''),
-			COALESCE(tc.constraint_type = 'PRIMARY KEY', false)
+			COALESCE(tc.constraint_type = 'PRIMARY KEY', false),
+			COALESCE(tc.constraint_type, '')
 		FROM information_schema.columns c
 		LEFT JOIN pg_catalog.pg_statio_all_tables st ON st.schemaname = c.table_schema AND st.relname = c.table_name
 		LEFT JOIN pg_catalog.pg_description pgd ON pgd.objoid = st.relid AND pgd.objsubid = c.ordinal_position
 		LEFT JOIN information_schema.key_column_usage kcu ON kcu.table_schema = c.table_schema AND kcu.table_name = c.table_name AND kcu.column_name = c.column_name
-		LEFT JOIN information_schema.table_constraints tc ON tc.table_schema = kcu.table_schema AND tc.table_name = kcu.table_name AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'PRIMARY KEY'
+		LEFT JOIN information_schema.table_constraints tc ON tc.table_schema = kcu.table_schema AND tc.table_name = kcu.table_name AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type IN ('PRIMARY KEY', 'UNIQUE')
 		WHERE c.table_schema = $1 AND c.table_name = $2
 		ORDER BY c.ordinal_position
 	`, schema, tableName)
@@ -70,10 +82,21 @@ func ParseTable(dsn, schema, tableName string) (*TableInfo, error) {
 
 	for rows.Next() {
 		var col Column
-		err = rows.Scan(&col.Name, &col.Type, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary)
+		var constraintType string
+		err = rows.Scan(&col.Name, &col.Type, &col.Length, &col.SqlType, &col.Default, &col.IsNullable, &col.Comment, &col.IsPrimary, &constraintType)
 		if err != nil {
 			return nil, err
 		}
+		// 映射约束类型
+		switch constraintType {
+		case "PRIMARY KEY":
+			col.Index = "PRI"
+		case "UNIQUE":
+			col.Index = "UNI"
+		default:
+			col.Index = ""
+		}
+		col.Extra = ""
 		col.GoType = pgTypeToGoType(col.Type)
 		col.TsType = pgTypeToTsType(col.Type)
 		info.Columns = append(info.Columns, col)

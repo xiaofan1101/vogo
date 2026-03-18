@@ -19,6 +19,7 @@ type OnlineItem struct {
 	Username  string `json:"username"`
 	RealName  string `json:"realName"`
 	Ip        string `json:"ip"`
+	UserAgent string `json:"userAgent"`
 	LoginTime string `json:"loginTime"`
 }
 

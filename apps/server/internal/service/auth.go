@@ -77,6 +77,12 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		roleCodes = append(roleCodes, v.String())
 	}
 
+	// 保存在线会话到 Redis
+	r := ghttp.RequestFromCtx(ctx)
+	if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, user.Username, user.RealName, r.GetClientIp(), r.UserAgent()); saveErr != nil {
+		g.Log().Warningf(ctx, "保存在线会话失败: %v", saveErr)
+	}
+
 	res = &v1.LoginRes{
 		UserId:      user.Id,
 		Username:    user.Username,

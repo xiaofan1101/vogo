@@ -8,6 +8,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/service"
 	"vogo/utility"
 )
 
@@ -37,6 +38,12 @@ func AdminAuth(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeyUsername, claims.Username)
 	r.SetCtxVar(consts.CtxKeyTenantId, claims.TenantId)
 	r.SetCtxVar(consts.CtxKeyRoleIds, claims.RoleIds)
+
+	// 检查用户是否在线（Redis 会话是否存在）
+	if !service.Online().IsOnline(ctx, claims.TenantId, claims.UserId) {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		return
+	}
 
 	r.Middleware.Next()
 }

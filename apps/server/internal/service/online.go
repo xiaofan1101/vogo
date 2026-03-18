@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
@@ -18,28 +20,144 @@ func Online() *sOnline {
 	return onlineService
 }
 
-// List 获取在线用户列表（占位实现，返回当前用户）
+// onlineSession Redis 中存储的会话信息
+type onlineSession struct {
+	UserId    int64  `json:"userId"`
+	Username  string `json:"username"`
+	RealName  string `json:"realName"`
+	Ip        string `json:"ip"`
+	UserAgent string `json:"userAgent"`
+	LoginTime string `json:"loginTime"`
+}
+
+func onlineKey(tenantId string, userId int64) string {
+	return fmt.Sprintf("online:%s:%d", tenantId, userId)
+}
+
+// SaveSession 保存在线会话到 Redis
+func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, username, realName, ip, userAgent string) error {
+	session := onlineSession{
+		UserId:    userId,
+		Username:  username,
+		RealName:  realName,
+		Ip:        ip,
+		UserAgent: userAgent,
+		LoginTime: time.Now().Format("2006-01-02 15:04:05"),
+	}
+
+	data, err := json.Marshal(session)
+	if err != nil {
+		return err
+	}
+
+	expire, _ := g.Cfg().Get(ctx, "jwt.accessExpire", 7200)
+	ttl := expire.Int64()
+
+	key := onlineKey(tenantId, userId)
+	_, err = g.Redis().Set(ctx, key, string(data))
+	if err != nil {
+		return err
+	}
+	_, err = g.Redis().Expire(ctx, key, ttl)
+	return err
+}
+
+// RemoveSession 移除在线会话
+func (s *sOnline) RemoveSession(ctx context.Context, tenantId string, userId int64) error {
+	_, err := g.Redis().Del(ctx, onlineKey(tenantId, userId))
+	return err
+}
+
+// IsOnline 检查用户是否在线
+func (s *sOnline) IsOnline(ctx context.Context, tenantId string, userId int64) bool {
+	val, err := g.Redis().Exists(ctx, onlineKey(tenantId, userId))
+	if err != nil {
+		return false
+	}
+	return val > 0
+}
+
+// List 获取在线用户列表
 func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
 	r := g.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	username := r.GetCtxVar(consts.CtxKeyUsername).String()
-	ip := r.GetClientIp()
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 
-	items := []v1.OnlineItem{
-		{
-			UserId:    userId,
-			Username:  username,
-			RealName:  username,
-			Ip:        ip,
-			LoginTime: time.Now().Format("2006-01-02 15:04:05"),
-		},
+	pattern := fmt.Sprintf("online:%s:*", tenantId)
+	var cursor uint64
+	var items []v1.OnlineItem
+
+	for {
+		result, err := g.Redis().Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
+		if err != nil {
+			return nil, err
+		}
+		scanResult := result.Interfaces()
+		if len(scanResult) != 2 {
+			break
+		}
+		cursor = uint64(scanResult[0].(int64))
+		keyVals := scanResult[1].([]interface{})
+
+		for _, k := range keyVals {
+			val, err := g.Redis().Get(ctx, k.(string))
+			if err != nil || val.IsEmpty() {
+				continue
+			}
+			var session onlineSession
+			if err := json.Unmarshal([]byte(val.String()), &session); err != nil {
+				continue
+			}
+			items = append(items, v1.OnlineItem{
+				UserId:    session.UserId,
+				Username:  session.Username,
+				RealName:  session.RealName,
+				Ip:        session.Ip,
+				UserAgent: session.UserAgent,
+				LoginTime: session.LoginTime,
+			})
+		}
+
+		if cursor == 0 {
+			break
+		}
+	}
+
+	if items == nil {
+		items = []v1.OnlineItem{}
 	}
 
 	return &v1.OnlineListRes{Items: items, Total: len(items)}, nil
 }
 
-// Kick 踢出在线用户（占位实现）
+// Kick 踢出在线用户
 func (s *sOnline) Kick(ctx context.Context, userId int64) error {
-	// 占位实现，后续可对接 Token 黑名单或 WebSocket 断开
-	return nil
+	r := g.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	return s.RemoveSession(ctx, tenantId, userId)
+}
+
+// OnlineCount 获取当前租户在线用户数
+func (s *sOnline) OnlineCount(ctx context.Context, tenantId string) int {
+	pattern := fmt.Sprintf("online:%s:*", tenantId)
+	count := 0
+	var cursor uint64
+
+	for {
+		result, err := g.Redis().Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
+		if err != nil {
+			break
+		}
+		scanResult := result.Interfaces()
+		if len(scanResult) != 2 {
+			break
+		}
+		cursor = uint64(scanResult[0].(int64))
+		keyVals := scanResult[1].([]interface{})
+		count += len(keyVals)
+		if cursor == 0 {
+			break
+		}
+	}
+
+	return count
 }

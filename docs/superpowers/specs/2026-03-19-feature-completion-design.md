@@ -1,7 +1,24 @@
 # Vogo 功能完善设计文档
 
 > 日期：2026-03-19
-> 范围：在线用户管理、操作日志自动采集、定时任务执行引擎、通知公告前端、Dashboard 数据对接
+> 范围：在线用户管理、操作日志自动采集、定时任务执行引擎、Dashboard 数据对接
+
+## 前提与约束
+
+- **单实例部署**：当前项目为单实例部署，定时任务引擎不做分布式锁处理
+- **单会话策略**：后台管理系统采用单用户单会话，后登录踢掉前一个会话
+- **数据范围**：Dashboard 展示当前租户数据，`tenantTotal` 除外（查 public 表）
+
+## 实施顺序
+
+模块间存在依赖，按以下顺序实施：
+
+1. **模块二：操作日志**（表迁移 + 中间件 + 配置缓存）
+2. **模块一：在线用户管理**（Redis 会话存储）
+3. **模块三：定时任务引擎**（依赖模块二的 `sys_log` 表名和配置缓存）
+4. **模块四：Dashboard**（依赖模块一的 Redis 在线计数）
+
+> 注：通知公告前端页面经核实已完整实现（views/notice/index.vue + edit.vue + 路由 + API），无需额外开发。
 
 ---
 
@@ -24,6 +41,10 @@
 }
 ```
 
+### 单会话策略
+
+同一用户只允许一个在线会话。用户重新登录时，旧会话的 Redis key 被覆盖（新 IP/UA/时间），旧 Token 在下次请求时因 Redis key 中的信息不匹配（或更简单地直接覆盖即可，因为踢出是删 key 的行为）。
+
 ### 改动文件
 
 | 文件 | 改动 |
@@ -31,10 +52,11 @@
 | `service/online.go` | 重写：SaveSession / List（SCAN） / Kick（DEL） / RemoveSession |
 | `service/auth.go` | Login 成功后调用 SaveSession，Logout 调用 RemoveSession |
 | `middleware/auth.go` | Token 解析后校验 Redis 中是否存在会话 key，不存在则拒绝 |
+| `api/admin/v1/online.go` | OnlineItem 增加 `userAgent` 字段 |
 
 ### 逻辑流程
 
-1. **登录**：生成 Token → 将会话信息写入 Redis（key=`online:{tenantId}:{userId}`，TTL=accessExpire）
+1. **登录**：生成 Token → 写入 Redis（key=`online:{tenantId}:{userId}`，TTL=accessExpire），覆盖旧会话
 2. **请求认证**：解析 Token → 检查 Redis key 是否存在 → 不存在则返回 10001（未登录）
 3. **查询在线用户**：SCAN `online:{tenantId}:*` → 批量 GET → 返回列表
 4. **踢出用户**：DEL `online:{tenantId}:{targetUserId}`
@@ -48,14 +70,15 @@
 
 - 系统配置 key：`sys.log.module`
 - 默认值：`user,role,menu,dept,post,dict-type,dict-data,config,cron,notice,attachment,online`
-- 运行时缓存到内存，配置变更时刷新
+- 运行时缓存到内存，配置变更时通过 `refreshConfigCache` 刷新
 
 ### 表结构变更
 
 - 表名：`sys_oper_log` → `sys_log`
 - 字段重命名：`req_body` → `request_body`，`resp_body` → `response_body`
 
-需要数据库迁移脚本：
+数据库迁移脚本（放在 `apps/server/resource/migrations/`）：
+
 ```sql
 ALTER TABLE shared.sys_oper_log RENAME TO sys_log;
 ALTER TABLE shared.sys_log RENAME COLUMN req_body TO request_body;
@@ -67,28 +90,45 @@ ALTER TABLE shared.sys_log RENAME COLUMN resp_body TO response_body;
 `middleware/oper_log.go`：
 
 ```
-1. r.Middleware.Next() — 先执行业务逻辑
-2. 提取 URL 中的模块名（/admin/{module}/xxx）
-3. 查内存缓存，判断该模块是否开启日志
-4. 开启则 goroutine 异步写入 sys_log 表：
-   - title: 根据 URL 后缀推断（edit=创建/更新, delete=删除, status=状态变更, list=查询, clean=清空）
-   - method: HTTP 方法
-   - url: 请求路径
-   - ip: 客户端 IP
-   - user_agent: User-Agent
-   - request_body: 请求体（POST 时记录，password 字段脱敏为 ***）
-   - response_body: 响应体
-   - status: 响应 code（0=成功，其他=失败）
-   - duration: 请求耗时（毫秒）
-   - user_id, username: 从 context 获取
+1. 记录开始时间
+2. r.Middleware.Next() — 执行业务逻辑
+3. 提取 URL 中的模块名（/admin/{module}/xxx）
+4. 查内存缓存，判断该模块是否开启日志
+5. 开启则 goroutine 异步写入 sys_log 表
 ```
+
+#### URL 后缀 → 操作名映射表
+
+| URL 后缀 | title |
+|----------|-------|
+| `/list` | 查询列表 |
+| `/edit` | 新增/编辑 |
+| `/delete` | 删除 |
+| `/status` | 状态变更 |
+| `/clean` | 清空 |
+| `/upload` | 上传 |
+| `/kick` | 踢出用户 |
+| `/login` | 登录 |
+| `/logout` | 登出 |
+| 其他 | 取 URL 最后一段作为 title |
+
+#### 字段采集规则
+
+| 字段 | 规则 |
+|------|------|
+| `request_body` | 仅 POST 请求记录；包含 `password`/`secret`/`token` 的字段值替换为 `***` |
+| `response_body` | 截断至 4KB，超过部分丢弃；GET+list 操作不记录响应体（数据量大且价值低） |
+| `status` | 响应 code=0 为成功(1)，其他为失败(2) |
+| `duration` | 毫秒，业务处理前后时间差 |
 
 ### 现有代码同步修改
 
-- `service/oper_log.go`：表名 `sys_oper_log` → `sys_log`，字段名同步更新
-- `api/admin/v1/oper_log.go`：`ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`
-- 前端 `api/system/oper-log.ts`：字段名同步更新
-- 前端 `views/system/oper-log/index.vue`：字段名同步更新
+| 文件 | 改动 |
+|------|------|
+| `service/oper_log.go` | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
+| `api/admin/v1/oper_log.go` | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步 |
+| 前端 `api/system/oper-log.ts` | Item 接口字段名更新 |
+| 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新 |
 
 ---
 
@@ -116,6 +156,13 @@ CronEngine
 type CronFunc func(ctx context.Context) error
 ```
 
+### 错误处理与执行记录
+
+每次任务执行时：
+1. 使用 `defer recover()` 捕获 panic，防止单个任务崩溃影响整个调度器
+2. 记录执行日志到 GoFrame logger（`g.Log().Infof` / `g.Log().Errorf`），包含：任务名、耗时、成功/失败、错误信息
+3. `concurrent=false` 时，使用 `sync.Mutex` 防止同一任务并发执行，若上次未完成则跳过本次
+
 ### 生命周期
 
 | 事件 | 动作 |
@@ -137,62 +184,29 @@ type CronFunc func(ctx context.Context) error
 
 ### 内置任务
 
-- `cleanExpiredLogs`：清理 30 天前的 `sys_log` 和 `sys_login_log` 记录
-- `refreshConfigCache`：刷新操作日志模块配置缓存
+| 函数名 | 功能 | 需要 sys_cron 表记录 |
+|--------|------|---------------------|
+| `cleanExpiredLogs` | 清理 30 天前的 `sys_log` 和 `sys_login_log` | 是，需初始化 SQL 插入 |
+| `refreshConfigCache` | 刷新操作日志模块配置缓存 | 是，需初始化 SQL 插入 |
+
+初始化 SQL（插入到 `sys_cron` 表，前端可见可管理）：
+
+```sql
+INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, status, sort)
+VALUES
+  (1, 'default', '清理过期日志', 'system', 'cleanExpiredLogs', '0 2 * * *', 2, 1),
+  (2, 'default', '刷新配置缓存', 'system', 'refreshConfigCache', '0 */5 * * *', 2, 2);
+```
+
+> 默认 status=2（禁用），管理员可在前端手动启用。
 
 ---
 
-## 四、通知公告前端页面
-
-### 文件结构
-
-```
-apps/web-antd/src/views/system/notice/
-├── index.vue    — 列表页
-└── edit.vue     — 编辑弹窗
-```
-
-### 列表页
-
-| 列 | 字段 | 组件 |
-|----|------|------|
-| 标题 | `title` | 文本 |
-| 类型 | `type` | Tag（1=通知 蓝色，2=公告 绿色） |
-| 状态 | `status` | Switch 切换 |
-| 排序 | `sort` | 数字 |
-| 创建时间 | `createdAt` | 时间 |
-| 操作 | — | 编辑、删除 |
-
-搜索条件：标题（模糊）、类型（下拉）、状态（下拉）
-
-### 编辑弹窗
-
-字段：标题（必填）、类型（select）、内容（textarea）、排序（inputNumber）、备注（textarea）
-
-### 路由
-
-`router/routes/modules/system.ts` 中添加：
-
-```typescript
-{
-  name: "Notice",
-  path: "/notice",
-  component: () => import("#/views/system/notice/index.vue"),
-  meta: { icon: "lucide:bell", title: "通知公告" },
-}
-```
-
-### API
-
-使用已有的 `api/system/notice.ts`，无需修改。
-
----
-
-## 五、Dashboard 系统运营数据
+## 四、Dashboard 系统运营数据
 
 ### 后端新增
 
-**API**：`GET /admin/dashboard/stats`
+**API**：`GET /admin/dashboard/stats`（经过 AdminAuth + TenantResolver 中间件）
 
 **响应结构**：
 
@@ -205,12 +219,8 @@ apps/web-antd/src/views/system/notice/
     "todayLoginCount": 45,
     "todayOperCount": 230
   },
-  "loginTrend": [
-    { "date": "2026-03-13", "count": 32 }
-  ],
-  "operTrend": [
-    { "date": "2026-03-13", "count": 180 }
-  ]
+  "loginTrend": [{ "date": "2026-03-13", "count": 32 }],
+  "operTrend": [{ "date": "2026-03-13", "count": 180 }]
 }
 ```
 
@@ -219,27 +229,28 @@ apps/web-antd/src/views/system/notice/
 | 指标 | 查询 |
 |------|------|
 | `tenantTotal` | `SELECT COUNT(*) FROM public.tenant WHERE status = 1` |
-| `userTotal` | `SELECT COUNT(*) FROM admin_user WHERE deleted_at IS NULL` |
-| `onlineCount` | Redis SCAN `online:{tenantId}:*` 计数 |
-| `todayLoginCount` | `SELECT COUNT(*) FROM sys_login_log WHERE created_at >= today` |
-| `todayOperCount` | `SELECT COUNT(*) FROM sys_log WHERE created_at >= today` |
-| `loginTrend` | `sys_login_log GROUP BY DATE(created_at)` 近 7 天 |
-| `operTrend` | `sys_log GROUP BY DATE(created_at)` 近 7 天 |
+| `userTotal` | `SELECT COUNT(*) FROM shared.admin_user WHERE deleted_at IS NULL` |
+| `onlineCount` | Redis SCAN `online:{tenantId}:*` 计数（当前租户） |
+| `todayLoginCount` | `SELECT COUNT(*) FROM shared.sys_login_log WHERE created_at >= today` |
+| `todayOperCount` | `SELECT COUNT(*) FROM shared.sys_log WHERE created_at >= today` |
+| `loginTrend` | `shared.sys_login_log GROUP BY DATE(created_at)` 近 7 天 |
+| `operTrend` | `shared.sys_log GROUP BY DATE(created_at)` 近 7 天 |
 
 ### 新增文件
 
-- `api/admin/v1/dashboard.go` — API 定义
-- `internal/controller/admin/dashboard.go` — 控制器
+- `api/admin/v1/dashboard.go` — API 定义（DashboardStatsReq/Res）
+- `internal/controller/admin/dashboard.go` — 控制器（var Dashboard = cDashboard{}）
 - `internal/service/dashboard.go` — 业务逻辑
 - `apps/web-antd/src/api/system/dashboard.ts` — 前端 API
 
 ### 前端改动
 
 修改 `views/dashboard/analytics/index.vue`：
+
 - 概览卡片 5 个：租户数、用户总数、在线人数、今日登录、今日操作
 - 趋势图：登录趋势 + 操作趋势折线图（近 7 天）
 - 移除演示用的销售额、来源分布等无关图表
 
 ### 路由
 
-在 `cmd.go` 中添加 `/admin/dashboard` 路由组。
+在 `cmd.go` 中添加 `/admin/dashboard` 路由组，在已认证的路由组内。

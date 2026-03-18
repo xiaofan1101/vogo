@@ -23,7 +23,7 @@ export namespace GenApi {
 
   // 配置列表项
   export interface CodesItem {
-    id: number;
+    id: string;
     genType: number;
     genTemplate: number;
     varName: string;
@@ -38,7 +38,7 @@ export namespace GenApi {
 
   // 配置详情
   export interface CodesDetail {
-    id: number;
+    id: string;
     genType: number;
     genTemplate: number;
     varName: string;
@@ -98,7 +98,7 @@ export namespace GenApi {
 
   // 编辑参数
   export interface EditParams {
-    id?: number;
+    id?: string;
     genType: number;
     genTemplate?: number;
     varName: string;
@@ -167,7 +167,7 @@ export async function getGenCodesListApi(params: GenApi.ListParams) {
 }
 
 /** 获取配置详情 */
-export async function getGenDetailApi(id: number) {
+export async function getGenDetailApi(id: string) {
   return requestClient.get<GenApi.CodesDetail>("/admin/gen/detail", {
     params: { id },
   });
@@ -175,28 +175,28 @@ export async function getGenDetailApi(id: number) {
 
 /** 保存配置 */
 export async function editGenCodesApi(data: GenApi.EditParams) {
-  return requestClient.post<{ id: number }>("/admin/gen/edit", data);
+  return requestClient.post<{ id: string }>("/admin/gen/edit", data);
 }
 
 /** 删除配置 */
-export async function deleteGenCodesApi(ids: number[]) {
+export async function deleteGenCodesApi(ids: string[]) {
   return requestClient.post("/admin/gen/delete", { ids });
 }
 
 /** 同步字段 */
-export async function syncGenColumnsApi(id: number, reset = false) {
+export async function syncGenColumnsApi(id: string, reset = false) {
   return requestClient.post("/admin/gen/sync-columns", { id, reset });
 }
 
 /** 预览代码 */
-export async function previewGenCodeApi(id: number) {
+export async function previewGenCodeApi(id: string) {
   return requestClient.get<{ files: GenApi.PreviewFile[] }>("/admin/gen/preview", {
     params: { id },
   });
 }
 
 /** 执行生成 */
-export async function executeGenCodeApi(id: number) {
+export async function executeGenCodeApi(id: string) {
   return requestClient.post<{ files: string[] }>("/admin/gen/execute", { id });
 }
 

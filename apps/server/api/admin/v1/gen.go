@@ -60,7 +60,7 @@ type GenCodesListRes struct {
 }
 
 type GenCodesItem struct {
-	Id           int64  `json:"id"`
+	Id           int64  `json:"id,string"`
 	GenType      int    `json:"genType"`
 	GenTemplate  int    `json:"genTemplate"`
 	VarName      string `json:"varName"`
@@ -80,7 +80,7 @@ type GenDetailReq struct {
 }
 
 type GenDetailRes struct {
-	Id            int64       `json:"id"`
+	Id            int64       `json:"id,string"`
 	GenType       int         `json:"genType"`
 	GenTemplate   int         `json:"genTemplate"`
 	VarName       string      `json:"varName"`
@@ -116,7 +116,7 @@ type GenCodesEditReq struct {
 
 // GenCodesEditRes 返回记录ID
 type GenCodesEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 // GenCodesDeleteReq 删除生成配置

@@ -29,7 +29,7 @@ const selects = ref<GenApi.SelectsData>({
 // ========== 列表数据 ==========
 const loading = ref(false);
 const dataSource = ref<GenApi.CodesItem[]>([]);
-const selectedRowKeys = ref<number[]>([]);
+const selectedRowKeys = ref<string[]>([]);
 const pagination = reactive({
   current: 1,
   pageSize: 10,

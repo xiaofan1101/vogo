@@ -81,7 +81,7 @@ const masterColumns = [
   { dataIndex: "formMode", title: "表单组件", width: 140 },
   { dataIndex: "dictType", title: "绑定字典", width: 120 },
   { dataIndex: "formRole", title: "验证规则", width: 100 },
-  { dataIndex: "formGridSpan", key: "formGridSpan", width: 200 },
+  { dataIndex: "formGridSpan", key: "formGridSpan", width: 160 },
   { dataIndex: "isList", title: "列表", width: 50 },
   { dataIndex: "isExport", title: "导出", width: 50 },
   { dataIndex: "isSort", title: "排序", width: 50 },

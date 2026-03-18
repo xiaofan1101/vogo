@@ -147,18 +147,18 @@ const (
 
 ### 接口清单
 
-| 接口 | 方法 | 路径 | 说明 |
-|------|------|------|------|
-| 表列表 | GET | `/admin/gen/table/list` | 获取未导入的数据库表（已有，保持不变） |
-| 列信息 | GET | `/admin/gen/column/list` | 获取表的列信息（已有，保持不变） |
-| 配置列表 | GET | `/admin/gen/list` | 分页查询（增强：增加 genType/genStatus 筛选） |
-| 配置详情 | GET | `/admin/gen/detail` | **新增**：按 ID 获取完整配置含 options + masterColumns |
-| 保存配置 | POST | `/admin/gen/edit` | 增强：接收完整 options/masterColumns，返回 ID |
-| 删除配置 | POST | `/admin/gen/delete` | 已有，保持不变 |
-| 同步字段 | POST | `/admin/gen/sync-columns` | **新增**：重新读取表结构合并到已有配置 |
-| 预览代码 | GET | `/admin/gen/preview` | 增强：基于配置 ID 预览 |
-| 执行生成 | POST | `/admin/gen/execute` | 增强：基于配置 ID 生成 |
-| 选项数据 | GET | `/admin/gen/selects` | **新增**：返回所有下拉选项 |
+| 接口     | 方法 | 路径                      | 说明                                                   |
+| -------- | ---- | ------------------------- | ------------------------------------------------------ |
+| 表列表   | GET  | `/admin/gen/table/list`   | 获取未导入的数据库表（已有，保持不变）                 |
+| 列信息   | GET  | `/admin/gen/column/list`  | 获取表的列信息（已有，保持不变）                       |
+| 配置列表 | GET  | `/admin/gen/list`         | 分页查询（增强：增加 genType/genStatus 筛选）          |
+| 配置详情 | GET  | `/admin/gen/detail`       | **新增**：按 ID 获取完整配置含 options + masterColumns |
+| 保存配置 | POST | `/admin/gen/edit`         | 增强：接收完整 options/masterColumns，返回 ID          |
+| 删除配置 | POST | `/admin/gen/delete`       | 已有，保持不变                                         |
+| 同步字段 | POST | `/admin/gen/sync-columns` | **新增**：重新读取表结构合并到已有配置                 |
+| 预览代码 | GET  | `/admin/gen/preview`      | 增强：基于配置 ID 预览                                 |
+| 执行生成 | POST | `/admin/gen/execute`      | 增强：基于配置 ID 生成                                 |
+| 选项数据 | GET  | `/admin/gen/selects`      | **新增**：返回所有下拉选项                             |
 
 ### API 定义
 
@@ -306,28 +306,29 @@ type GenExecuteReq struct {
 
 导入表时后端自动推断字段配置默认值：
 
-| 条件 | formMode | formGridSpan | queryWhere | isEdit | isList | isQuery | isSort |
-|------|----------|-------------|------------|--------|--------|---------|--------|
-| 主键 (id) | InputNumber | 1 | = | false | true | false | true |
-| varchar/text 短 (≤500) | Input | 2 | LIKE %...% | true | true | true | false |
-| text 长 (>500) | InputTextarea | 2 | — | true | false | false | false |
-| int/bigint | InputNumber | 1 | = | true | true | false | false |
-| smallint + 名含 status | Select + dictType="sys_status" | 1 | = | false | true | true | false |
-| boolean | Switch | 1 | = | true | true | false | false |
-| timestamp/datetime | Time | 1 | BETWEEN | false | true | false | false |
-| 名含 image/avatar/logo | UploadImage | 1 | — | true | true | false | false |
-| 名含 file/attach | UploadFile | 1 | — | true | false | false | false |
-| 名含 content/body | InputEditor | 2 | — | true | false | false | false |
-| 名含 pid/parent_id | InputNumber（树表时→PidTreeSelect） | 2 | = | true | false | false | false |
-| created_at | TimeRange | 1 | BETWEEN | false | true | true | false |
-| updated_at | Time | 1 | — | false | false | false | false |
-| deleted_at | Time | 1 | — | false | false | false | false |
-| created_by/updated_by/deleted_by | InputNumber | 1 | — | false | false | false | false |
-| tenant_id | — | 1 | — | false | false | false | false |
-| sort | InputNumber | 1 | = | true | true | false | true |
-| remark | InputTextarea | 2 | — | true | false | false | false |
+| 条件                             | formMode                            | formGridSpan | queryWhere | isEdit | isList | isQuery | isSort |
+| -------------------------------- | ----------------------------------- | ------------ | ---------- | ------ | ------ | ------- | ------ |
+| 主键 (id)                        | InputNumber                         | 1            | =          | false  | true   | false   | true   |
+| varchar/text 短 (≤500)           | Input                               | 2            | LIKE %...% | true   | true   | true    | false  |
+| text 长 (>500)                   | InputTextarea                       | 2            | —          | true   | false  | false   | false  |
+| int/bigint                       | InputNumber                         | 1            | =          | true   | true   | false   | false  |
+| smallint + 名含 status           | Select + dictType="sys_status"      | 1            | =          | false  | true   | true    | false  |
+| boolean                          | Switch                              | 1            | =          | true   | true   | false   | false  |
+| timestamp/datetime               | Time                                | 1            | BETWEEN    | false  | true   | false   | false  |
+| 名含 image/avatar/logo           | UploadImage                         | 1            | —          | true   | true   | false   | false  |
+| 名含 file/attach                 | UploadFile                          | 1            | —          | true   | false  | false   | false  |
+| 名含 content/body                | InputEditor                         | 2            | —          | true   | false  | false   | false  |
+| 名含 pid/parent_id               | InputNumber（树表时→PidTreeSelect） | 2            | =          | true   | false  | false   | false  |
+| created_at                       | TimeRange                           | 1            | BETWEEN    | false  | true   | true    | false  |
+| updated_at                       | Time                                | 1            | —          | false  | false  | false   | false  |
+| deleted_at                       | Time                                | 1            | —          | false  | false  | false   | false  |
+| created_by/updated_by/deleted_by | InputNumber                         | 1            | —          | false  | false  | false   | false  |
+| tenant_id                        | —                                   | 1            | —          | false  | false  | false   | false  |
+| sort                             | InputNumber                         | 1            | =          | true   | true   | false   | true   |
+| remark                           | InputTextarea                       | 2            | —          | true   | false  | false   | false  |
 
 **默认值规则**：
+
 - `formRole`：默认 `"none"`
 - `align`：默认 `"left"`
 - `width`：默认 `100`，`InputTextarea`/`InputEditor` 类型默认 `300`，时间类型默认 `180`
@@ -338,6 +339,7 @@ type GenExecuteReq struct {
 ### 同步字段逻辑
 
 `sync-columns` 接口的合并规则：
+
 1. 重新读取数据库表结构获取最新列信息
 2. **新增的列**：按智能推断规则生成默认配置，追加到 masterColumns 末尾
 3. **已删除的列**：从 masterColumns 中移除
@@ -368,16 +370,19 @@ type GenSyncColumnsReq struct {
 ### 列表页 (index.vue) 改造
 
 **搜索区域**：
+
 - 生成类型（下拉：全部/增删改查/关系树）
 - 实体命名（输入框）
 - 生成状态（下拉：全部/未生成/已生成）
 - 查询 + 重置按钮
 
 **操作按钮**：
+
 - 「立即生成」按钮 → 打开弹窗
 - 「批量删除」按钮
 
 **表格列**：
+
 - ID
 - 生成类型（标签显示类型名+模板名）
 - 数据库表（dbName + tableName）
@@ -388,6 +393,7 @@ type GenSyncColumnsReq struct {
 - 操作：生成配置（跳转 config 页）| 删除
 
 **立即生成弹窗**：
+
 - 生成类型（下拉）
 - 数据库表（下拉，从 table/list 获取，显示 tableName + tableComment）
 - 模块名称（输入框）
@@ -404,21 +410,25 @@ type GenSyncColumnsReq struct {
 #### Tab 1: 基本信息
 
 **基本设置**（一行四列布局）：
+
 - 生成类型（下拉）
 - 实体命名（输入框）
 - 数据库（只读，显示 dbName）
 - 数据库表（只读，显示 tableName + tableComment）
 
 **树表配置**（仅 genType=11 时显示）：
+
 - 树名称字段（下拉，从 masterColumns 中选择列）
 - 树表格样式（单选：普通树表格 / 选项式树表）
 
 **表格头部按钮组**（勾选框组）：
+
 - 新增表单按钮 (add)
 - 批量删除按钮 (batchDel)
 - 导出按钮 (export)
 
 **表格列操作**（勾选框组）：
+
 - 编辑 (edit)
 - 状态修改 (status)
 - 删除 (del)
@@ -427,6 +437,7 @@ type GenSyncColumnsReq struct {
 - 不过滤权限 (skipAuth)
 
 **高级设置**（勾选框组）：
+
 - 生成菜单权限 (genMenuPermissions)
 - 生成前运行 gf gen dao (runDao)
 - 生成后运行 gf gen service (runService)
@@ -434,6 +445,7 @@ type GenSyncColumnsReq struct {
 - 强制覆盖 (forcedCover)
 
 **菜单配置**（一行四列布局）：
+
 - 上级菜单（树型下拉，从菜单 API 获取）
 - 菜单名称（输入框，默认=businessName）
 - 菜单图标（图标选择器或输入框）
@@ -442,30 +454,31 @@ type GenSyncColumnsReq struct {
 #### Tab 2: 主表字段
 
 **顶部按钮**：
+
 - 重置字段（调用 sync-columns API，reset=true，恢复到初始推断值）
 - 同步字段（调用 sync-columns API，reset=false，从数据库重新读取并合并）
 - 移动字段（拖拽排序）
 
 **可编辑表格**（每行一个字段）：
 
-| 列 | 组件类型 | 字段 | 宽度 |
-|----|---------|------|------|
-| 字段列名 | 文本（只读） | name | 120 |
-| 字段描述 | 输入框 | dc | 100 |
-| 编辑 | 勾选框 | isEdit | 50 |
-| 必填 | 勾选框 | required | 50 |
-| 唯一 | 勾选框 | unique | 50 |
-| 表单组件 | 下拉框 | formMode | 140 |
-| 绑定字典 | 下拉框 | dictType（从 selects API 获取字典类型） | 120 |
-| 验证规则 | 下拉框 | formRole | 100 |
-| 栅格 | 下拉框 | formGridSpan (1=占一列位置 2=占两列位置) | 80 |
-| 列表 | 勾选框 | isList | 50 |
-| 导出 | 勾选框 | isExport | 50 |
-| 排序 | 勾选框 | isSort | 50 |
-| 查询 | 勾选框 | isQuery | 50 |
-| 查询条件 | 下拉框 | queryWhere | 120 |
-| 排列方式 | 下拉框 | align | 80 |
-| 列宽 | 数字输入 | width | 80 |
+| 列       | 组件类型     | 字段                                     | 宽度 |
+| -------- | ------------ | ---------------------------------------- | ---- |
+| 字段列名 | 文本（只读） | name                                     | 120  |
+| 字段描述 | 输入框       | dc                                       | 100  |
+| 编辑     | 勾选框       | isEdit                                   | 50   |
+| 必填     | 勾选框       | required                                 | 50   |
+| 唯一     | 勾选框       | unique                                   | 50   |
+| 表单组件 | 下拉框       | formMode                                 | 140  |
+| 绑定字典 | 下拉框       | dictType（从 selects API 获取字典类型）  | 120  |
+| 验证规则 | 下拉框       | formRole                                 | 100  |
+| 栅格     | 下拉框       | formGridSpan (1=占一列位置 2=占两列位置) | 80   |
+| 列表     | 勾选框       | isList                                   | 50   |
+| 导出     | 勾选框       | isExport                                 | 50   |
+| 排序     | 勾选框       | isSort                                   | 50   |
+| 查询     | 勾选框       | isQuery                                  | 50   |
+| 查询条件 | 下拉框       | queryWhere                               | 120  |
+| 排列方式 | 下拉框       | align                                    | 80   |
+| 列宽     | 数字输入     | width                                    | 80   |
 
 所有下拉选项从 `/admin/gen/selects` API 获取，字典类型从后端实时查询。
 
@@ -477,23 +490,23 @@ type GenSyncColumnsReq struct {
 
 ### 文件改动
 
-| 文件 | 改动类型 | 说明 |
-|------|---------|------|
-| `apps/server/manifest/migrations/000007_gen_codes_v2.up.sql` | 新增 | 重建 gen_codes 表（含 RLS 策略） |
-| `apps/server/manifest/migrations/000007_gen_codes_v2.down.sql` | 新增 | 回滚脚本 |
-| `apps/server/api/admin/v1/gen.go` | 重写 | 新的 API 定义 |
-| `apps/server/internal/controller/admin/gen.go` | 重写 | 新增 Detail/SyncColumns/Selects 方法 |
-| `apps/server/internal/service/gen.go` | 重写 | 完整业务逻辑 |
-| `apps/server/internal/consts/gen_codes.go` | 新增 | 生成类型/表单组件/查询方式等常量 |
-| `apps/server/hack/cli/parser/table_parser.go` | 增强 | 返回 sqlType/length/index/extra |
-| `apps/server/hack/cli/generator/generator.go` | 增强 | 支持从 masterColumns 构建模板数据 |
-| `apps/server/hack/cli/tpl/` | 重写 | 所有模板文件适配新的数据结构 |
-| `apps/server/internal/cmd/cmd.go` | 修改 | 注册新路由 |
+| 文件                                                           | 改动类型 | 说明                                 |
+| -------------------------------------------------------------- | -------- | ------------------------------------ |
+| `apps/server/manifest/migrations/000007_gen_codes_v2.up.sql`   | 新增     | 重建 gen_codes 表（含 RLS 策略）     |
+| `apps/server/manifest/migrations/000007_gen_codes_v2.down.sql` | 新增     | 回滚脚本                             |
+| `apps/server/api/admin/v1/gen.go`                              | 重写     | 新的 API 定义                        |
+| `apps/server/internal/controller/admin/gen.go`                 | 重写     | 新增 Detail/SyncColumns/Selects 方法 |
+| `apps/server/internal/service/gen.go`                          | 重写     | 完整业务逻辑                         |
+| `apps/server/internal/consts/gen_codes.go`                     | 新增     | 生成类型/表单组件/查询方式等常量     |
+| `apps/server/hack/cli/parser/table_parser.go`                  | 增强     | 返回 sqlType/length/index/extra      |
+| `apps/server/hack/cli/generator/generator.go`                  | 增强     | 支持从 masterColumns 构建模板数据    |
+| `apps/server/hack/cli/tpl/`                                    | 重写     | 所有模板文件适配新的数据结构         |
+| `apps/server/internal/cmd/cmd.go`                              | 修改     | 注册新路由                           |
 
 ### 新增文件
 
-| 文件 | 说明 |
-|------|------|
+| 文件                                         | 说明               |
+| -------------------------------------------- | ------------------ |
 | `apps/server/internal/service/gen_column.go` | 字段推断和同步逻辑 |
 
 ### 模板文件改动说明
@@ -510,17 +523,17 @@ type GenSyncColumnsReq struct {
 
 ### 文件改动
 
-| 文件 | 改动类型 | 说明 |
-|------|---------|------|
-| `apps/web-antd/src/api/dev/gen.ts` | 重写 | 新的 API 类型和函数 |
-| `apps/web-antd/src/views/dev/gen/index.vue` | 重写 | 列表页 + 立即生成弹窗 |
-| `apps/web-antd/src/views/dev/gen/edit.vue` | 删除 | 由 config.vue 替代 |
-| `apps/web-antd/src/router/routes/modules/dev.ts` | 修改 | 添加 config 路由 |
+| 文件                                             | 改动类型 | 说明                  |
+| ------------------------------------------------ | -------- | --------------------- |
+| `apps/web-antd/src/api/dev/gen.ts`               | 重写     | 新的 API 类型和函数   |
+| `apps/web-antd/src/views/dev/gen/index.vue`      | 重写     | 列表页 + 立即生成弹窗 |
+| `apps/web-antd/src/views/dev/gen/edit.vue`       | 删除     | 由 config.vue 替代    |
+| `apps/web-antd/src/router/routes/modules/dev.ts` | 修改     | 添加 config 路由      |
 
 ### 新增文件
 
-| 文件 | 说明 |
-|------|------|
+| 文件                                         | 说明                              |
+| -------------------------------------------- | --------------------------------- |
 | `apps/web-antd/src/views/dev/gen/config.vue` | 生成配置页（基本信息 + 主表字段） |
 
 ## 关键设计决策

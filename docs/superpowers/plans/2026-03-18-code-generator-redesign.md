@@ -17,6 +17,7 @@
 ### Task 1: 数据库迁移
 
 **Files:**
+
 - Create: `apps/server/manifest/migrations/000007_gen_codes_v2.up.sql`
 - Create: `apps/server/manifest/migrations/000007_gen_codes_v2.down.sql`
 
@@ -90,6 +91,7 @@ git commit -m "feat(gen): 添加 gen_codes v2 迁移文件"
 ### Task 2: 后端常量定义
 
 **Files:**
+
 - Create: `apps/server/internal/consts/gen_codes.go`
 
 - [ ] **Step 1: 创建常量文件**
@@ -234,6 +236,7 @@ git commit -m "feat(gen): 添加代码生成常量定义"
 ### Task 3: 解析器增强
 
 **Files:**
+
 - Modify: `apps/server/hack/cli/parser/table_parser.go`
 
 当前 `Column` 结构体缺少 `SqlType`、`Length`、`Index`、`Extra` 字段。需要增强以支持 masterColumns 的完整数据。
@@ -302,6 +305,7 @@ git commit -m "feat(gen): 增强表解析器，支持 sqlType/length/index"
 ### Task 4: 后端 API 定义重写
 
 **Files:**
+
 - Modify: `apps/server/api/admin/v1/gen.go` (全部重写)
 
 - [ ] **Step 1: 重写 API 定义文件**
@@ -341,6 +345,7 @@ git commit -m "feat(gen): 重写代码生成 API 定义"
 ### Task 5: 字段智能推断服务
 
 **Files:**
+
 - Create: `apps/server/internal/service/gen_column.go`
 
 - [ ] **Step 1: 创建字段推断服务**
@@ -350,6 +355,7 @@ git commit -m "feat(gen): 重写代码生成 API 定义"
 核心逻辑：遍历每个 Column，根据 spec 中"智能推断逻辑"表格，为每个字段设置默认的 `formMode`、`formGridSpan`、`queryWhere`、`isEdit`、`isList`、`isQuery`、`isSort`、`dictType`、`width`、`align`、`formRole` 等属性。
 
 关键推断规则：
+
 1. 主键 → `InputNumber`, `isList=true`, `isSort=true`, `isEdit=false`
 2. `tenant_id` → 全部 false
 3. `created_at` → `TimeRange`, `isList=true`, `isQuery=true`, `queryWhere=BETWEEN`, `width=180`
@@ -384,6 +390,7 @@ git commit -m "feat(gen): 添加字段智能推断和同步服务"
 ### Task 6: 核心服务重写
 
 **Files:**
+
 - Modify: `apps/server/internal/service/gen.go` (全部重写)
 
 - [ ] **Step 1: 重写 gen.go 服务**
@@ -395,6 +402,7 @@ git commit -m "feat(gen): 添加字段智能推断和同步服务"
 **`Detail`** — 新方法：按 ID 查询单条记录，返回含 `options`、`master_columns` 的完整数据。需校验 `tenant_id` 和 `deleted_at IS NULL`。
 
 **`Edit`** — 增强：
+
 - 新建（Id=0）时：如果 `MasterColumns` 为空，调用 `parser.ParseTable` + `InferColumns` 自动推断
 - 如果 `VarName` 为空，根据 `TableName` 自动 SnakeToPascal
 - 校验 Options/MasterColumns 为合法 JSON
@@ -404,12 +412,14 @@ git commit -m "feat(gen): 添加字段智能推断和同步服务"
 **`Delete`** — 保持不变
 
 **`SyncColumns`** — 新方法：
+
 1. 读取配置记录
 2. 调用 `parser.ParseTable` 获取最新列
 3. 如果 `req.Reset=true`，全部重新推断；否则调用 `SyncColumns` 合并
 4. 更新 `master_columns` 字段
 
 **`Preview`** — 改为基于 ID：
+
 1. 按 ID 查询配置
 2. 从配置中获取 `options` 和 `master_columns`
 3. 用配置数据构建模板数据
@@ -418,6 +428,7 @@ git commit -m "feat(gen): 添加字段智能推断和同步服务"
 **`Execute`** — 改为基于 ID：同 Preview 逻辑但写入文件，执行后更新 `gen_status=1`。
 
 **`Selects`** — 新方法：
+
 1. 从常量 map 构建 `genTypes`、`formModes`、`formRoles`、`queryWheres`、`tableAligns`
 2. 查询 `shared.sys_dict_type` 表获取 `dictTypes`（`SELECT dict_type, dict_name FROM shared.sys_dict_type WHERE deleted_at IS NULL AND status=1`）
 
@@ -433,6 +444,7 @@ git commit -m "feat(gen): 重写代码生成核心服务"
 ### Task 7: 控制器重写 + 路由注册
 
 **Files:**
+
 - Modify: `apps/server/internal/controller/admin/gen.go` (全部重写)
 - Modify: `apps/server/internal/cmd/cmd.go` (修改 gen 路由组)
 
@@ -533,6 +545,7 @@ git commit -m "feat(gen): 重写控制器并注册新路由"
 ### Task 8: Generator 适配新数据结构
 
 **Files:**
+
 - Modify: `apps/server/hack/cli/generator/generator.go`
 
 - [ ] **Step 1: 更新 TplData 结构体和 BuildTplData**
@@ -593,6 +606,7 @@ type TplData struct {
 新增 `BuildTplDataFromConfig` 函数，从保存的配置构建 TplData：解析 masterColumns JSON，按 `isEdit`/`isList`/`isQuery`/`isSort` 分组。
 
 新增模板函数：
+
 - `hasDictType`：检查 DictType 是否非空非零
 - `isSelectFormMode`：判断是否是选择器组件
 - `hasColumn`：检查列名是否存在
@@ -609,12 +623,14 @@ git commit -m "feat(gen): 适配 generator 到新 masterColumns 数据结构"
 ### Task 9: 重写模板文件（Go 后端模板）
 
 **Files:**
+
 - Modify: `apps/server/hack/cli/tpl/go/api.tpl`
 - Modify: `apps/server/hack/cli/tpl/go/service.tpl`
 
 - [ ] **Step 1: 重写 api.tpl**
 
 关键改动：
+
 - `ListReq` 中的查询字段从 `QueryColumns` 生成（根据 `queryWhere` 类型决定字段类型）
 - `ListRes.Item` 从 `ListColumns` 生成
 - `EditReq` 从 `EditColumns` 生成，`required` 的字段添加 `v:"required"` 标签
@@ -623,6 +639,7 @@ git commit -m "feat(gen): 适配 generator 到新 masterColumns 数据结构"
 - [ ] **Step 2: 重写 service.tpl**
 
 关键改动：
+
 - `List` 方法中的查询条件从 `QueryColumns` + `queryWhere` 生成（`=` → `Where(name, val)`, `LIKE %...%` → `WhereLike(name, val)`, `BETWEEN` → `WhereBetween(name, val1, val2)` 等）
 - `Edit` 方法中的 data map 从 `EditColumns` 生成
 - 根据 `SortColumns` 生成 `OrderAsc`/`OrderDesc`
@@ -639,6 +656,7 @@ git commit -m "feat(gen): 重写 Go 后端模板适配 masterColumns"
 ### Task 10: 重写模板文件（Antd 前端模板）
 
 **Files:**
+
 - Modify: `apps/server/hack/cli/tpl/frontend/antd/api.ts.tpl`
 - Modify: `apps/server/hack/cli/tpl/frontend/antd/index.vue.tpl`
 - Modify: `apps/server/hack/cli/tpl/frontend/antd/edit.vue.tpl`
@@ -652,6 +670,7 @@ git commit -m "feat(gen): 重写 Go 后端模板适配 masterColumns"
 - [ ] **Step 2: 重写 index.vue.tpl**
 
 关键改动：
+
 - 搜索表单从 `QueryColumns` 生成，根据 `formMode` 使用不同组件（Input/Select/DatePicker 等）
 - 绑定了字典的字段用 `a-select` + 字典数据
 - 表格列从 `ListColumns` 生成，设置 `width` 和 `align`
@@ -661,6 +680,7 @@ git commit -m "feat(gen): 重写 Go 后端模板适配 masterColumns"
 - [ ] **Step 3: 重写 edit.vue.tpl**
 
 关键改动：
+
 - 表单字段从 `EditColumns` 生成
 - 根据 `formMode` 使用对应的 Ant Design 组件
 - 绑定了字典的 Select 字段自动加载字典数据
@@ -679,6 +699,7 @@ git commit -m "feat(gen): 重写 Antd 前端模板适配 masterColumns"
 ### Task 11: 更新其他前端变体模板（ele/naive/tdesign）
 
 **Files:**
+
 - Modify: `apps/server/hack/cli/tpl/frontend/ele/*.tpl`
 - Modify: `apps/server/hack/cli/tpl/frontend/naive/*.tpl`
 - Modify: `apps/server/hack/cli/tpl/frontend/tdesign/*.tpl`
@@ -725,12 +746,13 @@ git commit -m "fix(gen): 修复编译问题"
 ### Task 13: 前端 API 层重写
 
 **Files:**
+
 - Modify: `apps/web-antd/src/api/dev/gen.ts` (全部重写)
 
 - [ ] **Step 1: 重写 API 类型和函数**
 
 ```typescript
-import { requestClient } from '#/api/request';
+import { requestClient } from "#/api/request";
 
 export namespace GenApi {
   // 数据库表
@@ -879,64 +901,62 @@ export namespace GenApi {
 
 // 获取未导入的数据库表
 export async function getGenTableListApi(tableName?: string) {
-  return requestClient.get<GenApi.TableItem[]>('/admin/gen/table/list', {
+  return requestClient.get<GenApi.TableItem[]>("/admin/gen/table/list", {
     params: { tableName },
   });
 }
 
 // 获取表列信息
-export async function getGenColumnListApi(tableName: string, schema = 'shared') {
-  return requestClient.get<GenApi.ColumnItem[]>('/admin/gen/column/list', {
+export async function getGenColumnListApi(tableName: string, schema = "shared") {
+  return requestClient.get<GenApi.ColumnItem[]>("/admin/gen/column/list", {
     params: { tableName, schema },
   });
 }
 
 // 获取配置列表
 export async function getGenCodesListApi(params: GenApi.ListParams) {
-  return requestClient.get<{ items: GenApi.CodesItem[]; total: number }>(
-    '/admin/gen/list',
-    { params },
-  );
+  return requestClient.get<{ items: GenApi.CodesItem[]; total: number }>("/admin/gen/list", {
+    params,
+  });
 }
 
 // 获取配置详情
 export async function getGenDetailApi(id: number) {
-  return requestClient.get<GenApi.CodesDetail>('/admin/gen/detail', {
+  return requestClient.get<GenApi.CodesDetail>("/admin/gen/detail", {
     params: { id },
   });
 }
 
 // 保存配置
 export async function editGenCodesApi(data: GenApi.EditParams) {
-  return requestClient.post<{ id: number }>('/admin/gen/edit', data);
+  return requestClient.post<{ id: number }>("/admin/gen/edit", data);
 }
 
 // 删除配置
 export async function deleteGenCodesApi(ids: number[]) {
-  return requestClient.post('/admin/gen/delete', { ids });
+  return requestClient.post("/admin/gen/delete", { ids });
 }
 
 // 同步字段
 export async function syncGenColumnsApi(id: number, reset = false) {
-  return requestClient.post('/admin/gen/sync-columns', { id, reset });
+  return requestClient.post("/admin/gen/sync-columns", { id, reset });
 }
 
 // 预览代码
 export async function previewGenCodeApi(id: number) {
-  return requestClient.get<{ files: GenApi.PreviewFile[] }>(
-    '/admin/gen/preview',
-    { params: { id } },
-  );
+  return requestClient.get<{ files: GenApi.PreviewFile[] }>("/admin/gen/preview", {
+    params: { id },
+  });
 }
 
 // 执行生成
 export async function executeGenCodeApi(id: number) {
-  return requestClient.post<{ files: string[] }>('/admin/gen/execute', { id });
+  return requestClient.post<{ files: string[] }>("/admin/gen/execute", { id });
 }
 
 // 获取选项数据
 export async function getGenSelectsApi() {
-  return requestClient.get<GenApi.SelectsData>('/admin/gen/selects');
+  return requestClient.get<GenApi.SelectsData>("/admin/gen/selects");
 }
 ```
 
@@ -952,6 +972,7 @@ git commit -m "feat(gen): 重写前端代码生成 API 层"
 ### Task 14: 列表页重写
 
 **Files:**
+
 - Modify: `apps/web-antd/src/views/dev/gen/index.vue` (全部重写)
 
 - [ ] **Step 1: 重写 index.vue**
@@ -959,16 +980,19 @@ git commit -m "feat(gen): 重写前端代码生成 API 层"
 实现以下功能：
 
 **搜索区域**：
+
 - 生成类型下拉（从 selects API 获取 genTypes）
 - 实体命名输入框
 - 生成状态下拉（全部/-1, 未生成/0, 已生成/1）
 - 查询/重置按钮
 
 **表格**：
+
 - 列：ID、生成类型（用 Tag 显示类型名）、数据库表（tableName）、实体命名（varName）、生成名称（businessName）、生成状态（Tag：蓝色=未生成、绿色=已生成）、创建时间、操作
 - 操作列：生成配置（跳转 `/dev/gen/config/${record.id}`）、删除
 
 **立即生成弹窗**（Modal）：
+
 - 生成类型下拉
 - 数据库表下拉（调用 getGenTableListApi，显示 `tableName (tableComment)`）
 - 选择表后自动推断：模块名称（取表名前缀，如 `sys_user` → `system`）、业务名称（取表注释）、实体命名（SnakeToPascal(tableName)）
@@ -978,6 +1002,7 @@ git commit -m "feat(gen): 重写前端代码生成 API 层"
 - 「生成配置」按钮：调用 editGenCodesApi → 用返回的 ID 跳转到 config 页
 
 **操作按钮**：
+
 - 「立即生成」主按钮
 - 「批量删除」按钮
 
@@ -1002,37 +1027,38 @@ git commit -m "feat(gen): 重写代码生成列表页"
 ### Task 15: 添加路由
 
 **Files:**
+
 - Modify: `apps/web-antd/src/router/routes/modules/dev.ts`
 
 - [ ] **Step 1: 添加 config 路由**
 
 ```typescript
-import type { RouteRecordRaw } from 'vue-router';
+import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      icon: 'lucide:code',
+      icon: "lucide:code",
       order: 30,
-      title: '开发工具',
+      title: "开发工具",
     },
-    name: 'DevTools',
-    path: '/dev',
+    name: "DevTools",
+    path: "/dev",
     children: [
       {
-        name: 'CodeGenerator',
-        path: '/dev/gen',
-        component: () => import('#/views/dev/gen/index.vue'),
-        meta: { icon: 'lucide:file-code', title: '代码生成' },
+        name: "CodeGenerator",
+        path: "/dev/gen",
+        component: () => import("#/views/dev/gen/index.vue"),
+        meta: { icon: "lucide:file-code", title: "代码生成" },
       },
       {
-        name: 'GenConfig',
-        path: '/dev/gen/config/:id',
-        component: () => import('#/views/dev/gen/config.vue'),
+        name: "GenConfig",
+        path: "/dev/gen/config/:id",
+        component: () => import("#/views/dev/gen/config.vue"),
         meta: {
-          activePath: '/dev/gen',
+          activePath: "/dev/gen",
           hideInMenu: true,
-          title: '生成配置',
+          title: "生成配置",
         },
       },
     ],
@@ -1054,6 +1080,7 @@ git commit -m "feat(gen): 添加生成配置页路由"
 ### Task 16: 生成配置页 — 基本框架
 
 **Files:**
+
 - Create: `apps/web-antd/src/views/dev/gen/config.vue`
 
 - [ ] **Step 1: 创建 config.vue 基本框架**
@@ -1071,6 +1098,7 @@ Tabs：
 ```
 
 实现：
+
 - `onMounted` 时根据路由 `:id` 调用 `getGenDetailApi` 加载配置
 - 同时调用 `getGenSelectsApi` 加载下拉选项
 - 保存配置调用 `editGenCodesApi`
@@ -1089,33 +1117,41 @@ git commit -m "feat(gen): 创建生成配置页基本框架"
 ### Task 17: 生成配置页 — Tab 1 基本信息
 
 **Files:**
+
 - Modify: `apps/web-antd/src/views/dev/gen/config.vue`
 
 - [ ] **Step 1: 实现基本信息 Tab**
 
 **基本设置**（`a-row` + `a-col :span="6"` 四列布局）：
+
 - 生成类型：`a-select`，选项从 selects.genTypes
 - 实体命名：`a-input`
 - 数据库：`a-input` disabled，显示 dbName
 - 数据库表：`a-input` disabled，显示 `tableName (tableComment)`
 
 **树表配置**（`v-if="formData.genType === 11"`）：
+
 - 树名称字段：`a-select`，选项从 masterColumns 的 name 列表生成
 - 树表格样式：`a-radio-group`，1=普通树表格 2=选项式树表
 
 **表格头部按钮组**（`a-checkbox-group`）：
+
 - 选项 value: `["add", "batchDel", "export"]`
 
 **表格列操作**（`a-checkbox-group`）：
+
 - 选项 value: `["edit", "status", "del", "detail", "check", "skipAuth"]`
 
 **高级设置**（`a-checkbox-group`）：
+
 - 选项 value: `["genMenuPermissions", "runDao", "runService", "genFuncDict", "forcedCover"]`
 
 **表单布局**（`a-row` + `a-col :span="12"` 两列布局）：
+
 - 表单栅格列数：`a-select`，选项 1/2/3/4，对应 `options.presetStep.formGridCols`，控制生成代码中编辑表单的列数
 
 **菜单配置**（`a-row` + `a-col :span="6"` 四列布局）：
+
 - 上级菜单：`a-tree-select`，数据从菜单 API 获取（`getMenuListApi`）
 - 菜单名称：`a-input`
 - 菜单图标：`a-input`（简化版，后续可换图标选择器）
@@ -1133,11 +1169,13 @@ git commit -m "feat(gen): 实现生成配置页基本信息 Tab"
 ### Task 18: 生成配置页 — Tab 2 主表字段
 
 **Files:**
+
 - Modify: `apps/web-antd/src/views/dev/gen/config.vue`
 
 - [ ] **Step 1: 实现主表字段 Tab**
 
 **顶部按钮**：
+
 - 重置字段：`a-button` danger，确认后调用 `syncGenColumnsApi(id, true)`，刷新数据
 - 同步字段：`a-button`，调用 `syncGenColumnsApi(id, false)`，刷新数据
 - 移动字段：通过表格行上下移动按钮实现排序（在操作列添加上移/下移按钮，交换 masterColumns 数组中的元素位置和 id 序号）
@@ -1146,24 +1184,24 @@ git commit -m "feat(gen): 实现生成配置页基本信息 Tab"
 
 每列使用 `bodyCell` 插槽渲染编辑组件：
 
-| 列 | 渲染方式 |
-|----|---------|
-| name | 纯文本 `{{ record.name }}` |
-| dc | `<a-input v-model:value="record.dc" size="small" />` |
-| isEdit | `<a-checkbox v-model:checked="record.isEdit" />` |
-| required | `<a-checkbox v-model:checked="record.required" />` |
-| unique | `<a-checkbox v-model:checked="record.unique" />` |
-| formMode | `<a-select v-model:value="record.formMode" :options="selects.formModes" size="small" style="width:100%" />` |
-| dictType | `<a-select v-model:value="record.dictType" :options="dictTypeOptions" size="small" style="width:100%" allowClear />` |
-| formRole | `<a-select v-model:value="record.formRole" :options="selects.formRoles" size="small" style="width:100%" />` |
-| formGridSpan | `<a-select v-model:value="record.formGridSpan" size="small">` 选项 1/2 |
-| isList | `<a-checkbox v-model:checked="record.isList" />` |
-| isExport | `<a-checkbox v-model:checked="record.isExport" />` |
-| isSort | `<a-checkbox v-model:checked="record.isSort" />` |
-| isQuery | `<a-checkbox v-model:checked="record.isQuery" />` |
-| queryWhere | `<a-select v-model:value="record.queryWhere" :options="selects.queryWheres" size="small" style="width:100%" />` |
-| align | `<a-select v-model:value="record.align" :options="selects.tableAligns" size="small" />` |
-| width | `<a-input-number v-model:value="record.width" size="small" :min="0" :max="2000" />` |
+| 列           | 渲染方式                                                                                                             |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| name         | 纯文本 `{{ record.name }}`                                                                                           |
+| dc           | `<a-input v-model:value="record.dc" size="small" />`                                                                 |
+| isEdit       | `<a-checkbox v-model:checked="record.isEdit" />`                                                                     |
+| required     | `<a-checkbox v-model:checked="record.required" />`                                                                   |
+| unique       | `<a-checkbox v-model:checked="record.unique" />`                                                                     |
+| formMode     | `<a-select v-model:value="record.formMode" :options="selects.formModes" size="small" style="width:100%" />`          |
+| dictType     | `<a-select v-model:value="record.dictType" :options="dictTypeOptions" size="small" style="width:100%" allowClear />` |
+| formRole     | `<a-select v-model:value="record.formRole" :options="selects.formRoles" size="small" style="width:100%" />`          |
+| formGridSpan | `<a-select v-model:value="record.formGridSpan" size="small">` 选项 1/2                                               |
+| isList       | `<a-checkbox v-model:checked="record.isList" />`                                                                     |
+| isExport     | `<a-checkbox v-model:checked="record.isExport" />`                                                                   |
+| isSort       | `<a-checkbox v-model:checked="record.isSort" />`                                                                     |
+| isQuery      | `<a-checkbox v-model:checked="record.isQuery" />`                                                                    |
+| queryWhere   | `<a-select v-model:value="record.queryWhere" :options="selects.queryWheres" size="small" style="width:100%" />`      |
+| align        | `<a-select v-model:value="record.align" :options="selects.tableAligns" size="small" />`                              |
+| width        | `<a-input-number v-model:value="record.width" size="small" :min="0" :max="2000" />`                                  |
 
 dictTypeOptions 从 `selects.dictTypes` 构建，每项的 `value` 是字典类型字符串，`label` 是字典名称。添加一个空选项 `{value: '', label: '不绑定'}` 在最前面。
 
@@ -1231,6 +1269,7 @@ Run: `git status` 确认无遗漏文件。
 - [ ] **Step 2: 确认文件清单**
 
 后端改动文件：
+
 - `apps/server/manifest/migrations/000007_gen_codes_v2.up.sql` — 新增
 - `apps/server/manifest/migrations/000007_gen_codes_v2.down.sql` — 新增
 - `apps/server/internal/consts/gen_codes.go` — 新增
@@ -1244,6 +1283,7 @@ Run: `git status` 确认无遗漏文件。
 - `apps/server/internal/cmd/cmd.go` — 修改
 
 前端改动文件：
+
 - `apps/web-antd/src/api/dev/gen.ts` — 重写
 - `apps/web-antd/src/views/dev/gen/index.vue` — 重写
 - `apps/web-antd/src/views/dev/gen/edit.vue` — 删除

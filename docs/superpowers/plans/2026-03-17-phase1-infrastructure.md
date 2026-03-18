@@ -17,6 +17,7 @@
 ### Task 1: GoFrame 项目初始化
 
 **Files:**
+
 - Create: `apps/server/` (via `gf init`)
 - Modify: `apps/server/go.mod`
 - Modify: `apps/server/hack/config.yaml`
@@ -138,6 +139,7 @@ git commit -m "feat: 初始化 GoFrame 后端项目骨架"
 ### Task 2: 数据库迁移基础设施
 
 **Files:**
+
 - Create: `apps/server/manifest/migrations/000001_init_schemas.up.sql`
 - Create: `apps/server/manifest/migrations/000001_init_schemas.down.sql`
 - Create: `apps/server/internal/cmd/migrate.go`
@@ -249,6 +251,7 @@ git commit -m "feat: 添加数据库迁移基础设施和初始 schema"
 ### Task 3: 常量定义 + Snowflake ID
 
 **Files:**
+
 - Create: `apps/server/internal/consts/consts.go`
 - Create: `apps/server/internal/consts/error_code.go`
 - Create: `apps/server/utility/snowflake.go`
@@ -363,6 +366,7 @@ git commit -m "feat: 添加常量定义、错误码和 Snowflake ID 生成器"
 ### Task 4: 统一响应中间件
 
 **Files:**
+
 - Create: `apps/server/internal/middleware/response.go`
 
 - [ ] **Step 1: 创建统一响应中间件**
@@ -456,6 +460,7 @@ git commit -m "feat: 添加统一响应包装中间件"
 ### Task 5: CORS 中间件
 
 **Files:**
+
 - Create: `apps/server/internal/middleware/cors.go`
 
 - [ ] **Step 1: 创建 CORS 中间件**
@@ -488,6 +493,7 @@ git commit -m "feat: 添加 CORS 中间件"
 ### Task 6: 多租户中间件
 
 **Files:**
+
 - Create: `apps/server/internal/middleware/tenant.go`
 
 - [ ] **Step 1: 创建多租户解析中间件**
@@ -617,6 +623,7 @@ git commit -m "feat: 添加多租户解析中间件（支持 shared/isolated 模
 ### Task 7: JWT 工具类
 
 **Files:**
+
 - Create: `apps/server/utility/jwt.go`
 
 - [ ] **Step 1: 创建 JWT 工具**
@@ -741,6 +748,7 @@ git commit -m "feat: 添加 JWT 工具类（签发和解析 Token）"
 ### Task 8: AdminAuth 认证中间件
 
 **Files:**
+
 - Create: `apps/server/internal/middleware/auth.go`
 
 - [ ] **Step 1: 创建认证中间件**
@@ -815,6 +823,7 @@ git commit -m "feat: 添加 AdminAuth 认证中间件"
 ### Task 9: Auth API 定义 + Controller
 
 **Files:**
+
 - Create: `apps/server/api/admin/v1/auth.go`
 - Create: `apps/server/internal/controller/admin/auth.go`
 - Create: `apps/server/internal/service/auth.go`
@@ -1122,6 +1131,7 @@ git commit -m "feat: 添加认证模块（登录/刷新/退出/权限码）"
 ### Task 10: User Info API
 
 **Files:**
+
 - Create: `apps/server/api/admin/v1/user.go`
 - Create: `apps/server/internal/controller/admin/user.go`
 - Create: `apps/server/internal/service/user.go`
@@ -1250,6 +1260,7 @@ git commit -m "feat: 添加用户信息查询接口"
 ### Task 11: Menu API（临时）
 
 **Files:**
+
 - Create: `apps/server/api/admin/v1/menu.go`
 - Create: `apps/server/internal/controller/admin/menu.go`
 
@@ -1307,6 +1318,7 @@ git commit -m "feat: 添加菜单接口（临时空实现，第二期完善）"
 ### Task 12: 路由注册 + 启动入口
 
 **Files:**
+
 - Modify: `apps/server/internal/cmd/cmd.go`
 - Modify: `apps/server/main.go`
 
@@ -1430,6 +1442,7 @@ git commit -m "feat: 完成路由注册和启动入口（认证+用户+菜单）
 ### Task 13: vogo-gen CLI 骨架
 
 **Files:**
+
 - Create: `apps/server/hack/cli/main.go`
 - Create: `apps/server/hack/cli/cmd/root.go`
 - Create: `apps/server/hack/cli/cmd/gen_all.go`
@@ -1640,6 +1653,7 @@ git commit -m "feat: 创建 vogo-gen CLI 骨架和表解析器"
 ### Task 14: API + Service 代码生成器
 
 **Files:**
+
 - Create: `apps/server/hack/cli/cmd/gen_api.go`
 - Create: `apps/server/hack/cli/cmd/gen_service.go`
 - Create: `apps/server/hack/cli/generator/generator.go`
@@ -2139,6 +2153,7 @@ git commit -m "feat: 添加 vogo-gen API 和 Service 代码生成器"
 ### Task 15: 前端代码生成器
 
 **Files:**
+
 - Create: `apps/server/hack/cli/cmd/gen_frontend.go`
 - Create: `apps/server/hack/cli/tpl/frontend/antd/api.ts.tpl`
 - Create: `apps/server/hack/cli/tpl/frontend/antd/index.vue.tpl`
@@ -2574,6 +2589,7 @@ function handleCancel() {
 为 Element Plus、Naive UI、TDesign 各创建 api.ts.tpl、index.vue.tpl、edit.vue.tpl。模板结构与 Antd 版本相同，组件替换为对应 UI 库组件。
 
 具体替换规则：
+
 - **Element Plus**：`a-table` → `el-table`，`a-form` → `el-form`，`a-modal` → `el-dialog`，`message` → `ElMessage`
 - **Naive UI**：`a-table` → `n-data-table`，`a-form` → `n-form`，`a-modal` → `n-modal`，`message` → `useMessage()`
 - **TDesign**：`a-table` → `t-table`，`a-form` → `t-form`，`a-modal` → `t-dialog`，`message` → `MessagePlugin`
@@ -2599,6 +2615,7 @@ git commit -m "feat: 添加前端代码生成器（支持 4 个 UI 变体）"
 ### Task 16: SQL 迁移生成器
 
 **Files:**
+
 - Create: `apps/server/hack/cli/cmd/gen_sql.go`
 - Create: `apps/server/hack/cli/tpl/sql/create_table.sql.tpl`
 
@@ -2793,6 +2810,7 @@ go run hack/cli/main.go gen all \
 - [ ] **Step 3: 检查生成的文件**
 
 确认以下文件已生成：
+
 - `api/admin/v1/sys_demo.go`
 - `internal/service/sys_demo.go`
 - `apps/web-antd/src/api/system/demo.ts`
@@ -2833,6 +2851,7 @@ git commit -m "chore: 验证代码生成器端到端流程通过"
 ### Task 18: 前端 API 路径适配
 
 **Files:**
+
 - Modify: `apps/web-antd/src/api/core/auth.ts`
 - Modify: `apps/web-antd/src/api/core/user.ts`
 - Modify: `apps/web-antd/src/api/core/menu.ts`
@@ -2844,35 +2863,41 @@ git commit -m "chore: 验证代码生成器端到端流程通过"
 
 ```typescript
 export async function loginApi(data: AuthApi.LoginParams) {
-  return requestClient.post<AuthApi.LoginResult>('/admin/auth/login', data);
+  return requestClient.post<AuthApi.LoginResult>("/admin/auth/login", data);
 }
 
 export async function refreshTokenApi() {
-  return requestClient.post<AuthApi.RefreshTokenResult>('/admin/auth/refresh', {}, { withCredentials: true });
+  return requestClient.post<AuthApi.RefreshTokenResult>(
+    "/admin/auth/refresh",
+    {},
+    { withCredentials: true },
+  );
 }
 
 export async function logoutApi() {
-  return requestClient.post('/admin/auth/logout', {}, { withCredentials: true });
+  return requestClient.post("/admin/auth/logout", {}, { withCredentials: true });
 }
 
 export async function getAccessCodesApi() {
-  return requestClient.get<string[]>('/admin/auth/codes');
+  return requestClient.get<string[]>("/admin/auth/codes");
 }
 ```
 
 - [ ] **Step 2: 修改用户和菜单 API 路径**
 
 `apps/web-antd/src/api/core/user.ts`：
+
 ```typescript
 export async function getUserInfoApi() {
-  return requestClient.get<UserInfo>('/admin/user/info');
+  return requestClient.get<UserInfo>("/admin/user/info");
 }
 ```
 
 `apps/web-antd/src/api/core/menu.ts`：
+
 ```typescript
 export async function getAllMenusApi() {
-  return requestClient.get<RouteRecordStringComponent[]>('/admin/menu/all');
+  return requestClient.get<RouteRecordStringComponent[]>("/admin/menu/all");
 }
 ```
 

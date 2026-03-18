@@ -81,7 +81,7 @@ const masterColumns = [
   { dataIndex: "formMode", title: "表单组件", width: 140 },
   { dataIndex: "dictType", title: "绑定字典", width: 120 },
   { dataIndex: "formRole", title: "验证规则", width: 100 },
-  { dataIndex: "formGridSpan", key: "formGridSpan", width: 160 },
+  { dataIndex: "formGridSpan", key: "formGridSpan", width: 100 },
   { dataIndex: "isList", title: "列表", width: 50 },
   { dataIndex: "isExport", title: "导出", width: 50 },
   { dataIndex: "isSort", title: "排序", width: 50 },
@@ -390,7 +390,7 @@ onMounted(loadData);
               <!-- 自定义表头：栅格列 -->
               <template #headerCell="{ column }">
                 <template v-if="column.key === 'formGridSpan'">
-                  <div style="display: flex; align-items: center; gap: 4px">
+                  <div style="display: flex; gap: 4px; align-items: center">
                     <span>栅格</span>
                     <a-select
                       v-model:value="formData.options.presetStep!.formGridCols"
@@ -435,7 +435,9 @@ onMounted(loadData);
                 <!-- 绑定字典 -->
                 <template v-else-if="column.dataIndex === 'dictType'">
                   <a-select
-                    :value="record.dictType === 0 || record.dictType === '0' ? undefined : record.dictType"
+                    :value="
+                      record.dictType === 0 || record.dictType === '0' ? undefined : record.dictType
+                    "
                     :options="dictTypeOptions"
                     allow-clear
                     placeholder=""

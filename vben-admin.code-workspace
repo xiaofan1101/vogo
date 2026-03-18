@@ -9,6 +9,10 @@
       "path": "apps/web-antd",
     },
     {
+      "name": "@vben/web-antd-vogo",
+      "path": "apps/web-antd-vogo",
+    },
+    {
       "name": "@vben/web-antdv-next",
       "path": "apps/web-antdv-next",
     },

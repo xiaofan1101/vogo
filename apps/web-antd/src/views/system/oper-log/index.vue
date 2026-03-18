@@ -203,12 +203,12 @@ onMounted(() => {
         </a-descriptions-item>
         <a-descriptions-item label="请求参数" :span="2">
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
-            {{ detailRecord.reqBody }}
+            {{ detailRecord.requestBody }}
           </div>
         </a-descriptions-item>
         <a-descriptions-item label="响应结果" :span="2">
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
-            {{ detailRecord.respBody }}
+            {{ detailRecord.responseBody }}
           </div>
         </a-descriptions-item>
       </a-descriptions>

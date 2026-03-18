@@ -28,8 +28,8 @@ type OperLogItem struct {
 	Url       string `json:"url"`
 	Ip        string `json:"ip"`
 	UserAgent string `json:"userAgent"`
-	ReqBody   string `json:"reqBody"`
-	RespBody  string `json:"respBody"`
+	RequestBody  string `json:"requestBody"`
+	ResponseBody string `json:"responseBody"`
 	Status    int    `json:"status"`
 	Duration  int    `json:"duration"`
 	UserId    int64  `json:"userId"`

@@ -8,8 +8,8 @@ export namespace OperLogApi {
     url: string;
     ip: string;
     userAgent: string;
-    reqBody: string;
-    respBody: string;
+    requestBody: string;
+    responseBody: string;
     status: number;
     duration: number;
     userId: number;

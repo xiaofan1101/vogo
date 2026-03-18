@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"time"
 
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
@@ -201,6 +203,21 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
+	// 新建时如果没有提供字段配置，自动推断
+	if req.Id == 0 && (req.MasterColumns == "" || req.MasterColumns == "[]") {
+		dsn := s.getDSN(ctx)
+		tableInfo, err := parser.ParseTable(dsn, req.SchemaName, req.TableName)
+		if err == nil && len(tableInfo.Columns) > 0 {
+			columns := InferColumns(tableInfo.Columns, req.GenType)
+			columnsJson, _ := json.Marshal(columns)
+			req.MasterColumns = string(columnsJson)
+		}
+	}
+	// VarName 兜底
+	if req.VarName == "" {
+		req.VarName = generator.SnakeToPascal(req.TableName)
+	}
+
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE shared.gen_codes SET gen_type=$1, gen_template=$2, var_name=$3, db_name=$4, table_name=$5, table_comment=$6, module_name=$7, business_name=$8, schema_name=$9, options=$10, master_columns=$11, remark=$12, updated_by=$13, updated_at=$14 WHERE id=$15 AND tenant_id=$16 AND deleted_at IS NULL`,
@@ -242,10 +259,60 @@ func (s *sGen) Delete(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-// SyncColumns 同步表字段（暂未实现，后续 Task 完善）
+// SyncColumns 同步表字段
 func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error {
-	// TODO: 实现字段同步逻辑
-	return nil
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+
+	// 查询配置记录
+	type configRow struct {
+		TableName     string      `json:"table_name"`
+		SchemaName    string      `json:"schema_name"`
+		GenType       int         `json:"gen_type"`
+		MasterColumns *gjson.Json `json:"master_columns"`
+	}
+	var cfg configRow
+	err := g.DB().Ctx(ctx).Raw(
+		"SELECT table_name, schema_name, gen_type, master_columns FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		req.Id, tenantId,
+	).Scan(&cfg)
+	if err != nil {
+		return err
+	}
+	if cfg.TableName == "" {
+		return fmt.Errorf("配置记录不存在")
+	}
+
+	// 解析数据库表结构
+	dsn := s.getDSN(ctx)
+	tableInfo, err := parser.ParseTable(dsn, cfg.SchemaName, cfg.TableName)
+	if err != nil {
+		return fmt.Errorf("解析表结构失败: %w", err)
+	}
+
+	var newColumns []map[string]interface{}
+	if req.Reset {
+		// 重置模式：全部重新推断
+		newColumns = InferColumns(tableInfo.Columns, cfg.GenType)
+	} else {
+		// 合并模式：保留用户配置，更新数据库元数据
+		var existing []map[string]interface{}
+		if cfg.MasterColumns != nil {
+			_ = cfg.MasterColumns.Scan(&existing)
+		}
+		newColumns = SyncColumns(existing, tableInfo.Columns, cfg.GenType)
+	}
+
+	// 序列化并保存
+	columnsJson, err := json.Marshal(newColumns)
+	if err != nil {
+		return fmt.Errorf("序列化字段配置失败: %w", err)
+	}
+
+	_, err = g.DB().Ctx(ctx).Exec(ctx,
+		"UPDATE shared.gen_codes SET master_columns = $1, updated_at = NOW() WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL",
+		string(columnsJson), req.Id, tenantId,
+	)
+	return err
 }
 
 // Preview 预览生成代码
@@ -465,8 +532,21 @@ func (s *sGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (*v1.GenSelec
 		res.TableAligns = append(res.TableAligns, v1.GenSelectOption{Value: k, Label: v})
 	}
 
-	// 字典类型（暂返回空列表，后续从字典表查询）
-	res.DictTypes = []v1.GenSelectOption{}
+	// 字典类型（从数据库查询）
+	type dictRow struct {
+		DictType string `json:"dict_type"`
+		DictName string `json:"dict_name"`
+	}
+	var dicts []dictRow
+	_ = g.DB().Ctx(ctx).Raw(
+		"SELECT dict_type, dict_name FROM shared.sys_dict_type WHERE deleted_at IS NULL AND status = 1 ORDER BY id",
+	).Scan(&dicts)
+	for _, d := range dicts {
+		res.DictTypes = append(res.DictTypes, v1.GenSelectOption{Value: d.DictType, Label: d.DictName})
+	}
+	if res.DictTypes == nil {
+		res.DictTypes = []v1.GenSelectOption{}
+	}
 
 	return res, nil
 }

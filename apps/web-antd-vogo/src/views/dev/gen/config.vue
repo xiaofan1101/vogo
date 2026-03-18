@@ -336,19 +336,6 @@ onMounted(loadData);
                 :options="autoOpsOptions"
               />
 
-              <!-- 表单布局 -->
-              <a-divider orientation="left">表单布局</a-divider>
-              <a-row :gutter="16">
-                <a-col :span="6">
-                  <a-form-item label="栅格">
-                    <a-select
-                      v-model:value="formData.options.presetStep!.formGridCols"
-                      :options="gridColsOptions"
-                    />
-                  </a-form-item>
-                </a-col>
-              </a-row>
-
               <!-- 菜单配置 -->
               <a-divider orientation="left">菜单配置</a-divider>
               <a-row :gutter="16">
@@ -386,10 +373,21 @@ onMounted(loadData);
 
           <!-- 主表字段 -->
           <a-tab-pane key="columns" tab="主表字段">
-            <div class="mb-4">
+            <div class="mb-4 flex items-center justify-between">
               <a-space>
                 <a-button danger @click="handleSync(true)">重置字段</a-button>
                 <a-button @click="handleSync(false)">同步字段</a-button>
+              </a-space>
+              <a-space>
+                <span>栅格</span>
+                <a-tooltip title="设置生成代码中编辑表单的一行几列布局，下方每个字段可设置占几列位置">
+                  <span style="cursor: help">&#9432;</span>
+                </a-tooltip>
+                <a-select
+                  v-model:value="formData.options.presetStep!.formGridCols"
+                  :options="gridColsOptions"
+                  style="width: 120px"
+                />
               </a-space>
             </div>
             <a-table

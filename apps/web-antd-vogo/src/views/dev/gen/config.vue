@@ -32,7 +32,7 @@ const formData = ref<GenApi.CodesDetail>({
     columnOps: [],
     autoOps: [],
     menu: { pid: 0, icon: "", name: "", sort: 0 },
-    presetStep: { formGridCols: 1 },
+    presetStep: { formGridCols: 2 },
   },
   dbName: "",
   tableName: "",
@@ -55,11 +55,8 @@ const selects = ref<GenApi.SelectsData>({
   dictTypes: [],
 });
 
-// 字典选项（加上"不绑定"）
-const dictTypeOptions = computed(() => [
-  { value: "", label: "不绑定" },
-  ...selects.value.dictTypes,
-]);
+// 字典选项（不需要"不绑定"项，用 allowClear 清空即可）
+const dictTypeOptions = computed(() => selects.value.dictTypes);
 
 // 主表字段名称选项（用于树表配置的树名称字段）
 const columnNameOptions = computed(() =>
@@ -122,17 +119,21 @@ const autoOpsOptions = [
 
 // 栅格列数选项
 const gridColsOptions = [
-  { value: 1, label: "1" },
-  { value: 2, label: "2" },
-  { value: 3, label: "3" },
-  { value: 4, label: "4" },
+  { value: 1, label: "一行一列" },
+  { value: 2, label: "一行两列" },
+  { value: 3, label: "一行三列" },
+  { value: 4, label: "一行四列" },
 ];
 
-// 字段栅格选项
-const formGridSpanOptions = [
-  { value: 1, label: "1" },
-  { value: 2, label: "2" },
-];
+// 字段栅格选项（动态，根据全局列数生成）
+const formGridSpanOptions = computed(() => {
+  const cols = formData.value.options?.presetStep?.formGridCols || 2;
+  const labels = ["占一列位置", "占两列位置", "占三列位置", "占四列位置"];
+  return Array.from({ length: cols }, (_, i) => ({
+    value: i + 1,
+    label: labels[i] || `占${i + 1}列位置`,
+  }));
+});
 
 /** 加载数据 */
 async function loadData() {
@@ -339,7 +340,7 @@ onMounted(loadData);
               <a-divider orientation="left">表单布局</a-divider>
               <a-row :gutter="16">
                 <a-col :span="6">
-                  <a-form-item label="表单栅格列数">
+                  <a-form-item label="栅格">
                     <a-select
                       v-model:value="formData.options.presetStep!.formGridCols"
                       :options="gridColsOptions"
@@ -432,10 +433,13 @@ onMounted(loadData);
                 <!-- 绑定字典 -->
                 <template v-else-if="column.dataIndex === 'dictType'">
                   <a-select
-                    v-model:value="record.dictType"
+                    :value="record.dictType === 0 || record.dictType === '0' ? undefined : record.dictType"
                     :options="dictTypeOptions"
+                    allow-clear
+                    placeholder=""
                     size="small"
                     style="width: 100%"
+                    @update:value="(val: any) => (record.dictType = val || '')"
                   />
                 </template>
                 <!-- 验证规则 -->

@@ -22,7 +22,7 @@ type RoleItem struct {
 	Id        int64  `json:"id"`
 	Name      string `json:"name"`
 	Code      string `json:"code"`
-	DataScope string `json:"dataScope"`
+	DataScope int    `json:"dataScope"`
 	Status    int    `json:"status"`
 	Sort      int    `json:"sort"`
 	Remark    string `json:"remark"`
@@ -35,7 +35,7 @@ type RoleEditReq struct {
 	Id        int64   `json:"id"`
 	Name      string  `json:"name" v:"required#角色名称不能为空"`
 	Code      string  `json:"code" v:"required#角色编码不能为空"`
-	DataScope string  `json:"dataScope" d:"all"`
+	DataScope int     `json:"dataScope" d:"1"`
 	Status    int     `json:"status" d:"1"`
 	Sort      int     `json:"sort" d:"0"`
 	Remark    string  `json:"remark"`

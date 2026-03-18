@@ -1,0 +1,136 @@
+package middleware
+
+import (
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gctx"
+
+	"vogo/internal/consts"
+	"vogo/internal/service"
+	"vogo/utility"
+)
+
+// 操作名映射表
+var operTitleMap = map[string]string{
+	"list":    "查询列表",
+	"edit":    "新增/编辑",
+	"delete":  "删除",
+	"status":  "状态变更",
+	"clean":   "清空",
+	"upload":  "上传",
+	"kick":    "踢出用户",
+	"login":   "登录",
+	"logout":  "登出",
+	"refresh": "刷新Token",
+}
+
+// OperLog 操作日志记录中间件
+func OperLog(r *ghttp.Request) {
+	// 必须在 Next() 之前捕获请求数据，Next() 之后 request 可能被回收
+	start := time.Now()
+	method := r.Method
+	path := r.URL.Path
+	ip := r.GetClientIp()
+	userAgent := r.UserAgent()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	username := r.GetCtxVar(consts.CtxKeyUsername).String()
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+
+	// 获取请求体（仅 POST，必须在 Next 前读取）
+	requestBody := ""
+	if method == "POST" {
+		requestBody = r.GetBodyString()
+		requestBody = sanitizeBody(requestBody)
+		if len(requestBody) > 4096 {
+			requestBody = requestBody[:4096]
+		}
+	}
+
+	r.Middleware.Next()
+
+	// Next() 之后读取响应数据
+	responseBuffer := r.Response.BufferString()
+
+	// 提取模块名：/admin/{module}/xxx
+	parts := strings.Split(strings.TrimPrefix(path, "/admin/"), "/")
+	if len(parts) < 1 {
+		return
+	}
+	module := parts[0]
+
+	// 检查模块是否开启日志
+	if !service.LogConfig().IsModuleEnabled(module) {
+		return
+	}
+
+	// 推断操作名
+	action := ""
+	if len(parts) > 1 {
+		action = parts[len(parts)-1]
+	}
+	title := operTitleMap[action]
+	if title == "" {
+		title = action
+	}
+	title = module + " - " + title
+
+	// 响应体处理
+	responseBody := ""
+	if !(method == "GET" && action == "list") {
+		responseBody = responseBuffer
+		if len(responseBody) > 4096 {
+			responseBody = responseBody[:4096]
+		}
+	}
+
+	// 判断状态
+	status := 1
+	var respMap map[string]interface{}
+	if err := json.Unmarshal([]byte(responseBuffer), &respMap); err == nil {
+		if code, ok := respMap["code"].(float64); ok && code != 0 {
+			status = 2
+		}
+	}
+
+	duration := int(time.Since(start).Milliseconds())
+	id := utility.GenID()
+
+	// 异步写入日志（使用独立 context，避免请求结束后 ctx 被取消）
+	go func() {
+		asyncCtx := gctx.New()
+		_, err := g.DB().Raw(
+			`INSERT INTO shared.sys_log (id, tenant_id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			id, tenantId, title, method, path, ip, userAgent,
+			requestBody, responseBody, status, duration, userId, username, time.Now(),
+		).Exec()
+		if err != nil {
+			g.Log().Errorf(asyncCtx, "写入操作日志失败: %v", err)
+		}
+	}()
+}
+
+// sanitizeBody 脱敏请求体中的敏感字段
+func sanitizeBody(body string) string {
+	var data map[string]interface{}
+	if err := json.Unmarshal([]byte(body), &data); err != nil {
+		return body
+	}
+
+	for key := range data {
+		lower := strings.ToLower(key)
+		if strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") {
+			data[key] = "***"
+		}
+	}
+
+	result, err := json.Marshal(data)
+	if err != nil {
+		return body
+	}
+	return string(result)
+}

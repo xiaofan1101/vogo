@@ -9,6 +9,7 @@ import (
 
 	admin "vogo/internal/controller/admin"
 	"vogo/internal/middleware"
+	"vogo/internal/service"
 )
 
 var (
@@ -18,6 +19,11 @@ var (
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			s := g.Server()
+
+			// 加载操作日志配置
+			if err := service.LogConfig().Load(ctx); err != nil {
+				g.Log().Warningf(ctx, "加载操作日志配置失败: %v", err)
+			}
 
 			// 全局中间件
 			s.Use(middleware.CORS)
@@ -42,6 +48,7 @@ var (
 				group.Group("/", func(group *ghttp.RouterGroup) {
 					group.Middleware(middleware.AdminAuth)
 					group.Middleware(middleware.TenantResolver)
+					group.Middleware(middleware.OperLog)
 
 					group.Group("/auth", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Auth.Logout)

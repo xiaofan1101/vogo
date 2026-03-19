@@ -6,18 +6,10 @@ import type { TabOption } from "@vben/types";
 import { computed, onMounted, ref } from "vue";
 
 import { AnalysisChartsTabs, AnalysisOverview } from "@vben/common-ui";
-import {
-  SvgBellIcon,
-  SvgCakeIcon,
-  SvgCardIcon,
-  SvgDownloadIcon,
-} from "@vben/icons";
+import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
 import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
 
-import {
-  getDashboardStatsApi,
-  type DashboardApi,
-} from "#/api/system/dashboard";
+import { type DashboardApi, getDashboardStatsApi } from "#/api/system/dashboard";
 
 defineOptions({ name: "DashboardAnalytics" });
 
@@ -32,15 +24,15 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   return [
     {
       icon: SvgCardIcon,
-      title: "租户数",
-      totalTitle: "总租户数",
+      title: "租户",
+      totalTitle: "总租户",
       totalValue: o?.tenantTotal ?? 0,
       value: o?.tenantTotal ?? 0,
     },
     {
       icon: SvgCakeIcon,
-      title: "用户数",
-      totalTitle: "总用户数",
+      title: "用户",
+      totalTitle: "总用户",
       totalValue: o?.userTotal ?? 0,
       value: o?.userTotal ?? 0,
     },
@@ -53,8 +45,8 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
     },
     {
       icon: SvgBellIcon,
-      title: "今日登录",
-      totalTitle: "今日登录数",
+      title: "今日活跃",
+      totalTitle: "今日活跃量",
       totalValue: o?.todayLoginCount ?? 0,
       value: o?.todayLoginCount ?? 0,
     },

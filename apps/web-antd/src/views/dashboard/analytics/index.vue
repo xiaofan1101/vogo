@@ -6,18 +6,10 @@ import type { TabOption } from "@vben/types";
 import { computed, onMounted, ref } from "vue";
 
 import { AnalysisChartsTabs, AnalysisOverview } from "@vben/common-ui";
-import {
-  SvgBellIcon,
-  SvgCakeIcon,
-  SvgCardIcon,
-  SvgDownloadIcon,
-} from "@vben/icons";
+import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
 import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
 
-import {
-  getDashboardStatsApi,
-  type DashboardApi,
-} from "#/api/system/dashboard";
+import { type DashboardApi, getDashboardStatsApi } from "#/api/system/dashboard";
 
 defineOptions({ name: "DashboardAnalytics" });
 

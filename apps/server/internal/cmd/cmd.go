@@ -163,6 +163,24 @@ var (
 						group.Bind(admin.Gen.Execute)
 						group.Bind(admin.Gen.Selects)
 					})
+					// 租户套餐管理
+					group.Group("/tenant/package", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.TenantPackage.List)
+						group.Bind(admin.TenantPackage.Detail)
+						group.Bind(admin.TenantPackage.Edit)
+						group.Bind(admin.TenantPackage.Delete)
+						group.Bind(admin.TenantPackage.SetStatus)
+					})
+					// 租户管理
+					group.Group("/tenant", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Tenant.List)
+						group.Bind(admin.Tenant.Detail)
+						group.Bind(admin.Tenant.Edit)
+						group.Bind(admin.Tenant.Delete)
+						group.Bind(admin.Tenant.SetStatus)
+						group.Bind(admin.Tenant.QuotaEdit)
+						group.Bind(admin.Tenant.Stats)
+					})
 					// Dashboard
 					group.Group("/dashboard", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Dashboard.GetStats)

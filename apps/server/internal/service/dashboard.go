@@ -44,7 +44,7 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 
 	// 今日登录数
 	todayLoginCount, err := g.DB().Ctx(ctx).Raw(
-		"SELECT COUNT(*) FROM shared.sys_login_log WHERE created_at >= $1", today,
+		"SELECT COUNT(*) FROM shared.sys_login_log WHERE login_time >= $1", today,
 	).Value()
 	if err != nil {
 		g.Log().Warningf(ctx, "查询今日登录数失败: %v", err)
@@ -72,9 +72,15 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 func (s *sDashboard) getTrend(ctx context.Context, table string, days int) ([]v1.DashboardTrend, error) {
 	startDate := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 
+	// sys_login_log 使用 login_time 字段，其他表使用 created_at
+	timeCol := "created_at"
+	if table == "shared.sys_login_log" {
+		timeCol = "login_time"
+	}
+
 	var result []v1.DashboardTrend
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT DATE(created_at) as date, COUNT(*) as count FROM "+table+" WHERE created_at >= $1 GROUP BY DATE(created_at) ORDER BY date ASC",
+		"SELECT DATE("+timeCol+") as date, COUNT(*) as count FROM "+table+" WHERE "+timeCol+" >= $1 GROUP BY DATE("+timeCol+") ORDER BY date ASC",
 		startDate,
 	).Scan(&result)
 	if err != nil {

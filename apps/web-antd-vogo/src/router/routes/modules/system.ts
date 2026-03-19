@@ -53,18 +53,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:sliders-horizontal", title: "系统配置" },
       },
       {
-        name: "OperLogManagement",
-        path: "/system/oper-log",
-        component: () => import("#/views/system/oper-log/index.vue"),
-        meta: { icon: "lucide:file-text", title: "操作日志" },
-      },
-      {
-        name: "LoginLogManagement",
-        path: "/system/login-log",
-        component: () => import("#/views/system/login-log/index.vue"),
-        meta: { icon: "lucide:log-in", title: "登录日志" },
-      },
-      {
         name: "AttachmentManagement",
         path: "/system/attachment",
         component: () => import("#/views/system/attachment/index.vue"),

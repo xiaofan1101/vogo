@@ -22,6 +22,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import("#/views/monitor/server/index.vue"),
         meta: { icon: "lucide:server", title: "服务监控" },
       },
+      {
+        name: "OperLogManagement",
+        path: "/monitor/oper-log",
+        component: () => import("#/views/system/oper-log/index.vue"),
+        meta: { icon: "lucide:file-text", title: "操作日志" },
+      },
+      {
+        name: "LoginLogManagement",
+        path: "/monitor/login-log",
+        component: () => import("#/views/system/login-log/index.vue"),
+        meta: { icon: "lucide:log-in", title: "登录日志" },
+      },
     ],
   },
 ];

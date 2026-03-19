@@ -47,12 +47,12 @@
 
 ### 改动文件
 
-| 文件 | 改动 |
-|------|------|
-| `service/online.go` | 重写：SaveSession / List（SCAN） / Kick（DEL） / RemoveSession |
-| `service/auth.go` | Login 成功后调用 SaveSession，Logout 调用 RemoveSession |
-| `middleware/auth.go` | Token 解析后校验 Redis 中是否存在会话 key，不存在则拒绝 |
-| `api/admin/v1/online.go` | OnlineItem 增加 `userAgent` 字段 |
+| 文件                     | 改动                                                           |
+| ------------------------ | -------------------------------------------------------------- |
+| `service/online.go`      | 重写：SaveSession / List（SCAN） / Kick（DEL） / RemoveSession |
+| `service/auth.go`        | Login 成功后调用 SaveSession，Logout 调用 RemoveSession        |
+| `middleware/auth.go`     | Token 解析后校验 Redis 中是否存在会话 key，不存在则拒绝        |
+| `api/admin/v1/online.go` | OnlineItem 增加 `userAgent` 字段                               |
 
 ### 逻辑流程
 
@@ -99,36 +99,36 @@ ALTER TABLE shared.sys_log RENAME COLUMN resp_body TO response_body;
 
 #### URL 后缀 → 操作名映射表
 
-| URL 后缀 | title |
-|----------|-------|
-| `/list` | 查询列表 |
-| `/edit` | 新增/编辑 |
-| `/delete` | 删除 |
-| `/status` | 状态变更 |
-| `/clean` | 清空 |
-| `/upload` | 上传 |
-| `/kick` | 踢出用户 |
-| `/login` | 登录 |
-| `/logout` | 登出 |
-| 其他 | 取 URL 最后一段作为 title |
+| URL 后缀  | title                     |
+| --------- | ------------------------- |
+| `/list`   | 查询列表                  |
+| `/edit`   | 新增/编辑                 |
+| `/delete` | 删除                      |
+| `/status` | 状态变更                  |
+| `/clean`  | 清空                      |
+| `/upload` | 上传                      |
+| `/kick`   | 踢出用户                  |
+| `/login`  | 登录                      |
+| `/logout` | 登出                      |
+| 其他      | 取 URL 最后一段作为 title |
 
 #### 字段采集规则
 
-| 字段 | 规则 |
-|------|------|
-| `request_body` | 仅 POST 请求记录；包含 `password`/`secret`/`token` 的字段值替换为 `***` |
+| 字段            | 规则                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `request_body`  | 仅 POST 请求记录；包含 `password`/`secret`/`token` 的字段值替换为 `***` |
 | `response_body` | 截断至 4KB，超过部分丢弃；GET+list 操作不记录响应体（数据量大且价值低） |
-| `status` | 响应 code=0 为成功(1)，其他为失败(2) |
-| `duration` | 毫秒，业务处理前后时间差 |
+| `status`        | 响应 code=0 为成功(1)，其他为失败(2)                                    |
+| `duration`      | 毫秒，业务处理前后时间差                                                |
 
 ### 现有代码同步修改
 
-| 文件 | 改动 |
-|------|------|
-| `service/oper_log.go` | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
-| `api/admin/v1/oper_log.go` | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步 |
-| 前端 `api/system/oper-log.ts` | Item 接口字段名更新 |
-| 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新 |
+| 文件                                   | 改动                                                                                          |
+| -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `service/oper_log.go`                  | 表名 `sys_oper_log` → `sys_log`，字段 `req_body`/`resp_body` → `request_body`/`response_body` |
+| `api/admin/v1/oper_log.go`             | 结构体字段 `ReqBody`/`RespBody` → `RequestBody`/`ResponseBody`，JSON tag 同步                 |
+| 前端 `api/system/oper-log.ts`          | Item 接口字段名更新                                                                           |
+| 前端 `views/system/oper-log/index.vue` | 表格列 dataIndex 更新                                                                         |
 
 ---
 
@@ -159,35 +159,36 @@ type CronFunc func(ctx context.Context) error
 ### 错误处理与执行记录
 
 每次任务执行时：
+
 1. 使用 `defer recover()` 捕获 panic，防止单个任务崩溃影响整个调度器
 2. 记录执行日志到 GoFrame logger（`g.Log().Infof` / `g.Log().Errorf`），包含：任务名、耗时、成功/失败、错误信息
 3. `concurrent=false` 时，使用 `sync.Mutex` 防止同一任务并发执行，若上次未完成则跳过本次
 
 ### 生命周期
 
-| 事件 | 动作 |
-|------|------|
-| 服务启动 | `cmd.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
-| SetStatus 启用 | 调用 `AddTask()` 添加调度 |
-| SetStatus 禁用 | 调用 `RemoveTask()` 移除调度 |
-| Edit 保存 | 如果任务启用中，先 RemoveTask 再 AddTask |
-| Delete 删除 | 调用 `RemoveTask()` |
+| 事件           | 动作                                                                  |
+| -------------- | --------------------------------------------------------------------- |
+| 服务启动       | `cmd.go` 调用 `CronEngine().Start(ctx)`，加载所有启用任务注册到 gcron |
+| SetStatus 启用 | 调用 `AddTask()` 添加调度                                             |
+| SetStatus 禁用 | 调用 `RemoveTask()` 移除调度                                          |
+| Edit 保存      | 如果任务启用中，先 RemoveTask 再 AddTask                              |
+| Delete 删除    | 调用 `RemoveTask()`                                                   |
 
 ### 字段说明
 
-| 字段 | 用途 |
-|------|------|
-| `invoke_target` | 注册表中的函数名，如 `cleanExpiredLogs` |
-| `cron_expression` | cron 表达式，传给 gcron |
-| `misfire_policy` | 1=立即补执行一次 2=放弃（启动时判断） |
-| `concurrent` | false 时用 mutex 防止同一任务并发执行 |
+| 字段              | 用途                                    |
+| ----------------- | --------------------------------------- |
+| `invoke_target`   | 注册表中的函数名，如 `cleanExpiredLogs` |
+| `cron_expression` | cron 表达式，传给 gcron                 |
+| `misfire_policy`  | 1=立即补执行一次 2=放弃（启动时判断）   |
+| `concurrent`      | false 时用 mutex 防止同一任务并发执行   |
 
 ### 内置任务
 
-| 函数名 | 功能 | 需要 sys_cron 表记录 |
-|--------|------|---------------------|
-| `cleanExpiredLogs` | 清理 30 天前的 `sys_log` 和 `sys_login_log` | 是，需初始化 SQL 插入 |
-| `refreshConfigCache` | 刷新操作日志模块配置缓存 | 是，需初始化 SQL 插入 |
+| 函数名               | 功能                                        | 需要 sys_cron 表记录  |
+| -------------------- | ------------------------------------------- | --------------------- |
+| `cleanExpiredLogs`   | 清理 30 天前的 `sys_log` 和 `sys_login_log` | 是，需初始化 SQL 插入 |
+| `refreshConfigCache` | 刷新操作日志模块配置缓存                    | 是，需初始化 SQL 插入 |
 
 初始化 SQL（插入到 `sys_cron` 表，前端可见可管理）：
 
@@ -226,15 +227,15 @@ VALUES
 
 **数据来源**：
 
-| 指标 | 查询 |
-|------|------|
-| `tenantTotal` | `SELECT COUNT(*) FROM public.tenant WHERE status = 1` |
-| `userTotal` | `SELECT COUNT(*) FROM shared.admin_user WHERE deleted_at IS NULL` |
-| `onlineCount` | Redis SCAN `online:{tenantId}:*` 计数（当前租户） |
+| 指标              | 查询                                                                  |
+| ----------------- | --------------------------------------------------------------------- |
+| `tenantTotal`     | `SELECT COUNT(*) FROM public.tenant WHERE status = 1`                 |
+| `userTotal`       | `SELECT COUNT(*) FROM shared.admin_user WHERE deleted_at IS NULL`     |
+| `onlineCount`     | Redis SCAN `online:{tenantId}:*` 计数（当前租户）                     |
 | `todayLoginCount` | `SELECT COUNT(*) FROM shared.sys_login_log WHERE created_at >= today` |
-| `todayOperCount` | `SELECT COUNT(*) FROM shared.sys_log WHERE created_at >= today` |
-| `loginTrend` | `shared.sys_login_log GROUP BY DATE(created_at)` 近 7 天 |
-| `operTrend` | `shared.sys_log GROUP BY DATE(created_at)` 近 7 天 |
+| `todayOperCount`  | `SELECT COUNT(*) FROM shared.sys_log WHERE created_at >= today`       |
+| `loginTrend`      | `shared.sys_login_log GROUP BY DATE(created_at)` 近 7 天              |
+| `operTrend`       | `shared.sys_log GROUP BY DATE(created_at)` 近 7 天                    |
 
 ### 新增文件
 

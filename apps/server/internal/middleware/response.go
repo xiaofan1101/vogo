@@ -66,8 +66,8 @@ func ResponseHandler(r *ghttp.Request) {
 
 	r.Response.WriteJson(JsonResponse{
 		Code:      code,
-		Data:      data,
 		Message:   msg,
+		Data:      data,
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})

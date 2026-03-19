@@ -17,6 +17,7 @@
 ### Task 1: 数据库迁移 — 表重命名和字段重命名
 
 **Files:**
+
 - Create: `apps/server/resource/migrations/000006_rename_oper_log.sql`
 
 - [ ] **Step 1: 创建迁移目录和脚本**
@@ -44,6 +45,7 @@ git commit -m "feat: 添加操作日志表迁移脚本（sys_oper_log → sys_lo
 ### Task 2: 后端 — 更新操作日志 API 定义
 
 **Files:**
+
 - Modify: `apps/server/api/admin/v1/oper_log.go:24-38`
 
 - [ ] **Step 1: 更新 OperLogItem 结构体字段名**
@@ -79,6 +81,7 @@ git commit -m "feat: 更新 OperLogItem 字段名 reqBody/respBody → requestBo
 ### Task 3: 后端 — 更新操作日志 Service
 
 **Files:**
+
 - Modify: `apps/server/internal/service/oper_log.go`
 
 - [ ] **Step 1: 更新所有 SQL 中的表名和字段名**
@@ -86,21 +89,25 @@ git commit -m "feat: 更新 OperLogItem 字段名 reqBody/respBody → requestBo
 将 `shared.sys_oper_log` → `shared.sys_log`，`req_body` → `request_body`，`resp_body` → `response_body`。
 
 `oper_log.go` 第 58 行 COUNT 查询：
+
 ```go
 totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_log WHERE "+where, countArgs...).Value()
 ```
 
 第 66 行 SELECT 查询：
+
 ```go
 query := fmt.Sprintf("SELECT id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at FROM shared.sys_log WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 ```
 
 第 87 行 DELETE：
+
 ```go
 `DELETE FROM shared.sys_log WHERE id=$1 AND tenant_id=$2`,
 ```
 
 第 101-102 行 Clean DELETE：
+
 ```go
 `DELETE FROM shared.sys_log WHERE tenant_id=$1`,
 ```
@@ -115,15 +122,17 @@ git commit -m "feat: 更新操作日志 service 表名和字段名"
 ### Task 4: 前端 — 更新操作日志 API 类型和视图
 
 **Files:**
+
 - Modify: `apps/web-antd/src/api/system/oper-log.ts:4-17`
 - Modify: `apps/web-antd/src/views/system/oper-log/index.vue:204-213`
 
 - [ ] **Step 1: 更新 API Item 接口字段名**
 
 `oper-log.ts` 第 11-12 行：
+
 ```typescript
-    requestBody: string;
-    responseBody: string;
+requestBody: string;
+responseBody: string;
 ```
 
 替换原来的 `reqBody` 和 `respBody`。
@@ -131,17 +140,18 @@ git commit -m "feat: 更新操作日志 service 表名和字段名"
 - [ ] **Step 2: 更新视图中的字段引用**
 
 `index.vue` 第 204-213 行，详情弹窗中的字段：
+
 ```html
-        <a-descriptions-item label="请求参数" :span="2">
-          <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
-            {{ detailRecord.requestBody }}
-          </div>
-        </a-descriptions-item>
-        <a-descriptions-item label="响应结果" :span="2">
-          <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
-            {{ detailRecord.responseBody }}
-          </div>
-        </a-descriptions-item>
+<a-descriptions-item label="请求参数" :span="2">
+  <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
+    {{ detailRecord.requestBody }}
+  </div>
+</a-descriptions-item>
+<a-descriptions-item label="响应结果" :span="2">
+  <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
+    {{ detailRecord.responseBody }}
+  </div>
+</a-descriptions-item>
 ```
 
 - [ ] **Step 3: Commit**
@@ -158,6 +168,7 @@ git commit -m "feat: 前端操作日志字段名同步更新 reqBody/respBody �
 ### Task 5: 后端 — 创建操作日志配置缓存服务
 
 **Files:**
+
 - Create: `apps/server/internal/service/log_config.go`
 
 - [ ] **Step 1: 实现配置缓存**
@@ -237,6 +248,7 @@ git commit -m "feat: 添加操作日志模块配置缓存服务"
 ### Task 6: 后端 — 创建操作日志采集中间件
 
 **Files:**
+
 - Create: `apps/server/internal/middleware/oper_log.go`
 
 - [ ] **Step 1: 实现中间件**
@@ -390,6 +402,7 @@ git commit -m "feat: 添加操作日志自动采集中间件"
 ### Task 7: 后端 — 注册操作日志中间件和启动加载
 
 **Files:**
+
 - Modify: `apps/server/internal/cmd/cmd.go:42-44`
 
 - [ ] **Step 1: 在已认证路由组中添加 OperLog 中间件和启动时加载配置**
@@ -397,6 +410,7 @@ git commit -m "feat: 添加操作日志自动采集中间件"
 在 `cmd.go` 第 19 行添加 import `"vogo/internal/service"`。
 
 在 `cmd.go` 第 20 行 `s := g.Server()` 之后添加：
+
 ```go
 			// 加载操作日志配置
 			if err := service.LogConfig().Load(ctx); err != nil {
@@ -405,6 +419,7 @@ git commit -m "feat: 添加操作日志自动采集中间件"
 ```
 
 在 `cmd.go` 第 44 行 `group.Middleware(middleware.TenantResolver)` 之后添加：
+
 ```go
 					group.Middleware(middleware.OperLog)
 ```
@@ -423,6 +438,7 @@ git commit -m "feat: 注册操作日志中间件，启动时加载日志配置"
 ### Task 8: 后端 — 更新 OnlineItem API 定义
 
 **Files:**
+
 - Modify: `apps/server/api/admin/v1/online.go:17-23`
 
 - [ ] **Step 1: 给 OnlineItem 添加 userAgent 字段**
@@ -449,6 +465,7 @@ git commit -m "feat: OnlineItem 增加 userAgent 字段"
 ### Task 9: 后端 — 重写在线用户 Service（Redis 实现）
 
 **Files:**
+
 - Modify: `apps/server/internal/service/online.go`
 
 - [ ] **Step 1: 重写完整的 online.go**
@@ -634,6 +651,7 @@ git commit -m "feat: 重写在线用户 service，使用 Redis 存储会话"
 ### Task 10: 后端 — Auth 集成在线会话
 
 **Files:**
+
 - Modify: `apps/server/internal/controller/admin/auth.go:19-43` (Login 方法)
 - Modify: `apps/server/internal/controller/admin/auth.go:62-74` (Logout 方法)
 
@@ -676,6 +694,7 @@ git commit -m "feat: 登录/登出时管理 Redis 在线会话"
 ### Task 11: 后端 — Auth 中间件增加在线校验
 
 **Files:**
+
 - Modify: `apps/server/internal/middleware/auth.go`
 
 - [ ] **Step 1: 在 Token 解析成功后添加 Redis 在线检查**
@@ -706,6 +725,7 @@ git commit -m "feat: Auth 中间件增加 Redis 在线会话校验"
 ### Task 12: 后端 — 创建定时任务引擎
 
 **Files:**
+
 - Create: `apps/server/internal/service/cron_engine.go`
 
 - [ ] **Step 1: 实现 CronEngine**
@@ -892,6 +912,7 @@ git commit -m "feat: 添加定时任务执行引擎（gcron + 函数注册表）
 ### Task 13: 后端 — Cron Service 集成引擎
 
 **Files:**
+
 - Modify: `apps/server/internal/service/cron.go:75-95` (Edit 方法)
 - Modify: `apps/server/internal/service/cron.go:97-114` (Delete 方法)
 - Modify: `apps/server/internal/service/cron.go:116-128` (SetStatus 方法)
@@ -919,6 +940,7 @@ git commit -m "feat: 添加定时任务执行引擎（gcron + 函数注册表）
 ```
 
 新增记录后（第 93 行后），也需要同步：
+
 ```go
 	if err != nil {
 		return err
@@ -932,6 +954,7 @@ git commit -m "feat: 添加定时任务执行引擎（gcron + 函数注册表）
 - [ ] **Step 2: Delete 方法集成引擎**
 
 在 `cron.go` Delete 方法的 for 循环内，DB 操作成功后添加：
+
 ```go
 		CronEngine().RemoveTask(id)
 ```
@@ -941,6 +964,7 @@ git commit -m "feat: 添加定时任务执行引擎（gcron + 函数注册表）
 在 `cron.go` SetStatus 方法中，DB 操作成功后添加引擎同步。需要先查询任务信息：
 
 替换整个 SetStatus 方法为：
+
 ```go
 // SetStatus 修改定时任务状态
 func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
@@ -990,6 +1014,7 @@ git commit -m "feat: Cron service 集成定时任务引擎（Edit/Delete/SetStat
 ### Task 14: 后端 — 启动时加载定时任务引擎
 
 **Files:**
+
 - Modify: `apps/server/internal/cmd/cmd.go`
 
 - [ ] **Step 1: 在 cmd.go 启动时调用 CronEngine().Start()**
@@ -1017,6 +1042,7 @@ git commit -m "feat: 服务启动时加载定时任务引擎"
 ### Task 15: 后端 — Dashboard API 定义
 
 **Files:**
+
 - Create: `apps/server/api/admin/v1/dashboard.go`
 
 - [ ] **Step 1: 创建 API 定义**
@@ -1064,6 +1090,7 @@ git commit -m "feat: 添加 Dashboard API 定义"
 ### Task 16: 后端 — Dashboard Service
 
 **Files:**
+
 - Create: `apps/server/internal/service/dashboard.go`
 
 - [ ] **Step 1: 实现 Dashboard 业务逻辑**
@@ -1177,6 +1204,7 @@ git commit -m "feat: 添加 Dashboard service 统计查询"
 ### Task 17: 后端 — Dashboard Controller 和路由
 
 **Files:**
+
 - Create: `apps/server/internal/controller/admin/dashboard.go`
 - Modify: `apps/server/internal/cmd/cmd.go`
 
@@ -1223,6 +1251,7 @@ git commit -m "feat: 添加 Dashboard controller 和路由"
 ### Task 18: 前端 — Dashboard API 和页面改造
 
 **Files:**
+
 - Create: `apps/web-antd/src/api/system/dashboard.ts`
 - Modify: `apps/web-antd/src/views/dashboard/analytics/index.vue`
 
@@ -1268,12 +1297,7 @@ import type { EchartsUIType } from "@vben/plugins/echarts";
 import { computed, onMounted, ref } from "vue";
 
 import { AnalysisOverview } from "@vben/common-ui";
-import {
-  SvgBellIcon,
-  SvgCakeIcon,
-  SvgCardIcon,
-  SvgDownloadIcon,
-} from "@vben/icons";
+import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
 import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
 
 import { getDashboardStatsApi, type DashboardApi } from "#/api/system/dashboard";
@@ -1386,6 +1410,7 @@ onMounted(async () => {
 - [ ] **Step 3: 删除不再使用的 demo 图表组件**
 
 删除以下文件（已被 Dashboard 新实现替代）：
+
 - `apps/web-antd/src/views/dashboard/analytics/analytics-trends.vue`
 - `apps/web-antd/src/views/dashboard/analytics/analytics-visits.vue`
 - `apps/web-antd/src/views/dashboard/analytics/analytics-visits-data.vue`
@@ -1393,6 +1418,7 @@ onMounted(async () => {
 - `apps/web-antd/src/views/dashboard/analytics/analytics-visits-source.vue`
 
 运行：
+
 ```bash
 rm apps/web-antd/src/views/dashboard/analytics/analytics-trends.vue
 rm apps/web-antd/src/views/dashboard/analytics/analytics-visits.vue
@@ -1415,6 +1441,7 @@ git commit -m "feat: Dashboard 对接真实数据，展示系统运营统计"
 ### Task 19: 初始化 — 操作日志配置和内置定时任务
 
 **Files:**
+
 - Create: `apps/server/resource/migrations/000007_init_sys_config_and_cron.sql`
 
 - [ ] **Step 1: 创建初始化 SQL**

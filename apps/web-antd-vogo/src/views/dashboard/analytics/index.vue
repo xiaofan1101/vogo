@@ -5,18 +5,10 @@ import type { EchartsUIType } from "@vben/plugins/echarts";
 import { computed, onMounted, ref } from "vue";
 
 import { AnalysisOverview } from "@vben/common-ui";
-import {
-  SvgBellIcon,
-  SvgCakeIcon,
-  SvgCardIcon,
-  SvgDownloadIcon,
-} from "@vben/icons";
+import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
 import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
 
-import {
-  getDashboardStatsApi,
-  type DashboardApi,
-} from "#/api/system/dashboard";
+import { type DashboardApi, getDashboardStatsApi } from "#/api/system/dashboard";
 
 defineOptions({ name: "DashboardAnalytics" });
 
@@ -31,15 +23,15 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   return [
     {
       icon: SvgCardIcon,
-      title: "租户数",
-      totalTitle: "总租户数",
+      title: "租户",
+      totalTitle: "总租户",
       totalValue: o?.tenantTotal ?? 0,
       value: o?.tenantTotal ?? 0,
     },
     {
       icon: SvgCakeIcon,
-      title: "用户数",
-      totalTitle: "总用户数",
+      title: "用户",
+      totalTitle: "总用户",
       totalValue: o?.userTotal ?? 0,
       value: o?.userTotal ?? 0,
     },
@@ -105,18 +97,8 @@ function renderTrendChart(
 onMounted(async () => {
   const data = await getDashboardStatsApi();
   stats.value = data;
-  renderTrendChart(
-    renderLoginChart,
-    data.loginTrend,
-    "#5ab1ef",
-    "近 7 天登录趋势",
-  );
-  renderTrendChart(
-    renderOperChart,
-    data.operTrend,
-    "#019680",
-    "近 7 天操作趋势",
-  );
+  renderTrendChart(renderLoginChart, data.loginTrend, "#5ab1ef", "近 7 天登录趋势");
+  renderTrendChart(renderOperChart, data.operTrend, "#019680", "近 7 天操作趋势");
 });
 </script>
 

@@ -16,7 +16,8 @@
 
 ```
 ├── apps/
-│   ├── web-antd/            # Ant Design Vue 前端应用（主要使用）
+│   ├── web-antd/            # Ant Design Vue 前端应用
+│   ├── web-antd-vogo/       # Ant Design Vue 前端应用（主要使用）
 │   ├── web-ele/             # Element Plus 变体
 │   ├── web-naive/           # Naive UI 变体
 │   ├── web-tdesign/         # TDesign 变体
@@ -68,12 +69,13 @@
 pnpm install
 
 # 开发
+pnpm dev:vogo          # 启动 vogo 版本
 pnpm dev:antd          # 启动 Ant Design 版本
 pnpm dev:ele           # 启动 Element Plus 版本
 pnpm dev:naive         # 启动 Naive UI 版本
 
 # 构建
-pnpm build:antd        # 构建 Ant Design 版本
+pnpm build:vogo        # 构建 vogo 版本
 
 # 代码质量
 pnpm lint              # 运行 lint
@@ -141,40 +143,40 @@ gf gen ctrl            # 生成控制器代码
 
 ```vue
 <script lang="ts" setup>
-// 1. 导入
-import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
-import { useUserStore } from "#/store";
+  // 1. 导入
+  import { computed, ref } from "vue";
+  import { useRouter } from "vue-router";
+  import { useUserStore } from "#/store";
 
-// 2. 使用 defineOptions 声明组件名
-defineOptions({ name: "UserProfile" });
+  // 2. 使用 defineOptions 声明组件名
+  defineOptions({ name: "UserProfile" });
 
-// 3. Props 使用 interface + withDefaults
-interface Props {
-  userId: string;
-  showAvatar?: boolean;
-}
-const props = withDefaults(defineProps<Props>(), {
-  showAvatar: true,
-});
+  // 3. Props 使用 interface + withDefaults
+  interface Props {
+    userId: string;
+    showAvatar?: boolean;
+  }
+  const props = withDefaults(defineProps<Props>(), {
+    showAvatar: true,
+  });
 
-// 4. Emits
-const emit = defineEmits<{ update: [value: string] }>();
+  // 4. Emits
+  const emit = defineEmits<{ update: [value: string] }>();
 
-// 5. 组合式函数调用
-const router = useRouter();
-const userStore = useUserStore();
+  // 5. 组合式函数调用
+  const router = useRouter();
+  const userStore = useUserStore();
 
-// 6. 响应式状态
-const loading = ref(false);
+  // 6. 响应式状态
+  const loading = ref(false);
 
-// 7. 计算属性
-const displayName = computed(() => userStore.userInfo?.realName);
+  // 7. 计算属性
+  const displayName = computed(() => userStore.userInfo?.realName);
 
-// 8. 方法
-async function handleSubmit() {
-  // ...
-}
+  // 8. 方法
+  async function handleSubmit() {
+    // ...
+  }
 </script>
 
 <template>
@@ -471,30 +473,30 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // LoginReq 登录请求
 type LoginReq struct {
-	g.Meta   `path:"/auth/login" method:"post" tags:"认证" summary:"用户登录"`
-	Username string `json:"username" v:"required#用户名不能为空"`
-	Password string `json:"password" v:"required#密码不能为空"`
+  g.Meta   `path:"/auth/login" method:"post" tags:"认证" summary:"用户登录"`
+  Username string `json:"username" v:"required#用户名不能为空"`
+  Password string `json:"password" v:"required#密码不能为空"`
 }
 
 // LoginRes 登录响应
 type LoginRes struct {
-	AccessToken string `json:"accessToken"`
+  AccessToken string `json:"accessToken"`
 }
 
 // GetUserInfoReq 获取用户信息
 type GetUserInfoReq struct {
-	g.Meta `path:"/user/info" method:"get" tags:"用户" summary:"获取用户信息"`
+  g.Meta `path:"/user/info" method:"get" tags:"用户" summary:"获取用户信息"`
 }
 
 // GetUserInfoRes 用户信息响应
 type GetUserInfoRes struct {
-	UserId   string   `json:"userId"`
-	Username string   `json:"username"`
-	RealName string   `json:"realName"`
-	Avatar   string   `json:"avatar"`
-	Roles    []string `json:"roles"`
-	HomePath string   `json:"homePath"`
-	Desc     string   `json:"desc"`
+  UserId   string   `json:"userId"`
+  Username string   `json:"username"`
+  RealName string   `json:"realName"`
+  Avatar   string   `json:"avatar"`
+  Roles    []string `json:"roles"`
+  HomePath string   `json:"homePath"`
+  Desc     string   `json:"desc"`
 }
 ```
 
@@ -509,14 +511,14 @@ type GetUserInfoRes struct {
 ```go
 // 通用分页请求
 type PageReq struct {
-	Page     int `json:"page" d:"1" v:"min:1"`
-	PageSize int `json:"pageSize" d:"10" v:"min:1|max:100"`
+Page     int `json:"page" d:"1" v:"min:1"`
+PageSize int `json:"pageSize" d:"10" v:"min:1|max:100"`
 }
 
 // 通用分页响应
 type PageRes[T any] struct {
-	Items []T `json:"items"`
-	Total int `json:"total"`
+Items []T `json:"items"`
+Total int `json:"total"`
 }
 ```
 
@@ -527,8 +529,8 @@ type PageRes[T any] struct {
 package controller
 
 import (
-	"context"
-	v1 "vogo/api/v1"
+  "context"
+  v1 "vogo/api/v1"
 )
 
 var Auth = cAuth{}
@@ -537,8 +539,8 @@ type cAuth struct{}
 
 // Login 用户登录
 func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-	// 业务逻辑
-	return
+  // 业务逻辑
+  return
 }
 ```
 
@@ -557,16 +559,16 @@ package middleware
 import "github.com/gogf/gf/v2/net/ghttp"
 
 func Auth(r *ghttp.Request) {
-	// 校验 token
-	token := r.GetHeader("Authorization")
-	// ...
-	r.Middleware.Next()
+  // 校验 token
+  token := r.GetHeader("Authorization")
+  // ...
+  r.Middleware.Next()
 }
 
 // 统一响应中间件
 func Response(r *ghttp.Request) {
-	r.Middleware.Next()
-	// 统一包装响应: { code, data, message, error }
+  r.Middleware.Next()
+  // 统一包装响应: { code, data, message, error }
 }
 ```
 
@@ -617,39 +619,39 @@ go test -cover ./...             # 带覆盖率报告
 package controller_test
 
 import (
-	"testing"
+  "testing"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
-	"github.com/gogf/gf/v2/test/gtest"
-	"github.com/gogf/gf/v2/util/guid"
+  "github.com/gogf/gf/v2/frame/g"
+  "github.com/gogf/gf/v2/net/ghttp"
+  "github.com/gogf/gf/v2/test/gtest"
+  "github.com/gogf/gf/v2/util/guid"
 )
 
 func TestLogin(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		// 使用 ghttp.Client 发起请求测试
-		client := g.Client()
-		client.SetPrefix("http://127.0.0.1:8000")
+  gtest.C(t, func(t *gtest.T) {
+    // 使用 ghttp.Client 发起请求测试
+    client := g.Client()
+    client.SetPrefix("http://127.0.0.1:8000")
 
-		// 测试正常登录
-		resp := client.PostContent(ctx, "/api/v1/auth/login", g.Map{
-			"username": "admin",
-			"password": "123456",
-		})
-		t.AssertNE(resp, "")
-		t.Assert(gjson.New(resp).Get("code").Int(), 0)
-	})
+    // 测试正常登录
+    resp := client.PostContent(ctx, "/api/v1/auth/login", g.Map{
+      "username": "admin",
+      "password": "123456",
+    })
+    t.AssertNE(resp, "")
+    t.Assert(gjson.New(resp).Get("code").Int(), 0)
+  })
 }
 
 func TestLoginWithEmptyParams(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		client := g.Client()
-		client.SetPrefix("http://127.0.0.1:8000")
+  gtest.C(t, func(t *gtest.T) {
+    client := g.Client()
+    client.SetPrefix("http://127.0.0.1:8000")
 
-		// 测试空参数
-		resp := client.PostContent(ctx, "/api/v1/auth/login", g.Map{})
-		t.Assert(gjson.New(resp).Get("code").Int(), -1)
-	})
+    // 测试空参数
+    resp := client.PostContent(ctx, "/api/v1/auth/login", g.Map{})
+    t.Assert(gjson.New(resp).Get("code").Int(), -1)
+  })
 }
 ```
 
@@ -660,35 +662,35 @@ func TestLoginWithEmptyParams(t *testing.T) {
 package controller
 
 import (
-	"testing"
+  "testing"
 
-	"github.com/gogf/gf/v2/test/gtest"
+  "github.com/gogf/gf/v2/test/gtest"
 )
 
 func TestHashPassword(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		hash, err := hashPassword("admin123")
-		t.AssertNil(err)
-		t.AssertNE(hash, "")
-		t.AssertNE(hash, "admin123") // 确保已加密
+  gtest.C(t, func(t *gtest.T) {
+    hash, err := hashPassword("admin123")
+    t.AssertNil(err)
+    t.AssertNE(hash, "")
+    t.AssertNE(hash, "admin123") // 确保已加密
 
-		// 验证密码匹配
-		t.Assert(verifyPassword(hash, "admin123"), true)
-		t.Assert(verifyPassword(hash, "wrong"), false)
-	})
+    // 验证密码匹配
+    t.Assert(verifyPassword(hash, "admin123"), true)
+    t.Assert(verifyPassword(hash, "wrong"), false)
+  })
 }
 
 func TestBuildTree(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		list := []Dept{
-			{Id: 1, ParentId: 0, Name: "总部"},
-			{Id: 2, ParentId: 1, Name: "技术部"},
-			{Id: 3, ParentId: 1, Name: "市场部"},
-		}
-		tree := buildTree(list, 0)
-		t.Assert(len(tree), 1)
-		t.Assert(len(tree[0].Children), 2)
-	})
+  gtest.C(t, func(t *gtest.T) {
+    list := []Dept{
+      {Id: 1, ParentId: 0, Name: "总部"},
+      {Id: 2, ParentId: 1, Name: "技术部"},
+      {Id: 3, ParentId: 1, Name: "市场部"},
+    }
+    tree := buildTree(list, 0)
+    t.Assert(len(tree), 1)
+    t.Assert(len(tree[0].Children), 2)
+  })
 }
 ```
 
@@ -699,38 +701,38 @@ func TestBuildTree(t *testing.T) {
 package controller_test
 
 import (
-	"testing"
+  "testing"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gctx"
-	"github.com/gogf/gf/v2/test/gtest"
+  "github.com/gogf/gf/v2/frame/g"
+  "github.com/gogf/gf/v2/os/gctx"
+  "github.com/gogf/gf/v2/test/gtest"
 )
 
 func TestGetUserList(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		ctx := gctx.New()
-		// 使用事务保证测试数据隔离
-		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-			// 插入测试数据
-			_, err := tx.Model("sys_user").Ctx(ctx).Insert(g.Map{
-				"username":  "test_" + guid.S(),
-				"real_name": "测试用户",
-				"status":    1,
-			})
-			t.AssertNil(err)
+  gtest.C(t, func(t *gtest.T) {
+    ctx := gctx.New()
+    // 使用事务保证测试数据隔离
+    err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+      // 插入测试数据
+      _, err := tx.Model("sys_user").Ctx(ctx).Insert(g.Map{
+        "username":  "test_" + guid.S(),
+        "real_name": "测试用户",
+        "status":    1,
+      })
+      t.AssertNil(err)
 
-			// 测试查询
-			list, total, err := getUserList(ctx, &PageReq{Page: 1, PageSize: 10})
-			t.AssertNil(err)
-			t.AssertGT(total, 0)
-			t.AssertGT(len(list), 0)
+      // 测试查询
+      list, total, err := getUserList(ctx, &PageReq{Page: 1, PageSize: 10})
+      t.AssertNil(err)
+      t.AssertGT(total, 0)
+      t.AssertGT(len(list), 0)
 
-			// 事务回滚，不污染数据库
-			return fmt.Errorf("rollback")
-		})
-		// 预期事务回滚错误
-		t.AssertNE(err, nil)
-	})
+      // 事务回滚，不污染数据库
+      return fmt.Errorf("rollback")
+    })
+    // 预期事务回滚错误
+    t.AssertNE(err, nil)
+  })
 }
 ```
 

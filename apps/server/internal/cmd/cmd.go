@@ -19,6 +19,7 @@ var (
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			s := g.Server()
+			s.SetDumpRouterMap(false)
 
 			// 加载操作日志配置
 			if err := service.LogConfig().Load(ctx); err != nil {

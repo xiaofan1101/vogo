@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import { nextTick, ref, watch } from "vue";
 
+import { message } from "ant-design-vue";
+
 import { getMenuListApi, type MenuApi } from "#/api/system/menu";
 import {
   editTenantPackageApi,
   getTenantPackageDetailApi,
   type TenantPackageApi,
 } from "#/api/tenant/package";
-
-import { message } from "ant-design-vue";
 
 defineOptions({ name: "TenantPackageEdit" });
 

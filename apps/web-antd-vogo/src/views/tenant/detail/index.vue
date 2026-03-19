@@ -115,12 +115,7 @@ watch(open, (val) => {
 </script>
 
 <template>
-  <a-modal
-    v-model:open="open"
-    :footer="null"
-    :width="900"
-    title="租户详情"
-  >
+  <a-modal v-model:open="open" :footer="null" :width="900" title="租户详情">
     <a-spin :spinning="loading">
       <template v-if="detail">
         <!-- 顶部信息 -->

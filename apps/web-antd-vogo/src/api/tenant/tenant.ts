@@ -38,7 +38,7 @@ export namespace TenantApi {
   export interface QuotaInfo {
     key: string;
     packageValue: number;
-    overrideValue: number | null;
+    overrideValue: null | number;
     currentUsage: number;
   }
   export interface ListParams {
@@ -74,7 +74,7 @@ export namespace TenantApi {
   }
   export interface QuotaParam {
     key: string;
-    value: number | null;
+    value: null | number;
   }
   export interface Stats {
     userCount: number;

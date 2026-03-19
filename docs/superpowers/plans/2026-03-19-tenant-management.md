@@ -17,6 +17,7 @@
 ### Task 1: 创建数据库迁移文件
 
 **Files:**
+
 - Create: `apps/server/manifest/migrations/000008_tenant_management.up.sql`
 - Create: `apps/server/manifest/migrations/000008_tenant_management.down.sql`
 
@@ -219,6 +220,7 @@ git commit -m "feat: 添加租户管理数据库迁移文件"
 ### Task 2: 套餐管理 API 定义
 
 **Files:**
+
 - Create: `apps/server/api/admin/v1/tenant_package.go`
 
 - [ ] **Step 1: 编写套餐 API 定义**
@@ -328,6 +330,7 @@ git commit -m "feat: 添加套餐管理 API 定义"
 ### Task 3: 套餐管理 Service
 
 **Files:**
+
 - Create: `apps/server/internal/service/tenant_package.go`
 
 - [ ] **Step 1: 编写套餐 Service**
@@ -538,6 +541,7 @@ git commit -m "feat: 添加套餐管理 Service"
 ### Task 4: 套餐管理 Controller
 
 **Files:**
+
 - Create: `apps/server/internal/controller/admin/tenant_package.go`
 
 - [ ] **Step 1: 编写套餐 Controller**
@@ -599,6 +603,7 @@ git commit -m "feat: 添加套餐管理 Controller"
 ### Task 5: 租户管理 API 定义
 
 **Files:**
+
 - Create: `apps/server/api/admin/v1/tenant.go`
 
 - [ ] **Step 1: 编写租户 API 定义**
@@ -767,11 +772,13 @@ git commit -m "feat: 添加租户管理 API 定义"
 ### Task 6: 租户管理 Service
 
 **Files:**
+
 - Create: `apps/server/internal/service/tenant.go`
 
 - [ ] **Step 1: 编写租户 Service**
 
 这是最复杂的 Service，包含：
+
 - List / Detail / Edit / Delete / SetStatus / QuotaEdit / Stats
 - 创建租户时自动创建 schema（isolated）或配置 RLS（shared）
 - 创建租户管理员账号
@@ -1171,6 +1178,7 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 ```
 
 > **注意**：
+>
 > - 密码使用 `bcrypt` 加密，与现有 `auth.go` 中的验证方式一致。
 > - `initIsolatedSchema` 使用 `CREATE TABLE ... (LIKE ... INCLUDING ALL)` 复制表结构，这是 PostgreSQL 的标准语法。
 > - `sys_attachment.size` 字段单位为字节，除以 1048576 转换为 MB。实现时确认实际字段名和单位。
@@ -1185,6 +1193,7 @@ git commit -m "feat: 添加租户管理 Service"
 ### Task 7: 租户管理 Controller + 路由注册
 
 **Files:**
+
 - Create: `apps/server/internal/controller/admin/tenant.go`
 - Modify: `apps/server/internal/cmd/cmd.go` — 添加路由注册
 
@@ -1292,6 +1301,7 @@ git commit -m "feat: 添加租户管理 Controller 和路由注册"
 ### Task 8: 前端 API 定义 + 路由
 
 **Files:**
+
 - Create: `apps/web-antd-vogo/src/api/tenant/package.ts`
 - Create: `apps/web-antd-vogo/src/api/tenant/tenant.ts`
 - Create: `apps/web-antd-vogo/src/router/routes/modules/tenant.ts`
@@ -1472,10 +1482,9 @@ export namespace TenantApi {
 
 /** 获取租户列表 */
 export async function getTenantListApi(params: TenantApi.ListParams) {
-  return requestClient.get<{ items: TenantApi.Item[]; total: number }>(
-    "/admin/tenant/list",
-    { params },
-  );
+  return requestClient.get<{ items: TenantApi.Item[]; total: number }>("/admin/tenant/list", {
+    params,
+  });
 }
 
 /** 获取租户详情 */
@@ -1564,11 +1573,13 @@ git commit -m "feat: 添加租户管理前端 API 和路由"
 ### Task 9: 套餐管理列表页
 
 **Files:**
+
 - Create: `apps/web-antd-vogo/src/views/tenant/package/index.vue`
 
 - [ ] **Step 1: 编写套餐列表页**
 
 参考 `apps/web-antd-vogo/src/views/system/role/index.vue` 的模式，实现套餐列表页。包含：
+
 - 搜索栏：套餐名称、套餐编码、状态
 - 表格列：名称、编码、最大用户数、最大存储、最大应用数、关联租户数、状态、排序、操作
 - 新增/编辑/删除/启停操作
@@ -1586,11 +1597,13 @@ git commit -m "feat: 添加套餐管理列表页"
 ### Task 10: 套餐编辑弹窗
 
 **Files:**
+
 - Create: `apps/web-antd-vogo/src/views/tenant/package/edit.vue`
 
 - [ ] **Step 1: 编写套餐编辑弹窗**
 
 参考 `apps/web-antd-vogo/src/views/system/role/edit.vue` 的模式。包含：
+
 - 表单字段：名称、编码、三项配额（InputNumber，placeholder 提示"0表示不限"）、排序、状态
 - 菜单树勾选（与角色编辑弹窗中的菜单树完全相同的交互逻辑）
 - 备注
@@ -1611,11 +1624,13 @@ git commit -m "feat: 添加套餐编辑弹窗"
 ### Task 11: 租户列表页
 
 **Files:**
+
 - Create: `apps/web-antd-vogo/src/views/tenant/list/index.vue`
 
 - [ ] **Step 1: 编写租户列表页**
 
 参考 role/index.vue 模式，但有以下特殊点：
+
 - 搜索栏 6 个条件：租户名称、租户ID、套餐（Select，调用 `getTenantPackageListApi` 加载选项）、状态、Schema模式（Select: shared/isolated）、联系人
 - 租户名称列为三行展示：名称 + 域名 + ID（带复制按钮）
 - 到期时间列：7天内到期显示橙色 `Tag`，已过期显示红色 `Tag`
@@ -1633,11 +1648,13 @@ git commit -m "feat: 添加租户列表页"
 ### Task 12: 租户编辑弹窗
 
 **Files:**
+
 - Create: `apps/web-antd-vogo/src/views/tenant/list/edit.vue`
 
 - [ ] **Step 1: 编写租户编辑弹窗**
 
 多 Tab 弹窗，使用 `a-tabs` 组件：
+
 - **Tab 1 基本信息**：租户名称、租户ID（创建时可输入，编辑时 disabled）、套餐（Select）、Schema模式（Radio，默认 shared，编辑时 disabled）、联系人三字段、到期时间（DatePicker）、宽限天数（InputNumber）、状态、备注
 - **Tab 2 域名与主题**：独立域名（Input + DNS 提示 Alert）、Logo（Upload 组件，调用 attachment/upload API）、主题色（预设色块 + 自定义 ColorPicker）、暗色模式（Radio: auto/light/dark）
 - **Tab 3 配额设置**：表格展示套餐默认值，每行有 Checkbox"自定义"，勾选后出现 InputNumber 输入覆盖值
@@ -1654,11 +1671,13 @@ git commit -m "feat: 添加租户编辑弹窗"
 ### Task 13: 租户详情页
 
 **Files:**
+
 - Create: `apps/web-antd-vogo/src/views/tenant/detail/index.vue`
 
 - [ ] **Step 1: 编写租户详情页**
 
 布局参考设计文档第三部分 3.3 节：
+
 - 顶栏：面包屑返回 + 租户名称/ID/状态 + 操作按钮
 - 4 列信息卡片：套餐+模式、到期时间+剩余天数、联系人、域名
 - 配额进度条：3 列，使用 `a-progress`，颜色阈值：绿 <70%、橙 70-90%、红 >90%
@@ -1688,6 +1707,7 @@ Expected: 编译成功
 ### Task 14: 更新租户中间件（已过期只读模式）
 
 **Files:**
+
 - Modify: `apps/server/internal/middleware/tenant.go` — 在状态检查处添加已过期只读逻辑
 
 - [ ] **Step 1: 更新中间件状态检查**
@@ -1743,6 +1763,7 @@ git commit -m "feat: 租户中间件支持已过期只读模式"
 ### Task 15: 到期检查定时任务
 
 **Files:**
+
 - Create: `apps/server/internal/service/tenant_cron.go`
 
 - [ ] **Step 1: 编写到期检查服务**
@@ -1908,6 +1929,7 @@ cd apps/server && gf run main.go
 ```
 
 验证以下 API 可正常访问：
+
 - GET `/admin/tenant/package/list`
 - POST `/admin/tenant/package/edit`
 - GET `/admin/tenant/list`
@@ -1920,6 +1942,7 @@ pnpm dev:vogo
 ```
 
 验证以下页面可正常渲染：
+
 - `/tenant/package` — 套餐列表
 - `/tenant/list` — 租户列表
 - 新增套餐 → 新增租户 → 查看详情的完整流程

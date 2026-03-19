@@ -21,22 +21,22 @@
 
 在现有字段（id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at）基础上新增：
 
-| 字段          | 类型                      | 说明                         |
-| ------------- | ------------------------- | ---------------------------- |
-| package_id    | varchar(32)               | 关联套餐                     |
-| contact_name  | varchar(50)               | 联系人姓名                   |
-| contact_phone | varchar(20)               | 联系人电话                   |
-| contact_email | varchar(100)              | 联系人邮箱                   |
-| domain        | varchar(200)              | 独立域名                     |
-| logo          | varchar(500)              | 租户 Logo URL                |
-| theme         | json                      | 主题定制（见 1.4 JSON 结构） |
-| expire_at     | timestamptz               | 到期时间                     |
-| grace_days    | int default 7             | 宽限天数                     |
-| sort          | int default 0             | 排序                         |
-| created_by    | bigint                    | 创建人                       |
-| updated_by    | bigint                    | 更新人                       |
-| deleted_by    | bigint                    | 删除人                       |
-| deleted_at    | timestamptz               | 软删除时间                   |
+| 字段          | 类型          | 说明                         |
+| ------------- | ------------- | ---------------------------- |
+| package_id    | varchar(32)   | 关联套餐                     |
+| contact_name  | varchar(50)   | 联系人姓名                   |
+| contact_phone | varchar(20)   | 联系人电话                   |
+| contact_email | varchar(100)  | 联系人邮箱                   |
+| domain        | varchar(200)  | 独立域名                     |
+| logo          | varchar(500)  | 租户 Logo URL                |
+| theme         | json          | 主题定制（见 1.4 JSON 结构） |
+| expire_at     | timestamptz   | 到期时间                     |
+| grace_days    | int default 7 | 宽限天数                     |
+| sort          | int default 0 | 排序                         |
+| created_by    | bigint        | 创建人                       |
+| updated_by    | bigint        | 更新人                       |
+| deleted_by    | bigint        | 删除人                       |
+| deleted_at    | timestamptz   | 软删除时间                   |
 
 **迁移策略**：使用 `ALTER TABLE public.tenant ADD COLUMN IF NOT EXISTS ...` 逐字段添加。现有 `status` 字段扩展含义为 1启用 2停用 3已过期 4宽限期（原有数据 status 值不受影响）。已有 `default` 租户的新字段均使用默认值（NULL 或 DEFAULT）。
 
@@ -44,7 +44,7 @@
 
 | 字段        | 类型                      | 说明                             |
 | ----------- | ------------------------- | -------------------------------- |
-| id          | varchar(32)               | 套餐ID（使用 gf guid 生成）     |
+| id          | varchar(32)               | 套餐ID（使用 gf guid 生成）      |
 | name        | varchar(100)              | 套餐名称（免费版/专业版/企业版） |
 | code        | varchar(50)               | 套餐编码                         |
 | max_users   | int default 0             | 最大用户数，0=不限               |
@@ -65,7 +65,7 @@
 
 | 字段        | 类型                      | 说明                                     |
 | ----------- | ------------------------- | ---------------------------------------- |
-| id          | varchar(32)               | 主键（使用 gf guid 生成）               |
+| id          | varchar(32)               | 主键（使用 gf guid 生成）                |
 | tenant_id   | varchar(32)               | 租户ID                                   |
 | quota_key   | varchar(50)               | 配额项（max_users/max_storage/max_apps） |
 | quota_value | bigint                    | 覆盖值（0=不限制）                       |
@@ -111,25 +111,25 @@
 
 ### 2.1 套餐管理 `/admin/tenant/package`
 
-| 路径                          | 说明                                       |
-| ----------------------------- | ------------------------------------------ |
-| /admin/tenant/package/list    | 套餐列表（分页，支持按名称/编码/状态筛选） |
-| /admin/tenant/package/detail  | 套餐详情                                   |
-| /admin/tenant/package/edit    | 创建或更新套餐（有ID为更新，无ID为创建）   |
-| /admin/tenant/package/delete  | 删除套餐（支持批量，Ids []string）         |
-| /admin/tenant/package/status  | 启停套餐                                   |
+| 路径                         | 说明                                       |
+| ---------------------------- | ------------------------------------------ |
+| /admin/tenant/package/list   | 套餐列表（分页，支持按名称/编码/状态筛选） |
+| /admin/tenant/package/detail | 套餐详情                                   |
+| /admin/tenant/package/edit   | 创建或更新套餐（有ID为更新，无ID为创建）   |
+| /admin/tenant/package/delete | 删除套餐（支持批量，Ids []string）         |
+| /admin/tenant/package/status | 启停套餐                                   |
 
 ### 2.2 租户管理 `/admin/tenant`
 
-| 路径                    | 说明                                                            |
-| ----------------------- | --------------------------------------------------------------- |
-| /admin/tenant/list      | 租户列表（分页，支持按名称/ID/套餐/状态/Schema模式/联系人筛选） |
-| /admin/tenant/detail    | 租户详情（含配额使用情况）                                      |
-| /admin/tenant/edit      | 创建或更新租户（有ID为更新，无ID为创建）                        |
-| /admin/tenant/delete    | 删除租户（软删除，支持批量，Ids []string）                     |
-| /admin/tenant/status    | 启停租户                                                        |
-| /admin/tenant/quota     | 更新租户配额覆盖                                                |
-| /admin/tenant/stats     | 租户统计（用户数、存储用量等）                                  |
+| 路径                 | 说明                                                            |
+| -------------------- | --------------------------------------------------------------- |
+| /admin/tenant/list   | 租户列表（分页，支持按名称/ID/套餐/状态/Schema模式/联系人筛选） |
+| /admin/tenant/detail | 租户详情（含配额使用情况）                                      |
+| /admin/tenant/edit   | 创建或更新租户（有ID为更新，无ID为创建）                        |
+| /admin/tenant/delete | 删除租户（软删除，支持批量，Ids []string）                      |
+| /admin/tenant/status | 启停租户                                                        |
+| /admin/tenant/quota  | 更新租户配额覆盖                                                |
+| /admin/tenant/stats  | 租户统计（用户数、存储用量等）                                  |
 
 ### 2.3 创建租户流程
 
@@ -148,6 +148,7 @@
 | tenant_expire_check  | `0 0 * * *` | 每天0点检查已到期租户，执行状态流转          |
 
 **通知机制**：
+
 - 通知渠道：站内通知（复用现有 `admin_notice` 模块，type 设为"到期提醒"）
 - 通知对象：超级管理员 + 租户联系人邮箱（如已配置）
 - 通知时机：到期前 7 天开始每天通知一次

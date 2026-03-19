@@ -1,9 +1,13 @@
 <script lang="ts" setup>
 import { computed, nextTick, reactive, ref, watch } from "vue";
 
-import { Modal, message } from "ant-design-vue";
+import { message, Modal } from "ant-design-vue";
 
-import { getTenantPackageDetailApi, getTenantPackageListApi, type TenantPackageApi } from "#/api/tenant/package";
+import {
+  getTenantPackageDetailApi,
+  getTenantPackageListApi,
+  type TenantPackageApi,
+} from "#/api/tenant/package";
 import { editTenantApi, type TenantApi } from "#/api/tenant/tenant";
 
 defineOptions({ name: "TenantEdit" });
@@ -51,9 +55,27 @@ interface QuotaRow {
 }
 
 const quotaRows = reactive<QuotaRow[]>([
-  { customEnabled: false, key: "max_users", label: "最大用户数", overrideValue: null, packageDefault: 0 },
-  { customEnabled: false, key: "max_storage", label: "最大存储(MB)", overrideValue: null, packageDefault: 0 },
-  { customEnabled: false, key: "max_apps", label: "最大应用数", overrideValue: null, packageDefault: 0 },
+  {
+    customEnabled: false,
+    key: "max_users",
+    label: "最大用户数",
+    overrideValue: null,
+    packageDefault: 0,
+  },
+  {
+    customEnabled: false,
+    key: "max_storage",
+    label: "最大存储(MB)",
+    overrideValue: null,
+    packageDefault: 0,
+  },
+  {
+    customEnabled: false,
+    key: "max_apps",
+    label: "最大应用数",
+    overrideValue: null,
+    packageDefault: 0,
+  },
 ]);
 
 const currentPackageName = computed(() => {
@@ -208,15 +230,10 @@ async function handleOk() {
     :width="720"
     @ok="handleOk"
   >
-    <a-tabs v-model:activeKey="activeTab">
+    <a-tabs v-model:active-key="activeTab">
       <!-- Tab 1: 基本信息 -->
       <a-tab-pane key="basic" tab="基本信息">
-        <a-form
-          ref="formRef"
-          :label-col="{ span: 6 }"
-          :model="formState"
-          :rules="rules"
-        >
+        <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :rules="rules">
           <a-row :gutter="16">
             <a-col :span="12">
               <a-form-item label="租户名称" name="name">
@@ -234,15 +251,8 @@ async function handleOk() {
             </a-col>
             <a-col :span="12">
               <a-form-item label="套餐" name="packageId">
-                <a-select
-                  v-model:value="formState.packageId"
-                  placeholder="请选择套餐"
-                >
-                  <a-select-option
-                    v-for="pkg in packageOptions"
-                    :key="pkg.id"
-                    :value="pkg.id"
-                  >
+                <a-select v-model:value="formState.packageId" placeholder="请选择套餐">
+                  <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
                     {{ pkg.name }}
                   </a-select-option>
                 </a-select>
@@ -250,10 +260,7 @@ async function handleOk() {
             </a-col>
             <a-col :span="12">
               <a-form-item label="Schema模式" name="schemaMode">
-                <a-radio-group
-                  v-model:value="formState.schemaMode"
-                  :disabled="isEditing"
-                >
+                <a-radio-group v-model:value="formState.schemaMode" :disabled="isEditing">
                   <a-radio value="shared">共享</a-radio>
                   <a-radio value="isolated">独立</a-radio>
                 </a-radio-group>
@@ -362,13 +369,7 @@ async function handleOk() {
           show-icon
           type="info"
         />
-        <a-alert
-          v-else
-          class="mb-4"
-          message="请先选择套餐"
-          show-icon
-          type="warning"
-        />
+        <a-alert v-else class="mb-4" message="请先选择套餐" show-icon type="warning" />
         <a-table
           :columns="[
             { dataIndex: 'label', title: '配额项', width: 140 },
@@ -387,10 +388,7 @@ async function handleOk() {
               {{ row.packageDefault === 0 ? "不限" : row.packageDefault }}
             </template>
             <template v-if="column.key === 'custom'">
-              <a-checkbox
-                v-model:checked="row.customEnabled"
-                @change="handleCustomToggle(row)"
-              />
+              <a-checkbox v-model:checked="row.customEnabled" @change="handleCustomToggle(row)" />
             </template>
             <template v-if="column.key === 'override'">
               <a-input-number

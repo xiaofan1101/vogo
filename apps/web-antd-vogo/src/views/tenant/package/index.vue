@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
+import { message, Modal } from "ant-design-vue";
+
 import {
   deleteTenantPackageApi,
   getTenantPackageListApi,
   setTenantPackageStatusApi,
   type TenantPackageApi,
 } from "#/api/tenant/package";
-
-import { Modal, message } from "ant-design-vue";
 
 import PackageEdit from "./edit.vue";
 

@@ -2,18 +2,23 @@ package middleware
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
+
+	"vogo/internal/consts"
 )
 
 // JsonResponse 统一响应结构
 type JsonResponse struct {
-	Code    int         `json:"code"`
-	Data    interface{} `json:"data"`
-	Message string      `json:"message"`
-	Error   interface{} `json:"error"`
+	Code      int         `json:"code"`
+	Data      interface{} `json:"data"`
+	Message   string      `json:"message"`
+	Error     interface{} `json:"error"`
+	Timestamp int64       `json:"timestamp"`
+	TraceId   string      `json:"traceId"`
 }
 
 // ResponseHandler 统一响应包装中间件
@@ -27,7 +32,7 @@ func ResponseHandler(r *ghttp.Request) {
 
 	var (
 		code    = 0
-		msg     = "ok"
+		msg     = "success"
 		errData interface{}
 		data    = r.GetHandlerResponse()
 		err     = r.GetError()
@@ -56,10 +61,18 @@ func ResponseHandler(r *ghttp.Request) {
 		r.Response.Status = httpStatus
 	}
 
+	// 获取 traceId
+	traceId := r.GetCtxVar(consts.CtxKeyTraceId).String()
+	if traceId == "" {
+		traceId = r.GetHeader("X-Request-Id")
+	}
+
 	r.Response.WriteJson(JsonResponse{
-		Code:    code,
-		Data:    data,
-		Message: msg,
-		Error:   errData,
+		Code:      code,
+		Data:      data,
+		Message:   msg,
+		Error:     errData,
+		Timestamp: time.Now().UnixMilli(),
+		TraceId:   traceId,
 	})
 }

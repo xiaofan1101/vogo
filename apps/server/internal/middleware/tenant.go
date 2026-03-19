@@ -60,9 +60,26 @@ func TenantResolver(r *ghttp.Request) {
 		return
 	}
 
-	if tenant.Status != consts.StatusEnabled {
-		r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户已禁用"))
-		return
+	// 检查租户状态
+	// 超级管理员（default 租户）不受限制
+	switch tenant.Status {
+	case consts.TenantStatusEnabled:
+		// 正常通过
+	case consts.TenantStatusExpired: // 已过期（只读模式）
+		if r.Method != "GET" && tenantId != "default" {
+			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户已过期，请续费后操作"))
+			return
+		}
+	case consts.TenantStatusGrace: // 宽限期（同已过期，只读）
+		if r.Method != "GET" && tenantId != "default" {
+			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户处于宽限期，请尽快续费"))
+			return
+		}
+	default: // 停用
+		if tenantId != "default" {
+			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户已禁用"))
+			return
+		}
 	}
 
 	// 设置数据库隔离

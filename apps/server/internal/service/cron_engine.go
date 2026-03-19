@@ -41,6 +41,8 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 	// 注册内置任务
 	s.Register("cleanExpiredLogs", cleanExpiredLogs)
 	s.Register("refreshConfigCache", refreshConfigCache)
+	s.Register("tenant_expire_check", TenantCron().CheckExpire)
+	s.Register("tenant_expire_notify", TenantCron().NotifyExpiring)
 
 	// 从数据库加载已启用的任务
 	var tasks []struct {

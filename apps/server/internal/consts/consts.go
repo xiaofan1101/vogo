@@ -6,6 +6,14 @@ const (
 	StatusDisabled = 2 // 禁用
 )
 
+// 租户状态
+const (
+	TenantStatusEnabled  = 1 // 启用
+	TenantStatusDisabled = 2 // 停用
+	TenantStatusExpired  = 3 // 已过期
+	TenantStatusGrace    = 4 // 宽限期
+)
+
 // 响应码
 const (
 	CodeSuccess = 0  // 成功

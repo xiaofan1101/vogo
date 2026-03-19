@@ -1,37 +1,46 @@
 <script lang="ts" setup>
 import type { AnalysisOverviewItem } from "@vben/common-ui";
 import type { EchartsUIType } from "@vben/plugins/echarts";
+import type { TabOption } from "@vben/types";
 
 import { computed, onMounted, ref } from "vue";
 
-import { AnalysisOverview } from "@vben/common-ui";
-import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
+import { AnalysisChartsTabs, AnalysisOverview } from "@vben/common-ui";
+import {
+  SvgBellIcon,
+  SvgCakeIcon,
+  SvgCardIcon,
+  SvgDownloadIcon,
+} from "@vben/icons";
 import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
 
-import { type DashboardApi, getDashboardStatsApi } from "#/api/system/dashboard";
+import {
+  getDashboardStatsApi,
+  type DashboardApi,
+} from "#/api/system/dashboard";
 
 defineOptions({ name: "DashboardAnalytics" });
 
 const stats = ref<DashboardApi.StatsResult>();
-const loginChartRef = ref<EchartsUIType>();
-const operChartRef = ref<EchartsUIType>();
-const { renderEcharts: renderLoginChart } = useEcharts(loginChartRef);
-const { renderEcharts: renderOperChart } = useEcharts(operChartRef);
+const registerChartRef = ref<EchartsUIType>();
+const activeChartRef = ref<EchartsUIType>();
+const { renderEcharts: renderRegisterChart } = useEcharts(registerChartRef);
+const { renderEcharts: renderActiveChart } = useEcharts(activeChartRef);
 
 const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   const o = stats.value?.overview;
   return [
     {
       icon: SvgCardIcon,
-      title: "租户",
-      totalTitle: "总租户",
+      title: "租户数",
+      totalTitle: "总租户数",
       totalValue: o?.tenantTotal ?? 0,
       value: o?.tenantTotal ?? 0,
     },
     {
       icon: SvgCakeIcon,
-      title: "用户",
-      totalTitle: "总用户",
+      title: "用户数",
+      totalTitle: "总用户数",
       totalValue: o?.userTotal ?? 0,
       value: o?.userTotal ?? 0,
     },
@@ -49,21 +58,18 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
       totalValue: o?.todayLoginCount ?? 0,
       value: o?.todayLoginCount ?? 0,
     },
-    {
-      icon: SvgBellIcon,
-      title: "今日操作",
-      totalTitle: "今日操作数",
-      totalValue: o?.todayOperCount ?? 0,
-      value: o?.todayOperCount ?? 0,
-    },
   ];
 });
 
+const chartTabs: TabOption[] = [
+  { label: "注册趋势", value: "register" },
+  { label: "活跃趋势", value: "active" },
+];
+
 function renderTrendChart(
-  renderFn: typeof renderLoginChart,
+  renderFn: typeof renderRegisterChart,
   data: DashboardApi.Trend[],
   color: string,
-  title: string,
 ) {
   renderFn({
     grid: {
@@ -71,17 +77,25 @@ function renderTrendChart(
       containLabel: true,
       left: "1%",
       right: "1%",
-      top: "10%",
+      top: "2%",
     },
-    title: { text: title, left: "center", textStyle: { fontSize: 14 } },
-    tooltip: { trigger: "axis" },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { lineStyle: { color, width: 1 } },
+    },
     xAxis: {
       type: "category",
       boundaryGap: false,
       data: data.map((d) => d.date),
       axisTick: { show: false },
+      splitLine: { show: true, lineStyle: { type: "solid", width: 1 } },
     },
-    yAxis: { type: "value", splitNumber: 4 },
+    yAxis: {
+      type: "value",
+      splitNumber: 4,
+      axisTick: { show: false },
+      splitArea: { show: true },
+    },
     series: [
       {
         type: "line",
@@ -97,25 +111,21 @@ function renderTrendChart(
 onMounted(async () => {
   const data = await getDashboardStatsApi();
   stats.value = data;
-  renderTrendChart(renderLoginChart, data.loginTrend, "#5ab1ef", "近 7 天登录趋势");
-  renderTrendChart(renderOperChart, data.operTrend, "#019680", "近 7 天操作趋势");
+  renderTrendChart(renderRegisterChart, data.registerTrend, "#5ab1ef");
+  renderTrendChart(renderActiveChart, data.activeTrend, "#019680");
 });
 </script>
 
 <template>
   <div class="p-5">
     <AnalysisOverview :items="overviewItems" />
-    <div class="mt-5 w-full md:flex">
-      <div class="md:mr-4 md:w-1/2">
-        <div class="rounded-lg bg-white p-4 shadow-sm dark:bg-gray-800">
-          <EchartsUI ref="loginChartRef" height="350px" />
-        </div>
-      </div>
-      <div class="mt-5 md:mt-0 md:w-1/2">
-        <div class="rounded-lg bg-white p-4 shadow-sm dark:bg-gray-800">
-          <EchartsUI ref="operChartRef" height="350px" />
-        </div>
-      </div>
-    </div>
+    <AnalysisChartsTabs :tabs="chartTabs" class="mt-5">
+      <template #register>
+        <EchartsUI ref="registerChartRef" />
+      </template>
+      <template #active>
+        <EchartsUI ref="activeChartRef" />
+      </template>
+    </AnalysisChartsTabs>
   </div>
 </template>

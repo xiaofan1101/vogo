@@ -9,9 +9,9 @@ type DashboardStatsReq struct {
 
 // DashboardStatsRes Dashboard 统计数据响应
 type DashboardStatsRes struct {
-	Overview   DashboardOverview `json:"overview"`
-	LoginTrend []DashboardTrend  `json:"loginTrend"`
-	OperTrend  []DashboardTrend  `json:"operTrend"`
+	Overview      DashboardOverview `json:"overview"`
+	RegisterTrend []DashboardTrend  `json:"registerTrend"`
+	ActiveTrend   []DashboardTrend  `json:"activeTrend"`
 }
 
 // DashboardOverview 概览统计
@@ -20,7 +20,6 @@ type DashboardOverview struct {
 	UserTotal       int `json:"userTotal"`
 	OnlineCount     int `json:"onlineCount"`
 	TodayLoginCount int `json:"todayLoginCount"`
-	TodayOperCount  int `json:"todayOperCount"`
 }
 
 // DashboardTrend 趋势数据

@@ -6,7 +6,6 @@ export namespace DashboardApi {
     userTotal: number;
     onlineCount: number;
     todayLoginCount: number;
-    todayOperCount: number;
   }
   export interface Trend {
     date: string;
@@ -14,8 +13,8 @@ export namespace DashboardApi {
   }
   export interface StatsResult {
     overview: Overview;
-    loginTrend: Trend[];
-    operTrend: Trend[];
+    registerTrend: Trend[];
+    activeTrend: Trend[];
   }
 }
 

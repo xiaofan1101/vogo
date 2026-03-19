@@ -16,7 +16,6 @@ type JsonResponse struct {
 	Code      int         `json:"code"`
 	Data      interface{} `json:"data"`
 	Message   string      `json:"message"`
-	Error     interface{} `json:"error"`
 	Timestamp int64       `json:"timestamp"`
 	TraceId   string      `json:"traceId"`
 }
@@ -31,11 +30,10 @@ func ResponseHandler(r *ghttp.Request) {
 	}
 
 	var (
-		code    = 0
-		msg     = "success"
-		errData interface{}
-		data    = r.GetHandlerResponse()
-		err     = r.GetError()
+		code = 0
+		msg  = "success"
+		data = r.GetHandlerResponse()
+		err  = r.GetError()
 	)
 
 	if err != nil {
@@ -44,7 +42,6 @@ func ResponseHandler(r *ghttp.Request) {
 			code = -1
 		}
 		msg = err.Error()
-		errData = gerror.Current(err).Error()
 		data = nil
 
 		httpStatus := http.StatusInternalServerError
@@ -71,7 +68,6 @@ func ResponseHandler(r *ghttp.Request) {
 		Code:      code,
 		Data:      data,
 		Message:   msg,
-		Error:     errData,
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})

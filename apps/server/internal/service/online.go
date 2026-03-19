@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/consts"
@@ -95,8 +96,8 @@ func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
 		if len(scanResult) != 2 {
 			break
 		}
-		cursor = uint64(scanResult[0].(int64))
-		keyVals := scanResult[1].([]interface{})
+		cursor = gconv.Uint64(scanResult[0])
+		keyVals, _ := scanResult[1].([]interface{})
 
 		for _, k := range keyVals {
 			val, err := g.Redis().Get(ctx, k.(string))
@@ -151,8 +152,8 @@ func (s *sOnline) OnlineCount(ctx context.Context, tenantId string) int {
 		if len(scanResult) != 2 {
 			break
 		}
-		cursor = uint64(scanResult[0].(int64))
-		keyVals := scanResult[1].([]interface{})
+		cursor = gconv.Uint64(scanResult[0])
+		keyVals, _ := scanResult[1].([]interface{})
 		count += len(keyVals)
 		if cursor == 0 {
 			break

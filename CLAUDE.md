@@ -143,40 +143,40 @@ gf gen ctrl            # 生成控制器代码
 
 ```vue
 <script lang="ts" setup>
-  // 1. 导入
-  import { computed, ref } from "vue";
-  import { useRouter } from "vue-router";
-  import { useUserStore } from "#/store";
+// 1. 导入
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import { useUserStore } from "#/store";
 
-  // 2. 使用 defineOptions 声明组件名
-  defineOptions({ name: "UserProfile" });
+// 2. 使用 defineOptions 声明组件名
+defineOptions({ name: "UserProfile" });
 
-  // 3. Props 使用 interface + withDefaults
-  interface Props {
-    userId: string;
-    showAvatar?: boolean;
-  }
-  const props = withDefaults(defineProps<Props>(), {
-    showAvatar: true,
-  });
+// 3. Props 使用 interface + withDefaults
+interface Props {
+  userId: string;
+  showAvatar?: boolean;
+}
+const props = withDefaults(defineProps<Props>(), {
+  showAvatar: true,
+});
 
-  // 4. Emits
-  const emit = defineEmits<{ update: [value: string] }>();
+// 4. Emits
+const emit = defineEmits<{ update: [value: string] }>();
 
-  // 5. 组合式函数调用
-  const router = useRouter();
-  const userStore = useUserStore();
+// 5. 组合式函数调用
+const router = useRouter();
+const userStore = useUserStore();
 
-  // 6. 响应式状态
-  const loading = ref(false);
+// 6. 响应式状态
+const loading = ref(false);
 
-  // 7. 计算属性
-  const displayName = computed(() => userStore.userInfo?.realName);
+// 7. 计算属性
+const displayName = computed(() => userStore.userInfo?.realName);
 
-  // 8. 方法
-  async function handleSubmit() {
-    // ...
-  }
+// 8. 方法
+async function handleSubmit() {
+  // ...
+}
 </script>
 
 <template>

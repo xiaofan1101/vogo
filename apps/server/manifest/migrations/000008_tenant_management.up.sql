@@ -149,6 +149,6 @@ ON CONFLICT DO NOTHING;
 -- ============================================
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, created_at)
 VALUES
-  (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 0, 0, 1, 0, NOW()),
-  (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, 0, 1, 0, NOW())
+  (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 0, false, 1, 0, NOW()),
+  (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, false, 1, 0, NOW())
 ON CONFLICT DO NOTHING;

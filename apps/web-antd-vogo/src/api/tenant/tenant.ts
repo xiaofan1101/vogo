@@ -1,0 +1,125 @@
+import { requestClient } from "#/api/request";
+
+export namespace TenantApi {
+  export interface Item {
+    id: string;
+    name: string;
+    packageId: string;
+    packageName: string;
+    schemaMode: string;
+    contactName: string;
+    contactPhone: string;
+    domain: string;
+    expireAt: string;
+    status: number;
+    createdAt: string;
+  }
+  export interface Detail {
+    id: string;
+    name: string;
+    packageId: string;
+    packageName: string;
+    schemaMode: string;
+    schemaName: string;
+    contactName: string;
+    contactPhone: string;
+    contactEmail: string;
+    domain: string;
+    logo: string;
+    theme: Record<string, string>;
+    expireAt: string;
+    graceDays: number;
+    status: number;
+    sort: number;
+    remark: string;
+    createdAt: string;
+    quotas: QuotaInfo[];
+  }
+  export interface QuotaInfo {
+    key: string;
+    packageValue: number;
+    overrideValue: number | null;
+    currentUsage: number;
+  }
+  export interface ListParams {
+    page?: number;
+    pageSize?: number;
+    name?: string;
+    id?: string;
+    packageId?: string;
+    status?: number;
+    schemaMode?: string;
+    contactName?: string;
+  }
+  export interface EditParams {
+    id?: string;
+    name: string;
+    packageId: string;
+    schemaMode?: string;
+    contactName: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    domain?: string;
+    logo?: string;
+    theme?: Record<string, string>;
+    expireAt: string;
+    graceDays?: number;
+    status?: number;
+    sort?: number;
+    remark?: string;
+  }
+  export interface EditResult {
+    id?: string;
+    adminPassword?: string;
+  }
+  export interface QuotaParam {
+    key: string;
+    value: number | null;
+  }
+  export interface Stats {
+    userCount: number;
+    storageUsage: number;
+    appCount: number;
+  }
+}
+
+/** 获取租户列表 */
+export async function getTenantListApi(params: TenantApi.ListParams) {
+  return requestClient.get<{ items: TenantApi.Item[]; total: number }>("/admin/tenant/list", {
+    params,
+  });
+}
+
+/** 获取租户详情 */
+export async function getTenantDetailApi(id: string) {
+  return requestClient.get<TenantApi.Detail>("/admin/tenant/detail", {
+    params: { id },
+  });
+}
+
+/** 编辑租户 */
+export async function editTenantApi(data: TenantApi.EditParams) {
+  return requestClient.post<TenantApi.EditResult>("/admin/tenant/edit", data);
+}
+
+/** 删除租户 */
+export async function deleteTenantApi(ids: string[]) {
+  return requestClient.post("/admin/tenant/delete", { ids });
+}
+
+/** 设置租户状态 */
+export async function setTenantStatusApi(id: string, status: number) {
+  return requestClient.post("/admin/tenant/status", { id, status });
+}
+
+/** 更新租户配额覆盖 */
+export async function editTenantQuotaApi(tenantId: string, quotas: TenantApi.QuotaParam[]) {
+  return requestClient.post("/admin/tenant/quota", { tenantId, quotas });
+}
+
+/** 获取租户统计 */
+export async function getTenantStatsApi(id: string) {
+  return requestClient.get<TenantApi.Stats>("/admin/tenant/stats", {
+    params: { id },
+  });
+}

@@ -170,6 +170,11 @@ var (
 				})
 			})
 
+			// 启动定时任务引擎
+			if err := service.CronEngine().Start(ctx); err != nil {
+				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
+			}
+
 			s.Run()
 			return nil
 		},

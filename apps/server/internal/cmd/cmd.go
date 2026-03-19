@@ -162,6 +162,10 @@ var (
 						group.Bind(admin.Gen.Execute)
 						group.Bind(admin.Gen.Selects)
 					})
+					// Dashboard
+					group.Group("/dashboard", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Dashboard.GetStats)
+					})
 					// 在线用户
 					group.Group("/online", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Online.List)

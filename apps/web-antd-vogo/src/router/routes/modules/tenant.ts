@@ -22,12 +22,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import("#/views/tenant/list/index.vue"),
         meta: { icon: "lucide:list", title: "租户列表" },
       },
-      {
-        name: "TenantDetail",
-        path: "/tenant/detail/:id",
-        component: () => import("#/views/tenant/detail/index.vue"),
-        meta: { hideInMenu: true, title: "租户详情" },
-      },
     ],
   },
 ];

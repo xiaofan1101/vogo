@@ -1,26 +1,22 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
-import { useRouter } from "vue-router";
-
 import { message } from "ant-design-vue";
 
 import { getTenantPackageListApi, type TenantPackageApi } from "#/api/tenant/package";
-import {
-  getTenantListApi,
-  setTenantStatusApi,
-  type TenantApi,
-} from "#/api/tenant/tenant";
+import { getTenantListApi, setTenantStatusApi, type TenantApi } from "#/api/tenant/tenant";
 
+import TenantDetail from "../detail/index.vue";
 import TenantEdit from "./edit.vue";
 
 defineOptions({ name: "TenantManagement" });
 
-const router = useRouter();
 const loading = ref(false);
 const dataSource = ref<TenantApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<TenantApi.Item | undefined>();
+const detailOpen = ref(false);
+const detailTenantId = ref<string>();
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
 const pagination = reactive({
   current: 1,
@@ -56,9 +52,7 @@ const columns = [
 
 /** 计算剩余天数 */
 function getRemainingDays(expireAt: string): number {
-  return Math.ceil(
-    (new Date(expireAt).getTime() - Date.now()) / 86_400_000,
-  );
+  return Math.ceil((new Date(expireAt).getTime() - Date.now()) / 86_400_000);
 }
 
 /** 到期时间颜色 */
@@ -141,7 +135,14 @@ function handleEdit(record: TenantApi.Item) {
 }
 
 function handleDetail(record: TenantApi.Item) {
-  router.push(`/tenant/detail/${record.id}`);
+  detailTenantId.value = record.id;
+  detailOpen.value = true;
+}
+
+function handleDetailEdit(detail: any) {
+  // 从详情弹窗触发编辑
+  editRecord.value = detail;
+  editOpen.value = true;
 }
 
 async function handleToggleStatus(record: TenantApi.Item) {
@@ -213,11 +214,7 @@ onMounted(() => {
           </a-select>
         </a-form-item>
         <a-form-item label="联系人">
-          <a-input
-            v-model:value="searchForm.contactName"
-            allow-clear
-            placeholder="请输入联系人"
-          />
+          <a-input v-model:value="searchForm.contactName" allow-clear placeholder="请输入联系人" />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">搜索</a-button>
@@ -308,12 +305,8 @@ onMounted(() => {
 
           <!-- 操作 -->
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleDetail(record)">
-              详情
-            </a-button>
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              编辑
-            </a-button>
+            <a-button size="small" type="link" @click="handleDetail(record)"> 详情 </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
             <a-button
               :danger="record.status === 1"
               size="small"
@@ -328,5 +321,11 @@ onMounted(() => {
     </a-card>
 
     <TenantEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    <TenantDetail
+      v-model:open="detailOpen"
+      :tenant-id="detailTenantId"
+      @edit="handleDetailEdit"
+      @status-change="loadData"
+    />
   </div>
 </template>

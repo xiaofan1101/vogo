@@ -520,32 +520,32 @@ COMMENT ON TABLE shared.sys_config IS '系统配置表';
 -- ============================================
 -- 12. 操作日志表
 -- ============================================
-CREATE TABLE shared.sys_oper_log (
-    id          BIGINT PRIMARY KEY,
-    tenant_id   VARCHAR(32) NOT NULL DEFAULT 'default',
-    title       VARCHAR(128) DEFAULT '',
-    method      VARCHAR(16) DEFAULT '',
-    url         VARCHAR(512) DEFAULT '',
-    ip          VARCHAR(64) DEFAULT '',
-    user_agent  VARCHAR(512) DEFAULT '',
-    req_body    TEXT DEFAULT '',
-    resp_body   TEXT DEFAULT '',
-    status      SMALLINT DEFAULT 1,
-    duration    INT DEFAULT 0,
-    user_id     BIGINT DEFAULT 0,
-    username    VARCHAR(64) DEFAULT '',
-    created_at  TIMESTAMPTZ DEFAULT NOW()
+CREATE TABLE shared.sys_log (
+    id             BIGINT PRIMARY KEY,
+    tenant_id      VARCHAR(32) NOT NULL DEFAULT 'default',
+    title          VARCHAR(128) DEFAULT '',
+    method         VARCHAR(16) DEFAULT '',
+    url            VARCHAR(512) DEFAULT '',
+    ip             VARCHAR(64) DEFAULT '',
+    user_agent     VARCHAR(512) DEFAULT '',
+    request_body   TEXT DEFAULT '',
+    response_body  TEXT DEFAULT '',
+    status         SMALLINT DEFAULT 1,
+    duration       INT DEFAULT 0,
+    user_id        BIGINT DEFAULT 0,
+    username       VARCHAR(64) DEFAULT '',
+    created_at     TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_sys_oper_log_tenant_id ON shared.sys_oper_log (tenant_id);
-CREATE INDEX idx_sys_oper_log_user_id ON shared.sys_oper_log (user_id);
-CREATE INDEX idx_sys_oper_log_created_at ON shared.sys_oper_log (created_at);
+CREATE INDEX idx_sys_log_tenant_id ON shared.sys_log (tenant_id);
+CREATE INDEX idx_sys_log_user_id ON shared.sys_log (user_id);
+CREATE INDEX idx_sys_log_created_at ON shared.sys_log (created_at);
 
-ALTER TABLE shared.sys_oper_log ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_oper_log ON shared.sys_oper_log
+ALTER TABLE shared.sys_log ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_log ON shared.sys_log
     USING (tenant_id = current_setting('app.tenant_id', true)::VARCHAR);
 
-COMMENT ON TABLE shared.sys_oper_log IS '操作日志表';
+COMMENT ON TABLE shared.sys_log IS '操作日志表';
 
 -- ============================================
 -- 13. 登录日志表
@@ -708,3 +708,22 @@ COMMENT ON COLUMN shared.gen_codes.business_name IS '业务名称';
 COMMENT ON COLUMN shared.gen_codes.schema_name IS 'Schema名称';
 COMMENT ON COLUMN shared.gen_codes.master_columns IS '主表字段配置JSON数组';
 COMMENT ON COLUMN shared.gen_codes.gen_status IS '生成状态: 0=未生成 1=已生成';
+
+-- ============================================
+-- 初始化数据
+-- ============================================
+
+-- 操作日志模块配置
+INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, created_at)
+VALUES (
+  10001, 'default', 'system', '日志记录模块', 'sys.log.module',
+  'user,role,menu,dept,post,dict-type,dict-data,config,cron,notice,attachment,online',
+  'text', 1, 100, '配置哪些模块需要记录操作日志，逗号分隔', 1, NOW()
+) ON CONFLICT DO NOTHING;
+
+-- 内置定时任务
+INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, status, sort, created_by, created_at)
+VALUES
+  (10001, 'default', '清理过期日志', 'system', 'cleanExpiredLogs', '0 2 * * *', 2, 1, 1, NOW()),
+  (10002, 'default', '刷新配置缓存', 'system', 'refreshConfigCache', '0 */5 * * *', 2, 2, 1, NOW())
+ON CONFLICT DO NOTHING;

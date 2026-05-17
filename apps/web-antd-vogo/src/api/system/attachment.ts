@@ -23,9 +23,12 @@ export namespace AttachmentApi {
 
 /** 获取文件列表 */
 export async function getAttachmentListApi(params: AttachmentApi.ListParams) {
-  return requestClient.get<{ items: AttachmentApi.Item[]; total: number }>("/admin/attachment/list", {
-    params,
-  });
+  return requestClient.get<{ items: AttachmentApi.Item[]; total: number }>(
+    "/admin/attachment/list",
+    {
+      params,
+    },
+  );
 }
 
 /** 删除文件 */

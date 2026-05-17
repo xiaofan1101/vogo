@@ -1,14 +1,14 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
+import { message, Modal } from "ant-design-vue";
+
 import {
   type AttachmentApi,
   deleteAttachmentApi,
   getAttachmentListApi,
   uploadAttachmentApi,
 } from "#/api/system/attachment";
-
-import { Modal, message } from "ant-design-vue";
 
 defineOptions({ name: "AttachmentManagement" });
 

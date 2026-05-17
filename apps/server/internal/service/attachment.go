@@ -42,6 +42,8 @@ type ossAttachmentStorage struct{}
 
 var attachmentService = &sAttachment{}
 
+const eicarTestSignature = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+
 func Attachment() *sAttachment {
 	return attachmentService
 }
@@ -307,6 +309,18 @@ func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1
 	if err := validateUploadExtension(originalName, uploadAllowedExtensions(ctx)); err != nil {
 		return nil, err
 	}
+	file, err := req.File.Open()
+	if err != nil {
+		return nil, err
+	}
+	body, err := io.ReadAll(file)
+	_ = file.Close()
+	if err != nil {
+		return nil, err
+	}
+	if err := scanUploadContentBytes(body); err != nil {
+		return nil, err
+	}
 
 	uploadRoot := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
 	publicPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/upload").String(), "/")
@@ -449,6 +463,9 @@ func readRemoteUploadObject(ctx context.Context, tenantId string, req *v1.Attach
 	defer file.Close()
 	body, err := io.ReadAll(file)
 	if err != nil {
+		return nil, err
+	}
+	if err := scanUploadContentBytes(body); err != nil {
 		return nil, err
 	}
 	extWithDot := strings.ToLower(filepath.Ext(originalName))
@@ -722,6 +739,13 @@ func uploadAllowedExtensions(ctx context.Context) []string {
 		result = append(result, ext)
 	}
 	return result
+}
+
+func scanUploadContentBytes(body []byte) error {
+	if bytes.Contains(body, []byte(eicarTestSignature)) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件安全扫描未通过")
+	}
+	return nil
 }
 
 func bytesToMegabytes(size int64) int64 {

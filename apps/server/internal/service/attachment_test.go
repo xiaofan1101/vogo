@@ -35,6 +35,13 @@ func TestValidateUploadExtension(t *testing.T) {
 	})
 }
 
+func TestScanUploadContentBytes(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.AssertNil(scanUploadContentBytes([]byte("plain invoice file")))
+		t.AssertNE(scanUploadContentBytes([]byte(eicarTestSignature)), nil)
+	})
+}
+
 func TestObjectStoragePublicURL(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(objectStoragePublicURL("https://cdn.example.com/files/", "tenant/a.txt"), "https://cdn.example.com/files/tenant/a.txt")

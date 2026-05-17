@@ -224,6 +224,7 @@ flowchart LR
 本轮已把上表中若干“部分完成/缺失”项推进到可运行闭环：
 
 - 商业化：新增 `tenant_subscription`、`tenant_order`、`tenant_payment`、`tenant_invoice`、`tenant_contract`，订单支付支持签名回调和幂等回调键，支付成功后自动续期租户并写入续费记录。
+- 商业化支付：新增支付渠道 adapter 配置，支持 `mockpay/alipay/wechat_pay/generic_hmac` 渠道启用、回调签名密钥和后台手工确认策略；前端支付确认改为读取启用渠道。
 - 商业化工作流：发票新增开具/驳回/作废状态流转，合同新增提交审核、通过、驳回、签署和归档状态流转，后端状态机拒绝非法跨状态操作。
 - 商业化风控：新增退款记录和可退金额校验，新增支付本地对账记录，平台可触发对账并查看异常数量。
 - 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared/isolated 核心管理数据到 JSON；恢复可覆盖原租户，也可恢复为新租户并重写 `tenant_id`、主键和核心关联字段。

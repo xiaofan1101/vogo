@@ -133,6 +133,23 @@ type CommercePaymentListRes struct {
 	Total int                   `json:"total"`
 }
 
+// CommercePaymentChannelListReq 支付渠道列表请求
+type CommercePaymentChannelListReq struct {
+	g.Meta `path:"/payment/channel-list" method:"get" tags:"商业化" summary:"获取启用支付渠道列表"`
+}
+
+// CommercePaymentChannelListRes 支付渠道列表响应
+type CommercePaymentChannelListRes struct {
+	Items []CommercePaymentChannelItem `json:"items"`
+}
+
+// CommercePaymentChannelItem 支付渠道列表项
+type CommercePaymentChannelItem struct {
+	Code          string `json:"code"`
+	Name          string `json:"name"`
+	ManualConfirm bool   `json:"manualConfirm"`
+}
+
 // CommercePaymentItem 支付流水列表项
 type CommercePaymentItem struct {
 	Id              string `json:"id"`

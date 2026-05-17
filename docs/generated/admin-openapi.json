@@ -1100,6 +1100,21 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
+    "/admin/platform/commerce/payment/channel-list": {
+      "get": {
+        "operationId": "CommercePaymentChannelList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取启用支付渠道列表",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:pay"
+      }
+    },
     "/admin/platform/commerce/payment/list": {
       "get": {
         "operationId": "CommercePaymentList",

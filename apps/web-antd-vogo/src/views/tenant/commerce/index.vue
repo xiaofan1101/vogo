@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 
 import { message, Modal } from "ant-design-vue";
 
@@ -11,6 +11,7 @@ import {
   getCommerceContractListApi,
   getCommerceInvoiceListApi,
   getCommerceOrderListApi,
+  getCommercePaymentChannelListApi,
   getCommercePaymentListApi,
   getCommerceRefundListApi,
   getSubscriptionListApi,
@@ -43,6 +44,7 @@ const pagination = reactive({
 const subscriptions = ref<CommerceApi.Subscription[]>([]);
 const orders = ref<CommerceApi.Order[]>([]);
 const payments = ref<CommerceApi.Payment[]>([]);
+const paymentChannels = ref<CommerceApi.PaymentChannel[]>([]);
 const refunds = ref<CommerceApi.Refund[]>([]);
 const invoices = ref<CommerceApi.Invoice[]>([]);
 const contracts = ref<CommerceApi.Contract[]>([]);
@@ -69,6 +71,14 @@ const refundForm = reactive({
   amountCents: 0,
   orderId: "",
   reason: "",
+});
+
+const payOpen = ref(false);
+const payForm = reactive({
+  orderId: "",
+  orderNo: "",
+  provider: "",
+  providerTradeNo: "",
 });
 const invoiceStatusOpen = ref(false);
 const invoiceStatusForm = reactive({
@@ -108,6 +118,10 @@ const contractStatusMap: Record<string, { color: string; text: string }> = {
   reviewing: { color: "orange", text: "审核中" },
   signed: { color: "blue", text: "已签署" },
 };
+
+const manualPaymentChannels = computed(() =>
+  paymentChannels.value.filter((channel) => channel.manualConfirm),
+);
 
 const orderColumns = [
   { dataIndex: "orderNo", title: "订单号", width: 190 },
@@ -152,12 +166,14 @@ function resetPagination() {
 }
 
 async function loadOptions() {
-  const [tenantRes, packageRes] = await Promise.all([
+  const [tenantRes, packageRes, channelRes] = await Promise.all([
     getTenantListApi({ page: 1, pageSize: 1000 }),
     getTenantPackageListApi({ page: 1, pageSize: 1000 }),
+    getCommercePaymentChannelListApi(),
   ]);
   tenantOptions.value = tenantRes.items;
   packageOptions.value = packageRes.items;
+  paymentChannels.value = channelRes.items;
 }
 
 async function loadData() {
@@ -331,16 +347,28 @@ function updateContractStatus(contract: CommerceApi.Contract, status: string) {
   });
 }
 
-function handlePay(order: CommerceApi.Order) {
-  Modal.confirm({
-    content: `确认将订单 ${order.orderNo} 标记为已支付并续期租户？`,
-    title: "确认支付",
-    async onOk() {
-      await payCommerceOrderApi(order.id, order.orderNo);
-      message.success("支付确认成功");
-      await loadData();
-    },
-  });
+function openPay(order: CommerceApi.Order) {
+  const firstChannel = manualPaymentChannels.value[0];
+  if (!firstChannel) {
+    message.warning("当前没有可手工确认的支付渠道");
+    return;
+  }
+  payForm.orderId = order.id;
+  payForm.orderNo = order.orderNo;
+  payForm.provider = firstChannel.code;
+  payForm.providerTradeNo = order.orderNo;
+  payOpen.value = true;
+}
+
+async function handlePay() {
+  if (!payForm.provider) {
+    message.warning("请选择支付渠道");
+    return;
+  }
+  await payCommerceOrderApi(payForm.orderId, payForm.provider, payForm.providerTradeNo);
+  message.success("支付确认成功");
+  payOpen.value = false;
+  await loadData();
 }
 
 onMounted(async () => {
@@ -440,7 +468,7 @@ onMounted(async () => {
                   v-if="record.status === 1"
                   size="small"
                   type="link"
-                  @click="handlePay(record)"
+                  @click="openPay(record)"
                 >
                   确认支付
                 </a-button>
@@ -690,6 +718,28 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item label="订单标题">
           <a-input v-model:value="orderForm.subject" allow-clear />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal v-model:open="payOpen" title="确认支付" @ok="handlePay">
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item label="订单号">
+          <a-input v-model:value="payForm.orderNo" disabled />
+        </a-form-item>
+        <a-form-item label="支付渠道" required>
+          <a-select v-model:value="payForm.provider" placeholder="请选择支付渠道">
+            <a-select-option
+              v-for="channel in manualPaymentChannels"
+              :key="channel.code"
+              :value="channel.code"
+            >
+              {{ channel.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="渠道流水号">
+          <a-input v-model:value="payForm.providerTradeNo" allow-clear />
         </a-form-item>
       </a-form>
     </a-modal>

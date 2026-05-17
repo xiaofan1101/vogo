@@ -364,19 +364,36 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreate
 }
 
 func (s *sCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (*v1.CommerceOrderPayRes, error) {
-	provider := req.Provider
-	if strings.TrimSpace(provider) == "" {
-		provider = "mockpay"
+	providerCfg, err := paymentProviderConfigFromCtx(ctx, req.Provider)
+	if err != nil {
+		return nil, err
+	}
+	if !providerCfg.Enabled {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+	}
+	if !providerCfg.ManualConfirm {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "该支付渠道不允许后台手工确认")
 	}
 	providerTradeNo := strings.TrimSpace(req.ProviderTradeNo)
 	if providerTradeNo == "" {
 		providerTradeNo = req.OrderId
 	}
+	result, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, providerTradeNo)
+	if err != nil {
+		return nil, err
+	}
+	_ = Audit().RecordPlatform(ctx, "commerce_order", "pay", req.OrderId, nil, map[string]interface{}{
+		"provider":        providerCfg.Code,
+		"providerTradeNo": providerTradeNo,
+	})
+	return result, nil
+}
+
+func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string) (*v1.CommerceOrderPayRes, error) {
 	callbackKey, err := normalizePaymentCallbackKey(provider, providerTradeNo)
 	if err != nil {
 		return nil, err
 	}
-
 	var result v1.CommerceOrderPayRes
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
@@ -393,7 +410,7 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (
 			  FROM public.tenant_order
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, req.OrderId).Scan(&order); err != nil {
+		`, orderId).Scan(&order); err != nil {
 			return err
 		}
 		if order.Id == "" {
@@ -484,11 +501,20 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (
 	if err != nil {
 		return nil, err
 	}
-	_ = Audit().RecordPlatform(ctx, "commerce_order", "pay", req.OrderId, nil, map[string]interface{}{
-		"provider":        provider,
-		"providerTradeNo": providerTradeNo,
-	})
 	return &result, nil
+}
+
+func (s *sCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaymentChannelListReq) (*v1.CommercePaymentChannelListRes, error) {
+	providers := enabledPaymentProviderConfigs(ctx)
+	items := make([]v1.CommercePaymentChannelItem, 0, len(providers))
+	for _, provider := range providers {
+		items = append(items, v1.CommercePaymentChannelItem{
+			Code:          provider.Code,
+			Name:          provider.Name,
+			ManualConfirm: provider.ManualConfirm,
+		})
+	}
+	return &v1.CommercePaymentChannelListRes{Items: items}, nil
 }
 
 func (s *sCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (*v1.CommercePaymentListRes, error) {
@@ -685,17 +711,22 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 }
 
 func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (*v1.CommercePaymentCallbackRes, error) {
-	provider := strings.ToLower(strings.TrimSpace(req.Provider))
-	secret := g.Cfg().MustGet(ctx, "payment."+provider+".callbackSecret", "").String()
+	providerCfg, err := paymentProviderConfigFromCtx(ctx, req.Provider)
+	if err != nil {
+		return nil, err
+	}
+	if !providerCfg.Enabled {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+	}
 	payload := paymentCallbackSignPayload{
 		AmountCents:     req.AmountCents,
 		Nonce:           req.Nonce,
 		OrderId:         req.OrderId,
-		Provider:        provider,
+		Provider:        providerCfg.Code,
 		ProviderTradeNo: req.ProviderTradeNo,
 		Timestamp:       req.Timestamp,
 	}
-	if !verifyPaymentCallbackSignature(secret, payload, req.Signature) {
+	if !verifyPaymentCallbackSignature(providerCfg.CallbackSecret, payload, req.Signature) {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付回调签名无效")
 	}
 	var order struct {
@@ -715,11 +746,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePayment
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
 	}
 
-	payRes, err := s.OrderPay(ctx, &v1.CommerceOrderPayReq{
-		OrderId:         req.OrderId,
-		Provider:        provider,
-		ProviderTradeNo: req.ProviderTradeNo,
-	})
+	payRes, err := s.completeOrderPayment(ctx, req.OrderId, providerCfg.Code, req.ProviderTradeNo)
 	if err != nil {
 		return nil, err
 	}

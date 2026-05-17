@@ -44,6 +44,12 @@ export namespace CommerceApi {
     createdAt: string;
   }
 
+  export interface PaymentChannel {
+    code: string;
+    manualConfirm: boolean;
+    name: string;
+  }
+
   export interface Refund {
     id: string;
     tenantId: string;
@@ -110,12 +116,22 @@ export async function createCommerceOrderApi(data: Record<string, any>) {
   );
 }
 
-export async function payCommerceOrderApi(orderId: string, providerTradeNo?: string) {
+export async function payCommerceOrderApi(
+  orderId: string,
+  provider: string,
+  providerTradeNo?: string,
+) {
   return requestClient.post("/admin/platform/commerce/order/pay", {
     orderId,
-    provider: "mockpay",
+    provider,
     providerTradeNo,
   });
+}
+
+export async function getCommercePaymentChannelListApi() {
+  return requestClient.get<{ items: CommerceApi.PaymentChannel[] }>(
+    "/admin/platform/commerce/payment/channel-list",
+  );
 }
 
 export async function getCommercePaymentListApi(params: Record<string, any>) {

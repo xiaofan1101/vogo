@@ -62,6 +62,32 @@ func TestPaymentCallbackSignatureVerification(t *testing.T) {
 	})
 }
 
+func TestNormalizePaymentProviderCode(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(normalizePaymentProviderCode(""), "mockpay")
+		t.Assert(normalizePaymentProviderCode(" WeChat-Pay "), "wechat_pay")
+		t.Assert(normalizePaymentProviderCode("generic hmac"), "generic_hmac")
+	})
+}
+
+func TestDefaultPaymentProviderConfig(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		mockpay, err := defaultPaymentProviderConfig("mockpay")
+		t.AssertNil(err)
+		t.Assert(mockpay.Code, "mockpay")
+		t.Assert(mockpay.Enabled, true)
+		t.Assert(mockpay.ManualConfirm, true)
+
+		alipay, err := defaultPaymentProviderConfig("alipay")
+		t.AssertNil(err)
+		t.Assert(alipay.Enabled, false)
+		t.Assert(alipay.ManualConfirm, false)
+
+		_, err = defaultPaymentProviderConfig("unknown")
+		t.AssertNE(err, nil)
+	})
+}
+
 func TestCommerceInvoiceStatusTransitions(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		status, err := normalizeCommerceInvoiceStatus(" Issued ")

@@ -45,3 +45,24 @@ func TestValidateTenantId(t *testing.T) {
 		t.AssertNE(validateTenantId(""), nil)
 	})
 }
+
+func TestEffectiveQuotaLimit(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(effectiveQuotaLimit(10, nil), int64(10))
+
+		override := int64(3)
+		t.Assert(effectiveQuotaLimit(10, &override), int64(3))
+
+		unlimited := int64(0)
+		t.Assert(effectiveQuotaLimit(10, &unlimited), int64(0))
+	})
+}
+
+func TestQuotaExceeded(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(quotaExceeded(0, 100, 1), false)
+		t.Assert(quotaExceeded(10, 9, 1), false)
+		t.Assert(quotaExceeded(10, 10, 1), true)
+		t.Assert(quotaExceeded(10, 9, 2), true)
+	})
+}

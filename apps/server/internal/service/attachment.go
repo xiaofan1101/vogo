@@ -94,6 +94,10 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
+	if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(req.Size)); err != nil {
+		return 0, err
+	}
+
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
 		`INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, ext, mime_type, driver, path, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
@@ -103,4 +107,11 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 		return 0, err
 	}
 	return id, nil
+}
+
+func bytesToMegabytes(size int64) int64 {
+	if size <= 0 {
+		return 0
+	}
+	return (size + 1048575) / 1048576
 }

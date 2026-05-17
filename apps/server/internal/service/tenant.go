@@ -12,6 +12,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/grand"
@@ -201,6 +203,107 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	}
 
 	return quotas, nil
+}
+
+func effectiveQuotaLimit(packageValue int64, overrideVal *int64) int64 {
+	if overrideVal != nil {
+		return *overrideVal
+	}
+	return packageValue
+}
+
+func quotaExceeded(limit, currentUsage, delta int64) bool {
+	return limit > 0 && currentUsage+delta > limit
+}
+
+func quotaColumn(key string) (string, error) {
+	switch key {
+	case "max_users":
+		return "max_users", nil
+	case "max_storage":
+		return "max_storage", nil
+	case "max_apps":
+		return "max_apps", nil
+	default:
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
+	}
+}
+
+func (s *sTenant) getEffectiveQuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
+	if _, err := quotaColumn(key); err != nil {
+		return 0, err
+	}
+
+	overrideVal, err := g.DB().Ctx(ctx).Raw(
+		`SELECT quota_value FROM public.tenant_quota WHERE tenant_id = $1 AND quota_key = $2 AND deleted_at IS NULL`,
+		tenantId, key,
+	).Value()
+	if err != nil {
+		return 0, err
+	}
+	if !overrideVal.IsNil() {
+		return overrideVal.Int64(), nil
+	}
+
+	column, _ := quotaColumn(key)
+	packageVal, err := g.DB().Ctx(ctx).Raw(
+		fmt.Sprintf(`SELECT COALESCE(tp.%s, 0)
+			FROM public.tenant t
+			LEFT JOIN public.tenant_package tp ON tp.id = t.package_id AND tp.deleted_at IS NULL
+			WHERE t.id = $1 AND t.deleted_at IS NULL`, column),
+		tenantId,
+	).Value()
+	if err != nil {
+		return 0, err
+	}
+	return packageVal.Int64(), nil
+}
+
+func (s *sTenant) getQuotaUsage(ctx context.Context, tenantId, key string) (int64, error) {
+	switch key {
+	case "max_users":
+		val, err := g.DB().Ctx(ctx).Raw(
+			`SELECT COUNT(*) FROM shared.admin_user WHERE tenant_id = $1 AND deleted_at IS NULL`,
+			tenantId,
+		).Value()
+		if err != nil {
+			return 0, err
+		}
+		return val.Int64(), nil
+	case "max_storage":
+		val, err := g.DB().Ctx(ctx).Raw(
+			`SELECT COALESCE(SUM(size), 0) / 1048576 FROM shared.sys_attachment WHERE tenant_id = $1`,
+			tenantId,
+		).Value()
+		if err != nil {
+			return 0, err
+		}
+		return val.Int64(), nil
+	case "max_apps":
+		return 0, nil
+	default:
+		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
+	}
+}
+
+// EnsureQuotaAvailable 校验租户配额，delta 使用配额单位：用户/应用为数量，存储为 MB。
+func (s *sTenant) EnsureQuotaAvailable(ctx context.Context, tenantId, key string, delta int64) error {
+	if delta <= 0 {
+		return nil
+	}
+
+	limit, err := s.getEffectiveQuotaLimit(ctx, tenantId, key)
+	if err != nil {
+		return err
+	}
+	usage, err := s.getQuotaUsage(ctx, tenantId, key)
+	if err != nil {
+		return err
+	}
+	if quotaExceeded(limit, usage, delta) {
+		return gerror.NewCode(gcode.New(consts.CodeQuotaExceeded, "", nil), "租户配额已达上限")
+	}
+	return nil
 }
 
 // Edit 创建或更新租户

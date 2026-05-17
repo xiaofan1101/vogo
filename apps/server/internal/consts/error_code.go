@@ -19,6 +19,7 @@ const (
 	CodeUserExists    = 30001 // 用户已存在
 	CodeUserNotFound  = 30002 // 用户不存在
 	CodePasswordWrong = 30003 // 密码错误
+	CodeQuotaExceeded = 30004 // 配额超限
 )
 
 // 系统错误 50xxx

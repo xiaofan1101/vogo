@@ -225,6 +225,9 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		if countVal.Int() > 0 {
 			return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
 		}
+		if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_users", 1); err != nil {
+			return err
+		}
 
 		hash, err := Auth().HashPassword(req.Password)
 		if err != nil {

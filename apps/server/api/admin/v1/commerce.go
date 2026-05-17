@@ -171,9 +171,11 @@ type CommerceInvoiceItem struct {
 	OrderNo     string `json:"orderNo"`
 	Title       string `json:"title"`
 	TaxNo       string `json:"taxNo"`
+	InvoiceNo   string `json:"invoiceNo"`
 	AmountCents int64  `json:"amountCents"`
 	Status      string `json:"status"`
 	Remark      string `json:"remark"`
+	IssuedAt    string `json:"issuedAt"`
 	CreatedAt   string `json:"createdAt"`
 }
 
@@ -189,6 +191,21 @@ type CommerceInvoiceApplyReq struct {
 // CommerceInvoiceApplyRes 发票申请响应
 type CommerceInvoiceApplyRes struct {
 	Id string `json:"id"`
+}
+
+// CommerceInvoiceStatusReq 发票状态流转请求
+type CommerceInvoiceStatusReq struct {
+	g.Meta    `path:"/invoice/status" method:"post" tags:"商业化" summary:"流转发票状态"`
+	Id        string `json:"id" v:"required#发票ID不能为空"`
+	Status    string `json:"status" v:"required#发票状态不能为空"`
+	InvoiceNo string `json:"invoiceNo"`
+	Remark    string `json:"remark"`
+}
+
+// CommerceInvoiceStatusRes 发票状态流转响应
+type CommerceInvoiceStatusRes struct {
+	Id     string `json:"id"`
+	Status string `json:"status"`
 }
 
 // CommerceContractListReq 合同列表请求
@@ -218,6 +235,8 @@ type CommerceContractItem struct {
 	AttachmentUrl string `json:"attachmentUrl"`
 	Status        string `json:"status"`
 	Remark        string `json:"remark"`
+	ReviewedAt    string `json:"reviewedAt"`
+	ArchivedAt    string `json:"archivedAt"`
 	CreatedAt     string `json:"createdAt"`
 }
 
@@ -236,4 +255,18 @@ type CommerceContractSaveReq struct {
 // CommerceContractSaveRes 合同保存响应
 type CommerceContractSaveRes struct {
 	Id string `json:"id"`
+}
+
+// CommerceContractStatusReq 合同状态流转请求
+type CommerceContractStatusReq struct {
+	g.Meta `path:"/contract/status" method:"post" tags:"商业化" summary:"流转合同状态"`
+	Id     string `json:"id" v:"required#合同ID不能为空"`
+	Status string `json:"status" v:"required#合同状态不能为空"`
+	Remark string `json:"remark"`
+}
+
+// CommerceContractStatusRes 合同状态流转响应
+type CommerceContractStatusRes struct {
+	Id     string `json:"id"`
+	Status string `json:"status"`
 }

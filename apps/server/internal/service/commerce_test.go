@@ -61,3 +61,41 @@ func TestPaymentCallbackSignatureVerification(t *testing.T) {
 		t.Assert(verifyPaymentCallbackSignature("", payload, signature), false)
 	})
 }
+
+func TestCommerceInvoiceStatusTransitions(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		status, err := normalizeCommerceInvoiceStatus(" Issued ")
+		t.AssertNil(err)
+		t.Assert(status, "issued")
+
+		t.Assert(canTransitCommerceInvoiceStatus("applied", "issued"), true)
+		t.Assert(canTransitCommerceInvoiceStatus("applied", "rejected"), true)
+		t.Assert(canTransitCommerceInvoiceStatus("issued", "voided"), true)
+		t.Assert(canTransitCommerceInvoiceStatus("issued", "rejected"), false)
+		t.Assert(canTransitCommerceInvoiceStatus("voided", "issued"), false)
+
+		_, err = normalizeCommerceInvoiceStatus("paid")
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestCommerceContractStatusTransitions(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		status, err := normalizeCommerceContractStatus(" Reviewing ")
+		t.AssertNil(err)
+		t.Assert(status, "reviewing")
+
+		t.Assert(canTransitCommerceContractStatus("draft", "reviewing"), true)
+		t.Assert(canTransitCommerceContractStatus("rejected", "reviewing"), true)
+		t.Assert(canTransitCommerceContractStatus("reviewing", "approved"), true)
+		t.Assert(canTransitCommerceContractStatus("reviewing", "rejected"), true)
+		t.Assert(canTransitCommerceContractStatus("approved", "signed"), true)
+		t.Assert(canTransitCommerceContractStatus("approved", "archived"), true)
+		t.Assert(canTransitCommerceContractStatus("signed", "archived"), true)
+		t.Assert(canTransitCommerceContractStatus("archived", "reviewing"), false)
+		t.Assert(canTransitCommerceContractStatus("draft", "approved"), false)
+
+		_, err = normalizeCommerceContractStatus("issued")
+		t.AssertNE(err, nil)
+	})
+}

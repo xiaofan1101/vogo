@@ -65,8 +65,10 @@
 | `POST` | `/admin/platform/backup/restore`             | `TenantBackupRestoreReq`      | `tenant:backup:restore`                                     | 恢复租户备份             |
 | `GET`  | `/admin/platform/commerce/contract/list`     | `CommerceContractListReq`     | `tenant:commerce:contract`                                  | 获取合同列表             |
 | `POST` | `/admin/platform/commerce/contract/save`     | `CommerceContractSaveReq`     | `tenant:commerce:contract`                                  | 保存合同信息             |
+| `POST` | `/admin/platform/commerce/contract/status`   | `CommerceContractStatusReq`   | `tenant:commerce:contract`                                  | 流转合同状态             |
 | `POST` | `/admin/platform/commerce/invoice/apply`     | `CommerceInvoiceApplyReq`     | `tenant:commerce:invoice`                                   | 申请订单发票             |
 | `GET`  | `/admin/platform/commerce/invoice/list`      | `CommerceInvoiceListReq`      | `tenant:commerce:invoice`                                   | 获取发票列表             |
+| `POST` | `/admin/platform/commerce/invoice/status`    | `CommerceInvoiceStatusReq`    | `tenant:commerce:invoice`                                   | 流转发票状态             |
 | `POST` | `/admin/platform/commerce/order/create`      | `CommerceOrderCreateReq`      | `tenant:commerce:order`                                     | 创建租户续费订单         |
 | `GET`  | `/admin/platform/commerce/order/list`        | `CommerceOrderListReq`        | `tenant:commerce:list`                                      | 获取租户订单列表         |
 | `POST` | `/admin/platform/commerce/order/pay`         | `CommerceOrderPayReq`         | `tenant:commerce:pay`                                       | 模拟支付租户订单         |

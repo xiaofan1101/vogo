@@ -27,6 +27,18 @@ const (
 	commerceOrderStatusPending = 1
 	commerceOrderStatusPaid    = 2
 	commerceOrderStatusClosed  = 3
+
+	commerceInvoiceStatusApplied  = "applied"
+	commerceInvoiceStatusIssued   = "issued"
+	commerceInvoiceStatusRejected = "rejected"
+	commerceInvoiceStatusVoided   = "voided"
+
+	commerceContractStatusDraft     = "draft"
+	commerceContractStatusReviewing = "reviewing"
+	commerceContractStatusApproved  = "approved"
+	commerceContractStatusRejected  = "rejected"
+	commerceContractStatusSigned    = "signed"
+	commerceContractStatusArchived  = "archived"
 )
 
 type sCommerce struct{}
@@ -129,6 +141,66 @@ func verifyPaymentCallbackSignature(secret string, payload paymentCallbackSignPa
 	}
 	expected := signPaymentCallback(secret, payload)
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(signature)) == 1
+}
+
+func normalizeCommerceInvoiceStatus(status string) (string, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	switch status {
+	case commerceInvoiceStatusApplied,
+		commerceInvoiceStatusIssued,
+		commerceInvoiceStatusRejected,
+		commerceInvoiceStatusVoided:
+		return status, nil
+	default:
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票状态无效")
+	}
+}
+
+func canTransitCommerceInvoiceStatus(from, to string) bool {
+	if from == to {
+		return true
+	}
+	switch from {
+	case commerceInvoiceStatusApplied:
+		return to == commerceInvoiceStatusIssued || to == commerceInvoiceStatusRejected
+	case commerceInvoiceStatusIssued:
+		return to == commerceInvoiceStatusVoided
+	default:
+		return false
+	}
+}
+
+func normalizeCommerceContractStatus(status string) (string, error) {
+	status = strings.ToLower(strings.TrimSpace(status))
+	switch status {
+	case commerceContractStatusDraft,
+		commerceContractStatusReviewing,
+		commerceContractStatusApproved,
+		commerceContractStatusRejected,
+		commerceContractStatusSigned,
+		commerceContractStatusArchived:
+		return status, nil
+	default:
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态无效")
+	}
+}
+
+func canTransitCommerceContractStatus(from, to string) bool {
+	if from == to {
+		return true
+	}
+	switch from {
+	case commerceContractStatusDraft, commerceContractStatusRejected:
+		return to == commerceContractStatusReviewing
+	case commerceContractStatusReviewing:
+		return to == commerceContractStatusApproved || to == commerceContractStatusRejected
+	case commerceContractStatusApproved:
+		return to == commerceContractStatusSigned || to == commerceContractStatusArchived
+	case commerceContractStatusSigned:
+		return to == commerceContractStatusArchived
+	default:
+		return false
+	}
 }
 
 func (s *sCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscriptionListReq) (*v1.CommerceSubscriptionListRes, error) {
@@ -505,8 +577,9 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceList
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
 		SELECT i.id, i.tenant_id, COALESCE(t.name, '') AS tenant_name, i.order_id,
-		       COALESCE(o.order_no, '') AS order_no, i.title, i.tax_no, i.amount_cents,
-		       i.status, i.remark,
+		       COALESCE(o.order_no, '') AS order_no, i.title, i.tax_no, i.invoice_no,
+		       i.amount_cents, i.status, i.remark,
+		       COALESCE(to_char(i.issued_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS issued_at,
 		       COALESCE(to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
 		  FROM public.tenant_invoice i
 		  LEFT JOIN public.tenant t ON t.id = i.tenant_id
@@ -557,6 +630,61 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *v1.CommerceInvoiceApp
 	return &v1.CommerceInvoiceApplyRes{Id: id}, nil
 }
 
+func (s *sCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceStatusReq) (*v1.CommerceInvoiceStatusRes, error) {
+	status, err := normalizeCommerceInvoiceStatus(req.Status)
+	if err != nil {
+		return nil, err
+	}
+	invoiceNo := strings.TrimSpace(req.InvoiceNo)
+	if status == commerceInvoiceStatusIssued && invoiceNo == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "开具发票必须填写发票号码")
+	}
+
+	var result v1.CommerceInvoiceStatusRes
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var invoice struct {
+			Id     string `json:"id"`
+			Status string `json:"status"`
+		}
+		if err := tx.Ctx(ctx).Raw(`
+			SELECT id, status
+			  FROM public.tenant_invoice
+			 WHERE id = $1 AND deleted_at IS NULL
+			 FOR UPDATE
+		`, req.Id).Scan(&invoice); err != nil {
+			return err
+		}
+		if invoice.Id == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票不存在")
+		}
+		if !canTransitCommerceInvoiceStatus(invoice.Status, status) {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票状态流转不合法")
+		}
+
+		now := time.Now().UTC()
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE public.tenant_invoice
+			   SET status = $1,
+			       invoice_no = CASE WHEN $1 = 'issued' THEN $2 ELSE invoice_no END,
+			       issued_at = CASE WHEN $1 = 'issued' THEN $3 ELSE issued_at END,
+			       remark = $4,
+			       updated_by = $5,
+			       updated_at = $3
+			 WHERE id = $6 AND deleted_at IS NULL
+		`, status, invoiceNo, now, req.Remark, ctxUserId(ctx), invoice.Id); err != nil {
+			return err
+		}
+		result.Id = invoice.Id
+		result.Status = status
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	_ = Audit().RecordPlatform(ctx, "commerce_invoice", "status", req.Id, nil, req)
+	return &result, nil
+}
+
 func (s *sCommerce) ContractList(ctx context.Context, req *v1.CommerceContractListReq) (*v1.CommerceContractListRes, error) {
 	where, args, argIdx := commerceTenantStatusWhere("c", req.TenantId, req.Status)
 	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_contract c WHERE "+where, args...).Value()
@@ -568,6 +696,8 @@ func (s *sCommerce) ContractList(ctx context.Context, req *v1.CommerceContractLi
 		SELECT c.id, c.tenant_id, COALESCE(t.name, '') AS tenant_name, c.order_id,
 		       COALESCE(o.order_no, '') AS order_no, c.name, c.attachment_id,
 		       c.attachment_url, c.status, c.remark,
+		       COALESCE(to_char(c.reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS reviewed_at,
+		       COALESCE(to_char(c.archived_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS archived_at,
 		       COALESCE(to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
 		  FROM public.tenant_contract c
 		  LEFT JOIN public.tenant t ON t.id = c.tenant_id
@@ -605,7 +735,14 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 	id := req.Id
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
-		status = "draft"
+		status = commerceContractStatusDraft
+	}
+	status, err := normalizeCommerceContractStatus(status)
+	if err != nil {
+		return nil, err
+	}
+	if status != commerceContractStatusDraft {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同保存只能保存草稿，状态流转请使用审核接口")
 	}
 	if id == "" {
 		id = fmt.Sprintf("%d", utility.GenID())
@@ -618,6 +755,22 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 			return nil, err
 		}
 	} else {
+		var current struct {
+			Id     string `json:"id"`
+			Status string `json:"status"`
+		}
+		if err := g.DB().Ctx(ctx).Raw(
+			`SELECT id, status FROM public.tenant_contract WHERE id = $1 AND deleted_at IS NULL`,
+			id,
+		).Scan(&current); err != nil {
+			return nil, err
+		}
+		if current.Id == "" {
+			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同不存在")
+		}
+		if current.Status != commerceContractStatusDraft && current.Status != commerceContractStatusRejected {
+			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只有草稿或已驳回合同可以编辑")
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx, `
 			UPDATE public.tenant_contract
 			   SET name = $1, attachment_id = $2, attachment_url = $3, status = $4,
@@ -630,6 +783,66 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_contract", "save", id, nil, req)
 	return &v1.CommerceContractSaveRes{Id: id}, nil
+}
+
+func (s *sCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContractStatusReq) (*v1.CommerceContractStatusRes, error) {
+	status, err := normalizeCommerceContractStatus(req.Status)
+	if err != nil {
+		return nil, err
+	}
+	if status == commerceContractStatusDraft {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态不能回退为草稿")
+	}
+
+	var result v1.CommerceContractStatusRes
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var contract struct {
+			Id            string `json:"id"`
+			Status        string `json:"status"`
+			AttachmentId  int64  `json:"attachment_id"`
+			AttachmentUrl string `json:"attachment_url"`
+		}
+		if err := tx.Ctx(ctx).Raw(`
+			SELECT id, status, attachment_id, attachment_url
+			  FROM public.tenant_contract
+			 WHERE id = $1 AND deleted_at IS NULL
+			 FOR UPDATE
+		`, req.Id).Scan(&contract); err != nil {
+			return err
+		}
+		if contract.Id == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同不存在")
+		}
+		if status == commerceContractStatusReviewing && contract.AttachmentId == 0 && strings.TrimSpace(contract.AttachmentUrl) == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "提交合同审核必须先上传附件")
+		}
+		if !canTransitCommerceContractStatus(contract.Status, status) {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态流转不合法")
+		}
+
+		now := time.Now().UTC()
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE public.tenant_contract
+			   SET status = $1,
+			       remark = $2,
+			       reviewed_by = CASE WHEN $1 IN ('approved', 'rejected') THEN $3 ELSE reviewed_by END,
+			       reviewed_at = CASE WHEN $1 IN ('approved', 'rejected') THEN $4 ELSE reviewed_at END,
+			       archived_at = CASE WHEN $1 = 'archived' THEN $4 ELSE archived_at END,
+			       updated_by = $3,
+			       updated_at = $4
+			 WHERE id = $5 AND deleted_at IS NULL
+		`, status, req.Remark, ctxUserId(ctx), now, contract.Id); err != nil {
+			return err
+		}
+		result.Id = contract.Id
+		result.Status = status
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	_ = Audit().RecordPlatform(ctx, "commerce_contract", "status", req.Id, nil, req)
+	return &result, nil
 }
 
 func commerceTenantStatusWhere(alias, tenantId, status string) (string, []interface{}, int) {

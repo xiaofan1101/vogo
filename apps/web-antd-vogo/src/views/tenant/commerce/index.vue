@@ -14,6 +14,8 @@ import {
   getSubscriptionListApi,
   payCommerceOrderApi,
   saveCommerceContractApi,
+  updateCommerceContractStatusApi,
+  updateCommerceInvoiceStatusApi,
 } from "#/api/platform/commerce";
 import { getTenantPackageListApi, type TenantPackageApi } from "#/api/tenant/package";
 import { getTenantListApi, type TenantApi } from "#/api/tenant/tenant";
@@ -57,6 +59,13 @@ const invoiceForm = reactive({
   taxNo: "",
   title: "",
 });
+const invoiceStatusOpen = ref(false);
+const invoiceStatusForm = reactive({
+  id: "",
+  invoiceNo: "",
+  remark: "",
+  status: "",
+});
 
 const contractOpen = ref(false);
 const contractForm = reactive({
@@ -73,6 +82,22 @@ const orderStatusMap: Record<number, { color: string; text: string }> = {
   3: { color: "default", text: "已关闭" },
 };
 
+const invoiceStatusMap: Record<string, { color: string; text: string }> = {
+  applied: { color: "orange", text: "已申请" },
+  issued: { color: "green", text: "已开具" },
+  rejected: { color: "red", text: "已驳回" },
+  voided: { color: "default", text: "已作废" },
+};
+
+const contractStatusMap: Record<string, { color: string; text: string }> = {
+  approved: { color: "green", text: "已通过" },
+  archived: { color: "default", text: "已归档" },
+  draft: { color: "default", text: "草稿" },
+  rejected: { color: "red", text: "已驳回" },
+  reviewing: { color: "orange", text: "审核中" },
+  signed: { color: "blue", text: "已签署" },
+};
+
 const orderColumns = [
   { dataIndex: "orderNo", title: "订单号", width: 190 },
   { dataIndex: "tenantName", title: "租户", width: 160 },
@@ -82,6 +107,28 @@ const orderColumns = [
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
   { fixed: "right" as const, key: "action", title: "操作", width: 180 },
+];
+
+const invoiceColumns = [
+  { dataIndex: "tenantName", title: "租户", width: 150 },
+  { dataIndex: "orderNo", title: "订单号", width: 190 },
+  { dataIndex: "title", title: "抬头", width: 180 },
+  { dataIndex: "invoiceNo", title: "发票号", width: 150 },
+  { dataIndex: "amountCents", title: "金额", width: 110 },
+  { dataIndex: "status", title: "状态", width: 100 },
+  { dataIndex: "issuedAt", title: "开具时间", width: 180 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 170 },
+];
+
+const contractColumns = [
+  { dataIndex: "tenantName", title: "租户", width: 150 },
+  { dataIndex: "orderNo", title: "订单号", width: 190 },
+  { dataIndex: "name", title: "合同名称", width: 220 },
+  { dataIndex: "attachmentUrl", title: "附件", width: 100 },
+  { dataIndex: "status", title: "状态", width: 100 },
+  { dataIndex: "reviewedAt", title: "审核时间", width: 180 },
+  { dataIndex: "archivedAt", title: "归档时间", width: 180 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 230 },
 ];
 
 function money(cents: number): string {
@@ -191,6 +238,25 @@ async function handleInvoiceApply() {
   await loadData();
 }
 
+function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
+  invoiceStatusForm.id = invoice.id;
+  invoiceStatusForm.invoiceNo = status === "issued" ? invoice.invoiceNo : "";
+  invoiceStatusForm.remark = "";
+  invoiceStatusForm.status = status;
+  invoiceStatusOpen.value = true;
+}
+
+async function handleInvoiceStatus() {
+  if (invoiceStatusForm.status === "issued" && !invoiceStatusForm.invoiceNo.trim()) {
+    message.warning("请填写发票号码");
+    return;
+  }
+  await updateCommerceInvoiceStatusApi(invoiceStatusForm);
+  message.success("发票状态已更新");
+  invoiceStatusOpen.value = false;
+  await loadData();
+}
+
 function openContract(order: CommerceApi.Order) {
   contractForm.orderId = order.id;
   contractForm.name = `${order.tenantName}-${order.packageName}-合同`;
@@ -205,6 +271,23 @@ async function handleContractSave() {
   message.success("合同已保存");
   contractOpen.value = false;
   await loadData();
+}
+
+function updateContractStatus(contract: CommerceApi.Contract, status: string) {
+  if (status === "reviewing" && contract.attachmentId === 0 && !contract.attachmentUrl) {
+    message.warning("请先保存合同附件后再提交审核");
+    return;
+  }
+  const targetText = contractStatusMap[status]?.text || status;
+  Modal.confirm({
+    content: `确认将合同 ${contract.name} 流转为「${targetText}」？`,
+    title: "合同状态流转",
+    async onOk() {
+      await updateCommerceContractStatusApi({ id: contract.id, status });
+      message.success("合同状态已更新");
+      await loadData();
+    },
+  });
 }
 
 function handlePay(order: CommerceApi.Order) {
@@ -370,39 +453,58 @@ onMounted(async () => {
         </a-tab-pane>
         <a-tab-pane key="invoices" tab="发票">
           <a-table
-            :columns="[
-              { dataIndex: 'tenantName', title: '租户' },
-              { dataIndex: 'orderNo', title: '订单号' },
-              { dataIndex: 'title', title: '抬头' },
-              { dataIndex: 'amountCents', title: '金额' },
-              { dataIndex: 'status', title: '状态' },
-              { dataIndex: 'createdAt', title: '申请时间' },
-            ]"
+            :columns="invoiceColumns"
             :data-source="invoices"
             :loading="loading"
             :pagination="false"
+            :scroll="{ x: 1200 }"
             row-key="id"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'amountCents'">
                 {{ money(record.amountCents) }}
               </template>
+              <template v-if="column.dataIndex === 'status'">
+                <a-tag :color="invoiceStatusMap[record.status as string]?.color">
+                  {{ invoiceStatusMap[record.status as string]?.text || record.status }}
+                </a-tag>
+              </template>
+              <template v-if="column.key === 'action'">
+                <a-button
+                  v-if="record.status === 'applied'"
+                  size="small"
+                  type="link"
+                  @click="openInvoiceStatus(record, 'issued')"
+                >
+                  开具
+                </a-button>
+                <a-button
+                  v-if="record.status === 'applied'"
+                  size="small"
+                  type="link"
+                  @click="openInvoiceStatus(record, 'rejected')"
+                >
+                  驳回
+                </a-button>
+                <a-button
+                  v-if="record.status === 'issued'"
+                  size="small"
+                  type="link"
+                  @click="openInvoiceStatus(record, 'voided')"
+                >
+                  作废
+                </a-button>
+              </template>
             </template>
           </a-table>
         </a-tab-pane>
         <a-tab-pane key="contracts" tab="合同">
           <a-table
-            :columns="[
-              { dataIndex: 'tenantName', title: '租户' },
-              { dataIndex: 'orderNo', title: '订单号' },
-              { dataIndex: 'name', title: '合同名称' },
-              { dataIndex: 'attachmentUrl', title: '附件' },
-              { dataIndex: 'status', title: '状态' },
-              { dataIndex: 'createdAt', title: '创建时间' },
-            ]"
+            :columns="contractColumns"
             :data-source="contracts"
             :loading="loading"
             :pagination="false"
+            :scroll="{ x: 1200 }"
             row-key="id"
           >
             <template #bodyCell="{ column, record }">
@@ -411,6 +513,53 @@ onMounted(async () => {
                   查看
                 </a>
                 <span v-else>-</span>
+              </template>
+              <template v-if="column.dataIndex === 'status'">
+                <a-tag :color="contractStatusMap[record.status as string]?.color">
+                  {{ contractStatusMap[record.status as string]?.text || record.status }}
+                </a-tag>
+              </template>
+              <template v-if="column.key === 'action'">
+                <a-button
+                  v-if="record.status === 'draft' || record.status === 'rejected'"
+                  size="small"
+                  type="link"
+                  @click="updateContractStatus(record, 'reviewing')"
+                >
+                  提交审核
+                </a-button>
+                <a-button
+                  v-if="record.status === 'reviewing'"
+                  size="small"
+                  type="link"
+                  @click="updateContractStatus(record, 'approved')"
+                >
+                  通过
+                </a-button>
+                <a-button
+                  v-if="record.status === 'reviewing'"
+                  size="small"
+                  type="link"
+                  @click="updateContractStatus(record, 'rejected')"
+                >
+                  驳回
+                </a-button>
+                <a-button
+                  v-if="record.status === 'approved'"
+                  size="small"
+                  type="link"
+                  @click="updateContractStatus(record, 'signed')"
+                >
+                  标记签署
+                </a-button>
+                <a-button
+                  v-if="record.status === 'approved' || record.status === 'signed'"
+                  size="small"
+                  type="link"
+                  @click="updateContractStatus(record, 'archived')"
+                >
+                  归档
+                </a-button>
               </template>
             </template>
           </a-table>
@@ -460,6 +609,22 @@ onMounted(async () => {
       </a-form>
     </a-modal>
 
+    <a-modal v-model:open="invoiceStatusOpen" title="发票状态流转" @ok="handleInvoiceStatus">
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item label="目标状态">
+          <a-tag :color="invoiceStatusMap[invoiceStatusForm.status]?.color">
+            {{ invoiceStatusMap[invoiceStatusForm.status]?.text }}
+          </a-tag>
+        </a-form-item>
+        <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="发票号码" required>
+          <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
+        </a-form-item>
+        <a-form-item label="备注">
+          <a-textarea v-model:value="invoiceStatusForm.remark" :rows="3" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
     <a-modal v-model:open="contractOpen" title="保存合同" @ok="handleContractSave">
       <a-form :label-col="{ span: 6 }">
         <a-form-item label="合同名称" required>
@@ -469,10 +634,7 @@ onMounted(async () => {
           <a-input v-model:value="contractForm.attachmentUrl" />
         </a-form-item>
         <a-form-item label="状态">
-          <a-select v-model:value="contractForm.status">
-            <a-select-option value="draft">草稿</a-select-option>
-            <a-select-option value="signed">已签署</a-select-option>
-          </a-select>
+          <a-tag color="default">草稿</a-tag>
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="contractForm.remark" :rows="3" />

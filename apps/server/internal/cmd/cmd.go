@@ -231,8 +231,10 @@ var (
 							group.Bind(admin.Commerce.PaymentList)
 							group.Bind(admin.Commerce.InvoiceList)
 							group.Bind(admin.Commerce.InvoiceApply)
+							group.Bind(admin.Commerce.InvoiceStatus)
 							group.Bind(admin.Commerce.ContractList)
 							group.Bind(admin.Commerce.ContractSave)
+							group.Bind(admin.Commerce.ContractStatus)
 						})
 						group.Group("/backup", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.TenantBackup.List)

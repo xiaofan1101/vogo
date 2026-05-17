@@ -155,8 +155,10 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/commerce/payment/list":      {codes: []string{"tenant:commerce:list"}},
 	"GET /admin/platform/commerce/invoice/list":      {codes: []string{"tenant:commerce:invoice"}},
 	"POST /admin/platform/commerce/invoice/apply":    {codes: []string{"tenant:commerce:invoice"}},
+	"POST /admin/platform/commerce/invoice/status":   {codes: []string{"tenant:commerce:invoice"}},
 	"GET /admin/platform/commerce/contract/list":     {codes: []string{"tenant:commerce:contract"}},
 	"POST /admin/platform/commerce/contract/save":    {codes: []string{"tenant:commerce:contract"}},
+	"POST /admin/platform/commerce/contract/status":  {codes: []string{"tenant:commerce:contract"}},
 
 	"GET /admin/platform/backup/list":     {codes: []string{"tenant:backup:list"}},
 	"POST /admin/platform/backup/export":  {codes: []string{"tenant:backup:export"}},

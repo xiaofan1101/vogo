@@ -43,10 +43,18 @@ func (c *cCommerce) InvoiceApply(ctx context.Context, req *v1.CommerceInvoiceApp
 	return service.Commerce().InvoiceApply(ctx, req)
 }
 
+func (c *cCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceStatusReq) (res *v1.CommerceInvoiceStatusRes, err error) {
+	return service.Commerce().InvoiceStatus(ctx, req)
+}
+
 func (c *cCommerce) ContractList(ctx context.Context, req *v1.CommerceContractListReq) (res *v1.CommerceContractListRes, err error) {
 	return service.Commerce().ContractList(ctx, req)
 }
 
 func (c *cCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSaveReq) (res *v1.CommerceContractSaveRes, err error) {
 	return service.Commerce().ContractSave(ctx, req)
+}
+
+func (c *cCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContractStatusReq) (res *v1.CommerceContractStatusRes, err error) {
+	return service.Commerce().ContractStatus(ctx, req)
 }

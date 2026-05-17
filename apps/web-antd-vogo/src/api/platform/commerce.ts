@@ -52,9 +52,11 @@ export namespace CommerceApi {
     orderNo: string;
     title: string;
     taxNo: string;
+    invoiceNo: string;
     amountCents: number;
     status: string;
     remark: string;
+    issuedAt: string;
     createdAt: string;
   }
 
@@ -69,6 +71,8 @@ export namespace CommerceApi {
     attachmentUrl: string;
     status: string;
     remark: string;
+    reviewedAt: string;
+    archivedAt: string;
     createdAt: string;
   }
 }
@@ -120,6 +124,10 @@ export async function applyCommerceInvoiceApi(data: Record<string, any>) {
   return requestClient.post("/admin/platform/commerce/invoice/apply", data);
 }
 
+export async function updateCommerceInvoiceStatusApi(data: Record<string, any>) {
+  return requestClient.post("/admin/platform/commerce/invoice/status", data);
+}
+
 export async function getCommerceContractListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Contract[]; total: number }>(
     "/admin/platform/commerce/contract/list",
@@ -129,4 +137,8 @@ export async function getCommerceContractListApi(params: Record<string, any>) {
 
 export async function saveCommerceContractApi(data: Record<string, any>) {
   return requestClient.post("/admin/platform/commerce/contract/save", data);
+}
+
+export async function updateCommerceContractStatusApi(data: Record<string, any>) {
+  return requestClient.post("/admin/platform/commerce/contract/status", data);
 }

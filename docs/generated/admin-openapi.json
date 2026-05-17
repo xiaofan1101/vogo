@@ -920,6 +920,21 @@
         "x-permission": "tenant:commerce:contract"
       }
     },
+    "/admin/platform/commerce/contract/status": {
+      "post": {
+        "operationId": "CommerceContractStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "流转合同状态",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:contract"
+      }
+    },
     "/admin/platform/commerce/invoice/apply": {
       "post": {
         "operationId": "CommerceInvoiceApply",
@@ -944,6 +959,21 @@
           }
         },
         "summary": "获取发票列表",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:invoice"
+      }
+    },
+    "/admin/platform/commerce/invoice/status": {
+      "post": {
+        "operationId": "CommerceInvoiceStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "流转发票状态",
         "tags": [
           "商业化"
         ],

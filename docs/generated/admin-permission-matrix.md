@@ -60,8 +60,10 @@
 | `POST` | `/admin/platform/backup/restore`             | `tenant:backup:restore`                                     |
 | `GET`  | `/admin/platform/commerce/contract/list`     | `tenant:commerce:contract`                                  |
 | `POST` | `/admin/platform/commerce/contract/save`     | `tenant:commerce:contract`                                  |
+| `POST` | `/admin/platform/commerce/contract/status`   | `tenant:commerce:contract`                                  |
 | `POST` | `/admin/platform/commerce/invoice/apply`     | `tenant:commerce:invoice`                                   |
 | `GET`  | `/admin/platform/commerce/invoice/list`      | `tenant:commerce:invoice`                                   |
+| `POST` | `/admin/platform/commerce/invoice/status`    | `tenant:commerce:invoice`                                   |
 | `POST` | `/admin/platform/commerce/order/create`      | `tenant:commerce:order`                                     |
 | `GET`  | `/admin/platform/commerce/order/list`        | `tenant:commerce:list`                                      |
 | `POST` | `/admin/platform/commerce/order/pay`         | `tenant:commerce:pay`                                       |

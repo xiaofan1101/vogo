@@ -37,6 +37,14 @@ var tenantScopedTables = []string{
 	"sys_cron",
 	"sys_cron_log",
 	"admin_notice",
+	"tenant_member_level",
+	"tenant_member",
+	"tenant_member_points_log",
+	"tenant_member_login_log",
+	"cms_category",
+	"cms_article",
+	"cms_page",
+	"cms_block",
 	"gen_codes",
 }
 

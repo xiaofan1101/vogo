@@ -36,3 +36,21 @@ func TestRefreshTokenCarriesSessionId(t *testing.T) {
 		t.Assert(claims.ID, "session-123")
 	})
 }
+
+func TestMemberAccessTokenRoundTrip(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		ctx := gctx.New()
+
+		token, err := GenerateMemberAccessToken(ctx, 11, "default", "alice", "session-1")
+		t.AssertNil(err)
+		t.AssertNE(token, "")
+
+		claims, err := ParseMemberAccessToken(ctx, token)
+		t.AssertNil(err)
+		t.Assert(claims.MemberId, int64(11))
+		t.Assert(claims.TenantId, "default")
+		t.Assert(claims.Username, "alice")
+		t.Assert(claims.SessionId, "session-1")
+		t.Assert(claims.Purpose, "member")
+	})
+}

@@ -19,6 +19,7 @@ coverage
 .temp
 dev-dist
 .stylelintcache
+*.tsbuildinfo
 yarn.lock
 package-lock.json
 .VSCodeCounter

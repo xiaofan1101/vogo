@@ -185,6 +185,156 @@
         "x-permission": "public"
       }
     },
+    "/admin/cms/article/delete": {
+      "post": {
+        "operationId": "CmsArticleDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除文章",
+        "tags": [
+          "文章管理"
+        ],
+        "x-permission": "cms:article:delete"
+      }
+    },
+    "/admin/cms/article/edit": {
+      "post": {
+        "operationId": "CmsArticleEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新文章",
+        "tags": [
+          "文章管理"
+        ],
+        "x-permission": "create=cms:article:add; update=cms:article:edit"
+      }
+    },
+    "/admin/cms/article/list": {
+      "get": {
+        "operationId": "CmsArticleList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取文章列表",
+        "tags": [
+          "文章管理"
+        ],
+        "x-permission": "cms:article:list"
+      }
+    },
+    "/admin/cms/article/status": {
+      "post": {
+        "operationId": "CmsArticleStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "修改文章状态",
+        "tags": [
+          "文章管理"
+        ],
+        "x-permission": "cms:article:edit"
+      }
+    },
+    "/admin/cms/block/delete": {
+      "post": {
+        "operationId": "CmsBlockDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除页面区块",
+        "tags": [
+          "页面区块"
+        ],
+        "x-permission": "cms:block:delete"
+      }
+    },
+    "/admin/cms/block/edit": {
+      "post": {
+        "operationId": "CmsBlockEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新页面区块",
+        "tags": [
+          "页面区块"
+        ],
+        "x-permission": "create=cms:block:add; update=cms:block:edit"
+      }
+    },
+    "/admin/cms/block/list": {
+      "get": {
+        "operationId": "CmsBlockList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取页面区块列表",
+        "tags": [
+          "页面区块"
+        ],
+        "x-permission": "cms:block:list"
+      }
+    },
+    "/admin/cms/category/delete": {
+      "post": {
+        "operationId": "CmsCategoryDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除内容分类",
+        "tags": [
+          "内容分类"
+        ],
+        "x-permission": "cms:category:delete"
+      }
+    },
+    "/admin/cms/category/edit": {
+      "post": {
+        "operationId": "CmsCategoryEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新内容分类",
+        "tags": [
+          "内容分类"
+        ],
+        "x-permission": "create=cms:category:add; update=cms:category:edit"
+      }
+    },
+    "/admin/cms/category/list": {
+      "get": {
+        "operationId": "CmsCategoryList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取内容分类列表",
+        "tags": [
+          "内容分类"
+        ],
+        "x-permission": "cms:category:list"
+      }
+    },
     "/admin/config/delete": {
       "post": {
         "operationId": "ConfigDelete",
@@ -695,6 +845,171 @@
         "x-permission": "monitor:login-log:list"
       }
     },
+    "/admin/member/delete": {
+      "post": {
+        "operationId": "TenantMemberDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除会员",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:delete"
+      }
+    },
+    "/admin/member/edit": {
+      "post": {
+        "operationId": "TenantMemberEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新会员",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "create=member:tenant-member:add; update=member:tenant-member:edit"
+      }
+    },
+    "/admin/member/level/delete": {
+      "post": {
+        "operationId": "TenantMemberLevelDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除会员等级",
+        "tags": [
+          "会员等级"
+        ],
+        "x-permission": "member:level:delete"
+      }
+    },
+    "/admin/member/level/edit": {
+      "post": {
+        "operationId": "TenantMemberLevelEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新会员等级",
+        "tags": [
+          "会员等级"
+        ],
+        "x-permission": "create=member:level:add; update=member:level:edit"
+      }
+    },
+    "/admin/member/level/list": {
+      "get": {
+        "operationId": "TenantMemberLevelList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取会员等级列表",
+        "tags": [
+          "会员等级"
+        ],
+        "x-permission": "member:level:list"
+      }
+    },
+    "/admin/member/list": {
+      "get": {
+        "operationId": "TenantMemberList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取会员列表",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:list"
+      }
+    },
+    "/admin/member/login-log/list": {
+      "get": {
+        "operationId": "TenantMemberLoginLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取会员登录日志",
+        "tags": [
+          "会员登录日志"
+        ],
+        "x-permission": "member:login-log:list"
+      }
+    },
+    "/admin/member/points-log/list": {
+      "get": {
+        "operationId": "TenantMemberPointsLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取会员积分流水",
+        "tags": [
+          "会员积分"
+        ],
+        "x-permission": "member:points-log:list"
+      }
+    },
+    "/admin/member/points/adjust": {
+      "post": {
+        "operationId": "TenantMemberPointsAdjust",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "调整会员积分",
+        "tags": [
+          "会员积分"
+        ],
+        "x-permission": "member:tenant-member:points"
+      }
+    },
+    "/admin/member/reset-password": {
+      "post": {
+        "operationId": "TenantMemberResetPassword",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "重置会员密码",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:reset-password"
+      }
+    },
+    "/admin/member/status": {
+      "post": {
+        "operationId": "TenantMemberStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "修改会员状态",
+        "tags": [
+          "会员管理"
+        ],
+        "x-permission": "member:tenant-member:status"
+      }
+    },
     "/admin/menu/all": {
       "get": {
         "operationId": "GetAllMenus",
@@ -903,6 +1218,81 @@
           "操作日志管理"
         ],
         "x-permission": "monitor:oper-log:list"
+      }
+    },
+    "/admin/ops/cron-log/list": {
+      "get": {
+        "operationId": "OpsCronLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取定时任务日志",
+        "tags": [
+          "运维管理"
+        ],
+        "x-permission": "ops:cron-log:list"
+      }
+    },
+    "/admin/ops/health": {
+      "get": {
+        "operationId": "OpsHealth",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取健康检查",
+        "tags": [
+          "运维管理"
+        ],
+        "x-permission": "ops:overview:list"
+      }
+    },
+    "/admin/ops/migration/list": {
+      "get": {
+        "operationId": "OpsMigrationList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取租户迁移状态",
+        "tags": [
+          "运维管理"
+        ],
+        "x-permission": "ops:migration:list"
+      }
+    },
+    "/admin/ops/overview": {
+      "get": {
+        "operationId": "OpsOverview",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取运维总览",
+        "tags": [
+          "运维管理"
+        ],
+        "x-permission": "ops:overview:list"
+      }
+    },
+    "/admin/ops/storage": {
+      "get": {
+        "operationId": "OpsStorage",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取存储状态",
+        "tags": [
+          "运维管理"
+        ],
+        "x-permission": "ops:storage:list"
       }
     },
     "/admin/platform/audit/list": {
@@ -2161,6 +2551,111 @@
         "summary": "获取租户公开配置",
         "tags": [
           "租户公开配置"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/cms/article/detail": {
+      "get": {
+        "operationId": "PortalArticleDetail",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取官网文章详情",
+        "tags": [
+          "官网"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/cms/articles": {
+      "get": {
+        "operationId": "PortalArticleList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取官网文章列表",
+        "tags": [
+          "官网"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/cms/home": {
+      "get": {
+        "operationId": "PortalHome",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取官网首页内容",
+        "tags": [
+          "官网"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/member/login": {
+      "post": {
+        "operationId": "PortalMemberLogin",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "官网会员登录",
+        "tags": [
+          "官网会员"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/member/profile": {
+      "get": {
+        "operationId": "PortalMemberProfile",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取官网会员资料",
+        "tags": [
+          "官网会员"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/member/register": {
+      "post": {
+        "operationId": "PortalMemberRegister",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "官网会员注册",
+        "tags": [
+          "官网会员"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/portal/site/config": {
+      "get": {
+        "operationId": "PortalSiteConfig",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取官网站点配置",
+        "tags": [
+          "官网"
         ],
         "x-permission": "public"
       }

@@ -5,6 +5,10 @@
       "path": "apps/backend-mock",
     },
     {
+      "name": "@vben/portal",
+      "path": "apps/portal",
+    },
+    {
       "name": "@vben/web-antd",
       "path": "apps/web-antd",
     },

@@ -58,6 +58,16 @@ var (
 				})
 			})
 
+			s.Group("/portal", func(group *ghttp.RouterGroup) {
+				group.Bind(admin.Portal.SiteConfig)
+				group.Bind(admin.Portal.Home)
+				group.Bind(admin.Portal.ArticleList)
+				group.Bind(admin.Portal.ArticleDetail)
+				group.Bind(admin.Portal.MemberRegister)
+				group.Bind(admin.Portal.MemberLogin)
+				group.Bind(admin.Portal.MemberProfile)
+			})
+
 			// 后台管理路由
 			s.Group("/admin", func(group *ghttp.RouterGroup) {
 				// 认证路由（无需登录）
@@ -178,9 +188,44 @@ var (
 						group.Bind(admin.Notice.Delete)
 						group.Bind(admin.Notice.SetStatus)
 					})
+					// 会员管理
+					group.Group("/member", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Member.List)
+						group.Bind(admin.Member.Edit)
+						group.Bind(admin.Member.Delete)
+						group.Bind(admin.Member.SetStatus)
+						group.Bind(admin.Member.ResetPassword)
+						group.Bind(admin.Member.LevelList)
+						group.Bind(admin.Member.LevelEdit)
+						group.Bind(admin.Member.LevelDelete)
+						group.Bind(admin.Member.AdjustPoints)
+						group.Bind(admin.Member.PointsLogList)
+						group.Bind(admin.Member.LoginLogList)
+					})
+					// 内容管理
+					group.Group("/cms", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Cms.CategoryList)
+						group.Bind(admin.Cms.CategoryEdit)
+						group.Bind(admin.Cms.CategoryDelete)
+						group.Bind(admin.Cms.ArticleList)
+						group.Bind(admin.Cms.ArticleEdit)
+						group.Bind(admin.Cms.ArticleDelete)
+						group.Bind(admin.Cms.ArticleStatus)
+						group.Bind(admin.Cms.BlockList)
+						group.Bind(admin.Cms.BlockEdit)
+						group.Bind(admin.Cms.BlockDelete)
+					})
 					// 服务监控
 					group.Group("/monitor", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Monitor.GetServerInfo)
+					})
+					// 运维管理
+					group.Group("/ops", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.Ops.Overview)
+						group.Bind(admin.Ops.Health)
+						group.Bind(admin.Ops.CronLogList)
+						group.Bind(admin.Ops.MigrationList)
+						group.Bind(admin.Ops.Storage)
 					})
 					// 代码生成
 					group.Group("/gen", func(group *ghttp.RouterGroup) {

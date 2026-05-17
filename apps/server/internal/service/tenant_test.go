@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
@@ -50,6 +51,16 @@ func TestNormalizeTenantHost(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(normalizeTenantHost("Acme.Example.com:443"), "acme.example.com")
 		t.Assert(normalizeTenantHost(" acme.example.com "), "acme.example.com")
+	})
+}
+
+func TestBuildTenantPublicConfigQueryDoesNotEmbedLimit(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		query := buildTenantPublicConfigQuery("deleted_at IS NULL AND id = $1")
+
+		t.Assert(strings.Contains(strings.ToLower(query), "limit 1"), false)
+		t.Assert(strings.Contains(query, "deleted_at IS NULL AND id = $1"), true)
+		t.Assert(strings.Contains(query, "to_jsonb(t)->>'system_name'"), true)
 	})
 }
 

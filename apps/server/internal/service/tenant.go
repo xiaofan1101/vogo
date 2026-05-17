@@ -427,13 +427,7 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 		v1.TenantPublicConfigRes
 		Status int `json:"status"`
 	}
-	err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
-		SELECT id AS tenant_id, name, COALESCE(NULLIF(system_name, ''), name) AS system_name,
-		       domain, logo, theme, status
-		  FROM public.tenant
-		 WHERE %s
-		 LIMIT 1
-	`, where), args...).Scan(&row)
+	err := g.DB().Ctx(ctx).Raw(buildTenantPublicConfigQuery(where), args...).Scan(&row)
 	if err != nil {
 		return nil, err
 	}
@@ -448,6 +442,15 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 		result.Theme = map[string]interface{}{}
 	}
 	return &result, nil
+}
+
+func buildTenantPublicConfigQuery(where string) string {
+	return fmt.Sprintf(`
+		SELECT t.id AS tenant_id, t.name, COALESCE(NULLIF(to_jsonb(t)->>'system_name', ''), t.name) AS system_name,
+		       t.domain, t.logo, t.theme, t.status
+		  FROM public.tenant t
+		 WHERE %s
+	`, where)
 }
 
 // NotifyQuotaThreshold 在租户达到 80/90/100 配额阈值时生成一次通知。

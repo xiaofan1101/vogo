@@ -19,6 +19,16 @@ type JwtClaims struct {
 	jwt.RegisteredClaims
 }
 
+// MemberJwtClaims 前台会员 JWT 载荷。
+type MemberJwtClaims struct {
+	MemberId  int64  `json:"memberId"`
+	TenantId  string `json:"tenantId"`
+	Username  string `json:"username"`
+	SessionId string `json:"sessionId"`
+	Purpose   string `json:"purpose"`
+	jwt.RegisteredClaims
+}
+
 // GenerateAccessToken 生成 AccessToken
 func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string) (string, error) {
 	secret, _ := g.Cfg().Get(ctx, "jwt.accessSecret")
@@ -30,6 +40,32 @@ func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username s
 		Username:  username,
 		RoleIds:   roleIds,
 		SessionId: sessionId,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expire.Int()) * time.Second)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			Issuer:    "vogo",
+			ID:        sessionId,
+		},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString([]byte(secret.String()))
+}
+
+// GenerateMemberAccessToken 生成前台会员 AccessToken。
+func GenerateMemberAccessToken(ctx context.Context, memberId int64, tenantId, username, sessionId string) (string, error) {
+	secret, _ := g.Cfg().Get(ctx, "jwt.memberAccessSecret", "")
+	if secret.String() == "" {
+		secret, _ = g.Cfg().Get(ctx, "jwt.accessSecret")
+	}
+	expire, _ := g.Cfg().Get(ctx, "jwt.memberAccessExpire", 7200)
+
+	claims := MemberJwtClaims{
+		MemberId:  memberId,
+		TenantId:  tenantId,
+		Username:  username,
+		SessionId: sessionId,
+		Purpose:   "member",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expire.Int()) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -76,6 +112,27 @@ func ParseAccessToken(ctx context.Context, tokenString string) (*JwtClaims, erro
 	}
 
 	return nil, fmt.Errorf("无效的 Token")
+}
+
+// ParseMemberAccessToken 解析前台会员 AccessToken。
+func ParseMemberAccessToken(ctx context.Context, tokenString string) (*MemberJwtClaims, error) {
+	secret, _ := g.Cfg().Get(ctx, "jwt.memberAccessSecret", "")
+	if secret.String() == "" {
+		secret, _ = g.Cfg().Get(ctx, "jwt.accessSecret")
+	}
+
+	token, err := jwt.ParseWithClaims(tokenString, &MemberJwtClaims{}, func(token *jwt.Token) (interface{}, error) {
+		return []byte(secret.String()), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if claims, ok := token.Claims.(*MemberJwtClaims); ok && token.Valid && claims.Purpose == "member" {
+		return claims, nil
+	}
+
+	return nil, fmt.Errorf("无效的会员 Token")
 }
 
 // ParseRefreshToken 解析 RefreshToken

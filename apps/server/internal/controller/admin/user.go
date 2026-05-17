@@ -49,3 +49,9 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 	err = service.User().ResetPassword(ctx, req.Id, req.Password)
 	return &v1.UserResetPasswordRes{}, err
 }
+
+// ChangePassword 修改当前用户密码
+func (c *cUser) ChangePassword(ctx context.Context, req *v1.UserChangePasswordReq) (res *v1.UserChangePasswordRes, err error) {
+	err = service.User().ChangePassword(ctx, req.OldPassword, req.NewPassword)
+	return &v1.UserChangePasswordRes{}, err
+}

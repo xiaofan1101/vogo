@@ -45,6 +45,7 @@ CREATE TABLE shared.admin_user (
     dept_id     BIGINT DEFAULT 0,
     post_ids    VARCHAR(255) DEFAULT '',
     status      SMALLINT DEFAULT 1,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
     sort        INT DEFAULT 0,
     remark      TEXT,
     created_by  BIGINT,
@@ -74,6 +75,7 @@ COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
 COMMENT ON COLUMN shared.admin_user.dept_id IS '部门ID';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
+COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 
 -- 种子数据: 测试用户（密码: 123456 的 bcrypt hash）
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)

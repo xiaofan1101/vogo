@@ -28,14 +28,15 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	var user struct {
-		Id       int64  `json:"id"`
-		Username string `json:"username"`
-		RealName string `json:"real_name"`
-		Avatar   string `json:"avatar"`
+		Id                 int64  `json:"id"`
+		Username           string `json:"username"`
+		RealName           string `json:"real_name"`
+		Avatar             string `json:"avatar"`
+		MustChangePassword bool   `json:"must_change_password"`
 	}
 
 	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, real_name, avatar FROM admin_user WHERE id = $1 AND deleted_at IS NULL",
+		"SELECT id, username, real_name, avatar, must_change_password FROM admin_user WHERE id = $1 AND deleted_at IS NULL",
 		userId,
 	).Scan(&user)
 	if err != nil || user.Id == 0 {
@@ -58,13 +59,14 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 	}
 
 	return &v1.GetUserInfoRes{
-		UserId:   user.Id,
-		Username: user.Username,
-		RealName: user.RealName,
-		Avatar:   user.Avatar,
-		Roles:    roleCodes,
-		HomePath: "/analytics",
-		Desc:     "",
+		UserId:             user.Id,
+		Username:           user.Username,
+		RealName:           user.RealName,
+		Avatar:             user.Avatar,
+		Roles:              roleCodes,
+		HomePath:           "/analytics",
+		Desc:               "",
+		MustChangePassword: user.MustChangePassword,
 	}, nil
 }
 
@@ -216,7 +218,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 				return err
 			}
 			_, err = g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE admin_user SET password=$1, updated_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+				`UPDATE admin_user SET password=$1, must_change_password=TRUE, updated_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 				hash, now, req.Id, tenantId,
 			)
 			if err != nil {
@@ -254,7 +256,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 
 		targetUserId = utility.GenID()
 		_, err = g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, must_change_password, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $15, $16)`,
 			targetUserId, tenantId, req.Username, hash, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now,
 		)
 		if err != nil {
@@ -348,12 +350,51 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE admin_user SET password=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE admin_user SET password=$1, must_change_password=TRUE, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		hash, userId, now, id, tenantId,
 	)
 	if err == nil {
 		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
 			g.Log().Warningf(ctx, "重置密码会话失败: %v", removeErr)
+		}
+	}
+	return err
+}
+
+// ChangePassword 修改当前用户密码。
+func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword string) error {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now().Format("2006-01-02 15:04:05")
+
+	var user struct {
+		Id       int64  `json:"id"`
+		Password string `json:"password"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(
+		`SELECT id, password FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+		userId, tenantId,
+	).Scan(&user); err != nil {
+		return err
+	}
+	if user.Id == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+	}
+	if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
+		return err
+	}
+	hash, err := Auth().HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	_, err = g.DB().Ctx(ctx).Exec(ctx,
+		`UPDATE admin_user SET password=$1, must_change_password=FALSE, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		hash, userId, now, userId, tenantId,
+	)
+	if err == nil {
+		if removeErr := Online().RemoveSession(ctx, tenantId, userId); removeErr != nil {
+			g.Log().Warningf(ctx, "修改密码会话失效失败: %v", removeErr)
 		}
 	}
 	return err

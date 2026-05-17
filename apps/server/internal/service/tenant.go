@@ -586,8 +586,8 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 		}
 
 		if _, err = tx.ExecContext(ctx,
-			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, status, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, 1, $6, $7)`,
+			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, status, must_change_password, created_by, created_at)
+			 VALUES ($1, $2, $3, $4, $5, 1, TRUE, $6, $7)`,
 			adminId, tenantId, "admin", hashedPwd, req.ContactName, userId, now,
 		); err != nil {
 			return fmt.Errorf("创建租户管理员失败: %v", err)

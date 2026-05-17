@@ -70,3 +70,11 @@ export async function setUserStatusApi(id: number, status: number) {
 export async function resetUserPasswordApi(id: number, password: string) {
   return requestClient.post("/admin/user/reset-password", { id, password });
 }
+
+/** 修改当前用户密码 */
+export async function changeCurrentUserPasswordApi(data: {
+  newPassword: string;
+  oldPassword: string;
+}) {
+  return requestClient.post("/admin/user/change-password", data);
+}

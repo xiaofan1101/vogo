@@ -1,14 +1,17 @@
-import type { Router } from 'vue-router';
+import type { Router } from "vue-router";
 
-import { LOGIN_PATH } from '@vben/constants';
-import { preferences } from '@vben/preferences';
-import { useAccessStore, useUserStore } from '@vben/stores';
-import { startProgress, stopProgress } from '@vben/utils';
+import { LOGIN_PATH } from "@vben/constants";
+import { preferences } from "@vben/preferences";
+import { useAccessStore, useUserStore } from "@vben/stores";
+import { startProgress, stopProgress } from "@vben/utils";
 
-import { accessRoutes, coreRouteNames } from '#/router/routes';
-import { useAuthStore } from '#/store';
+import { accessRoutes, coreRouteNames } from "#/router/routes";
+import { useAuthStore } from "#/store";
 
-import { generateAccess } from './access';
+import { generateAccess } from "./access";
+
+const FORCE_PASSWORD_PATH = "/profile";
+const FORCE_PASSWORD_QUERY = { forcePassword: "1", tab: "password" };
 
 /**
  * 通用守卫配置
@@ -87,6 +90,13 @@ function setupAccessGuard(router: Router) {
 
     // 是否已经生成过动态路由
     if (accessStore.isAccessChecked) {
+      if (userStore.userInfo?.mustChangePassword && to.path !== FORCE_PASSWORD_PATH) {
+        return {
+          path: FORCE_PASSWORD_PATH,
+          query: FORCE_PASSWORD_QUERY,
+          replace: true,
+        };
+      }
       return true;
     }
 
@@ -107,6 +117,13 @@ function setupAccessGuard(router: Router) {
     accessStore.setAccessMenus(accessibleMenus);
     accessStore.setAccessRoutes(accessibleRoutes);
     accessStore.setIsAccessChecked(true);
+    if (userInfo.mustChangePassword && to.path !== FORCE_PASSWORD_PATH) {
+      return {
+        path: FORCE_PASSWORD_PATH,
+        query: FORCE_PASSWORD_QUERY,
+        replace: true,
+      };
+    }
     const redirectPath = (from.query.redirect ??
       (to.path === preferences.app.defaultHomePath
         ? userInfo.homePath || preferences.app.defaultHomePath

@@ -74,6 +74,7 @@ func TestPermissionExemptRoutes(t *testing.T) {
 		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/menu/all"), true)
 		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/auth/codes"), true)
 		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
+		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/user/change-password"), true)
 		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/user/list"), false)
 	})
 }
@@ -84,5 +85,16 @@ func TestProtectedRouteRequiresPermissionRule(t *testing.T) {
 		t.Assert(requiresPermissionRule(http.MethodPost, "/admin/auth/logout"), false)
 		t.Assert(requiresPermissionRule(http.MethodGet, "/admin/user/info"), false)
 		t.Assert(requiresPermissionRule(http.MethodGet, "/admin/not-registered"), true)
+	})
+}
+
+func TestForcePasswordChangeExemptRoutes(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/admin/user/info"), true)
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/admin/menu/all"), true)
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/admin/auth/codes"), true)
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodPost, "/admin/user/change-password"), true)
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/admin/user/list"), false)
 	})
 }

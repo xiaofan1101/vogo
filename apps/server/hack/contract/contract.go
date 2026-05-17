@@ -389,6 +389,7 @@ func isExemptRoute(key string) bool {
 	case "POST /admin/auth/logout",
 		"GET /admin/auth/codes",
 		"GET /admin/user/info",
+		"POST /admin/user/change-password",
 		"GET /admin/menu/all":
 		return true
 	default:

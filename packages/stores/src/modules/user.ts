@@ -1,4 +1,4 @@
-import { acceptHMRUpdate, defineStore } from 'pinia';
+import { acceptHMRUpdate, defineStore } from "pinia";
 
 interface BasicUserInfo {
   [key: string]: any;
@@ -6,6 +6,10 @@ interface BasicUserInfo {
    * 头像
    */
   avatar: string;
+  /**
+   * 是否必须先修改初始密码
+   */
+  mustChangePassword?: boolean;
   /**
    * 用户昵称
    */
@@ -38,7 +42,7 @@ interface AccessState {
 /**
  * @zh_CN 用户信息相关
  */
-export const useUserStore = defineStore('core-user', {
+export const useUserStore = defineStore("core-user", {
   actions: {
     setUserInfo(userInfo: BasicUserInfo | null) {
       // 设置用户信息

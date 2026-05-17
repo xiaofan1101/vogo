@@ -123,6 +123,7 @@
 | `GET`  | `/admin/tenant/renew-records`                | `TenantRenewRecordListReq`    | `tenant:renew-record:list`                                  | 获取租户续费记录         |
 | `GET`  | `/admin/tenant/stats`                        | `TenantStatsReq`              | `tenant:stats`                                              | 获取租户统计             |
 | `POST` | `/admin/tenant/status`                       | `TenantStatusReq`             | `tenant:status`                                             | 修改租户状态             |
+| `POST` | `/admin/user/change-password`                | `UserChangePasswordReq`       | `exempt`                                                    | 修改当前用户密码         |
 | `POST` | `/admin/user/delete`                         | `UserDeleteReq`               | `system:user:delete`                                        | 删除用户                 |
 | `POST` | `/admin/user/edit`                           | `UserEditReq`                 | `create=system:user:add; update=system:user:edit`           | 创建或更新用户           |
 | `GET`  | `/admin/user/info`                           | `GetUserInfoReq`              | `exempt`                                                    | 获取当前用户信息         |

@@ -9,13 +9,14 @@ type GetUserInfoReq struct {
 
 // GetUserInfoRes 用户信息响应
 type GetUserInfoRes struct {
-	UserId   int64    `json:"userId"`
-	Username string   `json:"username"`
-	RealName string   `json:"realName"`
-	Avatar   string   `json:"avatar"`
-	Roles    []string `json:"roles"`
-	HomePath string   `json:"homePath"`
-	Desc     string   `json:"desc"`
+	UserId             int64    `json:"userId"`
+	Username           string   `json:"username"`
+	RealName           string   `json:"realName"`
+	Avatar             string   `json:"avatar"`
+	Roles              []string `json:"roles"`
+	HomePath           string   `json:"homePath"`
+	Desc               string   `json:"desc"`
+	MustChangePassword bool     `json:"mustChangePassword"`
 }
 
 // UserListReq 用户列表请求
@@ -104,3 +105,13 @@ type UserResetPasswordReq struct {
 
 // UserResetPasswordRes 重置密码响应
 type UserResetPasswordRes struct{}
+
+// UserChangePasswordReq 修改当前用户密码请求
+type UserChangePasswordReq struct {
+	g.Meta      `path:"/change-password" method:"post" tags:"用户" summary:"修改当前用户密码"`
+	OldPassword string `json:"oldPassword" v:"required#旧密码不能为空"`
+	NewPassword string `json:"newPassword" v:"required|length:6,64#新密码不能为空|新密码长度必须为6到64位"`
+}
+
+// UserChangePasswordRes 修改当前用户密码响应
+type UserChangePasswordRes struct{}

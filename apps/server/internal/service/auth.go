@@ -53,18 +53,19 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	}()
 
 	var user struct {
-		Id       int64  `json:"id"`
-		Username string `json:"username"`
-		Password string `json:"password"`
-		RealName string `json:"real_name"`
-		Avatar   string `json:"avatar"`
-		Status   int    `json:"status"`
-		TenantId string `json:"tenant_id"`
+		Id                 int64  `json:"id"`
+		Username           string `json:"username"`
+		Password           string `json:"password"`
+		RealName           string `json:"real_name"`
+		Avatar             string `json:"avatar"`
+		Status             int    `json:"status"`
+		TenantId           string `json:"tenant_id"`
+		MustChangePassword bool   `json:"must_change_password"`
 	}
 
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 		err = g.DB().Ctx(ctx).Raw(
-			"SELECT id, username, password, real_name, avatar, status, tenant_id FROM admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			"SELECT id, username, password, real_name, avatar, status, tenant_id, must_change_password FROM admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 			req.Username, tenantId,
 		).Scan(&user)
 		if err != nil || user.Id == 0 {
@@ -115,14 +116,15 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		}
 
 		res = &v1.LoginRes{
-			UserId:      user.Id,
-			TenantId:    user.TenantId,
-			Username:    user.Username,
-			RealName:    user.RealName,
-			Avatar:      user.Avatar,
-			Roles:       roleCodes,
-			AccessToken: accessToken,
-			SessionId:   sessionId,
+			UserId:             user.Id,
+			TenantId:           user.TenantId,
+			Username:           user.Username,
+			RealName:           user.RealName,
+			Avatar:             user.Avatar,
+			Roles:              roleCodes,
+			AccessToken:        accessToken,
+			MustChangePassword: user.MustChangePassword,
+			SessionId:          sessionId,
 		}
 		return nil
 	})
@@ -207,4 +209,12 @@ func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
 func (s *sAuth) HashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	return string(hash), err
+}
+
+// VerifyPassword 校验明文密码与 bcrypt 哈希是否匹配。
+func (s *sAuth) VerifyPassword(hash, password string) error {
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
+		return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "旧密码不正确")
+	}
+	return nil
 }

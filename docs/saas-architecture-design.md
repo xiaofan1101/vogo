@@ -230,6 +230,7 @@ flowchart LR
 - 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；平台审计补 before/after 详情查看。
 - CI：新增当前项目可执行的前端 typecheck、后端 Go 测试、PostgreSQL RLS 集成测试、权限矩阵一致性检查和接口契约生成文件一致性检查。
 - API 文档：新增 `docs/generated/admin-api-contract.md` 和 `docs/generated/admin-openapi.json`，由 `apps/server/hack/gen_api_contract.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。
+- 初始密码：新增 `must_change_password` 标记和强制改密中间件，租户初始管理员、新建用户、后台重置密码后必须先改密；自助改密后清理在线会话并重新登录。
 - 附件清理：新增 `attachment_delete_queue` 定时任务，按租户扫描延迟删除队列并处理 local/S3/MinIO/OSS 远端对象删除。
 
 剩余生产级增强主要是：真实支付渠道 SDK/异步通知适配、备份对象存储文件同步、应用数配额接入真实业务模块、前端按钮权限覆盖率检查。

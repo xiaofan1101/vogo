@@ -1,11 +1,13 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
@@ -200,6 +202,54 @@ func isPermissionExemptRoute(method, path string) bool {
 	case "POST /admin/auth/logout",
 		"GET /admin/auth/codes",
 		"GET /admin/user/info",
+		"POST /admin/user/change-password",
+		"GET /admin/menu/all":
+		return true
+	default:
+		return false
+	}
+}
+
+// ForcePasswordChange 在初始密码未修改前限制后台功能访问。
+func ForcePasswordChange(r *ghttp.Request) {
+	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
+		r.Middleware.Next()
+		return
+	}
+
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	if tenantId == "" || userId == 0 {
+		r.Middleware.Next()
+		return
+	}
+
+	var row struct {
+		MustChangePassword bool `json:"must_change_password"`
+	}
+	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context) error {
+		return g.DB().Ctx(ctx).Raw(
+			`SELECT must_change_password FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+			userId, tenantId,
+		).Scan(&row)
+	}); err != nil {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "校验初始密码状态失败"))
+		return
+	}
+	if row.MustChangePassword {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "请先修改初始密码"))
+		return
+	}
+	r.Middleware.Next()
+}
+
+func isForcePasswordChangeExemptRoute(method, path string) bool {
+	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
+	switch key {
+	case "POST /admin/auth/logout",
+		"GET /admin/auth/codes",
+		"GET /admin/user/info",
+		"POST /admin/user/change-password",
 		"GET /admin/menu/all":
 		return true
 	default:

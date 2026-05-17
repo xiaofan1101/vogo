@@ -1790,6 +1790,21 @@
         "x-permission": "tenant:status"
       }
     },
+    "/admin/user/change-password": {
+      "post": {
+        "operationId": "UserChangePassword",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "修改当前用户密码",
+        "tags": [
+          "用户"
+        ],
+        "x-permission": "exempt"
+      }
+    },
     "/admin/user/delete": {
       "post": {
         "operationId": "UserDelete",

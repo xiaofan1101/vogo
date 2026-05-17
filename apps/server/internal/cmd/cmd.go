@@ -68,6 +68,7 @@ var (
 				group.Group("/", func(group *ghttp.RouterGroup) {
 					group.Middleware(middleware.AdminAuth)
 					group.Middleware(middleware.TenantResolver)
+					group.Middleware(middleware.ForcePasswordChange)
 					group.Middleware(middleware.Permission)
 					group.Middleware(middleware.OperLog)
 
@@ -83,6 +84,7 @@ var (
 						group.Bind(admin.User.Delete)
 						group.Bind(admin.User.SetStatus)
 						group.Bind(admin.User.ResetPassword)
+						group.Bind(admin.User.ChangePassword)
 					})
 
 					group.Group("/menu", func(group *ghttp.RouterGroup) {

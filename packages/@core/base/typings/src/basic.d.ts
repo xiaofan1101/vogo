@@ -13,6 +13,10 @@ interface BasicUserInfo {
    */
   avatar: string;
   /**
+   * 是否必须先修改初始密码
+   */
+  mustChangePassword?: boolean;
+  /**
    * 用户昵称
    */
   realName: string;
@@ -30,12 +34,6 @@ interface BasicUserInfo {
   username: string;
 }
 
-type ClassType =
-  | Array<ClassType>
-  | boolean
-  | null
-  | object
-  | string
-  | undefined;
+type ClassType = Array<ClassType> | boolean | null | object | string | undefined;
 
 export type { BasicOption, BasicUserInfo, ClassType, SelectOption, TabOption };

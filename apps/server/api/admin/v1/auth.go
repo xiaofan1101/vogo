@@ -12,14 +12,15 @@ type LoginReq struct {
 
 // LoginRes 登录响应
 type LoginRes struct {
-	UserId      int64    `json:"userId"`
-	TenantId    string   `json:"tenantId"`
-	Username    string   `json:"username"`
-	RealName    string   `json:"realName"`
-	Avatar      string   `json:"avatar"`
-	Roles       []string `json:"roles"`
-	AccessToken string   `json:"accessToken"`
-	SessionId   string   `json:"-"`
+	UserId             int64    `json:"userId"`
+	TenantId           string   `json:"tenantId"`
+	Username           string   `json:"username"`
+	RealName           string   `json:"realName"`
+	Avatar             string   `json:"avatar"`
+	Roles              []string `json:"roles"`
+	AccessToken        string   `json:"accessToken"`
+	MustChangePassword bool     `json:"mustChangePassword"`
+	SessionId          string   `json:"-"`
 }
 
 // RefreshTokenReq 刷新 Token 请求

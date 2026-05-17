@@ -215,7 +215,7 @@ async function handleOk() {
     // 新增时显示管理员密码
     if (!props.record && result?.adminPassword) {
       Modal.info({
-        content: `管理员初始密码：${result.adminPassword}，请妥善保管。`,
+        content: `管理员初始密码：${result.adminPassword}，首次登录后需修改。`,
         title: "租户创建成功",
       });
     }

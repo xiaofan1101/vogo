@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gcmd"
+	"github.com/gogf/gf/v2/os/gfile"
 
 	admin "vogo/internal/controller/admin"
 	"vogo/internal/middleware"
@@ -20,6 +22,14 @@ var (
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			s := g.Server()
 			s.SetDumpRouterMap(false)
+
+			uploadPath := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
+			uploadPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/upload").String(), "/")
+			if err := gfile.Mkdir(uploadPath); err != nil {
+				g.Log().Warningf(ctx, "创建上传目录失败: %v", err)
+			} else {
+				s.AddStaticPath(uploadPrefix, uploadPath)
+			}
 
 			// 加载操作日志配置
 			if err := service.LogConfig().Load(ctx); err != nil {

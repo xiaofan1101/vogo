@@ -3,10 +3,15 @@ package service
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gfile"
 
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/consts"
@@ -94,6 +99,17 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
+	if req.File != nil {
+		fileReq, err := s.buildLocalUploadReq(ctx, tenantId, req)
+		if err != nil {
+			return 0, err
+		}
+		req = fileReq
+	}
+	if req.Name == "" || req.Url == "" {
+		return 0, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "文件名和文件地址不能为空")
+	}
+
 	if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(req.Size)); err != nil {
 		return 0, err
 	}
@@ -109,9 +125,55 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	return id, nil
 }
 
+func (s *sAttachment) buildLocalUploadReq(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error) {
+	maxSizeMb := g.Cfg().MustGet(ctx, "upload.maxSizeMb", 100).Int64()
+	if err := validateUploadSize(req.File.Size, maxSizeMb); err != nil {
+		return nil, err
+	}
+
+	uploadRoot := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
+	publicPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/upload").String(), "/")
+	dateDir := time.Now().Format("20060102")
+	dstDir := gfile.Join(uploadRoot, tenantId, dateDir)
+	savedName, err := req.File.Save(dstDir, true)
+	if err != nil {
+		return nil, err
+	}
+
+	originalName := sanitizeUploadFilename(req.File.Filename)
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(originalName)), ".")
+	path := gfile.Join(dstDir, savedName)
+	url := fmt.Sprintf("%s/%s/%s/%s", publicPrefix, tenantId, dateDir, savedName)
+
+	return &v1.AttachmentUploadReq{
+		Name:     originalName,
+		Url:      url,
+		Size:     req.File.Size,
+		Ext:      ext,
+		MimeType: req.File.Header.Get("Content-Type"),
+		Driver:   "local",
+		Path:     path,
+	}, nil
+}
+
 func bytesToMegabytes(size int64) int64 {
 	if size <= 0 {
 		return 0
 	}
 	return (size + 1048575) / 1048576
+}
+
+func sanitizeUploadFilename(filename string) string {
+	filename = strings.TrimSpace(filepath.Base(filename))
+	if filename == "." || filename == string(filepath.Separator) || filename == "" {
+		return "file"
+	}
+	return filename
+}
+
+func validateUploadSize(size, maxSizeMb int64) error {
+	if maxSizeMb <= 0 || size <= maxSizeMb*1048576 {
+		return nil
+	}
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件大小超过限制")
 }

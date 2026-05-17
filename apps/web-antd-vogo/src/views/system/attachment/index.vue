@@ -1,13 +1,19 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
-import { type AttachmentApi, deleteAttachmentApi, getAttachmentListApi } from "#/api/system/attachment";
+import {
+  type AttachmentApi,
+  deleteAttachmentApi,
+  getAttachmentListApi,
+  uploadAttachmentApi,
+} from "#/api/system/attachment";
 
 import { Modal, message } from "ant-design-vue";
 
 defineOptions({ name: "AttachmentManagement" });
 
 const loading = ref(false);
+const uploading = ref(false);
 const dataSource = ref<AttachmentApi.Item[]>([]);
 const pagination = reactive({
   current: 1,
@@ -86,6 +92,21 @@ function handleDelete(record: AttachmentApi.Item) {
   });
 }
 
+async function handleUpload(options: any) {
+  const { file, onError, onSuccess } = options;
+  uploading.value = true;
+  try {
+    await uploadAttachmentApi(file as File);
+    message.success("上传成功");
+    onSuccess?.({});
+    await loadData();
+  } catch (error) {
+    onError?.(error);
+  } finally {
+    uploading.value = false;
+  }
+}
+
 onMounted(() => {
   loadData();
 });
@@ -114,6 +135,9 @@ onMounted(() => {
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">文件管理</span>
+        <a-upload :custom-request="handleUpload" :show-upload-list="false">
+          <a-button :loading="uploading" type="primary">上传文件</a-button>
+        </a-upload>
       </div>
       <a-table
         :columns="columns"

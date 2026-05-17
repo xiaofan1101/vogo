@@ -32,3 +32,12 @@ export async function getAttachmentListApi(params: AttachmentApi.ListParams) {
 export async function deleteAttachmentApi(ids: number[]) {
   return requestClient.post("/admin/attachment/delete", { ids });
 }
+
+/** 上传文件 */
+export async function uploadAttachmentApi(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return requestClient.post<{ id: number }>("/admin/attachment/upload", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+}

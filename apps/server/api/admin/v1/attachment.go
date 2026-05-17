@@ -1,6 +1,9 @@
 package v1
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
+)
 
 // AttachmentListReq 附件列表请求
 type AttachmentListReq struct {
@@ -44,14 +47,15 @@ type AttachmentDeleteRes struct{}
 
 // AttachmentUploadReq 附件上传请求
 type AttachmentUploadReq struct {
-	g.Meta `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件"`
-	Name   string `json:"name" v:"required#文件名不能为空"`
-	Url    string `json:"url" v:"required#文件地址不能为空"`
-	Size   int64  `json:"size"`
-	Ext    string `json:"ext"`
-	MimeType string `json:"mimeType"`
-	Driver string `json:"driver" d:"local"`
-	Path   string `json:"path"`
+	g.Meta   `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件"`
+	File     *ghttp.UploadFile `json:"file" type:"file"`
+	Name     string            `json:"name"`
+	Url      string            `json:"url"`
+	Size     int64             `json:"size"`
+	Ext      string            `json:"ext"`
+	MimeType string            `json:"mimeType"`
+	Driver   string            `json:"driver" d:"local"`
+	Path     string            `json:"path"`
 }
 
 // AttachmentUploadRes 附件上传响应

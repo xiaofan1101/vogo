@@ -35,7 +35,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 	}
 
 	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, real_name, avatar FROM shared.admin_user WHERE id = $1 AND deleted_at IS NULL",
+		"SELECT id, username, real_name, avatar FROM admin_user WHERE id = $1 AND deleted_at IS NULL",
 		userId,
 	).Scan(&user)
 	if err != nil || user.Id == 0 {
@@ -44,8 +44,8 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 
 	// 查询用户角色编码
 	roleCodeVals, err := g.DB().Ctx(ctx).Raw(
-		`SELECT r.code FROM shared.admin_role r
-		INNER JOIN shared.admin_user_role ur ON ur.role_id = r.id
+		`SELECT r.code FROM admin_role r
+		INNER JOIN admin_user_role ur ON ur.role_id = r.id
 		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
 		userId, tenantId,
 	).Array()
@@ -100,7 +100,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_user u WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM admin_user u WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -110,8 +110,8 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(
 		`SELECT u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name
-		FROM shared.admin_user u
-		LEFT JOIN shared.admin_dept d ON d.id = u.dept_id AND d.deleted_at IS NULL
+		FROM admin_user u
+		LEFT JOIN admin_dept d ON d.id = u.dept_id AND d.deleted_at IS NULL
 		WHERE %s ORDER BY u.sort ASC, u.id ASC LIMIT $%d OFFSET $%d`,
 		where, argIdx, argIdx+1,
 	)
@@ -144,7 +144,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	for _, item := range items {
 		// 查询用户角色ID
 		roleIdVals, _ := g.DB().Ctx(ctx).Raw(
-			"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+			"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 			item.Id, tenantId,
 		).Array()
 		roleIds := make([]int64, 0, len(roleIdVals))
@@ -186,7 +186,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	if req.Id > 0 {
 		targetUserId = req.Id
 		// 更新用户基本信息
-		updateSQL := `UPDATE shared.admin_user SET username=$1, real_name=$2, avatar=$3, email=$4, phone=$5, gender=$6, dept_id=$7, post_ids=$8, status=$9, sort=$10, remark=$11, updated_by=$12, updated_at=$13 WHERE id=$14 AND tenant_id=$15 AND deleted_at IS NULL`
+		updateSQL := `UPDATE admin_user SET username=$1, real_name=$2, avatar=$3, email=$4, phone=$5, gender=$6, dept_id=$7, post_ids=$8, status=$9, sort=$10, remark=$11, updated_by=$12, updated_at=$13 WHERE id=$14 AND tenant_id=$15 AND deleted_at IS NULL`
 		_, err := g.DB().Ctx(ctx).Exec(ctx, updateSQL,
 			req.Username, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
@@ -201,7 +201,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 				return err
 			}
 			_, err = g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE shared.admin_user SET password=$1, updated_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+				`UPDATE admin_user SET password=$1, updated_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 				hash, now, req.Id, tenantId,
 			)
 			if err != nil {
@@ -216,7 +216,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 
 		// 检查用户名是否重复
 		countVal, err := g.DB().Ctx(ctx).Raw(
-			"SELECT COUNT(*) FROM shared.admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			"SELECT COUNT(*) FROM admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 			req.Username, tenantId,
 		).Value()
 		if err != nil {
@@ -236,7 +236,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 
 		targetUserId = utility.GenID()
 		_, err = g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 			targetUserId, tenantId, req.Username, hash, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now,
 		)
 		if err != nil {
@@ -247,12 +247,12 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	// 更新用户角色关联
 	if req.RoleIds != nil {
 		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
+			`DELETE FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
 			targetUserId, tenantId,
 		)
 		for _, roleId := range req.RoleIds {
 			_, err := g.DB().Ctx(ctx).Exec(ctx,
-				`INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
+				`INSERT INTO admin_user_role (id, tenant_id, user_id, role_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
 				utility.GenID(), tenantId, targetUserId, roleId, now,
 			)
 			if err != nil {
@@ -273,7 +273,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_user SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE admin_user SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -281,7 +281,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 		}
 		// 删除用户角色关联
 		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
+			`DELETE FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
 			id, tenantId,
 		)
 	}
@@ -296,7 +296,7 @@ func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE shared.admin_user SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE admin_user SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userId, now, id, tenantId,
 	)
 	return err
@@ -315,7 +315,7 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE shared.admin_user SET password=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE admin_user SET password=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		hash, userId, now, id, tenantId,
 	)
 	return err

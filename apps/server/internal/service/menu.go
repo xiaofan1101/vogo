@@ -49,7 +49,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 
 	// 1. 获取用户角色ID列表
 	roleVals, err := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+		"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 		userId, tenantId,
 	).Array()
 	if err != nil {
@@ -68,7 +68,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 
 	// 2. 获取角色关联的菜单ID
 	menuVals, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT DISTINCT menu_id FROM shared.admin_role_menu WHERE role_id IN (%s) AND tenant_id = $1", buildInPlaceholders(roleIds, 2)),
+		fmt.Sprintf("SELECT DISTINCT menu_id FROM admin_role_menu WHERE role_id IN (%s) AND tenant_id = $1", buildInPlaceholders(roleIds, 2)),
 		buildInArgs(tenantId, roleIds)...,
 	).Array()
 	if err != nil {
@@ -85,7 +85,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 
 	// 3. 查询菜单（排除按钮类型 type=3）
 	err = g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort FROM shared.admin_menu WHERE id IN (%s) AND tenant_id = $1 AND type != 3 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC", buildInPlaceholders(menuIds, 2)),
+		fmt.Sprintf("SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort FROM admin_menu WHERE id IN (%s) AND tenant_id = $1 AND type != 3 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC", buildInPlaceholders(menuIds, 2)),
 		buildInArgs(tenantId, menuIds)...,
 	).Scan(&rows)
 	if err != nil {
@@ -121,7 +121,7 @@ func (s *sMenu) List(ctx context.Context) (v1.MenuListRes, error) {
 
 	var rows []menuRow
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_at FROM shared.admin_menu WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
+		"SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_at FROM admin_menu WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
 		tenantId,
 	).Scan(&rows)
 	if err != nil {
@@ -169,7 +169,7 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 			TreePath string `json:"tree_path"`
 		}
 		err := g.DB().Ctx(ctx).Raw(
-			"SELECT level, tree_path FROM shared.admin_menu WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			"SELECT level, tree_path FROM admin_menu WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 			req.Pid, tenantId,
 		).Scan(&parent)
 		if err != nil {
@@ -181,7 +181,7 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_menu SET pid=$1, level=$2, tree_path=$3, name=$4, title=$5, path=$6, component=$7, icon=$8, type=$9, auth_code=$10, redirect=$11, hide_in_menu=$12, affix_tab=$13, status=$14, sort=$15, remark=$16, updated_by=$17, updated_at=$18 WHERE id=$19 AND tenant_id=$20 AND deleted_at IS NULL`,
+			`UPDATE admin_menu SET pid=$1, level=$2, tree_path=$3, name=$4, title=$5, path=$6, component=$7, icon=$8, type=$9, auth_code=$10, redirect=$11, hide_in_menu=$12, affix_tab=$13, status=$14, sort=$15, remark=$16, updated_by=$17, updated_at=$18 WHERE id=$19 AND tenant_id=$20 AND deleted_at IS NULL`,
 			req.Pid, level, treePath, req.Name, req.Title, req.Path, req.Component, req.Icon, req.Type, req.AuthCode, req.Redirect, req.HideInMenu, req.AffixTab, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		return err
@@ -189,7 +189,7 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+		`INSERT INTO admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
 		id, tenantId, req.Pid, level, treePath, req.Name, req.Title, req.Path, req.Component, req.Icon, req.Type, req.AuthCode, req.Redirect, req.HideInMenu, req.AffixTab, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -204,7 +204,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_menu SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE admin_menu SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -220,7 +220,7 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 
 	// 获取用户角色ID
 	roleVals, err := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+		"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
 		userId, tenantId,
 	).Array()
 	if err != nil {
@@ -237,8 +237,8 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	// 获取角色关联的菜单中 type=3 的 auth_code
 	codeVals, err := g.DB().Ctx(ctx).Raw(
 		fmt.Sprintf(
-			`SELECT DISTINCT m.auth_code FROM shared.admin_menu m
-			INNER JOIN shared.admin_role_menu rm ON rm.menu_id = m.id
+			`SELECT DISTINCT m.auth_code FROM admin_menu m
+			INNER JOIN admin_role_menu rm ON rm.menu_id = m.id
 			WHERE rm.role_id IN (%s) AND rm.tenant_id = $1 AND m.type = 3 AND m.status = 1 AND m.deleted_at IS NULL AND m.auth_code != ''`,
 			buildInPlaceholders(roleIds, 2),
 		),

@@ -50,12 +50,14 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 	}
 	browser, osName := parseLoginUserAgent(userAgent)
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.sys_login_log (id, tenant_id, username, ip, location, browser, os, status, msg, login_time)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		utility.GenID(), tenantId, username, ip, "", browser, osName, loginLogStatus(success), msg, time.Now(),
-	)
-	return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		_, err := g.DB().Ctx(ctx).Exec(ctx,
+			`INSERT INTO sys_login_log (id, tenant_id, username, ip, location, browser, os, status, msg, login_time)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			utility.GenID(), tenantId, username, ip, "", browser, osName, loginLogStatus(success), msg, time.Now(),
+		)
+		return err
+	})
 }
 
 func parseLoginUserAgent(userAgent string) (browser, osName string) {
@@ -127,7 +129,7 @@ func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.Logi
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_login_log WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_login_log WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +137,7 @@ func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.Logi
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, username, ip, location, browser, os, status, msg, login_time FROM shared.sys_login_log WHERE %s ORDER BY login_time DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, username, ip, location, browser, os, status, msg, login_time FROM sys_login_log WHERE %s ORDER BY login_time DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.LoginLogItem
@@ -156,7 +158,7 @@ func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM shared.sys_login_log WHERE id=$1 AND tenant_id=$2`,
+			`DELETE FROM sys_login_log WHERE id=$1 AND tenant_id=$2`,
 			id, tenantId,
 		)
 		if err != nil {
@@ -171,7 +173,7 @@ func (s *sLoginLog) Clean(ctx context.Context) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`DELETE FROM shared.sys_login_log WHERE tenant_id=$1`,
+		`DELETE FROM sys_login_log WHERE tenant_id=$1`,
 		tenantId,
 	)
 	return err

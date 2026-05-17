@@ -53,7 +53,7 @@ func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_attachment WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_attachment WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, url, size, ext, mime_type, driver, path, status, created_by, created_at FROM shared.sys_attachment WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, name, url, size, ext, mime_type, driver, path, status, created_by, created_at FROM sys_attachment WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.AttachmentItem
@@ -82,7 +82,7 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM shared.sys_attachment WHERE id=$1 AND tenant_id=$2`,
+			`DELETE FROM sys_attachment WHERE id=$1 AND tenant_id=$2`,
 			id, tenantId,
 		)
 		if err != nil {
@@ -116,7 +116,7 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.sys_attachment (id, tenant_id, name, url, size, ext, mime_type, driver, path, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		`INSERT INTO sys_attachment (id, tenant_id, name, url, size, ext, mime_type, driver, path, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		id, tenantId, req.Name, req.Url, req.Size, req.Ext, req.MimeType, req.Driver, req.Path, userId, now,
 	)
 	if err != nil {

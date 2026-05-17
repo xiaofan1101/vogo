@@ -1,0 +1,163 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+)
+
+type tenantScope struct {
+	Id         string `json:"id"`
+	SchemaMode string `json:"schema_mode"`
+	SchemaName string `json:"schema_name"`
+}
+
+var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
+
+var tenantScopedTables = []string{
+	"admin_user",
+	"admin_role",
+	"admin_user_role",
+	"admin_menu",
+	"admin_role_menu",
+	"admin_dept",
+	"admin_post",
+	"sys_dict_type",
+	"sys_dict_data",
+	"sys_config",
+	"sys_log",
+	"sys_login_log",
+	"sys_attachment",
+	"sys_cron",
+	"admin_notice",
+	"gen_codes",
+}
+
+var tenantScopedTableSet = func() map[string]struct{} {
+	result := make(map[string]struct{}, len(tenantScopedTables))
+	for _, table := range tenantScopedTables {
+		result[table] = struct{}{}
+	}
+	return result
+}()
+
+func normalizeTenantSchemaMode(schemaMode string) string {
+	schemaMode = strings.TrimSpace(schemaMode)
+	if schemaMode == "" {
+		return "shared"
+	}
+	return schemaMode
+}
+
+func resolveTenantDataSchema(schemaMode, schemaName string) (string, error) {
+	switch normalizeTenantSchemaMode(schemaMode) {
+	case "shared":
+		return "shared", nil
+	case "isolated":
+		if !tenantScopeSchemaPattern.MatchString(schemaName) {
+			return "", fmt.Errorf("无效的租户 schema")
+		}
+		return schemaName, nil
+	default:
+		return "", fmt.Errorf("无效的租户 schema 模式")
+	}
+}
+
+func tenantScopedTableNames() []string {
+	tables := make([]string, len(tenantScopedTables))
+	copy(tables, tenantScopedTables)
+	return tables
+}
+
+func tenantQualifiedTable(schemaName, table string) (string, error) {
+	if _, ok := tenantScopedTableSet[table]; !ok {
+		return "", fmt.Errorf("无效的租户数据表: %s", table)
+	}
+	if schemaName != "shared" && !tenantScopeSchemaPattern.MatchString(schemaName) {
+		return "", fmt.Errorf("无效的租户 schema")
+	}
+	return fmt.Sprintf("%s.%s", schemaName, table), nil
+}
+
+func tenantSearchPathSQL(schemaName string) string {
+	return fmt.Sprintf("SET LOCAL search_path TO %s, public", schemaName)
+}
+
+func setTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId, schemaName string) error {
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, tenantSearchPathSQL(schemaName))
+	return err
+}
+
+func (s *sTenant) getTenantScope(ctx context.Context, tenantId string) (tenantScope, error) {
+	tenantId = normalizeTenantId(tenantId)
+	var scope tenantScope
+	err := g.DB().Ctx(ctx).Raw(
+		"SELECT id, schema_mode, schema_name FROM public.tenant WHERE id = $1 AND deleted_at IS NULL",
+		tenantId,
+	).Scan(&scope)
+	if err != nil {
+		return tenantScope{}, err
+	}
+	if scope.Id == "" {
+		return tenantScope{}, fmt.Errorf("租户不存在")
+	}
+	return scope, nil
+}
+
+func (s *sTenant) QualifiedTable(ctx context.Context, tenantId, table string) (string, error) {
+	scope, err := s.getTenantScope(ctx, tenantId)
+	if err != nil {
+		return "", err
+	}
+	schemaName, err := resolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
+	if err != nil {
+		return "", err
+	}
+	return tenantQualifiedTable(schemaName, table)
+}
+
+func (s *sTenant) WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context) error) error {
+	scope, err := s.getTenantScope(ctx, tenantId)
+	if err != nil {
+		return err
+	}
+	schemaName, err := resolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
+	if err != nil {
+		return err
+	}
+
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+			return err
+		}
+		return fn(ctx)
+	})
+}
+
+func (s *sTenant) listTenantScopes(ctx context.Context, enabledOnly bool) ([]tenantScope, error) {
+	var scopes []tenantScope
+	where := "deleted_at IS NULL"
+	if enabledOnly {
+		where = "status = 1 AND " + where
+	}
+	err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(
+		`SELECT id, schema_mode, schema_name
+		   FROM public.tenant
+		  WHERE %s
+		  ORDER BY id ASC`, where,
+	)).Scan(&scopes)
+	if err != nil {
+		return nil, err
+	}
+	if scopes == nil {
+		scopes = []tenantScope{}
+	}
+	return scopes, nil
+}

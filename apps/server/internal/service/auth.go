@@ -61,63 +61,73 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		TenantId string `json:"tenant_id"`
 	}
 
-	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, password, real_name, avatar, status, tenant_id FROM shared.admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		req.Username, tenantId,
-	).Scan(&user)
-	if err != nil || user.Id == 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
-	}
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		err = g.DB().Ctx(ctx).Raw(
+			"SELECT id, username, password, real_name, avatar, status, tenant_id FROM admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			req.Username, tenantId,
+		).Scan(&user)
+		if err != nil || user.Id == 0 {
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
+		}
 
-	if user.Status != consts.StatusEnabled {
-		return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
-	}
+		if user.Status != consts.StatusEnabled {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
+		}
 
-	if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
-	}
+		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
+			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
+		}
 
-	// 查询用户角色ID
-	roleIdVals, _ := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-		user.Id, user.TenantId,
-	).Array()
-	roleIds := make([]int64, 0, len(roleIdVals))
-	for _, v := range roleIdVals {
-		roleIds = append(roleIds, v.Int64())
-	}
+		// 查询用户角色ID
+		roleIdVals, _ := g.DB().Ctx(ctx).Raw(
+			"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+			user.Id, user.TenantId,
+		).Array()
+		roleIds := make([]int64, 0, len(roleIdVals))
+		for _, v := range roleIdVals {
+			roleIds = append(roleIds, v.Int64())
+		}
 
-	accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds)
+		accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds)
+		if err != nil {
+			return gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
+		}
+
+		// 查询用户角色编码
+		roleCodeVals, _ := g.DB().Ctx(ctx).Raw(
+			`SELECT r.code FROM admin_role r
+			INNER JOIN admin_user_role ur ON ur.role_id = r.id
+			WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
+			user.Id, user.TenantId,
+		).Array()
+		roleCodes := make([]string, 0, len(roleCodeVals))
+		for _, v := range roleCodeVals {
+			roleCodes = append(roleCodes, v.String())
+		}
+
+		// 保存在线会话到 Redis
+		if r := ghttp.RequestFromCtx(ctx); r != nil {
+			if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, user.Username, user.RealName, r.GetClientIp(), r.UserAgent()); saveErr != nil {
+				g.Log().Warningf(ctx, "保存在线会话失败: %v", saveErr)
+			}
+		}
+
+		res = &v1.LoginRes{
+			UserId:      user.Id,
+			TenantId:    user.TenantId,
+			Username:    user.Username,
+			RealName:    user.RealName,
+			Avatar:      user.Avatar,
+			Roles:       roleCodes,
+			AccessToken: accessToken,
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
+		return nil, err
 	}
-
-	// 查询用户角色编码
-	roleCodeVals, _ := g.DB().Ctx(ctx).Raw(
-		`SELECT r.code FROM shared.admin_role r
-		INNER JOIN shared.admin_user_role ur ON ur.role_id = r.id
-		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
-		user.Id, user.TenantId,
-	).Array()
-	roleCodes := make([]string, 0, len(roleCodeVals))
-	for _, v := range roleCodeVals {
-		roleCodes = append(roleCodes, v.String())
-	}
-
-	// 保存在线会话到 Redis
-	r := ghttp.RequestFromCtx(ctx)
-	if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, user.Username, user.RealName, r.GetClientIp(), r.UserAgent()); saveErr != nil {
-		g.Log().Warningf(ctx, "保存在线会话失败: %v", saveErr)
-	}
-
-	res = &v1.LoginRes{
-		UserId:      user.Id,
-		TenantId:    user.TenantId,
-		Username:    user.Username,
-		RealName:    user.RealName,
-		Avatar:      user.Avatar,
-		Roles:       roleCodes,
-		AccessToken: accessToken,
+	if res == nil {
+		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 	}
 	return
 }
@@ -138,6 +148,7 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	if len(claims.Audience) > 0 {
 		tenantId = claims.Audience[0]
 	}
+	tenantId = normalizeTenantId(tenantId)
 
 	var user struct {
 		Id       int64  `json:"id"`
@@ -145,29 +156,34 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		Status   int    `json:"status"`
 	}
 
-	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, status FROM shared.admin_user WHERE id = $1 AND deleted_at IS NULL",
-		userId,
-	).Scan(&user)
-	if err != nil || user.Id == 0 {
-		return "", gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
-	}
+	var token string
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		err = g.DB().Ctx(ctx).Raw(
+			"SELECT id, username, status FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			userId, tenantId,
+		).Scan(&user)
+		if err != nil || user.Id == 0 {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		}
 
-	if user.Status != consts.StatusEnabled {
-		return "", gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
-	}
+		if user.Status != consts.StatusEnabled {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
+		}
 
-	// 查询用户角色ID
-	refreshRoleVals, _ := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM shared.admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-		user.Id, tenantId,
-	).Array()
-	refreshRoleIds := make([]int64, 0, len(refreshRoleVals))
-	for _, v := range refreshRoleVals {
-		refreshRoleIds = append(refreshRoleIds, v.Int64())
-	}
+		// 查询用户角色ID
+		refreshRoleVals, _ := g.DB().Ctx(ctx).Raw(
+			"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+			user.Id, tenantId,
+		).Array()
+		refreshRoleIds := make([]int64, 0, len(refreshRoleVals))
+		for _, v := range refreshRoleVals {
+			refreshRoleIds = append(refreshRoleIds, v.Int64())
+		}
 
-	return utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds)
+		token, err = utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds)
+		return err
+	})
+	return token, err
 }
 
 // GetAccessCodes 获取权限码（从数据库查询真实权限）

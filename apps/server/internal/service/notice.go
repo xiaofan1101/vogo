@@ -48,7 +48,7 @@ func (s *sNotice) List(ctx context.Context, req *v1.NoticeListReq) (*v1.NoticeLi
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_notice WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM admin_notice WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s *sNotice) List(ctx context.Context, req *v1.NoticeListReq) (*v1.NoticeLi
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, title, content, type, status, sort, remark, created_at FROM shared.admin_notice WHERE %s ORDER BY sort ASC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, title, content, type, status, sort, remark, created_at FROM admin_notice WHERE %s ORDER BY sort ASC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.NoticeItem
@@ -80,7 +80,7 @@ func (s *sNotice) Edit(ctx context.Context, req *v1.NoticeEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_notice SET title=$1, content=$2, type=$3, status=$4, sort=$5, remark=$6, updated_by=$7, updated_at=$8 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
+			`UPDATE admin_notice SET title=$1, content=$2, type=$3, status=$4, sort=$5, remark=$6, updated_by=$7, updated_at=$8 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
 			req.Title, req.Content, req.Type, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		return err
@@ -88,7 +88,7 @@ func (s *sNotice) Edit(ctx context.Context, req *v1.NoticeEditReq) error {
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.admin_notice (id, tenant_id, title, content, type, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		`INSERT INTO admin_notice (id, tenant_id, title, content, type, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 		id, tenantId, req.Title, req.Content, req.Type, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -103,7 +103,7 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_notice SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE admin_notice SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -121,7 +121,7 @@ func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE shared.admin_notice SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE admin_notice SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userId, now, id, tenantId,
 	)
 	return err

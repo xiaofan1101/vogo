@@ -48,7 +48,7 @@ func (s *sConfig) List(ctx context.Context, req *v1.ConfigListReq) (*v1.ConfigLi
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_config WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_config WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s *sConfig) List(ctx context.Context, req *v1.ConfigListReq) (*v1.ConfigLi
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, group_name, name, key, value, type, status, sort, remark, created_at FROM shared.sys_config WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, group_name, name, key, value, type, status, sort, remark, created_at FROM sys_config WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.ConfigItem
@@ -80,7 +80,7 @@ func (s *sConfig) Edit(ctx context.Context, req *v1.ConfigEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.sys_config SET group_name=$1, name=$2, key=$3, value=$4, type=$5, status=$6, sort=$7, remark=$8, updated_by=$9, updated_at=$10 WHERE id=$11 AND tenant_id=$12 AND deleted_at IS NULL`,
+			`UPDATE sys_config SET group_name=$1, name=$2, key=$3, value=$4, type=$5, status=$6, sort=$7, remark=$8, updated_by=$9, updated_at=$10 WHERE id=$11 AND tenant_id=$12 AND deleted_at IS NULL`,
 			req.GroupName, req.Name, req.Key, req.Value, req.Type, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		return err
@@ -88,7 +88,7 @@ func (s *sConfig) Edit(ctx context.Context, req *v1.ConfigEditReq) error {
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		`INSERT INTO sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 		id, tenantId, req.GroupName, req.Name, req.Key, req.Value, req.Type, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -103,7 +103,7 @@ func (s *sConfig) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.sys_config SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE sys_config SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -118,7 +118,7 @@ func (s *sConfig) GetByKey(ctx context.Context, key string) (string, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	val, err := g.DB().Ctx(ctx).Raw(
-		"SELECT value FROM shared.sys_config WHERE tenant_id = $1 AND key = $2 AND status = 1 AND deleted_at IS NULL",
+		"SELECT value FROM sys_config WHERE tenant_id = $1 AND key = $2 AND status = 1 AND deleted_at IS NULL",
 		tenantId, key,
 	).Value()
 	if err != nil {

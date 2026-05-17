@@ -22,21 +22,26 @@ func LogConfig() *sLogConfig {
 
 // Load 从数据库加载日志配置
 func (s *sLogConfig) Load(ctx context.Context) error {
-	val, err := g.DB().Ctx(ctx).Raw(
-		"SELECT value FROM shared.sys_config WHERE key = 'sys.log.module' AND status = 1 AND deleted_at IS NULL LIMIT 1",
-	).Value()
-	if err != nil {
-		return err
-	}
-
 	modules := make(map[string]bool)
-	if val.String() != "" {
-		for _, m := range strings.Split(val.String(), ",") {
-			m = strings.TrimSpace(m)
-			if m != "" {
-				modules[m] = true
+	if err := Tenant().WithTenantContext(ctx, "default", func(ctx context.Context) error {
+		val, err := g.DB().Ctx(ctx).Raw(
+			"SELECT value FROM sys_config WHERE key = 'sys.log.module' AND status = 1 AND deleted_at IS NULL LIMIT 1",
+		).Value()
+		if err != nil {
+			return err
+		}
+
+		if val.String() != "" {
+			for _, m := range strings.Split(val.String(), ",") {
+				m = strings.TrimSpace(m)
+				if m != "" {
+					modules[m] = true
+				}
 			}
 		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	s.mu.Lock()

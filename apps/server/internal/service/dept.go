@@ -39,7 +39,7 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 	}
 
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, pid, name, leader, phone, email, status, sort, remark, created_at FROM shared.admin_dept WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
+		"SELECT id, pid, name, leader, phone, email, status, sort, remark, created_at FROM admin_dept WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
 		tenantId,
 	).Scan(&items)
 	if err != nil {
@@ -82,7 +82,7 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 			TreePath string `json:"tree_path"`
 		}
 		err := g.DB().Ctx(ctx).Raw(
-			"SELECT level, tree_path FROM shared.admin_dept WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+			"SELECT level, tree_path FROM admin_dept WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 			req.Pid, tenantId,
 		).Scan(&parent)
 		if err != nil {
@@ -95,7 +95,7 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 	if req.Id > 0 {
 		// 更新
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_dept SET pid=$1, level=$2, tree_path=$3, name=$4, leader=$5, phone=$6, email=$7, status=$8, sort=$9, remark=$10, updated_by=$11, updated_at=$12 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
+			`UPDATE admin_dept SET pid=$1, level=$2, tree_path=$3, name=$4, leader=$5, phone=$6, email=$7, status=$8, sort=$9, remark=$10, updated_by=$11, updated_at=$12 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
 			req.Pid, level, treePath, req.Name, req.Leader, req.Phone, req.Email, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		return err
@@ -104,7 +104,7 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 	// 创建
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, leader, phone, email, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+		`INSERT INTO admin_dept (id, tenant_id, pid, level, tree_path, name, leader, phone, email, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
 		id, tenantId, req.Pid, level, treePath, req.Name, req.Leader, req.Phone, req.Email, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -119,7 +119,7 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_dept SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE admin_dept SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {

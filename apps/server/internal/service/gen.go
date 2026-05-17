@@ -64,7 +64,7 @@ func (s *sGen) GetTableList(ctx context.Context, req *v1.GenTableListReq) (v1.Ge
 	// 查询已导入的表名
 	var imported []string
 	err = g.DB().Ctx(ctx).Raw(
-		"SELECT table_name FROM shared.gen_codes WHERE tenant_id = $1 AND deleted_at IS NULL",
+		"SELECT table_name FROM gen_codes WHERE tenant_id = $1 AND deleted_at IS NULL",
 		tenantId,
 	).Scan(&imported)
 	if err != nil {
@@ -155,7 +155,7 @@ func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesL
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.gen_codes WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM gen_codes WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesL
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(
-		"SELECT id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at FROM shared.gen_codes WHERE %s ORDER BY id DESC LIMIT $%d OFFSET $%d",
+		"SELECT id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at FROM gen_codes WHERE %s ORDER BY id DESC LIMIT $%d OFFSET $%d",
 		where, argIdx, argIdx+1,
 	)
 	args = append(args, req.PageSize, offset)
@@ -187,7 +187,7 @@ func (s *sGen) Detail(ctx context.Context, req *v1.GenDetailReq) (*v1.GenDetailR
 
 	var result v1.GenDetailRes
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		"SELECT id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 		req.Id, tenantId,
 	).Scan(&result)
 	if err != nil {
@@ -227,7 +227,7 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.gen_codes SET gen_type=$1, gen_template=$2, var_name=$3, db_name=$4, table_name=$5, table_comment=$6, module_name=$7, business_name=$8, schema_name=$9, options=$10, master_columns=$11, remark=$12, updated_by=$13, updated_at=$14 WHERE id=$15 AND tenant_id=$16 AND deleted_at IS NULL`,
+			`UPDATE gen_codes SET gen_type=$1, gen_template=$2, var_name=$3, db_name=$4, table_name=$5, table_comment=$6, module_name=$7, business_name=$8, schema_name=$9, options=$10, master_columns=$11, remark=$12, updated_by=$13, updated_at=$14 WHERE id=$15 AND tenant_id=$16 AND deleted_at IS NULL`,
 			req.GenType, req.GenTemplate, req.VarName, req.DbName, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.Options, req.MasterColumns, req.Remark, userId, now, req.Id, tenantId,
 		)
 		if err != nil {
@@ -238,7 +238,7 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.gen_codes (id, tenant_id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, schema_name, options, master_columns, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		`INSERT INTO gen_codes (id, tenant_id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, schema_name, options, master_columns, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 		id, tenantId, req.GenType, req.GenTemplate, req.VarName, req.DbName, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.Options, req.MasterColumns, req.Remark, userId, now,
 	)
 	if err != nil {
@@ -256,7 +256,7 @@ func (s *sGen) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.gen_codes SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE gen_codes SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -279,7 +279,7 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 	}
 	var cfg configRow
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT table_name, schema_name, gen_type, master_columns FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		"SELECT table_name, schema_name, gen_type, master_columns FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 		req.Id, tenantId,
 	).Scan(&cfg)
 	if err != nil {
@@ -316,7 +316,7 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 	}
 
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE shared.gen_codes SET master_columns = $1, updated_at = NOW() WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL",
+		"UPDATE gen_codes SET master_columns = $1, updated_at = NOW() WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL",
 		string(columnsJson), req.Id, tenantId,
 	)
 	return err
@@ -335,7 +335,7 @@ func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPrevi
 	}
 	var cfg genConfig
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT table_name, table_comment, module_name, schema_name FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		"SELECT table_name, table_comment, module_name, schema_name FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 		req.Id, tenantId,
 	).Scan(&cfg)
 	if err != nil {
@@ -430,7 +430,7 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 	}
 	var cfg genConfig
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT table_name, table_comment, module_name, schema_name FROM shared.gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		"SELECT table_name, table_comment, module_name, schema_name FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 		req.Id, tenantId,
 	).Scan(&cfg)
 	if err != nil {
@@ -503,7 +503,7 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 
 	// 更新生成状态
 	_, _ = g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE shared.gen_codes SET gen_status = 1, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		"UPDATE gen_codes SET gen_status = 1, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
 		req.Id, tenantId,
 	)
 
@@ -546,7 +546,7 @@ func (s *sGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (*v1.GenSelec
 	}
 	var dicts []dictRow
 	_ = g.DB().Ctx(ctx).Raw(
-		"SELECT dict_type, dict_name FROM shared.sys_dict_type WHERE deleted_at IS NULL AND status = 1 ORDER BY id",
+		"SELECT type AS dict_type, name AS dict_name FROM sys_dict_type WHERE deleted_at IS NULL AND status = 1 ORDER BY id",
 	).Scan(&dicts)
 	for _, d := range dicts {
 		res.DictTypes = append(res.DictTypes, v1.GenSelectOption{Value: d.DictType, Label: d.DictName})

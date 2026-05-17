@@ -7,8 +7,11 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gcron"
 	"github.com/gogf/gf/v2/os/gctx"
+
+	"vogo/internal/consts"
 )
 
 // CronFunc 定时任务函数签名
@@ -17,12 +20,12 @@ type CronFunc func(ctx context.Context) error
 type sCronEngine struct {
 	mu       sync.RWMutex
 	registry map[string]CronFunc // 函数注册表
-	running  map[int64]string    // 运行中任务: taskId -> gcron entry name
+	running  map[string]string   // 运行中任务: tenantId:taskId -> gcron entry name
 }
 
 var cronEngineService = &sCronEngine{
 	registry: make(map[string]CronFunc),
-	running:  make(map[int64]string),
+	running:  make(map[string]string),
 }
 
 func CronEngine() *sCronEngine {
@@ -44,25 +47,13 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 	s.Register("tenant_expire_check", TenantCron().CheckExpire)
 	s.Register("tenant_expire_notify", TenantCron().NotifyExpiring)
 
-	// 从数据库加载已启用的任务
-	var tasks []struct {
-		Id             int64  `json:"id"`
-		Name           string `json:"name"`
-		InvokeTarget   string `json:"invoke_target"`
-		CronExpression string `json:"cron_expression"`
-		MisfirePolicy  int    `json:"misfire_policy"`
-		Concurrent     bool   `json:"concurrent"`
-	}
-
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, name, invoke_target, cron_expression, misfire_policy, concurrent FROM shared.sys_cron WHERE status = 1 AND deleted_at IS NULL",
-	).Scan(&tasks)
+	tasks, err := s.loadEnabledTasks(ctx)
 	if err != nil {
 		return err
 	}
 
 	for _, task := range tasks {
-		if err := s.addTaskInternal(ctx, task.Id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent, task.MisfirePolicy); err != nil {
+		if err := s.addTaskInternal(ctx, task.TenantId, task.Id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent, task.MisfirePolicy); err != nil {
 			g.Log().Errorf(ctx, "加载定时任务 [%s] 失败: %v", task.Name, err)
 		}
 	}
@@ -71,7 +62,47 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 	return nil
 }
 
-func (s *sCronEngine) addTaskInternal(ctx context.Context, taskId int64, name, invokeTarget, cronExpression string, concurrent bool, misfirePolicy int) error {
+type cronTaskRow struct {
+	TenantId       string `json:"tenant_id"`
+	Id             int64  `json:"id"`
+	Name           string `json:"name"`
+	InvokeTarget   string `json:"invoke_target"`
+	CronExpression string `json:"cron_expression"`
+	MisfirePolicy  int    `json:"misfire_policy"`
+	Concurrent     bool   `json:"concurrent"`
+}
+
+func (s *sCronEngine) loadEnabledTasks(ctx context.Context) ([]cronTaskRow, error) {
+	scopes, err := Tenant().listTenantScopes(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+
+	var tasks []cronTaskRow
+	for _, scope := range scopes {
+		scope := scope
+		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
+			var tenantTasks []cronTaskRow
+			err := g.DB().Ctx(ctx).Raw(
+				"SELECT tenant_id, id, name, invoke_target, cron_expression, misfire_policy, concurrent FROM sys_cron WHERE tenant_id = $1 AND status = 1 AND deleted_at IS NULL",
+				scope.Id,
+			).Scan(&tenantTasks)
+			if err != nil {
+				return err
+			}
+			tasks = append(tasks, tenantTasks...)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if tasks == nil {
+		tasks = []cronTaskRow{}
+	}
+	return tasks, nil
+}
+
+func (s *sCronEngine) addTaskInternal(ctx context.Context, tenantId string, taskId int64, name, invokeTarget, cronExpression string, concurrent bool, misfirePolicy int) error {
 	s.mu.RLock()
 	fn, ok := s.registry[invokeTarget]
 	s.mu.RUnlock()
@@ -79,16 +110,17 @@ func (s *sCronEngine) addTaskInternal(ctx context.Context, taskId int64, name, i
 		return fmt.Errorf("未注册的任务函数: %s", invokeTarget)
 	}
 
-	entryName := fmt.Sprintf("cron_task_%d", taskId)
+	taskKey := cronTaskKey(tenantId, taskId)
+	entryName := fmt.Sprintf("cron_task_%s_%d", tenantId, taskId)
 
 	var err error
 	if concurrent {
 		_, err = gcron.Add(ctx, cronExpression, func(ctx context.Context) {
-			s.executeTask(ctx, name, invokeTarget, fn, concurrent)
+			s.executeTask(ctx, tenantId, name, invokeTarget, fn, concurrent)
 		}, entryName)
 	} else {
 		_, err = gcron.AddSingleton(ctx, cronExpression, func(ctx context.Context) {
-			s.executeTask(ctx, name, invokeTarget, fn, concurrent)
+			s.executeTask(ctx, tenantId, name, invokeTarget, fn, concurrent)
 		}, entryName)
 	}
 	if err != nil {
@@ -96,20 +128,20 @@ func (s *sCronEngine) addTaskInternal(ctx context.Context, taskId int64, name, i
 	}
 
 	s.mu.Lock()
-	s.running[taskId] = entryName
+	s.running[taskKey] = entryName
 	s.mu.Unlock()
 
 	g.Log().Infof(ctx, "定时任务 [%s] 已注册，cron: %s", name, cronExpression)
 
 	// misfire_policy=1 时立即执行一次
 	if misfirePolicy == 1 {
-		go s.executeTask(gctx.New(), name, invokeTarget, fn, concurrent)
+		go s.executeTask(gctx.New(), tenantId, name, invokeTarget, fn, concurrent)
 	}
 
 	return nil
 }
 
-func (s *sCronEngine) executeTask(ctx context.Context, name, invokeTarget string, fn CronFunc, concurrent bool) {
+func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTarget string, fn CronFunc, concurrent bool) {
 	start := time.Now()
 
 	// recover panic
@@ -119,7 +151,14 @@ func (s *sCronEngine) executeTask(ctx context.Context, name, invokeTarget string
 		}
 	}()
 
-	err := fn(ctx)
+	var err error
+	if isGlobalCronFunc(invokeTarget) {
+		err = fn(ctx)
+	} else {
+		err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+			return fn(ctx)
+		})
+	}
 	duration := time.Since(start)
 
 	if err != nil {
@@ -131,16 +170,39 @@ func (s *sCronEngine) executeTask(ctx context.Context, name, invokeTarget string
 
 // AddTask 添加一个调度任务
 func (s *sCronEngine) AddTask(ctx context.Context, taskId int64, name, invokeTarget, cronExpression string, concurrent bool) error {
-	return s.addTaskInternal(ctx, taskId, name, invokeTarget, cronExpression, concurrent, 0)
+	return s.addTaskInternal(ctx, tenantIdFromContext(ctx), taskId, name, invokeTarget, cronExpression, concurrent, 0)
 }
 
 // RemoveTask 移除一个调度任务
-func (s *sCronEngine) RemoveTask(taskId int64) {
+func (s *sCronEngine) RemoveTask(ctx context.Context, taskId int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if entryName, ok := s.running[taskId]; ok {
+	taskKey := cronTaskKey(tenantIdFromContext(ctx), taskId)
+	if entryName, ok := s.running[taskKey]; ok {
 		gcron.Remove(entryName)
-		delete(s.running, taskId)
+		delete(s.running, taskKey)
+	}
+}
+
+func cronTaskKey(tenantId string, taskId int64) string {
+	return fmt.Sprintf("%s:%d", normalizeTenantId(tenantId), taskId)
+}
+
+func tenantIdFromContext(ctx context.Context) string {
+	if r := ghttp.RequestFromCtx(ctx); r != nil {
+		if v := r.GetCtxVar(consts.CtxKeyTenantId); !v.IsEmpty() {
+			return v.String()
+		}
+	}
+	return "default"
+}
+
+func isGlobalCronFunc(invokeTarget string) bool {
+	switch invokeTarget {
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -150,14 +212,26 @@ func (s *sCronEngine) RemoveTask(taskId int64) {
 func cleanExpiredLogs(ctx context.Context) error {
 	cutoff := time.Now().AddDate(0, 0, -30).Format("2006-01-02 15:04:05")
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM shared.sys_log WHERE created_at < $1", cutoff)
+	scopes, err := Tenant().listTenantScopes(ctx, false)
 	if err != nil {
-		return fmt.Errorf("清理操作日志失败: %w", err)
+		return err
 	}
+	for _, scope := range scopes {
+		scope := scope
+		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
+			_, err := g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_log WHERE created_at < $1", cutoff)
+			if err != nil {
+				return fmt.Errorf("清理操作日志失败: %w", err)
+			}
 
-	_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM shared.sys_login_log WHERE created_at < $1", cutoff)
-	if err != nil {
-		return fmt.Errorf("清理登录日志失败: %w", err)
+			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_login_log WHERE login_time < $1", cutoff)
+			if err != nil {
+				return fmt.Errorf("清理登录日志失败: %w", err)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
 	}
 
 	return nil

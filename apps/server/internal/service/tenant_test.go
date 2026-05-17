@@ -66,3 +66,60 @@ func TestQuotaExceeded(t *testing.T) {
 		t.Assert(quotaExceeded(10, 9, 2), true)
 	})
 }
+
+func TestResolveTenantDataSchema(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		schemaName, err := resolveTenantDataSchema("", "")
+		t.AssertNil(err)
+		t.Assert(schemaName, "shared")
+
+		schemaName, err = resolveTenantDataSchema("isolated", "tenant_acme_01")
+		t.AssertNil(err)
+		t.Assert(schemaName, "tenant_acme_01")
+
+		_, err = resolveTenantDataSchema("isolated", "shared")
+		t.AssertNE(err, nil)
+
+		_, err = resolveTenantDataSchema("invalid", "shared")
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		for _, table := range []string{
+			"admin_user",
+			"admin_role",
+			"admin_menu",
+			"sys_dict_type",
+			"sys_config",
+			"sys_log",
+			"sys_login_log",
+			"sys_attachment",
+			"sys_cron",
+			"admin_notice",
+			"gen_codes",
+		} {
+			_, ok := tenantScopedTableSet[table]
+			t.Assert(ok, true)
+		}
+	})
+}
+
+func TestTenantQualifiedTable(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		table, err := tenantQualifiedTable("shared", "admin_user")
+		t.AssertNil(err)
+		t.Assert(table, "shared.admin_user")
+
+		table, err = tenantQualifiedTable("tenant_acme_01", "admin_user")
+		t.AssertNil(err)
+		t.Assert(table, "tenant_acme_01.admin_user")
+
+		_, err = tenantQualifiedTable("tenant_bad;drop", "admin_user")
+		t.AssertNE(err, nil)
+
+		_, err = tenantQualifiedTable("shared", "public.tenant")
+		t.AssertNE(err, nil)
+	})
+}

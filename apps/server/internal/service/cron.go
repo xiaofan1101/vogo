@@ -48,7 +48,7 @@ func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes,
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_cron WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_cron WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes,
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_at FROM shared.sys_cron WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_at FROM sys_cron WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.CronItem
@@ -80,14 +80,14 @@ func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.sys_cron SET name=$1, group_name=$2, invoke_target=$3, cron_expression=$4, misfire_policy=$5, concurrent=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11 WHERE id=$12 AND tenant_id=$13 AND deleted_at IS NULL`,
+			`UPDATE sys_cron SET name=$1, group_name=$2, invoke_target=$3, cron_expression=$4, misfire_policy=$5, concurrent=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11 WHERE id=$12 AND tenant_id=$13 AND deleted_at IS NULL`,
 			req.Name, req.GroupName, req.InvokeTarget, req.CronExpression, req.MisfirePolicy, req.Concurrent, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		if err != nil {
 			return err
 		}
 		// 同步更新引擎调度
-		CronEngine().RemoveTask(req.Id)
+		CronEngine().RemoveTask(ctx, req.Id)
 		if req.Status == consts.StatusEnabled {
 			_ = CronEngine().AddTask(ctx, req.Id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent)
 		}
@@ -96,7 +96,7 @@ func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		`INSERT INTO sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 		id, tenantId, req.Name, req.GroupName, req.InvokeTarget, req.CronExpression, req.MisfirePolicy, req.Concurrent, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	if err != nil {
@@ -117,13 +117,13 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.sys_cron SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE sys_cron SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
 			return err
 		}
-		CronEngine().RemoveTask(id)
+		CronEngine().RemoveTask(ctx, id)
 	}
 	return nil
 }
@@ -136,7 +136,7 @@ func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE shared.sys_cron SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE sys_cron SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userId, now, id, tenantId,
 	)
 	if err != nil {
@@ -151,14 +151,14 @@ func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
 			Concurrent     bool   `json:"concurrent"`
 		}
 		err = g.DB().Ctx(ctx).Raw(
-			"SELECT name, invoke_target, cron_expression, concurrent FROM shared.sys_cron WHERE id = $1 AND tenant_id = $2",
+			"SELECT name, invoke_target, cron_expression, concurrent FROM sys_cron WHERE id = $1 AND tenant_id = $2",
 			id, tenantId,
 		).Scan(&task)
 		if err == nil && task.Name != "" {
 			_ = CronEngine().AddTask(ctx, id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent)
 		}
 	} else {
-		CronEngine().RemoveTask(id)
+		CronEngine().RemoveTask(ctx, id)
 	}
 
 	return nil

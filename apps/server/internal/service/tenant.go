@@ -262,8 +262,12 @@ func (s *sTenant) getEffectiveQuotaLimit(ctx context.Context, tenantId, key stri
 func (s *sTenant) getQuotaUsage(ctx context.Context, tenantId, key string) (int64, error) {
 	switch key {
 	case "max_users":
+		table, err := s.QualifiedTable(ctx, tenantId, "admin_user")
+		if err != nil {
+			return 0, err
+		}
 		val, err := g.DB().Ctx(ctx).Raw(
-			`SELECT COUNT(*) FROM shared.admin_user WHERE tenant_id = $1 AND deleted_at IS NULL`,
+			fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, table),
 			tenantId,
 		).Value()
 		if err != nil {
@@ -271,8 +275,12 @@ func (s *sTenant) getQuotaUsage(ctx context.Context, tenantId, key string) (int6
 		}
 		return val.Int64(), nil
 	case "max_storage":
+		table, err := s.QualifiedTable(ctx, tenantId, "sys_attachment")
+		if err != nil {
+			return 0, err
+		}
 		val, err := g.DB().Ctx(ctx).Raw(
-			`SELECT COALESCE(SUM(size), 0) / 1048576 FROM shared.sys_attachment WHERE tenant_id = $1`,
+			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, table),
 			tenantId,
 		).Value()
 		if err != nil {
@@ -349,6 +357,10 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	if err := validateTenantId(tenantId); err != nil {
 		return nil, err
 	}
+	req.SchemaMode = normalizeTenantSchemaMode(req.SchemaMode)
+	if _, err := resolveTenantDataSchema(req.SchemaMode, "tenant_"+tenantId); err != nil && req.SchemaMode != "shared" {
+		return nil, err
+	}
 
 	schemaName := "shared"
 	if req.SchemaMode == "isolated" {
@@ -389,12 +401,12 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 			}
 		}
 
-		if _, err = tx.ExecContext(ctx, fmt.Sprintf("SET LOCAL app.tenant_id = '%s'", escapeSQLLiteral(tenantId))); err != nil {
+		if err = setTenantScopeTx(ctx, tx, tenantId, schemaName); err != nil {
 			return err
 		}
 
 		if _, err = tx.ExecContext(ctx,
-			`INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status, created_by, created_at)
+			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, status, created_by, created_at)
 			 VALUES ($1, $2, $3, $4, $5, 1, $6, $7)`,
 			adminId, tenantId, "admin", hashedPwd, req.ContactName, userId, now,
 		); err != nil {
@@ -415,8 +427,7 @@ func (s *sTenant) initIsolatedSchemaTx(ctx context.Context, tx gdb.TX, schemaNam
 		return err
 	}
 
-	tables := []string{"admin_user", "admin_role", "admin_menu", "admin_user_role", "admin_role_menu", "admin_dept", "admin_post"}
-	for _, table := range tables {
+	for _, table := range tenantScopedTableNames() {
 		if _, err := tx.ExecContext(ctx,
 			fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s.%s (LIKE shared.%s INCLUDING ALL)", schemaName, table, table),
 		); err != nil {
@@ -502,7 +513,7 @@ func buildTenantSeedMenuAllowSet(rows []tenantMenuSeedRow, packageMenuIds []int6
 func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []tenantMenuSeedRow, adminUserId, actorUserId int64, now string) error {
 	roleId := utility.GenID()
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, created_at)
+		`INSERT INTO admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, created_at)
 		 VALUES ($1, $2, $3, $4, 1, 1, 1, $5, $6, $7)`,
 		roleId, tenantId, "租户管理员", "tenant_admin", "租户初始化默认管理员角色", actorUserId, now,
 	); err != nil {
@@ -510,7 +521,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
+		`INSERT INTO admin_user_role (id, tenant_id, user_id, role_id, created_at)
 		 VALUES ($1, $2, $3, $4, $5)`,
 		utility.GenID(), tenantId, adminUserId, roleId, now,
 	); err != nil {
@@ -543,7 +554,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 		}
 
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO shared.admin_menu
+			`INSERT INTO admin_menu
 			 (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code,
 			  redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
@@ -555,7 +566,7 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 		}
 
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
+			`INSERT INTO admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 			 VALUES ($1, $2, $3, $4, $5)`,
 			utility.GenID(), tenantId, roleId, newId, now,
 		); err != nil {
@@ -567,10 +578,6 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 	}
 
 	return nil
-}
-
-func escapeSQLLiteral(value string) string {
-	return strings.ReplaceAll(value, "'", "''")
 }
 
 // Delete 删除租户（软删除）
@@ -659,8 +666,12 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 	var result v1.TenantStatsRes
 
 	// 用户数
+	userTable, err := s.QualifiedTable(ctx, tenantId, "admin_user")
+	if err != nil {
+		return nil, err
+	}
 	userCount, err := g.DB().Ctx(ctx).Raw(
-		`SELECT COUNT(*) FROM shared.admin_user WHERE tenant_id = $1 AND deleted_at IS NULL`, tenantId,
+		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, userTable), tenantId,
 	).Value()
 	if err != nil {
 		return nil, err
@@ -668,8 +679,12 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 	result.UserCount = userCount.Int64()
 
 	// 存储用量（附件大小之和，MB）
+	attachmentTable, err := s.QualifiedTable(ctx, tenantId, "sys_attachment")
+	if err != nil {
+		return nil, err
+	}
 	storageVal, err := g.DB().Ctx(ctx).Raw(
-		`SELECT COALESCE(SUM(size), 0) / 1048576 FROM shared.sys_attachment WHERE tenant_id = $1`, tenantId,
+		fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, attachmentTable), tenantId,
 	).Value()
 	if err != nil {
 		return nil, err

@@ -43,7 +43,7 @@ func (s *sPost) List(ctx context.Context, req *v1.PostListReq) (*v1.PostListRes,
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.admin_post WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM admin_post WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (s *sPost) List(ctx context.Context, req *v1.PostListReq) (*v1.PostListRes,
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, code, status, sort, remark, created_at FROM shared.admin_post WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, name, code, status, sort, remark, created_at FROM admin_post WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.PostItem
@@ -75,7 +75,7 @@ func (s *sPost) Edit(ctx context.Context, req *v1.PostEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_post SET name=$1, code=$2, status=$3, sort=$4, remark=$5, updated_by=$6, updated_at=$7 WHERE id=$8 AND tenant_id=$9 AND deleted_at IS NULL`,
+			`UPDATE admin_post SET name=$1, code=$2, status=$3, sort=$4, remark=$5, updated_by=$6, updated_at=$7 WHERE id=$8 AND tenant_id=$9 AND deleted_at IS NULL`,
 			req.Name, req.Code, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		return err
@@ -83,7 +83,7 @@ func (s *sPost) Edit(ctx context.Context, req *v1.PostEditReq) error {
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		`INSERT INTO admin_post (id, tenant_id, name, code, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		id, tenantId, req.Name, req.Code, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -98,7 +98,7 @@ func (s *sPost) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.admin_post SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE admin_post SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -116,7 +116,7 @@ func (s *sPost) SetStatus(ctx context.Context, id int64, status int) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE shared.admin_post SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE admin_post SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userId, now, id, tenantId,
 	)
 	return err

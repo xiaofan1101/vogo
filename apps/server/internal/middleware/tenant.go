@@ -121,8 +121,11 @@ func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenan
 }
 
 func resolveTenantSearchPath(schemaMode, schemaName string) (string, error) {
-	if schemaMode != "isolated" {
+	if schemaMode == "" || schemaMode == "shared" {
 		return "shared", nil
+	}
+	if schemaMode != "isolated" {
+		return "", fmt.Errorf("无效的租户 schema 模式")
 	}
 	if !schemaNamePattern.MatchString(schemaName) {
 		return "", fmt.Errorf("无效的租户 schema")

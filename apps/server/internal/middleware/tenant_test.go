@@ -18,6 +18,9 @@ func TestResolveTenantSearchPath(t *testing.T) {
 
 		_, err = resolveTenantSearchPath("isolated", "tenant_bad;drop")
 		t.AssertNE(err, nil)
+
+		_, err = resolveTenantSearchPath("invalid", "shared")
+		t.AssertNE(err, nil)
 	})
 }
 

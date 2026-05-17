@@ -90,14 +90,17 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 	// 为每个即将到期的租户写入通知
 	for _, t := range tenants {
 		noticeId := utility.GenID()
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO shared.admin_notice (id, tenant_id, title, content, type, status, sort, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, 1, 1, 0, NOW(), NOW())`,
-			noticeId,
-			t.Id,
-			"租户即将到期提醒",
-			fmt.Sprintf("您的租户「%s」将在 7 天内到期，请及时续费以免影响正常使用。", t.Name),
-		)
+		err := Tenant().WithTenantContext(ctx, t.Id, func(ctx context.Context) error {
+			_, err := g.DB().Ctx(ctx).Exec(ctx,
+				`INSERT INTO admin_notice (id, tenant_id, title, content, type, status, sort, created_at, updated_at)
+				 VALUES ($1, $2, $3, $4, 1, 1, 0, NOW(), NOW())`,
+				noticeId,
+				t.Id,
+				"租户即将到期提醒",
+				fmt.Sprintf("您的租户「%s」将在 7 天内到期，请及时续费以免影响正常使用。", t.Name),
+			)
+			return err
+		})
 		if err != nil {
 			g.Log().Errorf(ctx, "定时任务[tenant_expire_notify]: 写入租户 %s 通知失败: %v", t.Id, err)
 			// 单条失败不影响其他租户

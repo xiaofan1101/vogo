@@ -55,7 +55,7 @@ func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLo
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_log WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_log WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLo
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at FROM shared.sys_log WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at FROM sys_log WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.OperLogItem
@@ -84,7 +84,7 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM shared.sys_log WHERE id=$1 AND tenant_id=$2`,
+			`DELETE FROM sys_log WHERE id=$1 AND tenant_id=$2`,
 			id, tenantId,
 		)
 		if err != nil {
@@ -99,7 +99,7 @@ func (s *sOperLog) Clean(ctx context.Context) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`DELETE FROM shared.sys_log WHERE tenant_id=$1`,
+		`DELETE FROM sys_log WHERE tenant_id=$1`,
 		tenantId,
 	)
 	return err

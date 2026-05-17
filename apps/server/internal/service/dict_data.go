@@ -48,7 +48,7 @@ func (s *sDictData) List(ctx context.Context, req *v1.DictDataListReq) (*v1.Dict
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.sys_dict_data WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_dict_data WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s *sDictData) List(ctx context.Context, req *v1.DictDataListReq) (*v1.Dict
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark, created_at FROM shared.sys_dict_data WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark, created_at FROM sys_dict_data WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.DictDataItem
@@ -80,7 +80,7 @@ func (s *sDictData) Edit(ctx context.Context, req *v1.DictDataEditReq) error {
 
 	if req.Id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.sys_dict_data SET dict_type=$1, label=$2, value=$3, css_class=$4, list_class=$5, is_default=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11 WHERE id=$12 AND tenant_id=$13 AND deleted_at IS NULL`,
+			`UPDATE sys_dict_data SET dict_type=$1, label=$2, value=$3, css_class=$4, list_class=$5, is_default=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11 WHERE id=$12 AND tenant_id=$13 AND deleted_at IS NULL`,
 			req.DictType, req.Label, req.Value, req.CssClass, req.ListClass, req.IsDefault, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
 		)
 		return err
@@ -88,7 +88,7 @@ func (s *sDictData) Edit(ctx context.Context, req *v1.DictDataEditReq) error {
 
 	id := utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.sys_dict_data (id, tenant_id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		`INSERT INTO sys_dict_data (id, tenant_id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 		id, tenantId, req.DictType, req.Label, req.Value, req.CssClass, req.ListClass, req.IsDefault, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -103,7 +103,7 @@ func (s *sDictData) Delete(ctx context.Context, ids []int64) error {
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE shared.sys_dict_data SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE sys_dict_data SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
 		)
 		if err != nil {
@@ -121,7 +121,7 @@ func (s *sDictData) SetStatus(ctx context.Context, id int64, status int) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE shared.sys_dict_data SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+		`UPDATE sys_dict_data SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userId, now, id, tenantId,
 	)
 	return err
@@ -133,7 +133,7 @@ func (s *sDictData) GetByType(ctx context.Context, dictType string) ([]v1.DictDa
 
 	var result []v1.DictDataItem
 	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark, created_at FROM shared.sys_dict_data WHERE tenant_id = $1 AND dict_type = $2 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
+		"SELECT id, dict_type, label, value, css_class, list_class, is_default, status, sort, remark, created_at FROM sys_dict_data WHERE tenant_id = $1 AND dict_type = $2 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
 		tenantId, dictType,
 	).Scan(&result)
 	if err != nil {

@@ -68,6 +68,8 @@ var tenantBackupPublicArrayTables = []string{
 	"tenant_subscription",
 	"tenant_order",
 	"tenant_payment",
+	"tenant_refund",
+	"tenant_payment_reconcile",
 	"tenant_invoice",
 	"tenant_contract",
 }
@@ -98,6 +100,13 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	},
 	"tenant_invoice": {
 		"order_id": "tenant_order",
+	},
+	"tenant_refund": {
+		"order_id": "tenant_order",
+	},
+	"tenant_payment_reconcile": {
+		"order_id":   "tenant_order",
+		"payment_id": "tenant_payment",
 	},
 	"tenant_contract": {
 		"order_id": "tenant_order",

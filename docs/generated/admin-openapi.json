@@ -1115,6 +1115,51 @@
         "x-permission": "tenant:commerce:list"
       }
     },
+    "/admin/platform/commerce/payment/reconcile": {
+      "post": {
+        "operationId": "CommercePaymentReconcile",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "执行支付对账",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:pay"
+      }
+    },
+    "/admin/platform/commerce/refund/create": {
+      "post": {
+        "operationId": "CommerceRefundCreate",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建订单退款",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:pay"
+      }
+    },
+    "/admin/platform/commerce/refund/list": {
+      "get": {
+        "operationId": "CommerceRefundList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取退款列表",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:pay"
+      }
+    },
     "/admin/platform/commerce/subscription/list": {
       "get": {
         "operationId": "CommerceSubscriptionList",

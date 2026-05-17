@@ -99,3 +99,19 @@ func TestCommerceContractStatusTransitions(t *testing.T) {
 		t.AssertNE(err, nil)
 	})
 }
+
+func TestValidateRefundAmountCents(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.AssertNil(validateRefundAmountCents(100, 500, 200))
+		t.AssertNE(validateRefundAmountCents(0, 500, 0), nil)
+		t.AssertNE(validateRefundAmountCents(301, 500, 200), nil)
+	})
+}
+
+func TestReconcilePaymentStatus(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(reconcilePaymentStatus(1000, 1000, commerceOrderStatusPaid), "matched")
+		t.Assert(reconcilePaymentStatus(1000, 900, commerceOrderStatusPaid), "mismatch")
+		t.Assert(reconcilePaymentStatus(1000, 1000, commerceOrderStatusPending), "mismatch")
+	})
+}

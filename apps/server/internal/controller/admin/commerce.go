@@ -35,6 +35,18 @@ func (c *cCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePayment
 	return service.Commerce().PaymentCallback(ctx, req)
 }
 
+func (c *cCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListReq) (res *v1.CommerceRefundListRes, err error) {
+	return service.Commerce().RefundList(ctx, req)
+}
+
+func (c *cCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCreateReq) (res *v1.CommerceRefundCreateRes, err error) {
+	return service.Commerce().RefundCreate(ctx, req)
+}
+
+func (c *cCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymentReconcileReq) (res *v1.CommercePaymentReconcileRes, err error) {
+	return service.Commerce().PaymentReconcile(ctx, req)
+}
+
 func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (res *v1.CommerceInvoiceListRes, err error) {
 	return service.Commerce().InvoiceList(ctx, req)
 }

@@ -73,6 +73,9 @@
 | `GET`  | `/admin/platform/commerce/order/list`        | `tenant:commerce:list`                                      |
 | `POST` | `/admin/platform/commerce/order/pay`         | `tenant:commerce:pay`                                       |
 | `GET`  | `/admin/platform/commerce/payment/list`      | `tenant:commerce:list`                                      |
+| `POST` | `/admin/platform/commerce/payment/reconcile` | `tenant:commerce:pay`                                       |
+| `POST` | `/admin/platform/commerce/refund/create`     | `tenant:commerce:pay`                                       |
+| `GET`  | `/admin/platform/commerce/refund/list`       | `tenant:commerce:pay`                                       |
 | `GET`  | `/admin/platform/commerce/subscription/list` | `tenant:commerce:list`                                      |
 | `GET`  | `/admin/platform/gen/column/list`            | `dev:gen:list`                                              |
 | `POST` | `/admin/platform/gen/delete`                 | `dev:gen:delete`                                            |

@@ -7,12 +7,15 @@ import {
   applyCommerceInvoiceApi,
   type CommerceApi,
   createCommerceOrderApi,
+  createCommerceRefundApi,
   getCommerceContractListApi,
   getCommerceInvoiceListApi,
   getCommerceOrderListApi,
   getCommercePaymentListApi,
+  getCommerceRefundListApi,
   getSubscriptionListApi,
   payCommerceOrderApi,
+  reconcileCommercePaymentApi,
   saveCommerceContractApi,
   updateCommerceContractStatusApi,
   updateCommerceInvoiceStatusApi,
@@ -40,6 +43,7 @@ const pagination = reactive({
 const subscriptions = ref<CommerceApi.Subscription[]>([]);
 const orders = ref<CommerceApi.Order[]>([]);
 const payments = ref<CommerceApi.Payment[]>([]);
+const refunds = ref<CommerceApi.Refund[]>([]);
 const invoices = ref<CommerceApi.Invoice[]>([]);
 const contracts = ref<CommerceApi.Contract[]>([]);
 
@@ -58,6 +62,13 @@ const invoiceForm = reactive({
   remark: "",
   taxNo: "",
   title: "",
+});
+
+const refundOpen = ref(false);
+const refundForm = reactive({
+  amountCents: 0,
+  orderId: "",
+  reason: "",
 });
 const invoiceStatusOpen = ref(false);
 const invoiceStatusForm = reactive({
@@ -106,7 +117,7 @@ const orderColumns = [
   { dataIndex: "months", title: "月数", width: 80 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 180 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 220 },
 ];
 
 const invoiceColumns = [
@@ -181,6 +192,13 @@ async function loadData() {
 
         break;
       }
+      case "refunds": {
+        const res = await getCommerceRefundListApi(params);
+        refunds.value = res.items;
+        pagination.total = res.total;
+
+        break;
+      }
       case "subscriptions": {
         const res = await getSubscriptionListApi(params);
         subscriptions.value = res.items;
@@ -229,6 +247,29 @@ function openInvoice(order: CommerceApi.Order) {
   invoiceForm.taxNo = "";
   invoiceForm.remark = "";
   invoiceOpen.value = true;
+}
+
+function openRefund(order: CommerceApi.Order) {
+  refundForm.orderId = order.id;
+  refundForm.amountCents = order.amountCents;
+  refundForm.reason = "";
+  refundOpen.value = true;
+}
+
+async function handleRefund() {
+  if (refundForm.amountCents <= 0) {
+    message.warning("请填写退款金额");
+    return;
+  }
+  await createCommerceRefundApi(refundForm);
+  message.success("退款已创建");
+  refundOpen.value = false;
+  await loadData();
+}
+
+async function handleReconcile() {
+  const res = await reconcileCommercePaymentApi();
+  message.success(`对账完成：检查 ${res.checked} 笔，异常 ${res.mismatch} 笔`);
 }
 
 async function handleInvoiceApply() {
@@ -349,7 +390,10 @@ onMounted(async () => {
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">订阅与订单</span>
-        <a-button type="primary" @click="orderOpen = true">创建订单</a-button>
+        <div>
+          <a-button class="mr-2" @click="handleReconcile">支付对账</a-button>
+          <a-button type="primary" @click="orderOpen = true">创建订单</a-button>
+        </div>
       </div>
       <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
         <a-tab-pane key="orders" tab="订单">
@@ -400,6 +444,14 @@ onMounted(async () => {
                   申请发票
                 </a-button>
                 <a-button size="small" type="link" @click="openContract(record)">合同</a-button>
+                <a-button
+                  v-if="record.status === 2"
+                  size="small"
+                  type="link"
+                  @click="openRefund(record)"
+                >
+                  退款
+                </a-button>
               </template>
             </template>
           </a-table>
@@ -440,6 +492,27 @@ onMounted(async () => {
               { dataIndex: 'paidAt', title: '支付时间' },
             ]"
             :data-source="payments"
+            :loading="loading"
+            :pagination="false"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.dataIndex === 'amountCents'">
+                {{ money(record.amountCents) }}
+              </template>
+            </template>
+          </a-table>
+        </a-tab-pane>
+        <a-tab-pane key="refunds" tab="退款">
+          <a-table
+            :columns="[
+              { dataIndex: 'orderNo', title: '订单号' },
+              { dataIndex: 'amountCents', title: '退款金额' },
+              { dataIndex: 'status', title: '状态' },
+              { dataIndex: 'reason', title: '原因' },
+              { dataIndex: 'refundedAt', title: '退款时间' },
+            ]"
+            :data-source="refunds"
             :loading="loading"
             :pagination="false"
             row-key="id"
@@ -605,6 +678,17 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="invoiceForm.remark" :rows="3" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal v-model:open="refundOpen" title="创建退款" @ok="handleRefund">
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item label="退款金额(分)" required>
+          <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />
+        </a-form-item>
+        <a-form-item label="退款原因">
+          <a-textarea v-model:value="refundForm.reason" :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>

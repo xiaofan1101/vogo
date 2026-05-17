@@ -143,6 +143,23 @@ func verifyPaymentCallbackSignature(secret string, payload paymentCallbackSignPa
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(signature)) == 1
 }
 
+func validateRefundAmountCents(amount, paidAmount, refundedAmount int64) error {
+	if amount <= 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款金额必须大于0")
+	}
+	if amount > paidAmount-refundedAmount {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款金额超过可退金额")
+	}
+	return nil
+}
+
+func reconcilePaymentStatus(orderAmount, paymentAmount int64, orderStatus int) string {
+	if orderStatus == commerceOrderStatusPaid && orderAmount == paymentAmount {
+		return "matched"
+	}
+	return "mismatch"
+}
+
 func normalizeCommerceInvoiceStatus(status string) (string, error) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	switch status {
@@ -520,6 +537,151 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentList
 		items = []v1.CommercePaymentItem{}
 	}
 	return &v1.CommercePaymentListRes{Items: items, Total: totalVal.Int()}, nil
+}
+
+func (s *sCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListReq) (*v1.CommerceRefundListRes, error) {
+	where := "1=1"
+	args := []interface{}{}
+	argIdx := 1
+	if req.TenantId != "" {
+		where += fmt.Sprintf(" AND r.tenant_id = $%d", argIdx)
+		args = append(args, req.TenantId)
+		argIdx++
+	}
+	if req.OrderId != "" {
+		where += fmt.Sprintf(" AND r.order_id = $%d", argIdx)
+		args = append(args, req.OrderId)
+		argIdx++
+	}
+	if req.Status != "" {
+		where += fmt.Sprintf(" AND r.status = $%d", argIdx)
+		args = append(args, req.Status)
+		argIdx++
+	}
+
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_refund r WHERE "+where, args...).Value()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	query := fmt.Sprintf(`
+		SELECT r.id, r.tenant_id, r.order_id, COALESCE(o.order_no, '') AS order_no,
+		       r.amount_cents, r.status, r.reason,
+		       COALESCE(to_char(r.refunded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS refunded_at,
+		       COALESCE(to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
+		  FROM public.tenant_refund r
+		  LEFT JOIN public.tenant_order o ON o.id = r.order_id
+		 WHERE %s
+		 ORDER BY r.created_at DESC
+		 LIMIT $%d OFFSET $%d
+	`, where, argIdx, argIdx+1)
+	args = append(args, req.PageSize, offset)
+
+	var items []v1.CommerceRefundItem
+	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []v1.CommerceRefundItem{}
+	}
+	return &v1.CommerceRefundListRes{Items: items, Total: totalVal.Int()}, nil
+}
+
+func (s *sCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCreateReq) (*v1.CommerceRefundCreateRes, error) {
+	id := fmt.Sprintf("%d", utility.GenID())
+	status := "success"
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var order struct {
+			Id          string `json:"id"`
+			TenantId    string `json:"tenant_id"`
+			AmountCents int64  `json:"amount_cents"`
+			Status      int    `json:"status"`
+		}
+		if err := tx.Ctx(ctx).Raw(`
+			SELECT id, tenant_id, amount_cents, status
+			  FROM public.tenant_order
+			 WHERE id = $1 AND deleted_at IS NULL
+			 FOR UPDATE
+		`, req.OrderId).Scan(&order); err != nil {
+			return err
+		}
+		if order.Id == "" || order.Status != commerceOrderStatusPaid {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能退款已支付订单")
+		}
+		refundedVal, err := tx.Ctx(ctx).Raw(`
+			SELECT COALESCE(SUM(amount_cents), 0)
+			  FROM public.tenant_refund
+			 WHERE order_id = $1 AND status = 'success'
+		`, order.Id).Value()
+		if err != nil {
+			return err
+		}
+		if err = validateRefundAmountCents(req.AmountCents, order.AmountCents, refundedVal.Int64()); err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO public.tenant_refund
+				(id, tenant_id, order_id, amount_cents, status, reason, refunded_at, created_by, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7)
+		`, id, order.TenantId, order.Id, req.AmountCents, status, req.Reason, now, ctxUserId(ctx))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	_ = Audit().RecordPlatform(ctx, "commerce_refund", "create", id, nil, req)
+	return &v1.CommerceRefundCreateRes{Id: id, Status: status}, nil
+}
+
+func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymentReconcileReq) (*v1.CommercePaymentReconcileRes, error) {
+	where := "p.status = 'success'"
+	args := []interface{}{}
+	argIdx := 1
+	if strings.TrimSpace(req.Provider) != "" {
+		where += fmt.Sprintf(" AND p.provider = $%d", argIdx)
+		args = append(args, strings.ToLower(strings.TrimSpace(req.Provider)))
+		argIdx++
+	}
+	var rows []struct {
+		Id            string `json:"id"`
+		TenantId      string `json:"tenant_id"`
+		OrderId       string `json:"order_id"`
+		AmountCents   int64  `json:"amount_cents"`
+		OrderAmount   int64  `json:"order_amount"`
+		OrderStatus   int    `json:"order_status"`
+		Provider      string `json:"provider"`
+		ProviderTrade string `json:"provider_trade_no"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
+		SELECT p.id, p.tenant_id, p.order_id, p.amount_cents,
+		       COALESCE(o.amount_cents, 0) AS order_amount,
+		       COALESCE(o.status, 0) AS order_status,
+		       p.provider, p.provider_trade_no
+		  FROM public.tenant_payment p
+		  LEFT JOIN public.tenant_order o ON o.id = p.order_id
+		 WHERE %s
+	`, where), args...).Scan(&rows); err != nil {
+		return nil, err
+	}
+	result := &v1.CommercePaymentReconcileRes{Checked: len(rows)}
+	for _, row := range rows {
+		status := reconcilePaymentStatus(row.OrderAmount, row.AmountCents, row.OrderStatus)
+		if status == "mismatch" {
+			result.Mismatch++
+		}
+		_, err := g.DB().Ctx(ctx).Exec(ctx, `
+			INSERT INTO public.tenant_payment_reconcile
+				(id, tenant_id, payment_id, order_id, provider, provider_trade_no, status, diff_cents, checked_at, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+		`, fmt.Sprintf("%d", utility.GenID()), row.TenantId, row.Id, row.OrderId, row.Provider, row.ProviderTrade,
+			status, row.AmountCents-row.OrderAmount)
+		if err != nil {
+			return nil, err
+		}
+	}
+	_ = Audit().RecordPlatform(ctx, "commerce_payment", "reconcile", "", nil, result)
+	return result, nil
 }
 
 func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (*v1.CommercePaymentCallbackRes, error) {

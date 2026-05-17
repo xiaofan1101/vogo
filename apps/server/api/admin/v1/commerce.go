@@ -147,6 +147,61 @@ type CommercePaymentItem struct {
 	CreatedAt       string `json:"createdAt"`
 }
 
+// CommerceRefundListReq 退款列表请求
+type CommerceRefundListReq struct {
+	g.Meta   `path:"/refund/list" method:"get" tags:"商业化" summary:"获取退款列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	OrderId  string `json:"orderId"`
+	Status   string `json:"status"`
+}
+
+// CommerceRefundListRes 退款列表响应
+type CommerceRefundListRes struct {
+	Items []CommerceRefundItem `json:"items"`
+	Total int                  `json:"total"`
+}
+
+// CommerceRefundItem 退款列表项
+type CommerceRefundItem struct {
+	Id          string `json:"id"`
+	TenantId    string `json:"tenantId"`
+	OrderId     string `json:"orderId"`
+	OrderNo     string `json:"orderNo"`
+	AmountCents int64  `json:"amountCents"`
+	Status      string `json:"status"`
+	Reason      string `json:"reason"`
+	RefundedAt  string `json:"refundedAt"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// CommerceRefundCreateReq 创建退款请求
+type CommerceRefundCreateReq struct {
+	g.Meta      `path:"/refund/create" method:"post" tags:"商业化" summary:"创建订单退款"`
+	OrderId     string `json:"orderId" v:"required#订单ID不能为空"`
+	AmountCents int64  `json:"amountCents" v:"required|min:1#退款金额不能为空|退款金额必须大于0"`
+	Reason      string `json:"reason"`
+}
+
+// CommerceRefundCreateRes 创建退款响应
+type CommerceRefundCreateRes struct {
+	Id     string `json:"id"`
+	Status string `json:"status"`
+}
+
+// CommercePaymentReconcileReq 支付对账请求
+type CommercePaymentReconcileReq struct {
+	g.Meta   `path:"/payment/reconcile" method:"post" tags:"商业化" summary:"执行支付对账"`
+	Provider string `json:"provider"`
+}
+
+// CommercePaymentReconcileRes 支付对账响应
+type CommercePaymentReconcileRes struct {
+	Checked  int `json:"checked"`
+	Mismatch int `json:"mismatch"`
+}
+
 // CommerceInvoiceListReq 发票列表请求
 type CommerceInvoiceListReq struct {
 	g.Meta   `path:"/invoice/list" method:"get" tags:"商业化" summary:"获取发票列表"`

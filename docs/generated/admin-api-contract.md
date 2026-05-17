@@ -78,6 +78,9 @@
 | `GET`  | `/admin/platform/commerce/order/list`        | `CommerceOrderListReq`        | `tenant:commerce:list`                                      | 获取租户订单列表         |
 | `POST` | `/admin/platform/commerce/order/pay`         | `CommerceOrderPayReq`         | `tenant:commerce:pay`                                       | 模拟支付租户订单         |
 | `GET`  | `/admin/platform/commerce/payment/list`      | `CommercePaymentListReq`      | `tenant:commerce:list`                                      | 获取支付流水列表         |
+| `POST` | `/admin/platform/commerce/payment/reconcile` | `CommercePaymentReconcileReq` | `tenant:commerce:pay`                                       | 执行支付对账             |
+| `POST` | `/admin/platform/commerce/refund/create`     | `CommerceRefundCreateReq`     | `tenant:commerce:pay`                                       | 创建订单退款             |
+| `GET`  | `/admin/platform/commerce/refund/list`       | `CommerceRefundListReq`       | `tenant:commerce:pay`                                       | 获取退款列表             |
 | `GET`  | `/admin/platform/commerce/subscription/list` | `CommerceSubscriptionListReq` | `tenant:commerce:list`                                      | 获取租户订阅列表         |
 | `GET`  | `/admin/platform/gen/column/list`            | `GenColumnListReq`            | `dev:gen:list`                                              | 获取表列信息             |
 | `POST` | `/admin/platform/gen/delete`                 | `GenCodesDeleteReq`           | `dev:gen:delete`                                            | 删除生成配置             |

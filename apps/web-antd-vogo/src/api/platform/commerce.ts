@@ -44,6 +44,18 @@ export namespace CommerceApi {
     createdAt: string;
   }
 
+  export interface Refund {
+    id: string;
+    tenantId: string;
+    orderId: string;
+    orderNo: string;
+    amountCents: number;
+    status: string;
+    reason: string;
+    refundedAt: string;
+    createdAt: string;
+  }
+
   export interface Invoice {
     id: string;
     tenantId: string;
@@ -111,6 +123,24 @@ export async function getCommercePaymentListApi(params: Record<string, any>) {
     "/admin/platform/commerce/payment/list",
     { params },
   );
+}
+
+export async function reconcileCommercePaymentApi(provider?: string) {
+  return requestClient.post<{ checked: number; mismatch: number }>(
+    "/admin/platform/commerce/payment/reconcile",
+    { provider },
+  );
+}
+
+export async function getCommerceRefundListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: CommerceApi.Refund[]; total: number }>(
+    "/admin/platform/commerce/refund/list",
+    { params },
+  );
+}
+
+export async function createCommerceRefundApi(data: Record<string, any>) {
+  return requestClient.post("/admin/platform/commerce/refund/create", data);
 }
 
 export async function getCommerceInvoiceListApi(params: Record<string, any>) {

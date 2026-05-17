@@ -1130,6 +1130,36 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
+    "/admin/platform/commerce/payment/config": {
+      "get": {
+        "operationId": "CommercePaymentConfig",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取支付配置",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:config"
+      }
+    },
+    "/admin/platform/commerce/payment/config/save": {
+      "post": {
+        "operationId": "CommercePaymentConfigSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存支付配置",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "tenant:commerce:config"
+      }
+    },
     "/admin/platform/commerce/payment/list": {
       "get": {
         "operationId": "CommercePaymentList",

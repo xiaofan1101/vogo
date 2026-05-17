@@ -160,6 +160,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/commerce/order/pay":           {codes: []string{"tenant:commerce:pay"}},
 	"GET /admin/platform/commerce/payment/list":         {codes: []string{"tenant:commerce:list"}},
 	"GET /admin/platform/commerce/payment/channel-list": {codes: []string{"tenant:commerce:pay"}},
+	"GET /admin/platform/commerce/payment/config":       {codes: []string{"tenant:commerce:config"}},
+	"POST /admin/platform/commerce/payment/config/save": {codes: []string{"tenant:commerce:config"}},
 	"POST /admin/platform/commerce/payment/reconcile":   {codes: []string{"tenant:commerce:pay"}},
 	"GET /admin/platform/commerce/refund/list":          {codes: []string{"tenant:commerce:pay"}},
 	"POST /admin/platform/commerce/refund/create":       {codes: []string{"tenant:commerce:pay"}},

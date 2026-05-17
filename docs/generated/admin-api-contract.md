@@ -79,6 +79,8 @@
 | `GET`  | `/admin/platform/commerce/order/list`           | `CommerceOrderListReq`          | `tenant:commerce:list`                                      | 获取租户订单列表         |
 | `POST` | `/admin/platform/commerce/order/pay`            | `CommerceOrderPayReq`           | `tenant:commerce:pay`                                       | 模拟支付租户订单         |
 | `GET`  | `/admin/platform/commerce/payment/channel-list` | `CommercePaymentChannelListReq` | `tenant:commerce:pay`                                       | 获取启用支付渠道列表     |
+| `GET`  | `/admin/platform/commerce/payment/config`       | `CommercePaymentConfigReq`      | `tenant:commerce:config`                                    | 获取支付配置             |
+| `POST` | `/admin/platform/commerce/payment/config/save`  | `CommercePaymentConfigSaveReq`  | `tenant:commerce:config`                                    | 保存支付配置             |
 | `GET`  | `/admin/platform/commerce/payment/list`         | `CommercePaymentListReq`        | `tenant:commerce:list`                                      | 获取支付流水列表         |
 | `POST` | `/admin/platform/commerce/payment/reconcile`    | `CommercePaymentReconcileReq`   | `tenant:commerce:pay`                                       | 执行支付对账             |
 | `POST` | `/admin/platform/commerce/refund/create`        | `CommerceRefundCreateReq`       | `tenant:commerce:pay`                                       | 创建订单退款             |

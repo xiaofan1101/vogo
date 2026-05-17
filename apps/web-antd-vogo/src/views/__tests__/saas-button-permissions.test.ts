@@ -36,6 +36,10 @@ const expectations = [
     view: "../tenant/backup/index.vue",
   },
   {
+    codes: ["tenant:commerce:config"],
+    view: "../tenant/payment-config/index.vue",
+  },
+  {
     codes: ["system:app:add", "system:app:edit", "system:app:delete", "system:app:status"],
     view: "../system/app/index.vue",
   },

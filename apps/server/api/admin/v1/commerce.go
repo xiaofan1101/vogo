@@ -160,6 +160,62 @@ type CommercePaymentChannelItem struct {
 	ManualConfirm bool   `json:"manualConfirm"`
 }
 
+// CommercePaymentConfigReq 支付配置请求
+type CommercePaymentConfigReq struct {
+	g.Meta `path:"/payment/config" method:"get" tags:"商业化" summary:"获取支付配置"`
+}
+
+// CommercePaymentConfigRes 支付配置响应
+type CommercePaymentConfigRes struct {
+	Items []CommercePaymentProviderConfigItem `json:"items"`
+}
+
+// CommercePaymentProviderConfigItem 支付渠道配置项
+type CommercePaymentProviderConfigItem struct {
+	Code                         string `json:"code"`
+	Name                         string `json:"name"`
+	Enabled                      bool   `json:"enabled"`
+	ManualConfirm                bool   `json:"manualConfirm"`
+	AppId                        string `json:"appId"`
+	NotifyUrl                    string `json:"notifyUrl"`
+	GatewayUrl                   string `json:"gatewayUrl"`
+	BaseUrl                      string `json:"baseUrl"`
+	MchId                        string `json:"mchId"`
+	MerchantSerialNo             string `json:"merchantSerialNo"`
+	CallbackSecretConfigured     bool   `json:"callbackSecretConfigured"`
+	PrivateKeyConfigured         bool   `json:"privateKeyConfigured"`
+	AlipayPublicKeyConfigured    bool   `json:"alipayPublicKeyConfigured"`
+	AppAuthTokenConfigured       bool   `json:"appAuthTokenConfigured"`
+	MerchantPrivateKeyConfigured bool   `json:"merchantPrivateKeyConfigured"`
+	ApiV3KeyConfigured           bool   `json:"apiV3KeyConfigured"`
+	PlatformPublicKeyConfigured  bool   `json:"platformPublicKeyConfigured"`
+}
+
+// CommercePaymentConfigSaveReq 保存支付配置请求
+type CommercePaymentConfigSaveReq struct {
+	g.Meta             `path:"/payment/config/save" method:"post" tags:"商业化" summary:"保存支付配置"`
+	Code               string `json:"code" v:"required#支付渠道不能为空"`
+	Name               string `json:"name"`
+	Enabled            bool   `json:"enabled"`
+	ManualConfirm      bool   `json:"manualConfirm"`
+	AppId              string `json:"appId"`
+	NotifyUrl          string `json:"notifyUrl"`
+	GatewayUrl         string `json:"gatewayUrl"`
+	PrivateKey         string `json:"privateKey"`
+	AlipayPublicKey    string `json:"alipayPublicKey"`
+	AppAuthToken       string `json:"appAuthToken"`
+	BaseUrl            string `json:"baseUrl"`
+	MchId              string `json:"mchId"`
+	MerchantSerialNo   string `json:"merchantSerialNo"`
+	MerchantPrivateKey string `json:"merchantPrivateKey"`
+	ApiV3Key           string `json:"apiV3Key"`
+	PlatformPublicKey  string `json:"platformPublicKey"`
+	CallbackSecret     string `json:"callbackSecret"`
+}
+
+// CommercePaymentConfigSaveRes 保存支付配置响应
+type CommercePaymentConfigSaveRes struct{}
+
 // CommercePaymentItem 支付流水列表项
 type CommercePaymentItem struct {
 	Id              string `json:"id"`

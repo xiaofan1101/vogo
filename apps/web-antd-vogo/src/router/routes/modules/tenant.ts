@@ -29,6 +29,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:credit-card", title: "订阅订单" },
       },
       {
+        name: "TenantPaymentConfig",
+        path: "/tenant/payment-config",
+        component: () => import("#/views/tenant/payment-config/index.vue"),
+        meta: { icon: "lucide:settings-2", title: "支付配置" },
+      },
+      {
         name: "TenantBackup",
         path: "/tenant/backup",
         component: () => import("#/views/tenant/backup/index.vue"),

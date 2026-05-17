@@ -117,6 +117,9 @@ func paymentProviderConfigFromCtx(ctx context.Context, code string) (paymentProv
 	cfg.MerchantPrivateKey = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"merchantPrivateKey", "").String())
 	cfg.ApiV3Key = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"apiV3Key", "").String())
 	cfg.PlatformPublicKey = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"platformPublicKey", "").String())
+	if err := loadPaymentProviderConfigOverrides(ctx, &cfg); err != nil {
+		return paymentProviderConfig{}, err
+	}
 	return cfg, nil
 }
 

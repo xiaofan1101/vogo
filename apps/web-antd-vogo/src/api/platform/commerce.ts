@@ -50,6 +50,46 @@ export namespace CommerceApi {
     name: string;
   }
 
+  export interface PaymentConfig {
+    alipayPublicKeyConfigured: boolean;
+    apiV3KeyConfigured: boolean;
+    appAuthTokenConfigured: boolean;
+    appId: string;
+    baseUrl: string;
+    callbackSecretConfigured: boolean;
+    code: string;
+    enabled: boolean;
+    gatewayUrl: string;
+    manualConfirm: boolean;
+    mchId: string;
+    merchantPrivateKeyConfigured: boolean;
+    merchantSerialNo: string;
+    name: string;
+    notifyUrl: string;
+    platformPublicKeyConfigured: boolean;
+    privateKeyConfigured: boolean;
+  }
+
+  export interface PaymentConfigSaveParams {
+    alipayPublicKey?: string;
+    apiV3Key?: string;
+    appAuthToken?: string;
+    appId?: string;
+    baseUrl?: string;
+    callbackSecret?: string;
+    code: string;
+    enabled: boolean;
+    gatewayUrl?: string;
+    manualConfirm: boolean;
+    mchId?: string;
+    merchantPrivateKey?: string;
+    merchantSerialNo?: string;
+    name?: string;
+    notifyUrl?: string;
+    platformPublicKey?: string;
+    privateKey?: string;
+  }
+
   export interface Refund {
     id: string;
     tenantId: string;
@@ -134,6 +174,16 @@ export async function getCommercePaymentChannelListApi() {
   return requestClient.get<{ items: CommerceApi.PaymentChannel[] }>(
     "/admin/platform/commerce/payment/channel-list",
   );
+}
+
+export async function getCommercePaymentConfigApi() {
+  return requestClient.get<{ items: CommerceApi.PaymentConfig[] }>(
+    "/admin/platform/commerce/payment/config",
+  );
+}
+
+export async function saveCommercePaymentConfigApi(data: CommerceApi.PaymentConfigSaveParams) {
+  return requestClient.post("/admin/platform/commerce/payment/config/save", data);
 }
 
 export async function getCommercePaymentListApi(params: Record<string, any>) {

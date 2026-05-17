@@ -37,6 +37,14 @@ func (c *cCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaym
 	return service.Commerce().PaymentChannelList(ctx, req)
 }
 
+func (c *cCommerce) PaymentConfig(ctx context.Context, req *v1.CommercePaymentConfigReq) (res *v1.CommercePaymentConfigRes, err error) {
+	return service.Commerce().PaymentConfig(ctx, req)
+}
+
+func (c *cCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePaymentConfigSaveReq) (res *v1.CommercePaymentConfigSaveRes, err error) {
+	return service.Commerce().PaymentConfigSave(ctx, req)
+}
+
 func (c *cCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
 	return service.Commerce().PaymentCallback(ctx, req)
 }

@@ -34,6 +34,22 @@ func normalizeTenantId(tenantId string) string {
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
 	tenantId := normalizeTenantId(req.TenantId)
+	defer func() {
+		success := err == nil
+		msg := "登录成功"
+		if !success {
+			msg = "登录失败"
+			if err != nil {
+				msg = err.Error()
+			}
+		}
+		if res != nil && res.TenantId != "" {
+			tenantId = res.TenantId
+		}
+		if logErr := LoginLog().Record(ctx, tenantId, req.Username, success, msg); logErr != nil {
+			g.Log().Warningf(ctx, "写入登录日志失败: %v", logErr)
+		}
+	}()
 
 	var user struct {
 		Id       int64  `json:"id"`

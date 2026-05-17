@@ -3,11 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/consts"
+	"vogo/utility"
 )
 
 type sLoginLog struct{}
@@ -16,6 +19,75 @@ var loginLogService = &sLoginLog{}
 
 func LoginLog() *sLoginLog {
 	return loginLogService
+}
+
+func loginLogStatus(success bool) int {
+	if success {
+		return 1
+	}
+	return 2
+}
+
+// Record 写入登录日志。
+func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, success bool, msg string) error {
+	if tenantId == "" {
+		tenantId = "default"
+	}
+	if msg == "" {
+		msg = "登录失败"
+		if success {
+			msg = "登录成功"
+		}
+	}
+
+	var (
+		ip        string
+		userAgent string
+	)
+	if r := g.RequestFromCtx(ctx); r != nil {
+		ip = r.GetClientIp()
+		userAgent = r.UserAgent()
+	}
+	browser, osName := parseLoginUserAgent(userAgent)
+
+	_, err := g.DB().Ctx(ctx).Exec(ctx,
+		`INSERT INTO shared.sys_login_log (id, tenant_id, username, ip, location, browser, os, status, msg, login_time)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		utility.GenID(), tenantId, username, ip, "", browser, osName, loginLogStatus(success), msg, time.Now(),
+	)
+	return err
+}
+
+func parseLoginUserAgent(userAgent string) (browser, osName string) {
+	ua := strings.ToLower(userAgent)
+	switch {
+	case strings.Contains(ua, "edg/"):
+		browser = "Edge"
+	case strings.Contains(ua, "chrome/"):
+		browser = "Chrome"
+	case strings.Contains(ua, "firefox/"):
+		browser = "Firefox"
+	case strings.Contains(ua, "safari/"):
+		browser = "Safari"
+	default:
+		browser = "Unknown"
+	}
+
+	switch {
+	case strings.Contains(ua, "windows"):
+		osName = "Windows"
+	case strings.Contains(ua, "mac os"):
+		osName = "macOS"
+	case strings.Contains(ua, "linux"):
+		osName = "Linux"
+	case strings.Contains(ua, "android"):
+		osName = "Android"
+	case strings.Contains(ua, "iphone") || strings.Contains(ua, "ipad"):
+		osName = "iOS"
+	default:
+		osName = "Unknown"
+	}
+	return
 }
 
 // List 获取登录日志分页列表

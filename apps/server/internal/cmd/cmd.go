@@ -49,6 +49,7 @@ var (
 				group.Group("/", func(group *ghttp.RouterGroup) {
 					group.Middleware(middleware.AdminAuth)
 					group.Middleware(middleware.TenantResolver)
+					group.Middleware(middleware.Permission)
 					group.Middleware(middleware.OperLog)
 
 					group.Group("/auth", func(group *ghttp.RouterGroup) {

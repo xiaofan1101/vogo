@@ -254,6 +254,29 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	return codes, nil
 }
 
+// HasAnyAccessCode 判断用户是否拥有任一权限码。
+func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCodes []string) (bool, error) {
+	if len(requiredCodes) == 0 {
+		return true, nil
+	}
+
+	accessCodes, err := s.GetAccessCodes(ctx, userId)
+	if err != nil {
+		return false, err
+	}
+
+	accessCodeMap := make(map[string]bool, len(accessCodes))
+	for _, code := range accessCodes {
+		accessCodeMap[code] = true
+	}
+	for _, code := range requiredCodes {
+		if accessCodeMap[code] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // buildMenuTree 构建前端路由菜单树
 func buildMenuTree(items []v1.MenuItem, pid int64) []v1.MenuItem {
 	var tree []v1.MenuItem

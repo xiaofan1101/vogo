@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -101,6 +102,21 @@ func TestCommerceInvoiceStatusTransitions(t *testing.T) {
 		t.Assert(canTransitCommerceInvoiceStatus("voided", "issued"), false)
 
 		_, err = normalizeCommerceInvoiceStatus("paid")
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestNormalizeCommerceInvoiceFile(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		attachmentId, fileURL, err := normalizeCommerceInvoiceFile(7, " https://example.com/invoice.pdf ")
+		t.AssertNil(err)
+		t.Assert(attachmentId, int64(7))
+		t.Assert(fileURL, "https://example.com/invoice.pdf")
+
+		_, _, err = normalizeCommerceInvoiceFile(-1, "")
+		t.AssertNE(err, nil)
+
+		_, _, err = normalizeCommerceInvoiceFile(0, strings.Repeat("x", 513))
 		t.AssertNE(err, nil)
 	})
 }

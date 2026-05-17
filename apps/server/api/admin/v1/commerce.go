@@ -236,19 +236,21 @@ type CommerceInvoiceListRes struct {
 
 // CommerceInvoiceItem 发票列表项
 type CommerceInvoiceItem struct {
-	Id          string `json:"id"`
-	TenantId    string `json:"tenantId"`
-	TenantName  string `json:"tenantName"`
-	OrderId     string `json:"orderId"`
-	OrderNo     string `json:"orderNo"`
-	Title       string `json:"title"`
-	TaxNo       string `json:"taxNo"`
-	InvoiceNo   string `json:"invoiceNo"`
-	AmountCents int64  `json:"amountCents"`
-	Status      string `json:"status"`
-	Remark      string `json:"remark"`
-	IssuedAt    string `json:"issuedAt"`
-	CreatedAt   string `json:"createdAt"`
+	Id           string `json:"id"`
+	TenantId     string `json:"tenantId"`
+	TenantName   string `json:"tenantName"`
+	OrderId      string `json:"orderId"`
+	OrderNo      string `json:"orderNo"`
+	Title        string `json:"title"`
+	TaxNo        string `json:"taxNo"`
+	InvoiceNo    string `json:"invoiceNo"`
+	AmountCents  int64  `json:"amountCents"`
+	Status       string `json:"status"`
+	Remark       string `json:"remark"`
+	AttachmentId int64  `json:"attachmentId"`
+	FileUrl      string `json:"fileUrl"`
+	IssuedAt     string `json:"issuedAt"`
+	CreatedAt    string `json:"createdAt"`
 }
 
 // CommerceInvoiceApplyReq 发票申请请求
@@ -267,11 +269,13 @@ type CommerceInvoiceApplyRes struct {
 
 // CommerceInvoiceStatusReq 发票状态流转请求
 type CommerceInvoiceStatusReq struct {
-	g.Meta    `path:"/invoice/status" method:"post" tags:"商业化" summary:"流转发票状态"`
-	Id        string `json:"id" v:"required#发票ID不能为空"`
-	Status    string `json:"status" v:"required#发票状态不能为空"`
-	InvoiceNo string `json:"invoiceNo"`
-	Remark    string `json:"remark"`
+	g.Meta       `path:"/invoice/status" method:"post" tags:"商业化" summary:"流转发票状态"`
+	Id           string `json:"id" v:"required#发票ID不能为空"`
+	Status       string `json:"status" v:"required#发票状态不能为空"`
+	InvoiceNo    string `json:"invoiceNo"`
+	AttachmentId int64  `json:"attachmentId" v:"min:0#发票附件ID不能小于0"`
+	FileUrl      string `json:"fileUrl" v:"max-length:512#电子发票文件地址不能超过512个字符"`
+	Remark       string `json:"remark"`
 }
 
 // CommerceInvoiceStatusRes 发票状态流转响应

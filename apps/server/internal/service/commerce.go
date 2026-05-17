@@ -187,6 +187,17 @@ func canTransitCommerceInvoiceStatus(from, to string) bool {
 	}
 }
 
+func normalizeCommerceInvoiceFile(attachmentId int64, fileURL string) (int64, string, error) {
+	if attachmentId < 0 {
+		return 0, "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票附件ID不能小于0")
+	}
+	fileURL = strings.TrimSpace(fileURL)
+	if len(fileURL) > 512 {
+		return 0, "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "电子发票文件地址不能超过512个字符")
+	}
+	return attachmentId, fileURL, nil
+}
+
 func normalizeCommerceContractStatus(status string) (string, error) {
 	status = strings.ToLower(strings.TrimSpace(status))
 	switch status {
@@ -768,6 +779,7 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceList
 		SELECT i.id, i.tenant_id, COALESCE(t.name, '') AS tenant_name, i.order_id,
 		       COALESCE(o.order_no, '') AS order_no, i.title, i.tax_no, i.invoice_no,
 		       i.amount_cents, i.status, i.remark,
+		       COALESCE(i.attachment_id, 0) AS attachment_id, COALESCE(i.file_url, '') AS file_url,
 		       COALESCE(to_char(i.issued_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS issued_at,
 		       COALESCE(to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
 		  FROM public.tenant_invoice i
@@ -828,6 +840,10 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceSt
 	if status == commerceInvoiceStatusIssued && invoiceNo == "" {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "开具发票必须填写发票号码")
 	}
+	attachmentId, fileURL, err := normalizeCommerceInvoiceFile(req.AttachmentId, req.FileUrl)
+	if err != nil {
+		return nil, err
+	}
 
 	var result v1.CommerceInvoiceStatusRes
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
@@ -858,9 +874,11 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceSt
 			       issued_at = CASE WHEN $1 = 'issued' THEN $3 ELSE issued_at END,
 			       remark = $4,
 			       updated_by = $5,
-			       updated_at = $3
+			       updated_at = $3,
+			       attachment_id = CASE WHEN $1 = 'issued' THEN $7 ELSE attachment_id END,
+			       file_url = CASE WHEN $1 = 'issued' THEN $8 ELSE file_url END
 			 WHERE id = $6 AND deleted_at IS NULL
-		`, status, invoiceNo, now, req.Remark, ctxUserId(ctx), invoice.Id); err != nil {
+		`, status, invoiceNo, now, req.Remark, ctxUserId(ctx), invoice.Id, attachmentId, fileURL); err != nil {
 			return err
 		}
 		result.Id = invoice.Id

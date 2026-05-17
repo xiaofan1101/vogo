@@ -74,6 +74,8 @@ export namespace CommerceApi {
     amountCents: number;
     status: string;
     remark: string;
+    attachmentId: number;
+    fileUrl: string;
     issuedAt: string;
     createdAt: string;
   }

@@ -82,6 +82,8 @@ const payForm = reactive({
 });
 const invoiceStatusOpen = ref(false);
 const invoiceStatusForm = reactive({
+  attachmentId: 0,
+  fileUrl: "",
   id: "",
   invoiceNo: "",
   remark: "",
@@ -140,6 +142,7 @@ const invoiceColumns = [
   { dataIndex: "title", title: "抬头", width: 180 },
   { dataIndex: "invoiceNo", title: "发票号", width: 150 },
   { dataIndex: "amountCents", title: "金额", width: 110 },
+  { dataIndex: "fileUrl", title: "电子文件", width: 100 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "issuedAt", title: "开具时间", width: 180 },
   { fixed: "right" as const, key: "action", title: "操作", width: 170 },
@@ -296,6 +299,8 @@ async function handleInvoiceApply() {
 }
 
 function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
+  invoiceStatusForm.attachmentId = status === "issued" ? invoice.attachmentId : 0;
+  invoiceStatusForm.fileUrl = status === "issued" ? invoice.fileUrl : "";
   invoiceStatusForm.id = invoice.id;
   invoiceStatusForm.invoiceNo = status === "issued" ? invoice.invoiceNo : "";
   invoiceStatusForm.remark = "";
@@ -456,6 +461,10 @@ onMounted(async () => {
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'amountCents'">
                 {{ money(record.amountCents) }}
+              </template>
+              <template v-if="column.dataIndex === 'fileUrl'">
+                <a v-if="record.fileUrl" :href="record.fileUrl" target="_blank">查看</a>
+                <span v-else>-</span>
               </template>
               <template v-if="column.dataIndex === 'status'">
                 <a-tag :color="orderStatusMap[record.status as number]?.color">
@@ -778,6 +787,16 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="发票号码" required>
           <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
+        </a-form-item>
+        <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="附件ID">
+          <a-input-number
+            v-model:value="invoiceStatusForm.attachmentId"
+            :min="0"
+            style="width: 100%"
+          />
+        </a-form-item>
+        <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="电子文件URL">
+          <a-input v-model:value="invoiceStatusForm.fileUrl" allow-clear />
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="invoiceStatusForm.remark" :rows="3" />

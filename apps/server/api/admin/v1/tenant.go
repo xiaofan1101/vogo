@@ -72,6 +72,9 @@ type TenantQuotaInfo struct {
 	PackageValue int64  `json:"packageValue"`
 	OverrideVal  *int64 `json:"overrideValue"`
 	CurrentUsage int64  `json:"currentUsage"`
+	Limit        int64  `json:"limit"`
+	Percent      int    `json:"percent"`
+	WarnLevel    string `json:"warnLevel"`
 }
 
 // TenantEditReq 租户编辑请求（创建/更新）
@@ -115,7 +118,7 @@ type TenantDeleteRes struct{}
 type TenantStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"租户管理" summary:"修改租户状态"`
 	Id     string `json:"id" v:"required#租户ID不能为空"`
-	Status int    `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Status int    `json:"status" v:"required|in:1,2,3,4#状态不能为空|状态值无效"`
 }
 
 // TenantStatusRes 租户状态修改响应
@@ -148,4 +151,43 @@ type TenantStatsRes struct {
 	UserCount    int64 `json:"userCount"`
 	StorageUsage int64 `json:"storageUsage"`
 	AppCount     int64 `json:"appCount"`
+}
+
+// TenantRenewReq 租户续费请求
+type TenantRenewReq struct {
+	g.Meta `path:"/renew" method:"post" tags:"租户管理" summary:"租户续费"`
+	Id     string `json:"id" v:"required#租户ID不能为空"`
+	Months int    `json:"months" v:"required|min:1|max:120#续费月数不能为空|续费月数不能小于1|续费月数不能超过120"`
+	Remark string `json:"remark"`
+}
+
+// TenantRenewRes 租户续费响应
+type TenantRenewRes struct {
+	ExpireAt string `json:"expireAt"`
+}
+
+// TenantRenewRecordListReq 续费记录列表请求
+type TenantRenewRecordListReq struct {
+	g.Meta   `path:"/renew-records" method:"get" tags:"租户管理" summary:"获取租户续费记录"`
+	TenantId string `json:"tenantId" v:"required#租户ID不能为空"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+}
+
+// TenantRenewRecordListRes 续费记录列表响应
+type TenantRenewRecordListRes struct {
+	Items []TenantRenewRecordItem `json:"items"`
+	Total int                     `json:"total"`
+}
+
+// TenantRenewRecordItem 续费记录项
+type TenantRenewRecordItem struct {
+	Id          string `json:"id"`
+	TenantId    string `json:"tenantId"`
+	Months      int    `json:"months"`
+	OldExpireAt string `json:"oldExpireAt"`
+	NewExpireAt string `json:"newExpireAt"`
+	OperatorId  int64  `json:"operatorId"`
+	Remark      string `json:"remark"`
+	CreatedAt   string `json:"createdAt"`
 }

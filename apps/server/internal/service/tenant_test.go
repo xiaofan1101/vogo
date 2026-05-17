@@ -46,6 +46,13 @@ func TestValidateTenantId(t *testing.T) {
 	})
 }
 
+func TestNormalizeTenantHost(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(normalizeTenantHost("Acme.Example.com:443"), "acme.example.com")
+		t.Assert(normalizeTenantHost(" acme.example.com "), "acme.example.com")
+	})
+}
+
 func TestEffectiveQuotaLimit(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(effectiveQuotaLimit(10, nil), int64(10))
@@ -64,6 +71,17 @@ func TestQuotaExceeded(t *testing.T) {
 		t.Assert(quotaExceeded(10, 9, 1), false)
 		t.Assert(quotaExceeded(10, 10, 1), true)
 		t.Assert(quotaExceeded(10, 9, 2), true)
+	})
+}
+
+func TestQuotaUsageLevel(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(quotaUsageLevel(0, 99), "")
+		t.Assert(quotaUsageLevel(100, 79), "")
+		t.Assert(quotaUsageLevel(100, 80), "80")
+		t.Assert(quotaUsageLevel(100, 90), "90")
+		t.Assert(quotaUsageLevel(100, 100), "100")
+		t.Assert(quotaUsageLevel(100, 150), "100")
 	})
 }
 

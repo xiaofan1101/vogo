@@ -33,6 +33,7 @@ var tenantScopedTables = []string{
 	"sys_login_log",
 	"sys_attachment",
 	"sys_cron",
+	"sys_cron_log",
 	"admin_notice",
 	"gen_codes",
 }

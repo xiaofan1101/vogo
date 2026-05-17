@@ -200,6 +200,10 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 		if v, ok := overrideMap[q.Key]; ok {
 			quotas[i].OverrideVal = &v
 		}
+		limit := effectiveQuotaLimit(q.PackageValue, quotas[i].OverrideVal)
+		quotas[i].Limit = limit
+		quotas[i].Percent = quotaUsagePercent(limit, q.CurrentUsage)
+		quotas[i].WarnLevel = quotaUsageLevel(limit, q.CurrentUsage)
 	}
 
 	return quotas, nil
@@ -216,6 +220,31 @@ func quotaExceeded(limit, currentUsage, delta int64) bool {
 	return limit > 0 && currentUsage+delta > limit
 }
 
+func quotaUsagePercent(limit, usage int64) int {
+	if limit <= 0 {
+		return 0
+	}
+	percent := int((usage * 100) / limit)
+	if percent > 100 {
+		return 100
+	}
+	return percent
+}
+
+func quotaUsageLevel(limit, usage int64) string {
+	percent := quotaUsagePercent(limit, usage)
+	switch {
+	case percent >= 100:
+		return "100"
+	case percent >= 90:
+		return "90"
+	case percent >= 80:
+		return "80"
+	default:
+		return ""
+	}
+}
+
 func quotaColumn(key string) (string, error) {
 	switch key {
 	case "max_users":
@@ -227,6 +256,52 @@ func quotaColumn(key string) (string, error) {
 	default:
 		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
 	}
+}
+
+func parseTenantTime(value string) (time.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return time.Time{}, nil
+	}
+	formats := []string{
+		time.RFC3339,
+		"2006-01-02 15:04:05-07",
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+	}
+	for _, format := range formats {
+		if parsed, err := time.Parse(format, value); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("无效的时间格式: %s", value)
+}
+
+func calculateRenewExpireAt(currentExpireAt string, months int, now time.Time) (time.Time, error) {
+	if months <= 0 {
+		return time.Time{}, fmt.Errorf("续费月数必须大于0")
+	}
+	base := now
+	current, err := parseTenantTime(currentExpireAt)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if !current.IsZero() && current.After(now) {
+		base = current
+	}
+	return base.AddDate(0, months, 0), nil
+}
+
+func tenantArchivePurgeAfter(now time.Time) time.Time {
+	return now.AddDate(0, 0, 30)
+}
+
+func normalizeTenantHost(host string) string {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if idx := strings.Index(host, ":"); idx >= 0 {
+		host = host[:idx]
+	}
+	return host
 }
 
 func (s *sTenant) getEffectiveQuotaLimit(ctx context.Context, tenantId, key string) (int64, error) {
@@ -314,6 +389,105 @@ func (s *sTenant) EnsureQuotaAvailable(ctx context.Context, tenantId, key string
 	return nil
 }
 
+// PublicConfig 获取登录页可公开读取的租户品牌配置。
+func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigReq) (*v1.TenantPublicConfigRes, error) {
+	host := normalizeTenantHost(req.Host)
+	if host == "" {
+		if r := ghttp.RequestFromCtx(ctx); r != nil {
+			host = normalizeTenantHost(r.Host)
+		}
+	}
+
+	where := "deleted_at IS NULL"
+	args := []interface{}{}
+	if req.TenantId != "" {
+		where += " AND id = $1"
+		args = append(args, req.TenantId)
+	} else if host != "" {
+		where += " AND LOWER(domain) = $1"
+		args = append(args, host)
+	} else {
+		where += " AND id = 'default'"
+	}
+
+	var row struct {
+		v1.TenantPublicConfigRes
+		Status int `json:"status"`
+	}
+	err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
+		SELECT id AS tenant_id, name, COALESCE(NULLIF(system_name, ''), name) AS system_name,
+		       domain, logo, theme, status
+		  FROM public.tenant
+		 WHERE %s
+		 LIMIT 1
+	`, where), args...).Scan(&row)
+	if err != nil {
+		return nil, err
+	}
+	result := row.TenantPublicConfigRes
+	if result.TenantId == "" {
+		return nil, fmt.Errorf("未找到租户公开配置")
+	}
+	if row.Status != consts.TenantStatusEnabled && result.TenantId != "default" {
+		return nil, fmt.Errorf("租户未启用")
+	}
+	if result.Theme == nil {
+		result.Theme = map[string]interface{}{}
+	}
+	return &result, nil
+}
+
+// NotifyQuotaThreshold 在租户达到 80/90/100 配额阈值时生成一次通知。
+func (s *sTenant) NotifyQuotaThreshold(ctx context.Context, tenantId, key string) error {
+	limit, err := s.getEffectiveQuotaLimit(ctx, tenantId, key)
+	if err != nil {
+		return err
+	}
+	usage, err := s.getQuotaUsage(ctx, tenantId, key)
+	if err != nil {
+		return err
+	}
+	level := quotaUsageLevel(limit, usage)
+	if level == "" {
+		return nil
+	}
+
+	remark := fmt.Sprintf("quota:%s:%s", key, level)
+	countVal, err := g.DB().Ctx(ctx).Raw(
+		`SELECT COUNT(*) FROM admin_notice WHERE tenant_id = $1 AND remark = $2 AND deleted_at IS NULL`,
+		tenantId, remark,
+	).Value()
+	if err != nil {
+		return err
+	}
+	if countVal.Int() > 0 {
+		return nil
+	}
+
+	title := fmt.Sprintf("配额使用已达到 %s%%", level)
+	content := fmt.Sprintf("租户 %s 的 %s 配额使用量已达到 %s%%（%d/%d），请及时处理。", tenantId, quotaDisplayName(key), level, usage, limit)
+	_, err = g.DB().Ctx(ctx).Exec(ctx,
+		`INSERT INTO admin_notice
+			(id, tenant_id, title, content, type, status, sort, remark, created_at)
+		 VALUES ($1, $2, $3, $4, 2, 1, 0, $5, $6)`,
+		utility.GenID(), tenantId, title, content, remark, time.Now(),
+	)
+	return err
+}
+
+func quotaDisplayName(key string) string {
+	switch key {
+	case "max_users":
+		return "用户数"
+	case "max_storage":
+		return "存储空间"
+	case "max_apps":
+		return "应用数"
+	default:
+		return key
+	}
+}
+
 // Edit 创建或更新租户
 func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEditRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
@@ -346,6 +520,7 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 		if err != nil {
 			return nil, err
 		}
+		_ = Audit().RecordPlatform(ctx, "tenant", "edit", req.Id, nil, req)
 		return &v1.TenantEditRes{}, nil
 	}
 
@@ -399,6 +574,9 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 			if err := s.initIsolatedSchemaTx(ctx, tx, schemaName); err != nil {
 				return fmt.Errorf("创建租户 schema 失败: %v", err)
 			}
+			if err := TenantMigration().RecordInitialVersionTx(ctx, tx, tenantId, schemaName); err != nil {
+				return fmt.Errorf("记录租户 schema 版本失败: %v", err)
+			}
 		}
 
 		if err = setTenantScopeTx(ctx, tx, tenantId, schemaName); err != nil {
@@ -418,6 +596,7 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	if err != nil {
 		return nil, err
 	}
+	_ = Audit().RecordPlatform(ctx, "tenant", "create", tenantId, nil, req)
 
 	return &v1.TenantEditRes{Id: tenantId, AdminPassword: adminPassword}, nil
 }
@@ -584,19 +763,27 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
+	now := time.Now()
+	nowText := now.Format("2006-01-02 15:04:05")
+	purgeAfter := tenantArchivePurgeAfter(now)
 
 	for _, id := range ids {
 		if id == "default" {
 			return fmt.Errorf("默认租户不允许删除")
 		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE public.tenant SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND deleted_at IS NULL`,
-			userId, now, id,
+			`UPDATE public.tenant
+			    SET deleted_by=$1, deleted_at=$2, archive_status='pending', purge_after=$3
+			  WHERE id=$4 AND deleted_at IS NULL`,
+			userId, nowText, purgeAfter, id,
 		)
 		if err != nil {
 			return err
 		}
+		_ = Audit().RecordPlatform(ctx, "tenant", "delete", id, nil, map[string]interface{}{
+			"archiveStatus": "pending",
+			"purgeAfter":    purgeAfter,
+		})
 	}
 	return nil
 }
@@ -614,7 +801,120 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 		`UPDATE public.tenant SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND deleted_at IS NULL`,
 		status, userId, now, id,
 	)
+	if err == nil {
+		_ = Audit().RecordPlatform(ctx, "tenant", "status", id, nil, map[string]interface{}{"status": status})
+	}
 	return err
+}
+
+// Renew 租户续费，并把已过期/停用租户恢复为启用。
+func (s *sTenant) Renew(ctx context.Context, req *v1.TenantRenewReq) (*v1.TenantRenewRes, error) {
+	if req.Id == "default" {
+		return nil, fmt.Errorf("默认租户不需要续费")
+	}
+
+	r := ghttp.RequestFromCtx(ctx)
+	userId := int64(0)
+	if r != nil {
+		userId = r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	}
+
+	var row struct {
+		Id       string `json:"id"`
+		ExpireAt string `json:"expire_at"`
+	}
+	err := g.DB().Ctx(ctx).Raw(
+		`SELECT id, COALESCE(to_char(expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at
+		   FROM public.tenant
+		  WHERE id = $1 AND deleted_at IS NULL`,
+		req.Id,
+	).Scan(&row)
+	if err != nil {
+		return nil, err
+	}
+	if row.Id == "" {
+		return nil, fmt.Errorf("租户不存在")
+	}
+
+	now := time.Now().UTC()
+	newExpireAt, err := calculateRenewExpireAt(row.ExpireAt, req.Months, now)
+	if err != nil {
+		return nil, err
+	}
+
+	var oldExpireAt interface{}
+	if row.ExpireAt != "" {
+		parsed, err := parseTenantTime(row.ExpireAt)
+		if err != nil {
+			return nil, err
+		}
+		oldExpireAt = parsed
+	}
+
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE public.tenant
+			    SET expire_at=$1, status=$2, archive_status='active', purge_after=NULL,
+			        updated_by=$3, updated_at=$4
+			  WHERE id=$5 AND deleted_at IS NULL`,
+			newExpireAt, consts.TenantStatusEnabled, userId, now, req.Id,
+		); err != nil {
+			return err
+		}
+
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO public.tenant_renewal_record
+				(id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			fmt.Sprintf("%d", utility.GenID()), req.Id, req.Months, oldExpireAt, newExpireAt, userId, req.Remark, now,
+		)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	_ = Audit().RecordPlatform(ctx, "tenant", "renew", req.Id, map[string]interface{}{"expireAt": row.ExpireAt}, map[string]interface{}{
+		"expireAt": newExpireAt.Format(time.RFC3339),
+		"months":   req.Months,
+	})
+
+	return &v1.TenantRenewRes{ExpireAt: newExpireAt.Format(time.RFC3339)}, nil
+}
+
+// RenewRecords 获取租户续费记录。
+func (s *sTenant) RenewRecords(ctx context.Context, req *v1.TenantRenewRecordListReq) (*v1.TenantRenewRecordListRes, error) {
+	where := "tenant_id = $1"
+	args := []interface{}{req.TenantId}
+
+	totalVal, err := g.DB().Ctx(ctx).Raw(
+		"SELECT COUNT(*) FROM public.tenant_renewal_record WHERE "+where,
+		args...,
+	).Value()
+	if err != nil {
+		return nil, err
+	}
+
+	offset := (req.Page - 1) * req.PageSize
+	args = append(args, req.PageSize, offset)
+	var items []v1.TenantRenewRecordItem
+	err = g.DB().Ctx(ctx).Raw(`
+		SELECT id, tenant_id, months,
+		       COALESCE(to_char(old_expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS old_expire_at,
+		       to_char(new_expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS new_expire_at,
+		       operator_id, remark,
+		       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at
+		  FROM public.tenant_renewal_record
+		 WHERE tenant_id = $1
+		 ORDER BY created_at DESC
+		 LIMIT $2 OFFSET $3
+	`, args...).Scan(&items)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []v1.TenantRenewRecordItem{}
+	}
+	return &v1.TenantRenewRecordListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
 // QuotaEdit 更新租户配额覆盖
@@ -658,6 +958,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *v1.TenantQuotaEditReq) err
 			}
 		}
 	}
+	_ = Audit().RecordPlatform(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)
 	return nil
 }
 

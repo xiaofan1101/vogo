@@ -97,19 +97,54 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
 	"POST /admin/gen/execute":      {codes: []string{"dev:gen:execute"}},
 
-	"GET /admin/tenant/package/list":    {codes: []string{"tenant:package:list"}},
-	"GET /admin/tenant/package/detail":  {codes: []string{"tenant:package:detail"}},
-	"POST /admin/tenant/package/edit":   {codes: []string{"tenant:package:edit"}},
-	"POST /admin/tenant/package/delete": {codes: []string{"tenant:package:delete"}},
-	"POST /admin/tenant/package/status": {codes: []string{"tenant:package:status"}},
+	"GET /admin/platform/gen/table/list":    {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/column/list":   {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/list":          {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/detail":        {codes: []string{"dev:gen:detail"}},
+	"GET /admin/platform/gen/preview":       {codes: []string{"dev:gen:preview"}},
+	"GET /admin/platform/gen/selects":       {codes: []string{"dev:gen:list"}},
+	"POST /admin/platform/gen/edit":         {codes: []string{"dev:gen:edit"}},
+	"POST /admin/platform/gen/delete":       {codes: []string{"dev:gen:delete"}},
+	"POST /admin/platform/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
+	"POST /admin/platform/gen/execute":      {codes: []string{"dev:gen:execute"}},
 
-	"GET /admin/tenant/list":    {codes: []string{"tenant:list"}},
-	"GET /admin/tenant/detail":  {codes: []string{"tenant:detail"}},
-	"GET /admin/tenant/stats":   {codes: []string{"tenant:stats"}},
-	"POST /admin/tenant/edit":   {codes: []string{"tenant:edit"}},
-	"POST /admin/tenant/delete": {codes: []string{"tenant:delete"}},
-	"POST /admin/tenant/status": {codes: []string{"tenant:status"}},
-	"POST /admin/tenant/quota":  {codes: []string{"tenant:quota"}},
+	"GET /admin/tenant/package/list":         {codes: []string{"tenant:package:list"}},
+	"GET /admin/tenant/package/detail":       {codes: []string{"tenant:package:detail"}},
+	"GET /admin/tenant/package/sync-preview": {codes: []string{"tenant:package:sync-preview"}},
+	"POST /admin/tenant/package/edit":        {codes: []string{"tenant:package:edit"}},
+	"POST /admin/tenant/package/delete":      {codes: []string{"tenant:package:delete"}},
+	"POST /admin/tenant/package/status":      {codes: []string{"tenant:package:status"}},
+	"POST /admin/tenant/package/sync":        {codes: []string{"tenant:package:sync"}},
+
+	"GET /admin/tenant/list":          {codes: []string{"tenant:list"}},
+	"GET /admin/tenant/detail":        {codes: []string{"tenant:detail"}},
+	"GET /admin/tenant/stats":         {codes: []string{"tenant:stats"}},
+	"GET /admin/tenant/renew-records": {codes: []string{"tenant:renew-record:list"}},
+	"POST /admin/tenant/edit":         {codes: []string{"tenant:edit"}},
+	"POST /admin/tenant/delete":       {codes: []string{"tenant:delete"}},
+	"POST /admin/tenant/status":       {codes: []string{"tenant:status"}},
+	"POST /admin/tenant/quota":        {codes: []string{"tenant:quota"}},
+	"POST /admin/tenant/renew":        {codes: []string{"tenant:renew"}},
+
+	"GET /admin/platform/package/list":         {codes: []string{"tenant:package:list"}},
+	"GET /admin/platform/package/detail":       {codes: []string{"tenant:package:detail"}},
+	"GET /admin/platform/package/sync-preview": {codes: []string{"tenant:package:sync-preview"}},
+	"POST /admin/platform/package/edit":        {codes: []string{"tenant:package:edit"}},
+	"POST /admin/platform/package/delete":      {codes: []string{"tenant:package:delete"}},
+	"POST /admin/platform/package/status":      {codes: []string{"tenant:package:status"}},
+	"POST /admin/platform/package/sync":        {codes: []string{"tenant:package:sync"}},
+
+	"GET /admin/platform/tenant/list":          {codes: []string{"tenant:list"}},
+	"GET /admin/platform/tenant/detail":        {codes: []string{"tenant:detail"}},
+	"GET /admin/platform/tenant/stats":         {codes: []string{"tenant:stats"}},
+	"GET /admin/platform/tenant/renew-records": {codes: []string{"tenant:renew-record:list"}},
+	"POST /admin/platform/tenant/edit":         {codes: []string{"tenant:edit"}},
+	"POST /admin/platform/tenant/delete":       {codes: []string{"tenant:delete"}},
+	"POST /admin/platform/tenant/status":       {codes: []string{"tenant:status"}},
+	"POST /admin/platform/tenant/quota":        {codes: []string{"tenant:quota"}},
+	"POST /admin/platform/tenant/renew":        {codes: []string{"tenant:renew"}},
+
+	"GET /admin/platform/audit/list": {codes: []string{"platform:audit:list"}},
 }
 
 // Permission 按菜单按钮权限码拦截后台写操作。
@@ -203,7 +238,9 @@ func isPlatformControlPath(path string) bool {
 	return path == "/admin/tenant" ||
 		strings.HasPrefix(path, "/admin/tenant/") ||
 		path == "/admin/gen" ||
-		strings.HasPrefix(path, "/admin/gen/")
+		strings.HasPrefix(path, "/admin/gen/") ||
+		path == "/admin/platform" ||
+		strings.HasPrefix(path, "/admin/platform/")
 }
 
 func canAccessPlatformControlPath(tenantId, path string) bool {

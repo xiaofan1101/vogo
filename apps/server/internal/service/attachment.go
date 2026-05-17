@@ -20,6 +20,12 @@ import (
 
 type sAttachment struct{}
 
+type attachmentStorageDriver interface {
+	Save(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error)
+}
+
+type localAttachmentStorage struct{}
+
 var attachmentService = &sAttachment{}
 
 func Attachment() *sAttachment {
@@ -100,7 +106,11 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	if req.File != nil {
-		fileReq, err := s.buildLocalUploadReq(ctx, tenantId, req)
+		driver, err := attachmentDriver(ctx)
+		if err != nil {
+			return 0, err
+		}
+		fileReq, err := driver.Save(ctx, tenantId, req)
 		if err != nil {
 			return 0, err
 		}
@@ -122,12 +132,32 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	if err != nil {
 		return 0, err
 	}
+	if err := Tenant().NotifyQuotaThreshold(ctx, tenantId, "max_storage"); err != nil {
+		g.Log().Warningf(ctx, "生成存储配额通知失败: %v", err)
+	}
 	return id, nil
 }
 
-func (s *sAttachment) buildLocalUploadReq(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error) {
+func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
+	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.driver", "local").String()))
+	switch driver {
+	case "", "local":
+		return localAttachmentStorage{}, nil
+	case "s3", "minio", "oss":
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "当前存储驱动未配置")
+	default:
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+	}
+}
+
+func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error) {
 	maxSizeMb := g.Cfg().MustGet(ctx, "upload.maxSizeMb", 100).Int64()
 	if err := validateUploadSize(req.File.Size, maxSizeMb); err != nil {
+		return nil, err
+	}
+
+	originalName := sanitizeUploadFilename(req.File.Filename)
+	if err := validateUploadExtension(originalName, uploadAllowedExtensions(ctx)); err != nil {
 		return nil, err
 	}
 
@@ -140,7 +170,6 @@ func (s *sAttachment) buildLocalUploadReq(ctx context.Context, tenantId string, 
 		return nil, err
 	}
 
-	originalName := sanitizeUploadFilename(req.File.Filename)
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(originalName)), ".")
 	path := gfile.Join(dstDir, savedName)
 	url := fmt.Sprintf("%s/%s/%s/%s", publicPrefix, tenantId, dateDir, savedName)
@@ -154,6 +183,26 @@ func (s *sAttachment) buildLocalUploadReq(ctx context.Context, tenantId string, 
 		Driver:   "local",
 		Path:     path,
 	}, nil
+}
+
+func uploadAllowedExtensions(ctx context.Context) []string {
+	value := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip").String())
+	if value == "" {
+		return nil
+	}
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		ext := strings.ToLower(strings.TrimSpace(part))
+		if ext == "" {
+			continue
+		}
+		if !strings.HasPrefix(ext, ".") {
+			ext = "." + ext
+		}
+		result = append(result, ext)
+	}
+	return result
 }
 
 func bytesToMegabytes(size int64) int64 {
@@ -176,4 +225,17 @@ func validateUploadSize(size, maxSizeMb int64) error {
 		return nil
 	}
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件大小超过限制")
+}
+
+func validateUploadExtension(filename string, allowed []string) error {
+	if len(allowed) == 0 {
+		return nil
+	}
+	ext := strings.ToLower(filepath.Ext(filename))
+	for _, item := range allowed {
+		if ext == strings.ToLower(strings.TrimSpace(item)) {
+			return nil
+		}
+	}
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件类型不允许上传")
 }

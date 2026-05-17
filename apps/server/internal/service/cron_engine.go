@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 
 	"vogo/internal/consts"
+	"vogo/utility"
 )
 
 // CronFunc 定时任务函数签名
@@ -143,15 +144,37 @@ func (s *sCronEngine) addTaskInternal(ctx context.Context, tenantId string, task
 
 func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTarget string, fn CronFunc, concurrent bool) {
 	start := time.Now()
+	lockKey := cronLockKey(tenantId, invokeTarget)
+	lockOwner, acquired, err := tryAcquireCronLock(ctx, lockKey, 30*time.Minute)
+	if err != nil {
+		g.Log().Errorf(ctx, "定时任务 [%s] 获取分布式锁失败: %v", name, err)
+		return
+	}
+	if !acquired {
+		g.Log().Infof(ctx, "定时任务 [%s] 已由其他实例执行，跳过本次调度", name)
+		return
+	}
+	defer func() {
+		if err := releaseCronLock(ctx, lockKey, lockOwner); err != nil {
+			g.Log().Warningf(ctx, "定时任务 [%s] 释放分布式锁失败: %v", name, err)
+		}
+	}()
+
+	logId, logErr := recordCronStart(ctx, tenantId, name, invokeTarget, start)
+	if logErr != nil {
+		g.Log().Warningf(ctx, "定时任务 [%s] 写入开始日志失败: %v", name, logErr)
+	}
 
 	// recover panic
 	defer func() {
 		if r := recover(); r != nil {
+			if logId > 0 {
+				_ = recordCronFinish(ctx, tenantId, logId, 2, fmt.Sprintf("panic: %v", r), time.Since(start))
+			}
 			g.Log().Errorf(ctx, "定时任务 [%s] panic: %v", name, r)
 		}
 	}()
 
-	var err error
 	if isGlobalCronFunc(invokeTarget) {
 		err = fn(ctx)
 	} else {
@@ -160,11 +183,20 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 		})
 	}
 	duration := time.Since(start)
+	status := 1
+	errText := ""
 
 	if err != nil {
+		status = 2
+		errText = err.Error()
 		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败，耗时 %v: %v", name, duration, err)
 	} else {
 		g.Log().Infof(ctx, "定时任务 [%s] 执行成功，耗时 %v", name, duration)
+	}
+	if logId > 0 {
+		if err := recordCronFinish(ctx, tenantId, logId, status, errText, duration); err != nil {
+			g.Log().Warningf(ctx, "定时任务 [%s] 写入结束日志失败: %v", name, err)
+		}
 	}
 }
 
@@ -186,6 +218,66 @@ func (s *sCronEngine) RemoveTask(ctx context.Context, taskId int64) {
 
 func cronTaskKey(tenantId string, taskId int64) string {
 	return fmt.Sprintf("%s:%d", normalizeTenantId(tenantId), taskId)
+}
+
+func cronLockKey(tenantId, invokeTarget string) string {
+	return fmt.Sprintf("%s:%s", normalizeTenantId(tenantId), invokeTarget)
+}
+
+func tryAcquireCronLock(ctx context.Context, lockKey string, ttl time.Duration) (string, bool, error) {
+	owner := fmt.Sprintf("%d", utility.GenID())
+	expiresAt := time.Now().Add(ttl)
+	val, err := g.DB().Ctx(ctx).Raw(`
+		INSERT INTO public.cron_distributed_lock (lock_key, owner, expires_at, updated_at)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (lock_key)
+		DO UPDATE SET owner = EXCLUDED.owner,
+		              expires_at = EXCLUDED.expires_at,
+		              updated_at = NOW()
+		 WHERE public.cron_distributed_lock.expires_at < NOW()
+		    OR public.cron_distributed_lock.owner = EXCLUDED.owner
+		RETURNING owner
+	`, lockKey, owner, expiresAt).Value()
+	if err != nil {
+		return "", false, err
+	}
+	if val.IsNil() || val.String() != owner {
+		return owner, false, nil
+	}
+	return owner, true, nil
+}
+
+func releaseCronLock(ctx context.Context, lockKey, owner string) error {
+	_, err := g.DB().Ctx(ctx).Exec(ctx,
+		`DELETE FROM public.cron_distributed_lock WHERE lock_key = $1 AND owner = $2`,
+		lockKey, owner,
+	)
+	return err
+}
+
+func recordCronStart(ctx context.Context, tenantId, name, invokeTarget string, startedAt time.Time) (int64, error) {
+	id := utility.GenID()
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		_, err := g.DB().Ctx(ctx).Exec(ctx,
+			`INSERT INTO sys_cron_log (id, tenant_id, task_name, invoke_target, status, started_at)
+			 VALUES ($1, $2, $3, $4, 0, $5)`,
+			id, normalizeTenantId(tenantId), name, invokeTarget, startedAt,
+		)
+		return err
+	})
+	return id, err
+}
+
+func recordCronFinish(ctx context.Context, tenantId string, logId int64, status int, errText string, duration time.Duration) error {
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		_, err := g.DB().Ctx(ctx).Exec(ctx,
+			`UPDATE sys_cron_log
+			    SET status=$1, error=$2, duration=$3, finished_at=$4
+			  WHERE id=$5 AND tenant_id=$6`,
+			status, errText, int(duration.Milliseconds()), time.Now(), logId, normalizeTenantId(tenantId),
+		)
+		return err
+	})
 }
 
 func tenantIdFromContext(ctx context.Context) string {
@@ -228,10 +320,18 @@ func cleanExpiredLogs(ctx context.Context) error {
 			if err != nil {
 				return fmt.Errorf("清理登录日志失败: %w", err)
 			}
+			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_cron_log WHERE started_at < $1", cutoff)
+			if err != nil {
+				return fmt.Errorf("清理定时任务日志失败: %w", err)
+			}
 			return nil
 		}); err != nil {
 			return err
 		}
+	}
+
+	if err := Audit().CleanBefore(ctx, time.Now().AddDate(0, 0, -180)); err != nil {
+		return fmt.Errorf("清理平台审计日志失败: %w", err)
 	}
 
 	return nil

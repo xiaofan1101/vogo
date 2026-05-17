@@ -44,6 +44,7 @@ type TenantPackageDetailRes struct {
 	Id         string  `json:"id"`
 	Name       string  `json:"name"`
 	Code       string  `json:"code"`
+	Version    int     `json:"version"`
 	MaxUsers   int     `json:"maxUsers"`
 	MaxStorage int64   `json:"maxStorage"`
 	MaxApps    int     `json:"maxApps"`
@@ -90,3 +91,30 @@ type TenantPackageStatusReq struct {
 
 // TenantPackageStatusRes 套餐状态修改响应
 type TenantPackageStatusRes struct{}
+
+// TenantPackageSyncPreviewReq 套餐同步预览请求
+type TenantPackageSyncPreviewReq struct {
+	g.Meta `path:"/sync-preview" method:"get" tags:"套餐管理" summary:"预览套餐同步影响"`
+	Id     string `json:"id" v:"required#套餐ID不能为空"`
+}
+
+// TenantPackageSyncPreviewRes 套餐同步预览响应
+type TenantPackageSyncPreviewRes struct {
+	PackageId      string  `json:"packageId"`
+	PackageVersion int     `json:"packageVersion"`
+	TenantCount    int     `json:"tenantCount"`
+	MenuCount      int     `json:"menuCount"`
+	MenuIds        []int64 `json:"menuIds"`
+}
+
+// TenantPackageSyncReq 套餐同步请求
+type TenantPackageSyncReq struct {
+	g.Meta        `path:"/sync" method:"post" tags:"套餐管理" summary:"同步套餐菜单到关联租户"`
+	Id            string `json:"id" v:"required#套餐ID不能为空"`
+	RemoveMissing bool   `json:"removeMissing"`
+}
+
+// TenantPackageSyncRes 套餐同步响应
+type TenantPackageSyncRes struct {
+	TenantCount int `json:"tenantCount"`
+}

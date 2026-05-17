@@ -48,3 +48,13 @@ func (c *cTenant) QuotaEdit(ctx context.Context, req *v1.TenantQuotaEditReq) (re
 func (c *cTenant) Stats(ctx context.Context, req *v1.TenantStatsReq) (res *v1.TenantStatsRes, err error) {
 	return service.Tenant().Stats(ctx, req.Id)
 }
+
+// Renew 租户续费
+func (c *cTenant) Renew(ctx context.Context, req *v1.TenantRenewReq) (res *v1.TenantRenewRes, err error) {
+	return service.Tenant().Renew(ctx, req)
+}
+
+// RenewRecords 获取租户续费记录
+func (c *cTenant) RenewRecords(ctx context.Context, req *v1.TenantRenewRecordListReq) (res *v1.TenantRenewRecordListRes, err error) {
+	return service.Tenant().RenewRecords(ctx, req)
+}

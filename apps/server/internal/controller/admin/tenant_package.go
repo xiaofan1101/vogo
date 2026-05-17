@@ -38,3 +38,13 @@ func (c *cTenantPackage) SetStatus(ctx context.Context, req *v1.TenantPackageSta
 	err = service.TenantPackage().SetStatus(ctx, req.Id, req.Status)
 	return &v1.TenantPackageStatusRes{}, err
 }
+
+// SyncPreview 预览套餐同步影响
+func (c *cTenantPackage) SyncPreview(ctx context.Context, req *v1.TenantPackageSyncPreviewReq) (res *v1.TenantPackageSyncPreviewRes, err error) {
+	return service.TenantPackage().SyncPreview(ctx, req.Id)
+}
+
+// Sync 同步套餐菜单到关联租户
+func (c *cTenantPackage) Sync(ctx context.Context, req *v1.TenantPackageSyncReq) (res *v1.TenantPackageSyncRes, err error) {
+	return service.TenantPackage().Sync(ctx, req)
+}

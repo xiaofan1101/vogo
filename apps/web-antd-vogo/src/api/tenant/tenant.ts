@@ -40,6 +40,9 @@ export namespace TenantApi {
     packageValue: number;
     overrideValue: null | number;
     currentUsage: number;
+    limit: number;
+    percent: number;
+    warnLevel: string;
   }
   export interface ListParams {
     page?: number;
@@ -81,45 +84,80 @@ export namespace TenantApi {
     storageUsage: number;
     appCount: number;
   }
+  export interface RenewResult {
+    expireAt: string;
+  }
+  export interface RenewRecord {
+    id: string;
+    tenantId: string;
+    months: number;
+    oldExpireAt: string;
+    newExpireAt: string;
+    operatorId: number;
+    remark: string;
+    createdAt: string;
+  }
 }
 
 /** 获取租户列表 */
 export async function getTenantListApi(params: TenantApi.ListParams) {
-  return requestClient.get<{ items: TenantApi.Item[]; total: number }>("/admin/tenant/list", {
-    params,
-  });
+  return requestClient.get<{ items: TenantApi.Item[]; total: number }>(
+    "/admin/platform/tenant/list",
+    {
+      params,
+    },
+  );
 }
 
 /** 获取租户详情 */
 export async function getTenantDetailApi(id: string) {
-  return requestClient.get<TenantApi.Detail>("/admin/tenant/detail", {
+  return requestClient.get<TenantApi.Detail>("/admin/platform/tenant/detail", {
     params: { id },
   });
 }
 
 /** 编辑租户 */
 export async function editTenantApi(data: TenantApi.EditParams) {
-  return requestClient.post<TenantApi.EditResult>("/admin/tenant/edit", data);
+  return requestClient.post<TenantApi.EditResult>("/admin/platform/tenant/edit", data);
 }
 
 /** 删除租户 */
 export async function deleteTenantApi(ids: string[]) {
-  return requestClient.post("/admin/tenant/delete", { ids });
+  return requestClient.post("/admin/platform/tenant/delete", { ids });
 }
 
 /** 设置租户状态 */
 export async function setTenantStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/tenant/status", { id, status });
+  return requestClient.post("/admin/platform/tenant/status", { id, status });
 }
 
 /** 更新租户配额覆盖 */
 export async function editTenantQuotaApi(tenantId: string, quotas: TenantApi.QuotaParam[]) {
-  return requestClient.post("/admin/tenant/quota", { tenantId, quotas });
+  return requestClient.post("/admin/platform/tenant/quota", { tenantId, quotas });
 }
 
 /** 获取租户统计 */
 export async function getTenantStatsApi(id: string) {
-  return requestClient.get<TenantApi.Stats>("/admin/tenant/stats", {
+  return requestClient.get<TenantApi.Stats>("/admin/platform/tenant/stats", {
     params: { id },
   });
+}
+
+/** 租户续费 */
+export async function renewTenantApi(id: string, months: number, remark?: string) {
+  return requestClient.post<TenantApi.RenewResult>("/admin/platform/tenant/renew", {
+    id,
+    months,
+    remark,
+  });
+}
+
+/** 获取租户续费记录 */
+export async function getTenantRenewRecordsApi(tenantId: string, page = 1, pageSize = 10) {
+  return requestClient.get<{ items: TenantApi.RenewRecord[]; total: number }>(
+    "/admin/platform/tenant/renew-records",
+    {
+      params: { page, pageSize, tenantId },
+    },
+  );
 }

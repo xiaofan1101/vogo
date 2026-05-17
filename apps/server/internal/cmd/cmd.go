@@ -35,6 +35,9 @@ var (
 			if err := service.LogConfig().Load(ctx); err != nil {
 				g.Log().Warningf(ctx, "加载操作日志配置失败: %v", err)
 			}
+			if err := service.TenantMigration().SyncIsolatedSchemas(ctx); err != nil {
+				g.Log().Warningf(ctx, "同步独立租户 schema 迁移失败: %v", err)
+			}
 
 			// 全局中间件
 			s.Use(middleware.CORS)
@@ -44,6 +47,9 @@ var (
 			s.Group("/common", func(group *ghttp.RouterGroup) {
 				group.GET("/health", func(r *ghttp.Request) {
 					r.Response.WriteJson(g.Map{"status": "ok"})
+				})
+				group.Group("/tenant", func(group *ghttp.RouterGroup) {
+					group.Bind(admin.TenantPublic.Config)
 				})
 			})
 
@@ -174,6 +180,45 @@ var (
 						group.Bind(admin.Gen.Execute)
 						group.Bind(admin.Gen.Selects)
 					})
+					// 平台控制面新路径（旧 /tenant 和 /gen 暂保留兼容）
+					group.Group("/platform", func(group *ghttp.RouterGroup) {
+						group.Middleware(middleware.PlatformOnly)
+						group.Group("/gen", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Gen.TableList)
+							group.Bind(admin.Gen.ColumnList)
+							group.Bind(admin.Gen.List)
+							group.Bind(admin.Gen.Detail)
+							group.Bind(admin.Gen.Edit)
+							group.Bind(admin.Gen.Delete)
+							group.Bind(admin.Gen.SyncColumns)
+							group.Bind(admin.Gen.Preview)
+							group.Bind(admin.Gen.Execute)
+							group.Bind(admin.Gen.Selects)
+						})
+						group.Group("/package", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.TenantPackage.List)
+							group.Bind(admin.TenantPackage.Detail)
+							group.Bind(admin.TenantPackage.Edit)
+							group.Bind(admin.TenantPackage.Delete)
+							group.Bind(admin.TenantPackage.SetStatus)
+							group.Bind(admin.TenantPackage.SyncPreview)
+							group.Bind(admin.TenantPackage.Sync)
+						})
+						group.Group("/tenant", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Tenant.List)
+							group.Bind(admin.Tenant.Detail)
+							group.Bind(admin.Tenant.Edit)
+							group.Bind(admin.Tenant.Delete)
+							group.Bind(admin.Tenant.SetStatus)
+							group.Bind(admin.Tenant.QuotaEdit)
+							group.Bind(admin.Tenant.Stats)
+							group.Bind(admin.Tenant.Renew)
+							group.Bind(admin.Tenant.RenewRecords)
+						})
+						group.Group("/audit", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.PlatformAudit.List)
+						})
+					})
 					// 租户套餐管理
 					group.Group("/tenant/package", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.TenantPackage.List)
@@ -181,6 +226,8 @@ var (
 						group.Bind(admin.TenantPackage.Edit)
 						group.Bind(admin.TenantPackage.Delete)
 						group.Bind(admin.TenantPackage.SetStatus)
+						group.Bind(admin.TenantPackage.SyncPreview)
+						group.Bind(admin.TenantPackage.Sync)
 					})
 					// 租户管理
 					group.Group("/tenant", func(group *ghttp.RouterGroup) {
@@ -191,6 +238,8 @@ var (
 						group.Bind(admin.Tenant.SetStatus)
 						group.Bind(admin.Tenant.QuotaEdit)
 						group.Bind(admin.Tenant.Stats)
+						group.Bind(admin.Tenant.Renew)
+						group.Bind(admin.Tenant.RenewRecords)
 					})
 					// Dashboard
 					group.Group("/dashboard", func(group *ghttp.RouterGroup) {

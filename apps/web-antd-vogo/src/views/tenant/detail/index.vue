@@ -43,11 +43,12 @@ const quotaLabelMap: Record<string, string> = {
 
 /** 获取配额生效值 */
 function getQuotaLimit(q: TenantApi.QuotaInfo): number {
-  return q.overrideValue ?? q.packageValue;
+  return q.limit ?? q.overrideValue ?? q.packageValue;
 }
 
 /** 计算配额百分比 */
 function getQuotaPercent(q: TenantApi.QuotaInfo): number {
+  if (typeof q.percent === "number") return q.percent;
   const limit = getQuotaLimit(q);
   if (limit === 0) return 0;
   return Math.round((q.currentUsage / limit) * 100);
@@ -181,7 +182,10 @@ watch(open, (val) => {
         <a-row v-if="detail.quotas?.length" :gutter="16" class="mb-4">
           <a-col v-for="quota in detail.quotas" :key="quota.key" :span="8">
             <a-card size="small">
-              <div class="text-xs text-gray-400">{{ quotaLabelMap[quota.key] || quota.key }}</div>
+              <div class="flex items-center justify-between">
+                <div class="text-xs text-gray-400">{{ quotaLabelMap[quota.key] || quota.key }}</div>
+                <a-tag v-if="quota.warnLevel" color="orange">达到 {{ quota.warnLevel }}%</a-tag>
+              </div>
               <div class="mt-2">
                 <template v-if="getQuotaLimit(quota) === 0">
                   <div class="text-lg font-medium">{{ quota.currentUsage }} / 不限</div>

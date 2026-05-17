@@ -56,11 +56,11 @@ export namespace GenApi {
 
   // Options 结构
   export interface GenOptions {
-    tree?: { titleColumn?: string; styleType?: number };
+    tree?: { styleType?: number; titleColumn?: string };
     headOps?: string[];
     columnOps?: string[];
     autoOps?: string[];
-    menu?: { pid?: number; icon?: string; name?: string; sort?: number };
+    menu?: { icon?: string; name?: string; pid?: number; sort?: number };
     presetStep?: { formGridCols?: number };
   }
 
@@ -147,60 +147,63 @@ export namespace GenApi {
 
 /** 获取未导入的数据库表 */
 export async function getGenTableListApi(tableName?: string) {
-  return requestClient.get<GenApi.TableItem[]>("/admin/gen/table/list", {
+  return requestClient.get<GenApi.TableItem[]>("/admin/platform/gen/table/list", {
     params: { tableName },
   });
 }
 
 /** 获取表列信息 */
 export async function getGenColumnListApi(tableName: string, schema = "shared") {
-  return requestClient.get<GenApi.ColumnItem[]>("/admin/gen/column/list", {
+  return requestClient.get<GenApi.ColumnItem[]>("/admin/platform/gen/column/list", {
     params: { tableName, schema },
   });
 }
 
 /** 获取配置列表 */
 export async function getGenCodesListApi(params: GenApi.ListParams) {
-  return requestClient.get<{ items: GenApi.CodesItem[]; total: number }>("/admin/gen/list", {
-    params,
-  });
+  return requestClient.get<{ items: GenApi.CodesItem[]; total: number }>(
+    "/admin/platform/gen/list",
+    {
+      params,
+    },
+  );
 }
 
 /** 获取配置详情 */
 export async function getGenDetailApi(id: string) {
-  return requestClient.get<GenApi.CodesDetail>("/admin/gen/detail", {
+  return requestClient.get<GenApi.CodesDetail>("/admin/platform/gen/detail", {
     params: { id },
   });
 }
 
 /** 保存配置 */
 export async function editGenCodesApi(data: GenApi.EditParams) {
-  return requestClient.post<{ id: string }>("/admin/gen/edit", data);
+  return requestClient.post<{ id: string }>("/admin/platform/gen/edit", data);
 }
 
 /** 删除配置 */
 export async function deleteGenCodesApi(ids: string[]) {
-  return requestClient.post("/admin/gen/delete", { ids });
+  return requestClient.post("/admin/platform/gen/delete", { ids });
 }
 
 /** 同步字段 */
 export async function syncGenColumnsApi(id: string, reset = false) {
-  return requestClient.post("/admin/gen/sync-columns", { id, reset });
+  return requestClient.post("/admin/platform/gen/sync-columns", { id, reset });
 }
 
 /** 预览代码 */
 export async function previewGenCodeApi(id: string) {
-  return requestClient.get<{ files: GenApi.PreviewFile[] }>("/admin/gen/preview", {
+  return requestClient.get<{ files: GenApi.PreviewFile[] }>("/admin/platform/gen/preview", {
     params: { id },
   });
 }
 
 /** 执行生成 */
 export async function executeGenCodeApi(id: string) {
-  return requestClient.post<{ files: string[] }>("/admin/gen/execute", { id });
+  return requestClient.post<{ files: string[] }>("/admin/platform/gen/execute", { id });
 }
 
 /** 获取选项数据 */
 export async function getGenSelectsApi() {
-  return requestClient.get<GenApi.SelectsData>("/admin/gen/selects");
+  return requestClient.get<GenApi.SelectsData>("/admin/platform/gen/selects");
 }

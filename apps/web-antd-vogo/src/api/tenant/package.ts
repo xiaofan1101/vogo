@@ -18,6 +18,7 @@ export namespace TenantPackageApi {
     id: string;
     name: string;
     code: string;
+    version: number;
     maxUsers: number;
     maxStorage: number;
     maxApps: number;
@@ -46,34 +47,59 @@ export namespace TenantPackageApi {
     sort?: number;
     remark?: string;
   }
+  export interface SyncPreview {
+    packageId: string;
+    packageVersion: number;
+    tenantCount: number;
+    menuCount: number;
+    menuIds: number[];
+  }
+  export interface SyncResult {
+    tenantCount: number;
+  }
 }
 
 /** 获取套餐列表 */
 export async function getTenantPackageListApi(params: TenantPackageApi.ListParams) {
   return requestClient.get<{ items: TenantPackageApi.Item[]; total: number }>(
-    "/admin/tenant/package/list",
+    "/admin/platform/package/list",
     { params },
   );
 }
 
 /** 获取套餐详情 */
 export async function getTenantPackageDetailApi(id: string) {
-  return requestClient.get<TenantPackageApi.Detail>("/admin/tenant/package/detail", {
+  return requestClient.get<TenantPackageApi.Detail>("/admin/platform/package/detail", {
     params: { id },
   });
 }
 
 /** 编辑套餐 */
 export async function editTenantPackageApi(data: TenantPackageApi.EditParams) {
-  return requestClient.post("/admin/tenant/package/edit", data);
+  return requestClient.post("/admin/platform/package/edit", data);
 }
 
 /** 删除套餐 */
 export async function deleteTenantPackageApi(ids: string[]) {
-  return requestClient.post("/admin/tenant/package/delete", { ids });
+  return requestClient.post("/admin/platform/package/delete", { ids });
 }
 
 /** 设置套餐状态 */
 export async function setTenantPackageStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/tenant/package/status", { id, status });
+  return requestClient.post("/admin/platform/package/status", { id, status });
+}
+
+/** 预览套餐同步影响 */
+export async function previewTenantPackageSyncApi(id: string) {
+  return requestClient.get<TenantPackageApi.SyncPreview>("/admin/platform/package/sync-preview", {
+    params: { id },
+  });
+}
+
+/** 同步套餐菜单到关联租户 */
+export async function syncTenantPackageApi(id: string, removeMissing = false) {
+  return requestClient.post<TenantPackageApi.SyncResult>("/admin/platform/package/sync", {
+    id,
+    removeMissing,
+  });
 }

@@ -20,3 +20,10 @@ func TestIsGlobalCronFunc(t *testing.T) {
 		t.Assert(isGlobalCronFunc("customTenantJob"), false)
 	})
 }
+
+func TestCronLockKey(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(cronLockKey("tenant_a", "cleanExpiredLogs"), "tenant_a:cleanExpiredLogs")
+		t.Assert(cronLockKey("", "cleanExpiredLogs"), "default:cleanExpiredLogs")
+	})
+}

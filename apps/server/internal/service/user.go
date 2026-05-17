@@ -193,7 +193,10 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
-	var targetUserId int64
+	var (
+		targetUserId int64
+		createdUser  bool
+	)
 
 	if req.Id > 0 {
 		targetUserId = req.Id
@@ -257,6 +260,7 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		if err != nil {
 			return err
 		}
+		createdUser = true
 	}
 
 	// 更新用户角色关联
@@ -273,6 +277,12 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			if err != nil {
 				return err
 			}
+		}
+	}
+
+	if createdUser {
+		if err := Tenant().NotifyQuotaThreshold(ctx, tenantId, "max_users"); err != nil {
+			g.Log().Warningf(ctx, "生成用户数配额通知失败: %v", err)
 		}
 	}
 

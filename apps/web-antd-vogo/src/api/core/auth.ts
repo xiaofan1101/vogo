@@ -4,12 +4,14 @@ export namespace AuthApi {
   /** 登录接口参数 */
   export interface LoginParams {
     password?: string;
+    tenantId?: string;
     username?: string;
   }
 
   /** 登录接口返回值 */
   export interface LoginResult {
     accessToken: string;
+    tenantId: string;
   }
 
   export interface RefreshTokenResult {

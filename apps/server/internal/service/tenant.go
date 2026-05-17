@@ -2,11 +2,15 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -20,6 +24,28 @@ import (
 type sTenant struct{}
 
 var tenantService = &sTenant{}
+
+var tenantIdPattern = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
+
+type tenantMenuSeedRow struct {
+	Id         int64  `json:"id"`
+	Pid        int64  `json:"pid"`
+	Level      int    `json:"level"`
+	TreePath   string `json:"tree_path"`
+	Name       string `json:"name"`
+	Title      string `json:"title"`
+	Path       string `json:"path"`
+	Component  string `json:"component"`
+	Icon       string `json:"icon"`
+	Type       int    `json:"type"`
+	AuthCode   string `json:"auth_code"`
+	Redirect   string `json:"redirect"`
+	HideInMenu bool   `json:"hide_in_menu"`
+	AffixTab   bool   `json:"affix_tab"`
+	Status     int    `json:"status"`
+	Sort       int    `json:"sort"`
+	Remark     string `json:"remark"`
+}
 
 func Tenant() *sTenant {
 	return tenantService
@@ -215,7 +241,10 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	// 创建新租户
 	tenantId := req.Id
 	if tenantId == "" {
-		tenantId = fmt.Sprintf("t_%s", grand.S(8))
+		tenantId = fmt.Sprintf("t_%s", strings.ToLower(grand.S(8)))
+	}
+	if err := validateTenantId(tenantId); err != nil {
+		return nil, err
 	}
 
 	schemaName := "shared"
@@ -223,62 +252,222 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 		schemaName = fmt.Sprintf("tenant_%s", tenantId)
 	}
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO public.tenant (id, name, schema_mode, schema_name, package_id, contact_name, contact_phone, contact_email,
-		 domain, logo, theme, expire_at, grace_days, status, sort, remark, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-		tenantId, req.Name, req.SchemaMode, schemaName, req.PackageId,
-		req.ContactName, req.ContactPhone, req.ContactEmail,
-		req.Domain, req.Logo, themeJson, req.ExpireAt, req.GraceDays,
-		req.Status, req.Sort, req.Remark, userId, now,
-	)
+	packageMenuIds, err := s.getPackageMenuIds(ctx, req.PackageId)
+	if err != nil {
+		return nil, err
+	}
+	defaultMenus, err := s.getDefaultMenuSeedRows(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	// 为 isolated 模式创建 schema 并初始化表结构
-	if req.SchemaMode == "isolated" {
-		if err := s.initIsolatedSchema(ctx, schemaName); err != nil {
-			return nil, fmt.Errorf("创建租户 schema 失败: %v", err)
-		}
-	}
-
-	// 创建租户管理员账号
 	adminPassword := grand.S(12)
 	hashedPwdBytes, _ := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
 	hashedPwd := string(hashedPwdBytes)
 	adminId := utility.GenID()
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, 1, $6, $7)`,
-		adminId, tenantId, "admin", hashedPwd, req.ContactName, userId, now,
-	)
+
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO public.tenant (id, name, schema_mode, schema_name, package_id, contact_name, contact_phone, contact_email,
+			 domain, logo, theme, expire_at, grace_days, status, sort, remark, created_by, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+			tenantId, req.Name, req.SchemaMode, schemaName, req.PackageId,
+			req.ContactName, req.ContactPhone, req.ContactEmail,
+			req.Domain, req.Logo, themeJson, req.ExpireAt, req.GraceDays,
+			req.Status, req.Sort, req.Remark, userId, now,
+		)
+		if err != nil {
+			return err
+		}
+
+		if req.SchemaMode == "isolated" {
+			if err := s.initIsolatedSchemaTx(ctx, tx, schemaName); err != nil {
+				return fmt.Errorf("创建租户 schema 失败: %v", err)
+			}
+		}
+
+		if _, err = tx.ExecContext(ctx, fmt.Sprintf("SET LOCAL app.tenant_id = '%s'", escapeSQLLiteral(tenantId))); err != nil {
+			return err
+		}
+
+		if _, err = tx.ExecContext(ctx,
+			`INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status, created_by, created_at)
+			 VALUES ($1, $2, $3, $4, $5, 1, $6, $7)`,
+			adminId, tenantId, "admin", hashedPwd, req.ContactName, userId, now,
+		); err != nil {
+			return fmt.Errorf("创建租户管理员失败: %v", err)
+		}
+
+		return s.initTenantAccess(ctx, tx, tenantId, packageMenuIds, defaultMenus, adminId, userId, now)
+	})
 	if err != nil {
-		return nil, fmt.Errorf("创建租户管理员失败: %v", err)
+		return nil, err
 	}
 
 	return &v1.TenantEditRes{Id: tenantId, AdminPassword: adminPassword}, nil
 }
 
-// initIsolatedSchema 为 isolated 租户创建独立 schema 并复制表结构
-func (s *sTenant) initIsolatedSchema(ctx context.Context, schemaName string) error {
-	// 创建 schema
-	_, err := g.DB().Ctx(ctx).Exec(ctx, fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", schemaName))
-	if err != nil {
+func (s *sTenant) initIsolatedSchemaTx(ctx context.Context, tx gdb.TX, schemaName string) error {
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", schemaName)); err != nil {
 		return err
 	}
 
-	// 从 shared schema 复制核心表结构（不含数据）
 	tables := []string{"admin_user", "admin_role", "admin_menu", "admin_user_role", "admin_role_menu", "admin_dept", "admin_post"}
 	for _, table := range tables {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
+		if _, err := tx.ExecContext(ctx,
 			fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s.%s (LIKE shared.%s INCLUDING ALL)", schemaName, table, table),
-		)
-		if err != nil {
+		); err != nil {
 			return fmt.Errorf("复制表 %s 失败: %v", table, err)
 		}
 	}
 	return nil
+}
+
+func validateTenantId(tenantId string) error {
+	if !tenantIdPattern.MatchString(tenantId) {
+		return fmt.Errorf("租户ID只能包含小写字母、数字和下划线，长度 1-32 位")
+	}
+	return nil
+}
+
+func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]int64, error) {
+	if packageId == "" {
+		return []int64{}, nil
+	}
+	val, err := g.DB().Ctx(ctx).Raw(
+		`SELECT COALESCE(menu_ids::text, '[]') FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`,
+		packageId,
+	).Value()
+	if err != nil {
+		return nil, err
+	}
+	if val.IsNil() || strings.TrimSpace(val.String()) == "" {
+		return []int64{}, nil
+	}
+	var ids []int64
+	if err := json.Unmarshal([]byte(val.String()), &ids); err != nil {
+		return nil, fmt.Errorf("解析套餐菜单权限失败: %w", err)
+	}
+	return ids, nil
+}
+
+func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]tenantMenuSeedRow, error) {
+	var rows []tenantMenuSeedRow
+	err := g.DB().Ctx(ctx).Raw(
+		`SELECT id, pid, level, tree_path, name, title, path, component, icon, type, auth_code,
+		        redirect, hide_in_menu, affix_tab, status, sort, remark
+		   FROM shared.admin_menu
+		  WHERE tenant_id = 'default' AND deleted_at IS NULL
+		  ORDER BY level ASC, sort ASC, id ASC`,
+	).Scan(&rows)
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []tenantMenuSeedRow{}
+	}
+	return rows, nil
+}
+
+func buildTenantSeedMenuAllowSet(rows []tenantMenuSeedRow, packageMenuIds []int64) map[int64]bool {
+	allowed := make(map[int64]bool)
+	if len(packageMenuIds) == 0 {
+		return allowed
+	}
+
+	rowById := make(map[int64]tenantMenuSeedRow, len(rows))
+	for _, row := range rows {
+		rowById[row.Id] = row
+	}
+
+	for _, menuId := range packageMenuIds {
+		for menuId != 0 {
+			if allowed[menuId] {
+				break
+			}
+			row, ok := rowById[menuId]
+			if !ok {
+				break
+			}
+			allowed[menuId] = true
+			menuId = row.Pid
+		}
+	}
+	return allowed
+}
+
+func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []tenantMenuSeedRow, adminUserId, actorUserId int64, now string) error {
+	roleId := utility.GenID()
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, created_at)
+		 VALUES ($1, $2, $3, $4, 1, 1, 1, $5, $6, $7)`,
+		roleId, tenantId, "租户管理员", "tenant_admin", "租户初始化默认管理员角色", actorUserId, now,
+	); err != nil {
+		return fmt.Errorf("创建租户管理员角色失败: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
+		 VALUES ($1, $2, $3, $4, $5)`,
+		utility.GenID(), tenantId, adminUserId, roleId, now,
+	); err != nil {
+		return fmt.Errorf("绑定租户管理员角色失败: %w", err)
+	}
+
+	allowed := buildTenantSeedMenuAllowSet(defaultMenus, packageMenuIds)
+	if len(allowed) == 0 {
+		return nil
+	}
+
+	idMap := map[int64]int64{0: 0}
+	treePathMap := map[int64]string{0: "0/"}
+
+	for _, row := range defaultMenus {
+		if !allowed[row.Id] {
+			continue
+		}
+
+		newId := utility.GenID()
+		newPid := int64(0)
+		treePath := "0/"
+		if row.Pid > 0 {
+			parentNewId, ok := idMap[row.Pid]
+			if !ok {
+				continue
+			}
+			newPid = parentNewId
+			treePath = fmt.Sprintf("%s%d/", treePathMap[row.Pid], parentNewId)
+		}
+
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO shared.admin_menu
+			 (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code,
+			  redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+			newId, tenantId, newPid, row.Level, treePath, row.Name, row.Title, row.Path, row.Component, row.Icon,
+			row.Type, row.AuthCode, row.Redirect, row.HideInMenu, row.AffixTab, row.Status, row.Sort,
+			row.Remark, actorUserId, now,
+		); err != nil {
+			return fmt.Errorf("初始化租户菜单失败: %w", err)
+		}
+
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
+			 VALUES ($1, $2, $3, $4, $5)`,
+			utility.GenID(), tenantId, roleId, newId, now,
+		); err != nil {
+			return fmt.Errorf("绑定租户菜单权限失败: %w", err)
+		}
+
+		idMap[row.Id] = newId
+		treePathMap[row.Id] = treePath
+	}
+
+	return nil
+}
+
+func escapeSQLLiteral(value string) string {
+	return strings.ReplaceAll(value, "'", "''")
 }
 
 // Delete 删除租户（软删除）

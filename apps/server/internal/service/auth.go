@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -22,8 +23,18 @@ func Auth() *sAuth {
 	return authService
 }
 
+func normalizeTenantId(tenantId string) string {
+	tenantId = strings.TrimSpace(tenantId)
+	if tenantId == "" {
+		return "default"
+	}
+	return tenantId
+}
+
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
+	tenantId := normalizeTenantId(req.TenantId)
+
 	var user struct {
 		Id       int64  `json:"id"`
 		Username string `json:"username"`
@@ -35,8 +46,8 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	}
 
 	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, password, real_name, avatar, status, tenant_id FROM shared.admin_user WHERE username = $1 AND deleted_at IS NULL",
-		req.Username,
+		"SELECT id, username, password, real_name, avatar, status, tenant_id FROM shared.admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		req.Username, tenantId,
 	).Scan(&user)
 	if err != nil || user.Id == 0 {
 		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
@@ -85,6 +96,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 	res = &v1.LoginRes{
 		UserId:      user.Id,
+		TenantId:    user.TenantId,
 		Username:    user.Username,
 		RealName:    user.RealName,
 		Avatar:      user.Avatar,

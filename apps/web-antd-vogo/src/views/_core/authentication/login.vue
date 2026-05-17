@@ -31,6 +31,15 @@ const MOCK_USER_OPTIONS: BasicOption[] = [
 const formSchema = computed((): VbenFormSchema[] => {
   return [
     {
+      component: 'VbenInput',
+      componentProps: {
+        placeholder: 'default',
+      },
+      fieldName: 'tenantId',
+      label: '租户ID',
+      rules: z.string().optional().default('default'),
+    },
+    {
       component: 'VbenSelect',
       componentProps: {
         options: MOCK_USER_OPTIONS,

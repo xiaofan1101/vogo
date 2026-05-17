@@ -7,11 +7,13 @@ type LoginReq struct {
 	g.Meta   `path:"/login" method:"post" tags:"认证" summary:"用户登录"`
 	Username string `json:"username" v:"required#用户名不能为空"`
 	Password string `json:"password" v:"required#密码不能为空"`
+	TenantId string `json:"tenantId" d:"default"`
 }
 
 // LoginRes 登录响应
 type LoginRes struct {
 	UserId      int64    `json:"userId"`
+	TenantId    string   `json:"tenantId"`
 	Username    string   `json:"username"`
 	RealName    string   `json:"realName"`
 	Avatar      string   `json:"avatar"`

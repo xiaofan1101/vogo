@@ -29,3 +29,27 @@ func TestPermissionCodesForRoute(t *testing.T) {
 		t.Assert(ok, false)
 	})
 }
+
+func TestPermissionCodesForExtendedRoutes(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/dict-type/edit", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:dict-type:add"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/dict-type/edit", true)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:dict-type:edit"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/attachment/upload", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:attachment:upload"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/gen/execute", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"dev:gen:execute"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/online/kick", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"monitor:online:kick"})
+	})
+}

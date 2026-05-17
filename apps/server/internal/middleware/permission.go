@@ -38,6 +38,39 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/post/delete": {codes: []string{"system:post:delete"}},
 	"POST /admin/post/status": {codes: []string{"system:post:edit"}},
 
+	"POST /admin/dict-type/edit":   {createCode: "system:dict-type:add", updateCode: "system:dict-type:edit"},
+	"POST /admin/dict-type/delete": {codes: []string{"system:dict-type:delete"}},
+	"POST /admin/dict-type/status": {codes: []string{"system:dict-type:status"}},
+
+	"POST /admin/dict-data/edit":   {createCode: "system:dict-data:add", updateCode: "system:dict-data:edit"},
+	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
+	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:status"}},
+
+	"POST /admin/config/edit":   {createCode: "system:config:add", updateCode: "system:config:edit"},
+	"POST /admin/config/delete": {codes: []string{"system:config:delete"}},
+
+	"POST /admin/attachment/upload": {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/delete": {codes: []string{"system:attachment:delete"}},
+
+	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},
+	"POST /admin/cron/delete": {codes: []string{"system:cron:delete"}},
+	"POST /admin/cron/status": {codes: []string{"system:cron:status"}},
+
+	"POST /admin/notice/edit":   {createCode: "system:notice:add", updateCode: "system:notice:edit"},
+	"POST /admin/notice/delete": {codes: []string{"system:notice:delete"}},
+	"POST /admin/notice/status": {codes: []string{"system:notice:status"}},
+
+	"POST /admin/oper-log/delete":  {codes: []string{"monitor:oper-log:delete"}},
+	"POST /admin/oper-log/clean":   {codes: []string{"monitor:oper-log:clean"}},
+	"POST /admin/login-log/delete": {codes: []string{"monitor:login-log:delete"}},
+	"POST /admin/login-log/clean":  {codes: []string{"monitor:login-log:clean"}},
+	"POST /admin/online/kick":      {codes: []string{"monitor:online:kick"}},
+
+	"POST /admin/gen/edit":         {codes: []string{"dev:gen:edit"}},
+	"POST /admin/gen/delete":       {codes: []string{"dev:gen:delete"}},
+	"POST /admin/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
+	"POST /admin/gen/execute":      {codes: []string{"dev:gen:execute"}},
+
 	"POST /admin/tenant/package/edit":   {codes: []string{"tenant:package:edit"}},
 	"POST /admin/tenant/package/delete": {codes: []string{"tenant:package:delete"}},
 	"POST /admin/tenant/package/status": {codes: []string{"tenant:package:status"}},

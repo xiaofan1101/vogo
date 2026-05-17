@@ -104,7 +104,8 @@ func (s *sTenant) List(ctx context.Context, req *v1.TenantListReq) (*v1.TenantLi
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT t.id, t.name, t.package_id, COALESCE(tp.name, '') AS package_name,
+		SELECT t.id, t.name, COALESCE(t.system_name, '') AS system_name,
+		       t.package_id, COALESCE(tp.name, '') AS package_name,
 		       t.schema_mode, t.contact_name, t.contact_phone, t.domain,
 		       t.expire_at, t.status, t.created_at
 		FROM public.tenant t
@@ -134,7 +135,8 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*v1.TenantDetailRes, e
 		SELECT t.id, t.name, t.package_id, COALESCE(tp.name, '') AS package_name,
 		       t.schema_mode, t.schema_name, t.contact_name, t.contact_phone,
 		       t.contact_email, t.domain, t.logo, t.theme, t.expire_at,
-		       t.grace_days, t.status, t.sort, t.remark, t.created_at
+		       t.grace_days, t.status, t.sort, t.remark, t.created_at,
+		       COALESCE(t.system_name, '') AS system_name
 		FROM public.tenant t
 		LEFT JOIN public.tenant_package tp ON tp.id = t.package_id AND tp.deleted_at IS NULL
 		WHERE t.id = $1 AND t.deleted_at IS NULL
@@ -355,7 +357,7 @@ func (s *sTenant) getQuotaUsage(ctx context.Context, tenantId, key string) (int6
 			return 0, err
 		}
 		val, err := g.DB().Ctx(ctx).Raw(
-			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, table),
+			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, table),
 			tenantId,
 		).Value()
 		if err != nil {
@@ -511,11 +513,11 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 			`UPDATE public.tenant
 			 SET name=$1, package_id=$2, contact_name=$3, contact_phone=$4, contact_email=$5,
 			     domain=$6, logo=$7, theme=$8, expire_at=$9, grace_days=$10,
-			     status=$11, sort=$12, remark=$13, updated_by=$14, updated_at=$15
-			 WHERE id=$16 AND deleted_at IS NULL`,
+			     status=$11, sort=$12, remark=$13, system_name=$14, updated_by=$15, updated_at=$16
+			 WHERE id=$17 AND deleted_at IS NULL`,
 			req.Name, req.PackageId, req.ContactName, req.ContactPhone, req.ContactEmail,
 			req.Domain, req.Logo, themeJson, req.ExpireAt, req.GraceDays,
-			req.Status, req.Sort, req.Remark, userId, now, req.Id,
+			req.Status, req.Sort, req.Remark, req.SystemName, userId, now, req.Id,
 		)
 		if err != nil {
 			return nil, err
@@ -559,12 +561,12 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO public.tenant (id, name, schema_mode, schema_name, package_id, contact_name, contact_phone, contact_email,
-			 domain, logo, theme, expire_at, grace_days, status, sort, remark, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+			 domain, logo, theme, expire_at, grace_days, status, sort, remark, system_name, created_by, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
 			tenantId, req.Name, req.SchemaMode, schemaName, req.PackageId,
 			req.ContactName, req.ContactPhone, req.ContactEmail,
 			req.Domain, req.Logo, themeJson, req.ExpireAt, req.GraceDays,
-			req.Status, req.Sort, req.Remark, userId, now,
+			req.Status, req.Sort, req.Remark, req.SystemName, userId, now,
 		)
 		if err != nil {
 			return err
@@ -770,6 +772,12 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 	for _, id := range ids {
 		if id == "default" {
 			return fmt.Errorf("默认租户不允许删除")
+		}
+		if _, err := TenantBackup().Export(ctx, &v1.TenantBackupExportReq{
+			TenantId: id,
+			Remark:   "删除前自动归档",
+		}); err != nil {
+			return fmt.Errorf("删除前归档失败: %w", err)
 		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE public.tenant
@@ -985,7 +993,7 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 		return nil, err
 	}
 	storageVal, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1`, attachmentTable), tenantId,
+		fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, attachmentTable), tenantId,
 	).Value()
 	if err != nil {
 		return nil, err

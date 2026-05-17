@@ -25,6 +25,7 @@ type TenantListRes struct {
 type TenantItem struct {
 	Id           string `json:"id"`
 	Name         string `json:"name"`
+	SystemName   string `json:"systemName"`
 	PackageId    string `json:"packageId"`
 	PackageName  string `json:"packageName"`
 	SchemaMode   string `json:"schemaMode"`
@@ -46,6 +47,7 @@ type TenantDetailReq struct {
 type TenantDetailRes struct {
 	Id           string                 `json:"id"`
 	Name         string                 `json:"name"`
+	SystemName   string                 `json:"systemName"`
 	PackageId    string                 `json:"packageId"`
 	PackageName  string                 `json:"packageName"`
 	SchemaMode   string                 `json:"schemaMode"`
@@ -84,6 +86,7 @@ type TenantEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"租户管理" summary:"创建或更新租户"`
 	Id           string                 `json:"id"`
 	Name         string                 `json:"name" v:"required#租户名称不能为空"`
+	SystemName   string                 `json:"systemName"`
 	PackageId    string                 `json:"packageId" v:"required#请选择套餐"`
 	SchemaMode   string                 `json:"schemaMode" d:"shared"`
 	ContactName  string                 `json:"contactName" v:"required#联系人姓名不能为空"`

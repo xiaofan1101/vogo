@@ -6,7 +6,9 @@ import { message, Modal } from "ant-design-vue";
 import {
   deleteTenantPackageApi,
   getTenantPackageListApi,
+  previewTenantPackageSyncApi,
   setTenantPackageStatusApi,
+  syncTenantPackageApi,
   type TenantPackageApi,
 } from "#/api/tenant/package";
 
@@ -18,6 +20,10 @@ const loading = ref(false);
 const dataSource = ref<TenantPackageApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<TenantPackageApi.Item | undefined>();
+const syncPreviewOpen = ref(false);
+const syncPreview = ref<TenantPackageApi.SyncPreview>();
+const syncRecord = ref<TenantPackageApi.Item>();
+const removeMissing = ref(false);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -35,11 +41,12 @@ const columns = [
   { dataIndex: "maxUsers", title: "最大用户数", width: 110 },
   { dataIndex: "maxStorage", title: "最大存储", width: 120 },
   { dataIndex: "maxApps", title: "最大应用数", width: 110 },
+  { dataIndex: "monthlyPriceCents", title: "单月价格", width: 110 },
   { dataIndex: "tenantCount", title: "关联租户数", width: 110 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "sort", title: "排序", width: 80 },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 230 },
 ];
 
 /** 格式化存储大小 */
@@ -93,6 +100,21 @@ function handleAdd() {
 function handleEdit(record: TenantPackageApi.Item) {
   editRecord.value = record;
   editOpen.value = true;
+}
+
+async function handleSyncPreview(record: TenantPackageApi.Item) {
+  syncRecord.value = record;
+  removeMissing.value = false;
+  syncPreview.value = await previewTenantPackageSyncApi(record.id);
+  syncPreviewOpen.value = true;
+}
+
+async function handleSyncSubmit() {
+  if (!syncRecord.value) return;
+  const res = await syncTenantPackageApi(syncRecord.value.id, removeMissing.value);
+  message.success(`已同步 ${res.tenantCount} 个租户`);
+  syncPreviewOpen.value = false;
+  await loadData();
 }
 
 function handleDelete(record: TenantPackageApi.Item) {
@@ -185,6 +207,9 @@ onMounted(() => {
           <template v-if="column.dataIndex === 'maxApps'">
             {{ record.maxApps === 0 ? "不限" : record.maxApps }}
           </template>
+          <template v-if="column.dataIndex === 'monthlyPriceCents'">
+            ¥{{ (record.monthlyPriceCents / 100).toFixed(2) }}
+          </template>
           <template v-if="column.dataIndex === 'status'">
             <a-switch
               :checked="record.status === 1"
@@ -195,6 +220,7 @@ onMounted(() => {
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleSyncPreview(record)">同步</a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
               删除
             </a-button>
@@ -204,5 +230,22 @@ onMounted(() => {
     </a-card>
 
     <PackageEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    <a-modal v-model:open="syncPreviewOpen" title="同步套餐权限" @ok="handleSyncSubmit">
+      <a-descriptions :column="1" bordered size="small">
+        <a-descriptions-item label="套餐">{{ syncRecord?.name }}</a-descriptions-item>
+        <a-descriptions-item label="套餐版本">
+          {{ syncPreview?.packageVersion }}
+        </a-descriptions-item>
+        <a-descriptions-item label="关联租户">
+          {{ syncPreview?.tenantCount }} 个
+        </a-descriptions-item>
+        <a-descriptions-item label="套餐菜单">
+          {{ syncPreview?.menuCount }} 项
+        </a-descriptions-item>
+      </a-descriptions>
+      <a-checkbox v-model:checked="removeMissing" class="mt-4">
+        同步时移除租户中不再属于套餐的默认菜单
+      </a-checkbox>
+    </a-modal>
   </div>
 </template>

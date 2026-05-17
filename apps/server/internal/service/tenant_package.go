@@ -98,6 +98,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq)
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
 		SELECT tp.id, tp.name, tp.code, tp.max_users, tp.max_storage, tp.max_apps,
+		       COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents,
 		       tp.status, tp.sort, tp.remark, tp.created_at,
 		       COALESCE(tc.cnt, 0) AS tenant_count
 		FROM public.tenant_package tp
@@ -130,7 +131,8 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*v1.TenantPacka
 	var result v1.TenantPackageDetailRes
 	err := g.DB().Ctx(ctx).Raw(
 		`SELECT id, name, code, COALESCE(version, 1) AS version,
-		        max_users, max_storage, max_apps, menu_ids, status, sort, remark, created_at
+		        max_users, max_storage, max_apps, COALESCE(monthly_price_cents, 0) AS monthly_price_cents,
+		        menu_ids, status, sort, remark, created_at
 		 FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`, id,
 	).Scan(&result)
 	if err != nil {
@@ -159,12 +161,12 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 		// 更新
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE public.tenant_package
-			 SET name=$1, code=$2, max_users=$3, max_storage=$4, max_apps=$5,
-			     menu_ids=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11,
+			 SET name=$1, code=$2, max_users=$3, max_storage=$4, max_apps=$5, monthly_price_cents=$6,
+			     menu_ids=$7, status=$8, sort=$9, remark=$10, updated_by=$11, updated_at=$12,
 			     version=COALESCE(version, 1) + 1
-			 WHERE id=$12 AND deleted_at IS NULL`,
+			 WHERE id=$13 AND deleted_at IS NULL`,
 			req.Name, req.Code, req.MaxUsers, req.MaxStorage, req.MaxApps,
-			menuIdsJson, req.Status, req.Sort, req.Remark, userId, now, req.Id,
+			req.MonthlyPriceCents, menuIdsJson, req.Status, req.Sort, req.Remark, userId, now, req.Id,
 		)
 		if err == nil {
 			_ = Audit().RecordPlatform(ctx, "tenant_package", "edit", req.Id, nil, req)
@@ -175,10 +177,10 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 	// 创建
 	id := fmt.Sprintf("%d", utility.GenID())
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO public.tenant_package (id, name, code, max_users, max_storage, max_apps, menu_ids, status, sort, remark, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		`INSERT INTO public.tenant_package (id, name, code, max_users, max_storage, max_apps, monthly_price_cents, menu_ids, status, sort, remark, created_by, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 		id, req.Name, req.Code, req.MaxUsers, req.MaxStorage, req.MaxApps,
-		menuIdsJson, req.Status, req.Sort, req.Remark, userId, now,
+		req.MonthlyPriceCents, menuIdsJson, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	if err == nil {
 		_ = Audit().RecordPlatform(ctx, "tenant_package", "create", id, nil, req)

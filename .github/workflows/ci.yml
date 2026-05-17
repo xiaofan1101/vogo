@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - 'releases/*'
+      - "releases/*"
 
 permissions:
   contents: read
@@ -15,22 +15,13 @@ env:
   TZ: Asia/Shanghai
 
 jobs:
-  test:
-    name: Test
-    if: github.repository == 'vbenjs/vue-vben-admin'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os:
-          - ubuntu-latest
-          # - macos-latest
-          - windows-latest
+  frontend:
+    name: Frontend Typecheck
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -40,86 +31,78 @@ jobs:
       - name: Setup Node
         uses: ./.github/actions/setup-node
 
-      # - name: Check Git version
-      #   run: git --version
+      - name: Typecheck vogo web
+        run: pnpm -F @vben/web-antd-vogo run typecheck
 
-      # - name: Setup mock Git user
-      #   run: git config --global user.email "you@example.com" && git config --global user.name "Your Name"
-
-      - name: Vitest tests
-        run: pnpm run test:unit
-
-      # - name: Upload coverage
-      #   uses: codecov/codecov-action@v4
-      #   with:
-      #     token: ${{ secrets.CODECOV_TOKEN }}
-
-  lint:
-    name: Lint
-    if: github.repository == 'vbenjs/vue-vben-admin'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os:
-          - ubuntu-latest
-          # - macos-latest
-          - windows-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node
-        uses: ./.github/actions/setup-node
-
-      - name: Lint
-        run: pnpm run lint
-
-  check:
-    name: Check
-    if: github.repository == 'vbenjs/vue-vben-admin'
-    runs-on: ${{ matrix.os }}
+  backend:
+    name: Backend Tests
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      matrix:
-        os:
-          - ubuntu-latest
-          # - macos-latest
-          - windows-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vogo_ci
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_ci?sslmode=disable
+      VOGO_PG_INTEGRATION_RESET: "1"
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
         with:
-          fetch-depth: 0
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+
+      - name: Test server
+        working-directory: apps/server
+        run: go test ./...
+
+  permission-matrix:
+    name: Permission Matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: apps/server/go.sum
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
 
       - name: Setup Node
         uses: ./.github/actions/setup-node
 
-      - name: Typecheck
-        run: pnpm check:type
-
-      # From https://github.com/rhysd/actionlint/blob/main/docs/usage.md#use-actionlint-on-github-actions
-      - name: Check workflow files
-        if: runner.os == 'Linux'
+      - name: Check generated permission matrix
         run: |
-          bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-          ./actionlint -color -shellcheck=""
+          cd apps/server
+          go run hack/gen_permission_matrix.go
+          cd ../..
+          pnpm exec oxfmt docs/generated/admin-permission-matrix.md
+          git diff --exit-code docs/generated/admin-permission-matrix.md
 
   ci-ok:
     name: CI OK
-    if: github.repository == 'vbenjs/vue-vben-admin'
     runs-on: ubuntu-latest
-    needs: [test, check, lint]
-    env:
-      FAILURE: ${{ contains(join(needs.*.result, ','), 'failure') }}
+    needs: [frontend, backend, permission-matrix]
     steps:
-      - name: Check for failure
-        run: |
-          echo $FAILURE
-          if [ "$FAILURE" = "false" ]; then
-            exit 0
-          else
-            exit 1
-          fi
+      - name: Report result
+        run: echo "CI passed"

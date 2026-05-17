@@ -12,6 +12,8 @@ defineOptions({ name: "PlatformAudit" });
 const loading = ref(false);
 const items = ref<PlatformAuditApi.Item[]>([]);
 const total = ref(0);
+const detailOpen = ref(false);
+const detailRecord = ref<PlatformAuditApi.Item>();
 const filters = reactive({
   action: "",
   module: "",
@@ -31,6 +33,7 @@ const columns = [
   { dataIndex: "actorName", title: "操作人", width: 140 },
   { dataIndex: "traceId", title: "TraceId", width: 180 },
   { dataIndex: "createdAt", title: "时间", width: 180 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 90 },
 ];
 
 async function loadList() {
@@ -62,6 +65,19 @@ function handleReset() {
   filters.traceId = "";
   range.value = undefined;
   handleSearch();
+}
+
+function formatJson(value: string) {
+  try {
+    return JSON.stringify(JSON.parse(value || "{}"), null, 2);
+  } catch {
+    return value || "{}";
+  }
+}
+
+function handleDetail(record: Record<string, any>) {
+  detailRecord.value = record as PlatformAuditApi.Item;
+  detailOpen.value = true;
 }
 
 onMounted(loadList);
@@ -108,7 +124,7 @@ onMounted(loadList);
         }"
         row-key="id"
         @change="
-          (p) => {
+          (p: any) => {
             pagination.current = p.current || 1;
             pagination.pageSize = p.pageSize || 10;
             loadList();
@@ -122,8 +138,37 @@ onMounted(loadList);
           <template v-if="column.dataIndex === 'traceId'">
             <span class="font-mono text-xs">{{ record.traceId || "-" }}</span>
           </template>
+          <template v-if="column.key === 'action'">
+            <Button size="small" type="link" @click="handleDetail(record)">详情</Button>
+          </template>
         </template>
       </Table>
     </Card>
+
+    <a-modal v-model:open="detailOpen" :footer="null" title="审计详情" width="760px">
+      <a-descriptions :column="2" bordered size="small">
+        <a-descriptions-item label="模块">{{ detailRecord?.module }}</a-descriptions-item>
+        <a-descriptions-item label="动作">{{ detailRecord?.action }}</a-descriptions-item>
+        <a-descriptions-item label="对象">{{ detailRecord?.targetId }}</a-descriptions-item>
+        <a-descriptions-item label="操作人">{{ detailRecord?.actorName }}</a-descriptions-item>
+        <a-descriptions-item label="TraceId" :span="2">
+          {{ detailRecord?.traceId || "-" }}
+        </a-descriptions-item>
+      </a-descriptions>
+      <div class="mt-4 grid grid-cols-2 gap-4">
+        <div>
+          <div class="mb-2 font-medium">变更前</div>
+          <pre class="max-h-80 overflow-auto rounded bg-gray-50 p-3 text-xs">{{
+            formatJson(detailRecord?.beforeData || "{}")
+          }}</pre>
+        </div>
+        <div>
+          <div class="mb-2 font-medium">变更后</div>
+          <pre class="max-h-80 overflow-auto rounded bg-gray-50 p-3 text-xs">{{
+            formatJson(detailRecord?.afterData || "{}")
+          }}</pre>
+        </div>
+      </div>
+    </a-modal>
   </Page>
 </template>

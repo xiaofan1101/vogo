@@ -1,0 +1,48 @@
+package admin
+
+import (
+	"context"
+
+	v1 "vogo/api/admin/v1"
+	"vogo/internal/service"
+)
+
+var Commerce = cCommerce{}
+
+type cCommerce struct{}
+
+func (c *cCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscriptionListReq) (res *v1.CommerceSubscriptionListRes, err error) {
+	return service.Commerce().SubscriptionList(ctx, req)
+}
+
+func (c *cCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq) (res *v1.CommerceOrderListRes, err error) {
+	return service.Commerce().OrderList(ctx, req)
+}
+
+func (c *cCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreateReq) (res *v1.CommerceOrderCreateRes, err error) {
+	return service.Commerce().OrderCreate(ctx, req)
+}
+
+func (c *cCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (res *v1.CommerceOrderPayRes, err error) {
+	return service.Commerce().OrderPay(ctx, req)
+}
+
+func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (res *v1.CommercePaymentListRes, err error) {
+	return service.Commerce().PaymentList(ctx, req)
+}
+
+func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (res *v1.CommerceInvoiceListRes, err error) {
+	return service.Commerce().InvoiceList(ctx, req)
+}
+
+func (c *cCommerce) InvoiceApply(ctx context.Context, req *v1.CommerceInvoiceApplyReq) (res *v1.CommerceInvoiceApplyRes, err error) {
+	return service.Commerce().InvoiceApply(ctx, req)
+}
+
+func (c *cCommerce) ContractList(ctx context.Context, req *v1.CommerceContractListReq) (res *v1.CommerceContractListRes, err error) {
+	return service.Commerce().ContractList(ctx, req)
+}
+
+func (c *cCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSaveReq) (res *v1.CommerceContractSaveRes, err error) {
+	return service.Commerce().ContractSave(ctx, req)
+}

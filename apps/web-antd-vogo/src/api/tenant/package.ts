@@ -8,6 +8,7 @@ export namespace TenantPackageApi {
     maxUsers: number;
     maxStorage: number;
     maxApps: number;
+    monthlyPriceCents: number;
     status: number;
     sort: number;
     remark: string;
@@ -22,6 +23,7 @@ export namespace TenantPackageApi {
     maxUsers: number;
     maxStorage: number;
     maxApps: number;
+    monthlyPriceCents: number;
     menuIds: number[];
     status: number;
     sort: number;
@@ -42,6 +44,7 @@ export namespace TenantPackageApi {
     maxUsers?: number;
     maxStorage?: number;
     maxApps?: number;
+    monthlyPriceCents?: number;
     menuIds?: number[];
     status?: number;
     sort?: number;

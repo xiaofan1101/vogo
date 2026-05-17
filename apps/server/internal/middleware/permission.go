@@ -145,6 +145,20 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/tenant/renew":        {codes: []string{"tenant:renew"}},
 
 	"GET /admin/platform/audit/list": {codes: []string{"platform:audit:list"}},
+
+	"GET /admin/platform/commerce/subscription/list": {codes: []string{"tenant:commerce:list"}},
+	"GET /admin/platform/commerce/order/list":        {codes: []string{"tenant:commerce:list"}},
+	"POST /admin/platform/commerce/order/create":     {codes: []string{"tenant:commerce:order"}},
+	"POST /admin/platform/commerce/order/pay":        {codes: []string{"tenant:commerce:pay"}},
+	"GET /admin/platform/commerce/payment/list":      {codes: []string{"tenant:commerce:list"}},
+	"GET /admin/platform/commerce/invoice/list":      {codes: []string{"tenant:commerce:invoice"}},
+	"POST /admin/platform/commerce/invoice/apply":    {codes: []string{"tenant:commerce:invoice"}},
+	"GET /admin/platform/commerce/contract/list":     {codes: []string{"tenant:commerce:contract"}},
+	"POST /admin/platform/commerce/contract/save":    {codes: []string{"tenant:commerce:contract"}},
+
+	"GET /admin/platform/backup/list":     {codes: []string{"tenant:backup:list"}},
+	"POST /admin/platform/backup/export":  {codes: []string{"tenant:backup:export"}},
+	"POST /admin/platform/backup/restore": {codes: []string{"tenant:backup:restore"}},
 }
 
 // Permission 按菜单按钮权限码拦截后台写操作。

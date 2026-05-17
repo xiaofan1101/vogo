@@ -20,17 +20,18 @@ type TenantPackageListRes struct {
 
 // TenantPackageItem 套餐列表项
 type TenantPackageItem struct {
-	Id          string `json:"id"`
-	Name        string `json:"name"`
-	Code        string `json:"code"`
-	MaxUsers    int    `json:"maxUsers"`
-	MaxStorage  int64  `json:"maxStorage"`
-	MaxApps     int    `json:"maxApps"`
-	Status      int    `json:"status"`
-	Sort        int    `json:"sort"`
-	Remark      string `json:"remark"`
-	TenantCount int    `json:"tenantCount"`
-	CreatedAt   string `json:"createdAt"`
+	Id                string `json:"id"`
+	Name              string `json:"name"`
+	Code              string `json:"code"`
+	MaxUsers          int    `json:"maxUsers"`
+	MaxStorage        int64  `json:"maxStorage"`
+	MaxApps           int    `json:"maxApps"`
+	MonthlyPriceCents int64  `json:"monthlyPriceCents"`
+	Status            int    `json:"status"`
+	Sort              int    `json:"sort"`
+	Remark            string `json:"remark"`
+	TenantCount       int    `json:"tenantCount"`
+	CreatedAt         string `json:"createdAt"`
 }
 
 // TenantPackageDetailReq 套餐详情请求
@@ -41,33 +42,35 @@ type TenantPackageDetailReq struct {
 
 // TenantPackageDetailRes 套餐详情响应
 type TenantPackageDetailRes struct {
-	Id         string  `json:"id"`
-	Name       string  `json:"name"`
-	Code       string  `json:"code"`
-	Version    int     `json:"version"`
-	MaxUsers   int     `json:"maxUsers"`
-	MaxStorage int64   `json:"maxStorage"`
-	MaxApps    int     `json:"maxApps"`
-	MenuIds    []int64 `json:"menuIds"`
-	Status     int     `json:"status"`
-	Sort       int     `json:"sort"`
-	Remark     string  `json:"remark"`
-	CreatedAt  string  `json:"createdAt"`
+	Id                string  `json:"id"`
+	Name              string  `json:"name"`
+	Code              string  `json:"code"`
+	Version           int     `json:"version"`
+	MaxUsers          int     `json:"maxUsers"`
+	MaxStorage        int64   `json:"maxStorage"`
+	MaxApps           int     `json:"maxApps"`
+	MonthlyPriceCents int64   `json:"monthlyPriceCents"`
+	MenuIds           []int64 `json:"menuIds"`
+	Status            int     `json:"status"`
+	Sort              int     `json:"sort"`
+	Remark            string  `json:"remark"`
+	CreatedAt         string  `json:"createdAt"`
 }
 
 // TenantPackageEditReq 套餐编辑请求（创建/更新）
 type TenantPackageEditReq struct {
-	g.Meta     `path:"/edit" method:"post" tags:"套餐管理" summary:"创建或更新套餐"`
-	Id         string  `json:"id"`
-	Name       string  `json:"name" v:"required#套餐名称不能为空"`
-	Code       string  `json:"code" v:"required#套餐编码不能为空"`
-	MaxUsers   int     `json:"maxUsers" d:"0"`
-	MaxStorage int64   `json:"maxStorage" d:"0"`
-	MaxApps    int     `json:"maxApps" d:"0"`
-	MenuIds    []int64 `json:"menuIds"`
-	Status     int     `json:"status" d:"1"`
-	Sort       int     `json:"sort" d:"0"`
-	Remark     string  `json:"remark"`
+	g.Meta            `path:"/edit" method:"post" tags:"套餐管理" summary:"创建或更新套餐"`
+	Id                string  `json:"id"`
+	Name              string  `json:"name" v:"required#套餐名称不能为空"`
+	Code              string  `json:"code" v:"required#套餐编码不能为空"`
+	MaxUsers          int     `json:"maxUsers" d:"0"`
+	MaxStorage        int64   `json:"maxStorage" d:"0"`
+	MaxApps           int     `json:"maxApps" d:"0"`
+	MonthlyPriceCents int64   `json:"monthlyPriceCents" d:"0"`
+	MenuIds           []int64 `json:"menuIds"`
+	Status            int     `json:"status" d:"1"`
+	Sort              int     `json:"sort" d:"0"`
+	Remark            string  `json:"remark"`
 }
 
 // TenantPackageEditRes 套餐编辑响应

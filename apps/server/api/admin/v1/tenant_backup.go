@@ -1,0 +1,59 @@
+package v1
+
+import "github.com/gogf/gf/v2/frame/g"
+
+// TenantBackupListReq 租户备份列表请求
+type TenantBackupListReq struct {
+	g.Meta   `path:"/list" method:"get" tags:"租户备份" summary:"获取租户备份列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	Status   string `json:"status"`
+	Type     string `json:"type"`
+}
+
+// TenantBackupListRes 租户备份列表响应
+type TenantBackupListRes struct {
+	Items []TenantBackupItem `json:"items"`
+	Total int                `json:"total"`
+}
+
+// TenantBackupItem 租户备份列表项
+type TenantBackupItem struct {
+	Id        string `json:"id"`
+	TenantId  string `json:"tenantId"`
+	Type      string `json:"type"`
+	Status    string `json:"status"`
+	Path      string `json:"path"`
+	Size      int64  `json:"size"`
+	Error     string `json:"error"`
+	Remark    string `json:"remark"`
+	CreatedBy int64  `json:"createdBy"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// TenantBackupExportReq 导出租户备份请求
+type TenantBackupExportReq struct {
+	g.Meta   `path:"/export" method:"post" tags:"租户备份" summary:"导出租户备份"`
+	TenantId string `json:"tenantId" v:"required#租户ID不能为空"`
+	Remark   string `json:"remark"`
+}
+
+// TenantBackupExportRes 导出租户备份响应
+type TenantBackupExportRes struct {
+	Id   string `json:"id"`
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+// TenantBackupRestoreReq 恢复租户备份请求
+type TenantBackupRestoreReq struct {
+	g.Meta   `path:"/restore" method:"post" tags:"租户备份" summary:"恢复租户备份"`
+	Id       string `json:"id" v:"required#备份ID不能为空"`
+	TenantId string `json:"tenantId"`
+}
+
+// TenantBackupRestoreRes 恢复租户备份响应
+type TenantBackupRestoreRes struct {
+	TenantId string `json:"tenantId"`
+}

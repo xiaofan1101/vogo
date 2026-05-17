@@ -1,0 +1,220 @@
+package v1
+
+import "github.com/gogf/gf/v2/frame/g"
+
+// CommerceSubscriptionListReq 订阅列表请求
+type CommerceSubscriptionListReq struct {
+	g.Meta   `path:"/subscription/list" method:"get" tags:"商业化" summary:"获取租户订阅列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	Status   string `json:"status"`
+}
+
+// CommerceSubscriptionListRes 订阅列表响应
+type CommerceSubscriptionListRes struct {
+	Items []CommerceSubscriptionItem `json:"items"`
+	Total int                        `json:"total"`
+}
+
+// CommerceSubscriptionItem 订阅列表项
+type CommerceSubscriptionItem struct {
+	Id          string `json:"id"`
+	TenantId    string `json:"tenantId"`
+	TenantName  string `json:"tenantName"`
+	PackageId   string `json:"packageId"`
+	PackageName string `json:"packageName"`
+	Status      string `json:"status"`
+	StartAt     string `json:"startAt"`
+	ExpireAt    string `json:"expireAt"`
+	AutoRenew   bool   `json:"autoRenew"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// CommerceOrderListReq 订单列表请求
+type CommerceOrderListReq struct {
+	g.Meta   `path:"/order/list" method:"get" tags:"商业化" summary:"获取租户订单列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	Status   int    `json:"status"`
+	OrderNo  string `json:"orderNo"`
+}
+
+// CommerceOrderListRes 订单列表响应
+type CommerceOrderListRes struct {
+	Items []CommerceOrderItem `json:"items"`
+	Total int                 `json:"total"`
+}
+
+// CommerceOrderItem 订单列表项
+type CommerceOrderItem struct {
+	Id          string `json:"id"`
+	OrderNo     string `json:"orderNo"`
+	TenantId    string `json:"tenantId"`
+	TenantName  string `json:"tenantName"`
+	PackageId   string `json:"packageId"`
+	PackageName string `json:"packageName"`
+	Subject     string `json:"subject"`
+	AmountCents int64  `json:"amountCents"`
+	Currency    string `json:"currency"`
+	Months      int    `json:"months"`
+	Status      int    `json:"status"`
+	PayMethod   string `json:"payMethod"`
+	PaidAt      string `json:"paidAt"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// CommerceOrderCreateReq 创建订单请求
+type CommerceOrderCreateReq struct {
+	g.Meta          `path:"/order/create" method:"post" tags:"商业化" summary:"创建租户续费订单"`
+	TenantId        string `json:"tenantId" v:"required#租户ID不能为空"`
+	PackageId       string `json:"packageId" v:"required#套餐ID不能为空"`
+	Months          int    `json:"months" v:"required|min:1|max:120#订阅月数不能为空|订阅月数不能小于1|订阅月数不能超过120"`
+	UnitAmountCents int64  `json:"unitAmountCents" v:"min:0#单月金额不能小于0"`
+	Currency        string `json:"currency" d:"CNY"`
+	Subject         string `json:"subject"`
+}
+
+// CommerceOrderCreateRes 创建订单响应
+type CommerceOrderCreateRes struct {
+	Id          string `json:"id"`
+	OrderNo     string `json:"orderNo"`
+	AmountCents int64  `json:"amountCents"`
+}
+
+// CommerceOrderPayReq 订单模拟支付请求
+type CommerceOrderPayReq struct {
+	g.Meta          `path:"/order/pay" method:"post" tags:"商业化" summary:"模拟支付租户订单"`
+	OrderId         string `json:"orderId" v:"required#订单ID不能为空"`
+	Provider        string `json:"provider" d:"mockpay"`
+	ProviderTradeNo string `json:"providerTradeNo"`
+}
+
+// CommerceOrderPayRes 订单支付响应
+type CommerceOrderPayRes struct {
+	OrderId  string `json:"orderId"`
+	Status   int    `json:"status"`
+	ExpireAt string `json:"expireAt"`
+}
+
+// CommercePaymentListReq 支付流水列表请求
+type CommercePaymentListReq struct {
+	g.Meta   `path:"/payment/list" method:"get" tags:"商业化" summary:"获取支付流水列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	OrderId  string `json:"orderId"`
+	Provider string `json:"provider"`
+}
+
+// CommercePaymentListRes 支付流水列表响应
+type CommercePaymentListRes struct {
+	Items []CommercePaymentItem `json:"items"`
+	Total int                   `json:"total"`
+}
+
+// CommercePaymentItem 支付流水列表项
+type CommercePaymentItem struct {
+	Id              string `json:"id"`
+	TenantId        string `json:"tenantId"`
+	OrderId         string `json:"orderId"`
+	OrderNo         string `json:"orderNo"`
+	Provider        string `json:"provider"`
+	ProviderTradeNo string `json:"providerTradeNo"`
+	AmountCents     int64  `json:"amountCents"`
+	Status          string `json:"status"`
+	PaidAt          string `json:"paidAt"`
+	CreatedAt       string `json:"createdAt"`
+}
+
+// CommerceInvoiceListReq 发票列表请求
+type CommerceInvoiceListReq struct {
+	g.Meta   `path:"/invoice/list" method:"get" tags:"商业化" summary:"获取发票列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	Status   string `json:"status"`
+}
+
+// CommerceInvoiceListRes 发票列表响应
+type CommerceInvoiceListRes struct {
+	Items []CommerceInvoiceItem `json:"items"`
+	Total int                   `json:"total"`
+}
+
+// CommerceInvoiceItem 发票列表项
+type CommerceInvoiceItem struct {
+	Id          string `json:"id"`
+	TenantId    string `json:"tenantId"`
+	TenantName  string `json:"tenantName"`
+	OrderId     string `json:"orderId"`
+	OrderNo     string `json:"orderNo"`
+	Title       string `json:"title"`
+	TaxNo       string `json:"taxNo"`
+	AmountCents int64  `json:"amountCents"`
+	Status      string `json:"status"`
+	Remark      string `json:"remark"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// CommerceInvoiceApplyReq 发票申请请求
+type CommerceInvoiceApplyReq struct {
+	g.Meta  `path:"/invoice/apply" method:"post" tags:"商业化" summary:"申请订单发票"`
+	OrderId string `json:"orderId" v:"required#订单ID不能为空"`
+	Title   string `json:"title" v:"required#发票抬头不能为空"`
+	TaxNo   string `json:"taxNo"`
+	Remark  string `json:"remark"`
+}
+
+// CommerceInvoiceApplyRes 发票申请响应
+type CommerceInvoiceApplyRes struct {
+	Id string `json:"id"`
+}
+
+// CommerceContractListReq 合同列表请求
+type CommerceContractListReq struct {
+	g.Meta   `path:"/contract/list" method:"get" tags:"商业化" summary:"获取合同列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	TenantId string `json:"tenantId"`
+	Status   string `json:"status"`
+}
+
+// CommerceContractListRes 合同列表响应
+type CommerceContractListRes struct {
+	Items []CommerceContractItem `json:"items"`
+	Total int                    `json:"total"`
+}
+
+// CommerceContractItem 合同列表项
+type CommerceContractItem struct {
+	Id            string `json:"id"`
+	TenantId      string `json:"tenantId"`
+	TenantName    string `json:"tenantName"`
+	OrderId       string `json:"orderId"`
+	OrderNo       string `json:"orderNo"`
+	Name          string `json:"name"`
+	AttachmentId  int64  `json:"attachmentId"`
+	AttachmentUrl string `json:"attachmentUrl"`
+	Status        string `json:"status"`
+	Remark        string `json:"remark"`
+	CreatedAt     string `json:"createdAt"`
+}
+
+// CommerceContractSaveReq 合同保存请求
+type CommerceContractSaveReq struct {
+	g.Meta        `path:"/contract/save" method:"post" tags:"商业化" summary:"保存合同信息"`
+	Id            string `json:"id"`
+	OrderId       string `json:"orderId" v:"required#订单ID不能为空"`
+	Name          string `json:"name" v:"required#合同名称不能为空"`
+	AttachmentId  int64  `json:"attachmentId"`
+	AttachmentUrl string `json:"attachmentUrl"`
+	Status        string `json:"status" d:"draft"`
+	Remark        string `json:"remark"`
+}
+
+// CommerceContractSaveRes 合同保存响应
+type CommerceContractSaveRes struct {
+	Id string `json:"id"`
+}

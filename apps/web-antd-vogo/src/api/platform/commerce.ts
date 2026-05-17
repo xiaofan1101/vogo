@@ -1,0 +1,132 @@
+import { requestClient } from "#/api/request";
+
+export namespace CommerceApi {
+  export interface Subscription {
+    id: string;
+    tenantId: string;
+    tenantName: string;
+    packageId: string;
+    packageName: string;
+    status: string;
+    startAt: string;
+    expireAt: string;
+    autoRenew: boolean;
+    createdAt: string;
+  }
+
+  export interface Order {
+    id: string;
+    orderNo: string;
+    tenantId: string;
+    tenantName: string;
+    packageId: string;
+    packageName: string;
+    subject: string;
+    amountCents: number;
+    currency: string;
+    months: number;
+    status: number;
+    payMethod: string;
+    paidAt: string;
+    createdAt: string;
+  }
+
+  export interface Payment {
+    id: string;
+    tenantId: string;
+    orderId: string;
+    orderNo: string;
+    provider: string;
+    providerTradeNo: string;
+    amountCents: number;
+    status: string;
+    paidAt: string;
+    createdAt: string;
+  }
+
+  export interface Invoice {
+    id: string;
+    tenantId: string;
+    tenantName: string;
+    orderId: string;
+    orderNo: string;
+    title: string;
+    taxNo: string;
+    amountCents: number;
+    status: string;
+    remark: string;
+    createdAt: string;
+  }
+
+  export interface Contract {
+    id: string;
+    tenantId: string;
+    tenantName: string;
+    orderId: string;
+    orderNo: string;
+    name: string;
+    attachmentId: number;
+    attachmentUrl: string;
+    status: string;
+    remark: string;
+    createdAt: string;
+  }
+}
+
+export async function getSubscriptionListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: CommerceApi.Subscription[]; total: number }>(
+    "/admin/platform/commerce/subscription/list",
+    { params },
+  );
+}
+
+export async function getCommerceOrderListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: CommerceApi.Order[]; total: number }>(
+    "/admin/platform/commerce/order/list",
+    { params },
+  );
+}
+
+export async function createCommerceOrderApi(data: Record<string, any>) {
+  return requestClient.post<{ amountCents: number; id: string; orderNo: string }>(
+    "/admin/platform/commerce/order/create",
+    data,
+  );
+}
+
+export async function payCommerceOrderApi(orderId: string, providerTradeNo?: string) {
+  return requestClient.post("/admin/platform/commerce/order/pay", {
+    orderId,
+    provider: "mockpay",
+    providerTradeNo,
+  });
+}
+
+export async function getCommercePaymentListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: CommerceApi.Payment[]; total: number }>(
+    "/admin/platform/commerce/payment/list",
+    { params },
+  );
+}
+
+export async function getCommerceInvoiceListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: CommerceApi.Invoice[]; total: number }>(
+    "/admin/platform/commerce/invoice/list",
+    { params },
+  );
+}
+
+export async function applyCommerceInvoiceApi(data: Record<string, any>) {
+  return requestClient.post("/admin/platform/commerce/invoice/apply", data);
+}
+
+export async function getCommerceContractListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: CommerceApi.Contract[]; total: number }>(
+    "/admin/platform/commerce/contract/list",
+    { params },
+  );
+}
+
+export async function saveCommerceContractApi(data: Record<string, any>) {
+  return requestClient.post("/admin/platform/commerce/contract/save", data);
+}

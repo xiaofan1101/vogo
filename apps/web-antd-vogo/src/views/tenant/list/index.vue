@@ -4,7 +4,13 @@ import { onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 
 import { getTenantPackageListApi, type TenantPackageApi } from "#/api/tenant/package";
-import { getTenantListApi, setTenantStatusApi, type TenantApi } from "#/api/tenant/tenant";
+import {
+  getTenantListApi,
+  getTenantRenewRecordsApi,
+  renewTenantApi,
+  setTenantStatusApi,
+  type TenantApi,
+} from "#/api/tenant/tenant";
 
 import TenantDetail from "../detail/index.vue";
 import TenantEdit from "./edit.vue";
@@ -17,6 +23,13 @@ const editOpen = ref(false);
 const editRecord = ref<TenantApi.Item | undefined>();
 const detailOpen = ref(false);
 const detailTenantId = ref<string>();
+const renewOpen = ref(false);
+const renewRecord = ref<TenantApi.Item>();
+const renewRecords = ref<TenantApi.RenewRecord[]>([]);
+const renewForm = reactive({
+  months: 12,
+  remark: "",
+});
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
 const pagination = reactive({
   current: 1,
@@ -47,7 +60,7 @@ const columns = [
   { dataIndex: "expireAt", title: "到期时间", width: 160 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 180 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 230 },
 ];
 
 /** 计算剩余天数 */
@@ -137,6 +150,23 @@ function handleEdit(record: TenantApi.Item) {
 function handleDetail(record: TenantApi.Item) {
   detailTenantId.value = record.id;
   detailOpen.value = true;
+}
+
+async function handleRenew(record: TenantApi.Item) {
+  renewRecord.value = record;
+  renewForm.months = 12;
+  renewForm.remark = "";
+  renewOpen.value = true;
+  const res = await getTenantRenewRecordsApi(record.id, 1, 5);
+  renewRecords.value = res.items;
+}
+
+async function handleRenewSubmit() {
+  if (!renewRecord.value) return;
+  await renewTenantApi(renewRecord.value.id, renewForm.months, renewForm.remark);
+  message.success("续费成功");
+  renewOpen.value = false;
+  await loadData();
 }
 
 function handleDetailEdit(detail: any) {
@@ -307,6 +337,7 @@ onMounted(() => {
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleDetail(record)"> 详情 </a-button>
             <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleRenew(record)"> 续费 </a-button>
             <a-button
               :danger="record.status === 1"
               size="small"
@@ -327,5 +358,31 @@ onMounted(() => {
       @edit="handleDetailEdit"
       @status-change="loadData"
     />
+    <a-modal v-model:open="renewOpen" title="租户续费" @ok="handleRenewSubmit">
+      <a-form :label-col="{ span: 5 }">
+        <a-form-item label="租户">
+          <a-input :value="renewRecord?.name" disabled />
+        </a-form-item>
+        <a-form-item label="续费月数" required>
+          <a-input-number v-model:value="renewForm.months" :min="1" style="width: 100%" />
+        </a-form-item>
+        <a-form-item label="备注">
+          <a-textarea v-model:value="renewForm.remark" :rows="3" />
+        </a-form-item>
+      </a-form>
+      <a-divider>最近续费记录</a-divider>
+      <a-table
+        :columns="[
+          { dataIndex: 'months', title: '月数', width: 80 },
+          { dataIndex: 'oldExpireAt', title: '原到期' },
+          { dataIndex: 'newExpireAt', title: '新到期' },
+          { dataIndex: 'createdAt', title: '时间' },
+        ]"
+        :data-source="renewRecords"
+        :pagination="false"
+        row-key="id"
+        size="small"
+      />
+    </a-modal>
   </div>
 </template>

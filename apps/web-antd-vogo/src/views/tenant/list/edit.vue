@@ -42,6 +42,7 @@ const formState = ref<TenantApi.EditParams>({
   schemaMode: "shared",
   sort: 0,
   status: 1,
+  systemName: "",
   theme: { darkMode: "auto", primaryColor: "#1677ff" },
 });
 
@@ -157,6 +158,7 @@ watch(open, async (val) => {
         schemaMode: props.record.schemaMode,
         sort: 0,
         status: props.record.status,
+        systemName: props.record.systemName || "",
         theme: { darkMode: "auto", primaryColor: "#1677ff" },
       };
       // 加载套餐默认值
@@ -176,6 +178,7 @@ watch(open, async (val) => {
         schemaMode: "shared",
         sort: 0,
         status: 1,
+        systemName: "",
         theme: { darkMode: "auto", primaryColor: "#1677ff" },
       };
       // 重置配额
@@ -342,6 +345,9 @@ async function handleOk() {
           </a-form-item>
           <a-form-item label="Logo URL" name="logo">
             <a-input v-model:value="formState.logo" placeholder="请输入 Logo 图片 URL" />
+          </a-form-item>
+          <a-form-item label="系统名称" name="systemName">
+            <a-input v-model:value="formState.systemName" placeholder="默认使用租户名称" />
           </a-form-item>
           <a-form-item label="主题色">
             <a-input

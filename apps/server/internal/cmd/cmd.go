@@ -218,6 +218,22 @@ var (
 						group.Group("/audit", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.PlatformAudit.List)
 						})
+						group.Group("/commerce", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Commerce.SubscriptionList)
+							group.Bind(admin.Commerce.OrderList)
+							group.Bind(admin.Commerce.OrderCreate)
+							group.Bind(admin.Commerce.OrderPay)
+							group.Bind(admin.Commerce.PaymentList)
+							group.Bind(admin.Commerce.InvoiceList)
+							group.Bind(admin.Commerce.InvoiceApply)
+							group.Bind(admin.Commerce.ContractList)
+							group.Bind(admin.Commerce.ContractSave)
+						})
+						group.Group("/backup", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.TenantBackup.List)
+							group.Bind(admin.TenantBackup.Export)
+							group.Bind(admin.TenantBackup.Restore)
+						})
 					})
 					// 租户套餐管理
 					group.Group("/tenant/package", func(group *ghttp.RouterGroup) {

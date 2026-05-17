@@ -33,6 +33,7 @@ const formState = ref<TenantPackageApi.EditParams>({
   maxUsers: 0,
   maxStorage: 0,
   maxApps: 0,
+  monthlyPriceCents: 0,
   sort: 0,
   status: 1,
   remark: "",
@@ -88,6 +89,7 @@ watch(open, async (val) => {
         maxUsers: props.record.maxUsers,
         maxStorage: props.record.maxStorage,
         maxApps: props.record.maxApps,
+        monthlyPriceCents: props.record.monthlyPriceCents,
         sort: props.record.sort,
         status: props.record.status,
         remark: props.record.remark,
@@ -104,6 +106,7 @@ watch(open, async (val) => {
         maxUsers: 0,
         maxStorage: 0,
         maxApps: 0,
+        monthlyPriceCents: 0,
         sort: 0,
         status: 1,
         remark: "",
@@ -182,6 +185,14 @@ async function handleOk() {
           v-model:value="formState.maxApps"
           :min="0"
           placeholder="0表示不限"
+          style="width: 100%"
+        />
+      </a-form-item>
+      <a-form-item label="单月价格(分)" name="monthlyPriceCents">
+        <a-input-number
+          v-model:value="formState.monthlyPriceCents"
+          :min="0"
+          placeholder="0表示免费或线下定价"
           style="width: 100%"
         />
       </a-form-item>

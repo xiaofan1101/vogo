@@ -1,0 +1,37 @@
+import { requestClient } from "#/api/request";
+
+export namespace TenantBackupApi {
+  export interface Item {
+    id: string;
+    tenantId: string;
+    type: string;
+    status: string;
+    path: string;
+    size: number;
+    error: string;
+    remark: string;
+    createdBy: number;
+    createdAt: string;
+  }
+}
+
+export async function getTenantBackupListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: TenantBackupApi.Item[]; total: number }>(
+    "/admin/platform/backup/list",
+    { params },
+  );
+}
+
+export async function exportTenantBackupApi(tenantId: string, remark?: string) {
+  return requestClient.post<{ id: string; path: string; size: number }>(
+    "/admin/platform/backup/export",
+    { remark, tenantId },
+  );
+}
+
+export async function restoreTenantBackupApi(id: string, tenantId?: string) {
+  return requestClient.post<{ tenantId: string }>("/admin/platform/backup/restore", {
+    id,
+    tenantId,
+  });
+}

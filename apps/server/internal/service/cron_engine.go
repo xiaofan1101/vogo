@@ -47,6 +47,7 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 	s.Register("refreshConfigCache", refreshConfigCache)
 	s.Register("tenant_expire_check", TenantCron().CheckExpire)
 	s.Register("tenant_expire_notify", TenantCron().NotifyExpiring)
+	s.Register("attachment_delete_queue", Attachment().ProcessDeleteQueue)
 
 	tasks, err := s.loadEnabledTasks(ctx)
 	if err != nil {
@@ -291,7 +292,7 @@ func tenantIdFromContext(ctx context.Context) string {
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify":
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue":
 		return true
 	default:
 		return false

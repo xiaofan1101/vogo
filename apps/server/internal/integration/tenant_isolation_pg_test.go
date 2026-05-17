@@ -125,6 +125,12 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 		DROP SCHEMA IF EXISTS tenant_it_iso CASCADE;
 		DROP SCHEMA IF EXISTS shared CASCADE;
 		DROP TABLE IF EXISTS public.tenant_schema_version CASCADE;
+		DROP TABLE IF EXISTS public.tenant_backup_record CASCADE;
+		DROP TABLE IF EXISTS public.tenant_contract CASCADE;
+		DROP TABLE IF EXISTS public.tenant_invoice CASCADE;
+		DROP TABLE IF EXISTS public.tenant_payment CASCADE;
+		DROP TABLE IF EXISTS public.tenant_order CASCADE;
+		DROP TABLE IF EXISTS public.tenant_subscription CASCADE;
 		DROP TABLE IF EXISTS public.tenant_quota CASCADE;
 		DROP TABLE IF EXISTS public.tenant_package CASCADE;
 		DROP TABLE IF EXISTS public.tenant CASCADE;

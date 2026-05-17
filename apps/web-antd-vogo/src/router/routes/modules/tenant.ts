@@ -22,6 +22,24 @@ const routes: RouteRecordRaw[] = [
         component: () => import("#/views/tenant/list/index.vue"),
         meta: { icon: "lucide:list", title: "租户列表" },
       },
+      {
+        name: "TenantCommerce",
+        path: "/tenant/commerce",
+        component: () => import("#/views/tenant/commerce/index.vue"),
+        meta: { icon: "lucide:credit-card", title: "订阅订单" },
+      },
+      {
+        name: "TenantBackup",
+        path: "/tenant/backup",
+        component: () => import("#/views/tenant/backup/index.vue"),
+        meta: { icon: "lucide:archive-restore", title: "备份恢复" },
+      },
+      {
+        name: "PlatformAudit",
+        path: "/tenant/audit",
+        component: () => import("#/views/tenant/audit/index.vue"),
+        meta: { icon: "lucide:shield-check", title: "平台审计" },
+      },
     ],
   },
 ];

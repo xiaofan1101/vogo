@@ -32,6 +32,7 @@ var tenantScopedTables = []string{
 	"sys_log",
 	"sys_login_log",
 	"sys_attachment",
+	"sys_attachment_delete_queue",
 	"sys_cron",
 	"sys_cron_log",
 	"admin_notice",

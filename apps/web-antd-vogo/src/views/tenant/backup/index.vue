@@ -1,0 +1,213 @@
+<script lang="ts" setup>
+import { onMounted, reactive, ref } from "vue";
+
+import { message, Modal } from "ant-design-vue";
+
+import {
+  exportTenantBackupApi,
+  getTenantBackupListApi,
+  restoreTenantBackupApi,
+  type TenantBackupApi,
+} from "#/api/platform/backup";
+import { getTenantListApi, type TenantApi } from "#/api/tenant/tenant";
+
+defineOptions({ name: "TenantBackup" });
+
+const loading = ref(false);
+const items = ref<TenantBackupApi.Item[]>([]);
+const tenantOptions = ref<TenantApi.Item[]>([]);
+const pagination = reactive({
+  current: 1,
+  pageSize: 10,
+  total: 0,
+});
+const filters = reactive({
+  status: undefined as string | undefined,
+  tenantId: undefined as string | undefined,
+});
+const exportOpen = ref(false);
+const exportForm = reactive({
+  remark: "",
+  tenantId: undefined as string | undefined,
+});
+
+const columns = [
+  { dataIndex: "tenantId", title: "租户ID", width: 140 },
+  { dataIndex: "type", title: "类型", width: 100 },
+  { dataIndex: "status", title: "状态", width: 110 },
+  { dataIndex: "size", title: "大小", width: 110 },
+  { dataIndex: "path", title: "路径" },
+  { dataIndex: "createdAt", title: "创建时间", width: 180 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 120 },
+];
+
+function formatSize(size: number): string {
+  if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} MB`;
+  if (size >= 1024) return `${(size / 1024).toFixed(2)} KB`;
+  return `${size} B`;
+}
+
+async function loadTenants() {
+  const res = await getTenantListApi({ page: 1, pageSize: 1000 });
+  tenantOptions.value = res.items;
+}
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const res = await getTenantBackupListApi({
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      status: filters.status,
+      tenantId: filters.tenantId,
+    });
+    items.value = res.items;
+    pagination.total = res.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleSearch() {
+  pagination.current = 1;
+  loadData();
+}
+
+function handleReset() {
+  filters.status = undefined;
+  filters.tenantId = undefined;
+  handleSearch();
+}
+
+async function handleExport() {
+  if (!exportForm.tenantId) {
+    message.warning("请选择租户");
+    return;
+  }
+  await exportTenantBackupApi(exportForm.tenantId, exportForm.remark);
+  message.success("备份已生成");
+  exportOpen.value = false;
+  await loadData();
+}
+
+function handleRestore(record: TenantBackupApi.Item) {
+  Modal.confirm({
+    content: `恢复会覆盖租户 ${record.tenantId} 的租户内数据，确认继续？`,
+    title: "确认恢复",
+    async onOk() {
+      await restoreTenantBackupApi(record.id, record.tenantId);
+      message.success("恢复完成");
+      await loadData();
+    },
+  });
+}
+
+onMounted(async () => {
+  await loadTenants();
+  await loadData();
+});
+</script>
+
+<template>
+  <div class="p-4">
+    <a-card class="mb-4">
+      <a-form layout="inline">
+        <a-form-item label="租户">
+          <a-select
+            v-model:value="filters.tenantId"
+            :style="{ width: '180px' }"
+            allow-clear
+            placeholder="请选择租户"
+          >
+            <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
+              {{ tenant.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="状态">
+          <a-select
+            v-model:value="filters.status"
+            :style="{ width: '120px' }"
+            allow-clear
+            placeholder="请选择"
+          >
+            <a-select-option value="running">运行中</a-select-option>
+            <a-select-option value="success">成功</a-select-option>
+            <a-select-option value="failed">失败</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleSearch">查询</a-button>
+          <a-button class="ml-2" @click="handleReset">重置</a-button>
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <a-card>
+      <div class="mb-4 flex items-center justify-between">
+        <span class="text-lg font-medium">租户备份</span>
+        <a-button type="primary" @click="exportOpen = true">导出备份</a-button>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="items"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+        }"
+        :scroll="{ x: 1100 }"
+        row-key="id"
+        @change="
+          (p: any) => {
+            pagination.current = p.current || 1;
+            pagination.pageSize = p.pageSize || 10;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="record.status === 'success' ? 'green' : 'orange'">
+              {{ record.status }}
+            </a-tag>
+            <div v-if="record.error" class="text-xs text-red-500">{{ record.error }}</div>
+          </template>
+          <template v-if="column.dataIndex === 'size'">
+            {{ formatSize(record.size) }}
+          </template>
+          <template v-if="column.dataIndex === 'path'">
+            <span class="font-mono text-xs">{{ record.path }}</span>
+          </template>
+          <template v-if="column.key === 'action'">
+            <a-button
+              :disabled="record.status !== 'success'"
+              size="small"
+              type="link"
+              @click="handleRestore(record)"
+            >
+              恢复
+            </a-button>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal v-model:open="exportOpen" title="导出租户备份" @ok="handleExport">
+      <a-form :label-col="{ span: 5 }">
+        <a-form-item label="租户" required>
+          <a-select v-model:value="exportForm.tenantId" placeholder="请选择租户">
+            <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
+              {{ tenant.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="备注">
+          <a-textarea v-model:value="exportForm.remark" :rows="3" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

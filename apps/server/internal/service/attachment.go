@@ -1,8 +1,18 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -25,6 +35,10 @@ type attachmentStorageDriver interface {
 }
 
 type localAttachmentStorage struct{}
+type s3AttachmentStorage struct {
+	driver string
+}
+type ossAttachmentStorage struct{}
 
 var attachmentService = &sAttachment{}
 
@@ -32,11 +46,28 @@ func Attachment() *sAttachment {
 	return attachmentService
 }
 
+// ProcessDeleteQueue 处理附件远端对象延迟删除队列。
+func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
+	scopes, err := Tenant().listTenantScopes(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, scope := range scopes {
+		scope := scope
+		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
+			return s.processTenantDeleteQueue(ctx, scope.Id)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // List 获取附件分页列表
 func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.AttachmentListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "tenant_id = $1"
+	where := "tenant_id = $1 AND deleted_at IS NULL"
 	args := []interface{}{tenantId}
 	argIdx := 2
 
@@ -85,11 +116,21 @@ func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.
 // Delete 删除附件
 func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	userId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyUserId).Int64()
+	now := time.Now()
 
 	for _, id := range ids {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM sys_attachment WHERE id=$1 AND tenant_id=$2`,
-			id, tenantId,
+			`WITH deleted AS (
+				UPDATE sys_attachment
+				   SET deleted_by=$1, deleted_at=$2
+				 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL
+			 RETURNING id, tenant_id, driver, path, url
+			)
+			INSERT INTO sys_attachment_delete_queue
+				(id, tenant_id, attachment_id, driver, path, url, status, created_at)
+			SELECT $5, tenant_id, id, driver, path, url, 'pending', $2 FROM deleted`,
+			userId, now, id, tenantId, utility.GenID(),
 		)
 		if err != nil {
 			return err
@@ -138,13 +179,55 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	return id, nil
 }
 
+func (s *sAttachment) processTenantDeleteQueue(ctx context.Context, tenantId string) error {
+	type deleteItem struct {
+		Id     int64  `json:"id"`
+		Driver string `json:"driver"`
+		Path   string `json:"path"`
+		Url    string `json:"url"`
+	}
+	var items []deleteItem
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT id, driver, path, url
+		  FROM sys_attachment_delete_queue
+		 WHERE tenant_id = $1 AND status = 'pending'
+		 ORDER BY created_at ASC
+		 LIMIT 50
+	`, tenantId).Scan(&items); err != nil {
+		return err
+	}
+	for _, item := range items {
+		if err := deleteAttachmentObject(ctx, item.Driver, item.Path, item.Url); err != nil {
+			_, _ = g.DB().Ctx(ctx).Exec(ctx, `
+				UPDATE sys_attachment_delete_queue
+				   SET status = CASE WHEN retry_count >= 4 THEN 'failed' ELSE 'pending' END,
+				       retry_count = retry_count + 1,
+				       error = $1
+				 WHERE id = $2 AND tenant_id = $3
+			`, err.Error(), item.Id, tenantId)
+			continue
+		}
+		_, err := g.DB().Ctx(ctx).Exec(ctx, `
+			UPDATE sys_attachment_delete_queue
+			   SET status = 'done', error = '', processed_at = NOW()
+			 WHERE id = $1 AND tenant_id = $2
+		`, item.Id, tenantId)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
 	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.driver", "local").String()))
 	switch driver {
 	case "", "local":
 		return localAttachmentStorage{}, nil
-	case "s3", "minio", "oss":
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "当前存储驱动未配置")
+	case "s3", "minio":
+		return s3AttachmentStorage{driver: driver}, nil
+	case "oss":
+		return ossAttachmentStorage{}, nil
 	default:
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
 	}
@@ -183,6 +266,291 @@ func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1
 		Driver:   "local",
 		Path:     path,
 	}, nil
+}
+
+func (s s3AttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error) {
+	object, err := readRemoteUploadObject(ctx, tenantId, req, s.driver)
+	if err != nil {
+		return nil, err
+	}
+	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload."+s.driver+".endpoint", "").String(), "/")
+	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".bucket", "").String())
+	region := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".region", "us-east-1").String())
+	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".accessKey", "").String())
+	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".secretKey", "").String())
+	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储配置不完整")
+	}
+
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(object.Key))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, bytes.NewReader(object.Body))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", object.MimeType)
+	httpReq.Header.Set("Content-Length", fmt.Sprintf("%d", len(object.Body)))
+	signS3Request(httpReq, object.Body, region, accessKey, secretKey, time.Now().UTC())
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, fmt.Errorf("对象存储上传失败: %s %s", resp.Status, string(raw))
+	}
+
+	object.Url = objectStoragePublicURL(g.Cfg().MustGet(ctx, "upload."+s.driver+".publicBaseUrl", "").String(), object.Key)
+	if object.Url == object.Key {
+		object.Url = targetURL
+	}
+	return object.toUploadReq(), nil
+}
+
+func (ossAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error) {
+	object, err := readRemoteUploadObject(ctx, tenantId, req, "oss")
+	if err != nil {
+		return nil, err
+	}
+	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.oss.endpoint", "").String(), "/")
+	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.bucket", "").String())
+	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
+	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
+	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 配置不完整")
+	}
+
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(object.Key))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, bytes.NewReader(object.Body))
+	if err != nil {
+		return nil, err
+	}
+	date := time.Now().UTC().Format(http.TimeFormat)
+	httpReq.Header.Set("Date", date)
+	httpReq.Header.Set("Content-Type", object.MimeType)
+	signOssRequest(httpReq, bucket, object.Key, object.MimeType, date, accessKey, secretKey)
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, fmt.Errorf("OSS 上传失败: %s %s", resp.Status, string(raw))
+	}
+
+	object.Url = objectStoragePublicURL(g.Cfg().MustGet(ctx, "upload.oss.publicBaseUrl", "").String(), object.Key)
+	if object.Url == object.Key {
+		object.Url = targetURL
+	}
+	return object.toUploadReq(), nil
+}
+
+type remoteUploadObject struct {
+	Name     string
+	Key      string
+	Url      string
+	Body     []byte
+	Size     int64
+	Ext      string
+	MimeType string
+	Driver   string
+}
+
+func (o remoteUploadObject) toUploadReq() *v1.AttachmentUploadReq {
+	return &v1.AttachmentUploadReq{
+		Name:     o.Name,
+		Url:      o.Url,
+		Size:     o.Size,
+		Ext:      o.Ext,
+		MimeType: o.MimeType,
+		Driver:   o.Driver,
+		Path:     o.Key,
+	}
+}
+
+func readRemoteUploadObject(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq, driver string) (*remoteUploadObject, error) {
+	maxSizeMb := g.Cfg().MustGet(ctx, "upload.maxSizeMb", 100).Int64()
+	if err := validateUploadSize(req.File.Size, maxSizeMb); err != nil {
+		return nil, err
+	}
+	originalName := sanitizeUploadFilename(req.File.Filename)
+	if err := validateUploadExtension(originalName, uploadAllowedExtensions(ctx)); err != nil {
+		return nil, err
+	}
+	file, err := req.File.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	body, err := io.ReadAll(file)
+	if err != nil {
+		return nil, err
+	}
+	extWithDot := strings.ToLower(filepath.Ext(originalName))
+	ext := strings.TrimPrefix(extWithDot, ".")
+	dateDir := time.Now().Format("20060102")
+	savedName := fmt.Sprintf("%d%s", utility.GenID(), extWithDot)
+	key := fmt.Sprintf("%s/%s/%s", tenantId, dateDir, savedName)
+	return &remoteUploadObject{
+		Name:     originalName,
+		Key:      key,
+		Body:     body,
+		Size:     req.File.Size,
+		Ext:      ext,
+		MimeType: req.File.Header.Get("Content-Type"),
+		Driver:   driver,
+	}, nil
+}
+
+func objectStoragePublicURL(baseURL, key string) string {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	key = strings.TrimLeft(strings.TrimSpace(key), "/")
+	if baseURL == "" {
+		return key
+	}
+	return baseURL + "/" + key
+}
+
+func escapeObjectKey(key string) string {
+	parts := strings.Split(key, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	return strings.Join(parts, "/")
+}
+
+func signS3Request(req *http.Request, body []byte, region, accessKey, secretKey string, now time.Time) {
+	payloadHashBytes := sha256.Sum256(body)
+	payloadHash := hex.EncodeToString(payloadHashBytes[:])
+	amzDate := now.Format("20060102T150405Z")
+	date := now.Format("20060102")
+	req.Header.Set("X-Amz-Date", amzDate)
+	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
+
+	canonicalHeaders := fmt.Sprintf("host:%s\nx-amz-content-sha256:%s\nx-amz-date:%s\n", req.URL.Host, payloadHash, amzDate)
+	signedHeaders := "host;x-amz-content-sha256;x-amz-date"
+	canonicalRequest := strings.Join([]string{
+		req.Method,
+		req.URL.EscapedPath(),
+		req.URL.RawQuery,
+		canonicalHeaders,
+		signedHeaders,
+		payloadHash,
+	}, "\n")
+	canonicalHash := sha256.Sum256([]byte(canonicalRequest))
+	scope := fmt.Sprintf("%s/%s/s3/aws4_request", date, region)
+	stringToSign := strings.Join([]string{
+		"AWS4-HMAC-SHA256",
+		amzDate,
+		scope,
+		hex.EncodeToString(canonicalHash[:]),
+	}, "\n")
+	signingKey := s3SigningKey(secretKey, date, region)
+	signature := hex.EncodeToString(hmacSha256(signingKey, stringToSign))
+	req.Header.Set("Authorization", fmt.Sprintf(
+		"AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
+		accessKey, scope, signedHeaders, signature,
+	))
+}
+
+func s3SigningKey(secretKey, date, region string) []byte {
+	kDate := hmacSha256([]byte("AWS4"+secretKey), date)
+	kRegion := hmacSha256(kDate, region)
+	kService := hmacSha256(kRegion, "s3")
+	return hmacSha256(kService, "aws4_request")
+}
+
+func hmacSha256(key []byte, data string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(data))
+	return mac.Sum(nil)
+}
+
+func signOssRequest(req *http.Request, bucket, key, contentType, date, accessKey, secretKey string) {
+	resource := fmt.Sprintf("/%s/%s", bucket, key)
+	stringToSign := strings.Join([]string{req.Method, "", contentType, date, resource}, "\n")
+	mac := hmac.New(sha1.New, []byte(secretKey))
+	mac.Write([]byte(stringToSign))
+	signature := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	req.Header.Set("Authorization", "OSS "+accessKey+":"+signature)
+}
+
+func deleteAttachmentObject(ctx context.Context, driver, path, rawURL string) error {
+	switch strings.ToLower(strings.TrimSpace(driver)) {
+	case "", "local":
+		if strings.TrimSpace(path) == "" {
+			return nil
+		}
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	case "s3", "minio":
+		return deleteS3Object(ctx, driver, path)
+	case "oss":
+		return deleteOssObject(ctx, path)
+	default:
+		if rawURL == "" {
+			return nil
+		}
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+	}
+}
+
+func deleteS3Object(ctx context.Context, driver, key string) error {
+	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload."+driver+".endpoint", "").String(), "/")
+	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".bucket", "").String())
+	region := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".region", "us-east-1").String())
+	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".accessKey", "").String())
+	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".secretKey", "").String())
+	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" || key == "" {
+		return nil
+	}
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, targetURL, nil)
+	if err != nil {
+		return err
+	}
+	signS3Request(httpReq, nil, region, accessKey, secretKey, time.Now().UTC())
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
+		return nil
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+	return fmt.Errorf("对象存储删除失败: %s %s", resp.Status, string(raw))
+}
+
+func deleteOssObject(ctx context.Context, key string) error {
+	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.oss.endpoint", "").String(), "/")
+	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.bucket", "").String())
+	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
+	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
+	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" || key == "" {
+		return nil
+	}
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, targetURL, nil)
+	if err != nil {
+		return err
+	}
+	date := time.Now().UTC().Format(http.TimeFormat)
+	httpReq.Header.Set("Date", date)
+	signOssRequest(httpReq, bucket, key, "", date, accessKey, secretKey)
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
+		return nil
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+	return fmt.Errorf("OSS 删除失败: %s %s", resp.Status, string(raw))
 }
 
 func uploadAllowedExtensions(ctx context.Context) []string {

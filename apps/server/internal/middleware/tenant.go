@@ -1,9 +1,11 @@
 package middleware
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
@@ -13,6 +15,12 @@ import (
 )
 
 var schemaNamePattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
+
+type tenantIsolationInfo struct {
+	SchemaMode string `json:"schema_mode"`
+	SchemaName string `json:"schema_name"`
+	Status     int    `json:"status"`
+}
 
 // TenantResolver 租户解析中间件
 func TenantResolver(r *ghttp.Request) {
@@ -46,12 +54,7 @@ func TenantResolver(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeyTenantId, tenantId)
 
 	// 查询租户信息
-	var tenant struct {
-		SchemaMode string `json:"schema_mode"`
-		SchemaName string `json:"schema_name"`
-		Status     int    `json:"status"`
-	}
-
+	var tenant tenantIsolationInfo
 	err := g.DB().Ctx(ctx).Raw(
 		"SELECT schema_mode, schema_name, status FROM public.tenant WHERE id = ?", tenantId,
 	).Scan(&tenant)
@@ -82,30 +85,51 @@ func TenantResolver(r *ghttp.Request) {
 		}
 	}
 
-	// 设置数据库隔离
-	if tenant.SchemaMode == "isolated" {
-		// 校验 schema 名称安全性
-		if !schemaNamePattern.MatchString(tenant.SchemaName) && tenant.SchemaName != "shared" {
-			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "无效的租户 schema"))
-			return
-		}
-		_, err = g.DB().Ctx(ctx).Exec(ctx, fmt.Sprintf("SET search_path TO %s, public", tenant.SchemaName))
-	} else {
-		// shared 模式：设置 RLS 变量（事务级别）
-		// SET LOCAL 不支持参数化查询，tenantId 来自数据库查询结果，安全可控
-		_, err = g.DB().Ctx(ctx).Exec(ctx, fmt.Sprintf("SET LOCAL app.tenant_id = '%s'", tenantId))
-	}
-
-	if err != nil {
-		g.Log().Errorf(ctx, "设置租户隔离失败: %v", err)
-		r.SetError(gerror.NewCode(gcode.New(50001, "", nil), "系统内部错误"))
+	if _, err := resolveTenantSearchPath(tenant.SchemaMode, tenant.SchemaName); err != nil {
+		r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "无效的租户 schema"))
 		return
 	}
 
-	// shared 模式设置 search_path
-	if tenant.SchemaMode == "shared" || tenant.SchemaMode == "" {
-		_, _ = g.DB().Ctx(ctx).Exec(ctx, "SET search_path TO shared, public")
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := applyTenantIsolation(ctx, tx, tenantId, tenant); err != nil {
+			return err
+		}
+		r.SetCtx(ctx)
+		r.Middleware.Next()
+		return r.GetError()
+	})
+	if err != nil {
+		if r.GetError() == nil {
+			g.Log().Errorf(ctx, "设置租户隔离失败: %v", err)
+			r.SetError(gerror.NewCode(gcode.New(50001, "", nil), "系统内部错误"))
+		}
+		return
+	}
+}
+
+func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenant tenantIsolationInfo) error {
+	schemaName, err := resolveTenantSearchPath(tenant.SchemaMode, tenant.SchemaName)
+	if err != nil {
+		return err
 	}
 
-	r.Middleware.Next()
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantId); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, buildSearchPathSQL(schemaName))
+	return err
+}
+
+func resolveTenantSearchPath(schemaMode, schemaName string) (string, error) {
+	if schemaMode != "isolated" {
+		return "shared", nil
+	}
+	if !schemaNamePattern.MatchString(schemaName) {
+		return "", fmt.Errorf("无效的租户 schema")
+	}
+	return schemaName, nil
+}
+
+func buildSearchPathSQL(schemaName string) string {
+	return fmt.Sprintf("SET LOCAL search_path TO %s, public", schemaName)
 }

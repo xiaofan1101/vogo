@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
-import { message, Modal } from "ant-design-vue";
+import { message } from "ant-design-vue";
 
 import {
   exportTenantBackupApi,
@@ -30,6 +30,14 @@ const exportForm = reactive({
   remark: "",
   tenantId: undefined as string | undefined,
 });
+const restoreOpen = ref(false);
+const restoreRecord = ref<TenantBackupApi.Item>();
+const restoreForm = reactive({
+  mode: "same" as "new" | "same",
+  name: "",
+  tenantId: "",
+});
+const restoring = ref(false);
 
 const columns = [
   { dataIndex: "tenantId", title: "租户ID", width: 140 },
@@ -91,15 +99,38 @@ async function handleExport() {
 }
 
 function handleRestore(record: TenantBackupApi.Item) {
-  Modal.confirm({
-    content: `恢复会覆盖租户 ${record.tenantId} 的租户内数据，确认继续？`,
-    title: "确认恢复",
-    async onOk() {
-      await restoreTenantBackupApi(record.id, record.tenantId);
-      message.success("恢复完成");
-      await loadData();
-    },
-  });
+  restoreRecord.value = record;
+  restoreForm.mode = "same";
+  restoreForm.tenantId = record.tenantId;
+  restoreForm.name = "";
+  restoreOpen.value = true;
+}
+
+async function submitRestore() {
+  const record = restoreRecord.value;
+  if (!record) return;
+
+  const targetTenantId =
+    restoreForm.mode === "same" ? record.tenantId : restoreForm.tenantId.trim();
+  const name = restoreForm.mode === "new" ? restoreForm.name.trim() : undefined;
+  if (!targetTenantId) {
+    message.warning("请输入新租户ID");
+    return;
+  }
+  if (restoreForm.mode === "new" && targetTenantId === record.tenantId) {
+    message.warning("新租户ID不能与原租户相同");
+    return;
+  }
+
+  restoring.value = true;
+  try {
+    await restoreTenantBackupApi(record.id, { name, tenantId: targetTenantId });
+    message.success("恢复完成");
+    restoreOpen.value = false;
+    await loadData();
+  } finally {
+    restoring.value = false;
+  }
 }
 
 onMounted(async () => {
@@ -206,6 +237,31 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="exportForm.remark" :rows="3" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="restoreOpen"
+      :confirm-loading="restoring"
+      title="恢复租户备份"
+      @ok="submitRestore"
+    >
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item label="源租户">
+          <span class="font-mono">{{ restoreRecord?.tenantId }}</span>
+        </a-form-item>
+        <a-form-item label="恢复方式">
+          <a-radio-group v-model:value="restoreForm.mode">
+            <a-radio value="same">覆盖原租户</a-radio>
+            <a-radio value="new">恢复为新租户</a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item v-if="restoreForm.mode === 'new'" label="新租户ID" required>
+          <a-input v-model:value="restoreForm.tenantId" placeholder="tenant_restore" />
+        </a-form-item>
+        <a-form-item v-if="restoreForm.mode === 'new'" label="租户名称">
+          <a-input v-model:value="restoreForm.name" placeholder="留空自动追加恢复标识" />
         </a-form-item>
       </a-form>
     </a-modal>

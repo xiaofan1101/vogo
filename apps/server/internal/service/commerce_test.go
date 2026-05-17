@@ -43,3 +43,21 @@ func TestCalculateOrderAmountCents(t *testing.T) {
 		t.AssertNE(err, nil)
 	})
 }
+
+func TestPaymentCallbackSignatureVerification(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		payload := paymentCallbackSignPayload{
+			AmountCents:     9900,
+			Nonce:           "n-1",
+			OrderId:         "order-1",
+			Provider:        "mockpay",
+			ProviderTradeNo: "trade-1",
+			Timestamp:       "2026-05-17T10:00:00Z",
+		}
+		signature := signPaymentCallback("secret", payload)
+
+		t.Assert(verifyPaymentCallbackSignature("secret", payload, signature), true)
+		t.Assert(verifyPaymentCallbackSignature("secret", payload, "bad-signature"), false)
+		t.Assert(verifyPaymentCallbackSignature("", payload, signature), false)
+	})
+}

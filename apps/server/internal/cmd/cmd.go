@@ -51,6 +51,9 @@ var (
 				group.Group("/tenant", func(group *ghttp.RouterGroup) {
 					group.Bind(admin.TenantPublic.Config)
 				})
+				group.Group("/payment", func(group *ghttp.RouterGroup) {
+					group.Bind(admin.Commerce.PaymentCallback)
+				})
 			})
 
 			// 后台管理路由

@@ -51,6 +51,7 @@ type TenantBackupRestoreReq struct {
 	g.Meta   `path:"/restore" method:"post" tags:"租户备份" summary:"恢复租户备份"`
 	Id       string `json:"id" v:"required#备份ID不能为空"`
 	TenantId string `json:"tenantId"`
+	Name     string `json:"name"`
 }
 
 // TenantBackupRestoreRes 恢复租户备份响应

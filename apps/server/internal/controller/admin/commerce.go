@@ -31,6 +31,10 @@ func (c *cCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentList
 	return service.Commerce().PaymentList(ctx, req)
 }
 
+func (c *cCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
+	return service.Commerce().PaymentCallback(ctx, req)
+}
+
 func (c *cCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (res *v1.CommerceInvoiceListRes, err error) {
 	return service.Commerce().InvoiceList(ctx, req)
 }

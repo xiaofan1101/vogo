@@ -223,15 +223,15 @@ flowchart LR
 
 本轮已把上表中若干“部分完成/缺失”项推进到可运行闭环：
 
-- 商业化：新增 `tenant_subscription`、`tenant_order`、`tenant_payment`、`tenant_invoice`、`tenant_contract`，订单支付支持幂等回调键，支付成功后自动续期租户并写入续费记录。
-- 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared/isolated 核心管理数据到 JSON，并支持恢复到原租户 ID。
+- 商业化：新增 `tenant_subscription`、`tenant_order`、`tenant_payment`、`tenant_invoice`、`tenant_contract`，订单支付支持签名回调和幂等回调键，支付成功后自动续期租户并写入续费记录。
+- 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared/isolated 核心管理数据到 JSON；恢复可覆盖原租户，也可恢复为新租户并重写 `tenant_id`、主键和核心关联字段。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
 - 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`，远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
 - 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；平台审计补 before/after 详情查看。
 - CI：新增当前项目可执行的前端 typecheck、后端 Go 测试、PostgreSQL RLS 集成测试和权限矩阵一致性检查。
 - 附件清理：新增 `attachment_delete_queue` 定时任务，按租户扫描延迟删除队列并处理 local/S3/MinIO/OSS 远端对象删除。
 
-剩余生产级增强主要是：真实支付渠道接入、备份恢复到新租户的主键/租户 ID 重写策略、应用数配额接入真实业务模块、OpenAPI 文档自动生成。
+剩余生产级增强主要是：真实支付渠道 SDK/异步通知适配、备份对象存储文件同步、应用数配额接入真实业务模块、OpenAPI 文档自动生成。
 
 ## 9. 目标原则
 

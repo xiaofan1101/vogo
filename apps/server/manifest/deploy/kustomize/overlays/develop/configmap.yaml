@@ -12,3 +12,7 @@ data:
     logger:
       level : "all"
       stdout: true
+
+    payment:
+      mockpay:
+        callbackSecret: "mockpay-callback-secret-change-in-production"

@@ -29,9 +29,13 @@ export async function exportTenantBackupApi(tenantId: string, remark?: string) {
   );
 }
 
-export async function restoreTenantBackupApi(id: string, tenantId?: string) {
+export async function restoreTenantBackupApi(
+  id: string,
+  params?: { name?: string; tenantId?: string },
+) {
   return requestClient.post<{ tenantId: string }>("/admin/platform/backup/restore", {
     id,
-    tenantId,
+    name: params?.name,
+    tenantId: params?.tenantId,
   });
 }

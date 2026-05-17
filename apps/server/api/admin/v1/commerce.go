@@ -98,6 +98,25 @@ type CommerceOrderPayRes struct {
 	ExpireAt string `json:"expireAt"`
 }
 
+// CommercePaymentCallbackReq 支付渠道回调请求
+type CommercePaymentCallbackReq struct {
+	g.Meta          `path:"/callback" method:"post" tags:"商业化" summary:"支付渠道回调"`
+	Provider        string `json:"provider" v:"required#支付渠道不能为空"`
+	OrderId         string `json:"orderId" v:"required#订单ID不能为空"`
+	ProviderTradeNo string `json:"providerTradeNo" v:"required#支付流水号不能为空"`
+	AmountCents     int64  `json:"amountCents" v:"min:0#支付金额不能小于0"`
+	Timestamp       string `json:"timestamp" v:"required#回调时间不能为空"`
+	Nonce           string `json:"nonce" v:"required#随机串不能为空"`
+	Signature       string `json:"signature" v:"required#签名不能为空"`
+}
+
+// CommercePaymentCallbackRes 支付渠道回调响应
+type CommercePaymentCallbackRes struct {
+	OrderId  string `json:"orderId"`
+	Status   int    `json:"status"`
+	ExpireAt string `json:"expireAt"`
+}
+
 // CommercePaymentListReq 支付流水列表请求
 type CommercePaymentListReq struct {
 	g.Meta   `path:"/payment/list" method:"get" tags:"商业化" summary:"获取支付流水列表"`

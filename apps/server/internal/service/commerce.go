@@ -2,6 +2,10 @@ package service
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -26,6 +30,15 @@ const (
 )
 
 type sCommerce struct{}
+
+type paymentCallbackSignPayload struct {
+	Provider        string
+	OrderId         string
+	ProviderTradeNo string
+	AmountCents     int64
+	Timestamp       string
+	Nonce           string
+}
 
 var (
 	commerceService          = &sCommerce{}
@@ -88,6 +101,34 @@ func normalizeCommerceSubject(subject, tenantName, packageName string, months in
 		return subject
 	}
 	return fmt.Sprintf("%s - %s x %d个月", tenantName, packageName, months)
+}
+
+func paymentCallbackCanonicalString(payload paymentCallbackSignPayload) string {
+	return fmt.Sprintf(
+		"amountCents=%d&nonce=%s&orderId=%s&provider=%s&providerTradeNo=%s&timestamp=%s",
+		payload.AmountCents,
+		payload.Nonce,
+		payload.OrderId,
+		strings.ToLower(strings.TrimSpace(payload.Provider)),
+		payload.ProviderTradeNo,
+		payload.Timestamp,
+	)
+}
+
+func signPaymentCallback(secret string, payload paymentCallbackSignPayload) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(paymentCallbackCanonicalString(payload)))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func verifyPaymentCallbackSignature(secret string, payload paymentCallbackSignPayload, signature string) bool {
+	secret = strings.TrimSpace(secret)
+	signature = strings.TrimSpace(signature)
+	if secret == "" || signature == "" {
+		return false
+	}
+	expected := signPaymentCallback(secret, payload)
+	return subtle.ConstantTimeCompare([]byte(expected), []byte(signature)) == 1
 }
 
 func (s *sCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscriptionListReq) (*v1.CommerceSubscriptionListRes, error) {
@@ -407,6 +448,52 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentList
 		items = []v1.CommercePaymentItem{}
 	}
 	return &v1.CommercePaymentListRes{Items: items, Total: totalVal.Int()}, nil
+}
+
+func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (*v1.CommercePaymentCallbackRes, error) {
+	provider := strings.ToLower(strings.TrimSpace(req.Provider))
+	secret := g.Cfg().MustGet(ctx, "payment."+provider+".callbackSecret", "").String()
+	payload := paymentCallbackSignPayload{
+		AmountCents:     req.AmountCents,
+		Nonce:           req.Nonce,
+		OrderId:         req.OrderId,
+		Provider:        provider,
+		ProviderTradeNo: req.ProviderTradeNo,
+		Timestamp:       req.Timestamp,
+	}
+	if !verifyPaymentCallbackSignature(secret, payload, req.Signature) {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付回调签名无效")
+	}
+	var order struct {
+		Id          string `json:"id"`
+		AmountCents int64  `json:"amount_cents"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(
+		`SELECT id, amount_cents FROM public.tenant_order WHERE id = $1 AND deleted_at IS NULL`,
+		req.OrderId,
+	).Scan(&order); err != nil {
+		return nil, err
+	}
+	if order.Id == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+	}
+	if order.AmountCents != req.AmountCents {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
+	}
+
+	payRes, err := s.OrderPay(ctx, &v1.CommerceOrderPayReq{
+		OrderId:         req.OrderId,
+		Provider:        provider,
+		ProviderTradeNo: req.ProviderTradeNo,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.CommercePaymentCallbackRes{
+		OrderId:  payRes.OrderId,
+		Status:   payRes.Status,
+		ExpireAt: payRes.ExpireAt,
+	}, nil
 }
 
 func (s *sCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (*v1.CommerceInvoiceListRes, error) {

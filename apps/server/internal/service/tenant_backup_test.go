@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -30,5 +31,44 @@ func TestTenantBackupPathStaysUnderTenantDirectory(t *testing.T) {
 
 		_, err = tenantBackupPath("/var/vogo/backups", "bad/tenant", now)
 		t.AssertNE(err, nil)
+	})
+}
+
+func TestTenantRestoreRewriterRewritesTenantIdsAndReferences(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		seq := int64(1000)
+		rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 {
+			seq++
+			return seq
+		})
+
+		users, err := rewriter.rewriteRows("admin_user", json.RawMessage(`[{"id":11,"tenant_id":"tenant_a","username":"admin"}]`))
+		t.AssertNil(err)
+		roles, err := rewriter.rewriteRows("admin_role", json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","name":"管理员"}]`))
+		t.AssertNil(err)
+		userRoles, err := rewriter.rewriteRows("admin_user_role", json.RawMessage(`[{"id":31,"tenant_id":"tenant_a","user_id":11,"role_id":21}]`))
+		t.AssertNil(err)
+
+		t.Assert(string(users), `[{"id":1001,"tenant_id":"tenant_b","username":"admin"}]`)
+		t.Assert(string(roles), `[{"id":1002,"name":"管理员","tenant_id":"tenant_b"}]`)
+		t.Assert(string(userRoles), `[{"id":1003,"role_id":1002,"tenant_id":"tenant_b","user_id":1001}]`)
+	})
+}
+
+func TestTenantRestoreRewriterRewritesPublicUniqueKeys(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		seq := int64(1000)
+		rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 {
+			seq++
+			return seq
+		})
+
+		orders, err := rewriter.rewriteRows("tenant_order", json.RawMessage(`[{"id":"ord_1","tenant_id":"tenant_a","order_no":"ORD001"}]`))
+		t.AssertNil(err)
+		payments, err := rewriter.rewriteRows("tenant_payment", json.RawMessage(`[{"id":"pay_1","tenant_id":"tenant_a","order_id":"ord_1","provider":"mockpay","provider_trade_no":"trade_1","callback_id":"mockpay:trade_1"}]`))
+		t.AssertNil(err)
+
+		t.Assert(string(orders), `[{"id":"1001","order_no":"ORD001-tenant_b","tenant_id":"tenant_b"}]`)
+		t.Assert(string(payments), `[{"callback_id":"mockpay:trade_1-tenant_b","id":"1002","order_id":"1001","provider":"mockpay","provider_trade_no":"trade_1-tenant_b","tenant_id":"tenant_b"}]`)
 	})
 }

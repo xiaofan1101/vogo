@@ -30,3 +30,26 @@ func TestBuildSearchPathSQLUsesTransactionLocalScope(t *testing.T) {
 		t.Assert(buildSearchPathSQL("tenant_acme_01"), "SET LOCAL search_path TO tenant_acme_01, public")
 	})
 }
+
+func TestResolveRequestTenantIdRequiresHeaderToMatchToken(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		tenantId, err := resolveRequestTenantId("saas", "tenant_a", "", "default")
+		t.AssertNil(err)
+		t.Assert(tenantId, "tenant_a")
+
+		tenantId, err = resolveRequestTenantId("saas", "tenant_a", "tenant_a", "default")
+		t.AssertNil(err)
+		t.Assert(tenantId, "tenant_a")
+
+		_, err = resolveRequestTenantId("saas", "tenant_a", "tenant_b", "default")
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestResolveRequestTenantIdPrivateModeUsesDefaultTenant(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		tenantId, err := resolveRequestTenantId("private", "tenant_a", "tenant_b", "default")
+		t.AssertNil(err)
+		t.Assert(tenantId, "default")
+	})
+}

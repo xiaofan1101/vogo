@@ -31,22 +31,20 @@ func TenantResolver(r *ghttp.Request) {
 
 	var tenantId string
 
+	defaultTenantId, _ := g.Cfg().Get(ctx, "tenant.defaultTenantId", "default")
+	tokenTenantId := ""
+	if v := r.GetCtxVar(consts.CtxKeyTenantId); !v.IsEmpty() {
+		tokenTenantId = v.String()
+	}
 	if tenantMode.String() == "private" {
 		// 私有化部署：使用固定租户 ID
-		defaultTenantId, _ := g.Cfg().Get(ctx, "tenant.defaultTenantId", "default")
 		tenantId = defaultTenantId.String()
 	} else {
-		// SaaS 模式：从 Header 解析
-		tenantId = r.GetHeader("X-Tenant-Id")
-		if tenantId == "" {
-			// 尝试从上下文获取（AdminAuth 中间件可能已设置）
-			if v := r.GetCtxVar(consts.CtxKeyTenantId); !v.IsEmpty() {
-				tenantId = v.String()
-			}
-		}
-		if tenantId == "" {
-			defaultTenantId, _ := g.Cfg().Get(ctx, "tenant.defaultTenantId", "default")
-			tenantId = defaultTenantId.String()
+		var err error
+		tenantId, err = resolveRequestTenantId(tenantMode.String(), tokenTenantId, r.GetHeader("X-Tenant-Id"), defaultTenantId.String())
+		if err != nil {
+			r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "租户标识与登录凭证不一致"))
+			return
 		}
 	}
 
@@ -135,4 +133,20 @@ func resolveTenantSearchPath(schemaMode, schemaName string) (string, error) {
 
 func buildSearchPathSQL(schemaName string) string {
 	return fmt.Sprintf("SET LOCAL search_path TO %s, public", schemaName)
+}
+
+func resolveRequestTenantId(tenantMode, tokenTenantId, headerTenantId, defaultTenantId string) (string, error) {
+	if tenantMode == "private" {
+		return defaultTenantId, nil
+	}
+	if tokenTenantId != "" {
+		if headerTenantId != "" && headerTenantId != tokenTenantId {
+			return "", fmt.Errorf("租户标识与登录凭证不一致")
+		}
+		return tokenTenantId, nil
+	}
+	if headerTenantId != "" {
+		return headerTenantId, nil
+	}
+	return defaultTenantId, nil
 }

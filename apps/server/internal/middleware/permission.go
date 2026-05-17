@@ -83,6 +83,12 @@ var permissionRules = map[string]permissionRule{
 
 // Permission 按菜单按钮权限码拦截后台写操作。
 func Permission(r *ghttp.Request) {
+	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	if !canAccessPlatformControlPath(tenantId, r.URL.Path) {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无平台管理权限"))
+		return
+	}
+
 	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path, isUpdatePermissionRequest(r))
 	if !ok {
 		r.Middleware.Next()
@@ -137,4 +143,16 @@ func isUpdatePermissionRequest(r *ghttp.Request) bool {
 
 	id := strings.TrimSpace(r.Get("id").String())
 	return id != "" && id != "0"
+}
+
+func isPlatformControlPath(path string) bool {
+	path = normalizePermissionPath(path)
+	return path == "/admin/tenant" ||
+		strings.HasPrefix(path, "/admin/tenant/") ||
+		path == "/admin/gen" ||
+		strings.HasPrefix(path, "/admin/gen/")
+}
+
+func canAccessPlatformControlPath(tenantId, path string) bool {
+	return !isPlatformControlPath(path) || tenantId == "default"
 }

@@ -53,3 +53,16 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(codes, []string{"monitor:online:kick"})
 	})
 }
+
+func TestPlatformControlPathRequiresDefaultTenant(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(isPlatformControlPath("/admin/tenant/list"), true)
+		t.Assert(isPlatformControlPath("/admin/tenant/package/list"), true)
+		t.Assert(isPlatformControlPath("/admin/gen/list"), true)
+		t.Assert(isPlatformControlPath("/admin/user/list"), false)
+
+		t.Assert(canAccessPlatformControlPath("default", "/admin/tenant/list"), true)
+		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/tenant/list"), false)
+		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/gen/list"), false)
+	})
+}

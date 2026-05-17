@@ -109,6 +109,10 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
+	if err := ensurePackageMenuIdsAssignable(ctx, req.MenuIds); err != nil {
+		return err
+	}
+
 	menuIdsJson, _ := gjson.New(req.MenuIds).ToJsonString()
 
 	if req.Id != "" {

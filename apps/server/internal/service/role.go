@@ -75,6 +75,12 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 
 	var roleId int64
 
+	if req.MenuIds != nil {
+		if err := ensureTenantMenuIdsAssignable(ctx, tenantId, req.MenuIds); err != nil {
+			return err
+		}
+	}
+
 	if req.Id > 0 {
 		roleId = req.Id
 		_, err := g.DB().Ctx(ctx).Exec(ctx,

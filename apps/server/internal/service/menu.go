@@ -160,6 +160,10 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
 
+	if isProtectedPlatformAuthCode(tenantId, req.AuthCode) {
+		return newProtectedPlatformPermissionError()
+	}
+
 	// 计算 level 和 tree_path
 	level := 1
 	treePath := "0/"
@@ -239,7 +243,7 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 		fmt.Sprintf(
 			`SELECT DISTINCT m.auth_code FROM admin_menu m
 			INNER JOIN admin_role_menu rm ON rm.menu_id = m.id
-			WHERE rm.role_id IN (%s) AND rm.tenant_id = $1 AND m.type = 3 AND m.status = 1 AND m.deleted_at IS NULL AND m.auth_code != ''`,
+			WHERE rm.role_id IN (%s) AND rm.tenant_id = $1 AND m.tenant_id = $1 AND m.type = 3 AND m.status = 1 AND m.deleted_at IS NULL AND m.auth_code != ''`,
 			buildInPlaceholders(roleIds, 2),
 		),
 		buildInArgs(tenantId, roleIds)...,

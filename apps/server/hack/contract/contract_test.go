@@ -1,0 +1,93 @@
+package contract
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/test/gtest"
+)
+
+func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		spec, err := Generate(projectRoot(t))
+		t.AssertNil(err)
+
+		payment := findEndpoint(spec.Endpoints, "POST", "/common/payment/callback")
+		t.Assert(payment.Request, "CommercePaymentCallbackReq")
+		t.Assert(payment.Permission, "public")
+
+		login := findEndpoint(spec.Endpoints, "POST", "/admin/auth/login")
+		t.Assert(login.Request, "LoginReq")
+		t.Assert(login.Permission, "public")
+
+		restore := findEndpoint(spec.Endpoints, "POST", "/admin/platform/backup/restore")
+		t.Assert(restore.Request, "TenantBackupRestoreReq")
+		t.Assert(restore.Permission, "tenant:backup:restore")
+
+		userInfo := findEndpoint(spec.Endpoints, "GET", "/admin/user/info")
+		t.Assert(userInfo.Request, "GetUserInfoReq")
+		t.Assert(userInfo.Permission, "exempt")
+
+		for _, endpoint := range spec.Endpoints {
+			t.AssertNE(endpoint.Permission, "missing")
+		}
+	})
+}
+
+func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		spec, err := Generate(projectRoot(t))
+		t.AssertNil(err)
+
+		raw, err := RenderOpenAPI(spec)
+		t.AssertNil(err)
+		text := string(raw)
+		t.AssertNE(text, "")
+		t.Assert(stringsContains(text, `"/admin/platform/backup/restore"`), true)
+		t.Assert(stringsContains(text, `"x-permission": "tenant:backup:restore"`), true)
+		t.Assert(stringsContains(text, `"/common/payment/callback"`), true)
+	})
+}
+
+func TestGeneratedFilesAreCurrent(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		root := projectRoot(t)
+		spec, err := Generate(root)
+		t.AssertNil(err)
+
+		expectedOpenAPI, err := RenderOpenAPI(spec)
+		t.AssertNil(err)
+		expectedOpenAPI = append(expectedOpenAPI, '\n')
+
+		generatedDir := filepath.Join(root, "..", "..", "docs", "generated")
+		actualContract, err := os.ReadFile(filepath.Join(generatedDir, "admin-api-contract.md"))
+		t.AssertNil(err)
+		actualOpenAPI, err := os.ReadFile(filepath.Join(generatedDir, "admin-openapi.json"))
+		t.AssertNil(err)
+
+		t.Assert(string(actualContract), string(RenderMarkdown(spec)))
+		t.Assert(string(actualOpenAPI), string(expectedOpenAPI))
+	})
+}
+
+func projectRoot(t *gtest.T) string {
+	_, file, _, ok := runtime.Caller(0)
+	t.Assert(ok, true)
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+}
+
+func findEndpoint(endpoints []Endpoint, method, path string) Endpoint {
+	for _, endpoint := range endpoints {
+		if endpoint.Method == method && endpoint.Path == path {
+			return endpoint
+		}
+	}
+	return Endpoint{}
+}
+
+func stringsContains(text, needle string) bool {
+	return strings.Contains(text, needle)
+}

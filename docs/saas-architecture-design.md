@@ -1,0 +1,233 @@
+# Vogo SaaS 架构设计与审查
+
+> 审查基准：当前工作区 `8b80a4671 fix: 加固租户权限边界`。
+
+## 1. 结论
+
+当前 Vogo 已经具备 SaaS 后台管理系统的基础骨架：租户注册表、共享 schema + 独立 schema 混合隔离、JWT 携带租户标识、租户中间件设置 PostgreSQL RLS 上下文、租户套餐与配额、租户初始化账号与菜单、平台专属菜单权限保护。这条主线是合理的，可以继续作为 SaaS 化基础。
+
+但当前还不是生产级 SaaS 设计闭环，主要问题集中在四类：
+
+- 平台控制面和租户后台仍共用 `/admin` 路由组和部分前端静态路由，依赖硬编码保护规则兜底，长期维护容易漏。
+- 权限模型只覆盖部分写接口，GET 查询、数据范围、平台级统计等还没有完整授权矩阵。
+- 数据隔离实现方向正确，但 isolated schema 的迁移、RLS 回归测试、跨租户统计边界还缺生产保障。
+- 商业化与运维闭环不足，包括套餐变更传播、配额执行、续费、计费、审计、备份恢复、分布式定时任务和会话强失效。
+
+## 2. 当前实现概览
+
+### 2.1 前端
+
+- 主应用：`apps/web-antd-vogo`。
+- 权限路由：`packages/@core/preferences/src/config.ts` 当前 `accessMode` 为 `frontend`。
+- 系统管理页面：`apps/web-antd-vogo/src/router/routes/modules/system.ts`，包含用户、角色、菜单、部门、岗位、字典、配置、文件、定时任务、通知。
+- 平台管理页面：`apps/web-antd-vogo/src/router/routes/modules/tenant.ts` 和 `apps/web-antd-vogo/src/router/routes/modules/dev.ts`。
+- 登录页支持输入 `tenantId`：`apps/web-antd-vogo/src/views/_core/authentication/login.vue`。
+- 请求头只发送 `Authorization` 和语言，不再由前端主动传 `X-Tenant-Id`，符合“已登录请求以 token 租户为准”的安全方向。
+
+### 2.2 后端
+
+- 路由统一在 `apps/server/internal/cmd/cmd.go` 注册，后台管理入口为 `/admin/*`。
+- 认证链路：`AdminAuth -> TenantResolver -> Permission -> OperLog`。
+- JWT claims 位于 `apps/server/utility/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`。
+- 租户解析位于 `apps/server/internal/middleware/tenant.go`：
+  - private 模式使用默认租户；
+  - SaaS 模式下，已登录请求以 token 中 `tenantId` 为准；
+  - 如果请求头 `X-Tenant-Id` 与 token 租户不一致，直接拒绝；
+  - 每个请求在事务内设置 `app.tenant_id` 和 `search_path`。
+- 权限拦截位于 `apps/server/internal/middleware/permission.go`：
+  - 对部分 POST 写接口做权限码校验；
+  - 非 `default` 租户禁止访问 `/admin/tenant/*` 与 `/admin/gen/*`。
+- 平台权限保护位于 `apps/server/internal/service/platform_permission.go`：
+  - 非 `default` 租户不能绑定 `tenant:`、`dev:` 前缀权限；
+  - 租户套餐不能包含平台控制菜单。
+
+### 2.3 数据库
+
+- `public.tenant` 记录租户元数据和 schema 模式。
+- `shared` schema 存放共享模式租户表，表级 RLS 通过 `tenant_id = current_setting('app.tenant_id', true)` 隔离。
+- `tenant_xxx` schema 用于独立租户，创建租户时复制 shared 表结构。
+- `public.tenant_package` 保存套餐、配额默认值和可用菜单。
+- `public.tenant_quota` 保存单租户配额覆盖。
+
+## 3. 租户模型
+
+### 3.1 租户类型
+
+| 租户              | 作用             | 数据位置                                               | 权限定位                                           |
+| ----------------- | ---------------- | ------------------------------------------------------ | -------------------------------------------------- |
+| `default`         | 平台运营方       | shared schema 中 `tenant_id='default'` + public 全局表 | 可管理租户、套餐、代码生成、平台统计               |
+| 普通租户 shared   | 标准 SaaS 租户   | shared schema + RLS                                    | 管理自己租户内用户、角色、菜单、系统配置和业务数据 |
+| 普通租户 isolated | 高隔离 SaaS 租户 | `tenant_xxx` schema                                    | 同普通租户，物理 schema 隔离                       |
+| private 模式      | 私有化部署       | 默认租户                                               | 单租户部署，忽略外部租户选择                       |
+
+### 3.2 创建租户流程
+
+当前创建租户的实现位于 `apps/server/internal/service/tenant.go`：
+
+1. 平台管理员提交租户信息、套餐、schema 模式。
+2. 后端写入 `public.tenant`。
+3. isolated 模式下创建 `tenant_xxx` schema，并按 shared 表结构复制租户表。
+4. 切换到新租户上下文。
+5. 创建租户管理员账号。
+6. 按套餐菜单初始化租户菜单、角色和角色菜单关系。
+7. 返回初始管理员密码。
+
+这个流程合理，但需要补齐后续闭环：初始密码强制修改、套餐变更同步、schema 版本迁移、删除归档、备份恢复。
+
+## 4. 系统管理模块如何共用
+
+当前平台的系统管理模块和租户的系统管理模块是“共用功能模块，不共用数据视图”。
+
+- 前端共用同一套 `/system/*` 页面。
+- 后端共用同一套 `/admin/user`、`/admin/role`、`/admin/menu`、`/admin/dept`、`/admin/config` 等接口。
+- 数据隔离靠 JWT 中的 `tenantId` 和 `TenantResolver` 设置的事务级租户上下文完成。
+- 权限分配靠租户自己的 `admin_role`、`admin_menu`、`admin_role_menu` 完成。
+- 平台控制功能不是系统管理的一部分，当前通过 `/tenant/*`、`/dev/*` 菜单和 `/admin/tenant/*`、`/admin/gen/*` 接口做硬隔离。
+
+也就是说：
+
+- `default` 登录后看到的是平台租户自己的系统管理数据，并额外可以访问租户管理、代码生成等平台控制功能。
+- 普通租户登录后看到的是自己租户内的用户、角色、菜单、配置、日志等数据。
+- 普通租户即使伪造 `X-Tenant-Id`，中间件也会要求它与 token 中 `tenantId` 一致，否则拒绝。
+- 普通租户即使拿到前端页面入口，访问 `/admin/tenant/*`、`/admin/gen/*` 也会被后端拒绝。
+
+这个边界已经能防住主要水平提权风险，但设计上还不够干净。长期建议把平台控制面与租户后台从路由层、菜单层、权限码层显式拆开。
+
+## 5. 权限模型
+
+### 5.1 当前权限链
+
+```mermaid
+flowchart TD
+  A["登录请求携带 tenantId"] --> B["Auth.Login 在指定租户上下文查用户"]
+  B --> C["生成包含 tenantId 和 roleIds 的 AccessToken"]
+  C --> D["AdminAuth 解析 token"]
+  D --> E["TenantResolver 校验 token tenantId 与 X-Tenant-Id 一致"]
+  E --> F["设置 app.tenant_id 和 search_path"]
+  F --> G["Permission 校验平台路由和写操作权限码"]
+  G --> H["Service 层按当前租户读写数据"]
+```
+
+### 5.2 合理点
+
+- 租户身份以 token 为准，避免前端随意切换 tenantId。
+- 菜单、角色、权限码都带 `tenant_id`，不会跨租户混用。
+- 平台专属权限码前缀 `tenant:`、`dev:` 对普通租户禁用。
+- 平台控制路径 `/admin/tenant/*`、`/admin/gen/*` 对普通租户硬拒绝。
+- RLS + `SET LOCAL app.tenant_id` 可以在数据库层兜底 shared schema 的查询隔离。
+
+### 5.3 不合理点和风险
+
+| 风险                       | 当前表现                                                                                          | 建议                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 查询接口授权不足           | `Permission` 主要覆盖 POST 写接口，GET 列表和详情大多只要登录即可访问                             | 建立方法 + 路径 + 权限码矩阵，读写都统一校验                                       |
+| 前端为 frontend accessMode | 无 `meta.authority` 的静态路由默认可见，租户可能看到平台页面入口                                  | 改为 backend 或 mixed，由后端菜单驱动路由；平台路由加角色/权限兜底                 |
+| 数据范围未落地             | `admin_role.data_scope` 已有字段，但用户、日志、业务列表未按部门/本人收口                         | 增加 DataScope 服务，统一生成可组合的查询条件                                      |
+| 会话强失效不足             | Redis 在线会话 key 只有 `tenantId:userId`，旧 access token 在同一用户重新登录后仍可能通过在线检查 | token 增加 `jti/sessionId`，Redis 保存当前 sessionId，认证时精确比对               |
+| 平台统计泄露               | Dashboard 查询 `public.tenant` 的总租户数，普通租户也可能看到平台级租户数量                       | Dashboard 按 `tenantId` 分平台视图和租户视图                                       |
+| 平台和租户共用 `/admin`    | 依赖路径前缀硬编码判断平台控制功能                                                                | 目标上拆成 `/admin/platform/*` 和 `/admin/tenant/*` 或 `/platform/*` 与 `/admin/*` |
+
+## 6. 数据隔离设计
+
+### 6.1 Shared 模式
+
+shared 模式使用统一 schema，所有租户表有 `tenant_id` 字段，并启用 PostgreSQL RLS：
+
+```sql
+ALTER TABLE shared.admin_user ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation_admin_user ON shared.admin_user
+    USING (tenant_id = current_setting('app.tenant_id', true)::VARCHAR);
+```
+
+请求进入后，中间件在同一个数据库事务里执行：
+
+```sql
+SELECT set_config('app.tenant_id', $1, true);
+SET LOCAL search_path TO shared, public;
+```
+
+这是合理的安全边界，关键是业务查询必须在该事务上下文内执行，并且测试要覆盖“没有设置租户上下文时读不到其他租户数据”。
+
+### 6.2 Isolated 模式
+
+isolated 模式创建 `tenant_xxx` schema，并设置：
+
+```sql
+SET LOCAL search_path TO tenant_xxx, public;
+```
+
+当前创建 schema 时通过：
+
+```sql
+CREATE TABLE IF NOT EXISTS tenant_xxx.table (LIKE shared.table INCLUDING ALL)
+```
+
+这个实现能快速复制表结构，但仍有几个生产问题：
+
+- 新迁移需要同步应用到所有 isolated schema。
+- 表注释、策略、触发器、扩展对象、未来外键关系需要明确复制策略。
+- schema 删除、归档、备份和恢复没有流程。
+- 跨租户统计不能依赖当前 search_path，需要平台专用查询层。
+
+建议把 isolated schema 看成“每租户一套可迁移数据库对象”，引入 `tenant_schema_version` 表和迁移执行器。
+
+## 7. 平台控制面设计建议
+
+目标设计应把平台和租户后台显式分层：
+
+```mermaid
+flowchart LR
+  A["Browser"] --> B["/admin/auth/login"]
+  B --> C{"tenantId"}
+  C -->|default| D["Platform Console"]
+  C -->|tenant_x| E["Tenant Console"]
+  D --> F["/admin/platform/tenant/*"]
+  D --> G["/admin/platform/gen/*"]
+  E --> H["/admin/system/*"]
+  E --> I["/admin/business/*"]
+  H --> J["TenantResolver + RBAC + DataScope"]
+  I --> J
+  F --> K["PlatformOnly middleware"]
+  G --> K
+```
+
+推荐规则：
+
+- 平台控制接口统一进入 `PlatformOnly` 中间件，不再通过散落的路径判断。
+- 平台菜单使用 `platform:*` 权限码，租户菜单使用 `system:*`、`monitor:*`、`business:*`。
+- 普通租户套餐只能选择租户菜单，不允许引用平台菜单。
+- 前端平台控制页面放到 `routes/modules/platform.ts`，租户后台页面继续保留在 `system.ts` 和业务模块中。
+- Dashboard 分成平台 Dashboard 和租户 Dashboard。
+
+## 8. 功能完成度
+
+| 模块            | 当前状态 | 说明                                                |
+| --------------- | -------- | --------------------------------------------------- |
+| 租户识别        | 基本完成 | token 租户和 header 租户一致性已加固                |
+| Shared RLS 隔离 | 基本完成 | 需要 PostgreSQL 集成测试兜底                        |
+| Isolated schema | 部分完成 | 创建可用，迁移和生命周期未闭环                      |
+| 租户套餐        | 部分完成 | 创建租户时生效，后续套餐变更未传播                  |
+| 租户配额        | 部分完成 | 用户/存储可统计，应用数未接业务模块，执行拦截不完整 |
+| 租户状态        | 部分完成 | 到期/宽限只读已有中间件思路，需要续费、通知、测试   |
+| RBAC            | 部分完成 | 写操作部分覆盖，读权限和数据范围缺失                |
+| 平台权限保护    | 基本完成 | 后端有硬防线，前端入口还需收口                      |
+| 会话管理        | 部分完成 | 在线状态有 Redis，缺 sessionId/jti 级失效           |
+| 文件管理        | 部分完成 | 本地上传可用，缺对象存储、ACL、扫描、配额强校验     |
+| 定时任务        | 部分完成 | 单实例可用，缺分布式锁、执行记录、失败重试          |
+| 审计日志        | 部分完成 | 操作/登录日志可用，缺平台租户变更审计和保留策略     |
+| API 文档        | 缺失     | 需要 OpenAPI/接口清单和权限矩阵                     |
+| 测试            | 不足     | 需要跨租户、RLS、权限、生命周期集成测试             |
+
+## 9. 目标原则
+
+后续开发需要坚持以下原则：
+
+1. 租户身份只从可信上下文读取：登录时可提交 `tenantId`，登录后只能信 token。
+2. 平台控制面必须后端硬隔离：前端隐藏只是体验，不是安全边界。
+3. 每张租户表都要有 `tenant_id`，shared 表必须启用 RLS。
+4. 所有读写接口都要进入同一套权限矩阵。
+5. 数据范围必须在 Service 查询层统一收口，不能散落在页面或 controller。
+6. isolated schema 不是复制一次就结束，必须纳入迁移、备份、删除和版本检查。
+7. Dashboard、监控、统计必须区分平台视角和租户视角。
+8. 会话、Token、RefreshToken、在线用户必须能精确失效，不能只判断用户是否在线。

@@ -15,4 +15,25 @@ data:
 
     payment:
       mockpay:
+        enabled: true
+        manualConfirm: true
         callbackSecret: "mockpay-callback-secret-change-in-production"
+      alipay:
+        enabled: false
+        manualConfirm: false
+        appId: ""
+        gatewayUrl: "https://openapi.alipay.com/gateway.do"
+        notifyUrl: ""
+        privateKey: ""
+        alipayPublicKey: ""
+        appAuthToken: ""
+      wechat_pay:
+        enabled: false
+        manualConfirm: false
+        baseUrl: "https://api.mch.weixin.qq.com"
+        notifyUrl: ""
+        mchId: ""
+        merchantSerialNo: ""
+        merchantPrivateKey: ""
+        apiV3Key: ""
+        platformPublicKey: ""

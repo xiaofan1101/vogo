@@ -53,6 +53,8 @@ var (
 				})
 				group.Group("/payment", func(group *ghttp.RouterGroup) {
 					group.Bind(admin.Commerce.PaymentCallback)
+					group.Bind(admin.Commerce.AlipayCallback)
+					group.Bind(admin.Commerce.WechatPayCallback)
 				})
 			})
 

@@ -117,6 +117,16 @@ type CommercePaymentCallbackRes struct {
 	ExpireAt string `json:"expireAt"`
 }
 
+// CommerceAlipayCallbackReq 支付宝官方异步通知请求
+type CommerceAlipayCallbackReq struct {
+	g.Meta `path:"/alipay/callback" method:"post" tags:"商业化" summary:"支付宝官方异步通知"`
+}
+
+// CommerceWechatPayCallbackReq 微信支付官方异步通知请求
+type CommerceWechatPayCallbackReq struct {
+	g.Meta `path:"/wechat-pay/callback" method:"post" tags:"商业化" summary:"微信支付官方异步通知"`
+}
+
 // CommercePaymentListReq 支付流水列表请求
 type CommercePaymentListReq struct {
 	g.Meta   `path:"/payment/list" method:"get" tags:"商业化" summary:"获取支付流水列表"`

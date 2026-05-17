@@ -16,11 +16,23 @@ import (
 const defaultPaymentProviderCode = "mockpay"
 
 type paymentProviderConfig struct {
-	Code           string
-	Name           string
-	CallbackSecret string
-	Enabled        bool
-	ManualConfirm  bool
+	Code               string
+	Name               string
+	CallbackSecret     string
+	Enabled            bool
+	ManualConfirm      bool
+	AppId              string
+	NotifyUrl          string
+	GatewayUrl         string
+	PrivateKey         string
+	AlipayPublicKey    string
+	AppAuthToken       string
+	BaseUrl            string
+	MchId              string
+	MerchantSerialNo   string
+	MerchantPrivateKey string
+	ApiV3Key           string
+	PlatformPublicKey  string
 }
 
 type paymentProviderDefinition struct {
@@ -93,6 +105,18 @@ func paymentProviderConfigFromCtx(ctx context.Context, code string) (paymentProv
 	cfg.Enabled = g.Cfg().MustGet(ctx, prefix+"enabled", cfg.Enabled).Bool()
 	cfg.ManualConfirm = g.Cfg().MustGet(ctx, prefix+"manualConfirm", cfg.ManualConfirm).Bool()
 	cfg.CallbackSecret = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"callbackSecret", "").String())
+	cfg.AppId = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"appId", "").String())
+	cfg.NotifyUrl = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"notifyUrl", "").String())
+	cfg.GatewayUrl = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"gatewayUrl", "").String())
+	cfg.PrivateKey = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"privateKey", "").String())
+	cfg.AlipayPublicKey = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"alipayPublicKey", "").String())
+	cfg.AppAuthToken = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"appAuthToken", "").String())
+	cfg.BaseUrl = strings.TrimRight(strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"baseUrl", "").String()), "/")
+	cfg.MchId = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"mchId", "").String())
+	cfg.MerchantSerialNo = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"merchantSerialNo", "").String())
+	cfg.MerchantPrivateKey = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"merchantPrivateKey", "").String())
+	cfg.ApiV3Key = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"apiV3Key", "").String())
+	cfg.PlatformPublicKey = strings.TrimSpace(g.Cfg().MustGet(ctx, prefix+"platformPublicKey", "").String())
 	return cfg, nil
 }
 

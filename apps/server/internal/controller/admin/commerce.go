@@ -3,6 +3,8 @@ package admin
 import (
 	"context"
 
+	"github.com/gogf/gf/v2/net/ghttp"
+
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/service"
 )
@@ -37,6 +39,28 @@ func (c *cCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaym
 
 func (c *cCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
 	return service.Commerce().PaymentCallback(ctx, req)
+}
+
+func (c *cCommerce) AlipayCallback(ctx context.Context, req *v1.CommerceAlipayCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
+	r := ghttp.RequestFromCtx(ctx)
+	if err := service.Commerce().AlipayCallback(r.GetCtx(), r.GetFormMapStrStr()); err != nil {
+		r.Response.Status = 400
+		r.Response.Write("fail")
+		return nil, nil
+	}
+	r.Response.Write("success")
+	return nil, nil
+}
+
+func (c *cCommerce) WechatPayCallback(ctx context.Context, req *v1.CommerceWechatPayCallbackReq) (res *v1.CommercePaymentCallbackRes, err error) {
+	r := ghttp.RequestFromCtx(ctx)
+	if err := service.Commerce().WechatPayCallback(r.GetCtx(), r.Header, r.GetBody()); err != nil {
+		r.Response.Status = 400
+		r.Response.WriteJson(map[string]string{"code": "FAIL", "message": "失败"})
+		return nil, nil
+	}
+	r.Response.WriteJson(map[string]string{"code": "SUCCESS", "message": "成功"})
+	return nil, nil
 }
 
 func (c *cCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListReq) (res *v1.CommerceRefundListRes, err error) {

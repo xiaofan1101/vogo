@@ -515,6 +515,27 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 	return &result, nil
 }
 
+func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider, orderNo, providerTradeNo string, amountCents int64) (*v1.CommerceOrderPayRes, error) {
+	var order struct {
+		Id          string `json:"id"`
+		AmountCents int64  `json:"amount_cents"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT id, amount_cents
+		  FROM public.tenant_order
+		 WHERE order_no = $1 AND deleted_at IS NULL
+	`, strings.TrimSpace(orderNo)).Scan(&order); err != nil {
+		return nil, err
+	}
+	if order.Id == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+	}
+	if order.AmountCents != amountCents {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付金额与订单金额不一致")
+	}
+	return s.completeOrderPayment(ctx, order.Id, provider, providerTradeNo)
+}
+
 func (s *sCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaymentChannelListReq) (*v1.CommercePaymentChannelListRes, error) {
 	providers := enabledPaymentProviderConfigs(ctx)
 	items := make([]v1.CommercePaymentChannelItem, 0, len(providers))
@@ -630,12 +651,14 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
 			Id          string `json:"id"`
+			OrderNo     string `json:"order_no"`
 			TenantId    string `json:"tenant_id"`
+			Currency    string `json:"currency"`
 			AmountCents int64  `json:"amount_cents"`
 			Status      int    `json:"status"`
 		}
 		if err := tx.Ctx(ctx).Raw(`
-			SELECT id, tenant_id, amount_cents, status
+			SELECT id, order_no, tenant_id, currency, amount_cents, status
 			  FROM public.tenant_order
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
@@ -655,6 +678,39 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 		}
 		if err = validateRefundAmountCents(req.AmountCents, order.AmountCents, refundedVal.Int64()); err != nil {
 			return err
+		}
+		var payment struct {
+			Provider        string `json:"provider"`
+			ProviderTradeNo string `json:"provider_trade_no"`
+		}
+		if err := tx.Ctx(ctx).Raw(`
+			SELECT provider, provider_trade_no
+			  FROM public.tenant_payment
+			 WHERE order_id = $1 AND status = 'success'
+			 ORDER BY paid_at DESC NULLS LAST, created_at DESC
+			 LIMIT 1
+		`, order.Id).Scan(&payment); err != nil {
+			return err
+		}
+		if isOfficialPaymentProvider(payment.Provider) {
+			providerCfg, err := paymentProviderConfigFromCtx(ctx, payment.Provider)
+			if err != nil {
+				return err
+			}
+			if !providerCfg.Enabled {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+			}
+			if err := refundPaymentProvider(ctx, providerCfg, paymentProviderRefundRequest{
+				AmountCents:      req.AmountCents,
+				OrderAmountCents: order.AmountCents,
+				OrderNo:          order.OrderNo,
+				ProviderTradeNo:  payment.ProviderTradeNo,
+				RefundNo:         id,
+				Reason:           req.Reason,
+				Currency:         order.Currency,
+			}); err != nil {
+				return err
+			}
 		}
 		now := time.Now().UTC()
 		_, err = tx.ExecContext(ctx, `
@@ -689,12 +745,14 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 		OrderStatus   int    `json:"order_status"`
 		Provider      string `json:"provider"`
 		ProviderTrade string `json:"provider_trade_no"`
+		OrderNo       string `json:"order_no"`
 	}
 	if err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
 		SELECT p.id, p.tenant_id, p.order_id, p.amount_cents,
 		       COALESCE(o.amount_cents, 0) AS order_amount,
 		       COALESCE(o.status, 0) AS order_status,
-		       p.provider, p.provider_trade_no
+		       p.provider, p.provider_trade_no,
+		       COALESCE(o.order_no, '') AS order_no
 		  FROM public.tenant_payment p
 		  LEFT JOIN public.tenant_order o ON o.id = p.order_id
 		 WHERE %s
@@ -704,6 +762,20 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 	result := &v1.CommercePaymentReconcileRes{Checked: len(rows)}
 	for _, row := range rows {
 		status := reconcilePaymentStatus(row.OrderAmount, row.AmountCents, row.OrderStatus)
+		diffCents := row.AmountCents - row.OrderAmount
+		if isOfficialPaymentProvider(row.Provider) && row.OrderNo != "" {
+			providerCfg, err := paymentProviderConfigFromCtx(ctx, row.Provider)
+			if err != nil || !providerCfg.Enabled {
+				status = "mismatch"
+			} else if remote, err := queryPaymentProvider(ctx, providerCfg, row.OrderNo); err != nil || !remote.Paid {
+				status = "mismatch"
+			} else {
+				diffCents = row.AmountCents - remote.AmountCents
+				if diffCents != 0 || (row.ProviderTrade != "" && remote.ProviderTradeNo != "" && row.ProviderTrade != remote.ProviderTradeNo) {
+					status = "mismatch"
+				}
+			}
+		}
 		if status == "mismatch" {
 			result.Mismatch++
 		}
@@ -712,7 +784,7 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 				(id, tenant_id, payment_id, order_id, provider, provider_trade_no, status, diff_cents, checked_at, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
 		`, fmt.Sprintf("%d", utility.GenID()), row.TenantId, row.Id, row.OrderId, row.Provider, row.ProviderTrade,
-			status, row.AmountCents-row.OrderAmount)
+			status, diffCents)
 		if err != nil {
 			return nil, err
 		}

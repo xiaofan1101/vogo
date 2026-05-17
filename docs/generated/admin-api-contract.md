@@ -142,5 +142,7 @@
 | `GET`  | `/admin/user/list`                              | `UserListReq`                   | `system:user:list`                                          | 获取用户列表             |
 | `POST` | `/admin/user/reset-password`                    | `UserResetPasswordReq`          | `system:user:resetPwd`                                      | 重置用户密码             |
 | `POST` | `/admin/user/status`                            | `UserStatusReq`                 | `system:user:edit`                                          | 修改用户状态             |
+| `POST` | `/common/payment/alipay/callback`               | `CommerceAlipayCallbackReq`     | `public`                                                    | 支付宝官方异步通知       |
 | `POST` | `/common/payment/callback`                      | `CommercePaymentCallbackReq`    | `public`                                                    | 支付渠道回调             |
+| `POST` | `/common/payment/wechat-pay/callback`           | `CommerceWechatPayCallbackReq`  | `public`                                                    | 微信支付官方异步通知     |
 | `GET`  | `/common/tenant/config`                         | `TenantPublicConfigReq`         | `public`                                                    | 获取租户公开配置         |

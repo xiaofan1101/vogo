@@ -2075,6 +2075,21 @@
         "x-permission": "system:user:edit"
       }
     },
+    "/common/payment/alipay/callback": {
+      "post": {
+        "operationId": "CommerceAlipayCallback",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "支付宝官方异步通知",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "public"
+      }
+    },
     "/common/payment/callback": {
       "post": {
         "operationId": "CommercePaymentCallback",
@@ -2084,6 +2099,21 @@
           }
         },
         "summary": "支付渠道回调",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/common/payment/wechat-pay/callback": {
+      "post": {
+        "operationId": "CommerceWechatPayCallback",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "微信支付官方异步通知",
         "tags": [
           "商业化"
         ],

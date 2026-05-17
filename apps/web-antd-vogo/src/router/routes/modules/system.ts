@@ -59,6 +59,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:paperclip", title: "文件管理" },
       },
       {
+        name: "AppManagement",
+        path: "/system/app",
+        component: () => import("#/views/system/app/index.vue"),
+        meta: { icon: "lucide:app-window", title: "应用管理" },
+      },
+      {
         name: "CronManagement",
         path: "/system/cron",
         component: () => import("#/views/system/cron/index.vue"),

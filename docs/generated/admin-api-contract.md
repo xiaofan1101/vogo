@@ -4,6 +4,10 @@
 
 | Method | Path                                         | Request                       | Permission                                                  | Summary                  |
 | ------ | -------------------------------------------- | ----------------------------- | ----------------------------------------------------------- | ------------------------ |
+| `POST` | `/admin/app/delete`                          | `AppDeleteReq`                | `system:app:delete`                                         | 删除应用                 |
+| `POST` | `/admin/app/edit`                            | `AppEditReq`                  | `create=system:app:add; update=system:app:edit`             | 创建或更新应用           |
+| `GET`  | `/admin/app/list`                            | `AppListReq`                  | `system:app:list`                                           | 获取应用列表             |
+| `POST` | `/admin/app/status`                          | `AppStatusReq`                | `system:app:status`                                         | 修改应用状态             |
 | `POST` | `/admin/attachment/delete`                   | `AttachmentDeleteReq`         | `system:attachment:delete`                                  | 删除附件                 |
 | `GET`  | `/admin/attachment/list`                     | `AttachmentListReq`           | `system:attachment:list`                                    | 获取附件列表             |
 | `POST` | `/admin/attachment/upload`                   | `AttachmentUploadReq`         | `system:attachment:upload`                                  | 上传附件                 |

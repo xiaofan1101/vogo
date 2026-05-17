@@ -5,6 +5,66 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/admin/app/delete": {
+      "post": {
+        "operationId": "AppDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除应用",
+        "tags": [
+          "应用管理"
+        ],
+        "x-permission": "system:app:delete"
+      }
+    },
+    "/admin/app/edit": {
+      "post": {
+        "operationId": "AppEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新应用",
+        "tags": [
+          "应用管理"
+        ],
+        "x-permission": "create=system:app:add; update=system:app:edit"
+      }
+    },
+    "/admin/app/list": {
+      "get": {
+        "operationId": "AppList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取应用列表",
+        "tags": [
+          "应用管理"
+        ],
+        "x-permission": "system:app:list"
+      }
+    },
+    "/admin/app/status": {
+      "post": {
+        "operationId": "AppStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "修改应用状态",
+        "tags": [
+          "应用管理"
+        ],
+        "x-permission": "system:app:status"
+      }
+    },
     "/admin/attachment/delete": {
       "post": {
         "operationId": "AttachmentDelete",

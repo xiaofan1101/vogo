@@ -4,6 +4,10 @@
 
 | Method | Path                                         | Permission                                                  |
 | ------ | -------------------------------------------- | ----------------------------------------------------------- |
+| `POST` | `/admin/app/delete`                          | `system:app:delete`                                         |
+| `POST` | `/admin/app/edit`                            | `create=system:app:add; update=system:app:edit`             |
+| `GET`  | `/admin/app/list`                            | `system:app:list`                                           |
+| `POST` | `/admin/app/status`                          | `system:app:status`                                         |
 | `POST` | `/admin/attachment/delete`                   | `system:attachment:delete`                                  |
 | `GET`  | `/admin/attachment/list`                     | `system:attachment:list`                                    |
 | `POST` | `/admin/attachment/upload`                   | `system:attachment:upload`                                  |

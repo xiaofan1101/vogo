@@ -365,7 +365,18 @@ func (s *sTenant) getQuotaUsage(ctx context.Context, tenantId, key string) (int6
 		}
 		return val.Int64(), nil
 	case "max_apps":
-		return 0, nil
+		table, err := s.QualifiedTable(ctx, tenantId, "sys_app")
+		if err != nil {
+			return 0, err
+		}
+		val, err := g.DB().Ctx(ctx).Raw(
+			fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, table),
+			tenantId,
+		).Value()
+		if err != nil {
+			return 0, err
+		}
+		return val.Int64(), nil
 	default:
 		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
 	}
@@ -1000,8 +1011,17 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 	}
 	result.StorageUsage = storageVal.Int64()
 
-	// 应用数暂时返回 0（待业务扩展）
-	result.AppCount = 0
+	appTable, err := s.QualifiedTable(ctx, tenantId, "sys_app")
+	if err != nil {
+		return nil, err
+	}
+	appCount, err := g.DB().Ctx(ctx).Raw(
+		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, appTable), tenantId,
+	).Value()
+	if err != nil {
+		return nil, err
+	}
+	result.AppCount = appCount.Int64()
 
 	return &result, nil
 }

@@ -154,6 +154,13 @@ var (
 						group.Bind(admin.Attachment.Delete)
 						group.Bind(admin.Attachment.Upload)
 					})
+					// 应用管理
+					group.Group("/app", func(group *ghttp.RouterGroup) {
+						group.Bind(admin.App.List)
+						group.Bind(admin.App.Edit)
+						group.Bind(admin.App.Delete)
+						group.Bind(admin.App.Status)
+					})
 					// 定时任务
 					group.Group("/cron", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Cron.List)

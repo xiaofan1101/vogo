@@ -56,6 +56,10 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/platform/commerce/payment/channel-list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:commerce:pay"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/attachment/sign-url", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:attachment:list"})
 	})
 }
 

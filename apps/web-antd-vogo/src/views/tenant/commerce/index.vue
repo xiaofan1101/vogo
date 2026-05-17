@@ -21,6 +21,7 @@ import {
   updateCommerceContractStatusApi,
   updateCommerceInvoiceStatusApi,
 } from "#/api/platform/commerce";
+import { signAttachmentUrlApi } from "#/api/system/attachment";
 import { getTenantPackageListApi, type TenantPackageApi } from "#/api/tenant/package";
 import { getTenantListApi, type TenantApi } from "#/api/tenant/tenant";
 
@@ -319,6 +320,17 @@ async function handleInvoiceStatus() {
   await loadData();
 }
 
+async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
+  if (invoice.attachmentId > 0) {
+    const data = await signAttachmentUrlApi(invoice.attachmentId);
+    globalThis.open(data.url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (invoice.fileUrl) {
+    globalThis.open(invoice.fileUrl, "_blank", "noopener,noreferrer");
+  }
+}
+
 function openContract(order: CommerceApi.Order) {
   contractForm.orderId = order.id;
   contractForm.name = `${order.tenantName}-${order.packageName}-合同`;
@@ -463,7 +475,14 @@ onMounted(async () => {
                 {{ money(record.amountCents) }}
               </template>
               <template v-if="column.dataIndex === 'fileUrl'">
-                <a v-if="record.fileUrl" :href="record.fileUrl" target="_blank">查看</a>
+                <a-button
+                  v-if="record.fileUrl || record.attachmentId > 0"
+                  size="small"
+                  type="link"
+                  @click="handleInvoiceFile(record)"
+                >
+                  查看
+                </a-button>
                 <span v-else>-</span>
               </template>
               <template v-if="column.dataIndex === 'status'">

@@ -151,6 +151,7 @@ var (
 					// 文件管理
 					group.Group("/attachment", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Attachment.List)
+						group.Bind(admin.Attachment.SignUrl)
 						group.Bind(admin.Attachment.Delete)
 						group.Bind(admin.Attachment.Upload)
 					})

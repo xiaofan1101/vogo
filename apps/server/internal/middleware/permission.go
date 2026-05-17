@@ -64,9 +64,10 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/config/edit":   {createCode: "system:config:add", updateCode: "system:config:edit"},
 	"POST /admin/config/delete": {codes: []string{"system:config:delete"}},
 
-	"GET /admin/attachment/list":    {codes: []string{"system:attachment:list"}},
-	"POST /admin/attachment/upload": {codes: []string{"system:attachment:upload"}},
-	"POST /admin/attachment/delete": {codes: []string{"system:attachment:delete"}},
+	"GET /admin/attachment/list":     {codes: []string{"system:attachment:list"}},
+	"GET /admin/attachment/sign-url": {codes: []string{"system:attachment:list"}},
+	"POST /admin/attachment/upload":  {codes: []string{"system:attachment:upload"}},
+	"POST /admin/attachment/delete":  {codes: []string{"system:attachment:delete"}},
 
 	"GET /admin/app/list":    {codes: []string{"system:app:list"}},
 	"POST /admin/app/edit":   {createCode: "system:app:add", updateCode: "system:app:edit"},

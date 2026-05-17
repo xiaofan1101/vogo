@@ -7,6 +7,7 @@ import {
   type AttachmentApi,
   deleteAttachmentApi,
   getAttachmentListApi,
+  signAttachmentUrlApi,
   uploadAttachmentApi,
 } from "#/api/system/attachment";
 
@@ -33,7 +34,7 @@ const columns = [
   { dataIndex: "driver", title: "存储方式", width: 100 },
   { dataIndex: "mimeType", title: "MIME类型", width: 180 },
   { dataIndex: "createdAt", title: "上传时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 100 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 150 },
 ];
 
 /** 格式化文件大小 */
@@ -92,6 +93,11 @@ function handleDelete(record: AttachmentApi.Item) {
   });
 }
 
+async function handleOpen(record: AttachmentApi.Item) {
+  const data = await signAttachmentUrlApi(record.id);
+  globalThis.open(data.url, "_blank", "noopener,noreferrer");
+}
+
 async function handleUpload(options: any) {
   const { file, onError, onSuccess } = options;
   uploading.value = true;
@@ -136,7 +142,9 @@ onMounted(() => {
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">文件管理</span>
         <a-upload :custom-request="handleUpload" :show-upload-list="false">
-          <a-button :loading="uploading" type="primary">上传文件</a-button>
+          <a-button v-access:code="'system:attachment:upload'" :loading="uploading" type="primary">
+            上传文件
+          </a-button>
         </a-upload>
       </div>
       <a-table
@@ -159,7 +167,21 @@ onMounted(() => {
             {{ formatSize(record.size) }}
           </template>
           <template v-if="column.key === 'action'">
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'system:attachment:list'"
+              size="small"
+              type="link"
+              @click="handleOpen(record)"
+            >
+              打开
+            </a-button>
+            <a-button
+              v-access:code="'system:attachment:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               删除
             </a-button>
           </template>

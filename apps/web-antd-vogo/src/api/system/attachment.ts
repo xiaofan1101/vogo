@@ -36,6 +36,13 @@ export async function deleteAttachmentApi(ids: number[]) {
   return requestClient.post("/admin/attachment/delete", { ids });
 }
 
+/** 获取临时访问地址 */
+export async function signAttachmentUrlApi(id: number) {
+  return requestClient.get<{ expiresAt: number; url: string }>("/admin/attachment/sign-url", {
+    params: { id },
+  });
+}
+
 /** 上传文件 */
 export async function uploadAttachmentApi(file: File) {
   const formData = new FormData();

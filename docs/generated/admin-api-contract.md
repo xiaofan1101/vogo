@@ -10,6 +10,7 @@
 | `POST` | `/admin/app/status`                             | `AppStatusReq`                  | `system:app:status`                                         | 修改应用状态             |
 | `POST` | `/admin/attachment/delete`                      | `AttachmentDeleteReq`           | `system:attachment:delete`                                  | 删除附件                 |
 | `GET`  | `/admin/attachment/list`                        | `AttachmentListReq`             | `system:attachment:list`                                    | 获取附件列表             |
+| `GET`  | `/admin/attachment/sign-url`                    | `AttachmentSignUrlReq`          | `system:attachment:list`                                    | 获取附件临时访问地址     |
 | `POST` | `/admin/attachment/upload`                      | `AttachmentUploadReq`           | `system:attachment:upload`                                  | 上传附件                 |
 | `GET`  | `/admin/auth/codes`                             | `GetAccessCodesReq`             | `exempt`                                                    | 获取权限码               |
 | `POST` | `/admin/auth/login`                             | `LoginReq`                      | `public`                                                    | 用户登录                 |

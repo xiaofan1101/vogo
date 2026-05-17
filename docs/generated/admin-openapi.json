@@ -95,6 +95,21 @@
         "x-permission": "system:attachment:list"
       }
     },
+    "/admin/attachment/sign-url": {
+      "get": {
+        "operationId": "AttachmentSignUrl",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取附件临时访问地址",
+        "tags": [
+          "文件管理"
+        ],
+        "x-permission": "system:attachment:list"
+      }
+    },
     "/admin/attachment/upload": {
       "post": {
         "operationId": "AttachmentUpload",

@@ -21,6 +21,18 @@ type AttachmentListRes struct {
 	Total int              `json:"total"`
 }
 
+// AttachmentSignUrlReq 附件临时访问地址请求
+type AttachmentSignUrlReq struct {
+	g.Meta `path:"/sign-url" method:"get" tags:"文件管理" summary:"获取附件临时访问地址"`
+	Id     int64 `json:"id" v:"required#附件ID不能为空"`
+}
+
+// AttachmentSignUrlRes 附件临时访问地址响应
+type AttachmentSignUrlRes struct {
+	Url       string `json:"url"`
+	ExpiresAt int64  `json:"expiresAt"`
+}
+
 // AttachmentItem 附件项
 type AttachmentItem struct {
 	Id        int64  `json:"id"`

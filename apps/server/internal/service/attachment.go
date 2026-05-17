@@ -179,6 +179,45 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	return id, nil
 }
 
+// SignUrl 获取附件临时访问地址。
+func (s *sAttachment) SignUrl(ctx context.Context, id int64) (*v1.AttachmentSignUrlRes, error) {
+	r := ghttp.RequestFromCtx(ctx)
+	tenantId := ""
+	if r != nil {
+		tenantId = r.GetCtxVar(consts.CtxKeyTenantId).String()
+	}
+	if tenantId == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+	}
+	var attachment struct {
+		Id     int64  `json:"id"`
+		Driver string `json:"driver"`
+		Path   string `json:"path"`
+		Url    string `json:"url"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT id, driver, path, url
+		  FROM sys_attachment
+		 WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+	`, id, tenantId).Scan(&attachment); err != nil {
+		return nil, err
+	}
+	if attachment.Id == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件不存在")
+	}
+
+	expires := normalizeAttachmentSignExpires(g.Cfg().MustGet(ctx, "upload.signUrlExpireSeconds", 300).Int64())
+	now := time.Now().UTC()
+	signedURL, err := signAttachmentObjectURL(ctx, attachment.Driver, attachment.Path, attachment.Url, expires, now)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.AttachmentSignUrlRes{
+		Url:       signedURL,
+		ExpiresAt: now.Add(time.Duration(expires) * time.Second).Unix(),
+	}, nil
+}
+
 func (s *sAttachment) processTenantDeleteQueue(ctx context.Context, tenantId string) error {
 	type deleteItem struct {
 		Id     int64  `json:"id"`
@@ -217,6 +256,31 @@ func (s *sAttachment) processTenantDeleteQueue(ctx context.Context, tenantId str
 		}
 	}
 	return nil
+}
+
+func signAttachmentObjectURL(ctx context.Context, driver, path, rawURL string, expires int64, now time.Time) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(driver)) {
+	case "", "local":
+		return rawURL, nil
+	case "s3", "minio":
+		endpoint := g.Cfg().MustGet(ctx, "upload."+driver+".endpoint", "").String()
+		bucket := g.Cfg().MustGet(ctx, "upload."+driver+".bucket", "").String()
+		region := g.Cfg().MustGet(ctx, "upload."+driver+".region", "us-east-1").String()
+		accessKey := g.Cfg().MustGet(ctx, "upload."+driver+".accessKey", "").String()
+		secretKey := g.Cfg().MustGet(ctx, "upload."+driver+".secretKey", "").String()
+		return buildS3PresignedGetURL(endpoint, bucket, path, region, accessKey, secretKey, expires, now)
+	case "oss":
+		endpoint := g.Cfg().MustGet(ctx, "upload.oss.endpoint", "").String()
+		bucket := g.Cfg().MustGet(ctx, "upload.oss.bucket", "").String()
+		accessKey := g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String()
+		secretKey := g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String()
+		return buildOssPresignedGetURL(endpoint, bucket, path, accessKey, secretKey, expires, now)
+	default:
+		if strings.TrimSpace(rawURL) != "" {
+			return rawURL, nil
+		}
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
+	}
 }
 
 func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
@@ -418,6 +482,93 @@ func escapeObjectKey(key string) string {
 		parts[i] = url.PathEscape(part)
 	}
 	return strings.Join(parts, "/")
+}
+
+func normalizeAttachmentSignExpires(expires int64) int64 {
+	if expires <= 0 {
+		return 300
+	}
+	if expires > 3600 {
+		return 3600
+	}
+	return expires
+}
+
+func buildS3PresignedGetURL(endpoint, bucket, key, region, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
+	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	bucket = strings.TrimSpace(bucket)
+	region = strings.TrimSpace(region)
+	accessKey = strings.TrimSpace(accessKey)
+	secretKey = strings.TrimSpace(secretKey)
+	key = strings.TrimLeft(strings.TrimSpace(key), "/")
+	if endpoint == "" || bucket == "" || key == "" || region == "" || accessKey == "" || secretKey == "" {
+		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储签名配置不完整")
+	}
+	expires = normalizeAttachmentSignExpires(expires)
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		return "", err
+	}
+	date := now.UTC().Format("20060102")
+	amzDate := now.UTC().Format("20060102T150405Z")
+	scope := fmt.Sprintf("%s/%s/s3/aws4_request", date, region)
+	query := url.Values{}
+	query.Set("X-Amz-Algorithm", "AWS4-HMAC-SHA256")
+	query.Set("X-Amz-Credential", accessKey+"/"+scope)
+	query.Set("X-Amz-Date", amzDate)
+	query.Set("X-Amz-Expires", fmt.Sprintf("%d", expires))
+	query.Set("X-Amz-SignedHeaders", "host")
+	parsed.RawQuery = query.Encode()
+
+	canonicalHeaders := fmt.Sprintf("host:%s\n", parsed.Host)
+	canonicalRequest := strings.Join([]string{
+		http.MethodGet,
+		parsed.EscapedPath(),
+		parsed.RawQuery,
+		canonicalHeaders,
+		"host",
+		"UNSIGNED-PAYLOAD",
+	}, "\n")
+	canonicalHash := sha256.Sum256([]byte(canonicalRequest))
+	stringToSign := strings.Join([]string{
+		"AWS4-HMAC-SHA256",
+		amzDate,
+		scope,
+		hex.EncodeToString(canonicalHash[:]),
+	}, "\n")
+	signature := hex.EncodeToString(hmacSha256(s3SigningKey(secretKey, date, region), stringToSign))
+	query.Set("X-Amz-Signature", signature)
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
+}
+
+func buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
+	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	bucket = strings.TrimSpace(bucket)
+	accessKey = strings.TrimSpace(accessKey)
+	secretKey = strings.TrimSpace(secretKey)
+	key = strings.TrimLeft(strings.TrimSpace(key), "/")
+	if endpoint == "" || bucket == "" || key == "" || accessKey == "" || secretKey == "" {
+		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "OSS 签名配置不完整")
+	}
+	expiresAt := now.UTC().Unix() + normalizeAttachmentSignExpires(expires)
+	resource := fmt.Sprintf("/%s/%s", bucket, key)
+	stringToSign := strings.Join([]string{http.MethodGet, "", "", fmt.Sprintf("%d", expiresAt), resource}, "\n")
+	mac := hmac.New(sha1.New, []byte(secretKey))
+	mac.Write([]byte(stringToSign))
+
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		return "", err
+	}
+	query := url.Values{}
+	query.Set("OSSAccessKeyId", accessKey)
+	query.Set("Expires", fmt.Sprintf("%d", expiresAt))
+	query.Set("Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
 }
 
 func signS3Request(req *http.Request, body []byte, region, accessKey, secretKey string, now time.Time) {

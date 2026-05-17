@@ -129,8 +129,15 @@ watch(open, (val) => {
             </a-tag>
           </div>
           <div class="flex gap-2">
-            <a-button size="small" type="primary" @click="handleEdit">编辑</a-button>
-            <a-button :danger="detail.status === 1" size="small" @click="handleToggleStatus">
+            <a-button v-access:code="'tenant:edit'" size="small" type="primary" @click="handleEdit">
+              编辑
+            </a-button>
+            <a-button
+              v-access:code="'tenant:status'"
+              :danger="detail.status === 1"
+              size="small"
+              @click="handleToggleStatus"
+            >
               {{ detail.status === 1 ? "停用" : "启用" }}
             </a-button>
           </div>

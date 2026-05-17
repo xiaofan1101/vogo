@@ -180,7 +180,9 @@ onMounted(() => {
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">套餐管理</span>
-        <a-button type="primary" @click="handleAdd">新增套餐</a-button>
+        <a-button v-access:code="'tenant:package:edit'" type="primary" @click="handleAdd">
+          新增套餐
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -212,6 +214,7 @@ onMounted(() => {
           </template>
           <template v-if="column.dataIndex === 'status'">
             <a-switch
+              v-access:code="'tenant:package:status'"
               :checked="record.status === 1"
               checked-children="正常"
               un-checked-children="停用"
@@ -219,9 +222,29 @@ onMounted(() => {
             />
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
-            <a-button size="small" type="link" @click="handleSyncPreview(record)">同步</a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-access:code="'tenant:package:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
+              编辑
+            </a-button>
+            <a-button
+              v-access:code="'tenant:package:sync-preview'"
+              size="small"
+              type="link"
+              @click="handleSyncPreview(record)"
+            >
+              同步
+            </a-button>
+            <a-button
+              v-access:code="'tenant:package:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               删除
             </a-button>
           </template>
@@ -230,7 +253,7 @@ onMounted(() => {
     </a-card>
 
     <PackageEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-    <a-modal v-model:open="syncPreviewOpen" title="同步套餐权限" @ok="handleSyncSubmit">
+    <a-modal v-model:open="syncPreviewOpen" title="同步套餐权限">
       <a-descriptions :column="1" bordered size="small">
         <a-descriptions-item label="套餐">{{ syncRecord?.name }}</a-descriptions-item>
         <a-descriptions-item label="套餐版本">
@@ -246,6 +269,12 @@ onMounted(() => {
       <a-checkbox v-model:checked="removeMissing" class="mt-4">
         同步时移除租户中不再属于套餐的默认菜单
       </a-checkbox>
+      <template #footer>
+        <a-button @click="syncPreviewOpen = false">取消</a-button>
+        <a-button v-access:code="'tenant:package:sync'" type="primary" @click="handleSyncSubmit">
+          确定
+        </a-button>
+      </template>
     </a-modal>
   </div>
 </template>

@@ -160,7 +160,9 @@ onMounted(loadData);
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">应用管理</span>
-        <a-button type="primary" @click="openCreate">新增应用</a-button>
+        <a-button v-access:code="'system:app:add'" type="primary" @click="openCreate">
+          新增应用
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -188,11 +190,31 @@ onMounted(loadData);
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="openEdit(record)">编辑</a-button>
-            <a-button size="small" type="link" @click="handleStatus(record)">
+            <a-button
+              v-access:code="'system:app:edit'"
+              size="small"
+              type="link"
+              @click="openEdit(record)"
+            >
+              编辑
+            </a-button>
+            <a-button
+              v-access:code="'system:app:status'"
+              size="small"
+              type="link"
+              @click="handleStatus(record)"
+            >
               {{ record.status === 1 ? "停用" : "启用" }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">删除</a-button>
+            <a-button
+              v-access:code="'system:app:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
+              删除
+            </a-button>
           </template>
         </template>
       </a-table>

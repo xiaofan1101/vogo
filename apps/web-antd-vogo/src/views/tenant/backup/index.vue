@@ -195,7 +195,9 @@ onMounted(async () => {
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">租户备份</span>
-        <a-button type="primary" @click="exportOpen = true">导出备份</a-button>
+        <a-button v-access:code="'tenant:backup:export'" type="primary" @click="exportOpen = true">
+          导出备份
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -235,6 +237,7 @@ onMounted(async () => {
           </template>
           <template v-if="column.key === 'action'">
             <a-button
+              v-access:code="'tenant:backup:download'"
               :disabled="record.status !== 'success'"
               size="small"
               type="link"
@@ -243,6 +246,7 @@ onMounted(async () => {
               下载
             </a-button>
             <a-button
+              v-access:code="'tenant:backup:restore'"
               :disabled="record.status !== 'success'"
               size="small"
               type="link"

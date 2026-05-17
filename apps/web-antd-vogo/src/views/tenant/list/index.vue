@@ -256,7 +256,9 @@ onMounted(() => {
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">租户管理</span>
-        <a-button type="primary" @click="handleAdd">新增租户</a-button>
+        <a-button v-access:code="'tenant:edit'" type="primary" @click="handleAdd">
+          新增租户
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -336,9 +338,24 @@ onMounted(() => {
           <!-- 操作 -->
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleDetail(record)"> 详情 </a-button>
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
-            <a-button size="small" type="link" @click="handleRenew(record)"> 续费 </a-button>
             <a-button
+              v-access:code="'tenant:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
+              编辑
+            </a-button>
+            <a-button
+              v-access:code="'tenant:renew'"
+              size="small"
+              type="link"
+              @click="handleRenew(record)"
+            >
+              续费
+            </a-button>
+            <a-button
+              v-access:code="'tenant:status'"
               :danger="record.status === 1"
               size="small"
               type="link"

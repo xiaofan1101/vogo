@@ -391,8 +391,16 @@ onMounted(async () => {
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">订阅与订单</span>
         <div>
-          <a-button class="mr-2" @click="handleReconcile">支付对账</a-button>
-          <a-button type="primary" @click="orderOpen = true">创建订单</a-button>
+          <a-button v-access:code="'tenant:commerce:pay'" class="mr-2" @click="handleReconcile">
+            支付对账
+          </a-button>
+          <a-button
+            v-access:code="'tenant:commerce:order'"
+            type="primary"
+            @click="orderOpen = true"
+          >
+            创建订单
+          </a-button>
         </div>
       </div>
       <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
@@ -428,6 +436,7 @@ onMounted(async () => {
               </template>
               <template v-if="column.key === 'action'">
                 <a-button
+                  v-access:code="'tenant:commerce:pay'"
                   v-if="record.status === 1"
                   size="small"
                   type="link"
@@ -436,6 +445,7 @@ onMounted(async () => {
                   确认支付
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:invoice'"
                   v-if="record.status === 2"
                   size="small"
                   type="link"
@@ -443,8 +453,16 @@ onMounted(async () => {
                 >
                   申请发票
                 </a-button>
-                <a-button size="small" type="link" @click="openContract(record)">合同</a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:contract'"
+                  size="small"
+                  type="link"
+                  @click="openContract(record)"
+                >
+                  合同
+                </a-button>
+                <a-button
+                  v-access:code="'tenant:commerce:pay'"
                   v-if="record.status === 2"
                   size="small"
                   type="link"
@@ -544,6 +562,7 @@ onMounted(async () => {
               </template>
               <template v-if="column.key === 'action'">
                 <a-button
+                  v-access:code="'tenant:commerce:invoice'"
                   v-if="record.status === 'applied'"
                   size="small"
                   type="link"
@@ -552,6 +571,7 @@ onMounted(async () => {
                   开具
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:invoice'"
                   v-if="record.status === 'applied'"
                   size="small"
                   type="link"
@@ -560,6 +580,7 @@ onMounted(async () => {
                   驳回
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:invoice'"
                   v-if="record.status === 'issued'"
                   size="small"
                   type="link"
@@ -594,6 +615,7 @@ onMounted(async () => {
               </template>
               <template v-if="column.key === 'action'">
                 <a-button
+                  v-access:code="'tenant:commerce:contract'"
                   v-if="record.status === 'draft' || record.status === 'rejected'"
                   size="small"
                   type="link"
@@ -602,6 +624,7 @@ onMounted(async () => {
                   提交审核
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:contract'"
                   v-if="record.status === 'reviewing'"
                   size="small"
                   type="link"
@@ -610,6 +633,7 @@ onMounted(async () => {
                   通过
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:contract'"
                   v-if="record.status === 'reviewing'"
                   size="small"
                   type="link"
@@ -618,6 +642,7 @@ onMounted(async () => {
                   驳回
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:contract'"
                   v-if="record.status === 'approved'"
                   size="small"
                   type="link"
@@ -626,6 +651,7 @@ onMounted(async () => {
                   标记签署
                 </a-button>
                 <a-button
+                  v-access:code="'tenant:commerce:contract'"
                   v-if="record.status === 'approved' || record.status === 'signed'"
                   size="small"
                   type="link"

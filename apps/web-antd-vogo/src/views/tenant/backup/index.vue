@@ -1,9 +1,12 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
+import { downloadFileFromBlob } from "@vben/utils";
+
 import { message } from "ant-design-vue";
 
 import {
+  downloadTenantBackupApi,
   exportTenantBackupApi,
   getTenantBackupListApi,
   restoreTenantBackupApi,
@@ -43,11 +46,20 @@ const columns = [
   { dataIndex: "tenantId", title: "租户ID", width: 140 },
   { dataIndex: "type", title: "类型", width: 100 },
   { dataIndex: "status", title: "状态", width: 110 },
+  { dataIndex: "driver", title: "存储", width: 90 },
   { dataIndex: "size", title: "大小", width: 110 },
   { dataIndex: "path", title: "路径" },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 120 },
+  { fixed: "right" as const, key: "action", title: "操作", width: 170 },
 ];
+
+const statusMap: Record<string, { color: string; text: string }> = {
+  failed: { color: "red", text: "失败" },
+  queued: { color: "blue", text: "排队中" },
+  restored: { color: "purple", text: "已恢复" },
+  running: { color: "orange", text: "运行中" },
+  success: { color: "green", text: "成功" },
+};
 
 function formatSize(size: number): string {
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} MB`;
@@ -93,7 +105,7 @@ async function handleExport() {
     return;
   }
   await exportTenantBackupApi(exportForm.tenantId, exportForm.remark);
-  message.success("备份已生成");
+  message.success("备份任务已创建");
   exportOpen.value = false;
   await loadData();
 }
@@ -131,6 +143,12 @@ async function submitRestore() {
   } finally {
     restoring.value = false;
   }
+}
+
+async function handleDownload(record: TenantBackupApi.Item) {
+  const blob = await downloadTenantBackupApi(record.id);
+  const fileName = record.path.split(/[/\\]/).pop() || `${record.id}.json`;
+  downloadFileFromBlob({ fileName, source: blob });
 }
 
 onMounted(async () => {
@@ -201,10 +219,13 @@ onMounted(async () => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 'success' ? 'green' : 'orange'">
-              {{ record.status }}
+            <a-tag :color="statusMap[record.status as string]?.color || 'default'">
+              {{ statusMap[record.status as string]?.text || record.status }}
             </a-tag>
             <div v-if="record.error" class="text-xs text-red-500">{{ record.error }}</div>
+          </template>
+          <template v-if="column.dataIndex === 'driver'">
+            <a-tag>{{ record.driver || "local" }}</a-tag>
           </template>
           <template v-if="column.dataIndex === 'size'">
             {{ formatSize(record.size) }}
@@ -213,6 +234,14 @@ onMounted(async () => {
             <span class="font-mono text-xs">{{ record.path }}</span>
           </template>
           <template v-if="column.key === 'action'">
+            <a-button
+              :disabled="record.status !== 'success'"
+              size="small"
+              type="link"
+              @click="handleDownload(record)"
+            >
+              下载
+            </a-button>
             <a-button
               :disabled="record.status !== 'success'"
               size="small"

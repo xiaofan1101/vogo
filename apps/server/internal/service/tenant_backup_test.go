@@ -34,6 +34,28 @@ func TestTenantBackupPathStaysUnderTenantDirectory(t *testing.T) {
 	})
 }
 
+func TestTenantBackupDownloadPathMustStayUnderRoot(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		path, err := validateTenantBackupDownloadPath("/var/vogo/backups", "/var/vogo/backups/tenant_a/backup.json")
+		t.AssertNil(err)
+		t.Assert(path, "/var/vogo/backups/tenant_a/backup.json")
+
+		_, err = validateTenantBackupDownloadPath("/var/vogo/backups", "/var/vogo/other/backup.json")
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestTenantBackupObjectKeyIsTenantScoped(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		key, err := tenantBackupObjectKey("tenant_a", "/var/vogo/backups/tenant_a/tenant_a-20260517101112.json")
+		t.AssertNil(err)
+		t.Assert(key, "tenant-backups/tenant_a/tenant_a-20260517101112.json")
+
+		_, err = tenantBackupObjectKey("../tenant", "/var/vogo/backups/tenant_a/backup.json")
+		t.AssertNE(err, nil)
+	})
+}
+
 func TestTenantRestoreRewriterRewritesTenantIdsAndReferences(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		seq := int64(1000)

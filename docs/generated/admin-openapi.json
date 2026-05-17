@@ -845,6 +845,21 @@
         "x-permission": "platform:audit:list"
       }
     },
+    "/admin/platform/backup/download": {
+      "get": {
+        "operationId": "TenantBackupDownload",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "下载租户备份文件",
+        "tags": [
+          "租户备份"
+        ],
+        "x-permission": "tenant:backup:download"
+      }
+    },
     "/admin/platform/backup/export": {
       "post": {
         "operationId": "TenantBackupExport",

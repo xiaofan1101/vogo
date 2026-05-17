@@ -226,6 +226,7 @@ flowchart LR
 - 商业化：新增 `tenant_subscription`、`tenant_order`、`tenant_payment`、`tenant_invoice`、`tenant_contract`，订单支付支持签名回调和幂等回调键，支付成功后自动续期租户并写入续费记录。
 - 商业化工作流：发票新增开具/驳回/作废状态流转，合同新增提交审核、通过、驳回、签署和归档状态流转，后端状态机拒绝非法跨状态操作。
 - 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared/isolated 核心管理数据到 JSON；恢复可覆盖原租户，也可恢复为新租户并重写 `tenant_id`、主键和核心关联字段。
+- 备份文件：备份导出改为 `queued/running/success/failed` 异步任务，备份文件可同步到 `local/s3/minio/oss`，下载统一走平台权限保护接口。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
 - 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`，远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
 - 前端运营台：新增订阅订单、备份恢复入口；租户列表补续费弹窗和续费记录；套餐页补同步预览和同步操作；平台审计补 before/after 详情查看。
@@ -234,7 +235,7 @@ flowchart LR
 - 初始密码：新增 `must_change_password` 标记和强制改密中间件，租户初始管理员、新建用户、后台重置密码后必须先改密；自助改密后清理在线会话并重新登录。
 - 附件清理：新增 `attachment_delete_queue` 定时任务，按租户扫描延迟删除队列并处理 local/S3/MinIO/OSS 远端对象删除。
 
-剩余生产级增强主要是：真实支付渠道 SDK/异步通知适配和退款对账、备份对象存储文件同步、应用数配额接入真实业务模块、前端按钮权限覆盖率检查。
+剩余生产级增强主要是：真实支付渠道 SDK/异步通知适配和退款对账、应用数配额接入真实业务模块、前端按钮权限覆盖率检查。
 
 ## 9. 目标原则
 

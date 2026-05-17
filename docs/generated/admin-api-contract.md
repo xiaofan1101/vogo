@@ -60,6 +60,7 @@
 | `POST` | `/admin/oper-log/delete`                     | `OperLogDeleteReq`            | `monitor:oper-log:delete`                                   | 删除操作日志             |
 | `GET`  | `/admin/oper-log/list`                       | `OperLogListReq`              | `monitor:oper-log:list`                                     | 获取操作日志列表         |
 | `GET`  | `/admin/platform/audit/list`                 | `PlatformAuditListReq`        | `platform:audit:list`                                       | 获取平台审计日志         |
+| `GET`  | `/admin/platform/backup/download`            | `TenantBackupDownloadReq`     | `tenant:backup:download`                                    | 下载租户备份文件         |
 | `POST` | `/admin/platform/backup/export`              | `TenantBackupExportReq`       | `tenant:backup:export`                                      | 导出租户备份             |
 | `GET`  | `/admin/platform/backup/list`                | `TenantBackupListReq`         | `tenant:backup:list`                                        | 获取租户备份列表         |
 | `POST` | `/admin/platform/backup/restore`             | `TenantBackupRestoreReq`      | `tenant:backup:restore`                                     | 恢复租户备份             |

@@ -1,9 +1,11 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -40,6 +42,18 @@ type tenantRestoreRewriter struct {
 	newTenantId string
 	nextId      func() int64
 	idMaps      map[string]map[string]interface{}
+}
+
+type tenantBackupStorageResult struct {
+	Driver    string
+	ObjectKey string
+	Url       string
+}
+
+type tenantBackupDownloadFile struct {
+	Path     string
+	Url      string
+	FileName string
 }
 
 var tenantBackupService = &sTenantBackup{}
@@ -105,6 +119,60 @@ func tenantBackupPath(root, tenantId string, now time.Time) (string, error) {
 	return filepath.Join(root, tenantId, name), nil
 }
 
+func tenantBackupObjectKey(tenantId, localPath string) (string, error) {
+	if err := validateTenantId(tenantId); err != nil {
+		return "", err
+	}
+	name := strings.TrimSpace(filepath.Base(localPath))
+	if name == "" || name == "." || name == string(filepath.Separator) {
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件名无效")
+	}
+	return "tenant-backups/" + tenantId + "/" + name, nil
+}
+
+func validateTenantBackupDownloadPath(root, path string) (string, error) {
+	root = strings.TrimSpace(root)
+	path = strings.TrimSpace(path)
+	if root == "" || path == "" {
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件路径无效")
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(absRoot, absPath)
+	if err != nil {
+		return "", err
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无权下载该备份文件")
+	}
+	return absPath, nil
+}
+
+func tenantBackupStorageDriver(ctx context.Context) string {
+	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backupDriver", "").String()))
+	if driver == "" {
+		driver = strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup.driver", "local").String()))
+	}
+	if driver == "" {
+		return "local"
+	}
+	return driver
+}
+
+func tenantBackupStorageConfig(ctx context.Context, driver, key, fallback string) string {
+	value := strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup."+driver+"."+key, "").String())
+	if value != "" {
+		return value
+	}
+	return strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+"."+key, fallback).String())
+}
+
 func (s *sTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (*v1.TenantBackupListRes, error) {
 	where := "1=1"
 	args := []interface{}{}
@@ -131,7 +199,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (
 	}
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT id, tenant_id, type, status, path, size, error, remark, created_by,
+		SELECT id, tenant_id, type, status, driver, path, url, size, error, remark, created_by,
 		       COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
 		  FROM public.tenant_backup_record
 		 WHERE %s
@@ -161,34 +229,50 @@ func (s *sTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportRe
 		return nil, err
 	}
 	id := fmt.Sprintf("%d", utility.GenID())
+	driver := tenantBackupStorageDriver(ctx)
 	if _, err = g.DB().Ctx(ctx).Exec(ctx, `
 		INSERT INTO public.tenant_backup_record
-			(id, tenant_id, type, status, path, remark, created_by, created_at, updated_at)
-		VALUES ($1, $2, 'manual', 'running', $3, $4, $5, $6, $6)
-	`, id, req.TenantId, path, req.Remark, ctxUserId(ctx), now); err != nil {
+			(id, tenant_id, type, status, driver, path, remark, created_by, created_at, updated_at)
+		VALUES ($1, $2, 'manual', 'queued', $3, $4, $5, $6, $7, $7)
+	`, id, req.TenantId, driver, path, req.Remark, ctxUserId(ctx), now); err != nil {
 		return nil, err
 	}
 
-	size, exportErr := s.exportToPath(ctx, req.TenantId, path, now)
+	go s.runExportJob(context.Background(), id, req.TenantId, path)
+	_ = Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": id, "path": path})
+	return &v1.TenantBackupExportRes{Id: id, Path: path, Size: 0, Status: "queued"}, nil
+}
+
+func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path string) {
+	_, _ = g.DB().Ctx(ctx).Exec(ctx, `
+		UPDATE public.tenant_backup_record
+		   SET status = 'running', updated_at = NOW()
+		 WHERE id = $1
+	`, id)
+
+	size, exportErr := s.exportToPath(ctx, tenantId, path, time.Now().UTC())
+	storage := tenantBackupStorageResult{Driver: tenantBackupStorageDriver(ctx), ObjectKey: path}
+	if exportErr == nil {
+		storage, exportErr = syncTenantBackupObject(ctx, tenantId, path)
+	}
+
 	status := "success"
 	errText := ""
 	if exportErr != nil {
 		status = "failed"
 		errText = exportErr.Error()
 	}
-	_, updateErr := g.DB().Ctx(ctx).Exec(ctx, `
+	_, _ = g.DB().Ctx(ctx).Exec(ctx, `
 		UPDATE public.tenant_backup_record
-		   SET status = $1, size = $2, error = $3, updated_at = NOW()
-		 WHERE id = $4
-	`, status, size, errText, id)
-	if exportErr != nil {
-		return nil, exportErr
-	}
-	if updateErr != nil {
-		return nil, updateErr
-	}
-	_ = Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": id, "path": path})
-	return &v1.TenantBackupExportRes{Id: id, Path: path, Size: size}, nil
+		   SET status = $1,
+		       driver = $2,
+		       object_key = $3,
+		       url = $4,
+		       size = $5,
+		       error = $6,
+		       updated_at = NOW()
+		 WHERE id = $7
+	`, status, storage.Driver, storage.ObjectKey, storage.Url, size, errText, id)
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestoreReq) (*v1.TenantBackupRestoreRes, error) {
@@ -218,6 +302,44 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestore
 	}
 	_ = Audit().RecordPlatform(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
 	return &v1.TenantBackupRestoreRes{TenantId: targetTenantId}, nil
+}
+
+func (s *sTenantBackup) Download(ctx context.Context, id string) (tenantBackupDownloadFile, error) {
+	var record struct {
+		TenantId string `json:"tenant_id"`
+		Status   string `json:"status"`
+		Driver   string `json:"driver"`
+		Path     string `json:"path"`
+		Url      string `json:"url"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT tenant_id, status, driver, path, url
+		  FROM public.tenant_backup_record
+		 WHERE id = $1
+	`, id).Scan(&record); err != nil {
+		return tenantBackupDownloadFile{}, err
+	}
+	if record.Path == "" {
+		return tenantBackupDownloadFile{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份不存在")
+	}
+	if record.Status != "success" {
+		return tenantBackupDownloadFile{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份未成功完成，不能下载")
+	}
+	fileName := filepath.Base(record.Path)
+	if strings.TrimSpace(record.Url) != "" && strings.ToLower(strings.TrimSpace(record.Driver)) != "local" {
+		_ = Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
+		return tenantBackupDownloadFile{Url: record.Url, FileName: fileName}, nil
+	}
+	root := g.Cfg().MustGet(ctx, "tenant.backupPath", "./storage/backups").String()
+	path, err := validateTenantBackupDownloadPath(root, record.Path)
+	if err != nil {
+		return tenantBackupDownloadFile{}, err
+	}
+	if !gfile.Exists(path) {
+		return tenantBackupDownloadFile{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件不存在")
+	}
+	_ = Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
+	return tenantBackupDownloadFile{Path: path, FileName: fileName}, nil
 }
 
 func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string, now time.Time) (int64, error) {
@@ -281,6 +403,100 @@ func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string,
 		return 0, err
 	}
 	return info.Size(), nil
+}
+
+func syncTenantBackupObject(ctx context.Context, tenantId, localPath string) (tenantBackupStorageResult, error) {
+	driver := tenantBackupStorageDriver(ctx)
+	if driver == "" || driver == "local" {
+		return tenantBackupStorageResult{Driver: "local", ObjectKey: localPath}, nil
+	}
+	switch driver {
+	case "s3", "minio":
+		return putTenantBackupS3Object(ctx, driver, tenantId, localPath)
+	case "oss":
+		return putTenantBackupOssObject(ctx, tenantId, localPath)
+	default:
+		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的备份存储驱动")
+	}
+}
+
+func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath string) (tenantBackupStorageResult, error) {
+	body, err := os.ReadFile(localPath)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	key, err := tenantBackupObjectKey(tenantId, localPath)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	endpoint := strings.TrimRight(tenantBackupStorageConfig(ctx, driver, "endpoint", ""), "/")
+	bucket := tenantBackupStorageConfig(ctx, driver, "bucket", "")
+	region := tenantBackupStorageConfig(ctx, driver, "region", "us-east-1")
+	accessKey := tenantBackupStorageConfig(ctx, driver, "accessKey", "")
+	secretKey := tenantBackupStorageConfig(ctx, driver, "secretKey", "")
+	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份对象存储配置不完整")
+	}
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, bytes.NewReader(body))
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	signS3Request(httpReq, body, region, accessKey, secretKey, time.Now().UTC())
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return tenantBackupStorageResult{}, fmt.Errorf("备份对象存储同步失败: %s", resp.Status)
+	}
+	return tenantBackupStorageResult{
+		Driver:    driver,
+		ObjectKey: key,
+		Url:       objectStoragePublicURL(tenantBackupStorageConfig(ctx, driver, "publicBaseUrl", ""), key),
+	}, nil
+}
+
+func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (tenantBackupStorageResult, error) {
+	body, err := os.ReadFile(localPath)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	key, err := tenantBackupObjectKey(tenantId, localPath)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	endpoint := strings.TrimRight(tenantBackupStorageConfig(ctx, "oss", "endpoint", ""), "/")
+	bucket := tenantBackupStorageConfig(ctx, "oss", "bucket", "")
+	accessKey := tenantBackupStorageConfig(ctx, "oss", "accessKey", "")
+	secretKey := tenantBackupStorageConfig(ctx, "oss", "secretKey", "")
+	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+		return tenantBackupStorageResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份 OSS 配置不完整")
+	}
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, bytes.NewReader(body))
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	date := time.Now().UTC().Format(http.TimeFormat)
+	httpReq.Header.Set("Date", date)
+	signOssRequest(httpReq, bucket, key, "application/json", date, accessKey, secretKey)
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return tenantBackupStorageResult{}, fmt.Errorf("备份 OSS 同步失败: %s", resp.Status)
+	}
+	return tenantBackupStorageResult{
+		Driver:    "oss",
+		ObjectKey: key,
+		Url:       objectStoragePublicURL(tenantBackupStorageConfig(ctx, "oss", "publicBaseUrl", ""), key),
+	}, nil
 }
 
 func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantId, targetTenantId, targetName string) error {

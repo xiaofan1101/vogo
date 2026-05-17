@@ -240,6 +240,7 @@ var (
 							group.Bind(admin.TenantBackup.List)
 							group.Bind(admin.TenantBackup.Export)
 							group.Bind(admin.TenantBackup.Restore)
+							group.Bind(admin.TenantBackup.Download)
 						})
 					})
 					// 租户套餐管理

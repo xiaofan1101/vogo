@@ -55,6 +55,7 @@
 | `POST` | `/admin/oper-log/delete`                     | `monitor:oper-log:delete`                                   |
 | `GET`  | `/admin/oper-log/list`                       | `monitor:oper-log:list`                                     |
 | `GET`  | `/admin/platform/audit/list`                 | `platform:audit:list`                                       |
+| `GET`  | `/admin/platform/backup/download`            | `tenant:backup:download`                                    |
 | `POST` | `/admin/platform/backup/export`              | `tenant:backup:export`                                      |
 | `GET`  | `/admin/platform/backup/list`                | `tenant:backup:list`                                        |
 | `POST` | `/admin/platform/backup/restore`             | `tenant:backup:restore`                                     |

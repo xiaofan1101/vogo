@@ -3,6 +3,8 @@ package admin
 import (
 	"context"
 
+	"github.com/gogf/gf/v2/net/ghttp"
+
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/service"
 )
@@ -21,4 +23,18 @@ func (c *cTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportRe
 
 func (c *cTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestoreReq) (res *v1.TenantBackupRestoreRes, err error) {
 	return service.TenantBackup().Restore(ctx, req)
+}
+
+func (c *cTenantBackup) Download(ctx context.Context, req *v1.TenantBackupDownloadReq) (res *v1.TenantBackupDownloadRes, err error) {
+	file, err := service.TenantBackup().Download(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	r := ghttp.RequestFromCtx(ctx)
+	if file.Url != "" {
+		r.Response.RedirectTo(file.Url)
+		return nil, nil
+	}
+	r.Response.ServeFileDownload(file.Path, file.FileName)
+	return nil, nil
 }

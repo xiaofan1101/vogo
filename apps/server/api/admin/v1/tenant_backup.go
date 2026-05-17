@@ -24,7 +24,9 @@ type TenantBackupItem struct {
 	TenantId  string `json:"tenantId"`
 	Type      string `json:"type"`
 	Status    string `json:"status"`
+	Driver    string `json:"driver"`
 	Path      string `json:"path"`
+	Url       string `json:"url"`
 	Size      int64  `json:"size"`
 	Error     string `json:"error"`
 	Remark    string `json:"remark"`
@@ -41,9 +43,10 @@ type TenantBackupExportReq struct {
 
 // TenantBackupExportRes 导出租户备份响应
 type TenantBackupExportRes struct {
-	Id   string `json:"id"`
-	Path string `json:"path"`
-	Size int64  `json:"size"`
+	Id     string `json:"id"`
+	Path   string `json:"path"`
+	Size   int64  `json:"size"`
+	Status string `json:"status"`
 }
 
 // TenantBackupRestoreReq 恢复租户备份请求
@@ -58,3 +61,12 @@ type TenantBackupRestoreReq struct {
 type TenantBackupRestoreRes struct {
 	TenantId string `json:"tenantId"`
 }
+
+// TenantBackupDownloadReq 下载租户备份请求
+type TenantBackupDownloadReq struct {
+	g.Meta `path:"/download" method:"get" tags:"租户备份" summary:"下载租户备份文件"`
+	Id     string `json:"id" v:"required#备份ID不能为空"`
+}
+
+// TenantBackupDownloadRes 下载租户备份响应
+type TenantBackupDownloadRes struct{}

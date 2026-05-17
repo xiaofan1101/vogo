@@ -163,6 +163,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/backup/list":     {codes: []string{"tenant:backup:list"}},
 	"POST /admin/platform/backup/export":  {codes: []string{"tenant:backup:export"}},
 	"POST /admin/platform/backup/restore": {codes: []string{"tenant:backup:restore"}},
+	"GET /admin/platform/backup/download": {codes: []string{"tenant:backup:download"}},
 }
 
 // Permission 按菜单按钮权限码拦截后台写操作。

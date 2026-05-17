@@ -96,6 +96,18 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		args = append(args, req.Status)
 		argIdx++
 	}
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dataScopeWhere, dataScopeArgs, nextArgIdx := buildDataScopeConditionWithColumns(dataScopeColumns{
+		Alias:        "u",
+		UserIdColumn: "id",
+		DeptIdColumn: "dept_id",
+	}, dataScope, argIdx)
+	where += dataScopeWhere
+	args = append(args, dataScopeArgs...)
+	argIdx = nextArgIdx
 
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
@@ -207,6 +219,9 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			if err != nil {
 				return err
 			}
+			if err := Online().RemoveSession(ctx, tenantId, req.Id); err != nil {
+				g.Log().Warningf(ctx, "重置用户会话失败: %v", err)
+			}
 		}
 	} else {
 		// 创建用户 - 密码必填
@@ -284,6 +299,9 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			`DELETE FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
 			id, tenantId,
 		)
+		if err := Online().RemoveSession(ctx, tenantId, id); err != nil {
+			g.Log().Warningf(ctx, "删除用户会话失败: %v", err)
+		}
 	}
 	return nil
 }
@@ -299,6 +317,11 @@ func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
 		`UPDATE admin_user SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userId, now, id, tenantId,
 	)
+	if err == nil && status != consts.StatusEnabled {
+		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
+			g.Log().Warningf(ctx, "禁用用户会话失败: %v", removeErr)
+		}
+	}
 	return err
 }
 
@@ -318,5 +341,10 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 		`UPDATE admin_user SET password=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		hash, userId, now, id, tenantId,
 	)
+	if err == nil {
+		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
+			g.Log().Warningf(ctx, "重置密码会话失败: %v", removeErr)
+		}
+	}
 	return err
 }

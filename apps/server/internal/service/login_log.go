@@ -96,40 +96,51 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.LoginLogListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "tenant_id = $1"
+	where := "l.tenant_id = $1"
 	args := []interface{}{tenantId}
 	argIdx := 2
 
 	if req.Username != "" {
-		where += fmt.Sprintf(" AND username ILIKE $%d", argIdx)
+		where += fmt.Sprintf(" AND l.username ILIKE $%d", argIdx)
 		args = append(args, "%"+req.Username+"%")
 		argIdx++
 	}
 	if req.Ip != "" {
-		where += fmt.Sprintf(" AND ip ILIKE $%d", argIdx)
+		where += fmt.Sprintf(" AND l.ip ILIKE $%d", argIdx)
 		args = append(args, "%"+req.Ip+"%")
 		argIdx++
 	}
 	if req.Status > 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
+		where += fmt.Sprintf(" AND l.status = $%d", argIdx)
 		args = append(args, req.Status)
 		argIdx++
 	}
 	if req.BeginTime != "" {
-		where += fmt.Sprintf(" AND login_time >= $%d", argIdx)
+		where += fmt.Sprintf(" AND l.login_time >= $%d", argIdx)
 		args = append(args, req.BeginTime)
 		argIdx++
 	}
 	if req.EndTime != "" {
-		where += fmt.Sprintf(" AND login_time <= $%d", argIdx)
+		where += fmt.Sprintf(" AND l.login_time <= $%d", argIdx)
 		args = append(args, req.EndTime)
 		argIdx++
 	}
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dataScopeWhere, dataScopeArgs, nextArgIdx := buildDataScopeConditionWithColumns(dataScopeColumns{
+		Alias:          "l",
+		UsernameColumn: "username",
+	}, dataScope, argIdx)
+	where += dataScopeWhere
+	args = append(args, dataScopeArgs...)
+	argIdx = nextArgIdx
 
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_login_log WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_login_log l WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +148,7 @@ func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.Logi
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, username, ip, location, browser, os, status, msg, login_time FROM sys_login_log WHERE %s ORDER BY login_time DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time FROM sys_login_log l WHERE %s ORDER BY l.login_time DESC, l.id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.LoginLogItem

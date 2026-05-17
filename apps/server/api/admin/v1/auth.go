@@ -19,6 +19,7 @@ type LoginRes struct {
 	Avatar      string   `json:"avatar"`
 	Roles       []string `json:"roles"`
 	AccessToken string   `json:"accessToken"`
+	SessionId   string   `json:"-"`
 }
 
 // RefreshTokenReq 刷新 Token 请求

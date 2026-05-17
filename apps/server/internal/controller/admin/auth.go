@@ -26,7 +26,7 @@ func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 	// 生成 RefreshToken 并设置到 Cookie
 	r := ghttp.RequestFromCtx(ctx)
-	refreshToken, err := utility.GenerateRefreshToken(ctx, res.UserId, res.TenantId)
+	refreshToken, err := utility.GenerateRefreshToken(ctx, res.UserId, res.TenantId, res.SessionId)
 	if err != nil {
 		return nil, err
 	}

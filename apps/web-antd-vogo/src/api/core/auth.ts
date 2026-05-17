@@ -31,16 +31,17 @@ export async function loginApi(data: AuthApi.LoginParams) {
  * 刷新accessToken
  */
 export async function refreshTokenApi() {
-  return baseRequestClient.post<AuthApi.RefreshTokenResult>("/admin/auth/refresh", {
+  const response = await baseRequestClient.post<any>("/admin/auth/refresh", undefined, {
     withCredentials: true,
   });
+  return response?.data?.data ?? response?.data ?? response;
 }
 
 /**
  * 退出登录
  */
 export async function logoutApi() {
-  return baseRequestClient.post("/admin/auth/logout", {
+  return requestClient.post("/admin/auth/logout", undefined, {
     withCredentials: true,
   });
 }

@@ -39,8 +39,8 @@ func AdminAuth(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeyTenantId, claims.TenantId)
 	r.SetCtxVar(consts.CtxKeyRoleIds, claims.RoleIds)
 
-	// 检查用户是否在线（Redis 会话是否存在）
-	if !service.Online().IsOnline(ctx, claims.TenantId, claims.UserId) {
+	// 检查 token 绑定的会话是否仍然有效。
+	if !service.Online().MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
 		return
 	}

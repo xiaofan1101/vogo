@@ -22,40 +22,51 @@ func OperLog() *sOperLog {
 func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLogListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "tenant_id = $1"
+	where := "l.tenant_id = $1"
 	args := []interface{}{tenantId}
 	argIdx := 2
 
 	if req.Title != "" {
-		where += fmt.Sprintf(" AND title ILIKE $%d", argIdx)
+		where += fmt.Sprintf(" AND l.title ILIKE $%d", argIdx)
 		args = append(args, "%"+req.Title+"%")
 		argIdx++
 	}
 	if req.Username != "" {
-		where += fmt.Sprintf(" AND username ILIKE $%d", argIdx)
+		where += fmt.Sprintf(" AND l.username ILIKE $%d", argIdx)
 		args = append(args, "%"+req.Username+"%")
 		argIdx++
 	}
 	if req.Status > 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
+		where += fmt.Sprintf(" AND l.status = $%d", argIdx)
 		args = append(args, req.Status)
 		argIdx++
 	}
 	if req.BeginTime != "" {
-		where += fmt.Sprintf(" AND created_at >= $%d", argIdx)
+		where += fmt.Sprintf(" AND l.created_at >= $%d", argIdx)
 		args = append(args, req.BeginTime)
 		argIdx++
 	}
 	if req.EndTime != "" {
-		where += fmt.Sprintf(" AND created_at <= $%d", argIdx)
+		where += fmt.Sprintf(" AND l.created_at <= $%d", argIdx)
 		args = append(args, req.EndTime)
 		argIdx++
 	}
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dataScopeWhere, dataScopeArgs, nextArgIdx := buildDataScopeConditionWithColumns(dataScopeColumns{
+		Alias:        "l",
+		UserIdColumn: "user_id",
+	}, dataScope, argIdx)
+	where += dataScopeWhere
+	args = append(args, dataScopeArgs...)
+	argIdx = nextArgIdx
 
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_log WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_log l WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +74,7 @@ func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLo
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at FROM sys_log WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT l.id, l.title, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.status, l.duration, l.user_id, l.username, l.created_at FROM sys_log l WHERE %s ORDER BY l.created_at DESC, l.id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.OperLogItem

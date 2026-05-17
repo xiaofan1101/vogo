@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -88,7 +89,8 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 			roleIds = append(roleIds, v.Int64())
 		}
 
-		accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds)
+		sessionId := fmt.Sprintf("%d", utility.GenID())
+		accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds, sessionId)
 		if err != nil {
 			return gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
 		}
@@ -107,7 +109,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 		// 保存在线会话到 Redis
 		if r := ghttp.RequestFromCtx(ctx); r != nil {
-			if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, user.Username, user.RealName, r.GetClientIp(), r.UserAgent()); saveErr != nil {
+			if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, sessionId, user.Username, user.RealName, r.GetClientIp(), r.UserAgent()); saveErr != nil {
 				g.Log().Warningf(ctx, "保存在线会话失败: %v", saveErr)
 			}
 		}
@@ -120,6 +122,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 			Avatar:      user.Avatar,
 			Roles:       roleCodes,
 			AccessToken: accessToken,
+			SessionId:   sessionId,
 		}
 		return nil
 	})
@@ -149,6 +152,10 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		tenantId = claims.Audience[0]
 	}
 	tenantId = normalizeTenantId(tenantId)
+	sessionId := claims.ID
+	if sessionId == "" {
+		return "", gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
+	}
 
 	var user struct {
 		Id       int64  `json:"id"`
@@ -169,6 +176,9 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		if user.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
 		}
+		if !Online().MatchSession(ctx, tenantId, user.Id, sessionId) {
+			return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
+		}
 
 		// 查询用户角色ID
 		refreshRoleVals, _ := g.DB().Ctx(ctx).Raw(
@@ -180,7 +190,7 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			refreshRoleIds = append(refreshRoleIds, v.Int64())
 		}
 
-		token, err = utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds)
+		token, err = utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId)
 		return err
 	})
 	return token, err

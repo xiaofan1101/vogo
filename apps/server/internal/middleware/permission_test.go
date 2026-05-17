@@ -25,8 +25,9 @@ func TestPermissionCodesForRoute(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:package:status"})
 
-		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/user/list", false)
-		t.Assert(ok, false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/user/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:user:list"})
 	})
 }
 
@@ -64,5 +65,24 @@ func TestPlatformControlPathRequiresDefaultTenant(t *testing.T) {
 		t.Assert(canAccessPlatformControlPath("default", "/admin/tenant/list"), true)
 		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/tenant/list"), false)
 		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/gen/list"), false)
+	})
+}
+
+func TestPermissionExemptRoutes(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/user/info"), true)
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/menu/all"), true)
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/auth/codes"), true)
+		t.Assert(isPermissionExemptRoute(http.MethodPost, "/admin/auth/logout"), true)
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/admin/user/list"), false)
+	})
+}
+
+func TestProtectedRouteRequiresPermissionRule(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(requiresPermissionRule(http.MethodGet, "/admin/user/list"), true)
+		t.Assert(requiresPermissionRule(http.MethodPost, "/admin/auth/logout"), false)
+		t.Assert(requiresPermissionRule(http.MethodGet, "/admin/user/info"), false)
+		t.Assert(requiresPermissionRule(http.MethodGet, "/admin/not-registered"), true)
 	})
 }

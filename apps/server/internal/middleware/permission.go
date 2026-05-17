@@ -19,62 +19,93 @@ type permissionRule struct {
 }
 
 var permissionRules = map[string]permissionRule{
+	"GET /admin/dashboard/stats": {codes: []string{"dashboard:stats:view"}},
+
+	"GET /admin/user/list":            {codes: []string{"system:user:list"}},
 	"POST /admin/user/edit":           {createCode: "system:user:add", updateCode: "system:user:edit"},
 	"POST /admin/user/delete":         {codes: []string{"system:user:delete"}},
 	"POST /admin/user/status":         {codes: []string{"system:user:edit"}},
 	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
 
-	"POST /admin/role/edit":   {createCode: "system:role:add", updateCode: "system:role:edit"},
-	"POST /admin/role/delete": {codes: []string{"system:role:delete"}},
-	"POST /admin/role/status": {codes: []string{"system:role:edit"}},
+	"GET /admin/role/list":     {codes: []string{"system:role:list"}},
+	"GET /admin/role/menu-ids": {codes: []string{"system:role:list"}},
+	"POST /admin/role/edit":    {createCode: "system:role:add", updateCode: "system:role:edit"},
+	"POST /admin/role/delete":  {codes: []string{"system:role:delete"}},
+	"POST /admin/role/status":  {codes: []string{"system:role:edit"}},
 
+	"GET /admin/menu/list":    {codes: []string{"system:menu:list"}},
 	"POST /admin/menu/edit":   {createCode: "system:menu:add", updateCode: "system:menu:edit"},
 	"POST /admin/menu/delete": {codes: []string{"system:menu:delete"}},
 
+	"GET /admin/dept/list":    {codes: []string{"system:dept:list"}},
 	"POST /admin/dept/edit":   {createCode: "system:dept:add", updateCode: "system:dept:edit"},
 	"POST /admin/dept/delete": {codes: []string{"system:dept:delete"}},
 
+	"GET /admin/post/list":    {codes: []string{"system:post:list"}},
 	"POST /admin/post/edit":   {createCode: "system:post:add", updateCode: "system:post:edit"},
 	"POST /admin/post/delete": {codes: []string{"system:post:delete"}},
 	"POST /admin/post/status": {codes: []string{"system:post:edit"}},
 
+	"GET /admin/dict-type/list":    {codes: []string{"system:dict-type:list"}},
 	"POST /admin/dict-type/edit":   {createCode: "system:dict-type:add", updateCode: "system:dict-type:edit"},
 	"POST /admin/dict-type/delete": {codes: []string{"system:dict-type:delete"}},
 	"POST /admin/dict-type/status": {codes: []string{"system:dict-type:status"}},
 
+	"GET /admin/dict-data/list":    {codes: []string{"system:dict-data:list"}},
+	"GET /admin/dict-data/type":    {codes: []string{"system:dict-data:list"}},
 	"POST /admin/dict-data/edit":   {createCode: "system:dict-data:add", updateCode: "system:dict-data:edit"},
 	"POST /admin/dict-data/delete": {codes: []string{"system:dict-data:delete"}},
 	"POST /admin/dict-data/status": {codes: []string{"system:dict-data:status"}},
 
+	"GET /admin/config/list":    {codes: []string{"system:config:list"}},
+	"GET /admin/config/key":     {codes: []string{"system:config:list"}},
 	"POST /admin/config/edit":   {createCode: "system:config:add", updateCode: "system:config:edit"},
 	"POST /admin/config/delete": {codes: []string{"system:config:delete"}},
 
+	"GET /admin/attachment/list":    {codes: []string{"system:attachment:list"}},
 	"POST /admin/attachment/upload": {codes: []string{"system:attachment:upload"}},
 	"POST /admin/attachment/delete": {codes: []string{"system:attachment:delete"}},
 
+	"GET /admin/cron/list":    {codes: []string{"system:cron:list"}},
 	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},
 	"POST /admin/cron/delete": {codes: []string{"system:cron:delete"}},
 	"POST /admin/cron/status": {codes: []string{"system:cron:status"}},
 
+	"GET /admin/notice/list":    {codes: []string{"system:notice:list"}},
 	"POST /admin/notice/edit":   {createCode: "system:notice:add", updateCode: "system:notice:edit"},
 	"POST /admin/notice/delete": {codes: []string{"system:notice:delete"}},
 	"POST /admin/notice/status": {codes: []string{"system:notice:status"}},
 
+	"GET /admin/oper-log/list":     {codes: []string{"monitor:oper-log:list"}},
 	"POST /admin/oper-log/delete":  {codes: []string{"monitor:oper-log:delete"}},
 	"POST /admin/oper-log/clean":   {codes: []string{"monitor:oper-log:clean"}},
+	"GET /admin/login-log/list":    {codes: []string{"monitor:login-log:list"}},
 	"POST /admin/login-log/delete": {codes: []string{"monitor:login-log:delete"}},
 	"POST /admin/login-log/clean":  {codes: []string{"monitor:login-log:clean"}},
+	"GET /admin/online/list":       {codes: []string{"monitor:online:list"}},
 	"POST /admin/online/kick":      {codes: []string{"monitor:online:kick"}},
+	"GET /admin/monitor/info":      {codes: []string{"monitor:server:view"}},
 
+	"GET /admin/gen/table/list":    {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/column/list":   {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/list":          {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/detail":        {codes: []string{"dev:gen:detail"}},
+	"GET /admin/gen/preview":       {codes: []string{"dev:gen:preview"}},
+	"GET /admin/gen/selects":       {codes: []string{"dev:gen:list"}},
 	"POST /admin/gen/edit":         {codes: []string{"dev:gen:edit"}},
 	"POST /admin/gen/delete":       {codes: []string{"dev:gen:delete"}},
 	"POST /admin/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
 	"POST /admin/gen/execute":      {codes: []string{"dev:gen:execute"}},
 
+	"GET /admin/tenant/package/list":    {codes: []string{"tenant:package:list"}},
+	"GET /admin/tenant/package/detail":  {codes: []string{"tenant:package:detail"}},
 	"POST /admin/tenant/package/edit":   {codes: []string{"tenant:package:edit"}},
 	"POST /admin/tenant/package/delete": {codes: []string{"tenant:package:delete"}},
 	"POST /admin/tenant/package/status": {codes: []string{"tenant:package:status"}},
 
+	"GET /admin/tenant/list":    {codes: []string{"tenant:list"}},
+	"GET /admin/tenant/detail":  {codes: []string{"tenant:detail"}},
+	"GET /admin/tenant/stats":   {codes: []string{"tenant:stats"}},
 	"POST /admin/tenant/edit":   {codes: []string{"tenant:edit"}},
 	"POST /admin/tenant/delete": {codes: []string{"tenant:delete"}},
 	"POST /admin/tenant/status": {codes: []string{"tenant:status"}},
@@ -89,9 +120,14 @@ func Permission(r *ghttp.Request) {
 		return
 	}
 
+	if isPermissionExemptRoute(r.Method, r.URL.Path) {
+		r.Middleware.Next()
+		return
+	}
+
 	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path, isUpdatePermissionRequest(r))
 	if !ok {
-		r.Middleware.Next()
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "接口未配置权限规则"))
 		return
 	}
 
@@ -107,6 +143,23 @@ func Permission(r *ghttp.Request) {
 	}
 
 	r.Middleware.Next()
+}
+
+func isPermissionExemptRoute(method, path string) bool {
+	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
+	switch key {
+	case "POST /admin/auth/logout",
+		"GET /admin/auth/codes",
+		"GET /admin/user/info",
+		"GET /admin/menu/all":
+		return true
+	default:
+		return false
+	}
+}
+
+func requiresPermissionRule(method, path string) bool {
+	return !isPermissionExemptRoute(method, path)
 }
 
 func permissionCodesForRoute(method, path string, isUpdate bool) ([]string, bool) {

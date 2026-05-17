@@ -11,27 +11,30 @@ import (
 
 // JwtClaims JWT 载荷
 type JwtClaims struct {
-	UserId   int64   `json:"userId"`
-	TenantId string  `json:"tenantId"`
-	Username string  `json:"username"`
-	RoleIds  []int64 `json:"roleIds"`
+	UserId    int64   `json:"userId"`
+	TenantId  string  `json:"tenantId"`
+	Username  string  `json:"username"`
+	RoleIds   []int64 `json:"roleIds"`
+	SessionId string  `json:"sessionId"`
 	jwt.RegisteredClaims
 }
 
 // GenerateAccessToken 生成 AccessToken
-func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64) (string, error) {
+func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string) (string, error) {
 	secret, _ := g.Cfg().Get(ctx, "jwt.accessSecret")
 	expire, _ := g.Cfg().Get(ctx, "jwt.accessExpire", 7200)
 
 	claims := JwtClaims{
-		UserId:   userId,
-		TenantId: tenantId,
-		Username: username,
-		RoleIds:  roleIds,
+		UserId:    userId,
+		TenantId:  tenantId,
+		Username:  username,
+		RoleIds:   roleIds,
+		SessionId: sessionId,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expire.Int()) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Issuer:    "vogo",
+			ID:        sessionId,
 		},
 	}
 
@@ -40,7 +43,7 @@ func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username s
 }
 
 // GenerateRefreshToken 生成 RefreshToken
-func GenerateRefreshToken(ctx context.Context, userId int64, tenantId string) (string, error) {
+func GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (string, error) {
 	secret, _ := g.Cfg().Get(ctx, "jwt.refreshSecret")
 	expire, _ := g.Cfg().Get(ctx, "jwt.refreshExpire", 604800)
 
@@ -50,6 +53,7 @@ func GenerateRefreshToken(ctx context.Context, userId int64, tenantId string) (s
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		Issuer:    "vogo",
 		Audience:  jwt.ClaimStrings{tenantId},
+		ID:        sessionId,
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

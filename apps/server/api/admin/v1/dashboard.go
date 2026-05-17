@@ -16,10 +16,11 @@ type DashboardStatsRes struct {
 
 // DashboardOverview 概览统计
 type DashboardOverview struct {
-	TenantTotal     int `json:"tenantTotal"`
-	UserTotal       int `json:"userTotal"`
-	OnlineCount     int `json:"onlineCount"`
-	TodayLoginCount int `json:"todayLoginCount"`
+	Scope           string `json:"scope"`
+	TenantTotal     *int   `json:"tenantTotal,omitempty"`
+	UserTotal       int    `json:"userTotal"`
+	OnlineCount     int    `json:"onlineCount"`
+	TodayLoginCount int    `json:"todayLoginCount"`
 }
 
 // DashboardTrend 趋势数据

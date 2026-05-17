@@ -23,12 +23,16 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 	today := time.Now().Format("2006-01-02")
 
-	// 租户总数（查 public 表）
-	tenantTotal, err := g.DB().Ctx(ctx).Raw(
-		"SELECT COUNT(*) FROM public.tenant WHERE status = 1",
-	).Value()
-	if err != nil {
-		g.Log().Warningf(ctx, "查询租户总数失败: %v", err)
+	tenantTotal := 0
+	if tenantId == "default" {
+		// 租户总数属于平台视角，普通租户不能看到该统计。
+		tenantTotalVal, err := g.DB().Ctx(ctx).Raw(
+			"SELECT COUNT(*) FROM public.tenant WHERE status = 1 AND deleted_at IS NULL",
+		).Value()
+		if err != nil {
+			g.Log().Warningf(ctx, "查询租户总数失败: %v", err)
+		}
+		tenantTotal = tenantTotalVal.Int()
 	}
 
 	// 用户总数
@@ -50,12 +54,7 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 		g.Log().Warningf(ctx, "查询今日登录数失败: %v", err)
 	}
 
-	overview := v1.DashboardOverview{
-		TenantTotal:     tenantTotal.Int(),
-		UserTotal:       userTotal.Int(),
-		OnlineCount:     onlineCount,
-		TodayLoginCount: todayLoginCount.Int(),
-	}
+	overview := buildDashboardOverview(tenantId, tenantTotal, userTotal.Int(), onlineCount, todayLoginCount.Int())
 
 	// 近 30 天注册趋势（按用户创建时间统计）
 	registerTrend, _ := s.getRegisterTrend(ctx)
@@ -67,6 +66,20 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 		RegisterTrend: registerTrend,
 		ActiveTrend:   activeTrend,
 	}, nil
+}
+
+func buildDashboardOverview(tenantId string, tenantTotal int, userTotal int, onlineCount int, todayLoginCount int) v1.DashboardOverview {
+	overview := v1.DashboardOverview{
+		Scope:           "tenant",
+		UserTotal:       userTotal,
+		OnlineCount:     onlineCount,
+		TodayLoginCount: todayLoginCount,
+	}
+	if tenantId == "default" {
+		overview.Scope = "platform"
+		overview.TenantTotal = &tenantTotal
+	}
+	return overview
 }
 
 func (s *sDashboard) getTrend(ctx context.Context, table string, days int) ([]v1.DashboardTrend, error) {

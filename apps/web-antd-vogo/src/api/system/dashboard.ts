@@ -2,7 +2,8 @@ import { requestClient } from "#/api/request";
 
 export namespace DashboardApi {
   export interface Overview {
-    tenantTotal: number;
+    scope: "platform" | "tenant";
+    tenantTotal?: number;
     userTotal: number;
     onlineCount: number;
     todayLoginCount: number;

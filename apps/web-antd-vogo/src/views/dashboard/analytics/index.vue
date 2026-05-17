@@ -21,14 +21,17 @@ const { renderEcharts: renderActiveChart } = useEcharts(activeChartRef);
 
 const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   const o = stats.value?.overview;
-  return [
-    {
+  const items: AnalysisOverviewItem[] = [];
+  if (o?.scope === "platform") {
+    items.push({
       icon: SvgCardIcon,
       title: "租户",
       totalTitle: "总租户",
       totalValue: o?.tenantTotal ?? 0,
       value: o?.tenantTotal ?? 0,
-    },
+    });
+  }
+  items.push(
     {
       icon: SvgCakeIcon,
       title: "用户",
@@ -50,7 +53,8 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
       totalValue: o?.todayLoginCount ?? 0,
       value: o?.todayLoginCount ?? 0,
     },
-  ];
+  );
+  return items;
 });
 
 const chartTabs: TabOption[] = [

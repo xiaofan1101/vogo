@@ -24,6 +24,7 @@ func Online() *sOnline {
 // onlineSession Redis 中存储的会话信息
 type onlineSession struct {
 	UserId    int64  `json:"userId"`
+	SessionId string `json:"sessionId"`
 	Username  string `json:"username"`
 	RealName  string `json:"realName"`
 	Ip        string `json:"ip"`
@@ -36,9 +37,10 @@ func onlineKey(tenantId string, userId int64) string {
 }
 
 // SaveSession 保存在线会话到 Redis
-func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, username, realName, ip, userAgent string) error {
+func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string) error {
 	session := onlineSession{
 		UserId:    userId,
+		SessionId: sessionId,
 		Username:  username,
 		RealName:  realName,
 		Ip:        ip,
@@ -51,7 +53,7 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 		return err
 	}
 
-	expire, _ := g.Cfg().Get(ctx, "jwt.accessExpire", 7200)
+	expire, _ := g.Cfg().Get(ctx, "jwt.refreshExpire", 604800)
 	ttl := expire.Int64()
 
 	key := onlineKey(tenantId, userId)
@@ -76,6 +78,28 @@ func (s *sOnline) IsOnline(ctx context.Context, tenantId string, userId int64) b
 		return false
 	}
 	return val > 0
+}
+
+func onlineSessionMatches(session onlineSession, sessionId string) bool {
+	return sessionId != "" && session.SessionId == sessionId
+}
+
+// MatchSession 检查 token 中的会话 ID 是否仍是当前有效会话。
+func (s *sOnline) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
+	if sessionId == "" {
+		return false
+	}
+
+	val, err := g.Redis().Get(ctx, onlineKey(tenantId, userId))
+	if err != nil || val.IsEmpty() {
+		return false
+	}
+
+	var session onlineSession
+	if err := json.Unmarshal([]byte(val.String()), &session); err != nil {
+		return false
+	}
+	return onlineSessionMatches(session, sessionId)
 }
 
 // List 获取在线用户列表

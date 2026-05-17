@@ -42,6 +42,18 @@ func TestScanUploadContentBytes(t *testing.T) {
 	})
 }
 
+func TestBuildUploadScanCommand(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		name, args, err := buildUploadScanCommand("clamscan --no-summary", "/tmp/upload.bin")
+		t.AssertNil(err)
+		t.Assert(name, "clamscan")
+		t.Assert(args, []string{"--no-summary", "/tmp/upload.bin"})
+
+		_, _, err = buildUploadScanCommand("", "/tmp/upload.bin")
+		t.AssertNE(err, nil)
+	})
+}
+
 func TestObjectStoragePublicURL(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(objectStoragePublicURL("https://cdn.example.com/files/", "tenant/a.txt"), "https://cdn.example.com/files/tenant/a.txt")

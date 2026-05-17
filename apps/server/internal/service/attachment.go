@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -318,7 +319,7 @@ func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1
 	if err != nil {
 		return nil, err
 	}
-	if err := scanUploadContentBytes(body); err != nil {
+	if err := scanUploadContent(ctx, body); err != nil {
 		return nil, err
 	}
 
@@ -465,7 +466,7 @@ func readRemoteUploadObject(ctx context.Context, tenantId string, req *v1.Attach
 	if err != nil {
 		return nil, err
 	}
-	if err := scanUploadContentBytes(body); err != nil {
+	if err := scanUploadContent(ctx, body); err != nil {
 		return nil, err
 	}
 	extWithDot := strings.ToLower(filepath.Ext(originalName))
@@ -746,6 +747,66 @@ func scanUploadContentBytes(body []byte) error {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件安全扫描未通过")
 	}
 	return nil
+}
+
+func scanUploadContent(ctx context.Context, body []byte) error {
+	if err := scanUploadContentBytes(body); err != nil {
+		return err
+	}
+	if !g.Cfg().MustGet(ctx, "upload.scan.clamav.enabled", false).Bool() {
+		return nil
+	}
+	return scanUploadContentByCommand(ctx, body)
+}
+
+func buildUploadScanCommand(command, filePath string) (string, []string, error) {
+	parts := strings.Fields(strings.TrimSpace(command))
+	if len(parts) == 0 {
+		return "", nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "文件扫描命令不能为空")
+	}
+	args := append([]string{}, parts[1:]...)
+	args = append(args, filePath)
+	return parts[0], args, nil
+}
+
+func scanUploadContentByCommand(ctx context.Context, body []byte) error {
+	tempFile, err := os.CreateTemp("", "vogo-upload-scan-*")
+	if err != nil {
+		return err
+	}
+	tempPath := tempFile.Name()
+	defer os.Remove(tempPath)
+	if _, err := tempFile.Write(body); err != nil {
+		_ = tempFile.Close()
+		return err
+	}
+	if err := tempFile.Close(); err != nil {
+		return err
+	}
+
+	command := g.Cfg().MustGet(ctx, "upload.scan.clamav.command", "clamscan --no-summary").String()
+	timeoutSeconds := g.Cfg().MustGet(ctx, "upload.scan.clamav.timeoutSeconds", 30).Int()
+	if timeoutSeconds <= 0 {
+		timeoutSeconds = 30
+	}
+	cmdCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSeconds)*time.Second)
+	defer cancel()
+	name, args, err := buildUploadScanCommand(command, tempPath)
+	if err != nil {
+		return err
+	}
+	output, err := exec.CommandContext(cmdCtx, name, args...).CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	message := strings.TrimSpace(string(output))
+	if len(message) > 512 {
+		message = message[:512]
+	}
+	if message == "" {
+		message = err.Error()
+	}
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件安全扫描未通过: "+message)
 }
 
 func bytesToMegabytes(size int64) int64 {

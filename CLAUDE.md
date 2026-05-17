@@ -1,16 +1,18 @@
 # AGENTS.md - Vogo 项目指南
 
 # 开发流程
-本项目严格遵循 TDD（测试驱动开发）流程：1.  **先写测试，再写实现**— 不允许出现 `todo!` 占位的实现2.  **测试必须先跑失败**— 确认测试在检验真实行为3.  **最小实现让测试通过**— 不要过度设计4.  **重构时测试必须全绿**— 改完代码第一件事跑 `cargo test`
+
+本项目严格遵循 TDD（测试驱动开发）流程：1. **先写测试，再写实现**— 不允许出现 `todo!` 占位的实现2. **测试必须先跑失败**— 确认测试在检验真实行为3. **最小实现让测试通过**— 不要过度设计4. **重构时测试必须全绿**— 改完代码第一件事跑 `cargo test`
 
 # 四个原则
+
 四个原则，集中在一个文件中，直接解决这些问题：
 
-| 原则 | 解决什么问题 |
-|-----------|-----------|
-| **编码前思考** | 错误假设、隐藏困惑、缺少权衡 |
-| **简洁优先** | 过度复杂、臃肿抽象 |
-| **精准修改** | 无关编辑、触碰不应碰的代码 |
+| 原则             | 解决什么问题                   |
+| ---------------- | ------------------------------ |
+| **编码前思考**   | 错误假设、隐藏困惑、缺少权衡   |
+| **简洁优先**     | 过度复杂、臃肿抽象             |
+| **精准修改**     | 无关编辑、触碰不应碰的代码     |
 | **目标驱动执行** | 通过测试优先、可验证的成功标准 |
 
 ## 四个原则详解
@@ -62,11 +64,11 @@
 
 将指令式任务转化为可验证的目标：
 
-| 不要这样做... | 转化为... |
-|--------------|-----------------|
-| "添加验证" | "为无效输入编写测试，然后让它们通过" |
-| "修复 bug" | "编写重现 bug 的测试，然后让它通过" |
-| "重构 X" | "确保重构前后测试都能通过" |
+| 不要这样做... | 转化为...                            |
+| ------------- | ------------------------------------ |
+| "添加验证"    | "为无效输入编写测试，然后让它们通过" |
+| "修复 bug"    | "编写重现 bug 的测试，然后让它通过"  |
+| "重构 X"      | "确保重构前后测试都能通过"           |
 
 对于多步骤任务，说明一个简短的计划：
 
@@ -219,40 +221,40 @@ gf gen ctrl            # 生成控制器代码
 
 ```vue
 <script lang="ts" setup>
-  // 1. 导入
-  import { computed, ref } from "vue";
-  import { useRouter } from "vue-router";
-  import { useUserStore } from "#/store";
+// 1. 导入
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import { useUserStore } from "#/store";
 
-  // 2. 使用 defineOptions 声明组件名
-  defineOptions({ name: "UserProfile" });
+// 2. 使用 defineOptions 声明组件名
+defineOptions({ name: "UserProfile" });
 
-  // 3. Props 使用 interface + withDefaults
-  interface Props {
-    userId: string;
-    showAvatar?: boolean;
-  }
-  const props = withDefaults(defineProps<Props>(), {
-    showAvatar: true,
-  });
+// 3. Props 使用 interface + withDefaults
+interface Props {
+  userId: string;
+  showAvatar?: boolean;
+}
+const props = withDefaults(defineProps<Props>(), {
+  showAvatar: true,
+});
 
-  // 4. Emits
-  const emit = defineEmits<{ update: [value: string] }>();
+// 4. Emits
+const emit = defineEmits<{ update: [value: string] }>();
 
-  // 5. 组合式函数调用
-  const router = useRouter();
-  const userStore = useUserStore();
+// 5. 组合式函数调用
+const router = useRouter();
+const userStore = useUserStore();
 
-  // 6. 响应式状态
-  const loading = ref(false);
+// 6. 响应式状态
+const loading = ref(false);
 
-  // 7. 计算属性
-  const displayName = computed(() => userStore.userInfo?.realName);
+// 7. 计算属性
+const displayName = computed(() => userStore.userInfo?.realName);
 
-  // 8. 方法
-  async function handleSubmit() {
-    // ...
-  }
+// 8. 方法
+async function handleSubmit() {
+  // ...
+}
 </script>
 
 <template>

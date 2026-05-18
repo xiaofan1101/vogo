@@ -12,5 +12,5 @@ export namespace TenantPublicApi {
 }
 
 export async function getTenantPublicConfigApi(params: { host?: string; tenantId?: string }) {
-  return requestClient.get<TenantPublicApi.Config>("/common/tenant/config", { params });
+  return requestClient.get<TenantPublicApi.Config>("/tenant/config", { params });
 }

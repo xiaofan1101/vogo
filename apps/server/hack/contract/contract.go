@@ -358,10 +358,11 @@ func parsePermissionBody(body string) string {
 }
 
 func permissionFor(rules map[string]string, method, routePath string) string {
-	if !strings.HasPrefix(routePath, "/admin/") {
+	permissionPath := stripApiPrefix(normalizeRoutePath(routePath))
+	if !strings.HasPrefix(permissionPath, "/admin/") {
 		return "public"
 	}
-	key := method + " " + normalizeRoutePath(routePath)
+	key := method + " " + permissionPath
 	if isPublicRoute(key) {
 		return "public"
 	}
@@ -372,6 +373,16 @@ func permissionFor(rules map[string]string, method, routePath string) string {
 		return "exempt"
 	}
 	return "missing"
+}
+
+func stripApiPrefix(routePath string) string {
+	if routePath == "/api/v1" {
+		return "/"
+	}
+	if strings.HasPrefix(routePath, "/api/v1/") {
+		return strings.TrimPrefix(routePath, "/api/v1")
+	}
+	return routePath
 }
 
 func isPublicRoute(key string) bool {

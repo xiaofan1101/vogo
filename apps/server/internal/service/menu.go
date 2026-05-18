@@ -48,22 +48,30 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	// 1. 获取用户角色ID列表
-	roleVals, err := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-		userId, tenantId,
-	).Array()
+	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
-	}
-	roleIds := make([]int64, 0, len(roleVals))
-	for _, v := range roleVals {
-		roleIds = append(roleIds, v.Int64())
 	}
 
 	var rows []menuRow
 
 	if len(roleIds) == 0 {
 		return v1.GetAllMenusRes{}, nil
+	}
+
+	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	if err != nil {
+		return nil, err
+	}
+	if hasSuperRoleCode(roleCodes) {
+		err = g.DB().Ctx(ctx).Raw(
+			"SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort FROM admin_menu WHERE tenant_id = $1 AND type != 3 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
+			tenantId,
+		).Scan(&rows)
+		if err != nil {
+			return nil, err
+		}
+		return buildFrontendMenuTree(rows), nil
 	}
 
 	// 2. 获取角色关联的菜单ID
@@ -92,7 +100,10 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 		return nil, err
 	}
 
-	// 4. 转换为前端路由格式并构建树
+	return buildFrontendMenuTree(rows), nil
+}
+
+func buildFrontendMenuTree(rows []menuRow) v1.GetAllMenusRes {
 	items := make([]v1.MenuItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, v1.MenuItem{
@@ -112,7 +123,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 		})
 	}
 
-	return buildMenuTree(items, 0), nil
+	return buildMenuTree(items, 0)
 }
 
 // List 获取菜单管理列表（树结构）
@@ -223,19 +234,31 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	// 获取用户角色ID
-	roleVals, err := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-		userId, tenantId,
-	).Array()
+	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
-	roleIds := make([]int64, 0, len(roleVals))
-	for _, v := range roleVals {
-		roleIds = append(roleIds, v.Int64())
-	}
 	if len(roleIds) == 0 {
 		return []string{}, nil
+	}
+
+	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	if err != nil {
+		return nil, err
+	}
+	if hasSuperRoleCode(roleCodes) {
+		codeVals, err := g.DB().Ctx(ctx).Raw(
+			"SELECT DISTINCT auth_code FROM admin_menu WHERE tenant_id = $1 AND type = 3 AND status = 1 AND deleted_at IS NULL AND auth_code != ''",
+			tenantId,
+		).Array()
+		if err != nil {
+			return nil, err
+		}
+		codes := make([]string, 0, len(codeVals))
+		for _, v := range codeVals {
+			codes = append(codes, v.String())
+		}
+		return codes, nil
 	}
 
 	// 获取角色关联的菜单中 type=3 的 auth_code
@@ -264,6 +287,19 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 		return true, nil
 	}
 
+	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
+	if err != nil {
+		return false, err
+	}
+	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	if err != nil {
+		return false, err
+	}
+	if hasSuperRoleCode(roleCodes) {
+		return true, nil
+	}
+
 	accessCodes, err := s.GetAccessCodes(ctx, userId)
 	if err != nil {
 		return false, err
@@ -279,6 +315,48 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 		}
 	}
 	return false, nil
+}
+
+func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
+	roleVals, err := g.DB().Ctx(ctx).Raw(
+		"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
+		userId, tenantId,
+	).Array()
+	if err != nil {
+		return nil, err
+	}
+	roleIds := make([]int64, 0, len(roleVals))
+	for _, v := range roleVals {
+		roleIds = append(roleIds, v.Int64())
+	}
+	return roleIds, nil
+}
+
+func roleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]string, error) {
+	if len(roleIds) == 0 {
+		return []string{}, nil
+	}
+	vals, err := g.DB().Ctx(ctx).Raw(
+		fmt.Sprintf("SELECT code FROM admin_role WHERE id IN (%s) AND tenant_id = $1 AND status = 1 AND deleted_at IS NULL", buildInPlaceholders(roleIds, 2)),
+		buildInArgs(tenantId, roleIds)...,
+	).Array()
+	if err != nil {
+		return nil, err
+	}
+	codes := make([]string, 0, len(vals))
+	for _, v := range vals {
+		codes = append(codes, v.String())
+	}
+	return codes, nil
+}
+
+func hasSuperRoleCode(roleCodes []string) bool {
+	for _, code := range roleCodes {
+		if code == "super" {
+			return true
+		}
+	}
+	return false
 }
 
 // buildMenuTree 构建前端路由菜单树

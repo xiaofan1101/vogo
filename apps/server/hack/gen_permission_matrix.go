@@ -19,8 +19,8 @@ type row struct {
 }
 
 var (
-	routePattern = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)
-	codesPattern = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
+	routePattern  = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)
+	codesPattern  = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
 	createPattern = regexp.MustCompile(`createCode:\s+"([^"]+)"`)
 	updatePattern = regexp.MustCompile(`updateCode:\s+"([^"]+)"`)
 )
@@ -43,7 +43,7 @@ func main() {
 		}
 		rows = append(rows, row{
 			Method: match[1],
-			Path:   match[2],
+			Path:   toExternalAdminPath(match[2]),
 			Codes:  parseCodes(match[3]),
 		})
 	}
@@ -84,6 +84,10 @@ func parseCodes(body string) string {
 		parts = append(parts, "update="+match[1])
 	}
 	return strings.Join(parts, "; ")
+}
+
+func toExternalAdminPath(path string) string {
+	return "/api/v1" + path
 }
 
 func must(err error) {

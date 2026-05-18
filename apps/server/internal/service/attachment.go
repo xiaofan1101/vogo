@@ -324,7 +324,7 @@ func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1
 	}
 
 	uploadRoot := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
-	publicPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/upload").String(), "/")
+	publicPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/api/v1/upload").String(), "/")
 	dateDir := time.Now().Format("20060102")
 	dstDir := gfile.Join(uploadRoot, tenantId, dateDir)
 	savedName, err := req.File.Save(dstDir, true)

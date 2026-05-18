@@ -31,6 +31,19 @@ func TestPermissionCodesForRoute(t *testing.T) {
 	})
 }
 
+func TestPermissionPathsSupportApiV1AdminPrefix(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		codes, ok := permissionCodesForRoute(http.MethodGet, "/api/v1/admin/user/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:user:list"})
+
+		t.Assert(isPermissionExemptRoute(http.MethodGet, "/api/v1/admin/user/info"), true)
+		t.Assert(isForcePasswordChangeExemptRoute(http.MethodGet, "/api/v1/admin/menu/all"), true)
+		t.Assert(isPlatformControlPath("/api/v1/admin/platform/tenant/list"), true)
+		t.Assert(canAccessPlatformControlPath("tenant_a", "/api/v1/admin/platform/tenant/list"), false)
+	})
+}
+
 func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/dict-type/edit", false)

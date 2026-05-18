@@ -329,6 +329,12 @@ func normalizePermissionPath(path string) string {
 	if path != "/" {
 		path = strings.TrimRight(path, "/")
 	}
+	if path == "/api/v1" {
+		return "/"
+	}
+	if strings.HasPrefix(path, "/api/v1/") {
+		path = strings.TrimPrefix(path, "/api/v1")
+	}
 	return path
 }
 

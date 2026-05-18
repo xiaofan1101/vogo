@@ -1,4 +1,11 @@
 gfcli:
+  build:
+    name: "vogo"
+    arch: "amd64"
+    system: "linux"
+    cgo: 0
+    packSrc: "manifest,resource"
+    packDst: "internal/packed/build_pack_data.go"
   gen:
     dao:
       - link: "pgsql:host=127.0.0.1 port=5432 user=vogo password=vogo_password dbname=vogo sslmode=disable"

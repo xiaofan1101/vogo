@@ -228,27 +228,29 @@ CMS 全部按 `tenant_id` 隔离。平台租户维护平台官网内容，普通
 
 ## API 边界
 
-后台管理接口继续挂载在 `/admin` 下，受后台登录、租户解析、强制改密、权限码和操作日志保护。
+后台管理接口挂载在 `/api/v1/admin` 下，受后台登录、租户解析、强制改密、权限码和操作日志保护。
 
 建议新增：
 
-- `/admin/member/...`
-- `/admin/cms/...`
-- `/admin/ops/...`
+- `/api/v1/admin/member/...`
+- `/api/v1/admin/cms/...`
+- `/api/v1/admin/ops/...`
 
-官网公开接口挂载在 `/portal` 或 `/common/portal` 下。
+官网公开接口直接挂载在 `/api/v1` 下，不再使用 `portal` 路径命名空间。
 
 建议新增：
 
-- `/portal/site/config`
-- `/portal/cms/home`
-- `/portal/cms/articles`
-- `/portal/cms/article/detail`
-- `/portal/member/register`
-- `/portal/member/login`
-- `/portal/member/refresh`
-- `/portal/member/logout`
-- `/portal/member/profile`
+- `/api/v1/site/config`
+- `/api/v1/cms/home`
+- `/api/v1/cms/articles`
+- `/api/v1/cms/article/detail`
+- `/api/v1/member/register`
+- `/api/v1/member/login`
+- `/api/v1/member/refresh`
+- `/api/v1/member/logout`
+- `/api/v1/member/profile`
+
+上传资源统一使用 `/api/v1/upload/...` 公开访问路径；后台上传管理接口使用 `/api/v1/admin/attachment/...`。
 
 前台会员接口使用独立会员认证中间件，不复用后台 `AdminAuth`。
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
@@ -49,5 +50,40 @@ func TestTenantMigrationPendingFiles(t *testing.T) {
 
 		pending = pendingTenantMigrationFiles(files, "000010")
 		t.Assert(len(pending), 0)
+	})
+}
+
+func TestSharedCompatibilityStatementsIncludeForcePasswordColumn(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		found := false
+		for _, statement := range sharedCompatibilityStatements {
+			if strings.Contains(statement, "shared.admin_user") &&
+				strings.Contains(statement, "ADD COLUMN IF NOT EXISTS must_change_password") {
+				found = true
+				break
+			}
+		}
+		t.Assert(found, true)
+	})
+}
+
+func TestSharedCompatibilityStatementsPromoteAdminAsDefaultSuperUser(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		joined := strings.Join(sharedCompatibilityStatements, "\n")
+
+		t.Assert(strings.Contains(joined, "username = 'admin'"), true)
+		t.Assert(strings.Contains(joined, "username = 'vben'"), true)
+		t.Assert(strings.Contains(joined, "username || '_legacy_' || id"), true)
+	})
+}
+
+func TestSharedCompatibilityStatementsGrantSuperRoleAllDefaultMenus(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		joined := strings.Join(sharedCompatibilityStatements, "\n")
+
+		t.Assert(strings.Contains(joined, "shared.admin_role_menu"), true)
+		t.Assert(strings.Contains(joined, "shared.admin_menu"), true)
+		t.Assert(strings.Contains(joined, "role_id, menu_id"), true)
+		t.Assert(strings.Contains(joined, "900000000000 + m.id"), true)
 	})
 }

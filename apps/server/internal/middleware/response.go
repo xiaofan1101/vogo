@@ -56,6 +56,10 @@ func ResponseHandler(r *ghttp.Request) {
 			httpStatus = http.StatusBadRequest
 		}
 		r.Response.Status = httpStatus
+	} else if statusCode, statusMsg, ok := responseForUnhandledHttpStatus(r.Response.Status); ok {
+		code = statusCode
+		msg = statusMsg
+		data = nil
 	}
 
 	// 获取 traceId
@@ -71,4 +75,15 @@ func ResponseHandler(r *ghttp.Request) {
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})
+}
+
+func responseForUnhandledHttpStatus(status int) (code int, message string, ok bool) {
+	if status < http.StatusBadRequest {
+		return 0, "", false
+	}
+	message = http.StatusText(status)
+	if message == "" {
+		message = "HTTP Error"
+	}
+	return consts.CodeError, message, true
 }

@@ -15,19 +15,19 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		spec, err := Generate(projectRoot(t))
 		t.AssertNil(err)
 
-		payment := findEndpoint(spec.Endpoints, "POST", "/common/payment/callback")
+		payment := findEndpoint(spec.Endpoints, "POST", "/api/v1/payment/callback")
 		t.Assert(payment.Request, "CommercePaymentCallbackReq")
 		t.Assert(payment.Permission, "public")
 
-		login := findEndpoint(spec.Endpoints, "POST", "/admin/auth/login")
+		login := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/auth/login")
 		t.Assert(login.Request, "LoginReq")
 		t.Assert(login.Permission, "public")
 
-		restore := findEndpoint(spec.Endpoints, "POST", "/admin/platform/backup/restore")
+		restore := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/platform/backup/restore")
 		t.Assert(restore.Request, "TenantBackupRestoreReq")
 		t.Assert(restore.Permission, "tenant:backup:restore")
 
-		userInfo := findEndpoint(spec.Endpoints, "GET", "/admin/user/info")
+		userInfo := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/user/info")
 		t.Assert(userInfo.Request, "GetUserInfoReq")
 		t.Assert(userInfo.Permission, "exempt")
 
@@ -46,9 +46,9 @@ func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
 		t.AssertNil(err)
 		text := string(raw)
 		t.AssertNE(text, "")
-		t.Assert(stringsContains(text, `"/admin/platform/backup/restore"`), true)
+		t.Assert(stringsContains(text, `"/api/v1/admin/platform/backup/restore"`), true)
 		t.Assert(stringsContains(text, `"x-permission": "tenant:backup:restore"`), true)
-		t.Assert(stringsContains(text, `"/common/payment/callback"`), true)
+		t.Assert(stringsContains(text, `"/api/v1/payment/callback"`), true)
 	})
 }
 

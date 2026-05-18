@@ -1,0 +1,51 @@
+package cmd
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gogf/gf/v2/test/gtest"
+)
+
+func TestApiRoutePrefixesUseVersionedNamespace(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		t.Assert(strings.Contains(text, `s.Group("/api/v1"`), true)
+		t.Assert(strings.Contains(text, `group.Group("/admin"`), true)
+		t.Assert(strings.Contains(text, `s.Group("/admin"`), false)
+		t.Assert(strings.Contains(text, `s.Group("/portal"`), false)
+		t.Assert(strings.Contains(text, `s.Group("/common"`), false)
+	})
+}
+
+func TestFrontendStaticResourceDirectoriesExist(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		portalRoot := filepath.Join("..", "..", "resource", "public", "portal")
+		adminRoot := filepath.Join("..", "..", "resource", "public", "admin")
+
+		portalStat, err := os.Stat(portalRoot)
+		t.AssertNil(err)
+		t.Assert(portalStat.IsDir(), true)
+
+		adminStat, err := os.Stat(adminRoot)
+		t.AssertNil(err)
+		t.Assert(adminStat.IsDir(), true)
+	})
+}
+
+func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		t.Assert(strings.Contains(text, `s.SetServerRoot("resource/public/portal")`), true)
+		t.Assert(strings.Contains(text, `s.AddStaticPath("/admin", "resource/public/admin")`), true)
+		t.Assert(strings.Contains(text, `strings.HasPrefix(path, "/api/")`), true)
+	})
+}

@@ -150,6 +150,6 @@ func (s *sOps) Storage(ctx context.Context) (*v1.OpsStorageRes, error) {
 		Driver:       g.Cfg().MustGet(ctx, "upload.driver", "local").String(),
 		FileCount:    row.FileCount,
 		TotalSize:    row.TotalSize,
-		PublicPrefix: g.Cfg().MustGet(ctx, "upload.publicPrefix", "/upload").String(),
+		PublicPrefix: g.Cfg().MustGet(ctx, "upload.publicPrefix", "/api/v1/upload").String(),
 	}, nil
 }

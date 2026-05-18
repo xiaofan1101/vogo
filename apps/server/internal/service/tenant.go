@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -428,6 +430,11 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 		Status int `json:"status"`
 	}
 	err := g.DB().Ctx(ctx).Raw(buildTenantPublicConfigQuery(where), args...).Scan(&row)
+	if shouldFallbackTenantPublicConfigToDefault(req.TenantId, host, err) {
+		where = "deleted_at IS NULL AND id = 'default'"
+		args = nil
+		err = g.DB().Ctx(ctx).Raw(buildTenantPublicConfigQuery(where), args...).Scan(&row)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -442,6 +449,17 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 		result.Theme = map[string]interface{}{}
 	}
 	return &result, nil
+}
+
+func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error) bool {
+	return tenantId == "" && host != "" && isNoRowsError(err)
+}
+
+func isNoRowsError(err error) bool {
+	if err == nil {
+		return false
+	}
+	return errors.Is(err, sql.ErrNoRows) || strings.Contains(err.Error(), sql.ErrNoRows.Error())
 }
 
 func buildTenantPublicConfigQuery(where string) string {

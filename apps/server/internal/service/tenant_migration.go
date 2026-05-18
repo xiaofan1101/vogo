@@ -29,6 +29,42 @@ type tenantMigrationFile struct {
 
 var tenantMigrationService = &sTenantMigration{}
 
+var sharedCompatibilityStatements = []string{
+	`ALTER TABLE IF EXISTS shared.admin_user ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE`,
+	`UPDATE shared.admin_user
+	    SET username = username || '_legacy_' || id
+	  WHERE tenant_id = 'default'
+	    AND id <> 1
+	    AND username = 'admin'
+	    AND EXISTS (
+	      SELECT 1
+	        FROM shared.admin_user
+	       WHERE tenant_id = 'default'
+	         AND id = 1
+	         AND username = 'vben'
+	    )`,
+	`UPDATE shared.admin_user
+	    SET username = 'admin',
+	        real_name = 'Admin'
+	  WHERE tenant_id = 'default'
+	    AND id = 1
+	    AND username = 'vben'`,
+	`INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
+	  SELECT 900000000000 + m.id, 'default', 1, m.id, NOW()
+	    FROM shared.admin_menu m
+	   WHERE m.tenant_id = 'default'
+	     AND m.deleted_at IS NULL
+	     AND EXISTS (
+	       SELECT 1
+	         FROM shared.admin_role r
+	        WHERE r.tenant_id = 'default'
+	          AND r.id = 1
+	          AND r.code = 'super'
+	          AND r.deleted_at IS NULL
+	     )
+	  ON CONFLICT DO NOTHING`,
+}
+
 func TenantMigration() *sTenantMigration {
 	return tenantMigrationService
 }
@@ -150,6 +186,20 @@ func (s *sTenantMigration) SyncIsolatedSchemas(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (s *sTenantMigration) EnsureSharedCompatibility(ctx context.Context) error {
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", "default"); err != nil {
+			return err
+		}
+		for _, statement := range sharedCompatibilityStatements {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *sTenantMigration) syncOne(ctx context.Context, scope tenantScope, files []tenantMigrationFile) error {

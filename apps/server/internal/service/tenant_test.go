@@ -1,6 +1,8 @@
 package service
 
 import (
+	"database/sql"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -61,6 +63,15 @@ func TestBuildTenantPublicConfigQueryDoesNotEmbedLimit(t *testing.T) {
 		t.Assert(strings.Contains(strings.ToLower(query), "limit 1"), false)
 		t.Assert(strings.Contains(query, "deleted_at IS NULL AND id = $1"), true)
 		t.Assert(strings.Contains(query, "to_jsonb(t)->>'system_name'"), true)
+	})
+}
+
+func TestShouldFallbackTenantPublicConfigToDefault(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(shouldFallbackTenantPublicConfigToDefault("", "127.0.0.1", sql.ErrNoRows), true)
+		t.Assert(shouldFallbackTenantPublicConfigToDefault("default", "127.0.0.1", sql.ErrNoRows), false)
+		t.Assert(shouldFallbackTenantPublicConfigToDefault("", "", sql.ErrNoRows), false)
+		t.Assert(shouldFallbackTenantPublicConfigToDefault("", "127.0.0.1", fmt.Errorf("db error")), false)
 	})
 }
 

@@ -245,8 +245,8 @@ COMMENT ON COLUMN shared.admin_post.code IS '岗位编码';
 -- 重新插入测试用户（密码: 123456 的 bcrypt hash）
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, status)
 VALUES
-  (1, 'default', 'vben', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Vben', 1),
-  (2, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', 1)
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', 1),
+  (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', 1)
 ON CONFLICT DO NOTHING;
 
 -- 默认角色

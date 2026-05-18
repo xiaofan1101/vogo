@@ -5,7 +5,7 @@
   },
   "openapi": "3.0.3",
   "paths": {
-    "/admin/app/delete": {
+    "/api/v1/admin/app/delete": {
       "post": {
         "operationId": "AppDelete",
         "responses": {
@@ -20,7 +20,7 @@
         "x-permission": "system:app:delete"
       }
     },
-    "/admin/app/edit": {
+    "/api/v1/admin/app/edit": {
       "post": {
         "operationId": "AppEdit",
         "responses": {
@@ -35,7 +35,7 @@
         "x-permission": "create=system:app:add; update=system:app:edit"
       }
     },
-    "/admin/app/list": {
+    "/api/v1/admin/app/list": {
       "get": {
         "operationId": "AppList",
         "responses": {
@@ -50,7 +50,7 @@
         "x-permission": "system:app:list"
       }
     },
-    "/admin/app/status": {
+    "/api/v1/admin/app/status": {
       "post": {
         "operationId": "AppStatus",
         "responses": {
@@ -65,7 +65,7 @@
         "x-permission": "system:app:status"
       }
     },
-    "/admin/attachment/delete": {
+    "/api/v1/admin/attachment/delete": {
       "post": {
         "operationId": "AttachmentDelete",
         "responses": {
@@ -80,7 +80,7 @@
         "x-permission": "system:attachment:delete"
       }
     },
-    "/admin/attachment/list": {
+    "/api/v1/admin/attachment/list": {
       "get": {
         "operationId": "AttachmentList",
         "responses": {
@@ -95,7 +95,7 @@
         "x-permission": "system:attachment:list"
       }
     },
-    "/admin/attachment/sign-url": {
+    "/api/v1/admin/attachment/sign-url": {
       "get": {
         "operationId": "AttachmentSignUrl",
         "responses": {
@@ -110,7 +110,7 @@
         "x-permission": "system:attachment:list"
       }
     },
-    "/admin/attachment/upload": {
+    "/api/v1/admin/attachment/upload": {
       "post": {
         "operationId": "AttachmentUpload",
         "responses": {
@@ -125,7 +125,7 @@
         "x-permission": "system:attachment:upload"
       }
     },
-    "/admin/auth/codes": {
+    "/api/v1/admin/auth/codes": {
       "get": {
         "operationId": "GetAccessCodes",
         "responses": {
@@ -140,7 +140,7 @@
         "x-permission": "exempt"
       }
     },
-    "/admin/auth/login": {
+    "/api/v1/admin/auth/login": {
       "post": {
         "operationId": "Login",
         "responses": {
@@ -155,7 +155,7 @@
         "x-permission": "public"
       }
     },
-    "/admin/auth/logout": {
+    "/api/v1/admin/auth/logout": {
       "post": {
         "operationId": "Logout",
         "responses": {
@@ -170,7 +170,7 @@
         "x-permission": "exempt"
       }
     },
-    "/admin/auth/refresh": {
+    "/api/v1/admin/auth/refresh": {
       "post": {
         "operationId": "RefreshToken",
         "responses": {
@@ -185,7 +185,7 @@
         "x-permission": "public"
       }
     },
-    "/admin/cms/article/delete": {
+    "/api/v1/admin/cms/article/delete": {
       "post": {
         "operationId": "CmsArticleDelete",
         "responses": {
@@ -200,7 +200,7 @@
         "x-permission": "cms:article:delete"
       }
     },
-    "/admin/cms/article/edit": {
+    "/api/v1/admin/cms/article/edit": {
       "post": {
         "operationId": "CmsArticleEdit",
         "responses": {
@@ -215,7 +215,7 @@
         "x-permission": "create=cms:article:add; update=cms:article:edit"
       }
     },
-    "/admin/cms/article/list": {
+    "/api/v1/admin/cms/article/list": {
       "get": {
         "operationId": "CmsArticleList",
         "responses": {
@@ -230,7 +230,7 @@
         "x-permission": "cms:article:list"
       }
     },
-    "/admin/cms/article/status": {
+    "/api/v1/admin/cms/article/status": {
       "post": {
         "operationId": "CmsArticleStatus",
         "responses": {
@@ -245,7 +245,7 @@
         "x-permission": "cms:article:edit"
       }
     },
-    "/admin/cms/block/delete": {
+    "/api/v1/admin/cms/block/delete": {
       "post": {
         "operationId": "CmsBlockDelete",
         "responses": {
@@ -260,7 +260,7 @@
         "x-permission": "cms:block:delete"
       }
     },
-    "/admin/cms/block/edit": {
+    "/api/v1/admin/cms/block/edit": {
       "post": {
         "operationId": "CmsBlockEdit",
         "responses": {
@@ -275,7 +275,7 @@
         "x-permission": "create=cms:block:add; update=cms:block:edit"
       }
     },
-    "/admin/cms/block/list": {
+    "/api/v1/admin/cms/block/list": {
       "get": {
         "operationId": "CmsBlockList",
         "responses": {
@@ -290,7 +290,7 @@
         "x-permission": "cms:block:list"
       }
     },
-    "/admin/cms/category/delete": {
+    "/api/v1/admin/cms/category/delete": {
       "post": {
         "operationId": "CmsCategoryDelete",
         "responses": {
@@ -305,7 +305,7 @@
         "x-permission": "cms:category:delete"
       }
     },
-    "/admin/cms/category/edit": {
+    "/api/v1/admin/cms/category/edit": {
       "post": {
         "operationId": "CmsCategoryEdit",
         "responses": {
@@ -320,7 +320,7 @@
         "x-permission": "create=cms:category:add; update=cms:category:edit"
       }
     },
-    "/admin/cms/category/list": {
+    "/api/v1/admin/cms/category/list": {
       "get": {
         "operationId": "CmsCategoryList",
         "responses": {
@@ -335,7 +335,7 @@
         "x-permission": "cms:category:list"
       }
     },
-    "/admin/config/delete": {
+    "/api/v1/admin/config/delete": {
       "post": {
         "operationId": "ConfigDelete",
         "responses": {
@@ -350,7 +350,7 @@
         "x-permission": "system:config:delete"
       }
     },
-    "/admin/config/edit": {
+    "/api/v1/admin/config/edit": {
       "post": {
         "operationId": "ConfigEdit",
         "responses": {
@@ -365,7 +365,7 @@
         "x-permission": "create=system:config:add; update=system:config:edit"
       }
     },
-    "/admin/config/key": {
+    "/api/v1/admin/config/key": {
       "get": {
         "operationId": "ConfigGetByKey",
         "responses": {
@@ -380,7 +380,7 @@
         "x-permission": "system:config:list"
       }
     },
-    "/admin/config/list": {
+    "/api/v1/admin/config/list": {
       "get": {
         "operationId": "ConfigList",
         "responses": {
@@ -395,7 +395,7 @@
         "x-permission": "system:config:list"
       }
     },
-    "/admin/cron/delete": {
+    "/api/v1/admin/cron/delete": {
       "post": {
         "operationId": "CronDelete",
         "responses": {
@@ -410,7 +410,7 @@
         "x-permission": "system:cron:delete"
       }
     },
-    "/admin/cron/edit": {
+    "/api/v1/admin/cron/edit": {
       "post": {
         "operationId": "CronEdit",
         "responses": {
@@ -425,7 +425,7 @@
         "x-permission": "create=system:cron:add; update=system:cron:edit"
       }
     },
-    "/admin/cron/list": {
+    "/api/v1/admin/cron/list": {
       "get": {
         "operationId": "CronList",
         "responses": {
@@ -440,7 +440,7 @@
         "x-permission": "system:cron:list"
       }
     },
-    "/admin/cron/status": {
+    "/api/v1/admin/cron/status": {
       "post": {
         "operationId": "CronStatus",
         "responses": {
@@ -455,7 +455,7 @@
         "x-permission": "system:cron:status"
       }
     },
-    "/admin/dashboard/stats": {
+    "/api/v1/admin/dashboard/stats": {
       "get": {
         "operationId": "DashboardStats",
         "responses": {
@@ -470,7 +470,7 @@
         "x-permission": "dashboard:stats:view"
       }
     },
-    "/admin/dept/delete": {
+    "/api/v1/admin/dept/delete": {
       "post": {
         "operationId": "DeptDelete",
         "responses": {
@@ -485,7 +485,7 @@
         "x-permission": "system:dept:delete"
       }
     },
-    "/admin/dept/edit": {
+    "/api/v1/admin/dept/edit": {
       "post": {
         "operationId": "DeptEdit",
         "responses": {
@@ -500,7 +500,7 @@
         "x-permission": "create=system:dept:add; update=system:dept:edit"
       }
     },
-    "/admin/dept/list": {
+    "/api/v1/admin/dept/list": {
       "get": {
         "operationId": "DeptList",
         "responses": {
@@ -515,7 +515,7 @@
         "x-permission": "system:dept:list"
       }
     },
-    "/admin/dict-data/delete": {
+    "/api/v1/admin/dict-data/delete": {
       "post": {
         "operationId": "DictDataDelete",
         "responses": {
@@ -530,7 +530,7 @@
         "x-permission": "system:dict-data:delete"
       }
     },
-    "/admin/dict-data/edit": {
+    "/api/v1/admin/dict-data/edit": {
       "post": {
         "operationId": "DictDataEdit",
         "responses": {
@@ -545,7 +545,7 @@
         "x-permission": "create=system:dict-data:add; update=system:dict-data:edit"
       }
     },
-    "/admin/dict-data/list": {
+    "/api/v1/admin/dict-data/list": {
       "get": {
         "operationId": "DictDataList",
         "responses": {
@@ -560,7 +560,7 @@
         "x-permission": "system:dict-data:list"
       }
     },
-    "/admin/dict-data/status": {
+    "/api/v1/admin/dict-data/status": {
       "post": {
         "operationId": "DictDataStatus",
         "responses": {
@@ -575,7 +575,7 @@
         "x-permission": "system:dict-data:status"
       }
     },
-    "/admin/dict-data/type": {
+    "/api/v1/admin/dict-data/type": {
       "get": {
         "operationId": "DictDataGetByType",
         "responses": {
@@ -590,7 +590,7 @@
         "x-permission": "system:dict-data:list"
       }
     },
-    "/admin/dict-type/delete": {
+    "/api/v1/admin/dict-type/delete": {
       "post": {
         "operationId": "DictTypeDelete",
         "responses": {
@@ -605,7 +605,7 @@
         "x-permission": "system:dict-type:delete"
       }
     },
-    "/admin/dict-type/edit": {
+    "/api/v1/admin/dict-type/edit": {
       "post": {
         "operationId": "DictTypeEdit",
         "responses": {
@@ -620,7 +620,7 @@
         "x-permission": "create=system:dict-type:add; update=system:dict-type:edit"
       }
     },
-    "/admin/dict-type/list": {
+    "/api/v1/admin/dict-type/list": {
       "get": {
         "operationId": "DictTypeList",
         "responses": {
@@ -635,7 +635,7 @@
         "x-permission": "system:dict-type:list"
       }
     },
-    "/admin/dict-type/status": {
+    "/api/v1/admin/dict-type/status": {
       "post": {
         "operationId": "DictTypeStatus",
         "responses": {
@@ -650,7 +650,7 @@
         "x-permission": "system:dict-type:status"
       }
     },
-    "/admin/gen/column/list": {
+    "/api/v1/admin/gen/column/list": {
       "get": {
         "operationId": "GenColumnList",
         "responses": {
@@ -665,7 +665,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/gen/delete": {
+    "/api/v1/admin/gen/delete": {
       "post": {
         "operationId": "GenCodesDelete",
         "responses": {
@@ -680,7 +680,7 @@
         "x-permission": "dev:gen:delete"
       }
     },
-    "/admin/gen/detail": {
+    "/api/v1/admin/gen/detail": {
       "get": {
         "operationId": "GenDetail",
         "responses": {
@@ -695,7 +695,7 @@
         "x-permission": "dev:gen:detail"
       }
     },
-    "/admin/gen/edit": {
+    "/api/v1/admin/gen/edit": {
       "post": {
         "operationId": "GenCodesEdit",
         "responses": {
@@ -710,7 +710,7 @@
         "x-permission": "dev:gen:edit"
       }
     },
-    "/admin/gen/execute": {
+    "/api/v1/admin/gen/execute": {
       "post": {
         "operationId": "GenExecute",
         "responses": {
@@ -725,7 +725,7 @@
         "x-permission": "dev:gen:execute"
       }
     },
-    "/admin/gen/list": {
+    "/api/v1/admin/gen/list": {
       "get": {
         "operationId": "GenCodesList",
         "responses": {
@@ -740,7 +740,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/gen/preview": {
+    "/api/v1/admin/gen/preview": {
       "get": {
         "operationId": "GenPreview",
         "responses": {
@@ -755,7 +755,7 @@
         "x-permission": "dev:gen:preview"
       }
     },
-    "/admin/gen/selects": {
+    "/api/v1/admin/gen/selects": {
       "get": {
         "operationId": "GenSelects",
         "responses": {
@@ -770,7 +770,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/gen/sync-columns": {
+    "/api/v1/admin/gen/sync-columns": {
       "post": {
         "operationId": "GenSyncColumns",
         "responses": {
@@ -785,7 +785,7 @@
         "x-permission": "dev:gen:sync"
       }
     },
-    "/admin/gen/table/list": {
+    "/api/v1/admin/gen/table/list": {
       "get": {
         "operationId": "GenTableList",
         "responses": {
@@ -800,7 +800,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/login-log/clean": {
+    "/api/v1/admin/login-log/clean": {
       "post": {
         "operationId": "LoginLogClean",
         "responses": {
@@ -815,7 +815,7 @@
         "x-permission": "monitor:login-log:clean"
       }
     },
-    "/admin/login-log/delete": {
+    "/api/v1/admin/login-log/delete": {
       "post": {
         "operationId": "LoginLogDelete",
         "responses": {
@@ -830,7 +830,7 @@
         "x-permission": "monitor:login-log:delete"
       }
     },
-    "/admin/login-log/list": {
+    "/api/v1/admin/login-log/list": {
       "get": {
         "operationId": "LoginLogList",
         "responses": {
@@ -845,7 +845,7 @@
         "x-permission": "monitor:login-log:list"
       }
     },
-    "/admin/member/delete": {
+    "/api/v1/admin/member/delete": {
       "post": {
         "operationId": "TenantMemberDelete",
         "responses": {
@@ -860,7 +860,7 @@
         "x-permission": "member:tenant-member:delete"
       }
     },
-    "/admin/member/edit": {
+    "/api/v1/admin/member/edit": {
       "post": {
         "operationId": "TenantMemberEdit",
         "responses": {
@@ -875,7 +875,7 @@
         "x-permission": "create=member:tenant-member:add; update=member:tenant-member:edit"
       }
     },
-    "/admin/member/level/delete": {
+    "/api/v1/admin/member/level/delete": {
       "post": {
         "operationId": "TenantMemberLevelDelete",
         "responses": {
@@ -890,7 +890,7 @@
         "x-permission": "member:level:delete"
       }
     },
-    "/admin/member/level/edit": {
+    "/api/v1/admin/member/level/edit": {
       "post": {
         "operationId": "TenantMemberLevelEdit",
         "responses": {
@@ -905,7 +905,7 @@
         "x-permission": "create=member:level:add; update=member:level:edit"
       }
     },
-    "/admin/member/level/list": {
+    "/api/v1/admin/member/level/list": {
       "get": {
         "operationId": "TenantMemberLevelList",
         "responses": {
@@ -920,7 +920,7 @@
         "x-permission": "member:level:list"
       }
     },
-    "/admin/member/list": {
+    "/api/v1/admin/member/list": {
       "get": {
         "operationId": "TenantMemberList",
         "responses": {
@@ -935,7 +935,7 @@
         "x-permission": "member:tenant-member:list"
       }
     },
-    "/admin/member/login-log/list": {
+    "/api/v1/admin/member/login-log/list": {
       "get": {
         "operationId": "TenantMemberLoginLogList",
         "responses": {
@@ -950,7 +950,7 @@
         "x-permission": "member:login-log:list"
       }
     },
-    "/admin/member/points-log/list": {
+    "/api/v1/admin/member/points-log/list": {
       "get": {
         "operationId": "TenantMemberPointsLogList",
         "responses": {
@@ -965,7 +965,7 @@
         "x-permission": "member:points-log:list"
       }
     },
-    "/admin/member/points/adjust": {
+    "/api/v1/admin/member/points/adjust": {
       "post": {
         "operationId": "TenantMemberPointsAdjust",
         "responses": {
@@ -980,7 +980,7 @@
         "x-permission": "member:tenant-member:points"
       }
     },
-    "/admin/member/reset-password": {
+    "/api/v1/admin/member/reset-password": {
       "post": {
         "operationId": "TenantMemberResetPassword",
         "responses": {
@@ -995,7 +995,7 @@
         "x-permission": "member:tenant-member:reset-password"
       }
     },
-    "/admin/member/status": {
+    "/api/v1/admin/member/status": {
       "post": {
         "operationId": "TenantMemberStatus",
         "responses": {
@@ -1010,7 +1010,7 @@
         "x-permission": "member:tenant-member:status"
       }
     },
-    "/admin/menu/all": {
+    "/api/v1/admin/menu/all": {
       "get": {
         "operationId": "GetAllMenus",
         "responses": {
@@ -1025,7 +1025,7 @@
         "x-permission": "exempt"
       }
     },
-    "/admin/menu/delete": {
+    "/api/v1/admin/menu/delete": {
       "post": {
         "operationId": "MenuDelete",
         "responses": {
@@ -1040,7 +1040,7 @@
         "x-permission": "system:menu:delete"
       }
     },
-    "/admin/menu/edit": {
+    "/api/v1/admin/menu/edit": {
       "post": {
         "operationId": "MenuEdit",
         "responses": {
@@ -1055,7 +1055,7 @@
         "x-permission": "create=system:menu:add; update=system:menu:edit"
       }
     },
-    "/admin/menu/list": {
+    "/api/v1/admin/menu/list": {
       "get": {
         "operationId": "MenuList",
         "responses": {
@@ -1070,7 +1070,7 @@
         "x-permission": "system:menu:list"
       }
     },
-    "/admin/monitor/info": {
+    "/api/v1/admin/monitor/info": {
       "get": {
         "operationId": "ServerInfo",
         "responses": {
@@ -1085,7 +1085,7 @@
         "x-permission": "monitor:server:view"
       }
     },
-    "/admin/notice/delete": {
+    "/api/v1/admin/notice/delete": {
       "post": {
         "operationId": "NoticeDelete",
         "responses": {
@@ -1100,7 +1100,7 @@
         "x-permission": "system:notice:delete"
       }
     },
-    "/admin/notice/edit": {
+    "/api/v1/admin/notice/edit": {
       "post": {
         "operationId": "NoticeEdit",
         "responses": {
@@ -1115,7 +1115,7 @@
         "x-permission": "create=system:notice:add; update=system:notice:edit"
       }
     },
-    "/admin/notice/list": {
+    "/api/v1/admin/notice/list": {
       "get": {
         "operationId": "NoticeList",
         "responses": {
@@ -1130,7 +1130,7 @@
         "x-permission": "system:notice:list"
       }
     },
-    "/admin/notice/status": {
+    "/api/v1/admin/notice/status": {
       "post": {
         "operationId": "NoticeStatus",
         "responses": {
@@ -1145,7 +1145,7 @@
         "x-permission": "system:notice:status"
       }
     },
-    "/admin/online/kick": {
+    "/api/v1/admin/online/kick": {
       "post": {
         "operationId": "OnlineKick",
         "responses": {
@@ -1160,7 +1160,7 @@
         "x-permission": "monitor:online:kick"
       }
     },
-    "/admin/online/list": {
+    "/api/v1/admin/online/list": {
       "get": {
         "operationId": "OnlineList",
         "responses": {
@@ -1175,7 +1175,7 @@
         "x-permission": "monitor:online:list"
       }
     },
-    "/admin/oper-log/clean": {
+    "/api/v1/admin/oper-log/clean": {
       "post": {
         "operationId": "OperLogClean",
         "responses": {
@@ -1190,7 +1190,7 @@
         "x-permission": "monitor:oper-log:clean"
       }
     },
-    "/admin/oper-log/delete": {
+    "/api/v1/admin/oper-log/delete": {
       "post": {
         "operationId": "OperLogDelete",
         "responses": {
@@ -1205,7 +1205,7 @@
         "x-permission": "monitor:oper-log:delete"
       }
     },
-    "/admin/oper-log/list": {
+    "/api/v1/admin/oper-log/list": {
       "get": {
         "operationId": "OperLogList",
         "responses": {
@@ -1220,7 +1220,7 @@
         "x-permission": "monitor:oper-log:list"
       }
     },
-    "/admin/ops/cron-log/list": {
+    "/api/v1/admin/ops/cron-log/list": {
       "get": {
         "operationId": "OpsCronLogList",
         "responses": {
@@ -1235,7 +1235,7 @@
         "x-permission": "ops:cron-log:list"
       }
     },
-    "/admin/ops/health": {
+    "/api/v1/admin/ops/health": {
       "get": {
         "operationId": "OpsHealth",
         "responses": {
@@ -1250,7 +1250,7 @@
         "x-permission": "ops:overview:list"
       }
     },
-    "/admin/ops/migration/list": {
+    "/api/v1/admin/ops/migration/list": {
       "get": {
         "operationId": "OpsMigrationList",
         "responses": {
@@ -1265,7 +1265,7 @@
         "x-permission": "ops:migration:list"
       }
     },
-    "/admin/ops/overview": {
+    "/api/v1/admin/ops/overview": {
       "get": {
         "operationId": "OpsOverview",
         "responses": {
@@ -1280,7 +1280,7 @@
         "x-permission": "ops:overview:list"
       }
     },
-    "/admin/ops/storage": {
+    "/api/v1/admin/ops/storage": {
       "get": {
         "operationId": "OpsStorage",
         "responses": {
@@ -1295,7 +1295,7 @@
         "x-permission": "ops:storage:list"
       }
     },
-    "/admin/platform/audit/list": {
+    "/api/v1/admin/platform/audit/list": {
       "get": {
         "operationId": "PlatformAuditList",
         "responses": {
@@ -1310,7 +1310,7 @@
         "x-permission": "platform:audit:list"
       }
     },
-    "/admin/platform/backup/download": {
+    "/api/v1/admin/platform/backup/download": {
       "get": {
         "operationId": "TenantBackupDownload",
         "responses": {
@@ -1325,7 +1325,7 @@
         "x-permission": "tenant:backup:download"
       }
     },
-    "/admin/platform/backup/export": {
+    "/api/v1/admin/platform/backup/export": {
       "post": {
         "operationId": "TenantBackupExport",
         "responses": {
@@ -1340,7 +1340,7 @@
         "x-permission": "tenant:backup:export"
       }
     },
-    "/admin/platform/backup/list": {
+    "/api/v1/admin/platform/backup/list": {
       "get": {
         "operationId": "TenantBackupList",
         "responses": {
@@ -1355,7 +1355,7 @@
         "x-permission": "tenant:backup:list"
       }
     },
-    "/admin/platform/backup/restore": {
+    "/api/v1/admin/platform/backup/restore": {
       "post": {
         "operationId": "TenantBackupRestore",
         "responses": {
@@ -1370,7 +1370,7 @@
         "x-permission": "tenant:backup:restore"
       }
     },
-    "/admin/platform/commerce/contract/list": {
+    "/api/v1/admin/platform/commerce/contract/list": {
       "get": {
         "operationId": "CommerceContractList",
         "responses": {
@@ -1385,7 +1385,7 @@
         "x-permission": "tenant:commerce:contract"
       }
     },
-    "/admin/platform/commerce/contract/save": {
+    "/api/v1/admin/platform/commerce/contract/save": {
       "post": {
         "operationId": "CommerceContractSave",
         "responses": {
@@ -1400,7 +1400,7 @@
         "x-permission": "tenant:commerce:contract"
       }
     },
-    "/admin/platform/commerce/contract/status": {
+    "/api/v1/admin/platform/commerce/contract/status": {
       "post": {
         "operationId": "CommerceContractStatus",
         "responses": {
@@ -1415,7 +1415,7 @@
         "x-permission": "tenant:commerce:contract"
       }
     },
-    "/admin/platform/commerce/invoice/apply": {
+    "/api/v1/admin/platform/commerce/invoice/apply": {
       "post": {
         "operationId": "CommerceInvoiceApply",
         "responses": {
@@ -1430,7 +1430,7 @@
         "x-permission": "tenant:commerce:invoice"
       }
     },
-    "/admin/platform/commerce/invoice/list": {
+    "/api/v1/admin/platform/commerce/invoice/list": {
       "get": {
         "operationId": "CommerceInvoiceList",
         "responses": {
@@ -1445,7 +1445,7 @@
         "x-permission": "tenant:commerce:invoice"
       }
     },
-    "/admin/platform/commerce/invoice/status": {
+    "/api/v1/admin/platform/commerce/invoice/status": {
       "post": {
         "operationId": "CommerceInvoiceStatus",
         "responses": {
@@ -1460,7 +1460,7 @@
         "x-permission": "tenant:commerce:invoice"
       }
     },
-    "/admin/platform/commerce/order/create": {
+    "/api/v1/admin/platform/commerce/order/create": {
       "post": {
         "operationId": "CommerceOrderCreate",
         "responses": {
@@ -1475,7 +1475,7 @@
         "x-permission": "tenant:commerce:order"
       }
     },
-    "/admin/platform/commerce/order/list": {
+    "/api/v1/admin/platform/commerce/order/list": {
       "get": {
         "operationId": "CommerceOrderList",
         "responses": {
@@ -1490,7 +1490,7 @@
         "x-permission": "tenant:commerce:list"
       }
     },
-    "/admin/platform/commerce/order/pay": {
+    "/api/v1/admin/platform/commerce/order/pay": {
       "post": {
         "operationId": "CommerceOrderPay",
         "responses": {
@@ -1505,7 +1505,7 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
-    "/admin/platform/commerce/payment/channel-list": {
+    "/api/v1/admin/platform/commerce/payment/channel-list": {
       "get": {
         "operationId": "CommercePaymentChannelList",
         "responses": {
@@ -1520,7 +1520,7 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
-    "/admin/platform/commerce/payment/config": {
+    "/api/v1/admin/platform/commerce/payment/config": {
       "get": {
         "operationId": "CommercePaymentConfig",
         "responses": {
@@ -1535,7 +1535,7 @@
         "x-permission": "tenant:commerce:config"
       }
     },
-    "/admin/platform/commerce/payment/config/save": {
+    "/api/v1/admin/platform/commerce/payment/config/save": {
       "post": {
         "operationId": "CommercePaymentConfigSave",
         "responses": {
@@ -1550,7 +1550,7 @@
         "x-permission": "tenant:commerce:config"
       }
     },
-    "/admin/platform/commerce/payment/list": {
+    "/api/v1/admin/platform/commerce/payment/list": {
       "get": {
         "operationId": "CommercePaymentList",
         "responses": {
@@ -1565,7 +1565,7 @@
         "x-permission": "tenant:commerce:list"
       }
     },
-    "/admin/platform/commerce/payment/reconcile": {
+    "/api/v1/admin/platform/commerce/payment/reconcile": {
       "post": {
         "operationId": "CommercePaymentReconcile",
         "responses": {
@@ -1580,7 +1580,7 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
-    "/admin/platform/commerce/refund/create": {
+    "/api/v1/admin/platform/commerce/refund/create": {
       "post": {
         "operationId": "CommerceRefundCreate",
         "responses": {
@@ -1595,7 +1595,7 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
-    "/admin/platform/commerce/refund/list": {
+    "/api/v1/admin/platform/commerce/refund/list": {
       "get": {
         "operationId": "CommerceRefundList",
         "responses": {
@@ -1610,7 +1610,7 @@
         "x-permission": "tenant:commerce:pay"
       }
     },
-    "/admin/platform/commerce/subscription/list": {
+    "/api/v1/admin/platform/commerce/subscription/list": {
       "get": {
         "operationId": "CommerceSubscriptionList",
         "responses": {
@@ -1625,7 +1625,7 @@
         "x-permission": "tenant:commerce:list"
       }
     },
-    "/admin/platform/gen/column/list": {
+    "/api/v1/admin/platform/gen/column/list": {
       "get": {
         "operationId": "GenColumnList",
         "responses": {
@@ -1640,7 +1640,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/platform/gen/delete": {
+    "/api/v1/admin/platform/gen/delete": {
       "post": {
         "operationId": "GenCodesDelete",
         "responses": {
@@ -1655,7 +1655,7 @@
         "x-permission": "dev:gen:delete"
       }
     },
-    "/admin/platform/gen/detail": {
+    "/api/v1/admin/platform/gen/detail": {
       "get": {
         "operationId": "GenDetail",
         "responses": {
@@ -1670,7 +1670,7 @@
         "x-permission": "dev:gen:detail"
       }
     },
-    "/admin/platform/gen/edit": {
+    "/api/v1/admin/platform/gen/edit": {
       "post": {
         "operationId": "GenCodesEdit",
         "responses": {
@@ -1685,7 +1685,7 @@
         "x-permission": "dev:gen:edit"
       }
     },
-    "/admin/platform/gen/execute": {
+    "/api/v1/admin/platform/gen/execute": {
       "post": {
         "operationId": "GenExecute",
         "responses": {
@@ -1700,7 +1700,7 @@
         "x-permission": "dev:gen:execute"
       }
     },
-    "/admin/platform/gen/list": {
+    "/api/v1/admin/platform/gen/list": {
       "get": {
         "operationId": "GenCodesList",
         "responses": {
@@ -1715,7 +1715,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/platform/gen/preview": {
+    "/api/v1/admin/platform/gen/preview": {
       "get": {
         "operationId": "GenPreview",
         "responses": {
@@ -1730,7 +1730,7 @@
         "x-permission": "dev:gen:preview"
       }
     },
-    "/admin/platform/gen/selects": {
+    "/api/v1/admin/platform/gen/selects": {
       "get": {
         "operationId": "GenSelects",
         "responses": {
@@ -1745,7 +1745,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/platform/gen/sync-columns": {
+    "/api/v1/admin/platform/gen/sync-columns": {
       "post": {
         "operationId": "GenSyncColumns",
         "responses": {
@@ -1760,7 +1760,7 @@
         "x-permission": "dev:gen:sync"
       }
     },
-    "/admin/platform/gen/table/list": {
+    "/api/v1/admin/platform/gen/table/list": {
       "get": {
         "operationId": "GenTableList",
         "responses": {
@@ -1775,7 +1775,7 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/admin/platform/package/delete": {
+    "/api/v1/admin/platform/package/delete": {
       "post": {
         "operationId": "TenantPackageDelete",
         "responses": {
@@ -1790,7 +1790,7 @@
         "x-permission": "tenant:package:delete"
       }
     },
-    "/admin/platform/package/detail": {
+    "/api/v1/admin/platform/package/detail": {
       "get": {
         "operationId": "TenantPackageDetail",
         "responses": {
@@ -1805,7 +1805,7 @@
         "x-permission": "tenant:package:detail"
       }
     },
-    "/admin/platform/package/edit": {
+    "/api/v1/admin/platform/package/edit": {
       "post": {
         "operationId": "TenantPackageEdit",
         "responses": {
@@ -1820,7 +1820,7 @@
         "x-permission": "tenant:package:edit"
       }
     },
-    "/admin/platform/package/list": {
+    "/api/v1/admin/platform/package/list": {
       "get": {
         "operationId": "TenantPackageList",
         "responses": {
@@ -1835,7 +1835,7 @@
         "x-permission": "tenant:package:list"
       }
     },
-    "/admin/platform/package/status": {
+    "/api/v1/admin/platform/package/status": {
       "post": {
         "operationId": "TenantPackageStatus",
         "responses": {
@@ -1850,7 +1850,7 @@
         "x-permission": "tenant:package:status"
       }
     },
-    "/admin/platform/package/sync": {
+    "/api/v1/admin/platform/package/sync": {
       "post": {
         "operationId": "TenantPackageSync",
         "responses": {
@@ -1865,7 +1865,7 @@
         "x-permission": "tenant:package:sync"
       }
     },
-    "/admin/platform/package/sync-preview": {
+    "/api/v1/admin/platform/package/sync-preview": {
       "get": {
         "operationId": "TenantPackageSyncPreview",
         "responses": {
@@ -1880,7 +1880,7 @@
         "x-permission": "tenant:package:sync-preview"
       }
     },
-    "/admin/platform/tenant/delete": {
+    "/api/v1/admin/platform/tenant/delete": {
       "post": {
         "operationId": "TenantDelete",
         "responses": {
@@ -1895,7 +1895,7 @@
         "x-permission": "tenant:delete"
       }
     },
-    "/admin/platform/tenant/detail": {
+    "/api/v1/admin/platform/tenant/detail": {
       "get": {
         "operationId": "TenantDetail",
         "responses": {
@@ -1910,7 +1910,7 @@
         "x-permission": "tenant:detail"
       }
     },
-    "/admin/platform/tenant/edit": {
+    "/api/v1/admin/platform/tenant/edit": {
       "post": {
         "operationId": "TenantEdit",
         "responses": {
@@ -1925,7 +1925,7 @@
         "x-permission": "tenant:edit"
       }
     },
-    "/admin/platform/tenant/list": {
+    "/api/v1/admin/platform/tenant/list": {
       "get": {
         "operationId": "TenantList",
         "responses": {
@@ -1940,7 +1940,7 @@
         "x-permission": "tenant:list"
       }
     },
-    "/admin/platform/tenant/quota": {
+    "/api/v1/admin/platform/tenant/quota": {
       "post": {
         "operationId": "TenantQuotaEdit",
         "responses": {
@@ -1955,7 +1955,7 @@
         "x-permission": "tenant:quota"
       }
     },
-    "/admin/platform/tenant/renew": {
+    "/api/v1/admin/platform/tenant/renew": {
       "post": {
         "operationId": "TenantRenew",
         "responses": {
@@ -1970,7 +1970,7 @@
         "x-permission": "tenant:renew"
       }
     },
-    "/admin/platform/tenant/renew-records": {
+    "/api/v1/admin/platform/tenant/renew-records": {
       "get": {
         "operationId": "TenantRenewRecordList",
         "responses": {
@@ -1985,7 +1985,7 @@
         "x-permission": "tenant:renew-record:list"
       }
     },
-    "/admin/platform/tenant/stats": {
+    "/api/v1/admin/platform/tenant/stats": {
       "get": {
         "operationId": "TenantStats",
         "responses": {
@@ -2000,7 +2000,7 @@
         "x-permission": "tenant:stats"
       }
     },
-    "/admin/platform/tenant/status": {
+    "/api/v1/admin/platform/tenant/status": {
       "post": {
         "operationId": "TenantStatus",
         "responses": {
@@ -2015,7 +2015,7 @@
         "x-permission": "tenant:status"
       }
     },
-    "/admin/post/delete": {
+    "/api/v1/admin/post/delete": {
       "post": {
         "operationId": "PostDelete",
         "responses": {
@@ -2030,7 +2030,7 @@
         "x-permission": "system:post:delete"
       }
     },
-    "/admin/post/edit": {
+    "/api/v1/admin/post/edit": {
       "post": {
         "operationId": "PostEdit",
         "responses": {
@@ -2045,7 +2045,7 @@
         "x-permission": "create=system:post:add; update=system:post:edit"
       }
     },
-    "/admin/post/list": {
+    "/api/v1/admin/post/list": {
       "get": {
         "operationId": "PostList",
         "responses": {
@@ -2060,7 +2060,7 @@
         "x-permission": "system:post:list"
       }
     },
-    "/admin/post/status": {
+    "/api/v1/admin/post/status": {
       "post": {
         "operationId": "PostStatus",
         "responses": {
@@ -2075,7 +2075,7 @@
         "x-permission": "system:post:edit"
       }
     },
-    "/admin/role/delete": {
+    "/api/v1/admin/role/delete": {
       "post": {
         "operationId": "RoleDelete",
         "responses": {
@@ -2090,7 +2090,7 @@
         "x-permission": "system:role:delete"
       }
     },
-    "/admin/role/edit": {
+    "/api/v1/admin/role/edit": {
       "post": {
         "operationId": "RoleEdit",
         "responses": {
@@ -2105,7 +2105,7 @@
         "x-permission": "create=system:role:add; update=system:role:edit"
       }
     },
-    "/admin/role/list": {
+    "/api/v1/admin/role/list": {
       "get": {
         "operationId": "RoleList",
         "responses": {
@@ -2120,7 +2120,7 @@
         "x-permission": "system:role:list"
       }
     },
-    "/admin/role/menu-ids": {
+    "/api/v1/admin/role/menu-ids": {
       "get": {
         "operationId": "RoleMenuIds",
         "responses": {
@@ -2135,7 +2135,7 @@
         "x-permission": "system:role:list"
       }
     },
-    "/admin/role/status": {
+    "/api/v1/admin/role/status": {
       "post": {
         "operationId": "RoleStatus",
         "responses": {
@@ -2150,7 +2150,7 @@
         "x-permission": "system:role:edit"
       }
     },
-    "/admin/tenant/delete": {
+    "/api/v1/admin/tenant/delete": {
       "post": {
         "operationId": "TenantDelete",
         "responses": {
@@ -2165,7 +2165,7 @@
         "x-permission": "tenant:delete"
       }
     },
-    "/admin/tenant/detail": {
+    "/api/v1/admin/tenant/detail": {
       "get": {
         "operationId": "TenantDetail",
         "responses": {
@@ -2180,7 +2180,7 @@
         "x-permission": "tenant:detail"
       }
     },
-    "/admin/tenant/edit": {
+    "/api/v1/admin/tenant/edit": {
       "post": {
         "operationId": "TenantEdit",
         "responses": {
@@ -2195,7 +2195,7 @@
         "x-permission": "tenant:edit"
       }
     },
-    "/admin/tenant/list": {
+    "/api/v1/admin/tenant/list": {
       "get": {
         "operationId": "TenantList",
         "responses": {
@@ -2210,7 +2210,7 @@
         "x-permission": "tenant:list"
       }
     },
-    "/admin/tenant/package/delete": {
+    "/api/v1/admin/tenant/package/delete": {
       "post": {
         "operationId": "TenantPackageDelete",
         "responses": {
@@ -2225,7 +2225,7 @@
         "x-permission": "tenant:package:delete"
       }
     },
-    "/admin/tenant/package/detail": {
+    "/api/v1/admin/tenant/package/detail": {
       "get": {
         "operationId": "TenantPackageDetail",
         "responses": {
@@ -2240,7 +2240,7 @@
         "x-permission": "tenant:package:detail"
       }
     },
-    "/admin/tenant/package/edit": {
+    "/api/v1/admin/tenant/package/edit": {
       "post": {
         "operationId": "TenantPackageEdit",
         "responses": {
@@ -2255,7 +2255,7 @@
         "x-permission": "tenant:package:edit"
       }
     },
-    "/admin/tenant/package/list": {
+    "/api/v1/admin/tenant/package/list": {
       "get": {
         "operationId": "TenantPackageList",
         "responses": {
@@ -2270,7 +2270,7 @@
         "x-permission": "tenant:package:list"
       }
     },
-    "/admin/tenant/package/status": {
+    "/api/v1/admin/tenant/package/status": {
       "post": {
         "operationId": "TenantPackageStatus",
         "responses": {
@@ -2285,7 +2285,7 @@
         "x-permission": "tenant:package:status"
       }
     },
-    "/admin/tenant/package/sync": {
+    "/api/v1/admin/tenant/package/sync": {
       "post": {
         "operationId": "TenantPackageSync",
         "responses": {
@@ -2300,7 +2300,7 @@
         "x-permission": "tenant:package:sync"
       }
     },
-    "/admin/tenant/package/sync-preview": {
+    "/api/v1/admin/tenant/package/sync-preview": {
       "get": {
         "operationId": "TenantPackageSyncPreview",
         "responses": {
@@ -2315,7 +2315,7 @@
         "x-permission": "tenant:package:sync-preview"
       }
     },
-    "/admin/tenant/quota": {
+    "/api/v1/admin/tenant/quota": {
       "post": {
         "operationId": "TenantQuotaEdit",
         "responses": {
@@ -2330,7 +2330,7 @@
         "x-permission": "tenant:quota"
       }
     },
-    "/admin/tenant/renew": {
+    "/api/v1/admin/tenant/renew": {
       "post": {
         "operationId": "TenantRenew",
         "responses": {
@@ -2345,7 +2345,7 @@
         "x-permission": "tenant:renew"
       }
     },
-    "/admin/tenant/renew-records": {
+    "/api/v1/admin/tenant/renew-records": {
       "get": {
         "operationId": "TenantRenewRecordList",
         "responses": {
@@ -2360,7 +2360,7 @@
         "x-permission": "tenant:renew-record:list"
       }
     },
-    "/admin/tenant/stats": {
+    "/api/v1/admin/tenant/stats": {
       "get": {
         "operationId": "TenantStats",
         "responses": {
@@ -2375,7 +2375,7 @@
         "x-permission": "tenant:stats"
       }
     },
-    "/admin/tenant/status": {
+    "/api/v1/admin/tenant/status": {
       "post": {
         "operationId": "TenantStatus",
         "responses": {
@@ -2390,7 +2390,7 @@
         "x-permission": "tenant:status"
       }
     },
-    "/admin/user/change-password": {
+    "/api/v1/admin/user/change-password": {
       "post": {
         "operationId": "UserChangePassword",
         "responses": {
@@ -2405,7 +2405,7 @@
         "x-permission": "exempt"
       }
     },
-    "/admin/user/delete": {
+    "/api/v1/admin/user/delete": {
       "post": {
         "operationId": "UserDelete",
         "responses": {
@@ -2420,7 +2420,7 @@
         "x-permission": "system:user:delete"
       }
     },
-    "/admin/user/edit": {
+    "/api/v1/admin/user/edit": {
       "post": {
         "operationId": "UserEdit",
         "responses": {
@@ -2435,7 +2435,7 @@
         "x-permission": "create=system:user:add; update=system:user:edit"
       }
     },
-    "/admin/user/info": {
+    "/api/v1/admin/user/info": {
       "get": {
         "operationId": "GetUserInfo",
         "responses": {
@@ -2450,7 +2450,7 @@
         "x-permission": "exempt"
       }
     },
-    "/admin/user/list": {
+    "/api/v1/admin/user/list": {
       "get": {
         "operationId": "UserList",
         "responses": {
@@ -2465,7 +2465,7 @@
         "x-permission": "system:user:list"
       }
     },
-    "/admin/user/reset-password": {
+    "/api/v1/admin/user/reset-password": {
       "post": {
         "operationId": "UserResetPassword",
         "responses": {
@@ -2480,7 +2480,7 @@
         "x-permission": "system:user:resetPwd"
       }
     },
-    "/admin/user/status": {
+    "/api/v1/admin/user/status": {
       "post": {
         "operationId": "UserStatus",
         "responses": {
@@ -2495,67 +2495,7 @@
         "x-permission": "system:user:edit"
       }
     },
-    "/common/payment/alipay/callback": {
-      "post": {
-        "operationId": "CommerceAlipayCallback",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "支付宝官方异步通知",
-        "tags": [
-          "商业化"
-        ],
-        "x-permission": "public"
-      }
-    },
-    "/common/payment/callback": {
-      "post": {
-        "operationId": "CommercePaymentCallback",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "支付渠道回调",
-        "tags": [
-          "商业化"
-        ],
-        "x-permission": "public"
-      }
-    },
-    "/common/payment/wechat-pay/callback": {
-      "post": {
-        "operationId": "CommerceWechatPayCallback",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "微信支付官方异步通知",
-        "tags": [
-          "商业化"
-        ],
-        "x-permission": "public"
-      }
-    },
-    "/common/tenant/config": {
-      "get": {
-        "operationId": "TenantPublicConfig",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取租户公开配置",
-        "tags": [
-          "租户公开配置"
-        ],
-        "x-permission": "public"
-      }
-    },
-    "/portal/cms/article/detail": {
+    "/api/v1/cms/article/detail": {
       "get": {
         "operationId": "PortalArticleDetail",
         "responses": {
@@ -2570,7 +2510,7 @@
         "x-permission": "public"
       }
     },
-    "/portal/cms/articles": {
+    "/api/v1/cms/articles": {
       "get": {
         "operationId": "PortalArticleList",
         "responses": {
@@ -2585,7 +2525,7 @@
         "x-permission": "public"
       }
     },
-    "/portal/cms/home": {
+    "/api/v1/cms/home": {
       "get": {
         "operationId": "PortalHome",
         "responses": {
@@ -2600,7 +2540,7 @@
         "x-permission": "public"
       }
     },
-    "/portal/member/login": {
+    "/api/v1/member/login": {
       "post": {
         "operationId": "PortalMemberLogin",
         "responses": {
@@ -2615,7 +2555,7 @@
         "x-permission": "public"
       }
     },
-    "/portal/member/profile": {
+    "/api/v1/member/profile": {
       "get": {
         "operationId": "PortalMemberProfile",
         "responses": {
@@ -2630,7 +2570,7 @@
         "x-permission": "public"
       }
     },
-    "/portal/member/register": {
+    "/api/v1/member/register": {
       "post": {
         "operationId": "PortalMemberRegister",
         "responses": {
@@ -2645,7 +2585,52 @@
         "x-permission": "public"
       }
     },
-    "/portal/site/config": {
+    "/api/v1/payment/alipay/callback": {
+      "post": {
+        "operationId": "CommerceAlipayCallback",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "支付宝官方异步通知",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/payment/callback": {
+      "post": {
+        "operationId": "CommercePaymentCallback",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "支付渠道回调",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/payment/wechat-pay/callback": {
+      "post": {
+        "operationId": "CommerceWechatPayCallback",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "微信支付官方异步通知",
+        "tags": [
+          "商业化"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/site/config": {
       "get": {
         "operationId": "PortalSiteConfig",
         "responses": {
@@ -2656,6 +2641,21 @@
         "summary": "获取官网站点配置",
         "tags": [
           "官网"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/tenant/config": {
+      "get": {
+        "operationId": "TenantPublicConfig",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取租户公开配置",
+        "tags": [
+          "租户公开配置"
         ],
         "x-permission": "public"
       }

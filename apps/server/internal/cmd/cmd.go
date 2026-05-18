@@ -2,12 +2,14 @@ package cmd
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gcmd"
 	"github.com/gogf/gf/v2/os/gfile"
+	"github.com/gogf/gf/v2/os/gres"
 
 	admin "vogo/internal/controller/admin"
 	"vogo/internal/middleware"
@@ -22,9 +24,13 @@ var (
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			s := g.Server()
 			s.SetDumpRouterMap(false)
+			s.SetServerRoot("resource/public/portal")
+			s.AddStaticPath("/admin", "resource/public/admin")
+			s.SetIndexFolder(false)
+			s.BindStatusHandler(http.StatusNotFound, serveFrontendFallback)
 
 			uploadPath := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
-			uploadPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/upload").String(), "/")
+			uploadPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/api/v1/upload").String(), "/")
 			if err := gfile.Mkdir(uploadPath); err != nil {
 				g.Log().Warningf(ctx, "创建上传目录失败: %v", err)
 			} else {
@@ -35,6 +41,9 @@ var (
 			if err := service.LogConfig().Load(ctx); err != nil {
 				g.Log().Warningf(ctx, "加载操作日志配置失败: %v", err)
 			}
+			if err := service.TenantMigration().EnsureSharedCompatibility(ctx); err != nil {
+				g.Log().Warningf(ctx, "同步共享租户兼容结构失败: %v", err)
+			}
 			if err := service.TenantMigration().SyncIsolatedSchemas(ctx); err != nil {
 				g.Log().Warningf(ctx, "同步独立租户 schema 迁移失败: %v", err)
 			}
@@ -43,8 +52,8 @@ var (
 			s.Use(middleware.CORS)
 			s.Use(middleware.ResponseHandler)
 
-			// 公共路由（无需认证）
-			s.Group("/common", func(group *ghttp.RouterGroup) {
+			// API v1 路由。官网公开接口直接挂在 /api/v1，后台接口挂在 /api/v1/admin。
+			s.Group("/api/v1", func(group *ghttp.RouterGroup) {
 				group.GET("/health", func(r *ghttp.Request) {
 					r.Response.WriteJson(g.Map{"status": "ok"})
 				})
@@ -56,9 +65,6 @@ var (
 					group.Bind(admin.Commerce.AlipayCallback)
 					group.Bind(admin.Commerce.WechatPayCallback)
 				})
-			})
-
-			s.Group("/portal", func(group *ghttp.RouterGroup) {
 				group.Bind(admin.Portal.SiteConfig)
 				group.Bind(admin.Portal.Home)
 				group.Bind(admin.Portal.ArticleList)
@@ -66,183 +72,167 @@ var (
 				group.Bind(admin.Portal.MemberRegister)
 				group.Bind(admin.Portal.MemberLogin)
 				group.Bind(admin.Portal.MemberProfile)
-			})
 
-			// 后台管理路由
-			s.Group("/admin", func(group *ghttp.RouterGroup) {
-				// 认证路由（无需登录）
-				group.Group("/auth", func(group *ghttp.RouterGroup) {
-					group.Bind(admin.Auth.Login)
-					group.Bind(admin.Auth.RefreshToken)
-				})
-
-				// 需要登录的路由
-				group.Group("/", func(group *ghttp.RouterGroup) {
-					group.Middleware(middleware.AdminAuth)
-					group.Middleware(middleware.TenantResolver)
-					group.Middleware(middleware.ForcePasswordChange)
-					group.Middleware(middleware.Permission)
-					group.Middleware(middleware.OperLog)
-
+				// 后台管理路由
+				group.Group("/admin", func(group *ghttp.RouterGroup) {
+					// 认证路由（无需登录）
 					group.Group("/auth", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Auth.Logout)
-						group.Bind(admin.Auth.GetAccessCodes)
+						group.Bind(admin.Auth.Login)
+						group.Bind(admin.Auth.RefreshToken)
 					})
 
-					group.Group("/user", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.User.GetUserInfo)
-						group.Bind(admin.User.List)
-						group.Bind(admin.User.Edit)
-						group.Bind(admin.User.Delete)
-						group.Bind(admin.User.SetStatus)
-						group.Bind(admin.User.ResetPassword)
-						group.Bind(admin.User.ChangePassword)
-					})
+					// 需要登录的路由
+					group.Group("/", func(group *ghttp.RouterGroup) {
+						group.Middleware(middleware.AdminAuth)
+						group.Middleware(middleware.TenantResolver)
+						group.Middleware(middleware.ForcePasswordChange)
+						group.Middleware(middleware.Permission)
+						group.Middleware(middleware.OperLog)
 
-					group.Group("/menu", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Menu.GetAllMenus)
-						group.Bind(admin.Menu.List)
-						group.Bind(admin.Menu.Edit)
-						group.Bind(admin.Menu.Delete)
-					})
+						group.Group("/auth", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Auth.Logout)
+							group.Bind(admin.Auth.GetAccessCodes)
+						})
 
-					group.Group("/dept", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Dept.List)
-						group.Bind(admin.Dept.Edit)
-						group.Bind(admin.Dept.Delete)
-					})
+						group.Group("/user", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.User.GetUserInfo)
+							group.Bind(admin.User.List)
+							group.Bind(admin.User.Edit)
+							group.Bind(admin.User.Delete)
+							group.Bind(admin.User.SetStatus)
+							group.Bind(admin.User.ResetPassword)
+							group.Bind(admin.User.ChangePassword)
+						})
 
-					group.Group("/post", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Post.List)
-						group.Bind(admin.Post.Edit)
-						group.Bind(admin.Post.Delete)
-						group.Bind(admin.Post.SetStatus)
-					})
+						group.Group("/menu", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Menu.GetAllMenus)
+							group.Bind(admin.Menu.List)
+							group.Bind(admin.Menu.Edit)
+							group.Bind(admin.Menu.Delete)
+						})
 
-					group.Group("/role", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Role.List)
-						group.Bind(admin.Role.Edit)
-						group.Bind(admin.Role.Delete)
-						group.Bind(admin.Role.SetStatus)
-						group.Bind(admin.Role.GetMenuIds)
-					})
+						group.Group("/dept", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Dept.List)
+							group.Bind(admin.Dept.Edit)
+							group.Bind(admin.Dept.Delete)
+						})
 
-					// 字典管理
-					group.Group("/dict-type", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.DictType.List)
-						group.Bind(admin.DictType.Edit)
-						group.Bind(admin.DictType.Delete)
-						group.Bind(admin.DictType.SetStatus)
-					})
-					group.Group("/dict-data", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.DictData.List)
-						group.Bind(admin.DictData.Edit)
-						group.Bind(admin.DictData.Delete)
-						group.Bind(admin.DictData.SetStatus)
-						group.Bind(admin.DictData.GetByType)
-					})
-					// 系统配置
-					group.Group("/config", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Config.List)
-						group.Bind(admin.Config.Edit)
-						group.Bind(admin.Config.Delete)
-						group.Bind(admin.Config.GetByKey)
-					})
-					// 操作日志
-					group.Group("/oper-log", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.OperLog.List)
-						group.Bind(admin.OperLog.Delete)
-						group.Bind(admin.OperLog.Clean)
-					})
-					// 登录日志
-					group.Group("/login-log", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.LoginLog.List)
-						group.Bind(admin.LoginLog.Delete)
-						group.Bind(admin.LoginLog.Clean)
-					})
-					// 文件管理
-					group.Group("/attachment", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Attachment.List)
-						group.Bind(admin.Attachment.SignUrl)
-						group.Bind(admin.Attachment.Delete)
-						group.Bind(admin.Attachment.Upload)
-					})
-					// 应用管理
-					group.Group("/app", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.App.List)
-						group.Bind(admin.App.Edit)
-						group.Bind(admin.App.Delete)
-						group.Bind(admin.App.Status)
-					})
-					// 定时任务
-					group.Group("/cron", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Cron.List)
-						group.Bind(admin.Cron.Edit)
-						group.Bind(admin.Cron.Delete)
-						group.Bind(admin.Cron.SetStatus)
-					})
-					// 通知公告
-					group.Group("/notice", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Notice.List)
-						group.Bind(admin.Notice.Edit)
-						group.Bind(admin.Notice.Delete)
-						group.Bind(admin.Notice.SetStatus)
-					})
-					// 会员管理
-					group.Group("/member", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Member.List)
-						group.Bind(admin.Member.Edit)
-						group.Bind(admin.Member.Delete)
-						group.Bind(admin.Member.SetStatus)
-						group.Bind(admin.Member.ResetPassword)
-						group.Bind(admin.Member.LevelList)
-						group.Bind(admin.Member.LevelEdit)
-						group.Bind(admin.Member.LevelDelete)
-						group.Bind(admin.Member.AdjustPoints)
-						group.Bind(admin.Member.PointsLogList)
-						group.Bind(admin.Member.LoginLogList)
-					})
-					// 内容管理
-					group.Group("/cms", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Cms.CategoryList)
-						group.Bind(admin.Cms.CategoryEdit)
-						group.Bind(admin.Cms.CategoryDelete)
-						group.Bind(admin.Cms.ArticleList)
-						group.Bind(admin.Cms.ArticleEdit)
-						group.Bind(admin.Cms.ArticleDelete)
-						group.Bind(admin.Cms.ArticleStatus)
-						group.Bind(admin.Cms.BlockList)
-						group.Bind(admin.Cms.BlockEdit)
-						group.Bind(admin.Cms.BlockDelete)
-					})
-					// 服务监控
-					group.Group("/monitor", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Monitor.GetServerInfo)
-					})
-					// 运维管理
-					group.Group("/ops", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Ops.Overview)
-						group.Bind(admin.Ops.Health)
-						group.Bind(admin.Ops.CronLogList)
-						group.Bind(admin.Ops.MigrationList)
-						group.Bind(admin.Ops.Storage)
-					})
-					// 代码生成
-					group.Group("/gen", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Gen.TableList)
-						group.Bind(admin.Gen.ColumnList)
-						group.Bind(admin.Gen.List)
-						group.Bind(admin.Gen.Detail)
-						group.Bind(admin.Gen.Edit)
-						group.Bind(admin.Gen.Delete)
-						group.Bind(admin.Gen.SyncColumns)
-						group.Bind(admin.Gen.Preview)
-						group.Bind(admin.Gen.Execute)
-						group.Bind(admin.Gen.Selects)
-					})
-					// 平台控制面新路径（旧 /tenant 和 /gen 暂保留兼容）
-					group.Group("/platform", func(group *ghttp.RouterGroup) {
-						group.Middleware(middleware.PlatformOnly)
+						group.Group("/post", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Post.List)
+							group.Bind(admin.Post.Edit)
+							group.Bind(admin.Post.Delete)
+							group.Bind(admin.Post.SetStatus)
+						})
+
+						group.Group("/role", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Role.List)
+							group.Bind(admin.Role.Edit)
+							group.Bind(admin.Role.Delete)
+							group.Bind(admin.Role.SetStatus)
+							group.Bind(admin.Role.GetMenuIds)
+						})
+
+						// 字典管理
+						group.Group("/dict-type", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.DictType.List)
+							group.Bind(admin.DictType.Edit)
+							group.Bind(admin.DictType.Delete)
+							group.Bind(admin.DictType.SetStatus)
+						})
+						group.Group("/dict-data", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.DictData.List)
+							group.Bind(admin.DictData.Edit)
+							group.Bind(admin.DictData.Delete)
+							group.Bind(admin.DictData.SetStatus)
+							group.Bind(admin.DictData.GetByType)
+						})
+						// 系统配置
+						group.Group("/config", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Config.List)
+							group.Bind(admin.Config.Edit)
+							group.Bind(admin.Config.Delete)
+							group.Bind(admin.Config.GetByKey)
+						})
+						// 操作日志
+						group.Group("/oper-log", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.OperLog.List)
+							group.Bind(admin.OperLog.Delete)
+							group.Bind(admin.OperLog.Clean)
+						})
+						// 登录日志
+						group.Group("/login-log", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.LoginLog.List)
+							group.Bind(admin.LoginLog.Delete)
+							group.Bind(admin.LoginLog.Clean)
+						})
+						// 文件管理
+						group.Group("/attachment", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Attachment.List)
+							group.Bind(admin.Attachment.SignUrl)
+							group.Bind(admin.Attachment.Delete)
+							group.Bind(admin.Attachment.Upload)
+						})
+						// 应用管理
+						group.Group("/app", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.App.List)
+							group.Bind(admin.App.Edit)
+							group.Bind(admin.App.Delete)
+							group.Bind(admin.App.Status)
+						})
+						// 定时任务
+						group.Group("/cron", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Cron.List)
+							group.Bind(admin.Cron.Edit)
+							group.Bind(admin.Cron.Delete)
+							group.Bind(admin.Cron.SetStatus)
+						})
+						// 通知公告
+						group.Group("/notice", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Notice.List)
+							group.Bind(admin.Notice.Edit)
+							group.Bind(admin.Notice.Delete)
+							group.Bind(admin.Notice.SetStatus)
+						})
+						// 会员管理
+						group.Group("/member", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Member.List)
+							group.Bind(admin.Member.Edit)
+							group.Bind(admin.Member.Delete)
+							group.Bind(admin.Member.SetStatus)
+							group.Bind(admin.Member.ResetPassword)
+							group.Bind(admin.Member.LevelList)
+							group.Bind(admin.Member.LevelEdit)
+							group.Bind(admin.Member.LevelDelete)
+							group.Bind(admin.Member.AdjustPoints)
+							group.Bind(admin.Member.PointsLogList)
+							group.Bind(admin.Member.LoginLogList)
+						})
+						// 内容管理
+						group.Group("/cms", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Cms.CategoryList)
+							group.Bind(admin.Cms.CategoryEdit)
+							group.Bind(admin.Cms.CategoryDelete)
+							group.Bind(admin.Cms.ArticleList)
+							group.Bind(admin.Cms.ArticleEdit)
+							group.Bind(admin.Cms.ArticleDelete)
+							group.Bind(admin.Cms.ArticleStatus)
+							group.Bind(admin.Cms.BlockList)
+							group.Bind(admin.Cms.BlockEdit)
+							group.Bind(admin.Cms.BlockDelete)
+						})
+						// 服务监控
+						group.Group("/monitor", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Monitor.GetServerInfo)
+						})
+						// 运维管理
+						group.Group("/ops", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Ops.Overview)
+							group.Bind(admin.Ops.Health)
+							group.Bind(admin.Ops.CronLogList)
+							group.Bind(admin.Ops.MigrationList)
+							group.Bind(admin.Ops.Storage)
+						})
+						// 代码生成
 						group.Group("/gen", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Gen.TableList)
 							group.Bind(admin.Gen.ColumnList)
@@ -255,7 +245,72 @@ var (
 							group.Bind(admin.Gen.Execute)
 							group.Bind(admin.Gen.Selects)
 						})
-						group.Group("/package", func(group *ghttp.RouterGroup) {
+						// 平台控制面新路径（旧 /tenant 和 /gen 暂保留兼容）
+						group.Group("/platform", func(group *ghttp.RouterGroup) {
+							group.Middleware(middleware.PlatformOnly)
+							group.Group("/gen", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.Gen.TableList)
+								group.Bind(admin.Gen.ColumnList)
+								group.Bind(admin.Gen.List)
+								group.Bind(admin.Gen.Detail)
+								group.Bind(admin.Gen.Edit)
+								group.Bind(admin.Gen.Delete)
+								group.Bind(admin.Gen.SyncColumns)
+								group.Bind(admin.Gen.Preview)
+								group.Bind(admin.Gen.Execute)
+								group.Bind(admin.Gen.Selects)
+							})
+							group.Group("/package", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.TenantPackage.List)
+								group.Bind(admin.TenantPackage.Detail)
+								group.Bind(admin.TenantPackage.Edit)
+								group.Bind(admin.TenantPackage.Delete)
+								group.Bind(admin.TenantPackage.SetStatus)
+								group.Bind(admin.TenantPackage.SyncPreview)
+								group.Bind(admin.TenantPackage.Sync)
+							})
+							group.Group("/tenant", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.Tenant.List)
+								group.Bind(admin.Tenant.Detail)
+								group.Bind(admin.Tenant.Edit)
+								group.Bind(admin.Tenant.Delete)
+								group.Bind(admin.Tenant.SetStatus)
+								group.Bind(admin.Tenant.QuotaEdit)
+								group.Bind(admin.Tenant.Stats)
+								group.Bind(admin.Tenant.Renew)
+								group.Bind(admin.Tenant.RenewRecords)
+							})
+							group.Group("/audit", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.PlatformAudit.List)
+							})
+							group.Group("/commerce", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.Commerce.SubscriptionList)
+								group.Bind(admin.Commerce.OrderList)
+								group.Bind(admin.Commerce.OrderCreate)
+								group.Bind(admin.Commerce.OrderPay)
+								group.Bind(admin.Commerce.PaymentList)
+								group.Bind(admin.Commerce.PaymentChannelList)
+								group.Bind(admin.Commerce.PaymentConfig)
+								group.Bind(admin.Commerce.PaymentConfigSave)
+								group.Bind(admin.Commerce.PaymentReconcile)
+								group.Bind(admin.Commerce.RefundList)
+								group.Bind(admin.Commerce.RefundCreate)
+								group.Bind(admin.Commerce.InvoiceList)
+								group.Bind(admin.Commerce.InvoiceApply)
+								group.Bind(admin.Commerce.InvoiceStatus)
+								group.Bind(admin.Commerce.ContractList)
+								group.Bind(admin.Commerce.ContractSave)
+								group.Bind(admin.Commerce.ContractStatus)
+							})
+							group.Group("/backup", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.TenantBackup.List)
+								group.Bind(admin.TenantBackup.Export)
+								group.Bind(admin.TenantBackup.Restore)
+								group.Bind(admin.TenantBackup.Download)
+							})
+						})
+						// 租户套餐管理
+						group.Group("/tenant/package", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.TenantPackage.List)
 							group.Bind(admin.TenantPackage.Detail)
 							group.Bind(admin.TenantPackage.Edit)
@@ -264,6 +319,7 @@ var (
 							group.Bind(admin.TenantPackage.SyncPreview)
 							group.Bind(admin.TenantPackage.Sync)
 						})
+						// 租户管理
 						group.Group("/tenant", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Tenant.List)
 							group.Bind(admin.Tenant.Detail)
@@ -275,65 +331,15 @@ var (
 							group.Bind(admin.Tenant.Renew)
 							group.Bind(admin.Tenant.RenewRecords)
 						})
-						group.Group("/audit", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.PlatformAudit.List)
+						// Dashboard
+						group.Group("/dashboard", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Dashboard.GetStats)
 						})
-						group.Group("/commerce", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Commerce.SubscriptionList)
-							group.Bind(admin.Commerce.OrderList)
-							group.Bind(admin.Commerce.OrderCreate)
-							group.Bind(admin.Commerce.OrderPay)
-							group.Bind(admin.Commerce.PaymentList)
-							group.Bind(admin.Commerce.PaymentChannelList)
-							group.Bind(admin.Commerce.PaymentConfig)
-							group.Bind(admin.Commerce.PaymentConfigSave)
-							group.Bind(admin.Commerce.PaymentReconcile)
-							group.Bind(admin.Commerce.RefundList)
-							group.Bind(admin.Commerce.RefundCreate)
-							group.Bind(admin.Commerce.InvoiceList)
-							group.Bind(admin.Commerce.InvoiceApply)
-							group.Bind(admin.Commerce.InvoiceStatus)
-							group.Bind(admin.Commerce.ContractList)
-							group.Bind(admin.Commerce.ContractSave)
-							group.Bind(admin.Commerce.ContractStatus)
+						// 在线用户
+						group.Group("/online", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Online.List)
+							group.Bind(admin.Online.Kick)
 						})
-						group.Group("/backup", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.TenantBackup.List)
-							group.Bind(admin.TenantBackup.Export)
-							group.Bind(admin.TenantBackup.Restore)
-							group.Bind(admin.TenantBackup.Download)
-						})
-					})
-					// 租户套餐管理
-					group.Group("/tenant/package", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.TenantPackage.List)
-						group.Bind(admin.TenantPackage.Detail)
-						group.Bind(admin.TenantPackage.Edit)
-						group.Bind(admin.TenantPackage.Delete)
-						group.Bind(admin.TenantPackage.SetStatus)
-						group.Bind(admin.TenantPackage.SyncPreview)
-						group.Bind(admin.TenantPackage.Sync)
-					})
-					// 租户管理
-					group.Group("/tenant", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Tenant.List)
-						group.Bind(admin.Tenant.Detail)
-						group.Bind(admin.Tenant.Edit)
-						group.Bind(admin.Tenant.Delete)
-						group.Bind(admin.Tenant.SetStatus)
-						group.Bind(admin.Tenant.QuotaEdit)
-						group.Bind(admin.Tenant.Stats)
-						group.Bind(admin.Tenant.Renew)
-						group.Bind(admin.Tenant.RenewRecords)
-					})
-					// Dashboard
-					group.Group("/dashboard", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Dashboard.GetStats)
-					})
-					// 在线用户
-					group.Group("/online", func(group *ghttp.RouterGroup) {
-						group.Bind(admin.Online.List)
-						group.Bind(admin.Online.Kick)
 					})
 				})
 			})
@@ -348,3 +354,35 @@ var (
 		},
 	}
 )
+
+func serveFrontendFallback(r *ghttp.Request) {
+	path := r.URL.Path
+	if strings.HasPrefix(path, "/api/") {
+		r.Response.WriteStatus(http.StatusNotFound)
+		return
+	}
+
+	root := "resource/public/portal"
+	if path == "/admin" || strings.HasPrefix(path, "/admin/") {
+		root = "resource/public/admin"
+	}
+	if serveFrontendIndex(r, root) {
+		return
+	}
+	r.Response.WriteStatus(http.StatusNotFound)
+}
+
+func serveFrontendIndex(r *ghttp.Request, root string) bool {
+	indexPath := gfile.Join(root, "index.html")
+	if gres.Contains(indexPath) {
+		r.Response.WriteStatus(http.StatusOK)
+		r.Response.Write(gres.GetContent(indexPath))
+		return true
+	}
+	if gfile.Exists(indexPath) {
+		r.Response.WriteStatus(http.StatusOK)
+		r.Response.ServeFile(indexPath)
+		return true
+	}
+	return false
+}

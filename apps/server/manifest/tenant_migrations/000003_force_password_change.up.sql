@@ -1,2 +1,0 @@
-ALTER TABLE {{schema}}.admin_user
-  ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;

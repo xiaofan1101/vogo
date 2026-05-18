@@ -4,7 +4,7 @@ const routes: RouteRecordRaw[] = [
   {
     meta: {
       icon: "lucide:settings",
-      order: 10,
+      order: 14,
       title: "系统管理",
     },
     name: "System",
@@ -75,6 +75,24 @@ const routes: RouteRecordRaw[] = [
         path: "/system/notice",
         component: () => import("#/views/system/notice/index.vue"),
         meta: { icon: "lucide:bell", title: "通知公告" },
+      },
+      {
+        name: "SystemCronLog",
+        path: "/system/cron-log",
+        component: () => import("#/views/system/cron-log/index.vue"),
+        meta: { icon: "lucide:scroll-text", title: "任务日志" },
+      },
+      {
+        name: "SystemMigration",
+        path: "/system/migration",
+        component: () => import("#/views/system/migration/index.vue"),
+        meta: { icon: "lucide:database-zap", title: "迁移状态" },
+      },
+      {
+        name: "SystemStorage",
+        path: "/system/storage",
+        component: () => import("#/views/system/storage/index.vue"),
+        meta: { icon: "lucide:hard-drive", title: "存储状态" },
       },
     ],
   },

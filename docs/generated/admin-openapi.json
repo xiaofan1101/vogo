@@ -1220,81 +1220,6 @@
         "x-permission": "monitor:oper-log:list"
       }
     },
-    "/api/v1/admin/ops/cron-log/list": {
-      "get": {
-        "operationId": "OpsCronLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取定时任务日志",
-        "tags": [
-          "运维管理"
-        ],
-        "x-permission": "ops:cron-log:list"
-      }
-    },
-    "/api/v1/admin/ops/health": {
-      "get": {
-        "operationId": "OpsHealth",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取健康检查",
-        "tags": [
-          "运维管理"
-        ],
-        "x-permission": "ops:overview:list"
-      }
-    },
-    "/api/v1/admin/ops/migration/list": {
-      "get": {
-        "operationId": "OpsMigrationList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取租户迁移状态",
-        "tags": [
-          "运维管理"
-        ],
-        "x-permission": "ops:migration:list"
-      }
-    },
-    "/api/v1/admin/ops/overview": {
-      "get": {
-        "operationId": "OpsOverview",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取运维总览",
-        "tags": [
-          "运维管理"
-        ],
-        "x-permission": "ops:overview:list"
-      }
-    },
-    "/api/v1/admin/ops/storage": {
-      "get": {
-        "operationId": "OpsStorage",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取存储状态",
-        "tags": [
-          "运维管理"
-        ],
-        "x-permission": "ops:storage:list"
-      }
-    },
     "/api/v1/admin/platform/audit/list": {
       "get": {
         "operationId": "PlatformAuditList",
@@ -2148,6 +2073,51 @@
           "角色管理"
         ],
         "x-permission": "system:role:edit"
+      }
+    },
+    "/api/v1/admin/system/cron-log/list": {
+      "get": {
+        "operationId": "OpsCronLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取定时任务日志",
+        "tags": [
+          "系统管理"
+        ],
+        "x-permission": "ops:cron-log:list"
+      }
+    },
+    "/api/v1/admin/system/migration/list": {
+      "get": {
+        "operationId": "OpsMigrationList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取租户迁移状态",
+        "tags": [
+          "系统管理"
+        ],
+        "x-permission": "ops:migration:list"
+      }
+    },
+    "/api/v1/admin/system/storage": {
+      "get": {
+        "operationId": "OpsStorage",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取存储状态",
+        "tags": [
+          "系统管理"
+        ],
+        "x-permission": "ops:storage:list"
       }
     },
     "/api/v1/admin/tenant/delete": {

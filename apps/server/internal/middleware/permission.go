@@ -107,11 +107,9 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/cms/block/edit":      {createCode: "cms:block:add", updateCode: "cms:block:edit"},
 	"POST /admin/cms/block/delete":    {codes: []string{"cms:block:delete"}},
 
-	"GET /admin/ops/overview":       {codes: []string{"ops:overview:list"}},
-	"GET /admin/ops/health":         {codes: []string{"ops:overview:list"}},
-	"GET /admin/ops/cron-log/list":  {codes: []string{"ops:cron-log:list"}},
-	"GET /admin/ops/migration/list": {codes: []string{"ops:migration:list"}},
-	"GET /admin/ops/storage":        {codes: []string{"ops:storage:list"}},
+	"GET /admin/system/cron-log/list":  {codes: []string{"ops:cron-log:list"}},
+	"GET /admin/system/migration/list": {codes: []string{"ops:migration:list"}},
+	"GET /admin/system/storage":        {codes: []string{"ops:storage:list"}},
 
 	"GET /admin/oper-log/list":     {codes: []string{"monitor:oper-log:list"}},
 	"POST /admin/oper-log/delete":  {codes: []string{"monitor:oper-log:delete"}},

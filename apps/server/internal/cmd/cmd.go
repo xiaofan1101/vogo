@@ -41,13 +41,6 @@ var (
 			if err := service.LogConfig().Load(ctx); err != nil {
 				g.Log().Warningf(ctx, "加载操作日志配置失败: %v", err)
 			}
-			if err := service.TenantMigration().EnsureSharedCompatibility(ctx); err != nil {
-				g.Log().Warningf(ctx, "同步共享租户兼容结构失败: %v", err)
-			}
-			if err := service.TenantMigration().SyncIsolatedSchemas(ctx); err != nil {
-				g.Log().Warningf(ctx, "同步独立租户 schema 迁移失败: %v", err)
-			}
-
 			// 全局中间件
 			s.Use(middleware.CORS)
 			s.Use(middleware.ResponseHandler)
@@ -79,6 +72,7 @@ var (
 					group.Group("/auth", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Auth.Login)
 						group.Bind(admin.Auth.RefreshToken)
+						group.Bind(admin.Auth.Logout)
 					})
 
 					// 需要登录的路由
@@ -90,7 +84,6 @@ var (
 						group.Middleware(middleware.OperLog)
 
 						group.Group("/auth", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Auth.Logout)
 							group.Bind(admin.Auth.GetAccessCodes)
 						})
 
@@ -220,14 +213,12 @@ var (
 							group.Bind(admin.Cms.BlockEdit)
 							group.Bind(admin.Cms.BlockDelete)
 						})
-						// 服务监控
+						// 系统监控
 						group.Group("/monitor", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Monitor.GetServerInfo)
 						})
-						// 运维管理
-						group.Group("/ops", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Ops.Overview)
-							group.Bind(admin.Ops.Health)
+						// 系统管理扩展状态页
+						group.Group("/system", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Ops.CronLogList)
 							group.Bind(admin.Ops.MigrationList)
 							group.Bind(admin.Ops.Storage)

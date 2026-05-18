@@ -3,12 +3,12 @@ package admin
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/v1"
-	"vogo/internal/consts"
 	"vogo/internal/service"
 	"vogo/utility"
 )
@@ -73,11 +73,16 @@ func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRe
 		MaxAge:   -1,
 	})
 
-	// 移除在线会话
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	if removeErr := service.Online().RemoveSession(ctx, tenantId, userId); removeErr != nil {
-		g.Log().Warningf(ctx, "移除在线会话失败: %v", removeErr)
+	// 登出接口是幂等的：无 token 时只清 Cookie；有 token 时顺手清理在线会话。
+	authHeader := r.GetHeader("Authorization")
+	parts := strings.SplitN(authHeader, " ", 2)
+	if len(parts) == 2 && parts[0] == "Bearer" {
+		claims, parseErr := utility.ParseAccessToken(ctx, parts[1])
+		if parseErr == nil {
+			if removeErr := service.Online().RemoveSession(ctx, claims.TenantId, claims.UserId); removeErr != nil {
+				g.Log().Warningf(ctx, "移除在线会话失败: %v", removeErr)
+			}
+		}
 	}
 
 	return &v1.LogoutRes{}, nil

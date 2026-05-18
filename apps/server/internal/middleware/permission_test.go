@@ -90,9 +90,20 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:article:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/ops/overview", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"ops:overview:list"})
+		t.Assert(codes, []string{"ops:cron-log:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"ops:migration:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/storage", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"ops:storage:list"})
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
+		t.Assert(ok, false)
 	})
 }
 

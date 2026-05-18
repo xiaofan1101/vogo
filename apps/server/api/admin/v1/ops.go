@@ -2,31 +2,8 @@ package v1
 
 import "github.com/gogf/gf/v2/frame/g"
 
-type OpsOverviewReq struct {
-	g.Meta `path:"/overview" method:"get" tags:"运维管理" summary:"获取运维总览"`
-}
-
-type OpsOverviewRes struct {
-	Statuses      []OpsStatusItem  `json:"statuses"`
-	RecentCronLog []OpsCronLogItem `json:"recentCronLog"`
-}
-
-type OpsHealthReq struct {
-	g.Meta `path:"/health" method:"get" tags:"运维管理" summary:"获取健康检查"`
-}
-
-type OpsHealthRes struct {
-	Statuses []OpsStatusItem `json:"statuses"`
-}
-
-type OpsStatusItem struct {
-	Name    string `json:"name"`
-	Status  string `json:"status"`
-	Message string `json:"message"`
-}
-
 type OpsCronLogListReq struct {
-	g.Meta   `path:"/cron-log/list" method:"get" tags:"运维管理" summary:"获取定时任务日志"`
+	g.Meta   `path:"/cron-log/list" method:"get" tags:"系统管理" summary:"获取定时任务日志"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Status   int    `json:"status"`
@@ -51,7 +28,7 @@ type OpsCronLogItem struct {
 }
 
 type OpsMigrationListReq struct {
-	g.Meta   `path:"/migration/list" method:"get" tags:"运维管理" summary:"获取租户迁移状态"`
+	g.Meta   `path:"/migration/list" method:"get" tags:"系统管理" summary:"获取租户迁移状态"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
 	Status   string `json:"status"`
@@ -74,7 +51,7 @@ type OpsMigrationItem struct {
 }
 
 type OpsStorageReq struct {
-	g.Meta `path:"/storage" method:"get" tags:"运维管理" summary:"获取存储状态"`
+	g.Meta `path:"/storage" method:"get" tags:"系统管理" summary:"获取存储状态"`
 }
 
 type OpsStorageRes struct {

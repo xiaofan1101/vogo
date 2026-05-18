@@ -393,11 +393,6 @@ func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPrevi
 			tplPath: filepath.Join(tplBase, "frontend", "antd", "edit.vue.tpl"),
 			outPath: filepath.Join("apps", "web-antd", "src", "views", cfg.ModuleName, data.ShortTable, "edit.vue"),
 		},
-		{
-			name:    "create_table.sql",
-			tplPath: filepath.Join(tplBase, "sql", "create_table.sql.tpl"),
-			outPath: filepath.Join("manifest", "migrations", cfg.TableName+".up.sql"),
-		},
 	}
 
 	var files []v1.GenPreviewFile

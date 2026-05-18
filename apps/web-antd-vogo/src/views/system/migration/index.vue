@@ -1,32 +1,32 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
-import { getOpsCronLogApi, type OpsApi } from "#/api/ops/ops";
+import { getSystemMigrationApi, type SystemStatusApi } from "#/api/system/status";
 
-defineOptions({ name: "OpsCronLog" });
+defineOptions({ name: "SystemMigration" });
 
 const loading = ref(false);
-const dataSource = ref<OpsApi.CronLogItem[]>([]);
-const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ taskName: "", status: undefined as number | undefined });
+const dataSource = ref<SystemStatusApi.MigrationItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const searchForm = reactive({ status: "", tenantId: "" });
 
 const columns = [
-  { dataIndex: "taskName", title: "任务名称" },
-  { dataIndex: "invokeTarget", title: "调用目标", width: 180 },
+  { dataIndex: "tenantId", title: "租户ID", width: 160 },
+  { dataIndex: "schemaName", title: "Schema", width: 160 },
+  { dataIndex: "version", title: "版本", width: 120 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "error", title: "错误信息", ellipsis: true },
-  { dataIndex: "duration", title: "耗时(ms)", width: 110 },
-  { dataIndex: "startedAt", title: "开始时间", width: 180 },
+  { dataIndex: "updatedAt", title: "更新时间", width: 180 },
 ];
 
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getOpsCronLogApi({
+    const data = await getSystemMigrationApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      status: searchForm.status,
-      taskName: searchForm.taskName || undefined,
+      status: searchForm.status || undefined,
+      tenantId: searchForm.tenantId || undefined,
     });
     dataSource.value = data.items;
     pagination.total = data.total;
@@ -48,13 +48,13 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="任务名称">
-          <a-input v-model:value="searchForm.taskName" allow-clear />
+        <a-form-item label="租户ID">
+          <a-input v-model:value="searchForm.tenantId" allow-clear />
         </a-form-item>
         <a-form-item label="状态">
-          <a-select v-model:value="searchForm.status" allow-clear style="width: 120px">
-            <a-select-option :value="1">成功</a-select-option>
-            <a-select-option :value="2">失败</a-select-option>
+          <a-select v-model:value="searchForm.status" allow-clear style="width: 140px">
+            <a-select-option value="success">success</a-select-option>
+            <a-select-option value="failed">failed</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
@@ -62,7 +62,7 @@ onMounted(loadData);
         </a-form-item>
       </a-form>
     </a-card>
-    <a-card title="任务日志">
+    <a-card title="迁移状态">
       <a-table
         :columns="columns"
         :data-source="dataSource"
@@ -72,14 +72,14 @@ onMounted(loadData);
           pageSize: pagination.pageSize,
           total: pagination.total,
         }"
-        row-key="id"
+        row-key="tenantId"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "成功" : "失败" }}
+            <a-tag :color="record.status === 'success' ? 'green' : 'red'">
+              {{ record.status }}
             </a-tag>
           </template>
         </template>

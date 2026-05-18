@@ -18,43 +18,6 @@ func Ops() *sOps {
 	return opsService
 }
 
-func buildOpsStatus(name string, ok bool, message string) v1.OpsStatusItem {
-	status := "ok"
-	if !ok {
-		status = "error"
-	}
-	return v1.OpsStatusItem{Name: name, Status: status, Message: message}
-}
-
-func (s *sOps) Overview(ctx context.Context) (*v1.OpsOverviewRes, error) {
-	health, err := s.Health(ctx)
-	if err != nil {
-		return nil, err
-	}
-	logs, err := s.CronLogList(ctx, &v1.OpsCronLogListReq{Page: 1, PageSize: 5})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.OpsOverviewRes{Statuses: health.Statuses, RecentCronLog: logs.Items}, nil
-}
-
-func (s *sOps) Health(ctx context.Context) (*v1.OpsHealthRes, error) {
-	statuses := []v1.OpsStatusItem{}
-	if _, err := g.DB().Ctx(ctx).Raw("SELECT 1").Value(); err != nil {
-		statuses = append(statuses, buildOpsStatus("database", false, err.Error()))
-	} else {
-		statuses = append(statuses, buildOpsStatus("database", true, "connected"))
-	}
-	if _, err := g.Redis().Do(ctx, "PING"); err != nil {
-		statuses = append(statuses, buildOpsStatus("redis", false, err.Error()))
-	} else {
-		statuses = append(statuses, buildOpsStatus("redis", true, "connected"))
-	}
-	driver := g.Cfg().MustGet(ctx, "upload.driver", "local").String()
-	statuses = append(statuses, buildOpsStatus("storage", true, driver))
-	return &v1.OpsHealthRes{Statuses: statuses}, nil
-}
-
 func (s *sOps) CronLogList(ctx context.Context, req *v1.OpsCronLogListReq) (*v1.OpsCronLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "tenant_id = $1"

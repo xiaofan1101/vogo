@@ -2,10 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -30,7 +27,7 @@ func init() {
 	genCmd.PersistentFlags().StringVar(&flagSchema, "schema", "shared", "schema 名")
 	genCmd.PersistentFlags().StringVar(&flagDsn, "dsn", "host=127.0.0.1 port=5432 user=vogo password=vogo_password dbname=vogo sslmode=disable", "数据库连接")
 
-	genCmd.AddCommand(genApiCmd, genServiceCmd, genFrontendCmd, genSqlCmd, genAllCmd)
+	genCmd.AddCommand(genApiCmd, genServiceCmd, genFrontendCmd, genAllCmd)
 }
 
 func parseTableInfo() (*parser.TableInfo, error) {
@@ -137,63 +134,6 @@ func runGenFrontend() error {
 	return nil
 }
 
-// === gen sql ===
-var genSqlCmd = &cobra.Command{
-	Use:   "sql",
-	Short: "生成 SQL 迁移文件",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		return runGenSql()
-	},
-}
-
-func runGenSql() error {
-	tableInfo, err := parseTableInfo()
-	if err != nil {
-		tableInfo = &parser.TableInfo{Name: flagTable}
-	}
-	data := generator.BuildTplData(buildConfig(tableInfo))
-
-	nextNum := getNextMigrationNumber()
-	upPath := filepath.Join("manifest", "migrations", fmt.Sprintf("%06d_%s.up.sql", nextNum, flagTable))
-	downPath := filepath.Join("manifest", "migrations", fmt.Sprintf("%06d_%s.down.sql", nextNum, flagTable))
-	tplPath := filepath.Join("hack", "cli", "tpl", "sql", "create_table.sql.tpl")
-
-	fmt.Printf("生成 SQL: %s\n", upPath)
-	if err := generator.RenderTemplate(tplPath, upPath, data); err != nil {
-		return err
-	}
-
-	downContent := fmt.Sprintf("DROP POLICY IF EXISTS tenant_isolation_%s ON %s.%s;\nDROP TABLE IF EXISTS %s.%s;\n",
-		flagTable, flagSchema, flagTable, flagSchema, flagTable)
-	if err := os.MkdirAll(filepath.Dir(downPath), 0755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(downPath, []byte(downContent), 0644); err != nil {
-		return err
-	}
-	fmt.Printf("生成 SQL: %s\n", downPath)
-
-	return nil
-}
-
-func getNextMigrationNumber() int {
-	entries, err := os.ReadDir(filepath.Join("manifest", "migrations"))
-	if err != nil {
-		return 2
-	}
-	maxNum := 1
-	for _, e := range entries {
-		name := e.Name()
-		parts := strings.SplitN(name, "_", 2)
-		if len(parts) >= 1 {
-			if num, err := strconv.Atoi(parts[0]); err == nil && num > maxNum {
-				maxNum = num
-			}
-		}
-	}
-	return maxNum + 1
-}
-
 // === gen all ===
 var genAllCmd = &cobra.Command{
 	Use:   "all",
@@ -217,16 +157,12 @@ var genAllCmd = &cobra.Command{
 			return fmt.Errorf("生成前端代码失败: %w", err)
 		}
 
-		fmt.Println("\n--- 生成 SQL ---")
-		if err := runGenSql(); err != nil {
-			return fmt.Errorf("生成 SQL 失败: %w", err)
-		}
-
 		fmt.Println("\n=== 代码生成完成 ===")
 		fmt.Println("后续步骤:")
-		fmt.Println("  1. cd apps/server && gf gen dao  # 生成 DAO")
-		fmt.Println("  2. 将路由注册到 internal/cmd/cmd.go")
-		fmt.Println("  3. 根据业务需求修改生成的 Service 代码")
+		fmt.Println("  1. 手动同步 manifest/init/vogo.sql 当前态初始化脚本")
+		fmt.Println("  2. cd apps/server && gf gen dao  # 生成 DAO")
+		fmt.Println("  3. 将路由注册到 internal/cmd/cmd.go")
+		fmt.Println("  4. 根据业务需求修改生成的 Service 代码")
 		return nil
 	},
 }

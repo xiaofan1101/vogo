@@ -85,11 +85,6 @@
 | `POST` | `/api/v1/admin/oper-log/clean`                         | `OperLogCleanReq`               | `monitor:oper-log:clean`                                            | 清空操作日志             |
 | `POST` | `/api/v1/admin/oper-log/delete`                        | `OperLogDeleteReq`              | `monitor:oper-log:delete`                                           | 删除操作日志             |
 | `GET`  | `/api/v1/admin/oper-log/list`                          | `OperLogListReq`                | `monitor:oper-log:list`                                             | 获取操作日志列表         |
-| `GET`  | `/api/v1/admin/ops/cron-log/list`                      | `OpsCronLogListReq`             | `ops:cron-log:list`                                                 | 获取定时任务日志         |
-| `GET`  | `/api/v1/admin/ops/health`                             | `OpsHealthReq`                  | `ops:overview:list`                                                 | 获取健康检查             |
-| `GET`  | `/api/v1/admin/ops/migration/list`                     | `OpsMigrationListReq`           | `ops:migration:list`                                                | 获取租户迁移状态         |
-| `GET`  | `/api/v1/admin/ops/overview`                           | `OpsOverviewReq`                | `ops:overview:list`                                                 | 获取运维总览             |
-| `GET`  | `/api/v1/admin/ops/storage`                            | `OpsStorageReq`                 | `ops:storage:list`                                                  | 获取存储状态             |
 | `GET`  | `/api/v1/admin/platform/audit/list`                    | `PlatformAuditListReq`          | `platform:audit:list`                                               | 获取平台审计日志         |
 | `GET`  | `/api/v1/admin/platform/backup/download`               | `TenantBackupDownloadReq`       | `tenant:backup:download`                                            | 下载租户备份文件         |
 | `POST` | `/api/v1/admin/platform/backup/export`                 | `TenantBackupExportReq`         | `tenant:backup:export`                                              | 导出租户备份             |
@@ -147,6 +142,9 @@
 | `GET`  | `/api/v1/admin/role/list`                              | `RoleListReq`                   | `system:role:list`                                                  | 获取角色列表             |
 | `GET`  | `/api/v1/admin/role/menu-ids`                          | `RoleMenuIdsReq`                | `system:role:list`                                                  | 获取角色关联的菜单ID列表 |
 | `POST` | `/api/v1/admin/role/status`                            | `RoleStatusReq`                 | `system:role:edit`                                                  | 修改角色状态             |
+| `GET`  | `/api/v1/admin/system/cron-log/list`                   | `OpsCronLogListReq`             | `ops:cron-log:list`                                                 | 获取定时任务日志         |
+| `GET`  | `/api/v1/admin/system/migration/list`                  | `OpsMigrationListReq`           | `ops:migration:list`                                                | 获取租户迁移状态         |
+| `GET`  | `/api/v1/admin/system/storage`                         | `OpsStorageReq`                 | `ops:storage:list`                                                  | 获取存储状态             |
 | `POST` | `/api/v1/admin/tenant/delete`                          | `TenantDeleteReq`               | `tenant:delete`                                                     | 删除租户                 |
 | `GET`  | `/api/v1/admin/tenant/detail`                          | `TenantDetailReq`               | `tenant:detail`                                                     | 获取租户详情             |
 | `POST` | `/api/v1/admin/tenant/edit`                            | `TenantEditReq`                 | `tenant:edit`                                                       | 创建或更新租户           |

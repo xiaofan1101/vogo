@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import { onMounted, ref } from "vue";
 
-import { getOpsStorageApi, type OpsApi } from "#/api/ops/ops";
+import { getSystemStorageApi, type SystemStatusApi } from "#/api/system/status";
 
-defineOptions({ name: "OpsStorage" });
+defineOptions({ name: "SystemStorage" });
 
 const loading = ref(false);
-const storage = ref<OpsApi.StorageInfo>();
+const storage = ref<SystemStatusApi.StorageInfo>();
 
 function formatSize(size: number) {
   if (size >= 1024 * 1024 * 1024) return `${(size / 1024 / 1024 / 1024).toFixed(2)} GB`;
@@ -18,7 +18,7 @@ function formatSize(size: number) {
 async function loadData() {
   loading.value = true;
   try {
-    storage.value = await getOpsStorageApi();
+    storage.value = await getSystemStorageApi();
   } finally {
     loading.value = false;
   }

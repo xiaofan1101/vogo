@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
@@ -124,39 +123,26 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 	execSQL(t, db, `
 		DROP SCHEMA IF EXISTS tenant_it_iso CASCADE;
 		DROP SCHEMA IF EXISTS shared CASCADE;
-		DROP TABLE IF EXISTS public.tenant_schema_version CASCADE;
-		DROP TABLE IF EXISTS public.tenant_backup_record CASCADE;
-		DROP TABLE IF EXISTS public.tenant_contract CASCADE;
-		DROP TABLE IF EXISTS public.tenant_invoice CASCADE;
-		DROP TABLE IF EXISTS public.tenant_payment CASCADE;
-		DROP TABLE IF EXISTS public.tenant_order CASCADE;
-		DROP TABLE IF EXISTS public.tenant_subscription CASCADE;
-		DROP TABLE IF EXISTS public.tenant_quota CASCADE;
-		DROP TABLE IF EXISTS public.tenant_package CASCADE;
-		DROP TABLE IF EXISTS public.tenant CASCADE;
+		DROP SCHEMA IF EXISTS public CASCADE;
+		CREATE SCHEMA public;
+		GRANT ALL ON SCHEMA public TO public;
 	`)
 
-	paths, err := filepath.Glob(filepath.Join("..", "..", "manifest", "migrations", "*.up.sql"))
+	initPath := filepath.Join("..", "..", "manifest", "init", "vogo.sql")
+	content, err := os.ReadFile(initPath)
 	if err != nil {
-		t.Fatalf("glob migrations failed: %v", err)
+		t.Fatalf("read init sql failed: %v", err)
 	}
-	sort.Strings(paths)
-	for _, path := range paths {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read migration %s failed: %v", path, err)
-		}
-		tx, err := db.Begin()
-		if err != nil {
-			t.Fatalf("begin migration %s failed: %v", path, err)
-		}
-		if _, err = tx.Exec(string(content)); err != nil {
-			_ = tx.Rollback()
-			t.Fatalf("apply migration %s failed: %v", path, err)
-		}
-		if err = tx.Commit(); err != nil {
-			t.Fatalf("commit migration %s failed: %v", path, err)
-		}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("begin init sql failed: %v", err)
+	}
+	if _, err = tx.Exec(string(content)); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("apply init sql failed: %v", err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatalf("commit init sql failed: %v", err)
 	}
 }
 

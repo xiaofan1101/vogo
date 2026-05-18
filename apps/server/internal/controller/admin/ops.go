@@ -11,14 +11,6 @@ var Ops = cOps{}
 
 type cOps struct{}
 
-func (c *cOps) Overview(ctx context.Context, req *v1.OpsOverviewReq) (res *v1.OpsOverviewRes, err error) {
-	return service.Ops().Overview(ctx)
-}
-
-func (c *cOps) Health(ctx context.Context, req *v1.OpsHealthReq) (res *v1.OpsHealthRes, err error) {
-	return service.Ops().Health(ctx)
-}
-
 func (c *cOps) CronLogList(ctx context.Context, req *v1.OpsCronLogListReq) (res *v1.OpsCronLogListRes, err error) {
 	return service.Ops().CronLogList(ctx, req)
 }

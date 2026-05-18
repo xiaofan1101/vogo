@@ -49,3 +49,34 @@ func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 		t.Assert(strings.Contains(text, `strings.HasPrefix(path, "/api/")`), true)
 	})
 }
+
+func TestOpsRoutesExcludeDeletedOverview(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		t.Assert(strings.Contains(text, `group.Group("/ops"`), false)
+		t.Assert(strings.Contains(text, `group.Group("/monitor"`), true)
+		t.Assert(strings.Contains(text, `group.Group("/system"`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Overview)`), false)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Health)`), false)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.CronLogList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.MigrationList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Storage)`), true)
+	})
+}
+
+func TestLogoutRouteIsMountedBeforeAdminAuth(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		logoutIndex := strings.Index(text, `group.Bind(admin.Auth.Logout)`)
+		adminAuthIndex := strings.Index(text, `group.Middleware(middleware.AdminAuth)`)
+		t.AssertNE(logoutIndex, -1)
+		t.AssertNE(adminAuthIndex, -1)
+		t.AssertLT(logoutIndex, adminAuthIndex)
+	})
+}

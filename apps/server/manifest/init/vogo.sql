@@ -1319,7 +1319,7 @@ VALUES
   (100, 'default', 0, 1, '0/', 'Dashboard', 'Dashboard', '/dashboard', '', 'lucide:layout-dashboard', 1, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (101, 'default', 100, 2, '0/100/', 'Analytics', '分析页', '/analytics', '#/views/dashboard/analytics/index.vue', 'lucide:area-chart', 2, '', '', FALSE, TRUE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (102, 'default', 100, 2, '0/100/', 'Workspace', '工作台', '/workspace', '#/views/dashboard/workspace/index.vue', 'carbon:workspace', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (200, 'default', 0, 1, '0/', 'System', '系统管理', '/system', '', 'lucide:settings', 1, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (200, 'default', 0, 1, '0/', 'System', '系统管理', '/system', '', 'lucide:settings', 1, '', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (201, 'default', 200, 2, '0/200/', 'UserManagement', '用户管理', '/system/user', '#/views/system/user/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (202, 'default', 200, 2, '0/200/', 'RoleManagement', '角色管理', '/system/role', '#/views/system/role/index.vue', 'lucide:shield', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (203, 'default', 200, 2, '0/200/', 'MenuManagement', '菜单管理', '/system/menu', '#/views/system/menu/index.vue', 'lucide:list-tree', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1354,11 +1354,9 @@ VALUES
   (701, 'default', 700, 2, '0/700/', 'CmsCategory', '内容分类', '/cms/category', '#/views/cms/category/index.vue', 'lucide:folder-tree', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (702, 'default', 700, 2, '0/700/', 'CmsArticle', '文章管理', '/cms/article', '#/views/cms/article/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (703, 'default', 700, 2, '0/700/', 'CmsBlock', '页面区块', '/cms/block', '#/views/cms/block/index.vue', 'lucide:layout-template', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (800, 'default', 0, 1, '0/', 'Ops', '运维管理', '/ops', '', 'lucide:server-cog', 1, '', '', FALSE, FALSE, 1, 21, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (801, 'default', 800, 2, '0/800/', 'OpsOverview', '运维总览', '/ops/overview', '#/views/ops/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (802, 'default', 800, 2, '0/800/', 'OpsCronLog', '任务日志', '/ops/cron-log', '#/views/ops/cron-log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', 800, 2, '0/800/', 'OpsMigration', '迁移状态', '/ops/migration', '#/views/ops/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', 800, 2, '0/800/', 'OpsStorage', '存储状态', '/ops/storage', '#/views/ops/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (802, 'default', 200, 2, '0/200/', 'SystemCronLog', '任务日志', '/system/cron-log', '#/views/system/cron-log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration', '#/views/system/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', '查看分析统计', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2010, 'default', 201, 3, '0/200/201/', 'UserList', '查看用户', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2011, 'default', 201, 3, '0/200/201/', 'UserAdd', '新增用户', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1474,10 +1472,9 @@ VALUES
   (7031, 'default', 703, 3, '0/700/703/', 'CmsBlockAdd', '新增页面区块', '', '', '', 3, 'cms:block:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7032, 'default', 703, 3, '0/700/703/', 'CmsBlockEdit', '编辑页面区块', '', '', '', 3, 'cms:block:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7033, 'default', 703, 3, '0/700/703/', 'CmsBlockDelete', '删除页面区块', '', '', '', 3, 'cms:block:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8010, 'default', 801, 3, '0/800/801/', 'OpsOverviewView', '查看运维总览', '', '', '', 3, 'ops:overview:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8020, 'default', 802, 3, '0/800/802/', 'OpsCronLogList', '查看任务日志', '', '', '', 3, 'ops:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8030, 'default', 803, 3, '0/800/803/', 'OpsMigrationList', '查看迁移状态', '', '', '', 3, 'ops:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8040, 'default', 804, 3, '0/800/804/', 'OpsStorageList', '查看存储状态', '', '', '', 3, 'ops:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
+  (8020, 'default', 802, 3, '0/200/802/', 'SystemCronLogList', '查看任务日志', '', '', '', 3, 'ops:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'ops:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'ops:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
 
 -- seed: shared.admin_post
@@ -1627,8 +1624,6 @@ VALUES
   (13006, 'default', 1, 701, NOW()),
   (13007, 'default', 1, 702, NOW()),
   (13008, 'default', 1, 703, NOW()),
-  (13009, 'default', 1, 800, NOW()),
-  (13010, 'default', 1, 801, NOW()),
   (13011, 'default', 1, 802, NOW()),
   (13012, 'default', 1, 803, NOW()),
   (13013, 'default', 1, 804, NOW()),
@@ -1657,7 +1652,6 @@ VALUES
   (13036, 'default', 1, 7031, NOW()),
   (13037, 'default', 1, 7032, NOW()),
   (13038, 'default', 1, 7033, NOW()),
-  (13039, 'default', 1, 8010, NOW()),
   (13040, 'default', 1, 8020, NOW()),
   (13041, 'default', 1, 8030, NOW()),
   (13042, 'default', 1, 8040, NOW())

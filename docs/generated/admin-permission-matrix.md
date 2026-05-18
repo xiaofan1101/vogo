@@ -80,11 +80,6 @@
 | `POST` | `/api/v1/admin/oper-log/clean`                         | `monitor:oper-log:clean`                                            |
 | `POST` | `/api/v1/admin/oper-log/delete`                        | `monitor:oper-log:delete`                                           |
 | `GET`  | `/api/v1/admin/oper-log/list`                          | `monitor:oper-log:list`                                             |
-| `GET`  | `/api/v1/admin/ops/cron-log/list`                      | `ops:cron-log:list`                                                 |
-| `GET`  | `/api/v1/admin/ops/health`                             | `ops:overview:list`                                                 |
-| `GET`  | `/api/v1/admin/ops/migration/list`                     | `ops:migration:list`                                                |
-| `GET`  | `/api/v1/admin/ops/overview`                           | `ops:overview:list`                                                 |
-| `GET`  | `/api/v1/admin/ops/storage`                            | `ops:storage:list`                                                  |
 | `GET`  | `/api/v1/admin/platform/audit/list`                    | `platform:audit:list`                                               |
 | `GET`  | `/api/v1/admin/platform/backup/download`               | `tenant:backup:download`                                            |
 | `POST` | `/api/v1/admin/platform/backup/export`                 | `tenant:backup:export`                                              |
@@ -142,6 +137,9 @@
 | `GET`  | `/api/v1/admin/role/list`                              | `system:role:list`                                                  |
 | `GET`  | `/api/v1/admin/role/menu-ids`                          | `system:role:list`                                                  |
 | `POST` | `/api/v1/admin/role/status`                            | `system:role:edit`                                                  |
+| `GET`  | `/api/v1/admin/system/cron-log/list`                   | `ops:cron-log:list`                                                 |
+| `GET`  | `/api/v1/admin/system/migration/list`                  | `ops:migration:list`                                                |
+| `GET`  | `/api/v1/admin/system/storage`                         | `ops:storage:list`                                                  |
 | `POST` | `/api/v1/admin/tenant/delete`                          | `tenant:delete`                                                     |
 | `GET`  | `/api/v1/admin/tenant/detail`                          | `tenant:detail`                                                     |
 | `POST` | `/api/v1/admin/tenant/edit`                            | `tenant:edit`                                                       |

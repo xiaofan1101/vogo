@@ -4,7 +4,7 @@
 
 **Goal:** Build unified tenant-scoped members, CMS-driven SaaS portal, and ops management on top of the existing Vogo SaaS backend.
 
-**Architecture:** Keep `admin_user` as the backend operator identity and add `tenant_member` as the frontend/business member identity scoped by `tenant_id`. CMS tables are tenant-scoped and drive both the platform portal and tenant portals. Ops management reuses existing monitor, cron log, tenant migration, and storage primitives with admin permission checks.
+**Architecture:** Keep `admin_user` as the backend operator identity and add `tenant_member` as the frontend/business member identity scoped by `tenant_id`. CMS tables are tenant-scoped and drive both the platform portal and tenant portals. Task logs, tenant migration status, and storage status are system-management pages protected by admin permission checks.
 
 **Tech Stack:** GoFrame v2 backend, PostgreSQL migrations with RLS, Vue 3 + TypeScript + Vite, Ant Design Vue admin, a new lightweight Vue portal app.
 
@@ -31,23 +31,20 @@
   - `apps/server/internal/cmd/cmd.go`
   - `apps/server/internal/middleware/permission.go`
   - `apps/server/internal/service/tenant_scope.go`
-- Create migrations:
-  - `apps/server/manifest/migrations/000028_member_cms_ops.up.sql`
-  - `apps/server/manifest/migrations/000028_member_cms_ops.down.sql`
-  - `apps/server/manifest/tenant_migrations/000005_member_cms_ops.up.sql`
+- Maintain current-state init SQL:
+  - `apps/server/manifest/init/vogo.sql`
 - Create backend tests:
   - `apps/server/utility/jwt_test.go`
   - `apps/server/internal/service/member_test.go`
   - `apps/server/internal/service/cms_test.go`
-  - `apps/server/internal/service/ops_test.go`
   - `apps/server/internal/middleware/permission_test.go`
 - Create admin frontend API and pages:
   - `apps/web-antd-vogo/src/api/member/member.ts`
   - `apps/web-antd-vogo/src/api/cms/cms.ts`
-  - `apps/web-antd-vogo/src/api/ops/ops.ts`
+  - `apps/web-antd-vogo/src/api/system/status.ts`
   - `apps/web-antd-vogo/src/router/routes/modules/member.ts`
   - `apps/web-antd-vogo/src/router/routes/modules/cms.ts`
-  - `apps/web-antd-vogo/src/router/routes/modules/ops.ts`
+  - `apps/web-antd-vogo/src/router/routes/modules/system.ts`
   - `apps/web-antd-vogo/src/views/member/list/index.vue`
   - `apps/web-antd-vogo/src/views/member/level/index.vue`
   - `apps/web-antd-vogo/src/views/member/points-log/index.vue`
@@ -55,10 +52,9 @@
   - `apps/web-antd-vogo/src/views/cms/category/index.vue`
   - `apps/web-antd-vogo/src/views/cms/article/index.vue`
   - `apps/web-antd-vogo/src/views/cms/block/index.vue`
-  - `apps/web-antd-vogo/src/views/ops/overview/index.vue`
-  - `apps/web-antd-vogo/src/views/ops/cron-log/index.vue`
-  - `apps/web-antd-vogo/src/views/ops/migration/index.vue`
-  - `apps/web-antd-vogo/src/views/ops/storage/index.vue`
+  - `apps/web-antd-vogo/src/views/system/cron-log/index.vue`
+  - `apps/web-antd-vogo/src/views/system/migration/index.vue`
+  - `apps/web-antd-vogo/src/views/system/storage/index.vue`
 - Create portal app:
   - `apps/portal/package.json`
   - `apps/portal/index.html`
@@ -127,16 +123,14 @@ Run: `cd apps/server && go test ./utility ./internal/service -run 'TestMemberAcc
 
 Expected: PASS.
 
-## Task 2: Database Migrations And Tenant Scope
+## Task 2: Current-State Init SQL And Tenant Scope
 
 **Files:**
 
-- Create: `apps/server/manifest/migrations/000028_member_cms_ops.up.sql`
-- Create: `apps/server/manifest/migrations/000028_member_cms_ops.down.sql`
-- Create: `apps/server/manifest/tenant_migrations/000005_member_cms_ops.up.sql`
+- Modify: `apps/server/manifest/init/vogo.sql`
 - Modify: `apps/server/internal/service/tenant_scope.go`
 
-- [ ] **Step 1: Write migration content**
+- [ ] **Step 1: Update current-state init SQL**
 
 Create tenant-scoped tables for `tenant_member_level`, `tenant_member`, `tenant_member_points_log`, `tenant_member_login_log`, `cms_category`, `cms_article`, `cms_page`, and `cms_block`, plus menu seed data and permission buttons.
 
@@ -144,9 +138,9 @@ Create tenant-scoped tables for `tenant_member_level`, `tenant_member`, `tenant_
 
 Add the new table names to `tenantScopedTables` so isolated schema tenants can resolve qualified table names.
 
-- [ ] **Step 3: Verify migration hygiene**
+- [ ] **Step 3: Verify init SQL hygiene**
 
-Run: `git diff --check apps/server/manifest/migrations/000028_member_cms_ops.up.sql apps/server/manifest/migrations/000028_member_cms_ops.down.sql apps/server/manifest/tenant_migrations/000005_member_cms_ops.up.sql apps/server/internal/service/tenant_scope.go`
+Run: `git diff --check apps/server/manifest/init/vogo.sql apps/server/internal/service/tenant_scope.go`
 
 Expected: no output.
 
@@ -235,45 +229,23 @@ Run: `cd apps/server && go test ./internal/service ./internal/middleware -run 'T
 
 Expected: PASS.
 
-## Task 5: Ops Backend APIs
+## Task 5: System Status Backend APIs
 
 **Files:**
 
 - Create: `apps/server/api/admin/v1/ops.go`
 - Create: `apps/server/internal/controller/admin/ops.go`
 - Create: `apps/server/internal/service/ops.go`
-- Create: `apps/server/internal/service/ops_test.go`
 - Modify: `apps/server/internal/cmd/cmd.go`
 - Modify: `apps/server/internal/middleware/permission.go`
 
-- [ ] **Step 1: Write failing ops status test**
+- [ ] **Step 1: Implement contracts, controller, service, routes, permissions**
 
-```go
-func TestBuildOpsStatus(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		item := buildOpsStatus("database", true, "")
-		t.Assert(item.Name, "database")
-		t.Assert(item.Status, "ok")
-		item = buildOpsStatus("redis", false, "dial failed")
-		t.Assert(item.Status, "error")
-		t.Assert(item.Message, "dial failed")
-	})
-}
-```
+Implement task-log, migration-state, and storage-state endpoints under `/api/v1/admin/system/...`.
 
-- [ ] **Step 2: Run failing ops test**
+- [ ] **Step 2: Verify permissions**
 
-Run: `cd apps/server && go test ./internal/service -run TestBuildOpsStatus`
-
-Expected: FAIL because ops status helpers do not exist.
-
-- [ ] **Step 3: Implement ops contracts, controller, service, routes, permissions**
-
-Implement overview, health, cron-log, migration, and storage endpoints.
-
-- [ ] **Step 4: Verify ops tests**
-
-Run: `cd apps/server && go test ./internal/service ./internal/middleware -run 'TestBuildOpsStatus|TestPermissionCodesForExtendedRoutes'`
+Run: `cd apps/server && go test ./internal/middleware -run TestPermissionCodesForExtendedRoutes`
 
 Expected: PASS.
 
@@ -285,15 +257,15 @@ Expected: PASS.
 
 - [ ] **Step 1: Create API clients**
 
-Create typed request wrappers for member, CMS, and ops endpoints.
+Create typed request wrappers for member, CMS, and system status endpoints.
 
 - [ ] **Step 2: Create route modules**
 
-Add member, CMS, and ops route modules using lazy-loaded Vben routes.
+Add member and CMS route modules, and attach task-log, migration-state, and storage-state pages to the existing system route module.
 
 - [ ] **Step 3: Create list-oriented Ant Design Vue pages**
 
-Build dense management pages for member list, levels, points logs, login logs, categories, articles, blocks, ops overview, cron logs, migration state, and storage status.
+Build dense management pages for member list, levels, points logs, login logs, categories, articles, blocks, task logs, migration state, and storage status.
 
 - [ ] **Step 4: Verify admin app typecheck**
 

@@ -128,21 +128,15 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 		GRANT ALL ON SCHEMA public TO public;
 	`)
 
-	initPath := filepath.Join("..", "..", "manifest", "init", "vogo.sql")
-	content, err := os.ReadFile(initPath)
-	if err != nil {
-		t.Fatalf("read init sql failed: %v", err)
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		t.Fatalf("begin init sql failed: %v", err)
-	}
-	if _, err = tx.Exec(string(content)); err != nil {
-		_ = tx.Rollback()
-		t.Fatalf("apply init sql failed: %v", err)
-	}
-	if err = tx.Commit(); err != nil {
-		t.Fatalf("commit init sql failed: %v", err)
+	for _, filename := range []string{"public.sql", "shared.sql"} {
+		initPath := filepath.Join("..", "..", "manifest", "sql", filename)
+		content, err := os.ReadFile(initPath)
+		if err != nil {
+			t.Fatalf("read init sql %s failed: %v", filename, err)
+		}
+		if _, err = db.Exec(string(content)); err != nil {
+			t.Fatalf("apply init sql %s failed: %v", filename, err)
+		}
 	}
 }
 

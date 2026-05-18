@@ -32,7 +32,8 @@
   - `apps/server/internal/middleware/permission.go`
   - `apps/server/internal/service/tenant_scope.go`
 - Maintain current-state init SQL:
-  - `apps/server/manifest/init/vogo.sql`
+  - `apps/server/manifest/sql/public.sql`
+  - `apps/server/manifest/sql/shared.sql`
 - Create backend tests:
   - `apps/server/utility/jwt_test.go`
   - `apps/server/internal/service/member_test.go`
@@ -127,7 +128,8 @@ Expected: PASS.
 
 **Files:**
 
-- Modify: `apps/server/manifest/init/vogo.sql`
+- Modify: `apps/server/manifest/sql/public.sql`
+- Modify: `apps/server/manifest/sql/shared.sql`
 - Modify: `apps/server/internal/service/tenant_scope.go`
 
 - [ ] **Step 1: Update current-state init SQL**
@@ -140,7 +142,7 @@ Add the new table names to `tenantScopedTables` so isolated schema tenants can r
 
 - [ ] **Step 3: Verify init SQL hygiene**
 
-Run: `git diff --check apps/server/manifest/init/vogo.sql apps/server/internal/service/tenant_scope.go`
+Run: `git diff --check apps/server/manifest/sql/public.sql apps/server/manifest/sql/shared.sql apps/server/internal/service/tenant_scope.go`
 
 Expected: no output.
 

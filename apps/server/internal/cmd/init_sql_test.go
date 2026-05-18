@@ -11,11 +11,11 @@ import (
 
 func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		raw, err := os.ReadFile("../../manifest/init/vogo.sql")
-		t.AssertNil(err)
+		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")
+		sharedSQL := readInitSQL(t, "../../manifest/sql/shared.sql")
 
-		sql := string(raw)
-		required := []string{
+		requiredPublic := []string{
+			"CREATE SCHEMA IF NOT EXISTS public",
 			"CREATE TABLE public.tenant",
 			"CREATE TABLE public.tenant_package",
 			"CREATE TABLE public.tenant_schema_version",
@@ -27,6 +27,15 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE public.tenant_backup_record",
 			"CREATE TABLE public.platform_audit_log",
 			"CREATE TABLE public.cron_distributed_lock",
+			"INSERT INTO public.tenant",
+		}
+		for _, needle := range requiredPublic {
+			t.Assert(strings.Contains(publicSQL, needle), true)
+		}
+		t.Assert(strings.Contains(publicSQL, "shared."), false)
+
+		requiredShared := []string{
+			"CREATE SCHEMA IF NOT EXISTS shared",
 			"CREATE TABLE shared.admin_user",
 			"CREATE TABLE shared.sys_log",
 			"CREATE TABLE shared.sys_attachment_delete_queue",
@@ -53,9 +62,10 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"#/views/system/migration/index.vue",
 			"#/views/system/storage/index.vue",
 		}
-		for _, needle := range required {
-			t.Assert(strings.Contains(sql, needle), true)
+		for _, needle := range requiredShared {
+			t.Assert(strings.Contains(sharedSQL, needle), true)
 		}
+		t.Assert(strings.Contains(sharedSQL, "public."), false)
 
 		forbidden := []string{
 			"'vben'",
@@ -83,9 +93,16 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"#/views/monitor/storage/index.vue",
 		}
 		for _, needle := range forbidden {
-			t.Assert(strings.Contains(sql, needle), false)
+			t.Assert(strings.Contains(publicSQL, needle), false)
+			t.Assert(strings.Contains(sharedSQL, needle), false)
 		}
 	})
+}
+
+func readInitSQL(t *gtest.T, path string) string {
+	raw, err := os.ReadFile(path)
+	t.AssertNil(err)
+	return string(raw)
 }
 
 func TestOnlyCurrentInitSQLIsKeptForDevelopment(t *testing.T) {
@@ -102,11 +119,17 @@ func TestOnlyCurrentInitSQLIsKeptForDevelopment(t *testing.T) {
 			return nil
 		})
 		t.AssertNil(err)
-		t.Assert(sqlFiles, []string{"../../manifest/init/vogo.sql"})
+		t.Assert(sqlFiles, []string{
+			"../../manifest/sql/public.sql",
+			"../../manifest/sql/shared.sql",
+		})
 
-		initMatches, err := filepath.Glob("../../manifest/init/*.sql")
+		initMatches, err := filepath.Glob("../../manifest/sql/*.sql")
 		t.AssertNil(err)
-		t.Assert(initMatches, []string{"../../manifest/init/vogo.sql"})
+		t.Assert(initMatches, []string{
+			"../../manifest/sql/public.sql",
+			"../../manifest/sql/shared.sql",
+		})
 
 		migrationMatches, err := filepath.Glob("../../manifest/migrations/*.sql")
 		t.AssertNil(err)

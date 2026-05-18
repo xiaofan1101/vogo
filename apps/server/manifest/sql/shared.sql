@@ -1,5 +1,5 @@
 -- ============================================
--- Vogo 后台管理系统 - 当前态数据库初始化脚本
+-- Vogo 后台管理系统 - shared schema 当前态初始化脚本
 -- 生成日期: 2026-05-18
 -- 说明: 当前线上一次性建库快照，不包含历史迁移过程。
 -- ============================================
@@ -9,297 +9,6 @@ BEGIN;
 CREATE SCHEMA IF NOT EXISTS shared;
 
 SELECT set_config('app.tenant_id', 'default', false);
-
--- public.cron_distributed_lock
-CREATE TABLE public.cron_distributed_lock (
-    lock_key character varying(200) NOT NULL,
-    owner character varying(64) DEFAULT ''::character varying NOT NULL,
-    expires_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT cron_distributed_lock_pkey PRIMARY KEY (lock_key)
-);
-
--- public.platform_audit_log
-CREATE TABLE public.platform_audit_log (
-    id character varying(32) NOT NULL,
-    module character varying(64) NOT NULL,
-    action character varying(64) NOT NULL,
-    target_id character varying(128) DEFAULT ''::character varying NOT NULL,
-    actor_id bigint,
-    actor_name character varying(64) DEFAULT ''::character varying NOT NULL,
-    trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
-    before_data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    after_data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT platform_audit_log_pkey PRIMARY KEY (id)
-);
-
--- public.tenant
-CREATE TABLE public.tenant (
-    id character varying(32) NOT NULL,
-    name character varying(100) NOT NULL,
-    schema_mode character varying(20) DEFAULT 'shared'::character varying,
-    schema_name character varying(64) DEFAULT 'shared'::character varying,
-    db_host character varying(255),
-    status smallint DEFAULT 1,
-    remark text,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    package_id character varying(32),
-    contact_name character varying(50),
-    contact_phone character varying(20),
-    contact_email character varying(100),
-    domain character varying(200),
-    logo character varying(500),
-    theme jsonb DEFAULT '{}'::jsonb,
-    expire_at timestamp with time zone,
-    grace_days integer DEFAULT 7,
-    sort integer DEFAULT 0,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    deleted_at timestamp with time zone,
-    archive_status character varying(16) DEFAULT 'active'::character varying NOT NULL,
-    archived_at timestamp with time zone,
-    purge_after timestamp with time zone,
-    system_name character varying(100) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_backup_record
-CREATE TABLE public.tenant_backup_record (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    type character varying(16) DEFAULT 'manual'::character varying NOT NULL,
-    status character varying(16) DEFAULT 'running'::character varying NOT NULL,
-    path character varying(1024) DEFAULT ''::character varying NOT NULL,
-    size bigint DEFAULT 0 NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    driver character varying(16) DEFAULT 'local'::character varying NOT NULL,
-    object_key character varying(1024) DEFAULT ''::character varying NOT NULL,
-    url character varying(1024) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_backup_record_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_contract
-CREATE TABLE public.tenant_contract (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    order_id character varying(32) NOT NULL,
-    name character varying(200) NOT NULL,
-    attachment_id bigint DEFAULT 0 NOT NULL,
-    attachment_url character varying(512) DEFAULT ''::character varying NOT NULL,
-    status character varying(16) DEFAULT 'draft'::character varying NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    reviewed_by bigint,
-    reviewed_at timestamp with time zone,
-    archived_at timestamp with time zone,
-    CONSTRAINT tenant_contract_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_invoice
-CREATE TABLE public.tenant_invoice (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    order_id character varying(32) NOT NULL,
-    title character varying(200) NOT NULL,
-    tax_no character varying(64) DEFAULT ''::character varying NOT NULL,
-    amount_cents bigint DEFAULT 0 NOT NULL,
-    status character varying(16) DEFAULT 'applied'::character varying NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    invoice_no character varying(64) DEFAULT ''::character varying NOT NULL,
-    issued_at timestamp with time zone,
-    attachment_id bigint DEFAULT 0 NOT NULL,
-    file_url character varying(512) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_invoice_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_order
-CREATE TABLE public.tenant_order (
-    id character varying(32) NOT NULL,
-    order_no character varying(64) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    package_id character varying(32) NOT NULL,
-    subject character varying(200) DEFAULT ''::character varying NOT NULL,
-    amount_cents bigint DEFAULT 0 NOT NULL,
-    currency character varying(8) DEFAULT 'CNY'::character varying NOT NULL,
-    months integer DEFAULT 1 NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    pay_method character varying(32) DEFAULT ''::character varying NOT NULL,
-    paid_at timestamp with time zone,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT tenant_order_pkey PRIMARY KEY (id),
-    CONSTRAINT tenant_order_order_no_key UNIQUE (order_no)
-);
-
--- public.tenant_package
-CREATE TABLE public.tenant_package (
-    id character varying(32) NOT NULL,
-    name character varying(100) NOT NULL,
-    code character varying(50) NOT NULL,
-    max_users integer DEFAULT 0,
-    max_storage bigint DEFAULT 0,
-    max_apps integer DEFAULT 0,
-    menu_ids jsonb DEFAULT '[]'::jsonb,
-    status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
-    remark text,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    version integer DEFAULT 1 NOT NULL,
-    monthly_price_cents bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT tenant_package_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_package_sync_record
-CREATE TABLE public.tenant_package_sync_record (
-    id character varying(32) NOT NULL,
-    package_id character varying(32) NOT NULL,
-    package_version integer NOT NULL,
-    tenant_count integer DEFAULT 0 NOT NULL,
-    add_only boolean DEFAULT true NOT NULL,
-    operator_id bigint,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_package_sync_record_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_payment
-CREATE TABLE public.tenant_payment (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    order_id character varying(32) NOT NULL,
-    provider character varying(32) NOT NULL,
-    provider_trade_no character varying(128) NOT NULL,
-    callback_id character varying(192) NOT NULL,
-    amount_cents bigint DEFAULT 0 NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    raw_payload jsonb DEFAULT '{}'::jsonb NOT NULL,
-    paid_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_payment_pkey PRIMARY KEY (id),
-    CONSTRAINT tenant_payment_callback_id_key UNIQUE (callback_id)
-);
-
--- public.tenant_payment_reconcile
-CREATE TABLE public.tenant_payment_reconcile (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    payment_id character varying(32) NOT NULL,
-    order_id character varying(32) NOT NULL,
-    provider character varying(32) DEFAULT ''::character varying NOT NULL,
-    provider_trade_no character varying(128) DEFAULT ''::character varying NOT NULL,
-    status character varying(16) DEFAULT 'matched'::character varying NOT NULL,
-    diff_cents bigint DEFAULT 0 NOT NULL,
-    checked_at timestamp with time zone DEFAULT now(),
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_payment_reconcile_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_quota
-CREATE TABLE public.tenant_quota (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    quota_key character varying(50) NOT NULL,
-    quota_value bigint DEFAULT 0 NOT NULL,
-    status smallint DEFAULT 1,
-    sort integer DEFAULT 0,
-    remark text,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT tenant_quota_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_refund
-CREATE TABLE public.tenant_refund (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    order_id character varying(32) NOT NULL,
-    amount_cents bigint DEFAULT 0 NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    reason text DEFAULT ''::text NOT NULL,
-    refunded_at timestamp with time zone,
-    created_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_refund_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_renewal_record
-CREATE TABLE public.tenant_renewal_record (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    months integer NOT NULL,
-    old_expire_at timestamp with time zone,
-    new_expire_at timestamp with time zone NOT NULL,
-    operator_id bigint,
-    remark text,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_renewal_record_pkey PRIMARY KEY (id)
-);
-
--- public.tenant_schema_version
-CREATE TABLE public.tenant_schema_version (
-    tenant_id character varying(32) NOT NULL,
-    schema_name character varying(64) NOT NULL,
-    version character varying(32) DEFAULT '000000'::character varying NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    applied_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_schema_version_pkey PRIMARY KEY (tenant_id)
-);
-
--- public.tenant_subscription
-CREATE TABLE public.tenant_subscription (
-    id character varying(32) NOT NULL,
-    tenant_id character varying(32) NOT NULL,
-    package_id character varying(32) NOT NULL,
-    status character varying(16) DEFAULT 'active'::character varying NOT NULL,
-    start_at timestamp with time zone,
-    expire_at timestamp with time zone,
-    auto_renew boolean DEFAULT false NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT tenant_subscription_pkey PRIMARY KEY (id)
-);
 
 -- shared.admin_dept
 CREATE TABLE shared.admin_dept (
@@ -323,7 +32,6 @@ CREATE TABLE shared.admin_dept (
     deleted_at timestamp with time zone,
     CONSTRAINT admin_dept_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_menu
 CREATE TABLE shared.admin_menu (
     id bigint NOT NULL,
@@ -352,7 +60,6 @@ CREATE TABLE shared.admin_menu (
     deleted_at timestamp with time zone,
     CONSTRAINT admin_menu_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_notice
 CREATE TABLE shared.admin_notice (
     id bigint NOT NULL,
@@ -371,7 +78,6 @@ CREATE TABLE shared.admin_notice (
     deleted_at timestamp with time zone,
     CONSTRAINT admin_notice_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_post
 CREATE TABLE shared.admin_post (
     id bigint NOT NULL,
@@ -389,7 +95,6 @@ CREATE TABLE shared.admin_post (
     deleted_at timestamp with time zone,
     CONSTRAINT admin_post_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_role
 CREATE TABLE shared.admin_role (
     id bigint NOT NULL,
@@ -408,7 +113,6 @@ CREATE TABLE shared.admin_role (
     deleted_at timestamp with time zone,
     CONSTRAINT admin_role_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_role_menu
 CREATE TABLE shared.admin_role_menu (
     id bigint NOT NULL,
@@ -418,7 +122,6 @@ CREATE TABLE shared.admin_role_menu (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT admin_role_menu_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_user
 CREATE TABLE shared.admin_user (
     id bigint NOT NULL,
@@ -444,7 +147,6 @@ CREATE TABLE shared.admin_user (
     must_change_password boolean DEFAULT false NOT NULL,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id)
 );
-
 -- shared.admin_user_role
 CREATE TABLE shared.admin_user_role (
     id bigint NOT NULL,
@@ -454,7 +156,6 @@ CREATE TABLE shared.admin_user_role (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT admin_user_role_pkey PRIMARY KEY (id)
 );
-
 -- shared.cms_article
 CREATE TABLE shared.cms_article (
     id bigint NOT NULL,
@@ -480,7 +181,6 @@ CREATE TABLE shared.cms_article (
     deleted_at timestamp with time zone,
     CONSTRAINT cms_article_pkey PRIMARY KEY (id)
 );
-
 -- shared.cms_block
 CREATE TABLE shared.cms_block (
     id bigint NOT NULL,
@@ -503,7 +203,6 @@ CREATE TABLE shared.cms_block (
     deleted_at timestamp with time zone,
     CONSTRAINT cms_block_pkey PRIMARY KEY (id)
 );
-
 -- shared.cms_category
 CREATE TABLE shared.cms_category (
     id bigint NOT NULL,
@@ -523,7 +222,6 @@ CREATE TABLE shared.cms_category (
     deleted_at timestamp with time zone,
     CONSTRAINT cms_category_pkey PRIMARY KEY (id)
 );
-
 -- shared.cms_page
 CREATE TABLE shared.cms_page (
     id bigint NOT NULL,
@@ -542,7 +240,6 @@ CREATE TABLE shared.cms_page (
     deleted_at timestamp with time zone,
     CONSTRAINT cms_page_pkey PRIMARY KEY (id)
 );
-
 -- shared.gen_codes
 CREATE TABLE shared.gen_codes (
     id bigint NOT NULL,
@@ -568,7 +265,6 @@ CREATE TABLE shared.gen_codes (
     deleted_at timestamp with time zone,
     CONSTRAINT gen_codes_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_app
 CREATE TABLE shared.sys_app (
     id bigint NOT NULL,
@@ -586,7 +282,6 @@ CREATE TABLE shared.sys_app (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_app_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_attachment
 CREATE TABLE shared.sys_attachment (
     id bigint NOT NULL,
@@ -607,7 +302,6 @@ CREATE TABLE shared.sys_attachment (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_attachment_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_attachment_delete_queue
 CREATE TABLE shared.sys_attachment_delete_queue (
     id bigint NOT NULL,
@@ -623,7 +317,6 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     processed_at timestamp with time zone,
     CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_config
 CREATE TABLE shared.sys_config (
     id bigint NOT NULL,
@@ -644,7 +337,6 @@ CREATE TABLE shared.sys_config (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_config_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_cron
 CREATE TABLE shared.sys_cron (
     id bigint NOT NULL,
@@ -666,7 +358,6 @@ CREATE TABLE shared.sys_cron (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_cron_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_cron_log
 CREATE TABLE shared.sys_cron_log (
     id bigint NOT NULL,
@@ -680,7 +371,6 @@ CREATE TABLE shared.sys_cron_log (
     finished_at timestamp with time zone,
     CONSTRAINT sys_cron_log_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_dict_data
 CREATE TABLE shared.sys_dict_data (
     id bigint NOT NULL,
@@ -702,7 +392,6 @@ CREATE TABLE shared.sys_dict_data (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_dict_data_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_dict_type
 CREATE TABLE shared.sys_dict_type (
     id bigint NOT NULL,
@@ -720,7 +409,6 @@ CREATE TABLE shared.sys_dict_type (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_dict_type_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_log
 CREATE TABLE shared.sys_log (
     id bigint NOT NULL,
@@ -739,7 +427,6 @@ CREATE TABLE shared.sys_log (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT sys_log_pkey PRIMARY KEY (id)
 );
-
 -- shared.sys_login_log
 CREATE TABLE shared.sys_login_log (
     id bigint NOT NULL,
@@ -754,7 +441,6 @@ CREATE TABLE shared.sys_login_log (
     login_time timestamp with time zone DEFAULT now(),
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (id)
 );
-
 -- shared.tenant_member
 CREATE TABLE shared.tenant_member (
     id bigint NOT NULL,
@@ -779,7 +465,6 @@ CREATE TABLE shared.tenant_member (
     deleted_at timestamp with time zone,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id)
 );
-
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
     id bigint NOT NULL,
@@ -799,7 +484,6 @@ CREATE TABLE shared.tenant_member_level (
     deleted_at timestamp with time zone,
     CONSTRAINT tenant_member_level_pkey PRIMARY KEY (id)
 );
-
 -- shared.tenant_member_login_log
 CREATE TABLE shared.tenant_member_login_log (
     id bigint NOT NULL,
@@ -813,7 +497,6 @@ CREATE TABLE shared.tenant_member_login_log (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_member_login_log_pkey PRIMARY KEY (id)
 );
-
 -- shared.tenant_member_points_log
 CREATE TABLE shared.tenant_member_points_log (
     id bigint NOT NULL,
@@ -827,374 +510,184 @@ CREATE TABLE shared.tenant_member_points_log (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (id)
 );
-
--- public.platform_audit_log indexes
-CREATE INDEX idx_platform_audit_created ON public.platform_audit_log USING btree (created_at);
-CREATE INDEX idx_platform_audit_module ON public.platform_audit_log USING btree (module, action);
-CREATE INDEX idx_platform_audit_target ON public.platform_audit_log USING btree (target_id);
-CREATE INDEX idx_platform_audit_trace ON public.platform_audit_log USING btree (trace_id);
-
--- public.tenant indexes
-CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
-CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
-
--- public.tenant_backup_record indexes
-CREATE INDEX idx_tenant_backup_created ON public.tenant_backup_record USING btree (created_at);
-CREATE INDEX idx_tenant_backup_status ON public.tenant_backup_record USING btree (status);
-CREATE INDEX idx_tenant_backup_tenant ON public.tenant_backup_record USING btree (tenant_id);
-
--- public.tenant_contract indexes
-CREATE INDEX idx_tenant_contract_order ON public.tenant_contract USING btree (order_id);
-CREATE INDEX idx_tenant_contract_tenant ON public.tenant_contract USING btree (tenant_id);
-
--- public.tenant_invoice indexes
-CREATE INDEX idx_tenant_invoice_order ON public.tenant_invoice USING btree (order_id);
-CREATE INDEX idx_tenant_invoice_tenant ON public.tenant_invoice USING btree (tenant_id);
-
--- public.tenant_order indexes
-CREATE INDEX idx_tenant_order_package ON public.tenant_order USING btree (package_id);
-CREATE INDEX idx_tenant_order_status ON public.tenant_order USING btree (status);
-CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id);
-
--- public.tenant_package indexes
-CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree (code) WHERE (deleted_at IS NULL);
-
--- public.tenant_package_sync_record indexes
-CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);
-CREATE INDEX idx_tenant_package_sync_package ON public.tenant_package_sync_record USING btree (package_id);
-
--- public.tenant_payment indexes
-CREATE INDEX idx_tenant_payment_order ON public.tenant_payment USING btree (order_id);
-CREATE INDEX idx_tenant_payment_tenant ON public.tenant_payment USING btree (tenant_id);
-
--- public.tenant_payment_reconcile indexes
-CREATE INDEX idx_tenant_payment_reconcile_payment ON public.tenant_payment_reconcile USING btree (payment_id);
-CREATE INDEX idx_tenant_payment_reconcile_tenant ON public.tenant_payment_reconcile USING btree (tenant_id);
-
--- public.tenant_quota indexes
-CREATE INDEX idx_tenant_quota_tenant ON public.tenant_quota USING btree (tenant_id);
-CREATE UNIQUE INDEX uk_tenant_quota ON public.tenant_quota USING btree (tenant_id, quota_key) WHERE (deleted_at IS NULL);
-
--- public.tenant_refund indexes
-CREATE INDEX idx_tenant_refund_order ON public.tenant_refund USING btree (order_id);
-CREATE INDEX idx_tenant_refund_tenant ON public.tenant_refund USING btree (tenant_id);
-
--- public.tenant_renewal_record indexes
-CREATE INDEX idx_tenant_renewal_created_at ON public.tenant_renewal_record USING btree (created_at);
-CREATE INDEX idx_tenant_renewal_tenant ON public.tenant_renewal_record USING btree (tenant_id);
-
--- public.tenant_subscription indexes
-CREATE INDEX idx_tenant_subscription_expire ON public.tenant_subscription USING btree (expire_at);
-CREATE INDEX idx_tenant_subscription_package ON public.tenant_subscription USING btree (package_id);
-CREATE UNIQUE INDEX uk_tenant_subscription_active ON public.tenant_subscription USING btree (tenant_id) WHERE (deleted_at IS NULL);
-
 -- shared.admin_dept indexes
 CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (pid);
 CREATE INDEX idx_admin_dept_status ON shared.admin_dept USING btree (status);
 CREATE INDEX idx_admin_dept_tenant_id ON shared.admin_dept USING btree (tenant_id);
-
 -- shared.admin_menu indexes
 CREATE INDEX idx_admin_menu_pid ON shared.admin_menu USING btree (pid);
 CREATE INDEX idx_admin_menu_status ON shared.admin_menu USING btree (status);
 CREATE INDEX idx_admin_menu_tenant_id ON shared.admin_menu USING btree (tenant_id);
-
 -- shared.admin_notice indexes
 CREATE INDEX idx_admin_notice_status ON shared.admin_notice USING btree (status);
 CREATE INDEX idx_admin_notice_tenant_id ON shared.admin_notice USING btree (tenant_id);
-
 -- shared.admin_post indexes
 CREATE INDEX idx_admin_post_status ON shared.admin_post USING btree (status);
 CREATE INDEX idx_admin_post_tenant_id ON shared.admin_post USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_admin_post_code ON shared.admin_post USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
-
 -- shared.admin_role indexes
 CREATE INDEX idx_admin_role_status ON shared.admin_role USING btree (status);
 CREATE INDEX idx_admin_role_tenant_id ON shared.admin_role USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_admin_role_code ON shared.admin_role USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
-
 -- shared.admin_role_menu indexes
 CREATE INDEX idx_admin_role_menu_role_id ON shared.admin_role_menu USING btree (role_id);
 CREATE INDEX idx_admin_role_menu_tenant_id ON shared.admin_role_menu USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_admin_role_menu ON shared.admin_role_menu USING btree (tenant_id, role_id, menu_id);
-
 -- shared.admin_user indexes
 CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (dept_id);
 CREATE INDEX idx_admin_user_status ON shared.admin_user USING btree (status);
 CREATE INDEX idx_admin_user_tenant_id ON shared.admin_user USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) WHERE (deleted_at IS NULL);
-
 -- shared.admin_user_role indexes
 CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (role_id);
 CREATE INDEX idx_admin_user_role_tenant_id ON shared.admin_user_role USING btree (tenant_id);
 CREATE INDEX idx_admin_user_role_user_id ON shared.admin_user_role USING btree (user_id);
 CREATE UNIQUE INDEX uk_admin_user_role ON shared.admin_user_role USING btree (tenant_id, user_id, role_id);
-
 -- shared.cms_article indexes
 CREATE INDEX idx_cms_article_status ON shared.cms_article USING btree (status);
 CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
-
 -- shared.cms_block indexes
 CREATE INDEX idx_cms_block_page ON shared.cms_block USING btree (page_slug);
 CREATE INDEX idx_cms_block_tenant ON shared.cms_block USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_block_code ON shared.cms_block USING btree (tenant_id, page_slug, code) WHERE (deleted_at IS NULL);
-
 -- shared.cms_category indexes
 CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
-
 -- shared.cms_page indexes
 CREATE INDEX idx_cms_page_tenant ON shared.cms_page USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_page_slug ON shared.cms_page USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
-
 -- shared.gen_codes indexes
 CREATE INDEX idx_gen_codes_tenant ON shared.gen_codes USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
-
 -- shared.sys_app indexes
 CREATE INDEX idx_sys_app_tenant_id ON shared.sys_app USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_app_tenant_code ON shared.sys_app USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
-
 -- shared.sys_attachment indexes
 CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (created_at);
 CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (deleted_at);
 CREATE INDEX idx_sys_attachment_tenant_id ON shared.sys_attachment USING btree (tenant_id);
-
 -- shared.sys_attachment_delete_queue indexes
 CREATE INDEX idx_sys_attachment_delete_queue_status ON shared.sys_attachment_delete_queue USING btree (status);
 CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_delete_queue USING btree (tenant_id);
-
 -- shared.sys_config indexes
 CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
 CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
-
 -- shared.sys_cron indexes
 CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
-
 -- shared.sys_cron_log indexes
 CREATE INDEX idx_sys_cron_log_started ON shared.sys_cron_log USING btree (started_at);
 CREATE INDEX idx_sys_cron_log_tenant ON shared.sys_cron_log USING btree (tenant_id);
-
 -- shared.sys_dict_data indexes
 CREATE INDEX idx_sys_dict_data_dict_type ON shared.sys_dict_data USING btree (dict_type);
 CREATE INDEX idx_sys_dict_data_tenant_id ON shared.sys_dict_data USING btree (tenant_id);
-
 -- shared.sys_dict_type indexes
 CREATE INDEX idx_sys_dict_type_tenant_id ON shared.sys_dict_type USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_dict_type ON shared.sys_dict_type USING btree (tenant_id, type) WHERE (deleted_at IS NULL);
-
 -- shared.sys_log indexes
 CREATE INDEX idx_sys_log_created_at ON shared.sys_log USING btree (created_at);
 CREATE INDEX idx_sys_log_tenant_id ON shared.sys_log USING btree (tenant_id);
 CREATE INDEX idx_sys_log_user_id ON shared.sys_log USING btree (user_id);
-
 -- shared.sys_login_log indexes
 CREATE INDEX idx_sys_login_log_login_time ON shared.sys_login_log USING btree (login_time);
 CREATE INDEX idx_sys_login_log_tenant_id ON shared.sys_login_log USING btree (tenant_id);
 CREATE INDEX idx_sys_login_log_username ON shared.sys_login_log USING btree (username);
-
 -- shared.tenant_member indexes
 CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (status);
 CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_member_email ON shared.tenant_member USING btree (tenant_id, lower((email)::text)) WHERE ((deleted_at IS NULL) AND ((email)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((deleted_at IS NULL) AND ((phone)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text)) WHERE (deleted_at IS NULL);
-
 -- shared.tenant_member_level indexes
 CREATE INDEX idx_tenant_member_level_tenant ON shared.tenant_member_level USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
-
 -- shared.tenant_member_login_log indexes
 CREATE INDEX idx_tenant_member_login_log_created ON shared.tenant_member_login_log USING btree (created_at);
 CREATE INDEX idx_tenant_member_login_log_tenant ON shared.tenant_member_login_log USING btree (tenant_id);
-
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
 CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
-
 ALTER TABLE shared.admin_dept ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_dept ON shared.admin_dept USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_dept FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_menu ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_menu ON shared.admin_menu USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_menu FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_notice ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_notice ON shared.admin_notice USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_notice FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_post ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_post ON shared.admin_post USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_post FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_role ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_role ON shared.admin_role USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_role FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_role_menu ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_role_menu ON shared.admin_role_menu USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_role_menu FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_user ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_user ON shared.admin_user USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_user FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.admin_user_role ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_user_role ON shared.admin_user_role USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_user_role FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.cms_article ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_article ON shared.cms_article USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.cms_article FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.cms_block ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_block ON shared.cms_block USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.cms_block FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.cms_category ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_category ON shared.cms_category USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.cms_category FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.cms_page ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_cms_page ON shared.cms_page USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.cms_page FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.gen_codes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_gen_codes ON shared.gen_codes USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.gen_codes FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_app ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_app ON shared.sys_app USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-
 ALTER TABLE shared.sys_attachment ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_attachment ON shared.sys_attachment USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_attachment FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_attachment_delete_queue ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_attachment_delete_queue ON shared.sys_attachment_delete_queue USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_attachment_delete_queue FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_config ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_config ON shared.sys_config USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_config FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_cron ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_cron ON shared.sys_cron USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_cron FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_cron_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_cron_log ON shared.sys_cron_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_cron_log FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_dict_data ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_dict_data ON shared.sys_dict_data USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_dict_data FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_dict_type ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_dict_type ON shared.sys_dict_type USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_dict_type FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_log ON shared.sys_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_log FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.sys_login_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_login_log ON shared.sys_login_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_login_log FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.tenant_member ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member ON shared.tenant_member USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.tenant_member FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.tenant_member_level ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_level ON shared.tenant_member_level USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.tenant_member_level FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.tenant_member_login_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_login_log ON shared.tenant_member_login_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.tenant_member_login_log FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE shared.tenant_member_points_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_points_log ON shared.tenant_member_points_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.tenant_member_points_log FORCE ROW LEVEL SECURITY;
-
-COMMENT ON TABLE public.cron_distributed_lock IS '定时任务跨实例锁';
-
-COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
-
-COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';
-COMMENT ON COLUMN public.tenant.package_id IS '关联套餐ID';
-COMMENT ON COLUMN public.tenant.contact_name IS '联系人姓名';
-COMMENT ON COLUMN public.tenant.contact_phone IS '联系人电话';
-COMMENT ON COLUMN public.tenant.contact_email IS '联系人邮箱';
-COMMENT ON COLUMN public.tenant.domain IS '独立域名';
-COMMENT ON COLUMN public.tenant.logo IS '租户Logo URL';
-COMMENT ON COLUMN public.tenant.theme IS '主题定制JSON';
-COMMENT ON COLUMN public.tenant.expire_at IS '到期时间';
-COMMENT ON COLUMN public.tenant.grace_days IS '宽限天数';
-COMMENT ON COLUMN public.tenant.sort IS '排序';
-COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/pending/archived/purged';
-COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
-COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户 schema 的最早时间';
-COMMENT ON COLUMN public.tenant.system_name IS '租户前台显示系统名称';
-
-COMMENT ON TABLE public.tenant_backup_record IS '租户备份记录表';
-COMMENT ON COLUMN public.tenant_backup_record.status IS '状态: queued/running/success/failed/restored';
-COMMENT ON COLUMN public.tenant_backup_record.driver IS '备份文件存储驱动: local/s3/minio/oss';
-COMMENT ON COLUMN public.tenant_backup_record.object_key IS '对象存储 Key，本地存储时为本地路径';
-COMMENT ON COLUMN public.tenant_backup_record.url IS '对象存储公开访问地址，可为空';
-
-COMMENT ON TABLE public.tenant_contract IS '租户合同表';
-COMMENT ON COLUMN public.tenant_contract.status IS '状态: draft草稿 reviewing审核中 approved已通过 rejected已驳回 signed已签署 archived已归档';
-COMMENT ON COLUMN public.tenant_contract.reviewed_at IS '审核时间';
-COMMENT ON COLUMN public.tenant_contract.archived_at IS '归档时间';
-
-COMMENT ON TABLE public.tenant_invoice IS '租户发票表';
-COMMENT ON COLUMN public.tenant_invoice.status IS '状态: applied已申请 issued已开具 rejected已驳回 voided已作废';
-COMMENT ON COLUMN public.tenant_invoice.invoice_no IS '发票号码';
-COMMENT ON COLUMN public.tenant_invoice.issued_at IS '开具时间';
-COMMENT ON COLUMN public.tenant_invoice.attachment_id IS '电子发票附件ID';
-COMMENT ON COLUMN public.tenant_invoice.file_url IS '电子发票文件地址';
-
-COMMENT ON TABLE public.tenant_order IS '租户订单表';
-COMMENT ON COLUMN public.tenant_order.status IS '状态: 1待支付 2已支付 3已关闭';
-
-COMMENT ON TABLE public.tenant_package IS '租户套餐表';
-COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';
-COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)，0=不限';
-COMMENT ON COLUMN public.tenant_package.max_apps IS '最大应用数，0=不限';
-COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';
-COMMENT ON COLUMN public.tenant_package.version IS '套餐版本号，菜单或配额变更时递增';
-COMMENT ON COLUMN public.tenant_package.monthly_price_cents IS '套餐单月价格，单位分，0=免费或线下定价';
-
-COMMENT ON TABLE public.tenant_package_sync_record IS '租户套餐菜单同步记录表';
-
-COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
-
-COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';
-
-COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
-COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage/max_apps';
-COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值，0=不限制';
-
-COMMENT ON TABLE public.tenant_refund IS '租户退款记录表';
-
-COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';
-COMMENT ON COLUMN public.tenant_renewal_record.months IS '续费月数';
-COMMENT ON COLUMN public.tenant_renewal_record.old_expire_at IS '续费前到期时间';
-COMMENT ON COLUMN public.tenant_renewal_record.new_expire_at IS '续费后到期时间';
-
-COMMENT ON TABLE public.tenant_schema_version IS '独立租户 schema 迁移版本表';
-COMMENT ON COLUMN public.tenant_schema_version.tenant_id IS '租户ID';
-COMMENT ON COLUMN public.tenant_schema_version.schema_name IS '租户 schema 名称';
-COMMENT ON COLUMN public.tenant_schema_version.version IS '已应用的最新租户 schema 迁移版本';
-COMMENT ON COLUMN public.tenant_schema_version.status IS '迁移状态: success/failed';
-COMMENT ON COLUMN public.tenant_schema_version.error IS '最近一次迁移失败原因';
-
-COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
-
 COMMENT ON TABLE shared.admin_dept IS '部门表';
 COMMENT ON COLUMN shared.admin_dept.pid IS '父级ID';
 COMMENT ON COLUMN shared.admin_dept.level IS '层级深度';
@@ -1203,7 +696,6 @@ COMMENT ON COLUMN shared.admin_dept.name IS '部门名称';
 COMMENT ON COLUMN shared.admin_dept.leader IS '负责人';
 COMMENT ON COLUMN shared.admin_dept.phone IS '联系电话';
 COMMENT ON COLUMN shared.admin_dept.email IS '邮箱';
-
 COMMENT ON TABLE shared.admin_menu IS '菜单表';
 COMMENT ON COLUMN shared.admin_menu.pid IS '父级ID';
 COMMENT ON COLUMN shared.admin_menu.level IS '层级深度';
@@ -1218,21 +710,16 @@ COMMENT ON COLUMN shared.admin_menu.auth_code IS '权限码';
 COMMENT ON COLUMN shared.admin_menu.redirect IS '重定向地址';
 COMMENT ON COLUMN shared.admin_menu.hide_in_menu IS '是否隐藏菜单';
 COMMENT ON COLUMN shared.admin_menu.affix_tab IS '是否固定标签页';
-
 COMMENT ON TABLE shared.admin_notice IS '通知公告表';
 COMMENT ON COLUMN shared.admin_notice.type IS '类型(1通知 2公告)';
-
 COMMENT ON TABLE shared.admin_post IS '岗位表';
 COMMENT ON COLUMN shared.admin_post.name IS '岗位名称';
 COMMENT ON COLUMN shared.admin_post.code IS '岗位编码';
-
 COMMENT ON TABLE shared.admin_role IS '角色表';
 COMMENT ON COLUMN shared.admin_role.name IS '角色名称';
 COMMENT ON COLUMN shared.admin_role.code IS '角色编码';
 COMMENT ON COLUMN shared.admin_role.data_scope IS '数据范围(1全部 2本部门 3部门及下级 4仅本人)';
-
 COMMENT ON TABLE shared.admin_role_menu IS '角色菜单关联表';
-
 COMMENT ON TABLE shared.admin_user IS '用户表';
 COMMENT ON COLUMN shared.admin_user.username IS '用户名';
 COMMENT ON COLUMN shared.admin_user.password IS '密码';
@@ -1244,17 +731,11 @@ COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
 COMMENT ON COLUMN shared.admin_user.dept_id IS '部门ID';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
-
 COMMENT ON TABLE shared.admin_user_role IS '用户角色关联表';
-
 COMMENT ON TABLE shared.cms_article IS 'CMS 文章表';
-
 COMMENT ON TABLE shared.cms_block IS 'CMS 页面区块表';
-
 COMMENT ON TABLE shared.cms_category IS 'CMS 内容分类表';
-
 COMMENT ON TABLE shared.cms_page IS 'CMS 页面表';
-
 COMMENT ON TABLE shared.gen_codes IS '代码生成配置表';
 COMMENT ON COLUMN shared.gen_codes.gen_type IS '生成类型: 10=增删改查列表 11=关系树列表';
 COMMENT ON COLUMN shared.gen_codes.gen_template IS '生成模板: 0=default';
@@ -1268,43 +749,22 @@ COMMENT ON COLUMN shared.gen_codes.business_name IS '业务名称';
 COMMENT ON COLUMN shared.gen_codes.schema_name IS 'Schema名称';
 COMMENT ON COLUMN shared.gen_codes.master_columns IS '主表字段配置JSON数组';
 COMMENT ON COLUMN shared.gen_codes.gen_status IS '生成状态: 0=未生成 1=已生成';
-
 COMMENT ON TABLE shared.sys_app IS '租户应用表';
-
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
-
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件远端对象延迟删除队列表';
-
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
-
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
-
 COMMENT ON TABLE shared.sys_cron_log IS '定时任务执行日志';
-
 COMMENT ON TABLE shared.sys_dict_data IS '字典数据表';
-
 COMMENT ON TABLE shared.sys_dict_type IS '字典类型表';
 COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
-
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
-
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
-
 COMMENT ON TABLE shared.tenant_member IS '租户业务会员表';
-
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
-
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
-
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';
-
--- seed: public.tenant
-INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, logo, theme, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after, system_name)
-VALUES
-  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL, '')
-ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_dept
 INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, leader, phone, email, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1312,7 +772,6 @@ VALUES
   (2, 'default', 1, 2, '0/1/', '技术部', '', '', '', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', 1, 2, '0/1/', '市场部', '', '', '', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_menu
 INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1476,7 +935,6 @@ VALUES
   (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'ops:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'ops:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1484,7 +942,6 @@ VALUES
   (2, 'default', '技术总监', 'cto', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '开发工程师', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_role
 INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1492,7 +949,6 @@ VALUES
   (2, 'default', '管理员', 'admin', 1, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '普通用户', 'user', 4, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 VALUES
@@ -1656,21 +1112,18 @@ VALUES
   (13041, 'default', 1, 8030, NOW()),
   (13042, 'default', 1, 8040, NOW())
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
   (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE),
   (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
   (1, 'default', 1, 1, NOW()),
   (2, 'default', 2, 2, NOW())
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1678,13 +1131,11 @@ VALUES
   (720002, 'default', 'home', 'features', '核心能力', '租户、权限、支付、CMS、会员、运维一体化', '适合快速搭建可商业化交付的 SaaS 后台。', '', '', '{}', 1, 2, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (720003, 'default', 'home', 'pricing', '灵活套餐', '按应用能力和资源配额授权给租户', '平台管理能力保留给平台租户，业务能力可授权给普通租户。', '', '', '{}', 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.cms_page
 INSERT INTO shared.cms_page (id, tenant_id, title, slug, status, seo_title, seo_keywords, seo_description, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (710001, 'default', '首页', 'home', 1, 'Vogo SaaS 平台', '', 'Vogo SaaS 多租户后台管理系统', NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.sys_cron
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1692,7 +1143,6 @@ VALUES
   (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
-
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

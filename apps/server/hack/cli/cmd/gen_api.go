@@ -159,7 +159,7 @@ var genAllCmd = &cobra.Command{
 
 		fmt.Println("\n=== 代码生成完成 ===")
 		fmt.Println("后续步骤:")
-		fmt.Println("  1. 手动同步 manifest/init/vogo.sql 当前态初始化脚本")
+		fmt.Println("  1. 手动同步 manifest/sql/public.sql 或 manifest/sql/shared.sql 当前态初始化脚本")
 		fmt.Println("  2. cd apps/server && gf gen dao  # 生成 DAO")
 		fmt.Println("  3. 将路由注册到 internal/cmd/cmd.go")
 		fmt.Println("  4. 根据业务需求修改生成的 Service 代码")

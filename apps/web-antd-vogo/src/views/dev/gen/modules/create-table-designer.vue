@@ -29,25 +29,63 @@ const formState = reactive({
 const loading = ref(false);
 const schemaLoading = ref(false);
 const schemaOptions = ref<GenApi.SchemaItem[]>([]);
-const columns = ref<DesignerColumn[]>([
-  { comment: "主键", isPrimary: true, name: "id", nullable: false, sqlType: "bigserial" },
-  { comment: "名称", isPrimary: false, name: "name", nullable: false, sqlType: "varchar(128)" },
+const publicColumnPresets: DesignerColumn[] = [
+  { comment: "主键", isPrimary: true, name: "id", nullable: false, sqlType: "bigint" },
+  {
+    comment: "租户ID",
+    defaultValue: "'default'",
+    isPrimary: false,
+    name: "tenant_id",
+    nullable: false,
+    sqlType: "varchar(32)",
+  },
+  {
+    comment: "状态",
+    defaultValue: "1",
+    isPrimary: false,
+    name: "status",
+    nullable: true,
+    sqlType: "smallint",
+  },
+  {
+    comment: "排序",
+    defaultValue: "0",
+    isPrimary: false,
+    name: "sort",
+    nullable: true,
+    sqlType: "integer",
+  },
+  { comment: "备注", isPrimary: false, name: "remark", nullable: true, sqlType: "text" },
+  { comment: "创建人", isPrimary: false, name: "created_by", nullable: true, sqlType: "bigint" },
+  { comment: "更新人", isPrimary: false, name: "updated_by", nullable: true, sqlType: "bigint" },
+  { comment: "删除人", isPrimary: false, name: "deleted_by", nullable: true, sqlType: "bigint" },
   {
     comment: "创建时间",
-    defaultValue: "now()",
+    defaultValue: "NOW()",
     isPrimary: false,
     name: "created_at",
-    nullable: false,
-    sqlType: "timestamp",
+    nullable: true,
+    sqlType: "timestamptz",
   },
   {
     comment: "更新时间",
-    defaultValue: "now()",
+    defaultValue: "NOW()",
     isPrimary: false,
     name: "updated_at",
     nullable: true,
-    sqlType: "timestamp",
+    sqlType: "timestamptz",
   },
+  {
+    comment: "删除时间",
+    isPrimary: false,
+    name: "deleted_at",
+    nullable: true,
+    sqlType: "timestamptz",
+  },
+];
+const columns = ref<DesignerColumn[]>([
+  ...publicColumnPresets.map((item) => ({ ...item })),
+  { comment: "名称", isPrimary: false, name: "name", nullable: false, sqlType: "varchar(128)" },
 ]);
 
 const tableColumns = [
@@ -74,6 +112,7 @@ const sqlTypeOptions = [
   "timestamp",
   "date",
   "jsonb",
+  "timestamptz",
 ].map((value) => ({ label: value, value }));
 
 const canSubmit = computed(() => formState.tableName.trim() && columns.value.length > 0);
@@ -105,33 +144,9 @@ function addColumn() {
 
 function addCommonColumns() {
   const usedNames = new Set(columns.value.map((item) => item.name));
-  const presets: DesignerColumn[] = [
-    {
-      comment: "状态",
-      defaultValue: "1",
-      isPrimary: false,
-      name: "status",
-      nullable: false,
-      sqlType: "integer",
-    },
-    {
-      comment: "排序",
-      defaultValue: "0",
-      isPrimary: false,
-      name: "sort",
-      nullable: false,
-      sqlType: "integer",
-    },
-    { comment: "备注", isPrimary: false, name: "remark", nullable: true, sqlType: "varchar(512)" },
-    {
-      comment: "删除时间",
-      isPrimary: false,
-      name: "deleted_at",
-      nullable: true,
-      sqlType: "timestamp",
-    },
-  ];
-  columns.value.push(...presets.filter((item) => !usedNames.has(item.name)));
+  columns.value.push(
+    ...publicColumnPresets.filter((item) => !usedNames.has(item.name)).map((item) => ({ ...item })),
+  );
 }
 
 function removeColumn(index: number) {
@@ -223,7 +238,7 @@ onMounted(() => {
     <div class="mb-3 flex items-center justify-between">
       <div class="font-medium">字段列表</div>
       <a-space>
-        <a-button @click="addCommonColumns">添加公共字段</a-button>
+        <a-button @click="addCommonColumns">补齐公共字段</a-button>
         <a-button type="primary" @click="addColumn">添加字段</a-button>
       </a-space>
     </div>

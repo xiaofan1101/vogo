@@ -80,6 +80,21 @@ describe("visual code generator mode", () => {
     expect(createTableSource).toContain("createGenTableApi");
     expect(createTableSource).toContain("getGenSchemaListApi");
     expect(createTableSource).toContain("schemaSelectOptions");
+    for (const field of [
+      "id",
+      "tenant_id",
+      "status",
+      "sort",
+      "remark",
+      "created_by",
+      "updated_by",
+      "deleted_by",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+    ]) {
+      expect(createTableSource).toContain(`name: "${field}"`);
+    }
     expect(createTableSource).toContain("<a-auto-complete");
     expect(createTableSource).toContain("create-table-designer__table");
     expect(createTableSource).not.toContain(
@@ -92,6 +107,14 @@ describe("visual code generator mode", () => {
     expect(fieldConfigSource).toContain("字段列表");
     expect(fieldConfigSource).toContain("属性配置");
     expect(fieldConfigSource).toContain("draggable");
+
+    const fieldLibrarySource = readFileSync(fieldLibraryPath, "utf8");
+    expect(fieldLibrarySource).toContain(
+      'createPreset("tenant_id", "租户ID", "string", "varchar(32)"',
+    );
+    expect(fieldLibrarySource).toContain(
+      'createPreset("deleted_by", "删除人", "remoteSelect", "bigint"',
+    );
 
     const previewSource = readFileSync(previewPath, "utf8");
     expect(previewSource).toContain("预览代码");

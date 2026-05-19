@@ -362,7 +362,7 @@ export const commonFields: FieldPreset[] = [
 ];
 
 export const baseFields: FieldPreset[] = [
-  createPreset("tenant_id", "租户ID", "string", "varchar(64)", {
+  createPreset("tenant_id", "租户ID", "string", "varchar(32)", {
     isEdit: 0,
     isList: 0,
     isQuery: 1,
@@ -394,6 +394,11 @@ export const seniorFields: FieldPreset[] = [
   }),
   createPreset("created_by", "创建人", "remoteSelect", "bigint", { isEdit: 0, queryType: "eq" }),
   createPreset("updated_by", "更新人", "remoteSelect", "bigint", {
+    isEdit: 0,
+    isList: 0,
+    isQuery: 0,
+  }),
+  createPreset("deleted_by", "删除人", "remoteSelect", "bigint", {
     isEdit: 0,
     isList: 0,
     isQuery: 0,

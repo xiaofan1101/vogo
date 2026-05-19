@@ -16,6 +16,10 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 			"shared.cms_block":   {"remark"},
 			"shared.cms_page":    {"sort", "remark"},
 			"shared.sys_app":     {"sort"},
+			"shared.tenant_member": {
+				"register_at",
+				"register_ip",
+			},
 		}
 
 		for table, fields := range tables {

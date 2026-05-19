@@ -31,6 +31,8 @@ type TenantMemberItem struct {
 	LevelName   string `json:"levelName"`
 	Points      int64  `json:"points"`
 	Status      int    `json:"status"`
+	RegisterAt  string `json:"registerAt"`
+	RegisterIp  string `json:"registerIp"`
 	LastLoginAt string `json:"lastLoginAt"`
 	Remark      string `json:"remark"`
 	CreatedAt   string `json:"createdAt"`

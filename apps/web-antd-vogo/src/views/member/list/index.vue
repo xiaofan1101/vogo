@@ -19,6 +19,7 @@ const loading = ref(false);
 const saving = ref(false);
 const dataSource = ref<MemberApi.MemberItem[]>([]);
 const editOpen = ref(false);
+const selectedMember = ref<MemberApi.MemberItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ keyword: "", status: undefined as number | undefined });
 const form = reactive<MemberApi.MemberEditParams>({
@@ -34,7 +35,8 @@ const columns = [
   { dataIndex: "levelName", title: "等级", width: 120 },
   { dataIndex: "points", title: "积分", width: 100 },
   { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
+  { dataIndex: "registerAt", title: "注册时间", width: 180 },
+  { dataIndex: "registerIp", title: "注册IP", width: 150 },
   { fixed: "right" as const, key: "action", title: "操作", width: 260 },
 ];
 
@@ -72,10 +74,12 @@ function resetForm() {
 
 function handleAdd() {
   resetForm();
+  selectedMember.value = undefined;
   editOpen.value = true;
 }
 
 function handleEdit(record: MemberApi.MemberItem) {
+  selectedMember.value = record;
   Object.assign(form, {
     avatar: record.avatar,
     email: record.email,
@@ -233,6 +237,14 @@ onMounted(loadData);
     </a-card>
 
     <a-modal v-model:open="editOpen" :confirm-loading="saving" title="会员信息" @ok="handleSave">
+      <a-descriptions v-if="selectedMember" :column="2" class="mb-4" size="small" bordered>
+        <a-descriptions-item label="注册时间">
+          {{ selectedMember.registerAt || "-" }}
+        </a-descriptions-item>
+        <a-descriptions-item label="注册IP">
+          {{ selectedMember.registerIp || "-" }}
+        </a-descriptions-item>
+      </a-descriptions>
       <a-form :model="form" layout="vertical">
         <a-form-item label="账号" required>
           <a-input v-model:value="form.username" />

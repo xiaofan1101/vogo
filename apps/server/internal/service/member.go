@@ -47,6 +47,13 @@ func nowString() string {
 	return time.Now().Format("2006-01-02 15:04:05")
 }
 
+func registerClientIpFromContext(ctx context.Context) string {
+	if r := ghttp.RequestFromCtx(ctx); r != nil {
+		return r.GetClientIp()
+	}
+	return ""
+}
+
 // List 获取租户会员列表。
 func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.TenantMemberListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
@@ -79,7 +86,7 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 	query := fmt.Sprintf(`
 		SELECT m.id, m.username, m.phone, m.email, m.nickname, m.avatar, m.gender,
 		       COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
-		       m.points, m.status, m.last_login_at, m.remark, m.created_at
+		       m.points, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at
 		  FROM tenant_member m
 		  LEFT JOIN tenant_member_level l ON l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL
 		 WHERE %s
@@ -145,9 +152,10 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	}
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
 		`INSERT INTO tenant_member
-		    (id, tenant_id, username, phone, email, password, nickname, avatar, gender, level_id, status, remark, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, 0), $11, $12, $13, $14)`,
-		utility.GenID(), tenantId, username, phone, email, hash, req.Nickname, req.Avatar, req.Gender, req.LevelId, req.Status, req.Remark, userId, now,
+		    (id, tenant_id, username, phone, email, password, nickname, avatar, gender, level_id, status, remark, register_at, register_ip, created_by, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, 0), $11, $12, $13, $14, $15, $16)`,
+		utility.GenID(), tenantId, username, phone, email, hash, req.Nickname, req.Avatar, req.Gender, req.LevelId, req.Status, req.Remark,
+		now, registerClientIpFromContext(ctx), userId, now,
 	)
 	return err
 }
@@ -363,12 +371,13 @@ func (s *sMember) PortalRegister(ctx context.Context, req *v1.PortalMemberRegist
 		return err
 	}
 	return Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
+		now := nowString()
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`INSERT INTO tenant_member
-			    (id, tenant_id, username, phone, email, password, nickname, status, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8)`,
+			    (id, tenant_id, username, phone, email, password, nickname, status, register_at, register_ip, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10)`,
 			utility.GenID(), site.TenantId, username, strings.TrimSpace(req.Phone),
-			normalizeMemberIdentity(req.Email), hash, req.Nickname, nowString(),
+			normalizeMemberIdentity(req.Email), hash, req.Nickname, now, registerClientIpFromContext(ctx), now,
 		)
 		return err
 	})
@@ -447,7 +456,7 @@ func (s *sMember) PortalProfile(ctx context.Context) (*v1.PortalMemberProfileRes
 	err = Tenant().WithTenantContext(ctx, claims.TenantId, func(ctx context.Context) error {
 		return g.DB().Ctx(ctx).Raw(
 			`SELECT id, tenant_id, username, phone, email, nickname, avatar, gender,
-			        COALESCE(level_id, 0) AS level_id, points, status
+			        COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip
 			   FROM tenant_member
 			  WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`,
 			claims.MemberId, claims.TenantId,

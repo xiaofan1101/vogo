@@ -13,6 +13,8 @@ export namespace MemberApi {
     levelName: string;
     points: number;
     status: number;
+    registerAt: string;
+    registerIp: string;
     lastLoginAt: string;
     remark: string;
     createdAt: string;

@@ -460,6 +460,8 @@ CREATE TABLE shared.tenant_member (
     level_id bigint,
     points bigint DEFAULT 0 NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
+    register_at timestamp with time zone DEFAULT now(),
+    register_ip character varying(64) DEFAULT ''::character varying NOT NULL,
     last_login_at timestamp with time zone,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,

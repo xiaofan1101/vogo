@@ -81,15 +81,17 @@ type PortalMemberProfileReq struct {
 }
 
 type PortalMemberProfileRes struct {
-	Id       int64  `json:"id"`
-	TenantId string `json:"tenantId"`
-	Username string `json:"username"`
-	Phone    string `json:"phone"`
-	Email    string `json:"email"`
-	Nickname string `json:"nickname"`
-	Avatar   string `json:"avatar"`
-	Gender   int    `json:"gender"`
-	LevelId  int64  `json:"levelId"`
-	Points   int64  `json:"points"`
-	Status   int    `json:"status"`
+	Id         int64  `json:"id"`
+	TenantId   string `json:"tenantId"`
+	Username   string `json:"username"`
+	Phone      string `json:"phone"`
+	Email      string `json:"email"`
+	Nickname   string `json:"nickname"`
+	Avatar     string `json:"avatar"`
+	Gender     int    `json:"gender"`
+	LevelId    int64  `json:"levelId"`
+	Points     int64  `json:"points"`
+	Status     int    `json:"status"`
+	RegisterAt string `json:"registerAt"`
+	RegisterIp string `json:"registerIp"`
 }

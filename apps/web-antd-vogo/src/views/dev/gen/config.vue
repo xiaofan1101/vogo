@@ -2,7 +2,9 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { message, Modal } from "ant-design-vue";
+import { IconPicker } from "@vben/common-ui";
+
+import { message, Modal, type TreeSelectProps } from "ant-design-vue";
 
 import {
   editGenCodesApi,
@@ -13,6 +15,7 @@ import {
   previewGenCodeApi,
   syncGenColumnsApi,
 } from "#/api/dev/gen";
+import { getMenuListApi, type MenuApi } from "#/api/system/menu";
 
 defineOptions({ name: "GenConfig" });
 
@@ -20,6 +23,7 @@ const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const activeTab = ref("basic");
+const menuTree = ref<TreeSelectProps["treeData"]>([]);
 
 // 表单数据
 const formData = ref<GenApi.CodesDetail>({
@@ -136,13 +140,34 @@ const formGridSpanOptions = computed(() => {
   }));
 });
 
+/** 构建菜单下拉树 */
+function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps["treeData"] {
+  return list.map((item) => ({
+    children: item.children ? buildMenuTreeData(item.children) : [],
+    title: item.title || item.name,
+    value: item.id,
+  }));
+}
+
+function findFirstMenuId(list: MenuApi.Item[]) {
+  return list[0]?.id;
+}
+
+function handleParentMenuChange(value?: number) {
+  formData.value.options.menu!.pid = value ?? 0;
+}
+
 /** 加载数据 */
 async function loadData() {
   const id = String(route.params.id);
   if (!id || id === "undefined") return;
   loading.value = true;
   try {
-    const [detail, selectsData] = await Promise.all([getGenDetailApi(id), getGenSelectsApi()]);
+    const [detail, selectsData, menus] = await Promise.all([
+      getGenDetailApi(id),
+      getGenSelectsApi(),
+      getMenuListApi(),
+    ]);
     // 确保 options 有默认结构
     if (!detail.options) {
       detail.options = {};
@@ -167,6 +192,11 @@ async function loadData() {
     }
     formData.value = detail;
     selects.value = selectsData;
+    menuTree.value = buildMenuTreeData(menus);
+    const firstMenuId = findFirstMenuId(menus);
+    if (!formData.value.options.menu!.pid && firstMenuId !== undefined) {
+      formData.value.options.menu!.pid = firstMenuId;
+    }
   } finally {
     loading.value = false;
   }
@@ -266,7 +296,7 @@ onMounted(loadData);
         <a-tabs v-model:active-key="activeTab">
           <!-- 基本信息 -->
           <a-tab-pane key="basic" tab="基本信息">
-            <a-form :label-col="{ span: 8 }" :wrapper-col="{ span: 16 }">
+            <a-form label-align="left" :label-col="{ flex: '92px' }" :wrapper-col="{ flex: '1' }">
               <!-- 基本设置 -->
               <a-divider orientation="left">基本设置</a-divider>
               <a-row :gutter="16">
@@ -342,10 +372,15 @@ onMounted(loadData);
               <a-row :gutter="16">
                 <a-col :span="6">
                   <a-form-item label="上级菜单">
-                    <a-input-number
+                    <a-tree-select
                       v-model:value="formData.options.menu!.pid"
-                      :min="0"
+                      :tree-data="menuTree"
+                      allow-clear
+                      placeholder="请选择上级菜单"
+                      show-search
                       style="width: 100%"
+                      tree-node-filter-prop="title"
+                      @change="handleParentMenuChange"
                     />
                   </a-form-item>
                 </a-col>
@@ -356,7 +391,11 @@ onMounted(loadData);
                 </a-col>
                 <a-col :span="6">
                   <a-form-item label="菜单图标">
-                    <a-input v-model:value="formData.options.menu!.icon" />
+                    <IconPicker
+                      v-model="formData.options.menu!.icon"
+                      :page-size="48"
+                      prefix="lucide"
+                    />
                   </a-form-item>
                 </a-col>
                 <a-col :span="6">

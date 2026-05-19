@@ -20,6 +20,17 @@ type GenTableItem struct {
 	TableComment string `json:"tableComment"`
 }
 
+// GenSchemaListReq 获取数据库 Schema 列表
+type GenSchemaListReq struct {
+	g.Meta `path:"/schema/list" method:"get" tags:"代码生成" summary:"获取数据库 Schema 列表"`
+}
+
+type GenSchemaListRes []GenSchemaItem
+
+type GenSchemaItem struct {
+	SchemaName string `json:"schemaName"`
+}
+
 // GenColumnListReq 获取表的列信息
 type GenColumnListReq struct {
 	g.Meta    `path:"/column/list" method:"get" tags:"代码生成" summary:"获取表列信息"`
@@ -40,6 +51,28 @@ type GenColumnItem struct {
 	IsNullable bool   `json:"isNullable"`
 	IsPrimary  bool   `json:"isPrimary"`
 	Index      string `json:"index"`
+}
+
+// GenCreateTableReq 可视化建表
+type GenCreateTableReq struct {
+	g.Meta       `path:"/create-table" method:"post" tags:"代码生成" summary:"可视化建表"`
+	SchemaName   string                 `json:"schemaName" d:"shared"`
+	TableName    string                 `json:"tableName" v:"required#表名不能为空"`
+	TableComment string                 `json:"tableComment"`
+	Columns      []GenCreateTableColumn `json:"columns" v:"required#字段不能为空"`
+}
+
+type GenCreateTableColumn struct {
+	Name         string `json:"name" v:"required#字段名不能为空"`
+	SqlType      string `json:"sqlType" v:"required#字段类型不能为空"`
+	Comment      string `json:"comment"`
+	IsPrimary    bool   `json:"isPrimary"`
+	Nullable     bool   `json:"nullable"`
+	DefaultValue string `json:"defaultValue"`
+}
+
+type GenCreateTableRes struct {
+	TableName string `json:"tableName"`
 }
 
 // ========== 配置管理 ==========

@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { Modal, message } from "ant-design-vue";
+
+import { message, Modal } from "ant-design-vue";
 
 import {
   deleteGenCodesApi,
@@ -271,6 +272,7 @@ onMounted(async () => {
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">代码生成</span>
         <a-space>
+          <a-button @click="router.push('/dev/gen/visual')"> 可视化生成 </a-button>
           <a-button type="primary" @click="openCreateModal"> 立即生成 </a-button>
           <a-button danger @click="handleBatchDelete">批量删除</a-button>
         </a-space>

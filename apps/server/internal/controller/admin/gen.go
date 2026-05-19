@@ -16,9 +16,19 @@ func (c *cGen) TableList(ctx context.Context, req *v1.GenTableListReq) (res v1.G
 	return service.Gen().GetTableList(ctx, req)
 }
 
+// SchemaList 获取数据库 Schema 列表
+func (c *cGen) SchemaList(ctx context.Context, req *v1.GenSchemaListReq) (res v1.GenSchemaListRes, err error) {
+	return service.Gen().GetSchemaList(ctx, req)
+}
+
 // ColumnList 获取表列信息
 func (c *cGen) ColumnList(ctx context.Context, req *v1.GenColumnListReq) (res v1.GenColumnListRes, err error) {
 	return service.Gen().GetColumnList(ctx, req)
+}
+
+// CreateTable 可视化建表
+func (c *cGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (res *v1.GenCreateTableRes, err error) {
+	return service.Gen().CreateTable(ctx, req)
 }
 
 // List 获取生成配置列表

@@ -228,7 +228,19 @@ func cronLockKey(tenantId, invokeTarget string) string {
 func tryAcquireCronLock(ctx context.Context, lockKey string, ttl time.Duration) (string, bool, error) {
 	owner := fmt.Sprintf("%d", utility.GenID())
 	expiresAt := time.Now().Add(ttl)
-	val, err := g.DB().Ctx(ctx).Raw(`
+	result, err := g.DB().Ctx(ctx).Exec(ctx, cronLockAcquireSQL(), lockKey, owner, expiresAt)
+	if err != nil {
+		return "", false, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return "", false, err
+	}
+	return owner, affected > 0, nil
+}
+
+func cronLockAcquireSQL() string {
+	return `
 		INSERT INTO public.cron_distributed_lock (lock_key, owner, expires_at, updated_at)
 		VALUES ($1, $2, $3, NOW())
 		ON CONFLICT (lock_key)
@@ -237,15 +249,7 @@ func tryAcquireCronLock(ctx context.Context, lockKey string, ttl time.Duration) 
 		              updated_at = NOW()
 		 WHERE public.cron_distributed_lock.expires_at < NOW()
 		    OR public.cron_distributed_lock.owner = EXCLUDED.owner
-		RETURNING owner
-	`, lockKey, owner, expiresAt).Value()
-	if err != nil {
-		return "", false, err
-	}
-	if val.IsNil() || val.String() != owner {
-		return owner, false, nil
-	}
-	return owner, true, nil
+	`
 }
 
 func releaseCronLock(ctx context.Context, lockKey, owner string) error {

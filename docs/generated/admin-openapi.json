@@ -665,6 +665,21 @@
         "x-permission": "dev:gen:list"
       }
     },
+    "/api/v1/admin/gen/create-table": {
+      "post": {
+        "operationId": "GenCreateTable",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "可视化建表",
+        "tags": [
+          "代码生成"
+        ],
+        "x-permission": "dev:gen:edit"
+      }
+    },
     "/api/v1/admin/gen/delete": {
       "post": {
         "operationId": "GenCodesDelete",
@@ -753,6 +768,21 @@
           "代码生成"
         ],
         "x-permission": "dev:gen:preview"
+      }
+    },
+    "/api/v1/admin/gen/schema/list": {
+      "get": {
+        "operationId": "GenSchemaList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取数据库 Schema 列表",
+        "tags": [
+          "代码生成"
+        ],
+        "x-permission": "dev:gen:list"
       }
     },
     "/api/v1/admin/gen/selects": {
@@ -1565,6 +1595,21 @@
         "x-permission": "dev:gen:list"
       }
     },
+    "/api/v1/admin/platform/gen/create-table": {
+      "post": {
+        "operationId": "GenCreateTable",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "可视化建表",
+        "tags": [
+          "代码生成"
+        ],
+        "x-permission": "dev:gen:edit"
+      }
+    },
     "/api/v1/admin/platform/gen/delete": {
       "post": {
         "operationId": "GenCodesDelete",
@@ -1653,6 +1698,21 @@
           "代码生成"
         ],
         "x-permission": "dev:gen:preview"
+      }
+    },
+    "/api/v1/admin/platform/gen/schema/list": {
+      "get": {
+        "operationId": "GenSchemaList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取数据库 Schema 列表",
+        "tags": [
+          "代码生成"
+        ],
+        "x-permission": "dev:gen:list"
       }
     },
     "/api/v1/admin/platform/gen/selects": {

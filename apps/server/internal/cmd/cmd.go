@@ -225,8 +225,10 @@ var (
 						})
 						// 代码生成
 						group.Group("/gen", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Gen.SchemaList)
 							group.Bind(admin.Gen.TableList)
 							group.Bind(admin.Gen.ColumnList)
+							group.Bind(admin.Gen.CreateTable)
 							group.Bind(admin.Gen.List)
 							group.Bind(admin.Gen.Detail)
 							group.Bind(admin.Gen.Edit)
@@ -240,8 +242,10 @@ var (
 						group.Group("/platform", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)
 							group.Group("/gen", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.Gen.SchemaList)
 								group.Bind(admin.Gen.TableList)
 								group.Bind(admin.Gen.ColumnList)
+								group.Bind(admin.Gen.CreateTable)
 								group.Bind(admin.Gen.List)
 								group.Bind(admin.Gen.Detail)
 								group.Bind(admin.Gen.Edit)

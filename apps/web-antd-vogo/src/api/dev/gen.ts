@@ -7,6 +7,10 @@ export namespace GenApi {
     tableComment: string;
   }
 
+  export interface SchemaItem {
+    schemaName: string;
+  }
+
   // 列信息
   export interface ColumnItem {
     name: string;
@@ -143,6 +147,26 @@ export namespace GenApi {
     varName?: string;
     genStatus?: number;
   }
+
+  export interface CreateTableColumn {
+    name: string;
+    sqlType: string;
+    comment?: string;
+    isPrimary?: boolean;
+    nullable?: boolean;
+    defaultValue?: string;
+  }
+
+  export interface CreateTableParams {
+    schemaName?: string;
+    tableName: string;
+    tableComment?: string;
+    columns: CreateTableColumn[];
+  }
+
+  export interface CreateTableResult {
+    tableName: string;
+  }
 }
 
 /** 获取未导入的数据库表 */
@@ -152,11 +176,21 @@ export async function getGenTableListApi(tableName?: string) {
   });
 }
 
+/** 获取数据库 Schema 列表 */
+export async function getGenSchemaListApi() {
+  return requestClient.get<GenApi.SchemaItem[]>("/admin/platform/gen/schema/list");
+}
+
 /** 获取表列信息 */
 export async function getGenColumnListApi(tableName: string, schema = "shared") {
   return requestClient.get<GenApi.ColumnItem[]>("/admin/platform/gen/column/list", {
     params: { tableName, schema },
   });
+}
+
+/** 可视化建表 */
+export async function createGenTableApi(data: GenApi.CreateTableParams) {
+  return requestClient.post<GenApi.CreateTableResult>("/admin/platform/gen/create-table", data);
 }
 
 /** 获取配置列表 */

@@ -122,6 +122,7 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/monitor/info":      {codes: []string{"monitor:server:view"}},
 
 	"GET /admin/gen/table/list":    {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/schema/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/gen/column/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/gen/list":          {codes: []string{"dev:gen:list"}},
 	"GET /admin/gen/detail":        {codes: []string{"dev:gen:detail"}},
@@ -131,8 +132,10 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/gen/delete":       {codes: []string{"dev:gen:delete"}},
 	"POST /admin/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
 	"POST /admin/gen/execute":      {codes: []string{"dev:gen:execute"}},
+	"POST /admin/gen/create-table": {codes: []string{"dev:gen:edit"}},
 
 	"GET /admin/platform/gen/table/list":    {codes: []string{"dev:gen:list"}},
+	"GET /admin/platform/gen/schema/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/column/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/list":          {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/detail":        {codes: []string{"dev:gen:detail"}},
@@ -142,6 +145,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/gen/delete":       {codes: []string{"dev:gen:delete"}},
 	"POST /admin/platform/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
 	"POST /admin/platform/gen/execute":      {codes: []string{"dev:gen:execute"}},
+	"POST /admin/platform/gen/create-table": {codes: []string{"dev:gen:edit"}},
 
 	"GET /admin/tenant/package/list":         {codes: []string{"tenant:package:list"}},
 	"GET /admin/tenant/package/detail":       {codes: []string{"tenant:package:detail"}},

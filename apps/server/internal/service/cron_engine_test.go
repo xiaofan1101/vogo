@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
@@ -25,5 +26,16 @@ func TestCronLockKey(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(cronLockKey("tenant_a", "cleanExpiredLogs"), "tenant_a:cleanExpiredLogs")
 		t.Assert(cronLockKey("", "cleanExpiredLogs"), "default:cleanExpiredLogs")
+	})
+}
+
+func TestCronLockAcquireSQLUsesExecCompatibleUpsert(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		sql := cronLockAcquireSQL()
+
+		t.Assert(strings.Contains(sql, "INSERT INTO public.cron_distributed_lock"), true)
+		t.Assert(strings.Contains(sql, "ON CONFLICT (lock_key)"), true)
+		t.Assert(strings.Contains(sql, "RETURNING"), false)
+		t.Assert(strings.Contains(sql, "LIMIT"), false)
 	})
 }

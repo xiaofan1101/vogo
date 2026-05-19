@@ -48,12 +48,14 @@
 | `GET`  | `/api/v1/admin/dict-type/list`                         | `DictTypeListReq`               | `system:dict-type:list`                                             | 获取字典类型列表         |
 | `POST` | `/api/v1/admin/dict-type/status`                       | `DictTypeStatusReq`             | `system:dict-type:status`                                           | 修改字典类型状态         |
 | `GET`  | `/api/v1/admin/gen/column/list`                        | `GenColumnListReq`              | `dev:gen:list`                                                      | 获取表列信息             |
+| `POST` | `/api/v1/admin/gen/create-table`                       | `GenCreateTableReq`             | `dev:gen:edit`                                                      | 可视化建表               |
 | `POST` | `/api/v1/admin/gen/delete`                             | `GenCodesDeleteReq`             | `dev:gen:delete`                                                    | 删除生成配置             |
 | `GET`  | `/api/v1/admin/gen/detail`                             | `GenDetailReq`                  | `dev:gen:detail`                                                    | 获取生成配置详情         |
 | `POST` | `/api/v1/admin/gen/edit`                               | `GenCodesEditReq`               | `dev:gen:edit`                                                      | 保存生成配置             |
 | `POST` | `/api/v1/admin/gen/execute`                            | `GenExecuteReq`                 | `dev:gen:execute`                                                   | 执行代码生成             |
 | `GET`  | `/api/v1/admin/gen/list`                               | `GenCodesListReq`               | `dev:gen:list`                                                      | 生成配置列表             |
 | `GET`  | `/api/v1/admin/gen/preview`                            | `GenPreviewReq`                 | `dev:gen:preview`                                                   | 预览生成代码             |
+| `GET`  | `/api/v1/admin/gen/schema/list`                        | `GenSchemaListReq`              | `dev:gen:list`                                                      | 获取数据库 Schema 列表   |
 | `GET`  | `/api/v1/admin/gen/selects`                            | `GenSelectsReq`                 | `dev:gen:list`                                                      | 获取选项数据             |
 | `POST` | `/api/v1/admin/gen/sync-columns`                       | `GenSyncColumnsReq`             | `dev:gen:sync`                                                      | 同步表字段               |
 | `GET`  | `/api/v1/admin/gen/table/list`                         | `GenTableListReq`               | `dev:gen:list`                                                      | 获取数据库表列表         |
@@ -108,12 +110,14 @@
 | `GET`  | `/api/v1/admin/platform/commerce/refund/list`          | `CommerceRefundListReq`         | `tenant:commerce:pay`                                               | 获取退款列表             |
 | `GET`  | `/api/v1/admin/platform/commerce/subscription/list`    | `CommerceSubscriptionListReq`   | `tenant:commerce:list`                                              | 获取租户订阅列表         |
 | `GET`  | `/api/v1/admin/platform/gen/column/list`               | `GenColumnListReq`              | `dev:gen:list`                                                      | 获取表列信息             |
+| `POST` | `/api/v1/admin/platform/gen/create-table`              | `GenCreateTableReq`             | `dev:gen:edit`                                                      | 可视化建表               |
 | `POST` | `/api/v1/admin/platform/gen/delete`                    | `GenCodesDeleteReq`             | `dev:gen:delete`                                                    | 删除生成配置             |
 | `GET`  | `/api/v1/admin/platform/gen/detail`                    | `GenDetailReq`                  | `dev:gen:detail`                                                    | 获取生成配置详情         |
 | `POST` | `/api/v1/admin/platform/gen/edit`                      | `GenCodesEditReq`               | `dev:gen:edit`                                                      | 保存生成配置             |
 | `POST` | `/api/v1/admin/platform/gen/execute`                   | `GenExecuteReq`                 | `dev:gen:execute`                                                   | 执行代码生成             |
 | `GET`  | `/api/v1/admin/platform/gen/list`                      | `GenCodesListReq`               | `dev:gen:list`                                                      | 生成配置列表             |
 | `GET`  | `/api/v1/admin/platform/gen/preview`                   | `GenPreviewReq`                 | `dev:gen:preview`                                                   | 预览生成代码             |
+| `GET`  | `/api/v1/admin/platform/gen/schema/list`               | `GenSchemaListReq`              | `dev:gen:list`                                                      | 获取数据库 Schema 列表   |
 | `GET`  | `/api/v1/admin/platform/gen/selects`                   | `GenSelectsReq`                 | `dev:gen:list`                                                      | 获取选项数据             |
 | `POST` | `/api/v1/admin/platform/gen/sync-columns`              | `GenSyncColumnsReq`             | `dev:gen:sync`                                                      | 同步表字段               |
 | `GET`  | `/api/v1/admin/platform/gen/table/list`                | `GenTableListReq`               | `dev:gen:list`                                                      | 获取数据库表列表         |

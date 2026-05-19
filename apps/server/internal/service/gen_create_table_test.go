@@ -1,0 +1,76 @@
+package service
+
+import (
+	"strings"
+	"testing"
+
+	v1 "vogo/api/admin/v1"
+
+	"github.com/gogf/gf/v2/test/gtest"
+)
+
+func TestValidateGenIdentifierRejectsUnsafeName(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(validateGenIdentifier("admin_dept"), true)
+		t.Assert(validateGenIdentifier("_draft_table2"), true)
+		t.Assert(validateGenIdentifier("bad-name"), false)
+		t.Assert(validateGenIdentifier("admin_dept;drop table sys_user"), false)
+		t.Assert(validateGenIdentifier(""), false)
+	})
+}
+
+func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		sqlType, err := normalizeGenColumnType("varchar(64)")
+		t.AssertNil(err)
+		t.Assert(sqlType, "varchar(64)")
+
+		sqlType, err = normalizeGenColumnType("NUMERIC(12,2)")
+		t.AssertNil(err)
+		t.Assert(sqlType, "numeric(12,2)")
+
+		_, err = normalizeGenColumnType("text); drop table sys_user; --")
+		t.AssertNE(err, nil)
+	})
+}
+
+func TestBuildCreateTableSQLQuotesIdentifiersAndComments(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		stmts, err := buildCreateTableSQL(&v1.GenCreateTableReq{
+			SchemaName:   "shared",
+			TableName:    "demo_order",
+			TableComment: "订单'测试",
+			Columns: []v1.GenCreateTableColumn{
+				{Name: "id", SqlType: "bigserial", Comment: "主键", IsPrimary: true},
+				{Name: "name", SqlType: "varchar(64)", Comment: "名称", Nullable: false, DefaultValue: "'new'"},
+				{Name: "created_at", SqlType: "timestamp", Comment: "创建时间", Nullable: false, DefaultValue: "now()"},
+			},
+		})
+
+		t.AssertNil(err)
+		t.AssertGT(len(stmts), 1)
+		createTableSQL := stmts[1]
+		t.Assert(strings.Contains(createTableSQL, `CREATE TABLE "shared"."demo_order"`), true)
+		t.Assert(strings.Contains(createTableSQL, `"id" bigserial PRIMARY KEY`), true)
+		t.Assert(strings.Contains(createTableSQL, `"name" varchar(64) NOT NULL DEFAULT 'new'`), true)
+		t.Assert(strings.Contains(createTableSQL, `"created_at" timestamp NOT NULL DEFAULT now()`), true)
+		t.Assert(strings.Contains(strings.Join(stmts, "\n"), `COMMENT ON TABLE "shared"."demo_order" IS '订单''测试'`), true)
+	})
+}
+
+func TestBuildCreateTableSQLCreatesSchemaIfMissing(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		stmts, err := buildCreateTableSQL(&v1.GenCreateTableReq{
+			SchemaName: "custom_schema",
+			TableName:  "demo_order",
+			Columns: []v1.GenCreateTableColumn{
+				{Name: "id", SqlType: "bigserial", IsPrimary: true},
+			},
+		})
+
+		t.AssertNil(err)
+		t.AssertGT(len(stmts), 1)
+		t.Assert(stmts[0], `CREATE SCHEMA IF NOT EXISTS "custom_schema"`)
+		t.Assert(strings.Contains(stmts[1], `CREATE TABLE "custom_schema"."demo_order"`), true)
+	})
+}

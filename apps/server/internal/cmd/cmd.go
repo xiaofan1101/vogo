@@ -65,6 +65,9 @@ var (
 				group.Bind(admin.Portal.MemberRegister)
 				group.Bind(admin.Portal.MemberLogin)
 				group.Bind(admin.Portal.MemberProfile)
+				group.Group("/rule", func(group *ghttp.RouterGroup) {
+					group.Bind(admin.Rule.Ingest)
+				})
 
 				// 后台管理路由
 				group.Group("/admin", func(group *ghttp.RouterGroup) {
@@ -79,6 +82,7 @@ var (
 					group.Group("/", func(group *ghttp.RouterGroup) {
 						group.Middleware(middleware.AdminAuth)
 						group.Middleware(middleware.TenantResolver)
+						group.Middleware(middleware.SecurityGuard)
 						group.Middleware(middleware.ForcePasswordChange)
 						group.Middleware(middleware.Permission)
 						group.Middleware(middleware.OperLog)
@@ -185,6 +189,61 @@ var (
 							group.Bind(admin.Notice.Edit)
 							group.Bind(admin.Notice.Delete)
 							group.Bind(admin.Notice.SetStatus)
+						})
+						// 规则引擎
+						group.Group("/rule", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Rule.DataSourceList)
+							group.Bind(admin.Rule.DataSourceEdit)
+							group.Bind(admin.Rule.DataSourceDelete)
+							group.Bind(admin.Rule.DataSourceStatus)
+							group.Bind(admin.Rule.DataSourceTest)
+							group.Bind(admin.Rule.IngestTaskList)
+							group.Bind(admin.Rule.IngestTaskEdit)
+							group.Bind(admin.Rule.IngestTaskDelete)
+							group.Bind(admin.Rule.IngestTaskStatus)
+							group.Bind(admin.Rule.IngestTaskTest)
+							group.Bind(admin.Rule.OutputSinkList)
+							group.Bind(admin.Rule.OutputSinkEdit)
+							group.Bind(admin.Rule.OutputSinkDelete)
+							group.Bind(admin.Rule.OutputSinkStatus)
+							group.Bind(admin.Rule.OutputSinkTest)
+							group.Bind(admin.Rule.OutputRouteList)
+							group.Bind(admin.Rule.OutputRouteEdit)
+							group.Bind(admin.Rule.OutputRouteDelete)
+							group.Bind(admin.Rule.OutputRouteStatus)
+							group.Bind(admin.Rule.SetList)
+							group.Bind(admin.Rule.SetEdit)
+							group.Bind(admin.Rule.SetDelete)
+							group.Bind(admin.Rule.SetStatus)
+							group.Bind(admin.Rule.List)
+							group.Bind(admin.Rule.Edit)
+							group.Bind(admin.Rule.Delete)
+							group.Bind(admin.Rule.Status)
+							group.Bind(admin.Rule.Test)
+							group.Bind(admin.Rule.EventSchemaList)
+							group.Bind(admin.Rule.EventSchemaEdit)
+							group.Bind(admin.Rule.EventSchemaDelete)
+							group.Bind(admin.Rule.EventSchemaStatus)
+							group.Bind(admin.Rule.ActionList)
+							group.Bind(admin.Rule.ActionEdit)
+							group.Bind(admin.Rule.ActionDelete)
+							group.Bind(admin.Rule.ActionStatus)
+							group.Bind(admin.Rule.LogList)
+							group.Bind(admin.Rule.IngestLogList)
+							group.Bind(admin.Rule.OutputLogList)
+							group.Bind(admin.Rule.EventQueueList)
+							group.Bind(admin.Rule.EventQueueRetry)
+							group.Bind(admin.Rule.RuntimeStats)
+						})
+						// 安全检测
+						group.Group("/security", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Security.EventList)
+							group.Bind(admin.Security.EventStatus)
+							group.Bind(admin.Security.BlockIpList)
+							group.Bind(admin.Security.BlockIpEdit)
+							group.Bind(admin.Security.BlockIpDelete)
+							group.Bind(admin.Security.AccountUnlock)
+							group.Bind(admin.Security.Stats)
 						})
 						// 会员管理
 						group.Group("/member", func(group *ghttp.RouterGroup) {
@@ -342,6 +401,9 @@ var (
 			// 启动定时任务引擎
 			if err := service.CronEngine().Start(ctx); err != nil {
 				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
+			}
+			if err := service.RuleIngestRunner().Start(ctx); err != nil {
+				g.Log().Warningf(ctx, "启动规则接入任务 Runner 失败: %v", err)
 			}
 
 			s.Run()

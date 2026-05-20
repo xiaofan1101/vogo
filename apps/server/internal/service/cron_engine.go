@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,12 +43,9 @@ func (s *sCronEngine) Register(name string, fn CronFunc) {
 
 // Start 服务启动时加载所有已启用的定时任务
 func (s *sCronEngine) Start(ctx context.Context) error {
-	// 注册内置任务
-	s.Register("cleanExpiredLogs", cleanExpiredLogs)
-	s.Register("refreshConfigCache", refreshConfigCache)
-	s.Register("tenant_expire_check", TenantCron().CheckExpire)
-	s.Register("tenant_expire_notify", TenantCron().NotifyExpiring)
-	s.Register("attachment_delete_queue", Attachment().ProcessDeleteQueue)
+	for name, fn := range builtInCronFuncs() {
+		s.Register(name, fn)
+	}
 
 	tasks, err := s.loadEnabledTasks(ctx)
 	if err != nil {
@@ -62,6 +60,18 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 
 	g.Log().Infof(ctx, "定时任务引擎启动完成，已加载 %d 个任务", len(tasks))
 	return nil
+}
+
+func builtInCronFuncs() map[string]CronFunc {
+	return map[string]CronFunc{
+		"cleanExpiredLogs":        cleanExpiredLogs,
+		"refreshConfigCache":      refreshConfigCache,
+		"tenant_expire_check":     TenantCron().CheckExpire,
+		"tenant_expire_notify":    TenantCron().NotifyExpiring,
+		"attachment_delete_queue": Attachment().ProcessDeleteQueue,
+		"rule_event_queue":        Rule().ProcessEventQueue,
+		"rule_data_source_poll":   Rule().ProcessDataSources,
+	}
 }
 
 type cronTaskRow struct {
@@ -199,6 +209,29 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 			g.Log().Warningf(ctx, "定时任务 [%s] 写入结束日志失败: %v", name, err)
 		}
 	}
+	if err := s.emitCronRuleEvent(ctx, tenantId, name, invokeTarget, status, errText, duration); err != nil {
+		g.Log().Warningf(ctx, "定时任务 [%s] 规则引擎事件处理失败: %v", name, err)
+	}
+}
+
+func (s *sCronEngine) emitCronRuleEvent(ctx context.Context, tenantId, name, invokeTarget string, status int, errText string, duration time.Duration) error {
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		payload := map[string]any{
+			"tenantId":     normalizeTenantId(tenantId),
+			"taskName":     name,
+			"invokeTarget": invokeTarget,
+			"status":       status,
+			"success":      status == 1,
+			"duration":     int64(duration.Milliseconds()),
+			"error":        errText,
+		}
+		_, err := Rule().Decide(ctx, RuleInput{
+			TenantId:  normalizeTenantId(tenantId),
+			EventType: "cron.task.finished",
+			Context:   payload,
+		})
+		return err
+	})
 }
 
 // AddTask 添加一个调度任务
@@ -215,6 +248,31 @@ func (s *sCronEngine) RemoveTask(ctx context.Context, taskId int64) {
 		gcron.Remove(entryName)
 		delete(s.running, taskKey)
 	}
+}
+
+func (s *sCronEngine) RunInvokeTarget(ctx context.Context, tenantId, invokeTarget string) error {
+	invokeTarget = strings.TrimSpace(invokeTarget)
+	if invokeTarget == "" {
+		return fmt.Errorf("定时任务执行目标不能为空")
+	}
+	s.mu.RLock()
+	fn, ok := s.registry[invokeTarget]
+	s.mu.RUnlock()
+	if !ok {
+		if builtIn, exists := builtInCronFuncs()[invokeTarget]; exists {
+			fn = builtIn
+			ok = true
+		}
+	}
+	if !ok {
+		return fmt.Errorf("未注册的任务函数: %s", invokeTarget)
+	}
+	if isGlobalCronFunc(invokeTarget) {
+		return fn(ctx)
+	}
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		return fn(ctx)
+	})
 }
 
 func cronTaskKey(tenantId string, taskId int64) string {
@@ -296,7 +354,7 @@ func tenantIdFromContext(ctx context.Context) string {
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue":
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "rule_event_queue", "rule_data_source_poll":
 		return true
 	default:
 		return false

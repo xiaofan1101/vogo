@@ -84,6 +84,62 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/notice/delete": {codes: []string{"system:notice:delete"}},
 	"POST /admin/notice/status": {codes: []string{"system:notice:status"}},
 
+	"GET /admin/rule/set/list":    {codes: []string{"rule:set:list"}},
+	"POST /admin/rule/set/edit":   {createCode: "rule:set:add", updateCode: "rule:set:edit"},
+	"POST /admin/rule/set/delete": {codes: []string{"rule:set:delete"}},
+	"POST /admin/rule/set/status": {codes: []string{"rule:set:status"}},
+
+	"GET /admin/rule/data-source/list":    {codes: []string{"rule:data-source:list"}},
+	"POST /admin/rule/data-source/edit":   {createCode: "rule:data-source:add", updateCode: "rule:data-source:edit"},
+	"POST /admin/rule/data-source/delete": {codes: []string{"rule:data-source:delete"}},
+	"POST /admin/rule/data-source/status": {codes: []string{"rule:data-source:status"}},
+	"POST /admin/rule/data-source/test":   {codes: []string{"rule:data-source:test"}},
+
+	"GET /admin/rule/ingest-task/list":    {codes: []string{"rule:ingest-task:list"}},
+	"POST /admin/rule/ingest-task/edit":   {createCode: "rule:ingest-task:add", updateCode: "rule:ingest-task:edit"},
+	"POST /admin/rule/ingest-task/delete": {codes: []string{"rule:ingest-task:delete"}},
+	"POST /admin/rule/ingest-task/status": {codes: []string{"rule:ingest-task:status"}},
+	"POST /admin/rule/ingest-task/test":   {codes: []string{"rule:ingest-task:test"}},
+
+	"GET /admin/rule/output-source/list":    {codes: []string{"rule:output-source:list"}},
+	"POST /admin/rule/output-source/edit":   {createCode: "rule:output-source:add", updateCode: "rule:output-source:edit"},
+	"POST /admin/rule/output-source/delete": {codes: []string{"rule:output-source:delete"}},
+	"POST /admin/rule/output-source/status": {codes: []string{"rule:output-source:status"}},
+	"POST /admin/rule/output-source/test":   {codes: []string{"rule:output-source:test"}},
+
+	"GET /admin/rule/output-route/list":    {codes: []string{"rule:output-route:list"}},
+	"POST /admin/rule/output-route/edit":   {createCode: "rule:output-route:add", updateCode: "rule:output-route:edit"},
+	"POST /admin/rule/output-route/delete": {codes: []string{"rule:output-route:delete"}},
+	"POST /admin/rule/output-route/status": {codes: []string{"rule:output-route:status"}},
+
+	"GET /admin/rule/list":                 {codes: []string{"rule:rule:list"}},
+	"POST /admin/rule/edit":                {createCode: "rule:rule:add", updateCode: "rule:rule:edit"},
+	"POST /admin/rule/delete":              {codes: []string{"rule:rule:delete"}},
+	"POST /admin/rule/status":              {codes: []string{"rule:rule:status"}},
+	"POST /admin/rule/test":                {codes: []string{"rule:rule:test"}},
+	"GET /admin/rule/event-schema/list":    {codes: []string{"rule:rule:list"}},
+	"POST /admin/rule/event-schema/edit":   {createCode: "rule:rule:add", updateCode: "rule:rule:edit"},
+	"POST /admin/rule/event-schema/delete": {codes: []string{"rule:rule:delete"}},
+	"POST /admin/rule/event-schema/status": {codes: []string{"rule:rule:status"}},
+	"GET /admin/rule/action/list":          {codes: []string{"rule:rule:list"}},
+	"POST /admin/rule/action/edit":         {createCode: "rule:rule:add", updateCode: "rule:rule:edit"},
+	"POST /admin/rule/action/delete":       {codes: []string{"rule:rule:delete"}},
+	"POST /admin/rule/action/status":       {codes: []string{"rule:rule:status"}},
+	"GET /admin/rule/log/list":             {codes: []string{"rule:log:list"}},
+	"GET /admin/rule/ingest-log/list":      {codes: []string{"rule:log:list"}},
+	"GET /admin/rule/output-log/list":      {codes: []string{"rule:log:list"}},
+	"GET /admin/rule/event-queue/list":     {codes: []string{"rule:log:list"}},
+	"POST /admin/rule/event-queue/retry":   {codes: []string{"rule:log:retry"}},
+	"GET /admin/rule/runtime/stats":        {codes: []string{"rule:log:list"}},
+
+	"GET /admin/security/event/list":       {codes: []string{"security:event:list"}},
+	"POST /admin/security/event/status":    {codes: []string{"security:event:status"}},
+	"GET /admin/security/block-ip/list":    {codes: []string{"security:block-ip:list"}},
+	"POST /admin/security/block-ip/edit":   {createCode: "security:block-ip:add", updateCode: "security:block-ip:edit"},
+	"POST /admin/security/block-ip/delete": {codes: []string{"security:block-ip:delete"}},
+	"POST /admin/security/account/unlock":  {codes: []string{"security:account:unlock"}},
+	"GET /admin/security/stats":            {codes: []string{"security:stats"}},
+
 	"GET /admin/member/list":            {codes: []string{"member:tenant-member:list"}},
 	"POST /admin/member/edit":           {createCode: "member:tenant-member:add", updateCode: "member:tenant-member:edit"},
 	"POST /admin/member/delete":         {codes: []string{"member:tenant-member:delete"}},
@@ -224,6 +280,7 @@ func Permission(r *ghttp.Request) {
 
 	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path, isUpdatePermissionRequest(r))
 	if !ok {
+		service.Security().RecordPermissionDenied(r.GetCtx(), r.URL.Path, r.Method)
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "接口未配置权限规则"))
 		return
 	}
@@ -235,6 +292,7 @@ func Permission(r *ghttp.Request) {
 		return
 	}
 	if !allowed {
+		service.Security().RecordPermissionDenied(r.GetCtx(), r.URL.Path, r.Method)
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无操作权限"))
 		return
 	}

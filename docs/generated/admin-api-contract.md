@@ -146,6 +146,55 @@
 | `GET`  | `/api/v1/admin/role/list`                              | `RoleListReq`                   | `system:role:list`                                                  | 获取角色列表             |
 | `GET`  | `/api/v1/admin/role/menu-ids`                          | `RoleMenuIdsReq`                | `system:role:list`                                                  | 获取角色关联的菜单ID列表 |
 | `POST` | `/api/v1/admin/role/status`                            | `RoleStatusReq`                 | `system:role:edit`                                                  | 修改角色状态             |
+| `POST` | `/api/v1/admin/rule/action/delete`                     | `RuleActionDeleteReq`           | `rule:rule:delete`                                                  | 删除动作定义             |
+| `POST` | `/api/v1/admin/rule/action/edit`                       | `RuleActionEditReq`             | `create=rule:rule:add; update=rule:rule:edit`                       | 创建或更新动作定义       |
+| `GET`  | `/api/v1/admin/rule/action/list`                       | `RuleActionListReq`             | `rule:rule:list`                                                    | 获取动作定义             |
+| `POST` | `/api/v1/admin/rule/action/status`                     | `RuleActionStatusReq`           | `rule:rule:status`                                                  | 启停动作定义             |
+| `POST` | `/api/v1/admin/rule/data-source/delete`                | `RuleDataSourceDeleteReq`       | `rule:data-source:delete`                                           | 删除规则数据输入         |
+| `POST` | `/api/v1/admin/rule/data-source/edit`                  | `RuleDataSourceEditReq`         | `create=rule:data-source:add; update=rule:data-source:edit`         | 创建或更新规则数据输入   |
+| `GET`  | `/api/v1/admin/rule/data-source/list`                  | `RuleDataSourceListReq`         | `rule:data-source:list`                                             | 获取规则数据输入列表     |
+| `POST` | `/api/v1/admin/rule/data-source/status`                | `RuleDataSourceStatusReq`       | `rule:data-source:status`                                           | 启停规则数据输入         |
+| `POST` | `/api/v1/admin/rule/data-source/test`                  | `RuleDataSourceTestReq`         | `rule:data-source:test`                                             | 测试规则数据输入配置     |
+| `POST` | `/api/v1/admin/rule/delete`                            | `RuleDeleteReq`                 | `rule:rule:delete`                                                  | 删除规则                 |
+| `POST` | `/api/v1/admin/rule/edit`                              | `RuleEditReq`                   | `create=rule:rule:add; update=rule:rule:edit`                       | 创建或更新规则           |
+| `GET`  | `/api/v1/admin/rule/event-queue/list`                  | `RuleEventQueueListReq`         | `rule:log:list`                                                     | 获取规则事件队列         |
+| `POST` | `/api/v1/admin/rule/event-queue/retry`                 | `RuleEventQueueRetryReq`        | `rule:log:retry`                                                    | 重试规则事件队列         |
+| `POST` | `/api/v1/admin/rule/event-schema/delete`               | `RuleEventSchemaDeleteReq`      | `rule:rule:delete`                                                  | 删除事件模型             |
+| `POST` | `/api/v1/admin/rule/event-schema/edit`                 | `RuleEventSchemaEditReq`        | `create=rule:rule:add; update=rule:rule:edit`                       | 创建或更新事件模型       |
+| `GET`  | `/api/v1/admin/rule/event-schema/list`                 | `RuleEventSchemaListReq`        | `rule:rule:list`                                                    | 获取事件字段字典         |
+| `POST` | `/api/v1/admin/rule/event-schema/status`               | `RuleEventSchemaStatusReq`      | `rule:rule:status`                                                  | 启停事件模型             |
+| `GET`  | `/api/v1/admin/rule/ingest-log/list`                   | `RuleIngestLogListReq`          | `rule:log:list`                                                     | 获取规则接入日志         |
+| `POST` | `/api/v1/admin/rule/ingest-task/delete`                | `RuleIngestTaskDeleteReq`       | `rule:ingest-task:delete`                                           | 删除规则输入任务         |
+| `POST` | `/api/v1/admin/rule/ingest-task/edit`                  | `RuleIngestTaskEditReq`         | `create=rule:ingest-task:add; update=rule:ingest-task:edit`         | 创建或更新规则输入任务   |
+| `GET`  | `/api/v1/admin/rule/ingest-task/list`                  | `RuleIngestTaskListReq`         | `rule:ingest-task:list`                                             | 获取规则输入任务列表     |
+| `POST` | `/api/v1/admin/rule/ingest-task/status`                | `RuleIngestTaskStatusReq`       | `rule:ingest-task:status`                                           | 启停规则输入任务         |
+| `POST` | `/api/v1/admin/rule/ingest-task/test`                  | `RuleIngestTaskTestReq`         | `rule:ingest-task:test`                                             | 测试规则输入任务配置     |
+| `GET`  | `/api/v1/admin/rule/list`                              | `RuleListReq`                   | `rule:rule:list`                                                    | 获取规则列表             |
+| `GET`  | `/api/v1/admin/rule/log/list`                          | `RuleLogListReq`                | `rule:log:list`                                                     | 获取规则执行日志         |
+| `GET`  | `/api/v1/admin/rule/output-log/list`                   | `RuleOutputLogListReq`          | `rule:log:list`                                                     | 获取规则输出日志         |
+| `POST` | `/api/v1/admin/rule/output-route/delete`               | `RuleOutputRouteDeleteReq`      | `rule:output-route:delete`                                          | 删除规则输出任务         |
+| `POST` | `/api/v1/admin/rule/output-route/edit`                 | `RuleOutputRouteEditReq`        | `create=rule:output-route:add; update=rule:output-route:edit`       | 创建或更新规则输出任务   |
+| `GET`  | `/api/v1/admin/rule/output-route/list`                 | `RuleOutputRouteListReq`        | `rule:output-route:list`                                            | 获取规则输出任务列表     |
+| `POST` | `/api/v1/admin/rule/output-route/status`               | `RuleOutputRouteStatusReq`      | `rule:output-route:status`                                          | 启停规则输出任务         |
+| `POST` | `/api/v1/admin/rule/output-source/delete`              | `RuleOutputSinkDeleteReq`       | `rule:output-source:delete`                                         | 删除规则数据输出         |
+| `POST` | `/api/v1/admin/rule/output-source/edit`                | `RuleOutputSinkEditReq`         | `create=rule:output-source:add; update=rule:output-source:edit`     | 创建或更新规则数据输出   |
+| `GET`  | `/api/v1/admin/rule/output-source/list`                | `RuleOutputSinkListReq`         | `rule:output-source:list`                                           | 获取规则数据输出列表     |
+| `POST` | `/api/v1/admin/rule/output-source/status`              | `RuleOutputSinkStatusReq`       | `rule:output-source:status`                                         | 启停规则数据输出         |
+| `POST` | `/api/v1/admin/rule/output-source/test`                | `RuleOutputSinkTestReq`         | `rule:output-source:test`                                           | 测试规则数据输出         |
+| `GET`  | `/api/v1/admin/rule/runtime/stats`                     | `RuleRuntimeStatsReq`           | `rule:log:list`                                                     | 获取规则运行统计         |
+| `POST` | `/api/v1/admin/rule/set/delete`                        | `RuleSetDeleteReq`              | `rule:set:delete`                                                   | 删除规则集               |
+| `POST` | `/api/v1/admin/rule/set/edit`                          | `RuleSetEditReq`                | `create=rule:set:add; update=rule:set:edit`                         | 创建或更新规则集         |
+| `GET`  | `/api/v1/admin/rule/set/list`                          | `RuleSetListReq`                | `rule:set:list`                                                     | 获取规则集列表           |
+| `POST` | `/api/v1/admin/rule/set/status`                        | `RuleSetStatusReq`              | `rule:set:status`                                                   | 启停规则集               |
+| `POST` | `/api/v1/admin/rule/status`                            | `RuleStatusReq`                 | `rule:rule:status`                                                  | 启停规则                 |
+| `POST` | `/api/v1/admin/rule/test`                              | `RuleTestReq`                   | `rule:rule:test`                                                    | 测试规则                 |
+| `POST` | `/api/v1/admin/security/account/unlock`                | `SecurityAccountUnlockReq`      | `security:account:unlock`                                           | 解锁账号                 |
+| `POST` | `/api/v1/admin/security/block-ip/delete`               | `SecurityBlockIpDeleteReq`      | `security:block-ip:delete`                                          | 删除 IP 封禁             |
+| `POST` | `/api/v1/admin/security/block-ip/edit`                 | `SecurityBlockIpEditReq`        | `create=security:block-ip:add; update=security:block-ip:edit`       | 创建或更新 IP 封禁       |
+| `GET`  | `/api/v1/admin/security/block-ip/list`                 | `SecurityBlockIpListReq`        | `security:block-ip:list`                                            | 获取 IP 封禁列表         |
+| `GET`  | `/api/v1/admin/security/event/list`                    | `SecurityEventListReq`          | `security:event:list`                                               | 获取安全事件列表         |
+| `POST` | `/api/v1/admin/security/event/status`                  | `SecurityEventStatusReq`        | `security:event:status`                                             | 处理安全事件             |
+| `GET`  | `/api/v1/admin/security/stats`                         | `SecurityStatsReq`              | `security:stats`                                                    | 获取安全统计             |
 | `GET`  | `/api/v1/admin/system/cron-log/list`                   | `OpsCronLogListReq`             | `ops:cron-log:list`                                                 | 获取定时任务日志         |
 | `GET`  | `/api/v1/admin/system/migration/list`                  | `OpsMigrationListReq`           | `ops:migration:list`                                                | 获取租户迁移状态         |
 | `GET`  | `/api/v1/admin/system/storage`                         | `OpsStorageReq`                 | `ops:storage:list`                                                  | 获取存储状态             |
@@ -181,5 +230,6 @@
 | `POST` | `/api/v1/payment/alipay/callback`                      | `CommerceAlipayCallbackReq`     | `public`                                                            | 支付宝官方异步通知       |
 | `POST` | `/api/v1/payment/callback`                             | `CommercePaymentCallbackReq`    | `public`                                                            | 支付渠道回调             |
 | `POST` | `/api/v1/payment/wechat-pay/callback`                  | `CommerceWechatPayCallbackReq`  | `public`                                                            | 微信支付官方异步通知     |
+| `POST` | `/api/v1/rule/ingest`                                  | `RuleIngestReq`                 | `public`                                                            | HTTP 数据输入事件        |
 | `GET`  | `/api/v1/site/config`                                  | `PortalSiteConfigReq`           | `public`                                                            | 获取官网站点配置         |
 | `GET`  | `/api/v1/tenant/config`                                | `TenantPublicConfigReq`         | `public`                                                            | 获取租户公开配置         |

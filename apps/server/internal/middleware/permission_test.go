@@ -102,6 +102,14 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"ops:storage:list"})
 
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/rule/event-queue/retry", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"rule:log:retry"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/runtime/stats", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"rule:log:list"})
+
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
 		t.Assert(ok, false)
 	})

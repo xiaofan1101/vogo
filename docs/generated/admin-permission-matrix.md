@@ -44,12 +44,14 @@
 | `GET`  | `/api/v1/admin/dict-type/list`                         | `system:dict-type:list`                                             |
 | `POST` | `/api/v1/admin/dict-type/status`                       | `system:dict-type:status`                                           |
 | `GET`  | `/api/v1/admin/gen/column/list`                        | `dev:gen:list`                                                      |
+| `POST` | `/api/v1/admin/gen/create-table`                       | `dev:gen:edit`                                                      |
 | `POST` | `/api/v1/admin/gen/delete`                             | `dev:gen:delete`                                                    |
 | `GET`  | `/api/v1/admin/gen/detail`                             | `dev:gen:detail`                                                    |
 | `POST` | `/api/v1/admin/gen/edit`                               | `dev:gen:edit`                                                      |
 | `POST` | `/api/v1/admin/gen/execute`                            | `dev:gen:execute`                                                   |
 | `GET`  | `/api/v1/admin/gen/list`                               | `dev:gen:list`                                                      |
 | `GET`  | `/api/v1/admin/gen/preview`                            | `dev:gen:preview`                                                   |
+| `GET`  | `/api/v1/admin/gen/schema/list`                        | `dev:gen:list`                                                      |
 | `GET`  | `/api/v1/admin/gen/selects`                            | `dev:gen:list`                                                      |
 | `POST` | `/api/v1/admin/gen/sync-columns`                       | `dev:gen:sync`                                                      |
 | `GET`  | `/api/v1/admin/gen/table/list`                         | `dev:gen:list`                                                      |
@@ -103,12 +105,14 @@
 | `GET`  | `/api/v1/admin/platform/commerce/refund/list`          | `tenant:commerce:pay`                                               |
 | `GET`  | `/api/v1/admin/platform/commerce/subscription/list`    | `tenant:commerce:list`                                              |
 | `GET`  | `/api/v1/admin/platform/gen/column/list`               | `dev:gen:list`                                                      |
+| `POST` | `/api/v1/admin/platform/gen/create-table`              | `dev:gen:edit`                                                      |
 | `POST` | `/api/v1/admin/platform/gen/delete`                    | `dev:gen:delete`                                                    |
 | `GET`  | `/api/v1/admin/platform/gen/detail`                    | `dev:gen:detail`                                                    |
 | `POST` | `/api/v1/admin/platform/gen/edit`                      | `dev:gen:edit`                                                      |
 | `POST` | `/api/v1/admin/platform/gen/execute`                   | `dev:gen:execute`                                                   |
 | `GET`  | `/api/v1/admin/platform/gen/list`                      | `dev:gen:list`                                                      |
 | `GET`  | `/api/v1/admin/platform/gen/preview`                   | `dev:gen:preview`                                                   |
+| `GET`  | `/api/v1/admin/platform/gen/schema/list`               | `dev:gen:list`                                                      |
 | `GET`  | `/api/v1/admin/platform/gen/selects`                   | `dev:gen:list`                                                      |
 | `POST` | `/api/v1/admin/platform/gen/sync-columns`              | `dev:gen:sync`                                                      |
 | `GET`  | `/api/v1/admin/platform/gen/table/list`                | `dev:gen:list`                                                      |
@@ -137,6 +141,46 @@
 | `GET`  | `/api/v1/admin/role/list`                              | `system:role:list`                                                  |
 | `GET`  | `/api/v1/admin/role/menu-ids`                          | `system:role:list`                                                  |
 | `POST` | `/api/v1/admin/role/status`                            | `system:role:edit`                                                  |
+| `POST` | `/api/v1/admin/rule/action/delete`                     | `rule:rule:delete`                                                  |
+| `POST` | `/api/v1/admin/rule/action/edit`                       | `create=rule:rule:add; update=rule:rule:edit`                       |
+| `GET`  | `/api/v1/admin/rule/action/list`                       | `rule:rule:list`                                                    |
+| `POST` | `/api/v1/admin/rule/action/status`                     | `rule:rule:status`                                                  |
+| `POST` | `/api/v1/admin/rule/data-source/delete`                | `rule:data-source:delete`                                           |
+| `POST` | `/api/v1/admin/rule/data-source/edit`                  | `create=rule:data-source:add; update=rule:data-source:edit`         |
+| `GET`  | `/api/v1/admin/rule/data-source/list`                  | `rule:data-source:list`                                             |
+| `POST` | `/api/v1/admin/rule/data-source/status`                | `rule:data-source:status`                                           |
+| `POST` | `/api/v1/admin/rule/data-source/test`                  | `rule:data-source:test`                                             |
+| `POST` | `/api/v1/admin/rule/delete`                            | `rule:rule:delete`                                                  |
+| `POST` | `/api/v1/admin/rule/edit`                              | `create=rule:rule:add; update=rule:rule:edit`                       |
+| `GET`  | `/api/v1/admin/rule/event-queue/list`                  | `rule:log:list`                                                     |
+| `POST` | `/api/v1/admin/rule/event-queue/retry`                 | `rule:log:retry`                                                    |
+| `POST` | `/api/v1/admin/rule/event-schema/delete`               | `rule:rule:delete`                                                  |
+| `POST` | `/api/v1/admin/rule/event-schema/edit`                 | `create=rule:rule:add; update=rule:rule:edit`                       |
+| `GET`  | `/api/v1/admin/rule/event-schema/list`                 | `rule:rule:list`                                                    |
+| `POST` | `/api/v1/admin/rule/event-schema/status`               | `rule:rule:status`                                                  |
+| `GET`  | `/api/v1/admin/rule/ingest-log/list`                   | `rule:log:list`                                                     |
+| `GET`  | `/api/v1/admin/rule/list`                              | `rule:rule:list`                                                    |
+| `GET`  | `/api/v1/admin/rule/log/list`                          | `rule:log:list`                                                     |
+| `GET`  | `/api/v1/admin/rule/output-log/list`                   | `rule:log:list`                                                     |
+| `POST` | `/api/v1/admin/rule/output-source/delete`              | `rule:output-source:delete`                                         |
+| `POST` | `/api/v1/admin/rule/output-source/edit`                | `create=rule:output-source:add; update=rule:output-source:edit`     |
+| `GET`  | `/api/v1/admin/rule/output-source/list`                | `rule:output-source:list`                                           |
+| `POST` | `/api/v1/admin/rule/output-source/status`              | `rule:output-source:status`                                         |
+| `POST` | `/api/v1/admin/rule/output-source/test`                | `rule:output-source:test`                                           |
+| `GET`  | `/api/v1/admin/rule/runtime/stats`                     | `rule:log:list`                                                     |
+| `POST` | `/api/v1/admin/rule/set/delete`                        | `rule:set:delete`                                                   |
+| `POST` | `/api/v1/admin/rule/set/edit`                          | `create=rule:set:add; update=rule:set:edit`                         |
+| `GET`  | `/api/v1/admin/rule/set/list`                          | `rule:set:list`                                                     |
+| `POST` | `/api/v1/admin/rule/set/status`                        | `rule:set:status`                                                   |
+| `POST` | `/api/v1/admin/rule/status`                            | `rule:rule:status`                                                  |
+| `POST` | `/api/v1/admin/rule/test`                              | `rule:rule:test`                                                    |
+| `POST` | `/api/v1/admin/security/account/unlock`                | `security:account:unlock`                                           |
+| `POST` | `/api/v1/admin/security/block-ip/delete`               | `security:block-ip:delete`                                          |
+| `POST` | `/api/v1/admin/security/block-ip/edit`                 | `create=security:block-ip:add; update=security:block-ip:edit`       |
+| `GET`  | `/api/v1/admin/security/block-ip/list`                 | `security:block-ip:list`                                            |
+| `GET`  | `/api/v1/admin/security/event/list`                    | `security:event:list`                                               |
+| `POST` | `/api/v1/admin/security/event/status`                  | `security:event:status`                                             |
+| `GET`  | `/api/v1/admin/security/stats`                         | `security:stats`                                                    |
 | `GET`  | `/api/v1/admin/system/cron-log/list`                   | `ops:cron-log:list`                                                 |
 | `GET`  | `/api/v1/admin/system/migration/list`                  | `ops:migration:list`                                                |
 | `GET`  | `/api/v1/admin/system/storage`                         | `ops:storage:list`                                                  |

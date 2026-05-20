@@ -2135,6 +2135,741 @@
         "x-permission": "system:role:edit"
       }
     },
+    "/api/v1/admin/rule/action/delete": {
+      "post": {
+        "operationId": "RuleActionDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除动作定义",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:delete"
+      }
+    },
+    "/api/v1/admin/rule/action/edit": {
+      "post": {
+        "operationId": "RuleActionEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新动作定义",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:rule:add; update=rule:rule:edit"
+      }
+    },
+    "/api/v1/admin/rule/action/list": {
+      "get": {
+        "operationId": "RuleActionList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取动作定义",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:list"
+      }
+    },
+    "/api/v1/admin/rule/action/status": {
+      "post": {
+        "operationId": "RuleActionStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停动作定义",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:status"
+      }
+    },
+    "/api/v1/admin/rule/data-source/delete": {
+      "post": {
+        "operationId": "RuleDataSourceDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除规则数据输入",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:data-source:delete"
+      }
+    },
+    "/api/v1/admin/rule/data-source/edit": {
+      "post": {
+        "operationId": "RuleDataSourceEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新规则数据输入",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:data-source:add; update=rule:data-source:edit"
+      }
+    },
+    "/api/v1/admin/rule/data-source/list": {
+      "get": {
+        "operationId": "RuleDataSourceList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则数据输入列表",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:data-source:list"
+      }
+    },
+    "/api/v1/admin/rule/data-source/status": {
+      "post": {
+        "operationId": "RuleDataSourceStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停规则数据输入",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:data-source:status"
+      }
+    },
+    "/api/v1/admin/rule/data-source/test": {
+      "post": {
+        "operationId": "RuleDataSourceTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试规则数据输入配置",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:data-source:test"
+      }
+    },
+    "/api/v1/admin/rule/delete": {
+      "post": {
+        "operationId": "RuleDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除规则",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:delete"
+      }
+    },
+    "/api/v1/admin/rule/edit": {
+      "post": {
+        "operationId": "RuleEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新规则",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:rule:add; update=rule:rule:edit"
+      }
+    },
+    "/api/v1/admin/rule/event-queue/list": {
+      "get": {
+        "operationId": "RuleEventQueueList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则事件队列",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:log:list"
+      }
+    },
+    "/api/v1/admin/rule/event-queue/retry": {
+      "post": {
+        "operationId": "RuleEventQueueRetry",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "重试规则事件队列",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:log:retry"
+      }
+    },
+    "/api/v1/admin/rule/event-schema/delete": {
+      "post": {
+        "operationId": "RuleEventSchemaDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除事件模型",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:delete"
+      }
+    },
+    "/api/v1/admin/rule/event-schema/edit": {
+      "post": {
+        "operationId": "RuleEventSchemaEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新事件模型",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:rule:add; update=rule:rule:edit"
+      }
+    },
+    "/api/v1/admin/rule/event-schema/list": {
+      "get": {
+        "operationId": "RuleEventSchemaList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取事件字段字典",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:list"
+      }
+    },
+    "/api/v1/admin/rule/event-schema/status": {
+      "post": {
+        "operationId": "RuleEventSchemaStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停事件模型",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:status"
+      }
+    },
+    "/api/v1/admin/rule/ingest-log/list": {
+      "get": {
+        "operationId": "RuleIngestLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则接入日志",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:log:list"
+      }
+    },
+    "/api/v1/admin/rule/ingest-task/delete": {
+      "post": {
+        "operationId": "RuleIngestTaskDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除规则输入任务",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:ingest-task:delete"
+      }
+    },
+    "/api/v1/admin/rule/ingest-task/edit": {
+      "post": {
+        "operationId": "RuleIngestTaskEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新规则输入任务",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:ingest-task:add; update=rule:ingest-task:edit"
+      }
+    },
+    "/api/v1/admin/rule/ingest-task/list": {
+      "get": {
+        "operationId": "RuleIngestTaskList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则输入任务列表",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:ingest-task:list"
+      }
+    },
+    "/api/v1/admin/rule/ingest-task/status": {
+      "post": {
+        "operationId": "RuleIngestTaskStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停规则输入任务",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:ingest-task:status"
+      }
+    },
+    "/api/v1/admin/rule/ingest-task/test": {
+      "post": {
+        "operationId": "RuleIngestTaskTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试规则输入任务配置",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:ingest-task:test"
+      }
+    },
+    "/api/v1/admin/rule/list": {
+      "get": {
+        "operationId": "RuleList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则列表",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:list"
+      }
+    },
+    "/api/v1/admin/rule/log/list": {
+      "get": {
+        "operationId": "RuleLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则执行日志",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:log:list"
+      }
+    },
+    "/api/v1/admin/rule/output-log/list": {
+      "get": {
+        "operationId": "RuleOutputLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则输出日志",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:log:list"
+      }
+    },
+    "/api/v1/admin/rule/output-route/delete": {
+      "post": {
+        "operationId": "RuleOutputRouteDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除规则输出任务",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-route:delete"
+      }
+    },
+    "/api/v1/admin/rule/output-route/edit": {
+      "post": {
+        "operationId": "RuleOutputRouteEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新规则输出任务",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:output-route:add; update=rule:output-route:edit"
+      }
+    },
+    "/api/v1/admin/rule/output-route/list": {
+      "get": {
+        "operationId": "RuleOutputRouteList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则输出任务列表",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-route:list"
+      }
+    },
+    "/api/v1/admin/rule/output-route/status": {
+      "post": {
+        "operationId": "RuleOutputRouteStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停规则输出任务",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-route:status"
+      }
+    },
+    "/api/v1/admin/rule/output-source/delete": {
+      "post": {
+        "operationId": "RuleOutputSinkDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除规则数据输出",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-source:delete"
+      }
+    },
+    "/api/v1/admin/rule/output-source/edit": {
+      "post": {
+        "operationId": "RuleOutputSinkEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新规则数据输出",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:output-source:add; update=rule:output-source:edit"
+      }
+    },
+    "/api/v1/admin/rule/output-source/list": {
+      "get": {
+        "operationId": "RuleOutputSinkList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则数据输出列表",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-source:list"
+      }
+    },
+    "/api/v1/admin/rule/output-source/status": {
+      "post": {
+        "operationId": "RuleOutputSinkStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停规则数据输出",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-source:status"
+      }
+    },
+    "/api/v1/admin/rule/output-source/test": {
+      "post": {
+        "operationId": "RuleOutputSinkTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试规则数据输出",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:output-source:test"
+      }
+    },
+    "/api/v1/admin/rule/runtime/stats": {
+      "get": {
+        "operationId": "RuleRuntimeStats",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则运行统计",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:log:list"
+      }
+    },
+    "/api/v1/admin/rule/set/delete": {
+      "post": {
+        "operationId": "RuleSetDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除规则集",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:set:delete"
+      }
+    },
+    "/api/v1/admin/rule/set/edit": {
+      "post": {
+        "operationId": "RuleSetEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新规则集",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "create=rule:set:add; update=rule:set:edit"
+      }
+    },
+    "/api/v1/admin/rule/set/list": {
+      "get": {
+        "operationId": "RuleSetList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取规则集列表",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:set:list"
+      }
+    },
+    "/api/v1/admin/rule/set/status": {
+      "post": {
+        "operationId": "RuleSetStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停规则集",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:set:status"
+      }
+    },
+    "/api/v1/admin/rule/status": {
+      "post": {
+        "operationId": "RuleStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停规则",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:status"
+      }
+    },
+    "/api/v1/admin/rule/test": {
+      "post": {
+        "operationId": "RuleTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试规则",
+        "tags": [
+          "规则引擎"
+        ],
+        "x-permission": "rule:rule:test"
+      }
+    },
+    "/api/v1/admin/security/account/unlock": {
+      "post": {
+        "operationId": "SecurityAccountUnlock",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "解锁账号",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "security:account:unlock"
+      }
+    },
+    "/api/v1/admin/security/block-ip/delete": {
+      "post": {
+        "operationId": "SecurityBlockIpDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除 IP 封禁",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "security:block-ip:delete"
+      }
+    },
+    "/api/v1/admin/security/block-ip/edit": {
+      "post": {
+        "operationId": "SecurityBlockIpEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新 IP 封禁",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "create=security:block-ip:add; update=security:block-ip:edit"
+      }
+    },
+    "/api/v1/admin/security/block-ip/list": {
+      "get": {
+        "operationId": "SecurityBlockIpList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取 IP 封禁列表",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "security:block-ip:list"
+      }
+    },
+    "/api/v1/admin/security/event/list": {
+      "get": {
+        "operationId": "SecurityEventList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取安全事件列表",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "security:event:list"
+      }
+    },
+    "/api/v1/admin/security/event/status": {
+      "post": {
+        "operationId": "SecurityEventStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "处理安全事件",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "security:event:status"
+      }
+    },
+    "/api/v1/admin/security/stats": {
+      "get": {
+        "operationId": "SecurityStats",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取安全统计",
+        "tags": [
+          "安全检测"
+        ],
+        "x-permission": "security:stats"
+      }
+    },
     "/api/v1/admin/system/cron-log/list": {
       "get": {
         "operationId": "OpsCronLogList",
@@ -2656,6 +3391,21 @@
         "summary": "微信支付官方异步通知",
         "tags": [
           "商业化"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/rule/ingest": {
+      "post": {
+        "operationId": "RuleIngest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "HTTP 数据输入事件",
+        "tags": [
+          "规则引擎"
         ],
         "x-permission": "public"
       }

@@ -50,7 +50,7 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 	}
 	browser, osName := parseLoginUserAgent(userAgent)
 
-	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`INSERT INTO sys_login_log (id, tenant_id, username, ip, location, browser, os, status, msg, login_time)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
@@ -58,6 +58,10 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 		)
 		return err
 	})
+	if err == nil {
+		Security().RecordLoginSignal(ctx, tenantId, username, success, msg)
+	}
+	return err
 }
 
 func parseLoginUserAgent(userAgent string) (browser, osName string) {

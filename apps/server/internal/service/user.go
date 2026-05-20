@@ -36,11 +36,11 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 	}
 
 	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, real_name, avatar, must_change_password FROM admin_user WHERE id = $1 AND deleted_at IS NULL",
-		userId,
+		"SELECT id, username, real_name, avatar, must_change_password FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+		userId, tenantId,
 	).Scan(&user)
 	if err != nil || user.Id == 0 {
-		return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		return nil, authSessionExpiredError()
 	}
 
 	// 查询用户角色编码

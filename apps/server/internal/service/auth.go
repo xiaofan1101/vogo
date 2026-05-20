@@ -32,6 +32,10 @@ func normalizeTenantId(tenantId string) string {
 	return tenantId
 }
 
+func authSessionExpiredError() error {
+	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
+}
+
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
 	tenantId := normalizeTenantId(req.TenantId)
@@ -74,6 +78,14 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 		if user.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
+		}
+		if locked, reason, lockErr := Security().IsAccountLocked(ctx, tenantId, user.Username, user.Id); lockErr != nil {
+			return lockErr
+		} else if locked {
+			if strings.TrimSpace(reason) == "" {
+				reason = "账号已被风控锁定"
+			}
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), reason)
 		}
 
 		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
@@ -156,7 +168,7 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	tenantId = normalizeTenantId(tenantId)
 	sessionId := claims.ID
 	if sessionId == "" {
-		return "", gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
+		return "", authSessionExpiredError()
 	}
 
 	var user struct {
@@ -172,14 +184,14 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			userId, tenantId,
 		).Scan(&user)
 		if err != nil || user.Id == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			return authSessionExpiredError()
 		}
 
 		if user.Status != consts.StatusEnabled {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
+			return authSessionExpiredError()
 		}
 		if !Online().MatchSession(ctx, tenantId, user.Id, sessionId) {
-			return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
+			return authSessionExpiredError()
 		}
 
 		// 查询用户角色ID

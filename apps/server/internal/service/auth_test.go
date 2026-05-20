@@ -3,8 +3,11 @@ package service
 import (
 	"testing"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/test/gtest"
 	"golang.org/x/crypto/bcrypt"
+
+	"vogo/internal/consts"
 )
 
 func TestNormalizeTenantId(t *testing.T) {
@@ -29,6 +32,15 @@ func TestVerifyPassword(t *testing.T) {
 
 		t.AssertNil(Auth().VerifyPassword(hash, "old-password"))
 		t.AssertNE(Auth().VerifyPassword(hash, "wrong-password"), nil)
+	})
+}
+
+func TestAuthSessionExpiredErrorUsesUnauthorizedCode(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		err := authSessionExpiredError()
+
+		t.Assert(gerror.Code(err).Code(), consts.CodeNotLoggedIn)
+		t.Assert(err.Error(), "会话已过期，请重新登录")
 	})
 }
 

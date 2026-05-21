@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace SystemStatusApi {
   export interface CronLogItem {
-    id: number;
+    id: string;
     tenantId: string;
     taskName: string;
     invokeTarget: string;

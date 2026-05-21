@@ -61,3 +61,4 @@ vite.config.ts.*
 skills-lock.json
 
 /apps/docker/*/data
+/apps/docker/kafka/*/data

@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import { nextTick, ref, watch } from "vue";
 
-import { editMenuApi, getMenuListApi, type MenuApi } from "#/api/system/menu";
-
 import { message, type TreeSelectProps } from "ant-design-vue";
+
+import { editMenuApi, getMenuListApi, type MenuApi } from "#/api/system/menu";
 
 defineOptions({ name: "MenuEdit" });
 
@@ -28,7 +28,7 @@ const formState = ref<MenuApi.EditParams>({
   icon: "",
   name: "",
   path: "",
-  pid: 0,
+  pid: "0",
   redirect: "",
   remark: "",
   sort: 0,
@@ -61,49 +61,47 @@ function buildTreeData(list: MenuApi.Item[]): TreeSelectProps["treeData"] {
 /** 加载菜单树 */
 async function loadMenuTree() {
   const data = await getMenuListApi();
-  menuTree.value = [{ children: buildTreeData(data), title: "顶级菜单", value: 0 }];
+  menuTree.value = [{ children: buildTreeData(data), title: "顶级菜单", value: "0" }];
 }
 
 watch(open, async (val) => {
   if (val) {
     await loadMenuTree();
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        affixTab: props.record.affixTab,
-        authCode: props.record.authCode,
-        component: props.record.component,
-        hideInMenu: props.record.hideInMenu,
-        icon: props.record.icon,
-        id: props.record.id,
-        name: props.record.name,
-        path: props.record.path,
-        pid: props.record.pid,
-        redirect: props.record.redirect,
-        remark: props.record.remark,
-        sort: props.record.sort,
-        status: props.record.status,
-        title: props.record.title,
-        type: props.record.type,
-      };
-    } else {
-      formState.value = {
-        affixTab: false,
-        authCode: "",
-        component: "",
-        hideInMenu: false,
-        icon: "",
-        name: "",
-        path: "",
-        pid: 0,
-        redirect: "",
-        remark: "",
-        sort: 0,
-        status: 1,
-        title: "",
-        type: 0,
-      };
-    }
+    formState.value = props.record
+      ? {
+          affixTab: props.record.affixTab,
+          authCode: props.record.authCode,
+          component: props.record.component,
+          hideInMenu: props.record.hideInMenu,
+          icon: props.record.icon,
+          id: props.record.id,
+          name: props.record.name,
+          path: props.record.path,
+          pid: props.record.pid,
+          redirect: props.record.redirect,
+          remark: props.record.remark,
+          sort: props.record.sort,
+          status: props.record.status,
+          title: props.record.title,
+          type: props.record.type,
+        }
+      : {
+          affixTab: false,
+          authCode: "",
+          component: "",
+          hideInMenu: false,
+          icon: "",
+          name: "",
+          path: "",
+          pid: "0",
+          redirect: "",
+          remark: "",
+          sort: 0,
+          status: 1,
+          title: "",
+          type: 0,
+        };
   }
 });
 

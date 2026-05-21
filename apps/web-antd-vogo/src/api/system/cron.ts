@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace CronApi {
   export interface Item {
-    id: number;
+    id: string;
     name: string;
     groupName: string;
     invokeTarget: string;
@@ -22,7 +22,7 @@ export namespace CronApi {
     status?: number;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     name: string;
     groupName: string;
     invokeTarget: string;
@@ -48,11 +48,11 @@ export async function editCronApi(data: CronApi.EditParams) {
 }
 
 /** 删除定时任务 */
-export async function deleteCronApi(ids: number[]) {
+export async function deleteCronApi(ids: string[]) {
   return requestClient.post("/admin/cron/delete", { ids });
 }
 
 /** 设置定时任务状态 */
-export async function setCronStatusApi(id: number, status: number) {
+export async function setCronStatusApi(id: string, status: number) {
   return requestClient.post("/admin/cron/status", { id, status });
 }

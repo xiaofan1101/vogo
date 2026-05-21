@@ -313,7 +313,7 @@ type CommerceInvoiceItem struct {
 	AmountCents  int64  `json:"amountCents"`
 	Status       string `json:"status"`
 	Remark       string `json:"remark"`
-	AttachmentId int64  `json:"attachmentId"`
+	AttachmentId int64  `json:"attachmentId,string"`
 	FileUrl      string `json:"fileUrl"`
 	IssuedAt     string `json:"issuedAt"`
 	CreatedAt    string `json:"createdAt"`
@@ -339,7 +339,7 @@ type CommerceInvoiceStatusReq struct {
 	Id           string `json:"id" v:"required#发票ID不能为空"`
 	Status       string `json:"status" v:"required#发票状态不能为空"`
 	InvoiceNo    string `json:"invoiceNo"`
-	AttachmentId int64  `json:"attachmentId" v:"min:0#发票附件ID不能小于0"`
+	AttachmentId string `json:"attachmentId"`
 	FileUrl      string `json:"fileUrl" v:"max-length:512#电子发票文件地址不能超过512个字符"`
 	Remark       string `json:"remark"`
 }
@@ -373,7 +373,7 @@ type CommerceContractItem struct {
 	OrderId       string `json:"orderId"`
 	OrderNo       string `json:"orderNo"`
 	Name          string `json:"name"`
-	AttachmentId  int64  `json:"attachmentId"`
+	AttachmentId  int64  `json:"attachmentId,string"`
 	AttachmentUrl string `json:"attachmentUrl"`
 	Status        string `json:"status"`
 	Remark        string `json:"remark"`
@@ -388,7 +388,7 @@ type CommerceContractSaveReq struct {
 	Id            string `json:"id"`
 	OrderId       string `json:"orderId" v:"required#订单ID不能为空"`
 	Name          string `json:"name" v:"required#合同名称不能为空"`
-	AttachmentId  int64  `json:"attachmentId"`
+	AttachmentId  string `json:"attachmentId"`
 	AttachmentUrl string `json:"attachmentUrl"`
 	Status        string `json:"status" d:"draft"`
 	Remark        string `json:"remark"`

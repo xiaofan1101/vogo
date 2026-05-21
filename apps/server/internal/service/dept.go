@@ -24,6 +24,25 @@ func Dept() *sDept {
 // List 获取部门树
 func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	where := "d.tenant_id = $1 AND d.deleted_at IS NULL"
+	args := []interface{}{tenantId}
+	argIdx := 2
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if dataScope.Scope != DataScopeAll {
+		deptIds := dataScope.DeptTreeIds
+		if dataScope.DeptId > 0 {
+			deptIds = mergeDataScopeDeptIds([]int64{dataScope.DeptId}, deptIds)
+		}
+		if len(deptIds) > 0 {
+			where += fmt.Sprintf(" AND d.id IN (%s)", buildCompactPlaceholders(len(deptIds), argIdx))
+			args = append(args, int64Args(deptIds)...)
+		} else {
+			where += " AND 1 = 0"
+		}
+	}
 
 	var items []struct {
 		Id        int64  `json:"id"`
@@ -38,9 +57,9 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 		CreatedAt string `json:"created_at"`
 	}
 
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, pid, name, leader, phone, email, status, sort, remark, created_at FROM admin_dept WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
-		tenantId,
+	err = g.DB().Ctx(ctx).Raw(
+		"SELECT d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_at FROM admin_dept d WHERE "+where+" ORDER BY d.sort ASC, d.id ASC",
+		args...,
 	).Scan(&items)
 	if err != nil {
 		return nil, err
@@ -63,7 +82,7 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 		})
 	}
 
-	return buildDeptTree(flat, 0), nil
+	return buildVisibleDeptTree(flat), nil
 }
 
 // Edit 创建或更新部门
@@ -77,6 +96,9 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 	level := 1
 	treePath := "0/"
 	if req.Pid > 0 {
+		if err := checkDeptDataScopeAccess(ctx, req.Pid); err != nil {
+			return err
+		}
 		var parent struct {
 			Level    int    `json:"level"`
 			TreePath string `json:"tree_path"`
@@ -93,6 +115,9 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 	}
 
 	if req.Id > 0 {
+		if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
+			return err
+		}
 		// 更新
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE admin_dept SET pid=$1, level=$2, tree_path=$3, name=$4, leader=$5, phone=$6, email=$7, status=$8, sort=$9, remark=$10, updated_by=$11, updated_at=$12 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
@@ -118,6 +143,9 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
+		if err := checkDeptDataScopeAccess(ctx, id); err != nil {
+			return err
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE admin_dept SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
@@ -142,4 +170,22 @@ func buildDeptTree(items []v1.DeptItem, pid int64) []v1.DeptItem {
 		}
 	}
 	return tree
+}
+
+func buildVisibleDeptTree(items []v1.DeptItem) []v1.DeptItem {
+	visible := make(map[int64]bool, len(items))
+	for _, item := range items {
+		visible[item.Id] = true
+	}
+	var roots []v1.DeptItem
+	for _, item := range items {
+		if item.Pid == 0 || !visible[item.Pid] {
+			children := buildDeptTree(items, item.Id)
+			if len(children) > 0 {
+				item.Children = children
+			}
+			roots = append(roots, item)
+		}
+	}
+	return roots
 }

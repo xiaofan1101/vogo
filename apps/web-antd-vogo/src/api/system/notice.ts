@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace NoticeApi {
   export interface Item {
-    id: number;
+    id: string;
     title: string;
     content: string;
     type: number;
@@ -19,7 +19,7 @@ export namespace NoticeApi {
     status?: number;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     title: string;
     content: string;
     type?: number;
@@ -42,11 +42,11 @@ export async function editNoticeApi(data: NoticeApi.EditParams) {
 }
 
 /** 删除通知公告 */
-export async function deleteNoticeApi(ids: number[]) {
+export async function deleteNoticeApi(ids: string[]) {
   return requestClient.post("/admin/notice/delete", { ids });
 }
 
 /** 设置通知公告状态 */
-export async function setNoticeStatusApi(id: number, status: number) {
+export async function setNoticeStatusApi(id: string, status: number) {
   return requestClient.post("/admin/notice/status", { id, status });
 }

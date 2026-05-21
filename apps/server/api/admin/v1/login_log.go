@@ -22,7 +22,7 @@ type LoginLogListRes struct {
 
 // LoginLogItem 登录日志项
 type LoginLogItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Username  string `json:"username"`
 	Ip        string `json:"ip"`
 	Location  string `json:"location"`

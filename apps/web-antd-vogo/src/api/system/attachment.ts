@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace AttachmentApi {
   export interface Item {
-    id: number;
+    id: string;
     name: string;
     url: string;
     size: number;
@@ -32,12 +32,12 @@ export async function getAttachmentListApi(params: AttachmentApi.ListParams) {
 }
 
 /** 删除文件 */
-export async function deleteAttachmentApi(ids: number[]) {
+export async function deleteAttachmentApi(ids: string[]) {
   return requestClient.post("/admin/attachment/delete", { ids });
 }
 
 /** 获取临时访问地址 */
-export async function signAttachmentUrlApi(id: number) {
+export async function signAttachmentUrlApi(id: string) {
   return requestClient.get<{ expiresAt: number; url: string }>("/admin/attachment/sign-url", {
     params: { id },
   });
@@ -47,7 +47,7 @@ export async function signAttachmentUrlApi(id: number) {
 export async function uploadAttachmentApi(file: File) {
   const formData = new FormData();
   formData.append("file", file);
-  return requestClient.post<{ id: number }>("/admin/attachment/upload", formData, {
+  return requestClient.post<{ id: string }>("/admin/attachment/upload", formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
 }

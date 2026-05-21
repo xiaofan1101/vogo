@@ -9,7 +9,7 @@ type GetUserInfoReq struct {
 
 // GetUserInfoRes 用户信息响应
 type GetUserInfoRes struct {
-	UserId             int64    `json:"userId"`
+	UserId             int64    `json:"userId,string"`
 	Username           string   `json:"username"`
 	RealName           string   `json:"realName"`
 	Avatar             string   `json:"avatar"`
@@ -38,40 +38,42 @@ type UserListRes struct {
 
 // UserItem 用户项
 type UserItem struct {
-	Id        int64   `json:"id"`
-	Username  string  `json:"username"`
-	RealName  string  `json:"realName"`
-	Avatar    string  `json:"avatar"`
-	Email     string  `json:"email"`
-	Phone     string  `json:"phone"`
-	Gender    int     `json:"gender"`
-	DeptId    int64   `json:"deptId"`
-	DeptName  string  `json:"deptName"`
-	PostIds   string  `json:"postIds"`
-	RoleIds   []int64 `json:"roleIds"`
-	Status    int     `json:"status"`
-	Sort      int     `json:"sort"`
-	Remark    string  `json:"remark"`
-	CreatedAt string  `json:"createdAt"`
+	Id           int64   `json:"id,string"`
+	Username     string  `json:"username"`
+	RealName     string  `json:"realName"`
+	Avatar       string  `json:"avatar"`
+	Email        string  `json:"email"`
+	Phone        string  `json:"phone"`
+	Gender       int     `json:"gender"`
+	DeptId       int64   `json:"deptId,string"`
+	DeptName     string  `json:"deptName"`
+	PostIds      string  `json:"postIds"`
+	RoleIds      []string `json:"roleIds"`
+	DeptScopeIds []string `json:"deptScopeIds"`
+	Status       int     `json:"status"`
+	Sort         int     `json:"sort"`
+	Remark       string  `json:"remark"`
+	CreatedAt    string  `json:"createdAt"`
 }
 
 // UserEditReq 用户编辑请求（创建/更新）
 type UserEditReq struct {
-	g.Meta   `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户"`
-	Id       int64   `json:"id"`
-	Username string  `json:"username" v:"required#用户名不能为空"`
-	Password string  `json:"password"`
-	RealName string  `json:"realName"`
-	Avatar   string  `json:"avatar"`
-	Email    string  `json:"email"`
-	Phone    string  `json:"phone"`
-	Gender   int     `json:"gender" d:"0"`
-	DeptId   int64   `json:"deptId"`
-	PostIds  string  `json:"postIds"`
-	RoleIds  []int64 `json:"roleIds"`
-	Status   int     `json:"status" d:"1"`
-	Sort     int     `json:"sort" d:"0"`
-	Remark   string  `json:"remark"`
+	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户"`
+	Id           int64   `json:"id"`
+	Username     string  `json:"username" v:"required#用户名不能为空"`
+	Password     string  `json:"password"`
+	RealName     string  `json:"realName"`
+	Avatar       string  `json:"avatar"`
+	Email        string  `json:"email"`
+	Phone        string  `json:"phone"`
+	Gender       int     `json:"gender" d:"0"`
+	DeptId       int64   `json:"deptId"`
+	PostIds      string  `json:"postIds"`
+	RoleIds      []int64 `json:"roleIds"`
+	DeptScopeIds []int64 `json:"deptScopeIds"`
+	Status       int     `json:"status" d:"1"`
+	Sort         int     `json:"sort" d:"0"`
+	Remark       string  `json:"remark"`
 }
 
 // UserEditRes 用户编辑响应

@@ -17,12 +17,11 @@ type RuleDataSourceListRes struct {
 }
 
 type RuleDataSourceItem struct {
-	Id         int64          `json:"id"`
+	Id         int64          `json:"id,string"`
 	TenantId   string         `json:"tenantId"`
 	Name       string         `json:"name"`
 	Code       string         `json:"code"`
 	SourceType string         `json:"sourceType"`
-	EventType  string         `json:"eventType"`
 	Config     map[string]any `json:"config"`
 	Status     int            `json:"status"`
 	Remark     string         `json:"remark"`
@@ -35,14 +34,13 @@ type RuleDataSourceEditReq struct {
 	Name       string         `json:"name" v:"required#数据输入名称不能为空"`
 	Code       string         `json:"code" v:"required#数据输入编码不能为空"`
 	SourceType string         `json:"sourceType" v:"required#数据输入类型不能为空"`
-	EventType  string         `json:"eventType" v:"required#默认事件模型不能为空"`
 	Config     map[string]any `json:"config"`
 	Status     int            `json:"status" d:"1"`
 	Remark     string         `json:"remark"`
 }
 
 type RuleDataSourceEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleDataSourceDeleteReq struct {
@@ -72,11 +70,19 @@ type RuleDataSourceTestRes struct {
 }
 
 type RuleIngestTaskListReq struct {
-	g.Meta     `path:"/ingest-task/list" method:"get" tags:"规则引擎" summary:"获取规则输入任务列表"`
+	g.Meta     `path:"/data-clean/list" method:"get" tags:"规则引擎" summary:"获取规则数据清洗任务列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Keyword    string `json:"keyword"`
+	SourceId   int64  `json:"sourceId"`
 	SourceType string `json:"sourceType"`
+	Topic      string `json:"topic"`
+	GroupId    string `json:"groupId"`
+	Broker     string `json:"broker"`
+	Username   string `json:"username"`
+	Bucket     string `json:"bucket"`
+	Prefix     string `json:"prefix"`
+	Path       string `json:"path"`
 	Status     int    `json:"status" d:"-1"`
 }
 
@@ -86,53 +92,86 @@ type RuleIngestTaskListRes struct {
 }
 
 type RuleIngestTaskItem struct {
-	Id         int64          `json:"id"`
-	TenantId   string         `json:"tenantId"`
-	SourceId   int64          `json:"sourceId"`
-	SourceCode string         `json:"sourceCode"`
-	SourceType string         `json:"sourceType"`
-	Name       string         `json:"name"`
-	Code       string         `json:"code"`
-	EventType  string         `json:"eventType"`
-	Config     map[string]any `json:"config"`
-	Status     int            `json:"status"`
-	Remark     string         `json:"remark"`
-	CreatedAt  string         `json:"createdAt"`
+	Id               int64          `json:"id,string"`
+	TenantId         string         `json:"tenantId"`
+	SourceId         int64          `json:"sourceId,string"`
+	SourceCode       string         `json:"sourceCode"`
+	SourceType       string         `json:"sourceType"`
+	Name             string         `json:"name"`
+	Code             string         `json:"code"`
+	EventType        string         `json:"eventType"`
+	Config           map[string]any `json:"config"`
+	CleanEnabled     bool           `json:"cleanEnabled"`
+	CleanConfig      map[string]any `json:"cleanConfig"`
+	CleanErrorPolicy string         `json:"cleanErrorPolicy"`
+	DispatchConfig   map[string]any `json:"dispatchConfig"`
+	Status           int            `json:"status"`
+	Remark           string         `json:"remark"`
+	CreatedAt        string         `json:"createdAt"`
 }
 
 type RuleIngestTaskEditReq struct {
-	g.Meta    `path:"/ingest-task/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则输入任务"`
-	Id        int64          `json:"id"`
-	SourceId  int64          `json:"sourceId" v:"required#请选择数据输入"`
-	Name      string         `json:"name" v:"required#输入任务名称不能为空"`
-	Code      string         `json:"code" v:"required#输入任务编码不能为空"`
-	EventType string         `json:"eventType"`
-	Config    map[string]any `json:"config"`
-	Status    int            `json:"status" d:"1"`
-	Remark    string         `json:"remark"`
+	g.Meta           `path:"/data-clean/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则数据清洗任务"`
+	Id               int64          `json:"id"`
+	SourceId         int64          `json:"sourceId" v:"required#请选择数据输入"`
+	Name             string         `json:"name" v:"required#数据清洗名称不能为空"`
+	Code             string         `json:"code" v:"required#数据清洗编码不能为空"`
+	EventType        string         `json:"eventType"`
+	Config           map[string]any `json:"config"`
+	CleanEnabled     bool           `json:"cleanEnabled"`
+	CleanConfig      map[string]any `json:"cleanConfig"`
+	CleanErrorPolicy string         `json:"cleanErrorPolicy"`
+	DispatchConfig   map[string]any `json:"dispatchConfig"`
+	Status           int            `json:"status" d:"1"`
+	Remark           string         `json:"remark"`
 }
 
 type RuleIngestTaskEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleIngestTaskDeleteReq struct {
-	g.Meta `path:"/ingest-task/delete" method:"post" tags:"规则引擎" summary:"删除规则输入任务"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的输入任务"`
+	g.Meta       `path:"/data-clean/delete" method:"post" tags:"规则引擎" summary:"删除规则数据清洗任务"`
+	Ids          []int64 `json:"ids"`
+	All          bool    `json:"all"`
+	Keyword      string  `json:"keyword"`
+	SourceId     int64   `json:"sourceId"`
+	SourceType   string  `json:"sourceType"`
+	Topic        string  `json:"topic"`
+	GroupId      string  `json:"groupId"`
+	Broker       string  `json:"broker"`
+	Username     string  `json:"username"`
+	Bucket       string  `json:"bucket"`
+	Prefix       string  `json:"prefix"`
+	Path         string  `json:"path"`
+	FilterStatus int     `json:"filterStatus" d:"-1"`
 }
 
 type RuleIngestTaskDeleteRes struct{}
 
 type RuleIngestTaskStatusReq struct {
-	g.Meta `path:"/ingest-task/status" method:"post" tags:"规则引擎" summary:"启停规则输入任务"`
-	Id     int64 `json:"id" v:"required#输入任务ID不能为空"`
-	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
+	g.Meta       `path:"/data-clean/status" method:"post" tags:"规则引擎" summary:"启停规则数据清洗任务"`
+	Id           int64   `json:"id"`
+	Ids          []int64 `json:"ids"`
+	All          bool    `json:"all"`
+	Keyword      string  `json:"keyword"`
+	SourceId     int64   `json:"sourceId"`
+	SourceType   string  `json:"sourceType"`
+	Topic        string  `json:"topic"`
+	GroupId      string  `json:"groupId"`
+	Broker       string  `json:"broker"`
+	Username     string  `json:"username"`
+	Bucket       string  `json:"bucket"`
+	Prefix       string  `json:"prefix"`
+	Path         string  `json:"path"`
+	FilterStatus int     `json:"filterStatus" d:"-1"`
+	Status       int     `json:"status" v:"in:0,1#状态值无效"`
 }
 
 type RuleIngestTaskStatusRes struct{}
 
 type RuleIngestTaskTestReq struct {
-	g.Meta   `path:"/ingest-task/test" method:"post" tags:"规则引擎" summary:"测试规则输入任务配置"`
+	g.Meta   `path:"/data-clean/test" method:"post" tags:"规则引擎" summary:"测试规则数据清洗任务配置"`
 	SourceId int64          `json:"sourceId" v:"required#请选择数据输入"`
 	Config   map[string]any `json:"config"`
 }
@@ -157,7 +196,7 @@ type RuleOutputSinkListRes struct {
 }
 
 type RuleOutputSinkItem struct {
-	Id        int64          `json:"id"`
+	Id        int64          `json:"id,string"`
 	TenantId  string         `json:"tenantId"`
 	Name      string         `json:"name"`
 	Code      string         `json:"code"`
@@ -180,7 +219,7 @@ type RuleOutputSinkEditReq struct {
 }
 
 type RuleOutputSinkEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleOutputSinkDeleteReq struct {
@@ -225,9 +264,9 @@ type RuleOutputRouteListRes struct {
 }
 
 type RuleOutputRouteItem struct {
-	Id        int64          `json:"id"`
+	Id        int64          `json:"id,string"`
 	TenantId  string         `json:"tenantId"`
-	SinkId    int64          `json:"sinkId"`
+	SinkId    int64          `json:"sinkId,string"`
 	SinkCode  string         `json:"sinkCode"`
 	SinkType  string         `json:"sinkType"`
 	Name      string         `json:"name"`
@@ -252,7 +291,7 @@ type RuleOutputRouteEditReq struct {
 }
 
 type RuleOutputRouteEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleOutputRouteDeleteReq struct {
@@ -280,10 +319,10 @@ type RuleIngestReq struct {
 }
 
 type RuleIngestRes struct {
-	Decision string  `json:"decision"`
-	Reason   string  `json:"reason"`
-	EventId  int64   `json:"eventId"`
-	RuleIds  []int64 `json:"ruleIds"`
+	Decision string   `json:"decision"`
+	Reason   string   `json:"reason"`
+	EventId  int64    `json:"eventId,string"`
+	RuleIds  []string `json:"ruleIds"`
 }
 
 type RuleSetListReq struct {
@@ -301,7 +340,7 @@ type RuleSetListRes struct {
 }
 
 type RuleSetItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	TenantId  string `json:"tenantId"`
 	Scope     string `json:"scope"`
 	Name      string `json:"name"`
@@ -326,7 +365,7 @@ type RuleSetEditReq struct {
 }
 
 type RuleSetEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleSetDeleteReq struct {
@@ -360,9 +399,9 @@ type RuleListRes struct {
 }
 
 type RuleItem struct {
-	Id                  int64            `json:"id"`
+	Id                  int64            `json:"id,string"`
 	TenantId            string           `json:"tenantId"`
-	SetId               int64            `json:"setId"`
+	SetId               int64            `json:"setId,string"`
 	Scope               string           `json:"scope"`
 	Name                string           `json:"name"`
 	Code                string           `json:"code"`
@@ -380,8 +419,8 @@ type RuleItem struct {
 }
 
 type RuleActionItem struct {
-	Id           int64          `json:"id"`
-	RuleId       int64          `json:"ruleId"`
+	Id           int64          `json:"id,string"`
+	RuleId       int64          `json:"ruleId,string"`
 	ActionType   string         `json:"actionType"`
 	ActionParams map[string]any `json:"actionParams"`
 	Sort         int            `json:"sort"`
@@ -415,7 +454,7 @@ type RuleActionInput struct {
 }
 
 type RuleEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleDeleteReq struct {
@@ -456,7 +495,7 @@ type RuleEventSchemaListReq struct {
 type RuleEventSchemaListRes []RuleEventSchemaItem
 
 type RuleEventSchemaItem struct {
-	Id        int64            `json:"id"`
+	Id        int64            `json:"id,string"`
 	TenantId  string           `json:"tenantId"`
 	Scope     string           `json:"scope"`
 	EventType string           `json:"eventType"`
@@ -492,7 +531,7 @@ type RuleEventSchemaEditReq struct {
 }
 
 type RuleEventSchemaEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleEventSchemaDeleteReq struct {
@@ -520,7 +559,7 @@ type RuleActionListReq struct {
 type RuleActionListRes []RuleActionDefinition
 
 type RuleActionDefinition struct {
-	Id           int64             `json:"id"`
+	Id           int64             `json:"id,string"`
 	TenantId     string            `json:"tenantId"`
 	Scope        string            `json:"scope"`
 	ActionType   string            `json:"actionType"`
@@ -553,7 +592,7 @@ type RuleActionEditReq struct {
 }
 
 type RuleActionEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type RuleActionDeleteReq struct {
@@ -586,8 +625,8 @@ type RuleLogListRes struct {
 }
 
 type RuleLogItem struct {
-	Id           int64  `json:"id"`
-	RuleId       int64  `json:"ruleId"`
+	Id           int64  `json:"id,string"`
+	RuleId       int64  `json:"ruleId,string"`
 	EventType    string `json:"eventType"`
 	Decision     string `json:"decision"`
 	Matched      bool   `json:"matched"`
@@ -614,8 +653,8 @@ type RuleIngestLogListRes struct {
 }
 
 type RuleIngestLogItem struct {
-	Id             int64  `json:"id"`
-	SourceId       int64  `json:"sourceId"`
+	Id             int64  `json:"id,string"`
+	SourceId       int64  `json:"sourceId,string"`
 	SourceCode     string `json:"sourceCode"`
 	EventType      string `json:"eventType"`
 	Payload        string `json:"payload"`
@@ -641,8 +680,8 @@ type RuleOutputLogListRes struct {
 }
 
 type RuleOutputLogItem struct {
-	Id        int64  `json:"id"`
-	SinkId    int64  `json:"sinkId"`
+	Id        int64  `json:"id,string"`
+	SinkId    int64  `json:"sinkId,string"`
 	SinkCode  string `json:"sinkCode"`
 	SinkType  string `json:"sinkType"`
 	EventType string `json:"eventType"`
@@ -666,7 +705,7 @@ type RuleEventQueueListRes struct {
 }
 
 type RuleEventQueueItem struct {
-	Id          int64  `json:"id"`
+	Id          int64  `json:"id,string"`
 	EventType   string `json:"eventType"`
 	Payload     string `json:"payload"`
 	Status      string `json:"status"`

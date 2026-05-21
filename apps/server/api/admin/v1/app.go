@@ -20,7 +20,7 @@ type AppListRes struct {
 
 // AppItem 应用项
 type AppItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Name      string `json:"name"`
 	Code      string `json:"code"`
 	Type      string `json:"type"`

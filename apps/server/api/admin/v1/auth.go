@@ -12,7 +12,7 @@ type LoginReq struct {
 
 // LoginRes 登录响应
 type LoginRes struct {
-	UserId             int64    `json:"userId"`
+	UserId             int64    `json:"userId,string"`
 	TenantId           string   `json:"tenantId"`
 	Username           string   `json:"username"`
 	RealName           string   `json:"realName"`

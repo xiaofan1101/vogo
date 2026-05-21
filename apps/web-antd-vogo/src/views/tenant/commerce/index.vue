@@ -83,7 +83,7 @@ const payForm = reactive({
 });
 const invoiceStatusOpen = ref(false);
 const invoiceStatusForm = reactive({
-  attachmentId: 0,
+  attachmentId: "",
   fileUrl: "",
   id: "",
   invoiceNo: "",
@@ -162,6 +162,10 @@ const contractColumns = [
 
 function money(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
+}
+
+function hasAttachmentId(attachmentId?: string): boolean {
+  return Boolean(attachmentId && attachmentId !== "0");
 }
 
 function resetPagination() {
@@ -300,7 +304,7 @@ async function handleInvoiceApply() {
 }
 
 function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
-  invoiceStatusForm.attachmentId = status === "issued" ? invoice.attachmentId : 0;
+  invoiceStatusForm.attachmentId = status === "issued" ? invoice.attachmentId : "";
   invoiceStatusForm.fileUrl = status === "issued" ? invoice.fileUrl : "";
   invoiceStatusForm.id = invoice.id;
   invoiceStatusForm.invoiceNo = status === "issued" ? invoice.invoiceNo : "";
@@ -321,7 +325,7 @@ async function handleInvoiceStatus() {
 }
 
 async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
-  if (invoice.attachmentId > 0) {
+  if (hasAttachmentId(invoice.attachmentId)) {
     const data = await signAttachmentUrlApi(invoice.attachmentId);
     globalThis.open(data.url, "_blank", "noopener,noreferrer");
     return;
@@ -348,7 +352,11 @@ async function handleContractSave() {
 }
 
 function updateContractStatus(contract: CommerceApi.Contract, status: string) {
-  if (status === "reviewing" && contract.attachmentId === 0 && !contract.attachmentUrl) {
+  if (
+    status === "reviewing" &&
+    !hasAttachmentId(contract.attachmentId) &&
+    !contract.attachmentUrl
+  ) {
     message.warning("请先保存合同附件后再提交审核");
     return;
   }
@@ -476,7 +484,7 @@ onMounted(async () => {
               </template>
               <template v-if="column.dataIndex === 'fileUrl'">
                 <a-button
-                  v-if="record.fileUrl || record.attachmentId > 0"
+                  v-if="record.fileUrl || hasAttachmentId(record.attachmentId)"
                   size="small"
                   type="link"
                   @click="handleInvoiceFile(record)"
@@ -808,9 +816,10 @@ onMounted(async () => {
           <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
         </a-form-item>
         <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="附件ID">
-          <a-input-number
+          <a-input
             v-model:value="invoiceStatusForm.attachmentId"
-            :min="0"
+            allow-clear
+            placeholder="请输入附件ID"
             style="width: 100%"
           />
         </a-form-item>

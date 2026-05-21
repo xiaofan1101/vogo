@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace AppApi {
   export interface Item {
-    id: number;
+    id: string;
     name: string;
     code: string;
     type: string;
@@ -22,10 +22,10 @@ export async function saveAppApi(data: Record<string, any>) {
   return requestClient.post("/admin/app/edit", data);
 }
 
-export async function deleteAppApi(ids: number[]) {
+export async function deleteAppApi(ids: string[]) {
   return requestClient.post("/admin/app/delete", { ids });
 }
 
-export async function setAppStatusApi(id: number, status: number) {
+export async function setAppStatusApi(id: string, status: number) {
   return requestClient.post("/admin/app/status", { id, status });
 }

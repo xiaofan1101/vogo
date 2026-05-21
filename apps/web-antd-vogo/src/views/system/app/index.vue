@@ -28,7 +28,7 @@ const pagination = reactive({
 });
 const form = reactive({
   code: "",
-  id: 0,
+  id: "",
   name: "",
   remark: "",
   status: 1,
@@ -63,7 +63,7 @@ async function loadData() {
 
 function resetForm() {
   form.code = "";
-  form.id = 0;
+  form.id = "";
   form.name = "";
   form.remark = "";
   form.status = 1;
@@ -226,7 +226,7 @@ onMounted(loadData);
           <a-input v-model:value="form.name" />
         </a-form-item>
         <a-form-item label="应用编码" required>
-          <a-input v-model:value="form.code" :disabled="form.id > 0" />
+          <a-input v-model:value="form.code" :disabled="Boolean(form.id)" />
         </a-form-item>
         <a-form-item label="类型">
           <a-select v-model:value="form.type">

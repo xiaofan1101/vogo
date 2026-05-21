@@ -2,17 +2,18 @@ import { requestClient } from "#/api/request";
 
 export namespace UserApi {
   export interface Item {
-    id: number;
+    id: string;
     username: string;
     realName: string;
     avatar: string;
     email: string;
     phone: string;
     gender: number;
-    deptId: number;
+    deptId: string;
     deptName: string;
     postIds: string;
-    roleIds: number[];
+    roleIds: string[];
+    deptScopeIds?: string[];
     status: number;
     sort: number;
     remark: string;
@@ -23,11 +24,11 @@ export namespace UserApi {
     pageSize?: number;
     username?: string;
     realName?: string;
-    deptId?: number;
+    deptId?: string;
     status?: number;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     username: string;
     password?: string;
     realName?: string;
@@ -35,9 +36,10 @@ export namespace UserApi {
     email?: string;
     phone?: string;
     gender?: number;
-    deptId?: number;
+    deptId?: string;
     postIds?: string;
-    roleIds?: number[];
+    roleIds?: string[];
+    deptScopeIds?: string[];
     status?: number;
     sort?: number;
     remark?: string;
@@ -57,17 +59,17 @@ export async function editUserApi(data: UserApi.EditParams) {
 }
 
 /** 删除用户 */
-export async function deleteUserApi(ids: number[]) {
+export async function deleteUserApi(ids: string[]) {
   return requestClient.post("/admin/user/delete", { ids });
 }
 
 /** 设置用户状态 */
-export async function setUserStatusApi(id: number, status: number) {
+export async function setUserStatusApi(id: string, status: number) {
   return requestClient.post("/admin/user/status", { id, status });
 }
 
 /** 重置用户密码 */
-export async function resetUserPasswordApi(id: number, password: string) {
+export async function resetUserPasswordApi(id: string, password: string) {
   return requestClient.post("/admin/user/reset-password", { id, password });
 }
 

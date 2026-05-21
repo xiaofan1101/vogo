@@ -22,7 +22,7 @@ type OperLogListRes struct {
 
 // OperLogItem 操作日志项
 type OperLogItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Title     string `json:"title"`
 	Method    string `json:"method"`
 	Url       string `json:"url"`
@@ -32,7 +32,7 @@ type OperLogItem struct {
 	ResponseBody string `json:"responseBody"`
 	Status    int    `json:"status"`
 	Duration  int    `json:"duration"`
-	UserId    int64  `json:"userId"`
+	UserId    int64  `json:"userId,string"`
 	Username  string `json:"username"`
 	CreatedAt string `json:"createdAt"`
 }

@@ -71,7 +71,7 @@ type PortalMemberLoginReq struct {
 type PortalMemberLoginRes struct {
 	AccessToken string `json:"accessToken"`
 	TenantId    string `json:"tenantId"`
-	MemberId    int64  `json:"memberId"`
+	MemberId    int64  `json:"memberId,string"`
 	Username    string `json:"username"`
 	Nickname    string `json:"nickname"`
 }
@@ -81,7 +81,7 @@ type PortalMemberProfileReq struct {
 }
 
 type PortalMemberProfileRes struct {
-	Id         int64  `json:"id"`
+	Id         int64  `json:"id,string"`
 	TenantId   string `json:"tenantId"`
 	Username   string `json:"username"`
 	Phone      string `json:"phone"`
@@ -89,7 +89,7 @@ type PortalMemberProfileRes struct {
 	Nickname   string `json:"nickname"`
 	Avatar     string `json:"avatar"`
 	Gender     int    `json:"gender"`
-	LevelId    int64  `json:"levelId"`
+	LevelId    int64  `json:"levelId,string"`
 	Points     int64  `json:"points"`
 	Status     int    `json:"status"`
 	RegisterAt string `json:"registerAt"`

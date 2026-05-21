@@ -2,8 +2,8 @@ import { requestClient } from "#/api/request";
 
 export namespace DeptApi {
   export interface Item {
-    id: number;
-    pid: number;
+    id: string;
+    pid: string;
     name: string;
     leader: string;
     phone: string;
@@ -15,8 +15,8 @@ export namespace DeptApi {
     children?: Item[];
   }
   export interface EditParams {
-    id?: number;
-    pid?: number;
+    id?: string;
+    pid?: string;
     name: string;
     leader?: string;
     phone?: string;
@@ -38,6 +38,6 @@ export async function editDeptApi(data: DeptApi.EditParams) {
 }
 
 /** 删除部门 */
-export async function deleteDeptApi(ids: number[]) {
+export async function deleteDeptApi(ids: string[]) {
   return requestClient.post("/admin/dept/delete", { ids });
 }

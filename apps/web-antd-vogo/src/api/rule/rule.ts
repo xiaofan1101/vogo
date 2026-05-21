@@ -4,7 +4,7 @@ export namespace RuleApi {
   export interface RuleSetItem {
     code: string;
     createdAt: string;
-    id: number;
+    id: string;
     name: string;
     remark: string;
     scene: string;
@@ -16,7 +16,7 @@ export namespace RuleApi {
 
   export interface RuleSetEditParams {
     code: string;
-    id?: number;
+    id?: string;
     name: string;
     remark?: string;
     scene?: string;
@@ -29,8 +29,7 @@ export namespace RuleApi {
     code: string;
     config?: Record<string, any>;
     createdAt: string;
-    eventType: string;
-    id: number;
+    id: string;
     name: string;
     remark: string;
     sourceType: string;
@@ -41,8 +40,7 @@ export namespace RuleApi {
   export interface DataSourceEditParams {
     code: string;
     config?: Record<string, any>;
-    eventType: string;
-    id?: number;
+    id?: string;
     name: string;
     remark?: string;
     sourceType: string;
@@ -50,36 +48,65 @@ export namespace RuleApi {
   }
 
   export interface IngestTaskItem {
+    cleanConfig?: Record<string, any>;
+    cleanEnabled: boolean;
+    cleanErrorPolicy: string;
     code: string;
     config?: Record<string, any>;
     createdAt: string;
+    dispatchConfig?: Record<string, any>;
     eventType: string;
-    id: number;
+    id: string;
     name: string;
     remark: string;
     sourceCode: string;
-    sourceId: number;
+    sourceId: string;
     sourceType: string;
     status: number;
     tenantId: string;
   }
 
   export interface IngestTaskEditParams {
+    cleanConfig?: Record<string, any>;
+    cleanEnabled?: boolean;
+    cleanErrorPolicy?: string;
     code: string;
     config?: Record<string, any>;
+    dispatchConfig?: Record<string, any>;
     eventType?: string;
-    id?: number;
+    id?: string;
     name: string;
     remark?: string;
-    sourceId: number;
+    sourceId: string;
     status?: number;
+  }
+
+  export interface IngestTaskDeleteParams {
+    all?: boolean;
+    broker?: string;
+    bucket?: string;
+    filterStatus?: number;
+    groupId?: string;
+    ids?: string[];
+    keyword?: string;
+    path?: string;
+    prefix?: string;
+    sourceId?: string;
+    sourceType?: string;
+    topic?: string;
+    username?: string;
+  }
+
+  export interface IngestTaskStatusParams extends IngestTaskDeleteParams {
+    id?: string;
+    status: number;
   }
 
   export interface OutputSourceItem {
     code: string;
     config?: Record<string, any>;
     createdAt: string;
-    id: number;
+    id: string;
     name: string;
     remark: string;
     sinkType: string;
@@ -90,36 +117,10 @@ export namespace RuleApi {
   export interface OutputSourceEditParams {
     code: string;
     config?: Record<string, any>;
-    id?: number;
+    id?: string;
     name: string;
     remark?: string;
     sinkType: string;
-    status?: number;
-  }
-
-  export interface OutputRouteItem {
-    code: string;
-    config?: Record<string, any>;
-    createdAt: string;
-    eventType: string;
-    id: number;
-    name: string;
-    remark: string;
-    sinkCode: string;
-    sinkId: number;
-    sinkType: string;
-    status: number;
-    tenantId: string;
-  }
-
-  export interface OutputRouteEditParams {
-    code: string;
-    config?: Record<string, any>;
-    eventType?: string;
-    id?: number;
-    name: string;
-    remark?: string;
-    sinkId: number;
     status?: number;
   }
 
@@ -131,13 +132,13 @@ export namespace RuleApi {
   }
 
   export interface ActionItem extends ActionInput {
-    id: number;
-    ruleId: number;
+    id: string;
+    ruleId: string;
   }
 
   export interface Item {
-    id: number;
-    setId: number;
+    id: string;
+    setId: string;
     tenantId: string;
     scope: string;
     name: string;
@@ -160,7 +161,7 @@ export namespace RuleApi {
     keyword?: string;
     page?: number;
     pageSize?: number;
-    setId?: number;
+    setId?: string;
     status?: number;
   }
 
@@ -172,12 +173,12 @@ export namespace RuleApi {
     decision?: string;
     decisionType?: string;
     eventType: string;
-    id?: number;
+    id?: string;
     name: string;
     priority?: number;
     remark?: string;
     scope?: string;
-    setId?: number;
+    setId?: string;
     status?: number;
     stopOnMatch?: boolean;
   }
@@ -198,7 +199,7 @@ export namespace RuleApi {
     eventType: string;
     examples?: Record<string, any>[];
     fields: FieldItem[];
-    id: number;
+    id: string;
     remark?: string;
     scope: string;
     status: number;
@@ -210,7 +211,7 @@ export namespace RuleApi {
     eventType: string;
     examples?: Record<string, any>[];
     fields: FieldItem[];
-    id?: number;
+    id?: string;
     remark?: string;
     scope?: string;
     status?: number;
@@ -225,7 +226,7 @@ export namespace RuleApi {
     description: string;
     executorType: string;
     group: string;
-    id: number;
+    id: string;
     paramSchema: Record<string, string>;
     remark?: string;
     scope: string;
@@ -241,7 +242,7 @@ export namespace RuleApi {
     description?: string;
     executorType: string;
     group: string;
-    id?: number;
+    id?: string;
     paramSchema?: Record<string, string>;
     remark?: string;
     scope?: string;
@@ -250,8 +251,8 @@ export namespace RuleApi {
   }
 
   export interface LogItem {
-    id: number;
-    ruleId: number;
+    id: string;
+    ruleId: string;
     eventType: string;
     decision: string;
     matched: boolean;
@@ -264,8 +265,8 @@ export namespace RuleApi {
   }
 
   export interface IngestLogItem {
-    id: number;
-    sourceId: number;
+    id: string;
+    sourceId: string;
     sourceCode: string;
     eventType: string;
     payload: string;
@@ -277,8 +278,8 @@ export namespace RuleApi {
   }
 
   export interface OutputLogItem {
-    id: number;
-    sinkId: number;
+    id: string;
+    sinkId: string;
     sinkCode: string;
     sinkType: string;
     eventType: string;
@@ -289,7 +290,7 @@ export namespace RuleApi {
   }
 
   export interface EventQueueItem {
-    id: number;
+    id: string;
     eventType: string;
     payload: string;
     status: string;
@@ -322,14 +323,14 @@ export async function getRuleDataSourceListApi(params: {
 }
 
 export async function editRuleDataSourceApi(data: RuleApi.DataSourceEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/data-source/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/data-source/edit", data);
 }
 
-export async function deleteRuleDataSourceApi(ids: number[]) {
+export async function deleteRuleDataSourceApi(ids: string[]) {
   return requestClient.post("/admin/rule/data-source/delete", { ids });
 }
 
-export async function setRuleDataSourceStatusApi(id: number, status: number) {
+export async function setRuleDataSourceStatusApi(id: string, status: number) {
   return requestClient.post("/admin/rule/data-source/status", { id, status });
 }
 
@@ -344,36 +345,57 @@ export async function testRuleDataSourceApi(data: {
 }
 
 export async function getRuleIngestTaskListApi(params: {
+  broker?: string;
+  bucket?: string;
+  groupId?: string;
   keyword?: string;
   page?: number;
   pageSize?: number;
+  path?: string;
+  prefix?: string;
+  sourceId?: string;
   sourceType?: string;
   status?: number;
+  topic?: string;
+  username?: string;
 }) {
   return requestClient.get<{ items: RuleApi.IngestTaskItem[]; total: number }>(
-    "/admin/rule/ingest-task/list",
+    "/admin/rule/data-clean/list",
     { params },
   );
 }
 
 export async function editRuleIngestTaskApi(data: RuleApi.IngestTaskEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/ingest-task/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/data-clean/edit", data);
 }
 
-export async function deleteRuleIngestTaskApi(ids: number[]) {
-  return requestClient.post("/admin/rule/ingest-task/delete", { ids });
+export async function deleteRuleIngestTaskApi(data: RuleApi.IngestTaskDeleteParams | string[]) {
+  return requestClient.post(
+    "/admin/rule/data-clean/delete",
+    Array.isArray(data) ? { ids: data } : data,
+  );
 }
 
-export async function setRuleIngestTaskStatusApi(id: number, status: number) {
-  return requestClient.post("/admin/rule/ingest-task/status", { id, status });
+export async function setRuleIngestTaskStatusApi(
+  data: RuleApi.IngestTaskStatusParams,
+): Promise<void>;
+export async function setRuleIngestTaskStatusApi(id: string, status: number): Promise<void>;
+export async function setRuleIngestTaskStatusApi(
+  dataOrId: RuleApi.IngestTaskStatusParams | string,
+  status?: number,
+) {
+  return requestClient.post(
+    "/admin/rule/data-clean/status",
+    typeof dataOrId === "string" ? { id: dataOrId, status } : dataOrId,
+  );
 }
 
 export async function testRuleIngestTaskApi(data: {
   config?: Record<string, any>;
-  sourceId: number;
+  sourceId: string;
 }) {
   return requestClient.post<{ message: string; success: boolean }>(
-    "/admin/rule/ingest-task/test",
+    "/admin/rule/data-clean/test",
     data,
   );
 }
@@ -392,14 +414,14 @@ export async function getRuleOutputSourceListApi(params: {
 }
 
 export async function editRuleOutputSourceApi(data: RuleApi.OutputSourceEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/output-source/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/output-source/edit", data);
 }
 
-export async function deleteRuleOutputSourceApi(ids: number[]) {
+export async function deleteRuleOutputSourceApi(ids: string[]) {
   return requestClient.post("/admin/rule/output-source/delete", { ids });
 }
 
-export async function setRuleOutputSourceStatusApi(id: number, status: number) {
+export async function setRuleOutputSourceStatusApi(id: string, status: number) {
   return requestClient.post("/admin/rule/output-source/status", { id, status });
 }
 
@@ -412,31 +434,6 @@ export async function testRuleOutputSourceApi(data: {
     "/admin/rule/output-source/test",
     data,
   );
-}
-
-export async function getRuleOutputRouteListApi(params: {
-  keyword?: string;
-  page?: number;
-  pageSize?: number;
-  sinkType?: string;
-  status?: number;
-}) {
-  return requestClient.get<{ items: RuleApi.OutputRouteItem[]; total: number }>(
-    "/admin/rule/output-route/list",
-    { params },
-  );
-}
-
-export async function editRuleOutputRouteApi(data: RuleApi.OutputRouteEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/output-route/edit", data);
-}
-
-export async function deleteRuleOutputRouteApi(ids: number[]) {
-  return requestClient.post("/admin/rule/output-route/delete", { ids });
-}
-
-export async function setRuleOutputRouteStatusApi(id: number, status: number) {
-  return requestClient.post("/admin/rule/output-route/status", { id, status });
 }
 
 export async function getRuleSetListApi(params: {
@@ -455,14 +452,14 @@ export async function getRuleSetListApi(params: {
 }
 
 export async function editRuleSetApi(data: RuleApi.RuleSetEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/set/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/set/edit", data);
 }
 
-export async function deleteRuleSetApi(ids: number[]) {
+export async function deleteRuleSetApi(ids: string[]) {
   return requestClient.post("/admin/rule/set/delete", { ids });
 }
 
-export async function setRuleSetStatusApi(id: number, status: number) {
+export async function setRuleSetStatusApi(id: string, status: number) {
   return requestClient.post("/admin/rule/set/status", { id, status });
 }
 
@@ -473,14 +470,14 @@ export async function getRuleListApi(params: RuleApi.ListParams) {
 }
 
 export async function editRuleApi(data: RuleApi.EditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/edit", data);
 }
 
-export async function deleteRuleApi(ids: number[]) {
+export async function deleteRuleApi(ids: string[]) {
   return requestClient.post("/admin/rule/delete", { ids });
 }
 
-export async function setRuleStatusApi(id: number, status: number) {
+export async function setRuleStatusApi(id: string, status: number) {
   return requestClient.post("/admin/rule/status", { id, status });
 }
 
@@ -504,14 +501,14 @@ export async function getRuleEventSchemaListApi(params?: {
 }
 
 export async function editRuleEventSchemaApi(data: RuleApi.EventSchemaEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/event-schema/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/event-schema/edit", data);
 }
 
-export async function deleteRuleEventSchemaApi(ids: number[]) {
+export async function deleteRuleEventSchemaApi(ids: string[]) {
   return requestClient.post("/admin/rule/event-schema/delete", { ids });
 }
 
-export async function setRuleEventSchemaStatusApi(id: number, status: number) {
+export async function setRuleEventSchemaStatusApi(id: string, status: number) {
   return requestClient.post("/admin/rule/event-schema/status", { id, status });
 }
 
@@ -524,14 +521,14 @@ export async function getRuleActionListApi(params?: {
 }
 
 export async function editRuleActionApi(data: RuleApi.ActionDefinitionEditParams) {
-  return requestClient.post<{ id: number }>("/admin/rule/action/edit", data);
+  return requestClient.post<{ id: string }>("/admin/rule/action/edit", data);
 }
 
-export async function deleteRuleActionApi(ids: number[]) {
+export async function deleteRuleActionApi(ids: string[]) {
   return requestClient.post("/admin/rule/action/delete", { ids });
 }
 
-export async function setRuleActionStatusApi(id: number, status: number) {
+export async function setRuleActionStatusApi(id: string, status: number) {
   return requestClient.post("/admin/rule/action/status", { id, status });
 }
 
@@ -540,7 +537,7 @@ export async function getRuleLogListApi(params: {
   matched?: string;
   page?: number;
   pageSize?: number;
-  ruleId?: number;
+  ruleId?: string;
 }) {
   return requestClient.get<{ items: RuleApi.LogItem[]; total: number }>("/admin/rule/log/list", {
     params,
@@ -585,7 +582,7 @@ export async function getRuleEventQueueListApi(params: {
   );
 }
 
-export async function retryRuleEventQueueApi(ids: number[]) {
+export async function retryRuleEventQueueApi(ids: string[]) {
   return requestClient.post("/admin/rule/event-queue/retry", { ids });
 }
 

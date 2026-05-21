@@ -42,12 +42,12 @@ func (c *cRule) IngestTaskEdit(ctx context.Context, req *v1.RuleIngestTaskEditRe
 }
 
 func (c *cRule) IngestTaskDelete(ctx context.Context, req *v1.RuleIngestTaskDeleteReq) (res *v1.RuleIngestTaskDeleteRes, err error) {
-	err = service.Rule().IngestTaskDelete(ctx, req.Ids)
+	err = service.Rule().IngestTaskDelete(ctx, req)
 	return &v1.RuleIngestTaskDeleteRes{}, err
 }
 
 func (c *cRule) IngestTaskStatus(ctx context.Context, req *v1.RuleIngestTaskStatusReq) (res *v1.RuleIngestTaskStatusRes, err error) {
-	err = service.Rule().SetIngestTaskStatus(ctx, req.Id, req.Status)
+	err = service.Rule().SetIngestTaskStatus(ctx, req)
 	return &v1.RuleIngestTaskStatusRes{}, err
 }
 

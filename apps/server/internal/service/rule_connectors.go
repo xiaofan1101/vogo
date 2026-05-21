@@ -1,10 +1,12 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,8 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/IBM/sarama"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/segmentio/kafka-go"
+	xdgscram "github.com/xdg-go/scram"
 
 	"vogo/utility"
 )
@@ -24,18 +27,109 @@ const (
 	ruleSourceDefaultBatch  = 100
 	ruleSourceDefaultBytes  = 1024 * 1024 * 5
 	ruleSourceDefaultWindow = 5 * time.Second
+	ruleS3CredentialTimeout = 2 * time.Second
 )
 
 type ruleDataSourceRow struct {
-	Id         int64  `json:"id"`
-	TenantId   string `json:"tenant_id"`
-	TaskId     int64  `json:"task_id"`
-	TaskCode   string `json:"task_code"`
-	Code       string `json:"code"`
-	SourceType string `json:"source_type"`
-	EventType  string `json:"event_type"`
-	Config     string `json:"config"`
-	TaskConfig string `json:"task_config"`
+	Id               int64  `json:"id"`
+	TenantId         string `json:"tenant_id"`
+	TaskId           int64  `json:"task_id"`
+	TaskCode         string `json:"task_code"`
+	Code             string `json:"code"`
+	SourceType       string `json:"source_type"`
+	EventType        string `json:"event_type"`
+	Config           string `json:"config"`
+	TaskConfig       string `json:"task_config"`
+	CleanEnabled     bool   `json:"clean_enabled"`
+	CleanConfig      string `json:"clean_config"`
+	CleanErrorPolicy string `json:"clean_error_policy"`
+	DispatchConfig   string `json:"dispatch_config"`
+}
+
+type ruleS3Credentials struct {
+	AccessKey    string
+	SecretKey    string
+	SessionToken string
+}
+
+type ruleS3MetadataCredentials struct {
+	AccessKeyId     string `json:"AccessKeyId"`
+	SecretAccessKey string `json:"SecretAccessKey"`
+	Token           string `json:"Token"`
+}
+
+type ruleKafkaAccessTokenProvider struct {
+	token string
+}
+
+type ruleSaramaSCRAMClient struct {
+	conversation  *xdgscram.ClientConversation
+	hashGenerator xdgscram.HashGeneratorFcn
+}
+
+func (p ruleKafkaAccessTokenProvider) Token() (*sarama.AccessToken, error) {
+	if strings.TrimSpace(p.token) == "" {
+		return nil, fmt.Errorf("Kafka oauthbearer 认证需要配置 token")
+	}
+	return &sarama.AccessToken{Token: p.token}, nil
+}
+
+func (c *ruleSaramaSCRAMClient) Begin(userName, password, authzID string) error {
+	client, err := c.hashGenerator.NewClient(userName, password, authzID)
+	if err != nil {
+		return err
+	}
+	c.conversation = client.NewConversation()
+	return nil
+}
+
+func (c *ruleSaramaSCRAMClient) Step(challenge string) (string, error) {
+	if c.conversation == nil {
+		return "", fmt.Errorf("SCRAM 会话未初始化")
+	}
+	return c.conversation.Step(challenge)
+}
+
+func (c *ruleSaramaSCRAMClient) Done() bool {
+	return c.conversation != nil && c.conversation.Done()
+}
+
+type ruleKafkaConsumerGroupHandler struct {
+	service *sRule
+	source  ruleDataSourceRow
+}
+
+func (h *ruleKafkaConsumerGroupHandler) Setup(sarama.ConsumerGroupSession) error {
+	return nil
+}
+
+func (h *ruleKafkaConsumerGroupHandler) Cleanup(sarama.ConsumerGroupSession) error {
+	return nil
+}
+
+func (h *ruleKafkaConsumerGroupHandler) ConsumeClaim(session sarama.ConsumerGroupSession, claim sarama.ConsumerGroupClaim) error {
+	for {
+		select {
+		case <-session.Context().Done():
+			return nil
+		case msg, ok := <-claim.Messages():
+			if !ok {
+				return nil
+			}
+			payloads, err := parseRuleDataPayloads(msg.Value)
+			if err != nil {
+				g.Log().Errorf(session.Context(), "Kafka 消息解析失败 [%s/%d/%d]: %v", msg.Topic, msg.Partition, msg.Offset, err)
+				return err
+			}
+			err = Tenant().WithTenantContext(session.Context(), h.source.TenantId, func(ctx context.Context) error {
+				return h.service.publishDataSourcePayloads(ctx, h.source, payloads)
+			})
+			if err != nil {
+				return err
+			}
+			session.MarkMessage(msg, "")
+		}
+	}
 }
 
 func (s *sRule) ProcessDataSources(ctx context.Context) error {
@@ -58,7 +152,8 @@ func (s *sRule) processDataSourcesForTenant(ctx context.Context, tenantId string
 	var sources []ruleDataSourceRow
 	if err := g.DB().Ctx(ctx).Raw(`
 		SELECT s.id, t.tenant_id, t.id AS task_id, t.code AS task_code,
-		       s.code, s.source_type, t.event_type, s.config::text AS config, t.config::text AS task_config
+		       s.code, s.source_type, t.event_type, s.config::text AS config, t.config::text AS task_config,
+		       t.clean_enabled, t.clean_config::text AS clean_config, t.clean_error_policy, t.dispatch_config::text AS dispatch_config
 		  FROM sys_rule_ingest_task t
 		  INNER JOIN sys_rule_data_source s ON s.id=t.source_id AND s.tenant_id=t.tenant_id AND s.status=1 AND s.deleted_at IS NULL
 		 WHERE t.tenant_id=$1 AND t.status=1 AND t.deleted_at IS NULL
@@ -115,43 +210,194 @@ func (s *sRule) processKafkaDataSource(ctx context.Context, source ruleDataSourc
 	if len(brokers) == 0 || topic == "" {
 		return fmt.Errorf("Kafka 数据源需要配置 brokers 和 topic")
 	}
+	kafkaConfig, err := buildRuleKafkaConfig(config)
+	if err != nil {
+		return err
+	}
 	groupId := ruleConfigString(config, "groupId")
 	if groupId == "" {
 		groupId = "vogo-rule-" + source.TenantId + "-" + source.Code
 	}
-	timeout := ruleConfigDuration(config, "pollTimeoutSeconds", ruleSourceDefaultWindow)
-	maxMessages := int(toInt64(config["maxMessages"]))
-	if maxMessages <= 0 {
-		maxMessages = ruleSourceDefaultBatch
+	consumerGroup, err := sarama.NewConsumerGroup(brokers, groupId, kafkaConfig)
+	if err != nil {
+		return err
 	}
-	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:  brokers,
-		GroupID:  groupId,
-		Topic:    topic,
-		MinBytes: 1,
-		MaxBytes: ruleSourceDefaultBytes,
-	})
-	defer reader.Close()
+	defer consumerGroup.Close()
 
-	pollCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	for i := 0; i < maxMessages; i++ {
-		msg, err := reader.ReadMessage(pollCtx)
-		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-				return nil
-			}
-			return err
-		}
-		payloads, err := parseRuleDataPayloads(msg.Value)
-		if err != nil {
-			return err
-		}
-		if err := s.publishDataSourcePayloads(ctx, source, payloads); err != nil {
+	handler := &ruleKafkaConsumerGroupHandler{service: s, source: source}
+	for ctx.Err() == nil {
+		if err := consumerGroup.Consume(ctx, []string{topic}, handler); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func buildRuleKafkaConfig(config map[string]any) (*sarama.Config, error) {
+	kafkaConfig := sarama.NewConfig()
+	kafkaConfig.Net.DialTimeout = ruleConfigDuration(config, "dialTimeoutSeconds", 10*time.Second)
+	kafkaConfig.Net.ReadTimeout = ruleConfigDuration(config, "readTimeoutSeconds", 30*time.Second)
+	kafkaConfig.Net.WriteTimeout = ruleConfigDuration(config, "writeTimeoutSeconds", 30*time.Second)
+	kafkaConfig.Producer.Return.Successes = true
+	kafkaConfig.Producer.Timeout = ruleConfigDuration(config, "timeoutSeconds", 5*time.Second)
+	kafkaConfig.Consumer.Fetch.Min = ruleKafkaConfigInt32(config, "minBytes", 1)
+	kafkaConfig.Consumer.Fetch.Default = ruleKafkaConfigInt32(config, "maxBytes", ruleSourceDefaultBytes)
+	kafkaConfig.Consumer.Fetch.Max = ruleKafkaConfigInt32(config, "maxBytes", ruleSourceDefaultBytes)
+	kafkaConfig.Consumer.MaxWaitTime = ruleConfigDuration(config, "maxWaitSeconds", ruleSourceDefaultWindow)
+	kafkaConfig.Consumer.Offsets.Initial = ruleKafkaInitialOffset(config)
+
+	tlsConfig, err := buildRuleKafkaTLSConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	if tlsConfig != nil {
+		kafkaConfig.Net.TLS.Enable = true
+		kafkaConfig.Net.TLS.Config = tlsConfig
+	}
+	if err := applyRuleKafkaSASLConfig(kafkaConfig, config); err != nil {
+		return nil, err
+	}
+	if err := kafkaConfig.Validate(); err != nil {
+		return nil, err
+	}
+	return kafkaConfig, nil
+}
+
+func buildRuleKafkaTLSConfig(config map[string]any) (*tls.Config, error) {
+	securityProtocol := strings.ToLower(ruleConfigString(config, "securityProtocol"))
+	caCert := ruleKafkaConfigString(config, "caCert", "caPem", "caCertificate")
+	clientCert := ruleKafkaConfigString(config, "clientCert", "clientCertificate")
+	clientKey := ruleKafkaConfigString(config, "clientKey", "clientKeyPem")
+	enabled := ruleConfigBool(config, "tls") ||
+		strings.Contains(securityProtocol, "ssl") ||
+		caCert != "" ||
+		clientCert != "" ||
+		clientKey != ""
+	if !enabled {
+		return nil, nil
+	}
+	tlsConfig := &tls.Config{
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: ruleConfigBool(config, "insecureSkipVerify"),
+	}
+	if caCert != "" {
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM([]byte(caCert)) {
+			return nil, fmt.Errorf("Kafka TLS CA 证书格式无效")
+		}
+		tlsConfig.RootCAs = pool
+	}
+	if clientCert != "" || clientKey != "" {
+		if clientCert == "" || clientKey == "" {
+			return nil, fmt.Errorf("Kafka mTLS 需要同时配置客户端证书和私钥")
+		}
+		cert, err := tls.X509KeyPair([]byte(clientCert), []byte(clientKey))
+		if err != nil {
+			return nil, fmt.Errorf("Kafka mTLS 客户端证书或私钥无效: %w", err)
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
+	}
+	return tlsConfig, nil
+}
+
+func applyRuleKafkaSASLConfig(kafkaConfig *sarama.Config, config map[string]any) error {
+	mode := ruleKafkaAuthMode(config)
+	if mode == "" || mode == "none" {
+		return nil
+	}
+	kafkaConfig.Net.SASL.Enable = true
+	if mode == "oauthbearer" {
+		token := ruleKafkaConfigString(config, "token", "oauthToken", "bearerToken")
+		if token == "" {
+			return fmt.Errorf("Kafka oauthbearer 认证需要配置 token")
+		}
+		kafkaConfig.Net.SASL.Mechanism = sarama.SASLTypeOAuth
+		kafkaConfig.Net.SASL.TokenProvider = ruleKafkaAccessTokenProvider{token: token}
+		return nil
+	}
+	username := ruleKafkaConfigString(config, "username", "saslUsername")
+	password := ruleKafkaConfigString(config, "password", "saslPassword")
+	if username == "" || password == "" {
+		return fmt.Errorf("Kafka %s 认证需要配置 username、password", mode)
+	}
+	kafkaConfig.Net.SASL.User = username
+	kafkaConfig.Net.SASL.Password = password
+	switch mode {
+	case "plain":
+		kafkaConfig.Net.SASL.Mechanism = sarama.SASLTypePlaintext
+	case "scram-sha-256":
+		kafkaConfig.Net.SASL.Mechanism = sarama.SASLTypeSCRAMSHA256
+		kafkaConfig.Net.SASL.SCRAMClientGeneratorFunc = ruleKafkaSCRAMClientGenerator(xdgscram.SHA256)
+	case "scram-sha-512":
+		kafkaConfig.Net.SASL.Mechanism = sarama.SASLTypeSCRAMSHA512
+		kafkaConfig.Net.SASL.SCRAMClientGeneratorFunc = ruleKafkaSCRAMClientGenerator(xdgscram.SHA512)
+	default:
+		return fmt.Errorf("Kafka 认证模式无效: %s", mode)
+	}
+	return nil
+}
+
+func ruleKafkaSCRAMClientGenerator(hashGenerator xdgscram.HashGeneratorFcn) func() sarama.SCRAMClient {
+	return func() sarama.SCRAMClient {
+		return &ruleSaramaSCRAMClient{hashGenerator: hashGenerator}
+	}
+}
+
+func ruleKafkaAuthMode(config map[string]any) string {
+	mode := strings.ToLower(strings.TrimSpace(ruleKafkaConfigString(config, "authMode", "mechanism")))
+	if mode == "" {
+		mode = strings.ToLower(strings.TrimSpace(ruleKafkaConfigString(config, "saslMechanism")))
+	}
+	mode = strings.ReplaceAll(mode, "_", "-")
+	switch mode {
+	case "", "none", "no-auth", "anonymous":
+		return "none"
+	case "sasl/plain", "sasl-plain", "plain":
+		return "plain"
+	case "scram-sha256", "scram-sha-256", "sasl/scram-sha-256":
+		return "scram-sha-256"
+	case "scram-sha512", "scram-sha-512", "sasl/scram-sha-512":
+		return "scram-sha-512"
+	case "oauth", "oauth-bearer", "oauthbearer", "sasl/oauthbearer":
+		return "oauthbearer"
+	default:
+		return mode
+	}
+}
+
+func ruleKafkaConfigString(config map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if value := ruleConfigString(config, key); value != "" {
+			return value
+		}
+	}
+	nested, _ := config["sasl"].(map[string]any)
+	for _, key := range keys {
+		if value := ruleConfigString(nested, key); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func ruleKafkaConfigInt32(config map[string]any, key string, fallback int32) int32 {
+	value := toInt64(config[key])
+	if value <= 0 {
+		return fallback
+	}
+	if value > int64(1<<31-1) {
+		return 1<<31 - 1
+	}
+	return int32(value)
+}
+
+func ruleKafkaInitialOffset(config map[string]any) int64 {
+	switch strings.ToLower(strings.TrimSpace(ruleConfigString(config, "initialOffset"))) {
+	case "earliest", "oldest", "beginning":
+		return sarama.OffsetOldest
+	default:
+		return sarama.OffsetNewest
+	}
 }
 
 func (s *sRule) processLogDataSource(ctx context.Context, source ruleDataSourceRow, config map[string]any) error {
@@ -203,15 +449,17 @@ func (s *sRule) processS3DataSource(ctx context.Context, source ruleDataSourceRo
 	endpoint := strings.TrimRight(ruleConfigString(config, "endpoint"), "/")
 	bucket := ruleConfigString(config, "bucket")
 	region := ruleConfigString(config, "region")
-	accessKey := ruleConfigString(config, "accessKey")
-	secretKey := ruleConfigString(config, "secretKey")
 	if region == "" {
 		region = "us-east-1"
 	}
-	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		return fmt.Errorf("S3 数据源需要配置 endpoint、bucket、accessKey、secretKey")
+	if endpoint == "" || bucket == "" {
+		return fmt.Errorf("S3 数据源需要配置 endpoint、bucket")
 	}
-	keys, err := listRuleS3ObjectKeys(ctx, endpoint, bucket, region, accessKey, secretKey, config)
+	credentials, hasCredentials, err := resolveRuleS3Credentials(ctx, config)
+	if err != nil {
+		return err
+	}
+	keys, err := listRuleS3ObjectKeys(ctx, endpoint, bucket, region, credentials, hasCredentials, config)
 	if err != nil {
 		return err
 	}
@@ -219,7 +467,7 @@ func (s *sRule) processS3DataSource(ctx context.Context, source ruleDataSourceRo
 		return nil
 	}
 	for _, key := range keys {
-		raw, err := getRuleS3Object(ctx, endpoint, bucket, key, region, accessKey, secretKey)
+		raw, err := getRuleS3Object(ctx, endpoint, bucket, key, region, credentials, hasCredentials)
 		if err != nil {
 			return err
 		}
@@ -237,13 +485,167 @@ func (s *sRule) processS3DataSource(ctx context.Context, source ruleDataSourceRo
 	return s.updateRuleDataSourceConfig(ctx, source, config)
 }
 
+func ruleS3ConfigHasStaticCredentials(config map[string]any) bool {
+	_, ok := ruleS3CredentialsFromConfig(config)
+	return ok
+}
+
+func ruleS3CredentialsFromConfig(config map[string]any) (ruleS3Credentials, bool) {
+	credentials := ruleS3Credentials{
+		AccessKey:    strings.TrimSpace(ruleConfigString(config, "accessKey")),
+		SecretKey:    strings.TrimSpace(ruleConfigString(config, "secretKey")),
+		SessionToken: strings.TrimSpace(ruleConfigString(config, "sessionToken")),
+	}
+	return credentials, credentials.AccessKey != "" && credentials.SecretKey != ""
+}
+
+func resolveRuleS3Credentials(ctx context.Context, config map[string]any) (ruleS3Credentials, bool, error) {
+	mode := strings.ToLower(strings.TrimSpace(ruleConfigString(config, "credentialMode")))
+	if mode == "" {
+		if ruleS3ConfigHasStaticCredentials(config) {
+			mode = "static"
+		} else {
+			mode = "role"
+		}
+	}
+	switch mode {
+	case "static", "access-key", "aksk":
+		credentials, ok := ruleS3CredentialsFromConfig(config)
+		if !ok {
+			return ruleS3Credentials{}, false, fmt.Errorf("S3 静态凭证需要配置 accessKey、secretKey")
+		}
+		return credentials, true, nil
+	case "anonymous", "none", "public":
+		return ruleS3Credentials{}, false, nil
+	case "role", "iam", "default":
+		if credentials, ok := ruleS3CredentialsFromConfig(config); ok {
+			return credentials, true, nil
+		}
+		if credentials, ok := ruleS3CredentialsFromEnv(); ok {
+			return credentials, true, nil
+		}
+		if credentials, ok, err := ruleS3CredentialsFromECS(ctx); err != nil || ok {
+			return credentials, ok, err
+		}
+		if credentials, ok, err := ruleS3CredentialsFromEC2(ctx); err != nil || ok {
+			return credentials, ok, err
+		}
+		return ruleS3Credentials{}, false, fmt.Errorf("未获取到 S3 云角色凭证")
+	default:
+		return ruleS3Credentials{}, false, fmt.Errorf("S3 凭证方式无效: %s", mode)
+	}
+}
+
+func ruleS3CredentialsFromEnv() (ruleS3Credentials, bool) {
+	credentials := ruleS3Credentials{
+		AccessKey:    strings.TrimSpace(os.Getenv("AWS_ACCESS_KEY_ID")),
+		SecretKey:    strings.TrimSpace(os.Getenv("AWS_SECRET_ACCESS_KEY")),
+		SessionToken: strings.TrimSpace(os.Getenv("AWS_SESSION_TOKEN")),
+	}
+	return credentials, credentials.AccessKey != "" && credentials.SecretKey != ""
+}
+
+func ruleS3CredentialsFromECS(ctx context.Context) (ruleS3Credentials, bool, error) {
+	target := strings.TrimSpace(os.Getenv("AWS_CONTAINER_CREDENTIALS_FULL_URI"))
+	if target == "" {
+		relative := strings.TrimSpace(os.Getenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"))
+		if relative == "" {
+			return ruleS3Credentials{}, false, nil
+		}
+		target = "http://169.254.170.2" + relative
+	}
+	headers := map[string]string{}
+	if token := strings.TrimSpace(os.Getenv("AWS_CONTAINER_AUTHORIZATION_TOKEN")); token != "" {
+		headers["Authorization"] = token
+	}
+	return fetchRuleS3Credentials(ctx, target, headers)
+}
+
+func ruleS3CredentialsFromEC2(ctx context.Context) (ruleS3Credentials, bool, error) {
+	client := &http.Client{Timeout: ruleS3CredentialTimeout}
+	tokenReq, err := http.NewRequestWithContext(ctx, http.MethodPut, "http://169.254.169.254/latest/api/token", nil)
+	if err != nil {
+		return ruleS3Credentials{}, false, err
+	}
+	tokenReq.Header.Set("X-aws-ec2-metadata-token-ttl-seconds", "21600")
+	tokenResp, err := client.Do(tokenReq)
+	if err != nil {
+		return ruleS3Credentials{}, false, nil
+	}
+	defer tokenResp.Body.Close()
+	if tokenResp.StatusCode < 200 || tokenResp.StatusCode >= 300 {
+		return ruleS3Credentials{}, false, nil
+	}
+	tokenRaw, err := io.ReadAll(io.LimitReader(tokenResp.Body, 4096))
+	if err != nil {
+		return ruleS3Credentials{}, false, err
+	}
+	token := strings.TrimSpace(string(tokenRaw))
+	if token == "" {
+		return ruleS3Credentials{}, false, nil
+	}
+
+	roleReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://169.254.169.254/latest/meta-data/iam/security-credentials/", nil)
+	if err != nil {
+		return ruleS3Credentials{}, false, err
+	}
+	roleReq.Header.Set("X-aws-ec2-metadata-token", token)
+	roleResp, err := client.Do(roleReq)
+	if err != nil {
+		return ruleS3Credentials{}, false, nil
+	}
+	defer roleResp.Body.Close()
+	if roleResp.StatusCode < 200 || roleResp.StatusCode >= 300 {
+		return ruleS3Credentials{}, false, nil
+	}
+	roleRaw, err := io.ReadAll(io.LimitReader(roleResp.Body, 4096))
+	if err != nil {
+		return ruleS3Credentials{}, false, err
+	}
+	roleName := strings.TrimSpace(strings.Split(string(roleRaw), "\n")[0])
+	if roleName == "" {
+		return ruleS3Credentials{}, false, nil
+	}
+	return fetchRuleS3Credentials(ctx, "http://169.254.169.254/latest/meta-data/iam/security-credentials/"+url.PathEscape(roleName), map[string]string{
+		"X-aws-ec2-metadata-token": token,
+	})
+}
+
+func fetchRuleS3Credentials(ctx context.Context, target string, headers map[string]string) (ruleS3Credentials, bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return ruleS3Credentials{}, false, err
+	}
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	resp, err := (&http.Client{Timeout: ruleS3CredentialTimeout}).Do(req)
+	if err != nil {
+		return ruleS3Credentials{}, false, nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return ruleS3Credentials{}, false, nil
+	}
+	var metadata ruleS3MetadataCredentials
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&metadata); err != nil {
+		return ruleS3Credentials{}, false, err
+	}
+	credentials := ruleS3Credentials{
+		AccessKey:    strings.TrimSpace(metadata.AccessKeyId),
+		SecretKey:    strings.TrimSpace(metadata.SecretAccessKey),
+		SessionToken: strings.TrimSpace(metadata.Token),
+	}
+	return credentials, credentials.AccessKey != "" && credentials.SecretKey != "", nil
+}
+
 type ruleS3ListResult struct {
 	Contents []struct {
 		Key string `xml:"Key"`
 	} `xml:"Contents"`
 }
 
-func listRuleS3ObjectKeys(ctx context.Context, endpoint, bucket, region, accessKey, secretKey string, config map[string]any) ([]string, error) {
+func listRuleS3ObjectKeys(ctx context.Context, endpoint, bucket, region string, credentials ruleS3Credentials, hasCredentials bool, config map[string]any) ([]string, error) {
 	prefix := ruleConfigString(config, "prefix")
 	checkpoint := ruleConfigCheckpoint(config)
 	startAfter := strings.TrimSpace(fmt.Sprint(checkpoint["lastKey"]))
@@ -269,7 +671,9 @@ func listRuleS3ObjectKeys(ctx context.Context, endpoint, bucket, region, accessK
 	if err != nil {
 		return nil, err
 	}
-	signS3Request(req, nil, region, accessKey, secretKey, time.Now().UTC())
+	if hasCredentials {
+		signS3RequestWithToken(req, nil, region, credentials.AccessKey, credentials.SecretKey, credentials.SessionToken, time.Now().UTC())
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -292,13 +696,15 @@ func listRuleS3ObjectKeys(ctx context.Context, endpoint, bucket, region, accessK
 	return keys, nil
 }
 
-func getRuleS3Object(ctx context.Context, endpoint, bucket, key, region, accessKey, secretKey string) ([]byte, error) {
+func getRuleS3Object(ctx context.Context, endpoint, bucket, key, region string, credentials ruleS3Credentials, hasCredentials bool) ([]byte, error) {
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return nil, err
 	}
-	signS3Request(req, nil, region, accessKey, secretKey, time.Now().UTC())
+	if hasCredentials {
+		signS3RequestWithToken(req, nil, region, credentials.AccessKey, credentials.SecretKey, credentials.SessionToken, time.Now().UTC())
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -312,26 +718,76 @@ func getRuleS3Object(ctx context.Context, endpoint, bucket, key, region, accessK
 }
 
 func (s *sRule) publishDataSourcePayloads(ctx context.Context, source ruleDataSourceRow, payloads []map[string]any) error {
+	cleanConfig := parseRuleConfig(source.CleanConfig)
+	dispatchConfig := normalizeRuleDispatchConfig(parseRuleConfig(source.DispatchConfig))
+	cleanErrorPolicy := normalizeRuleCleanErrorPolicy(source.CleanErrorPolicy)
 	for _, payload := range payloads {
-		enriched := copyRulePayload(payload)
-		enriched["tenantId"] = source.TenantId
-		enriched["sourceCode"] = source.Code
-		enriched["sourceType"] = source.SourceType
-		enriched["eventType"] = source.EventType
-		if source.TaskId > 0 {
-			enriched["ingestTaskId"] = source.TaskId
-			enriched["ingestTaskCode"] = source.TaskCode
-		}
 		eventId := utility.GenID()
-		enriched["eventId"] = eventId
-		if err := s.PublishEvent(ctx, RuleEvent{TenantId: source.TenantId, EventType: source.EventType, Payload: enriched}); err != nil {
+		cleaned, err := prepareRuleIngestCleanPayload(payload, source.CleanEnabled, cleanConfig)
+		cleanedPayload := cleaned.Payload
+		if err != nil {
+			logSource := source
+			logSource.EventType = ruleEventTypeFromPayload(payload, source.EventType)
+			if cleanErrorPolicy == "keep_raw" {
+				cleanedPayload = payload
+			} else {
+				if logErr := s.recordRuleIngestLog(ctx, eventId, logSource, payload, "clean_failed", "", err.Error(), nil); logErr != nil {
+					return logErr
+				}
+				if cleanErrorPolicy == "stop_task" {
+					return err
+				}
+				continue
+			}
+		} else if cleaned.Dropped {
+			logSource := source
+			logSource.EventType = ruleEventTypeFromPayload(cleaned.Payload, source.EventType)
+			if err := s.recordRuleIngestLog(ctx, eventId, logSource, cleaned.Payload, "dropped", "", "", nil); err != nil {
+				return err
+			}
+			continue
+		}
+		eventType := ruleEventTypeFromPayload(cleanedPayload, source.EventType)
+		enriched := enrichRuleIngestPayload(source, cleanedPayload, eventType, eventId)
+		status, dispatchError, err := s.dispatchIngestPayload(ctx, source, enriched, dispatchConfig)
+		if err != nil && status == "failed" {
 			return err
 		}
-		if err := s.recordRuleIngestLog(ctx, eventId, source, enriched, "queued", "", "", nil); err != nil {
+		logSource := source
+		logSource.EventType = eventType
+		if err := s.recordRuleIngestLog(ctx, eventId, logSource, enriched, status, "", dispatchError, nil); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func enrichRuleIngestPayload(source ruleDataSourceRow, payload map[string]any, eventType string, eventId int64) map[string]any {
+	enriched := copyRulePayload(payload)
+	enriched["tenantId"] = source.TenantId
+	enriched["sourceCode"] = source.Code
+	enriched["sourceType"] = source.SourceType
+	enriched["eventType"] = eventType
+	if source.TaskId > 0 {
+		enriched["ingestTaskId"] = source.TaskId
+		enriched["ingestTaskCode"] = source.TaskCode
+	}
+	enriched["eventId"] = eventId
+	return enriched
+}
+
+func ruleEventTypeFromPayload(payload map[string]any, fallback string) string {
+	for _, key := range []string{"eventType", "event_type"} {
+		eventType := strings.TrimSpace(fmt.Sprint(payload[key]))
+		if eventType != "" && eventType != "<nil>" {
+			return eventType
+		}
+	}
+	fallback = strings.TrimSpace(fallback)
+	if fallback != "" {
+		return fallback
+	}
+	return "custom.event"
 }
 
 func (s *sRule) recordRuleIngestLog(ctx context.Context, id int64, source ruleDataSourceRow, payload map[string]any, status, decision, errorText string, ruleIds []int64) error {
@@ -448,22 +904,26 @@ func sendKafkaOutput(ctx context.Context, config map[string]any, payload map[str
 	if len(brokers) == 0 || topic == "" {
 		return fmt.Errorf("Kafka 输出源需要配置 brokers 和 topic")
 	}
+	kafkaConfig, err := buildRuleKafkaConfig(config)
+	if err != nil {
+		return err
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	writer := &kafka.Writer{
-		Addr:         kafka.TCP(brokers...),
-		Topic:        topic,
-		Balancer:     &kafka.LeastBytes{},
-		WriteTimeout: ruleConfigDuration(config, "timeoutSeconds", 5*time.Second),
+	producer, err := sarama.NewSyncProducer(brokers, kafkaConfig)
+	if err != nil {
+		return err
 	}
-	defer writer.Close()
-	return writer.WriteMessages(ctx, kafka.Message{
-		Key:   []byte(fmt.Sprint(payload["eventType"])),
-		Value: raw,
-		Time:  time.Now(),
+	defer producer.Close()
+	_, _, err = producer.SendMessage(&sarama.ProducerMessage{
+		Key:       sarama.StringEncoder(fmt.Sprint(payload["eventType"])),
+		Timestamp: time.Now(),
+		Topic:     topic,
+		Value:     sarama.ByteEncoder(raw),
 	})
+	return err
 }
 
 func sendLogOutput(ctx context.Context, config map[string]any, payload map[string]any) error {
@@ -480,4 +940,104 @@ func sendLogOutput(ctx context.Context, config map[string]any, payload map[strin
 		g.Log().Warning(ctx, string(raw))
 	}
 	return nil
+}
+
+func sendS3Output(ctx context.Context, config map[string]any, payload map[string]any) error {
+	endpoint := strings.TrimRight(ruleConfigString(config, "endpoint"), "/")
+	bucket := strings.TrimSpace(ruleConfigString(config, "bucket"))
+	key := renderRuleOutputKey(config, payload)
+	region := strings.TrimSpace(ruleConfigString(config, "region"))
+	if region == "" {
+		region = "us-east-1"
+	}
+	if endpoint == "" || bucket == "" || key == "" {
+		return fmt.Errorf("S3 输出需要配置 endpoint、bucket、keyTemplate")
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	credentials, hasCredentials, err := resolveRuleS3Credentials(ctx, config)
+	if err != nil {
+		return err
+	}
+	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, targetURL, bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if hasCredentials {
+		signS3RequestWithToken(req, raw, region, credentials.AccessKey, credentials.SecretKey, credentials.SessionToken, time.Now().UTC())
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("S3 输出失败: %s %s", resp.Status, string(body))
+	}
+	return nil
+}
+
+func renderRuleOutputKey(config map[string]any, payload map[string]any) string {
+	template := strings.TrimSpace(ruleConfigString(config, "keyTemplate"))
+	if template == "" {
+		prefix := strings.Trim(strings.TrimSpace(ruleConfigString(config, "prefix")), "/")
+		template = "{{eventType}}/{{eventId}}.json"
+		if prefix != "" {
+			template = prefix + "/" + template
+		}
+	}
+	replacements := map[string]string{
+		"{{tenantId}}":   fmt.Sprint(payload["tenantId"]),
+		"{{eventType}}":  fmt.Sprint(payload["eventType"]),
+		"{{eventId}}":    fmt.Sprint(payload["eventId"]),
+		"{{sourceCode}}": fmt.Sprint(payload["sourceCode"]),
+	}
+	for key, value := range replacements {
+		template = strings.ReplaceAll(template, key, value)
+	}
+	return strings.TrimLeft(template, "/")
+}
+
+func sendSearchOutput(ctx context.Context, sinkType string, config map[string]any, payload map[string]any) error {
+	baseURL := strings.TrimRight(ruleConfigString(config, "baseUrl"), "/")
+	if baseURL == "" {
+		baseURL = strings.TrimRight(ruleConfigString(config, "url"), "/")
+	}
+	index := strings.Trim(ruleConfigString(config, "index"), "/")
+	if baseURL == "" || index == "" {
+		return fmt.Errorf("%s 输出需要配置 baseUrl 和 index", strings.ToUpper(sinkType))
+	}
+	target := baseURL + "/" + index + "/_doc"
+	return postJSON(ctx, target, config, payload)
+}
+
+func sendSplunkOutput(ctx context.Context, config map[string]any, payload map[string]any) error {
+	target := ruleConfigString(config, "hecUrl")
+	if target == "" {
+		target = ruleConfigString(config, "url")
+	}
+	if target == "" || ruleConfigString(config, "token") == "" {
+		return fmt.Errorf("Splunk 输出需要配置 HEC URL 和 token")
+	}
+	body := map[string]any{
+		"event": payload,
+	}
+	for _, key := range []string{"index", "source", "sourcetype", "host"} {
+		if value := ruleConfigString(config, key); value != "" {
+			body[key] = value
+		}
+	}
+	configWithHeaders := copyRulePayload(config)
+	headers, _ := configWithHeaders["headers"].(map[string]any)
+	if headers == nil {
+		headers = map[string]any{}
+		configWithHeaders["headers"] = headers
+	}
+	headers["Authorization"] = "Splunk " + ruleConfigString(config, "token")
+	return postJSON(ctx, target, configWithHeaders, body)
 }

@@ -35,7 +35,7 @@ type AttachmentSignUrlRes struct {
 
 // AttachmentItem 附件项
 type AttachmentItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Name      string `json:"name"`
 	Url       string `json:"url"`
 	Size      int64  `json:"size"`
@@ -44,7 +44,7 @@ type AttachmentItem struct {
 	Driver    string `json:"driver"`
 	Path      string `json:"path"`
 	Status    int    `json:"status"`
-	CreatedBy int64  `json:"createdBy"`
+	CreatedBy int64  `json:"createdBy,string"`
 	CreatedAt string `json:"createdAt"`
 }
 
@@ -72,5 +72,5 @@ type AttachmentUploadReq struct {
 
 // AttachmentUploadRes 附件上传响应
 type AttachmentUploadRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }

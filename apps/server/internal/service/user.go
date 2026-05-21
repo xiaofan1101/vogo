@@ -165,23 +165,28 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		for _, v := range roleIdVals {
 			roleIds = append(roleIds, v.Int64())
 		}
+		deptScopeIds, err := loadUserDeptScopeIds(ctx, tenantId, item.Id)
+		if err != nil {
+			return nil, err
+		}
 
 		result = append(result, v1.UserItem{
-			Id:        item.Id,
-			Username:  item.Username,
-			RealName:  item.RealName,
-			Avatar:    item.Avatar,
-			Email:     item.Email,
-			Phone:     item.Phone,
-			Gender:    item.Gender,
-			DeptId:    item.DeptId,
-			DeptName:  item.DeptName,
-			PostIds:   item.PostIds,
-			RoleIds:   roleIds,
-			Status:    item.Status,
-			Sort:      item.Sort,
-			Remark:    item.Remark,
-			CreatedAt: item.CreatedAt,
+			Id:           item.Id,
+			Username:     item.Username,
+			RealName:     item.RealName,
+			Avatar:       item.Avatar,
+			Email:        item.Email,
+			Phone:        item.Phone,
+			Gender:       item.Gender,
+			DeptId:       item.DeptId,
+			DeptName:     item.DeptName,
+			PostIds:      item.PostIds,
+			RoleIds:      stringifyInt64Slice(roleIds),
+			DeptScopeIds: stringifyInt64Slice(deptScopeIds),
+			Status:       item.Status,
+			Sort:         item.Sort,
+			Remark:       item.Remark,
+			CreatedAt:    item.CreatedAt,
 		})
 	}
 
@@ -201,6 +206,9 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	)
 
 	if req.Id > 0 {
+		if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
+			return err
+		}
 		targetUserId = req.Id
 		// 更新用户基本信息
 		updateSQL := `UPDATE admin_user SET username=$1, real_name=$2, avatar=$3, email=$4, phone=$5, gender=$6, dept_id=$7, post_ids=$8, status=$9, sort=$10, remark=$11, updated_by=$12, updated_at=$13 WHERE id=$14 AND tenant_id=$15 AND deleted_at IS NULL`
@@ -265,6 +273,15 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		createdUser = true
 	}
 
+	if req.DeptScopeIds != nil {
+		if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
+			return err
+		}
+		if err := ensureDeptScopeGrantAssignable(ctx, req.DeptScopeIds); err != nil {
+			return err
+		}
+	}
+
 	// 更新用户角色关联
 	if req.RoleIds != nil {
 		_, _ = g.DB().Ctx(ctx).Exec(ctx,
@@ -279,6 +296,11 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			if err != nil {
 				return err
 			}
+		}
+	}
+	if req.DeptScopeIds != nil {
+		if err := replaceUserDeptScopeIds(ctx, tenantId, targetUserId, req.DeptScopeIds, userId, now); err != nil {
+			return err
 		}
 	}
 
@@ -299,6 +321,9 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
+		if err := checkUserDataScopeAccess(ctx, id); err != nil {
+			return err
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE admin_user SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
@@ -309,6 +334,10 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 		// 删除用户角色关联
 		_, _ = g.DB().Ctx(ctx).Exec(ctx,
 			`DELETE FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
+			id, tenantId,
+		)
+		_, _ = g.DB().Ctx(ctx).Exec(ctx,
+			`DELETE FROM admin_user_data_scope WHERE user_id = $1 AND tenant_id = $2`,
 			id, tenantId,
 		)
 		if err := Online().RemoveSession(ctx, tenantId, id); err != nil {
@@ -324,6 +353,9 @@ func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
+	if err := checkUserDataScopeAccess(ctx, id); err != nil {
+		return err
+	}
 
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
 		`UPDATE admin_user SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
@@ -343,6 +375,9 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	now := time.Now().Format("2006-01-02 15:04:05")
+	if err := checkUserDataScopeAccess(ctx, id); err != nil {
+		return err
+	}
 
 	hash, err := Auth().HashPassword(password)
 	if err != nil {

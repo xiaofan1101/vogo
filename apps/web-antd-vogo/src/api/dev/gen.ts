@@ -64,7 +64,7 @@ export namespace GenApi {
     headOps?: string[];
     columnOps?: string[];
     autoOps?: string[];
-    menu?: { icon?: string; name?: string; pid?: number; sort?: number };
+    menu?: { icon?: string; name?: string; pid?: string; sort?: number };
     presetStep?: { formGridCols?: number };
   }
 

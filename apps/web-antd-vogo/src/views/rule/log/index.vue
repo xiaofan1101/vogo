@@ -11,7 +11,7 @@ const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
   eventType: "",
   matched: undefined as string | undefined,
-  ruleId: undefined as number | undefined,
+  ruleId: undefined as string | undefined,
 });
 
 const columns = [

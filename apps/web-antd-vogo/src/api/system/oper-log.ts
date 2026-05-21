@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace OperLogApi {
   export interface Item {
-    id: number;
+    id: string;
     title: string;
     method: string;
     url: string;
@@ -12,7 +12,7 @@ export namespace OperLogApi {
     responseBody: string;
     status: number;
     duration: number;
-    userId: number;
+    userId: string;
     username: string;
     createdAt: string;
   }
@@ -35,7 +35,7 @@ export async function getOperLogListApi(params: OperLogApi.ListParams) {
 }
 
 /** 删除操作日志 */
-export async function deleteOperLogApi(ids: number[]) {
+export async function deleteOperLogApi(ids: string[]) {
   return requestClient.post("/admin/oper-log/delete", { ids });
 }
 

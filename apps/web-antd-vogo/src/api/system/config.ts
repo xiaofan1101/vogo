@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace ConfigApi {
   export interface Item {
-    id: number;
+    id: string;
     groupName: string;
     name: string;
     key: string;
@@ -21,7 +21,7 @@ export namespace ConfigApi {
     groupName?: string;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     groupName: string;
     name: string;
     key: string;
@@ -46,7 +46,7 @@ export async function editConfigApi(data: ConfigApi.EditParams) {
 }
 
 /** 删除配置 */
-export async function deleteConfigApi(ids: number[]) {
+export async function deleteConfigApi(ids: string[]) {
   return requestClient.post("/admin/config/delete", { ids });
 }
 

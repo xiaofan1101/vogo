@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -187,9 +188,25 @@ func canTransitCommerceInvoiceStatus(from, to string) bool {
 	}
 }
 
-func normalizeCommerceInvoiceFile(attachmentId int64, fileURL string) (int64, string, error) {
+func normalizeCommerceAttachmentID(value string, fieldName string) (int64, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0, nil
+	}
+	attachmentId, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), fieldName+"格式不正确")
+	}
 	if attachmentId < 0 {
-		return 0, "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "发票附件ID不能小于0")
+		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), fieldName+"不能小于0")
+	}
+	return attachmentId, nil
+}
+
+func normalizeCommerceInvoiceFile(attachmentIDValue string, fileURL string) (int64, string, error) {
+	attachmentId, err := normalizeCommerceAttachmentID(attachmentIDValue, "发票附件ID")
+	if err != nil {
+		return 0, "", err
 	}
 	fileURL = strings.TrimSpace(fileURL)
 	if len(fileURL) > 512 {
@@ -1023,13 +1040,17 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 	if status != commerceContractStatusDraft {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同保存只能保存草稿，状态流转请使用审核接口")
 	}
+	attachmentId, err := normalizeCommerceAttachmentID(req.AttachmentId, "合同附件ID")
+	if err != nil {
+		return nil, err
+	}
 	if id == "" {
 		id = fmt.Sprintf("%d", utility.GenID())
 		_, err := g.DB().Ctx(ctx).Exec(ctx, `
 			INSERT INTO public.tenant_contract
 				(id, tenant_id, order_id, name, attachment_id, attachment_url, status, remark, created_by, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-		`, id, order.TenantId, order.Id, req.Name, req.AttachmentId, req.AttachmentUrl, status, req.Remark, ctxUserId(ctx))
+		`, id, order.TenantId, order.Id, req.Name, attachmentId, req.AttachmentUrl, status, req.Remark, ctxUserId(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -1055,7 +1076,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 			   SET name = $1, attachment_id = $2, attachment_url = $3, status = $4,
 			       remark = $5, updated_by = $6, updated_at = NOW()
 			 WHERE id = $7 AND deleted_at IS NULL
-		`, req.Name, req.AttachmentId, req.AttachmentUrl, status, req.Remark, ctxUserId(ctx), id)
+		`, req.Name, attachmentId, req.AttachmentUrl, status, req.Remark, ctxUserId(ctx), id)
 		if err != nil {
 			return nil, err
 		}

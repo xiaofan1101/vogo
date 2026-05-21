@@ -108,15 +108,15 @@ func TestCommerceInvoiceStatusTransitions(t *testing.T) {
 
 func TestNormalizeCommerceInvoiceFile(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		attachmentId, fileURL, err := normalizeCommerceInvoiceFile(7, " https://example.com/invoice.pdf ")
+		attachmentId, fileURL, err := normalizeCommerceInvoiceFile("2057265499741360000", " https://example.com/invoice.pdf ")
 		t.AssertNil(err)
-		t.Assert(attachmentId, int64(7))
+		t.Assert(attachmentId, int64(2057265499741360000))
 		t.Assert(fileURL, "https://example.com/invoice.pdf")
 
-		_, _, err = normalizeCommerceInvoiceFile(-1, "")
+		_, _, err = normalizeCommerceInvoiceFile("-1", "")
 		t.AssertNE(err, nil)
 
-		_, _, err = normalizeCommerceInvoiceFile(0, strings.Repeat("x", 513))
+		_, _, err = normalizeCommerceInvoiceFile("0", strings.Repeat("x", 513))
 		t.AssertNE(err, nil)
 	})
 }

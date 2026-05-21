@@ -76,8 +76,17 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 		args = append(args, req.LevelId)
 		argIdx++
 	}
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	creatorJoin := buildCreatorDataScopeJoin("m", "creator")
+	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
+	where += dataScopeCondition
+	args = append(args, dataScopeArgs...)
+	argIdx = nextIdx
 
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM tenant_member m WHERE "+where, args...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM tenant_member m"+creatorJoin+" WHERE "+where, args...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +97,7 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 		       COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
 		       m.points, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at
 		  FROM tenant_member m
+		  `+creatorJoin+`
 		  LEFT JOIN tenant_member_level l ON l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL
 		 WHERE %s
 		 ORDER BY m.created_at DESC, m.id DESC
@@ -118,6 +128,9 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	now := nowString()
 
 	if req.Id > 0 {
+		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", req.Id); err != nil {
+			return err
+		}
 		if req.Password != "" {
 			hash, err := Auth().HashPassword(req.Password)
 			if err != nil {
@@ -165,6 +178,9 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 	userId := userIdFromContext(ctx)
 	now := nowString()
 	for _, id := range ids {
+		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+			return err
+		}
 		if _, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE tenant_member SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userId, now, id, tenantId,
@@ -176,6 +192,9 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 }
 
 func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
+	if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+		return err
+	}
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
 		`UPDATE tenant_member SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
 		status, userIdFromContext(ctx), nowString(), id, tenantIdFromContext(ctx),
@@ -184,6 +203,9 @@ func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
 }
 
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
+	if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+		return err
+	}
 	hash, err := Auth().HashPassword(password)
 	if err != nil {
 		return err
@@ -268,6 +290,9 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 func (s *sMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAdjustReq) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
+	if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", req.MemberId); err != nil {
+		return err
+	}
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		val, err := g.DB().Ctx(ctx).Raw(
 			`UPDATE tenant_member

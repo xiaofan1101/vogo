@@ -12,8 +12,8 @@ type GetAllMenusRes []MenuItem
 
 // MenuItem 菜单项（前端路由格式）
 type MenuItem struct {
-	Id        int64      `json:"id"`
-	Pid       int64      `json:"pid"`
+	Id        int64      `json:"id,string"`
+	Pid       int64      `json:"pid,string"`
 	Name      string     `json:"name"`
 	Path      string     `json:"path"`
 	Component string     `json:"component"`
@@ -42,8 +42,8 @@ type MenuListRes []MenuListItem
 
 // MenuListItem 菜单管理项
 type MenuListItem struct {
-	Id         int64          `json:"id"`
-	Pid        int64          `json:"pid"`
+	Id         int64          `json:"id,string"`
+	Pid        int64          `json:"pid,string"`
 	Name       string         `json:"name"`
 	Title      string         `json:"title"`
 	Path       string         `json:"path"`

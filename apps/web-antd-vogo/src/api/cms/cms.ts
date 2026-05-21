@@ -2,8 +2,8 @@ import { requestClient } from "#/api/request";
 
 export namespace CmsApi {
   export interface CategoryItem {
-    id: number;
-    pid: number;
+    id: string;
+    pid: string;
     name: string;
     slug: string;
     type: string;
@@ -14,8 +14,8 @@ export namespace CmsApi {
   }
 
   export interface CategoryEditParams {
-    id?: number;
-    pid?: number;
+    id?: string;
+    pid?: string;
     name: string;
     slug?: string;
     type?: string;
@@ -25,8 +25,8 @@ export namespace CmsApi {
   }
 
   export interface ArticleItem {
-    id: number;
-    categoryId: number;
+    id: string;
+    categoryId: string;
     categoryName: string;
     title: string;
     slug: string;
@@ -44,8 +44,8 @@ export namespace CmsApi {
   }
 
   export interface ArticleEditParams {
-    id?: number;
-    categoryId?: number;
+    id?: string;
+    categoryId?: string;
     title: string;
     slug?: string;
     summary?: string;
@@ -60,7 +60,7 @@ export namespace CmsApi {
   }
 
   export interface BlockItem {
-    id: number;
+    id: string;
     pageSlug: string;
     code: string;
     title: string;
@@ -75,7 +75,7 @@ export namespace CmsApi {
   }
 
   export interface BlockEditParams {
-    id?: number;
+    id?: string;
     pageSlug?: string;
     code: string;
     title: string;
@@ -100,7 +100,7 @@ export async function editCmsCategoryApi(data: CmsApi.CategoryEditParams) {
   return requestClient.post("/admin/cms/category/edit", data);
 }
 
-export async function deleteCmsCategoryApi(ids: number[]) {
+export async function deleteCmsCategoryApi(ids: string[]) {
   return requestClient.post("/admin/cms/category/delete", { ids });
 }
 
@@ -115,11 +115,11 @@ export async function editCmsArticleApi(data: CmsApi.ArticleEditParams) {
   return requestClient.post("/admin/cms/article/edit", data);
 }
 
-export async function deleteCmsArticleApi(ids: number[]) {
+export async function deleteCmsArticleApi(ids: string[]) {
   return requestClient.post("/admin/cms/article/delete", { ids });
 }
 
-export async function setCmsArticleStatusApi(id: number, status: number) {
+export async function setCmsArticleStatusApi(id: string, status: number) {
   return requestClient.post("/admin/cms/article/status", { id, status });
 }
 
@@ -133,6 +133,6 @@ export async function editCmsBlockApi(data: CmsApi.BlockEditParams) {
   return requestClient.post("/admin/cms/block/edit", data);
 }
 
-export async function deleteCmsBlockApi(ids: number[]) {
+export async function deleteCmsBlockApi(ids: string[]) {
   return requestClient.post("/admin/cms/block/delete", { ids });
 }

@@ -47,7 +47,7 @@ const blockForm = reactive<Partial<SecurityApi.BlockIpItem>>({
   source: "manual",
   status: 1,
 });
-const unlockForm = reactive({ userId: undefined as number | undefined, username: "" });
+const unlockForm = reactive({ userId: undefined as string | undefined, username: "" });
 
 const eventColumns = [
   { dataIndex: "attackType", title: "攻击类型", width: 160 },

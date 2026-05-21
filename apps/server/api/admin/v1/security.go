@@ -19,21 +19,21 @@ type SecurityEventListRes struct {
 }
 
 type SecurityEventItem struct {
-	Id            int64  `json:"id"`
+	Id            int64  `json:"id,string"`
 	EventType     string `json:"eventType"`
 	AttackType    string `json:"attackType"`
 	RiskLevel     string `json:"riskLevel"`
 	RiskScore     int    `json:"riskScore"`
 	SourceIp      string `json:"sourceIp"`
 	Username      string `json:"username"`
-	UserId        int64  `json:"userId"`
+	UserId        int64  `json:"userId,string"`
 	Path          string `json:"path"`
 	Method        string `json:"method"`
 	UserAgent     string `json:"userAgent"`
 	Evidence      string `json:"evidence"`
 	Status        string `json:"status"`
-	MatchedRuleId int64  `json:"matchedRuleId"`
-	HandledBy     int64  `json:"handledBy"`
+	MatchedRuleId int64  `json:"matchedRuleId,string"`
+	HandledBy     int64  `json:"handledBy,string"`
 	HandledRemark string `json:"handledRemark"`
 	CreatedAt     string `json:"createdAt"`
 	HandledAt     string `json:"handledAt"`
@@ -62,7 +62,7 @@ type SecurityBlockIpListRes struct {
 }
 
 type SecurityBlockIpItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Ip        string `json:"ip"`
 	Reason    string `json:"reason"`
 	Source    string `json:"source"`
@@ -82,7 +82,7 @@ type SecurityBlockIpEditReq struct {
 }
 
 type SecurityBlockIpEditRes struct {
-	Id int64 `json:"id"`
+	Id int64 `json:"id,string"`
 }
 
 type SecurityBlockIpDeleteReq struct {

@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import { nextTick, ref, watch } from "vue";
 
-import { type DeptApi, editDeptApi, getDeptListApi } from "#/api/system/dept";
-
 import { message, type TreeSelectProps } from "ant-design-vue";
+
+import { type DeptApi, editDeptApi, getDeptListApi } from "#/api/system/dept";
 
 defineOptions({ name: "DeptEdit" });
 
@@ -22,7 +22,7 @@ const deptTree = ref<TreeSelectProps["treeData"]>([]);
 const formRef = ref();
 const formState = ref<DeptApi.EditParams>({
   name: "",
-  pid: 0,
+  pid: "0",
   leader: "",
   phone: "",
   email: "",
@@ -47,37 +47,35 @@ function buildTreeData(list: DeptApi.Item[]): TreeSelectProps["treeData"] {
 /** 加载部门树 */
 async function loadDeptTree() {
   const data = await getDeptListApi();
-  deptTree.value = [{ children: buildTreeData(data), title: "顶级部门", value: 0 }];
+  deptTree.value = [{ children: buildTreeData(data), title: "顶级部门", value: "0" }];
 }
 
 watch(open, async (val) => {
   if (val) {
     await loadDeptTree();
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        email: props.record.email,
-        id: props.record.id,
-        leader: props.record.leader,
-        name: props.record.name,
-        phone: props.record.phone,
-        pid: props.record.pid,
-        remark: props.record.remark,
-        sort: props.record.sort,
-        status: props.record.status,
-      };
-    } else {
-      formState.value = {
-        email: "",
-        leader: "",
-        name: "",
-        phone: "",
-        pid: 0,
-        remark: "",
-        sort: 0,
-        status: 1,
-      };
-    }
+    formState.value = props.record
+      ? {
+          email: props.record.email,
+          id: props.record.id,
+          leader: props.record.leader,
+          name: props.record.name,
+          phone: props.record.phone,
+          pid: props.record.pid,
+          remark: props.record.remark,
+          sort: props.record.sort,
+          status: props.record.status,
+        }
+      : {
+          email: "",
+          leader: "",
+          name: "",
+          phone: "",
+          pid: "0",
+          remark: "",
+          sort: 0,
+          status: 1,
+        };
   }
 });
 

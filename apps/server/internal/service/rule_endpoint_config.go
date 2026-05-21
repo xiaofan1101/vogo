@@ -165,6 +165,10 @@ func ruleConfigPathIsSecret(path []string) bool {
 		strings.Contains(last, "password") ||
 		strings.Contains(last, "privatekey") ||
 		strings.Contains(last, "private_key") ||
+		strings.Contains(last, "clientkey") ||
+		strings.Contains(last, "client_key") ||
+		strings.Contains(last, "accesskey") ||
+		strings.Contains(last, "access_key") ||
 		strings.Contains(last, "apikey") ||
 		strings.Contains(last, "api_key") ||
 		last == "authorization" ||

@@ -20,14 +20,14 @@ type TenantMemberListRes struct {
 
 // TenantMemberItem 会员列表项。
 type TenantMemberItem struct {
-	Id          int64  `json:"id"`
+	Id          int64  `json:"id,string"`
 	Username    string `json:"username"`
 	Phone       string `json:"phone"`
 	Email       string `json:"email"`
 	Nickname    string `json:"nickname"`
 	Avatar      string `json:"avatar"`
 	Gender      int    `json:"gender"`
-	LevelId     int64  `json:"levelId"`
+	LevelId     int64  `json:"levelId,string"`
 	LevelName   string `json:"levelName"`
 	Points      int64  `json:"points"`
 	Status      int    `json:"status"`
@@ -97,7 +97,7 @@ type TenantMemberLevelListRes struct {
 }
 
 type TenantMemberLevelItem struct {
-	Id        int64   `json:"id"`
+	Id        int64   `json:"id,string"`
 	Name      string  `json:"name"`
 	Code      string  `json:"code"`
 	PointsMin int64   `json:"pointsMin"`
@@ -151,8 +151,8 @@ type TenantMemberPointsLogListRes struct {
 }
 
 type TenantMemberPointsLogItem struct {
-	Id         int64  `json:"id"`
-	MemberId   int64  `json:"memberId"`
+	Id         int64  `json:"id,string"`
+	MemberId   int64  `json:"memberId,string"`
 	Username   string `json:"username"`
 	ChangeType string `json:"changeType"`
 	Points     int64  `json:"points"`
@@ -175,8 +175,8 @@ type TenantMemberLoginLogListRes struct {
 }
 
 type TenantMemberLoginLogItem struct {
-	Id        int64  `json:"id"`
-	MemberId  int64  `json:"memberId"`
+	Id        int64  `json:"id,string"`
+	MemberId  int64  `json:"memberId,string"`
 	Username  string `json:"username"`
 	Ip        string `json:"ip"`
 	UserAgent string `json:"userAgent"`

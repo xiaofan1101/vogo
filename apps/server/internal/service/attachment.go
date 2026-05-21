@@ -70,30 +70,39 @@ func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
 func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.AttachmentListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "tenant_id = $1 AND deleted_at IS NULL"
+	where := "a.tenant_id = $1 AND a.deleted_at IS NULL"
 	args := []interface{}{tenantId}
 	argIdx := 2
 
 	if req.Name != "" {
-		where += fmt.Sprintf(" AND name ILIKE $%d", argIdx)
+		where += fmt.Sprintf(" AND a.name ILIKE $%d", argIdx)
 		args = append(args, "%"+req.Name+"%")
 		argIdx++
 	}
 	if req.Ext != "" {
-		where += fmt.Sprintf(" AND ext = $%d", argIdx)
+		where += fmt.Sprintf(" AND a.ext = $%d", argIdx)
 		args = append(args, req.Ext)
 		argIdx++
 	}
 	if req.Driver != "" {
-		where += fmt.Sprintf(" AND driver = $%d", argIdx)
+		where += fmt.Sprintf(" AND a.driver = $%d", argIdx)
 		args = append(args, req.Driver)
 		argIdx++
 	}
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	creatorJoin := buildCreatorDataScopeJoin("a", "creator")
+	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
+	where += dataScopeCondition
+	args = append(args, dataScopeArgs...)
+	argIdx = nextIdx
 
 	// 查询总数
 	countArgs := make([]interface{}, len(args))
 	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_attachment WHERE "+where, countArgs...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_attachment a"+creatorJoin+" WHERE "+where, countArgs...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +110,7 @@ func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.
 
 	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, url, size, ext, mime_type, driver, path, status, created_by, created_at FROM sys_attachment WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT a.id, a.name, a.url, a.size, a.ext, a.mime_type, a.driver, a.path, a.status, a.created_by, a.created_at FROM sys_attachment a%s WHERE %s ORDER BY a.created_at DESC, a.id DESC LIMIT $%d OFFSET $%d", creatorJoin, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 
 	var result []v1.AttachmentItem
@@ -123,6 +132,9 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 	now := time.Now()
 
 	for _, id := range ids {
+		if err := checkCreatorDataScopeAccess(ctx, "sys_attachment", "a", id); err != nil {
+			return err
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`WITH deleted AS (
 				UPDATE sys_attachment
@@ -590,15 +602,32 @@ func buildOssPresignedGetURL(endpoint, bucket, key, accessKey, secretKey string,
 }
 
 func signS3Request(req *http.Request, body []byte, region, accessKey, secretKey string, now time.Time) {
+	signS3RequestWithToken(req, body, region, accessKey, secretKey, "", now)
+}
+
+func signS3RequestWithToken(req *http.Request, body []byte, region, accessKey, secretKey, sessionToken string, now time.Time) {
 	payloadHashBytes := sha256.Sum256(body)
 	payloadHash := hex.EncodeToString(payloadHashBytes[:])
 	amzDate := now.Format("20060102T150405Z")
 	date := now.Format("20060102")
 	req.Header.Set("X-Amz-Date", amzDate)
 	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
+	if strings.TrimSpace(sessionToken) != "" {
+		req.Header.Set("X-Amz-Security-Token", strings.TrimSpace(sessionToken))
+	}
 
-	canonicalHeaders := fmt.Sprintf("host:%s\nx-amz-content-sha256:%s\nx-amz-date:%s\n", req.URL.Host, payloadHash, amzDate)
-	signedHeaders := "host;x-amz-content-sha256;x-amz-date"
+	canonicalHeaderParts := []string{
+		fmt.Sprintf("host:%s", req.URL.Host),
+		fmt.Sprintf("x-amz-content-sha256:%s", payloadHash),
+		fmt.Sprintf("x-amz-date:%s", amzDate),
+	}
+	signedHeaderParts := []string{"host", "x-amz-content-sha256", "x-amz-date"}
+	if strings.TrimSpace(sessionToken) != "" {
+		canonicalHeaderParts = append(canonicalHeaderParts, "x-amz-security-token:"+strings.TrimSpace(sessionToken))
+		signedHeaderParts = append(signedHeaderParts, "x-amz-security-token")
+	}
+	canonicalHeaders := strings.Join(canonicalHeaderParts, "\n") + "\n"
+	signedHeaders := strings.Join(signedHeaderParts, ";")
 	canonicalRequest := strings.Join([]string{
 		req.Method,
 		req.URL.EscapedPath(),

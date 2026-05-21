@@ -48,7 +48,7 @@ const rules = {
 function buildTreeData(list: MenuApi.Item[]): any[] {
   return list.map((item) => ({
     children: item.children?.length ? buildTreeData(item.children) : undefined,
-    key: item.id,
+    key: Number(item.id),
     title: item.title,
   }));
 }
@@ -60,8 +60,8 @@ function getLeafKeys(list: MenuApi.Item[], checkedIds: number[]): number[] {
     for (const item of items) {
       if (item.children?.length) {
         walk(item.children);
-      } else if (checkedIds.includes(item.id)) {
-        leafKeys.push(item.id);
+      } else if (checkedIds.includes(Number(item.id))) {
+        leafKeys.push(Number(item.id));
       }
     }
   }

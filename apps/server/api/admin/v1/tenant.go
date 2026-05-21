@@ -190,7 +190,7 @@ type TenantRenewRecordItem struct {
 	Months      int    `json:"months"`
 	OldExpireAt string `json:"oldExpireAt"`
 	NewExpireAt string `json:"newExpireAt"`
-	OperatorId  int64  `json:"operatorId"`
+	OperatorId  int64  `json:"operatorId,string"`
 	Remark      string `json:"remark"`
 	CreatedAt   string `json:"createdAt"`
 }

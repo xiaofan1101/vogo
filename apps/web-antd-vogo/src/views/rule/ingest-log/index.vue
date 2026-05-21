@@ -17,7 +17,7 @@ const searchForm = reactive({
 });
 
 const columns = [
-  { dataIndex: "sourceCode", title: "数据输入", width: 160 },
+  { dataIndex: "sourceCode", title: "数据源", width: 160 },
   { dataIndex: "eventType", title: "事件模型", width: 180 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "decision", title: "决策", width: 100 },
@@ -82,7 +82,7 @@ onMounted(loadData);
   <div class="p-4">
     <a-card>
       <a-form class="mb-4" layout="inline">
-        <a-form-item label="数据输入">
+        <a-form-item label="数据源">
           <a-input v-model:value="searchForm.sourceCode" allow-clear placeholder="sourceCode" />
         </a-form-item>
         <a-form-item label="事件模型">

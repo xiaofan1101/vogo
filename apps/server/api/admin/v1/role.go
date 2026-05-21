@@ -19,14 +19,15 @@ type RoleListRes struct {
 
 // RoleItem 角色项
 type RoleItem struct {
-	Id        int64  `json:"id"`
-	Name      string `json:"name"`
-	Code      string `json:"code"`
-	DataScope int    `json:"dataScope"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
+	Id        int64   `json:"id,string"`
+	Name      string  `json:"name"`
+	Code      string  `json:"code"`
+	DataScope int     `json:"dataScope"`
+	DeptIds   []string `json:"deptIds"`
+	Status    int     `json:"status"`
+	Sort      int     `json:"sort"`
+	Remark    string  `json:"remark"`
+	CreatedAt string  `json:"createdAt"`
 }
 
 // RoleEditReq 角色编辑请求（创建/更新）
@@ -35,7 +36,8 @@ type RoleEditReq struct {
 	Id        int64   `json:"id"`
 	Name      string  `json:"name" v:"required#角色名称不能为空"`
 	Code      string  `json:"code" v:"required#角色编码不能为空"`
-	DataScope int     `json:"dataScope" d:"1"`
+	DataScope int     `json:"dataScope" d:"3"`
+	DeptIds   []int64 `json:"deptIds"`
 	Status    int     `json:"status" d:"1"`
 	Sort      int     `json:"sort" d:"0"`
 	Remark    string  `json:"remark"`
@@ -72,5 +74,5 @@ type RoleMenuIdsReq struct {
 
 // RoleMenuIdsRes 角色菜单ID列表响应
 type RoleMenuIdsRes struct {
-	MenuIds []int64 `json:"menuIds"`
+	MenuIds []string `json:"menuIds"`
 }

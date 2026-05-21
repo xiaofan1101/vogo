@@ -53,7 +53,7 @@ const dataSource = ref<RuleApi.Item[]>([]);
 const setSource = ref<RuleApi.RuleSetItem[]>([]);
 const eventSchemas = ref<RuleApi.EventSchemaItem[]>([]);
 const actionDefinitions = ref<RuleApi.ActionDefinition[]>([]);
-const selectedRowKeys = ref<number[]>([]);
+const selectedRowKeys = ref<string[]>([]);
 const rootLogic = ref<Logic>("AND");
 const conditionGroups = ref<ConditionGroup[]>([]);
 const actionDrafts = ref<ActionDraft[]>([]);
@@ -66,7 +66,7 @@ const setPagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
   eventType: "",
   keyword: "",
-  setId: undefined as number | undefined,
+  setId: undefined as string | undefined,
   status: undefined as number | undefined,
 });
 const setSearch = reactive({ keyword: "", scene: "", status: undefined as number | undefined });
@@ -83,7 +83,7 @@ const formState = reactive<RuleApi.EditParams>({
   priority: 0,
   remark: "",
   scope: "tenant",
-  setId: 0,
+  setId: undefined,
   status: 1,
   stopOnMatch: true,
 });
@@ -458,7 +458,7 @@ function resetForm() {
     priority: 0,
     remark: "",
     scope: "tenant",
-    setId: setSource.value[0]?.id ?? 0,
+    setId: setSource.value[0]?.id,
     status: 1,
     stopOnMatch: true,
   });

@@ -2,10 +2,11 @@ import { requestClient } from "#/api/request";
 
 export namespace RoleApi {
   export interface Item {
-    id: number;
+    id: string;
     name: string;
     code: string;
-    dataScope: string;
+    dataScope: number;
+    deptIds?: string[];
     status: number;
     sort: number;
     remark: string;
@@ -18,11 +19,12 @@ export namespace RoleApi {
     status?: number;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     name: string;
     code: string;
     dataScope?: number;
-    menuIds?: number[];
+    deptIds?: string[];
+    menuIds?: string[];
     status?: number;
     sort?: number;
     remark?: string;
@@ -42,18 +44,18 @@ export async function editRoleApi(data: RoleApi.EditParams) {
 }
 
 /** 删除角色 */
-export async function deleteRoleApi(ids: number[]) {
+export async function deleteRoleApi(ids: string[]) {
   return requestClient.post("/admin/role/delete", { ids });
 }
 
 /** 设置角色状态 */
-export async function setRoleStatusApi(id: number, status: number) {
+export async function setRoleStatusApi(id: string, status: number) {
   return requestClient.post("/admin/role/status", { id, status });
 }
 
 /** 获取角色菜单ID列表 */
-export async function getRoleMenuIdsApi(roleId: number) {
-  return requestClient.get<number[]>("/admin/role/menu-ids", {
+export async function getRoleMenuIdsApi(roleId: string) {
+  return requestClient.get<string[]>("/admin/role/menu-ids", {
     params: { roleId },
   });
 }

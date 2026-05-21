@@ -2,14 +2,14 @@ import { requestClient } from "#/api/request";
 
 export namespace MemberApi {
   export interface MemberItem {
-    id: number;
+    id: string;
     username: string;
     phone: string;
     email: string;
     nickname: string;
     avatar: string;
     gender: number;
-    levelId: number;
+    levelId: string;
     levelName: string;
     points: number;
     status: number;
@@ -21,7 +21,7 @@ export namespace MemberApi {
   }
 
   export interface MemberEditParams {
-    id?: number;
+    id?: string;
     username: string;
     phone?: string;
     email?: string;
@@ -29,13 +29,13 @@ export namespace MemberApi {
     nickname?: string;
     avatar?: string;
     gender?: number;
-    levelId?: number;
+    levelId?: string;
     status?: number;
     remark?: string;
   }
 
   export interface LevelItem {
-    id: number;
+    id: string;
     name: string;
     code: string;
     pointsMin: number;
@@ -47,7 +47,7 @@ export namespace MemberApi {
   }
 
   export interface LevelEditParams {
-    id?: number;
+    id?: string;
     name: string;
     code: string;
     pointsMin?: number;
@@ -58,8 +58,8 @@ export namespace MemberApi {
   }
 
   export interface PointsLogItem {
-    id: number;
-    memberId: number;
+    id: string;
+    memberId: string;
     username: string;
     changeType: string;
     points: number;
@@ -69,8 +69,8 @@ export namespace MemberApi {
   }
 
   export interface LoginLogItem {
-    id: number;
-    memberId: number;
+    id: string;
+    memberId: string;
     username: string;
     ip: string;
     userAgent: string;
@@ -90,19 +90,19 @@ export async function editMemberApi(data: MemberApi.MemberEditParams) {
   return requestClient.post("/admin/member/edit", data);
 }
 
-export async function deleteMemberApi(ids: number[]) {
+export async function deleteMemberApi(ids: string[]) {
   return requestClient.post("/admin/member/delete", { ids });
 }
 
-export async function setMemberStatusApi(id: number, status: number) {
+export async function setMemberStatusApi(id: string, status: number) {
   return requestClient.post("/admin/member/status", { id, status });
 }
 
-export async function resetMemberPasswordApi(id: number, password: string) {
+export async function resetMemberPasswordApi(id: string, password: string) {
   return requestClient.post("/admin/member/reset-password", { id, password });
 }
 
-export async function adjustMemberPointsApi(memberId: number, points: number, reason: string) {
+export async function adjustMemberPointsApi(memberId: string, points: number, reason: string) {
   return requestClient.post("/admin/member/points/adjust", { memberId, points, reason });
 }
 
@@ -117,7 +117,7 @@ export async function editMemberLevelApi(data: MemberApi.LevelEditParams) {
   return requestClient.post("/admin/member/level/edit", data);
 }
 
-export async function deleteMemberLevelApi(ids: number[]) {
+export async function deleteMemberLevelApi(ids: string[]) {
   return requestClient.post("/admin/member/level/delete", { ids });
 }
 

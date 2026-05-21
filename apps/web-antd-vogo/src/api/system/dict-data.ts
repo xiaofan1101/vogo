@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace DictDataApi {
   export interface Item {
-    id: number;
+    id: string;
     dictType: string;
     label: string;
     value: string;
@@ -22,7 +22,7 @@ export namespace DictDataApi {
     status?: number;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     dictType: string;
     label: string;
     value: string;
@@ -54,12 +54,12 @@ export async function editDictDataApi(data: DictDataApi.EditParams) {
 }
 
 /** 删除字典数据 */
-export async function deleteDictDataApi(ids: number[]) {
+export async function deleteDictDataApi(ids: string[]) {
   return requestClient.post("/admin/dict-data/delete", { ids });
 }
 
 /** 设置字典数据状态 */
-export async function setDictDataStatusApi(id: number, status: number) {
+export async function setDictDataStatusApi(id: string, status: number) {
   return requestClient.post("/admin/dict-data/status", { id, status });
 }
 

@@ -30,7 +30,7 @@ type TenantBackupItem struct {
 	Size      int64  `json:"size"`
 	Error     string `json:"error"`
 	Remark    string `json:"remark"`
-	CreatedBy int64  `json:"createdBy"`
+	CreatedBy int64  `json:"createdBy,string"`
 	CreatedAt string `json:"createdAt"`
 }
 

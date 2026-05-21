@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import { nextTick, ref, watch } from "vue";
 
-import { getDeptListApi, type DeptApi } from "#/api/system/dept";
+import { message, type TreeSelectProps } from "ant-design-vue";
+
+import { type DeptApi, getDeptListApi } from "#/api/system/dept";
 import { getPostListApi, type PostApi } from "#/api/system/post";
 import { getRoleListApi, type RoleApi } from "#/api/system/role";
 import { editUserApi, type UserApi } from "#/api/system/user";
-
-import { message, type TreeSelectProps } from "ant-design-vue";
 
 defineOptions({ name: "UserEdit" });
 
@@ -28,6 +28,7 @@ const formRef = ref();
 const formState = ref<UserApi.EditParams>({
   avatar: "",
   deptId: undefined,
+  deptScopeIds: [],
   email: "",
   gender: 1,
   password: "",
@@ -70,39 +71,39 @@ watch(open, async (val) => {
   if (val) {
     await loadOptions();
     await nextTick();
-    if (props.record) {
-      formState.value = {
-        avatar: props.record.avatar,
-        deptId: props.record.deptId || undefined,
-        email: props.record.email,
-        gender: props.record.gender,
-        id: props.record.id,
-        phone: props.record.phone,
-        postIds: props.record.postIds,
-        realName: props.record.realName,
-        remark: props.record.remark,
-        roleIds: props.record.roleIds || [],
-        sort: props.record.sort,
-        status: props.record.status,
-        username: props.record.username,
-      };
-    } else {
-      formState.value = {
-        avatar: "",
-        deptId: undefined,
-        email: "",
-        gender: 1,
-        password: "",
-        phone: "",
-        postIds: "",
-        realName: "",
-        remark: "",
-        roleIds: [],
-        sort: 0,
-        status: 1,
-        username: "",
-      };
-    }
+    formState.value = props.record
+      ? {
+          avatar: props.record.avatar,
+          deptId: props.record.deptId || undefined,
+          deptScopeIds: props.record.deptScopeIds || [],
+          email: props.record.email,
+          gender: props.record.gender,
+          id: props.record.id,
+          phone: props.record.phone,
+          postIds: props.record.postIds,
+          realName: props.record.realName,
+          remark: props.record.remark,
+          roleIds: props.record.roleIds || [],
+          sort: props.record.sort,
+          status: props.record.status,
+          username: props.record.username,
+        }
+      : {
+          avatar: "",
+          deptId: undefined,
+          deptScopeIds: [],
+          email: "",
+          gender: 1,
+          password: "",
+          phone: "",
+          postIds: "",
+          realName: "",
+          remark: "",
+          roleIds: [],
+          sort: 0,
+          status: 1,
+          username: "",
+        };
   }
 });
 
@@ -169,6 +170,17 @@ async function handleOk() {
             {{ role.name }}
           </a-select-option>
         </a-select>
+      </a-form-item>
+      <a-form-item label="可见部门" name="deptScopeIds">
+        <a-tree-select
+          v-model:value="formState.deptScopeIds"
+          :tree-data="deptTree"
+          allow-clear
+          multiple
+          placeholder="可额外查看所选部门及其子部门的数据"
+          tree-checkable
+          tree-default-expand-all
+        />
       </a-form-item>
       <a-form-item label="岗位" name="postIds">
         <a-select v-model:value="formState.postIds" placeholder="请选择岗位">

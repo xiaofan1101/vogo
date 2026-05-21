@@ -9,7 +9,7 @@ defineOptions({ name: "RuleEventQueue" });
 
 const loading = ref(false);
 const retrying = ref(false);
-const selectedRowKeys = ref<number[]>([]);
+const selectedRowKeys = ref<string[]>([]);
 const dataSource = ref<RuleApi.EventQueueItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
@@ -68,7 +68,7 @@ function handleSearch() {
   loadData();
 }
 
-async function retryRows(ids: number[]) {
+async function retryRows(ids: string[]) {
   if (ids.length === 0) return;
   retrying.value = true;
   try {
@@ -90,7 +90,7 @@ function handleRetryOne(record: RuleApi.EventQueueItem) {
 }
 
 function handleSelectionChange(keys: (number | string)[]) {
-  selectedRowKeys.value = keys.map(Number);
+  selectedRowKeys.value = keys.map(String);
 }
 
 function handleTableChange(pag: any) {

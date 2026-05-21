@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
-import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from "#/api/system/role";
+import { message, Modal } from "ant-design-vue";
 
-import { Modal, message } from "ant-design-vue";
+import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from "#/api/system/role";
 
 import RoleEdit from "./edit.vue";
 
@@ -26,11 +26,22 @@ const searchForm = reactive({
 const columns = [
   { dataIndex: "name", title: "角色名称" },
   { dataIndex: "code", title: "角色编码" },
+  { dataIndex: "dataScope", title: "数据范围", width: 150 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "sort", title: "排序", width: 80 },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
   { fixed: "right" as const, key: "action", title: "操作", width: 160 },
 ];
+
+function dataScopeLabel(scope: number) {
+  const labels: Record<number, string> = {
+    1: "全部数据",
+    2: "本部门",
+    3: "本部门及子部门",
+    4: "仅本人",
+  };
+  return labels[scope] || "未知";
+}
 
 async function loadData() {
   loading.value = true;
@@ -161,6 +172,9 @@ onMounted(() => {
               un-checked-children="停用"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
+          </template>
+          <template v-if="column.dataIndex === 'dataScope'">
+            <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>

@@ -11,7 +11,7 @@ import {
   setRuleEventSchemaStatusApi,
 } from "#/api/rule/rule";
 
-defineOptions({ name: "RuleEventSchema" });
+defineOptions({ name: "RuleFieldTemplate" });
 
 const loading = ref(false);
 const editOpen = ref(false);
@@ -30,8 +30,8 @@ const form = reactive<RuleApi.EventSchemaEditParams>({
 });
 
 const columns = [
-  { dataIndex: "title", title: "事件名称" },
-  { dataIndex: "eventType", title: "事件模型", width: 220 },
+  { dataIndex: "title", title: "模板名称" },
+  { dataIndex: "eventType", title: "模板编码", width: 220 },
   { dataIndex: "scope", title: "作用域", width: 100 },
   { dataIndex: "fields", title: "字段数", width: 90 },
   { dataIndex: "status", title: "状态", width: 100 },
@@ -92,7 +92,7 @@ async function handleSubmit() {
     form.fields = JSON.parse(fieldJson.value || "[]") as RuleApi.FieldItem[];
     form.examples = JSON.parse(exampleJson.value || "[]") as Record<string, any>[];
   } catch {
-    message.error("字段模型或示例 JSON 格式不正确");
+    message.error("字段列表或示例 JSON 格式不正确");
     return;
   }
   await editRuleEventSchemaApi(form);
@@ -121,14 +121,14 @@ onMounted(loadData);
   <div class="p-4">
     <a-card>
       <a-space class="mb-4" wrap>
-        <a-input v-model:value="searchForm.keyword" allow-clear placeholder="搜索事件名称/模型" />
+        <a-input v-model:value="searchForm.keyword" allow-clear placeholder="搜索模板名称/编码" />
         <a-select v-model:value="searchForm.status" :style="{ width: '120px' }">
           <a-select-option :value="-1">全部状态</a-select-option>
           <a-select-option :value="1">启用</a-select-option>
           <a-select-option :value="0">停用</a-select-option>
         </a-select>
         <a-button @click="loadData">查询</a-button>
-        <a-button type="primary" @click="handleCreate">新增事件模型</a-button>
+        <a-button type="primary" @click="handleCreate">新增字段模板</a-button>
       </a-space>
       <a-table
         :columns="columns"
@@ -153,7 +153,7 @@ onMounted(loadData);
           <template v-else-if="column.dataIndex === 'action'">
             <a-space>
               <a-button size="small" type="link" @click="handleEdit(record)">编辑</a-button>
-              <a-popconfirm title="确认删除该事件模型？" @confirm="handleDelete(record)">
+              <a-popconfirm title="确认删除该字段模板？" @confirm="handleDelete(record)">
                 <a-button danger size="small" type="link">删除</a-button>
               </a-popconfirm>
             </a-space>
@@ -162,16 +162,16 @@ onMounted(loadData);
       </a-table>
     </a-card>
 
-    <a-modal v-model:open="editOpen" title="事件模型配置" width="960px" @ok="handleSubmit">
+    <a-modal v-model:open="editOpen" title="字段模板配置" width="960px" @ok="handleSubmit">
       <a-form :model="form" layout="vertical">
         <a-row :gutter="16">
           <a-col :span="12">
-            <a-form-item label="事件名称" required>
+            <a-form-item label="模板名称" required>
               <a-input v-model:value="form.title" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item label="事件模型" required>
+            <a-form-item label="模板编码" required>
               <a-input v-model:value="form.eventType" placeholder="如 order.paid" />
             </a-form-item>
           </a-col>
@@ -189,7 +189,7 @@ onMounted(loadData);
             </a-form-item>
           </a-col>
         </a-row>
-        <a-form-item label="字段模型" required>
+        <a-form-item label="字段列表" required>
           <a-textarea v-model:value="fieldJson" :auto-size="{ minRows: 8, maxRows: 14 }" />
         </a-form-item>
         <a-form-item label="示例 Payload">

@@ -36,7 +36,7 @@ const formData = ref<GenApi.CodesDetail>({
     headOps: [],
     columnOps: [],
     autoOps: [],
-    menu: { pid: 0, icon: "", name: "", sort: 0 },
+    menu: { pid: "0", icon: "", name: "", sort: 0 },
     presetStep: { formGridCols: 2 },
   },
   dbName: "",
@@ -153,8 +153,8 @@ function findFirstMenuId(list: MenuApi.Item[]) {
   return list[0]?.id;
 }
 
-function handleParentMenuChange(value?: number) {
-  formData.value.options.menu!.pid = value ?? 0;
+function handleParentMenuChange(value?: string) {
+  formData.value.options.menu!.pid = value ?? "0";
 }
 
 /** 加载数据 */
@@ -185,7 +185,7 @@ async function loadData() {
       detail.options.autoOps = [];
     }
     if (!detail.options.menu) {
-      detail.options.menu = { pid: 0, icon: "", name: "", sort: 0 };
+      detail.options.menu = { pid: "0", icon: "", name: "", sort: 0 };
     }
     if (!detail.options.presetStep) {
       detail.options.presetStep = { formGridCols: 1 };

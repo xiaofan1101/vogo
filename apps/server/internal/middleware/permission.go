@@ -95,22 +95,17 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/rule/data-source/status": {codes: []string{"rule:data-source:status"}},
 	"POST /admin/rule/data-source/test":   {codes: []string{"rule:data-source:test"}},
 
-	"GET /admin/rule/ingest-task/list":    {codes: []string{"rule:ingest-task:list"}},
-	"POST /admin/rule/ingest-task/edit":   {createCode: "rule:ingest-task:add", updateCode: "rule:ingest-task:edit"},
-	"POST /admin/rule/ingest-task/delete": {codes: []string{"rule:ingest-task:delete"}},
-	"POST /admin/rule/ingest-task/status": {codes: []string{"rule:ingest-task:status"}},
-	"POST /admin/rule/ingest-task/test":   {codes: []string{"rule:ingest-task:test"}},
+	"GET /admin/rule/data-clean/list":    {codes: []string{"rule:data-clean:list"}},
+	"POST /admin/rule/data-clean/edit":   {createCode: "rule:data-clean:add", updateCode: "rule:data-clean:edit"},
+	"POST /admin/rule/data-clean/delete": {codes: []string{"rule:data-clean:delete"}},
+	"POST /admin/rule/data-clean/status": {codes: []string{"rule:data-clean:status"}},
+	"POST /admin/rule/data-clean/test":   {codes: []string{"rule:data-clean:test"}},
 
 	"GET /admin/rule/output-source/list":    {codes: []string{"rule:output-source:list"}},
 	"POST /admin/rule/output-source/edit":   {createCode: "rule:output-source:add", updateCode: "rule:output-source:edit"},
 	"POST /admin/rule/output-source/delete": {codes: []string{"rule:output-source:delete"}},
 	"POST /admin/rule/output-source/status": {codes: []string{"rule:output-source:status"}},
 	"POST /admin/rule/output-source/test":   {codes: []string{"rule:output-source:test"}},
-
-	"GET /admin/rule/output-route/list":    {codes: []string{"rule:output-route:list"}},
-	"POST /admin/rule/output-route/edit":   {createCode: "rule:output-route:add", updateCode: "rule:output-route:edit"},
-	"POST /admin/rule/output-route/delete": {codes: []string{"rule:output-route:delete"}},
-	"POST /admin/rule/output-route/status": {codes: []string{"rule:output-route:status"}},
 
 	"GET /admin/rule/list":                 {codes: []string{"rule:rule:list"}},
 	"POST /admin/rule/edit":                {createCode: "rule:rule:add", updateCode: "rule:rule:edit"},

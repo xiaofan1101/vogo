@@ -19,7 +19,7 @@ type PostListRes struct {
 
 // PostItem 岗位项
 type PostItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Name      string `json:"name"`
 	Code      string `json:"code"`
 	Status    int    `json:"status"`

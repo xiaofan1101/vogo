@@ -27,7 +27,7 @@ type PlatformAuditItem struct {
 	Module     string `json:"module"`
 	Action     string `json:"action"`
 	TargetId   string `json:"targetId"`
-	ActorId    int64  `json:"actorId"`
+	ActorId    int64  `json:"actorId,string"`
 	ActorName  string `json:"actorName"`
 	TraceId    string `json:"traceId"`
 	BeforeData string `json:"beforeData"`

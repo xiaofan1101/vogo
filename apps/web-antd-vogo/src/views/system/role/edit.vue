@@ -1,10 +1,11 @@
 <script lang="ts" setup>
 import { nextTick, ref, watch } from "vue";
 
+import { message, type TreeSelectProps } from "ant-design-vue";
+
+import { type DeptApi, getDeptListApi } from "#/api/system/dept";
 import { getMenuListApi, type MenuApi } from "#/api/system/menu";
 import { editRoleApi, getRoleMenuIdsApi, type RoleApi } from "#/api/system/role";
-
-import { message } from "ant-design-vue";
 
 defineOptions({ name: "RoleEdit" });
 
@@ -21,9 +22,12 @@ const open = defineModel<boolean>("open", { default: false });
 const confirmLoading = ref(false);
 const formRef = ref();
 const menuTreeData = ref<any[]>([]);
-const checkedKeys = ref<number[]>([]);
+const deptTreeData = ref<TreeSelectProps["treeData"]>([]);
+const checkedKeys = ref<string[]>([]);
 const formState = ref<RoleApi.EditParams>({
   code: "",
+  dataScope: 3,
+  deptIds: [],
   name: "",
   sort: 0,
   status: 1,
@@ -44,9 +48,17 @@ function buildTreeData(list: MenuApi.Item[]): any[] {
   }));
 }
 
+function buildDeptTreeData(list: DeptApi.Item[]): TreeSelectProps["treeData"] {
+  return list.map((item) => ({
+    children: item.children?.length ? buildDeptTreeData(item.children) : undefined,
+    title: item.name,
+    value: item.id,
+  }));
+}
+
 /** 获取所有叶子节点ID */
-function getLeafKeys(list: MenuApi.Item[], checkedIds: number[]): number[] {
-  const leafKeys: number[] = [];
+function getLeafKeys(list: MenuApi.Item[], checkedIds: string[]): string[] {
+  const leafKeys: string[] = [];
   function walk(items: MenuApi.Item[]) {
     for (const item of items) {
       if (item.children?.length) {
@@ -68,13 +80,19 @@ async function loadMenuTree() {
   menuTreeData.value = buildTreeData(allMenuList);
 }
 
+async function loadDeptTree() {
+  deptTreeData.value = buildDeptTreeData(await getDeptListApi());
+}
+
 watch(open, async (val) => {
   if (val) {
-    await loadMenuTree();
+    await Promise.all([loadMenuTree(), loadDeptTree()]);
     await nextTick();
     if (props.record) {
       formState.value = {
         code: props.record.code,
+        dataScope: props.record.dataScope,
+        deptIds: props.record.deptIds || [],
         id: props.record.id,
         name: props.record.name,
         remark: props.record.remark,
@@ -88,6 +106,8 @@ watch(open, async (val) => {
     } else {
       formState.value = {
         code: "",
+        dataScope: 3,
+        deptIds: [],
         name: "",
         remark: "",
         sort: 0,
@@ -99,13 +119,13 @@ watch(open, async (val) => {
 });
 
 /** 获取所有树节点ID（用于提交时收集全部勾选+半选的ID） */
-function getAllCheckedKeys(checked: number[], halfChecked: number[]): number[] {
+function getAllCheckedKeys(checked: string[], halfChecked: string[]): string[] {
   return [...checked, ...halfChecked];
 }
 
-const halfCheckedKeys = ref<number[]>([]);
+const halfCheckedKeys = ref<string[]>([]);
 
-function handleCheck(checked: number[] | { checked: number[]; halfChecked: number[] }, _e: any) {
+function handleCheck(checked: string[] | { checked: string[]; halfChecked: string[] }, _e: any) {
   if (Array.isArray(checked)) {
     checkedKeys.value = checked;
     halfCheckedKeys.value = _e.halfCheckedKeys || [];
@@ -160,6 +180,25 @@ async function handleOk() {
           <a-select-option :value="1">正常</a-select-option>
           <a-select-option :value="0">停用</a-select-option>
         </a-select>
+      </a-form-item>
+      <a-form-item label="数据范围" name="dataScope">
+        <a-select v-model:value="formState.dataScope" placeholder="请选择数据范围">
+          <a-select-option :value="1">全部数据</a-select-option>
+          <a-select-option :value="2">本部门</a-select-option>
+          <a-select-option :value="3">本部门及子部门</a-select-option>
+          <a-select-option :value="4">仅本人</a-select-option>
+        </a-select>
+      </a-form-item>
+      <a-form-item label="可见部门" name="deptIds">
+        <a-tree-select
+          v-model:value="formState.deptIds"
+          :tree-data="deptTreeData"
+          allow-clear
+          multiple
+          placeholder="可额外查看所选部门及其子部门的数据"
+          tree-checkable
+          tree-default-expand-all
+        />
       </a-form-item>
       <a-form-item label="备注" name="remark">
         <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />

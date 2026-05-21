@@ -150,7 +150,7 @@ const options = reactive({
   menu: {
     icon: "lucide:file-list",
     name: "",
-    pid: undefined as number | undefined,
+    pid: undefined as string | undefined,
     sort: 100,
   },
   presetStep: {
@@ -216,7 +216,7 @@ function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps["treeData"] {
     }));
 }
 
-function findFirstMenuId(list: MenuApi.Item[]): number | undefined {
+function findFirstMenuId(list: MenuApi.Item[]): string | undefined {
   for (const item of list) {
     if (item.type !== 2) return item.id;
     const childId = item.children?.length ? findFirstMenuId(item.children) : undefined;

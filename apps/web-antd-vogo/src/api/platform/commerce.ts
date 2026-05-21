@@ -114,7 +114,7 @@ export namespace CommerceApi {
     amountCents: number;
     status: string;
     remark: string;
-    attachmentId: number;
+    attachmentId: string;
     fileUrl: string;
     issuedAt: string;
     createdAt: string;
@@ -127,7 +127,7 @@ export namespace CommerceApi {
     orderId: string;
     orderNo: string;
     name: string;
-    attachmentId: number;
+    attachmentId: string;
     attachmentUrl: string;
     status: string;
     remark: string;

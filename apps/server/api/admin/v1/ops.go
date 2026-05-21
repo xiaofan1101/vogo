@@ -16,7 +16,7 @@ type OpsCronLogListRes struct {
 }
 
 type OpsCronLogItem struct {
-	Id           int64  `json:"id"`
+	Id           int64  `json:"id,string"`
 	TenantId     string `json:"tenantId"`
 	TaskName     string `json:"taskName"`
 	InvokeTarget string `json:"invokeTarget"`

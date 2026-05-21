@@ -6,7 +6,7 @@ export namespace PlatformAuditApi {
     module: string;
     action: string;
     targetId: string;
-    actorId: number;
+    actorId: string;
     actorName: string;
     traceId: string;
     beforeData: string;

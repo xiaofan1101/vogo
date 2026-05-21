@@ -20,7 +20,7 @@ type NoticeListRes struct {
 
 // NoticeItem 通知公告项
 type NoticeItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	Title     string `json:"title"`
 	Content   string `json:"content"`
 	Type      int    `json:"type"`

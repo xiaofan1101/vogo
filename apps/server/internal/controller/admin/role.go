@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"strconv"
 
 	v1 "vogo/api/admin/v1"
 	"vogo/internal/service"
@@ -40,5 +41,9 @@ func (c *cRole) GetMenuIds(ctx context.Context, req *v1.RoleMenuIdsReq) (res *v1
 	if err != nil {
 		return nil, err
 	}
-	return &v1.RoleMenuIdsRes{MenuIds: menuIds}, nil
+	result := make([]string, 0, len(menuIds))
+	for _, id := range menuIds {
+		result = append(result, strconv.FormatInt(id, 10))
+	}
+	return &v1.RoleMenuIdsRes{MenuIds: result}, nil
 }

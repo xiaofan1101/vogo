@@ -62,6 +62,13 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	if result == nil {
 		result = []v1.RoleItem{}
 	}
+	for i := range result {
+		deptIds, err := loadRoleDeptIds(ctx, tenantId, result[i].Id)
+		if err != nil {
+			return nil, err
+		}
+		result[i].DeptIds = stringifyInt64Slice(deptIds)
+	}
 
 	return &v1.RoleListRes{Items: result, Total: total}, nil
 }
@@ -77,6 +84,14 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 
 	if req.MenuIds != nil {
 		if err := ensureTenantMenuIdsAssignable(ctx, tenantId, req.MenuIds); err != nil {
+			return err
+		}
+	}
+	if err := ensureRoleDataScopeAssignable(ctx, req.DataScope, req.DeptIds); err != nil {
+		return err
+	}
+	if req.DeptIds != nil {
+		if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptIds); err != nil {
 			return err
 		}
 	}
@@ -123,6 +138,11 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 			}
 		}
 	}
+	if req.DeptIds != nil {
+		if err := replaceRoleDeptIds(ctx, tenantId, roleId, req.DeptIds, userId, now); err != nil {
+			return err
+		}
+	}
 
 	return nil
 }
@@ -145,6 +165,10 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 		// 删除角色菜单关联
 		_, _ = g.DB().Ctx(ctx).Exec(ctx,
 			`DELETE FROM admin_role_menu WHERE role_id = $1 AND tenant_id = $2`,
+			id, tenantId,
+		)
+		_, _ = g.DB().Ctx(ctx).Exec(ctx,
+			`DELETE FROM admin_role_dept WHERE role_id = $1 AND tenant_id = $2`,
 			id, tenantId,
 		)
 		// 删除用户角色关联

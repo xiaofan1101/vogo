@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace LoginLogApi {
   export interface Item {
-    id: number;
+    id: string;
     username: string;
     ip: string;
     location: string;
@@ -31,7 +31,7 @@ export async function getLoginLogListApi(params: LoginLogApi.ListParams) {
 }
 
 /** 删除登录日志 */
-export async function deleteLoginLogApi(ids: number[]) {
+export async function deleteLoginLogApi(ids: string[]) {
   return requestClient.post("/admin/login-log/delete", { ids });
 }
 

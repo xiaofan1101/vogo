@@ -11,7 +11,7 @@ export interface SiteConfig {
 }
 
 export interface BlockItem {
-  id: number;
+  id: string;
   pageSlug: string;
   code: string;
   title: string;
@@ -24,7 +24,7 @@ export interface BlockItem {
 }
 
 export interface ArticleItem {
-  id: number;
+  id: string;
   title: string;
   slug: string;
   summary: string;
@@ -43,7 +43,7 @@ export interface HomeData {
 export interface LoginResult {
   accessToken: string;
   tenantId: string;
-  memberId: number;
+  memberId: string;
   username: string;
   nickname: string;
 }

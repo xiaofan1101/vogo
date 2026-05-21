@@ -96,7 +96,7 @@ export namespace TenantApi {
     months: number;
     oldExpireAt: string;
     newExpireAt: string;
-    operatorId: number;
+    operatorId: string;
     remark: string;
     createdAt: string;
   }

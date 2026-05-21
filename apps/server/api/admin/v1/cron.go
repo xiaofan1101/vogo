@@ -20,7 +20,7 @@ type CronListRes struct {
 
 // CronItem 定时任务项
 type CronItem struct {
-	Id             int64  `json:"id"`
+	Id             int64  `json:"id,string"`
 	Name           string `json:"name"`
 	GroupName      string `json:"groupName"`
 	InvokeTarget   string `json:"invokeTarget"`

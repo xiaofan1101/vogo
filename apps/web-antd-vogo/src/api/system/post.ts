@@ -2,7 +2,7 @@ import { requestClient } from "#/api/request";
 
 export namespace PostApi {
   export interface Item {
-    id: number;
+    id: string;
     name: string;
     code: string;
     status: number;
@@ -17,7 +17,7 @@ export namespace PostApi {
     status?: number;
   }
   export interface EditParams {
-    id?: number;
+    id?: string;
     name: string;
     code: string;
     status?: number;
@@ -39,11 +39,11 @@ export async function editPostApi(data: PostApi.EditParams) {
 }
 
 /** 删除岗位 */
-export async function deletePostApi(ids: number[]) {
+export async function deletePostApi(ids: string[]) {
   return requestClient.post("/admin/post/delete", { ids });
 }
 
 /** 设置岗位状态 */
-export async function setPostStatusApi(id: number, status: number) {
+export async function setPostStatusApi(id: string, status: number) {
   return requestClient.post("/admin/post/status", { id, status });
 }

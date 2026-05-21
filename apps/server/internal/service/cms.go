@@ -39,30 +39,39 @@ func cmsSlugOrTitle(slug, title string) string {
 
 func (s *sCms) CategoryList(ctx context.Context, req *v1.CmsCategoryListReq) (*v1.CmsCategoryListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id = $1 AND deleted_at IS NULL"
+	where := "cat.tenant_id = $1 AND cat.deleted_at IS NULL"
 	args := []interface{}{tenantId}
 	argIdx := 2
 	if req.Keyword != "" {
-		where += fmt.Sprintf(" AND (name ILIKE $%d OR slug ILIKE $%d)", argIdx, argIdx)
+		where += fmt.Sprintf(" AND (cat.name ILIKE $%d OR cat.slug ILIKE $%d)", argIdx, argIdx)
 		args = append(args, "%"+strings.TrimSpace(req.Keyword)+"%")
 		argIdx++
 	}
 	if req.Type != "" {
-		where += fmt.Sprintf(" AND type = $%d", argIdx)
+		where += fmt.Sprintf(" AND cat.type = $%d", argIdx)
 		args = append(args, req.Type)
 		argIdx++
 	}
 	if req.Status >= 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
+		where += fmt.Sprintf(" AND cat.status = $%d", argIdx)
 		args = append(args, req.Status)
 		argIdx++
 	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM cms_category WHERE "+where, args...).Value()
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	creatorJoin := buildCreatorDataScopeJoin("cat", "creator")
+	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
+	where += dataScopeCondition
+	args = append(args, dataScopeArgs...)
+	argIdx = nextIdx
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM cms_category cat"+creatorJoin+" WHERE "+where, args...).Value()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, pid, name, slug, type, status, sort, remark, created_at FROM cms_category WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_at FROM cms_category cat%s WHERE %s ORDER BY cat.sort ASC, cat.id ASC LIMIT $%d OFFSET $%d", creatorJoin, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 	var items []v1.CmsCategoryItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
@@ -79,7 +88,15 @@ func (s *sCms) CategoryEdit(ctx context.Context, req *v1.CmsCategoryEditReq) err
 	userId := userIdFromContext(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Name)
 	now := nowString()
+	if req.Pid > 0 {
+		if err := checkCreatorDataScopeAccess(ctx, "cms_category", "cat", req.Pid); err != nil {
+			return err
+		}
+	}
 	if req.Id > 0 {
+		if err := checkCreatorDataScopeAccess(ctx, "cms_category", "cat", req.Id); err != nil {
+			return err
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE cms_category
 			    SET pid=$1, name=$2, slug=$3, type=$4, status=$5, sort=$6, remark=$7, updated_by=$8, updated_at=$9
@@ -115,7 +132,15 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *v1.CmsArticleEditReq) error
 	if req.Status == consts.StatusEnabled {
 		publishedExpr = "COALESCE(published_at, NOW())"
 	}
+	if req.CategoryId > 0 {
+		if err := checkCreatorDataScopeAccess(ctx, "cms_category", "cat", req.CategoryId); err != nil {
+			return err
+		}
+	}
 	if req.Id > 0 {
+		if err := checkCreatorDataScopeAccess(ctx, "cms_article", "a", req.Id); err != nil {
+			return err
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			fmt.Sprintf(`UPDATE cms_article
 			    SET category_id=$1, title=$2, slug=$3, summary=$4, content=$5, cover=$6, type=$7,
@@ -144,6 +169,9 @@ func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
 }
 
 func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
+	if err := checkCreatorDataScopeAccess(ctx, "cms_article", "a", id); err != nil {
+		return err
+	}
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
 		`UPDATE cms_article
 		    SET status=$1, published_at=CASE WHEN $1 = 1 THEN COALESCE(published_at, NOW()) ELSE published_at END,
@@ -156,30 +184,39 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 
 func (s *sCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (*v1.CmsBlockListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id = $1 AND deleted_at IS NULL"
+	where := "b.tenant_id = $1 AND b.deleted_at IS NULL"
 	args := []interface{}{tenantId}
 	argIdx := 2
 	if req.PageSlug != "" {
-		where += fmt.Sprintf(" AND page_slug = $%d", argIdx)
+		where += fmt.Sprintf(" AND b.page_slug = $%d", argIdx)
 		args = append(args, req.PageSlug)
 		argIdx++
 	}
 	if req.Keyword != "" {
-		where += fmt.Sprintf(" AND (title ILIKE $%d OR code ILIKE $%d)", argIdx, argIdx)
+		where += fmt.Sprintf(" AND (b.title ILIKE $%d OR b.code ILIKE $%d)", argIdx, argIdx)
 		args = append(args, "%"+strings.TrimSpace(req.Keyword)+"%")
 		argIdx++
 	}
 	if req.Status >= 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
+		where += fmt.Sprintf(" AND b.status = $%d", argIdx)
 		args = append(args, req.Status)
 		argIdx++
 	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM cms_block WHERE "+where, args...).Value()
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	creatorJoin := buildCreatorDataScopeJoin("b", "creator")
+	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
+	where += dataScopeCondition
+	args = append(args, dataScopeArgs...)
+	argIdx = nextIdx
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM cms_block b"+creatorJoin+" WHERE "+where, args...).Value()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_at FROM cms_block WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
+	query := fmt.Sprintf("SELECT b.id, b.page_slug, b.code, b.title, b.subtitle, b.content, b.image, b.link_url, b.extra, b.status, b.sort, b.created_at FROM cms_block b%s WHERE %s ORDER BY b.sort ASC, b.id ASC LIMIT $%d OFFSET $%d", creatorJoin, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 	var items []v1.CmsBlockItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
@@ -204,6 +241,9 @@ func (s *sCms) BlockEdit(ctx context.Context, req *v1.CmsBlockEditReq) error {
 	}
 	now := nowString()
 	if req.Id > 0 {
+		if err := checkCreatorDataScopeAccess(ctx, "cms_block", "b", req.Id); err != nil {
+			return err
+		}
 		_, err = g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE cms_block
 			    SET page_slug=$1, code=$2, title=$3, subtitle=$4, content=$5, image=$6, link_url=$7,
@@ -348,7 +388,19 @@ func (s *sCms) articleListForTenant(ctx context.Context, tenantId string, page, 
 		args = append(args, status)
 		argIdx++
 	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM cms_article a WHERE "+where, args...).Value()
+	creatorJoin := ""
+	if !publicOnly {
+		dataScope, err := Role().CurrentDataScope(ctx)
+		if err != nil {
+			return nil, err
+		}
+		creatorJoin = buildCreatorDataScopeJoin("a", "creator")
+		dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
+		where += dataScopeCondition
+		args = append(args, dataScopeArgs...)
+		argIdx = nextIdx
+	}
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM cms_article a"+creatorJoin+" WHERE "+where, args...).Value()
 	if err != nil {
 		return nil, err
 	}
@@ -358,6 +410,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tenantId string, page, 
 		       a.title, a.slug, a.summary, a.content, a.cover, a.type, a.status, a.sort,
 		       a.seo_title, a.seo_keywords, a.seo_description, a.published_at, a.created_at
 		  FROM cms_article a
+		  `+creatorJoin+`
 		  LEFT JOIN cms_category c ON c.id=a.category_id AND c.tenant_id=a.tenant_id AND c.deleted_at IS NULL
 		 WHERE %s
 		 ORDER BY a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC
@@ -383,6 +436,9 @@ func (s *sCms) softDelete(ctx context.Context, table string, ids []int64) error 
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的数据表")
 	}
 	for _, id := range ids {
+		if err := checkCreatorDataScopeAccess(ctx, table, "target", id); err != nil {
+			return err
+		}
 		if _, err := g.DB().Ctx(ctx).Exec(ctx,
 			fmt.Sprintf(`UPDATE %s SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`, table),
 			userId, now, id, tenantId,

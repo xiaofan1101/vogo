@@ -2,8 +2,8 @@ import { requestClient } from "#/api/request";
 
 export namespace MenuApi {
   export interface Item {
-    id: number;
-    pid: number;
+    id: string;
+    pid: string;
     name: string;
     title: string;
     path: string;
@@ -21,8 +21,8 @@ export namespace MenuApi {
     children?: Item[];
   }
   export interface EditParams {
-    id?: number;
-    pid?: number;
+    id?: string;
+    pid?: string;
     name: string;
     title: string;
     path?: string;
@@ -50,6 +50,6 @@ export async function editMenuApi(data: MenuApi.EditParams) {
 }
 
 /** 删除菜单 */
-export async function deleteMenuApi(ids: number[]) {
+export async function deleteMenuApi(ids: string[]) {
   return requestClient.post("/admin/menu/delete", { ids });
 }

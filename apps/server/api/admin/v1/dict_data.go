@@ -20,7 +20,7 @@ type DictDataListRes struct {
 
 // DictDataItem 字典数据项
 type DictDataItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	DictType  string `json:"dictType"`
 	Label     string `json:"label"`
 	Value     string `json:"value"`

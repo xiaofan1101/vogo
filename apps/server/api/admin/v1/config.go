@@ -20,7 +20,7 @@ type ConfigListRes struct {
 
 // ConfigItem 系统配置项
 type ConfigItem struct {
-	Id        int64  `json:"id"`
+	Id        int64  `json:"id,string"`
 	GroupName string `json:"groupName"`
 	Name      string `json:"name"`
 	Key       string `json:"key"`

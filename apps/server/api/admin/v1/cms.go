@@ -17,8 +17,8 @@ type CmsCategoryListRes struct {
 }
 
 type CmsCategoryItem struct {
-	Id        int64  `json:"id"`
-	Pid       int64  `json:"pid"`
+	Id        int64  `json:"id,string"`
+	Pid       int64  `json:"pid,string"`
 	Name      string `json:"name"`
 	Slug      string `json:"slug"`
 	Type      string `json:"type"`
@@ -65,8 +65,8 @@ type CmsArticleListRes struct {
 }
 
 type CmsArticleItem struct {
-	Id             int64  `json:"id"`
-	CategoryId     int64  `json:"categoryId"`
+	Id             int64  `json:"id,string"`
+	CategoryId     int64  `json:"categoryId,string"`
 	CategoryName   string `json:"categoryName"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
@@ -132,7 +132,7 @@ type CmsBlockListRes struct {
 }
 
 type CmsBlockItem struct {
-	Id        int64                  `json:"id"`
+	Id        int64                  `json:"id,string"`
 	PageSlug  string                 `json:"pageSlug"`
 	Code      string                 `json:"code"`
 	Title     string                 `json:"title"`

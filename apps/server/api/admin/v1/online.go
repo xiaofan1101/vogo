@@ -15,7 +15,7 @@ type OnlineListRes struct {
 
 // OnlineItem 在线用户项
 type OnlineItem struct {
-	UserId    int64  `json:"userId"`
+	UserId    int64  `json:"userId,string"`
 	Username  string `json:"username"`
 	RealName  string `json:"realName"`
 	Ip        string `json:"ip"`

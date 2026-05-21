@@ -2,20 +2,20 @@ import { requestClient } from "#/api/request";
 
 export namespace SecurityApi {
   export interface EventItem {
-    id: number;
+    id: string;
     eventType: string;
     attackType: string;
     riskLevel: string;
     riskScore: number;
     sourceIp: string;
     username: string;
-    userId: number;
+    userId: string;
     path: string;
     method: string;
     userAgent: string;
     evidence: string;
     status: string;
-    matchedRuleId: number;
+    matchedRuleId: string;
     handledBy: number;
     handledRemark: string;
     createdAt: string;
@@ -23,7 +23,7 @@ export namespace SecurityApi {
   }
 
   export interface BlockIpItem {
-    id: number;
+    id: string;
     ip: string;
     reason: string;
     source: string;
@@ -48,7 +48,7 @@ export async function getSecurityEventListApi(params: Record<string, any>) {
   );
 }
 
-export async function setSecurityEventStatusApi(id: number, status: string, remark?: string) {
+export async function setSecurityEventStatusApi(id: string, status: string, remark?: string) {
   return requestClient.post("/admin/security/event/status", { id, remark, status });
 }
 
@@ -60,14 +60,14 @@ export async function getSecurityBlockIpListApi(params: Record<string, any>) {
 }
 
 export async function editSecurityBlockIpApi(data: Partial<SecurityApi.BlockIpItem>) {
-  return requestClient.post<{ id: number }>("/admin/security/block-ip/edit", data);
+  return requestClient.post<{ id: string }>("/admin/security/block-ip/edit", data);
 }
 
-export async function deleteSecurityBlockIpApi(ids: number[]) {
+export async function deleteSecurityBlockIpApi(ids: string[]) {
   return requestClient.post("/admin/security/block-ip/delete", { ids });
 }
 
-export async function unlockSecurityAccountApi(data: { userId?: number; username: string }) {
+export async function unlockSecurityAccountApi(data: { userId?: string; username: string }) {
   return requestClient.post("/admin/security/account/unlock", data);
 }
 

@@ -20,9 +20,11 @@ type ruleIngestRunnerTask struct {
 }
 
 type sRuleIngestRunner struct {
-	mu      sync.Mutex
-	running map[int64]ruleIngestRunnerTask
-	started bool
+	mu          sync.Mutex
+	running     map[int64]ruleIngestRunnerTask
+	started     bool
+	baseCtx     context.Context
+	refreshFunc func(context.Context)
 }
 
 var ruleIngestRunnerService = &sRuleIngestRunner{
@@ -40,6 +42,7 @@ func (s *sRuleIngestRunner) Start(ctx context.Context) error {
 		return nil
 	}
 	s.started = true
+	s.baseCtx = ctx
 	s.mu.Unlock()
 
 	go s.loop(ctx)
@@ -48,7 +51,7 @@ func (s *sRuleIngestRunner) Start(ctx context.Context) error {
 }
 
 func (s *sRuleIngestRunner) loop(ctx context.Context) {
-	s.refresh(ctx)
+	s.runRefresh(ctx)
 	ticker := time.NewTicker(ruleIngestRunnerRefresh)
 	defer ticker.Stop()
 	for {
@@ -57,9 +60,32 @@ func (s *sRuleIngestRunner) loop(ctx context.Context) {
 			s.stopAll()
 			return
 		case <-ticker.C:
-			s.refresh(ctx)
+			s.runRefresh(ctx)
 		}
 	}
+}
+
+func (s *sRuleIngestRunner) RefreshNow(ctx context.Context) {
+	s.mu.Lock()
+	if !s.started {
+		s.mu.Unlock()
+		return
+	}
+	refreshCtx := s.baseCtx
+	if refreshCtx == nil {
+		refreshCtx = ctx
+	}
+	s.mu.Unlock()
+
+	s.runRefresh(refreshCtx)
+}
+
+func (s *sRuleIngestRunner) runRefresh(ctx context.Context) {
+	if s.refreshFunc != nil {
+		s.refreshFunc(ctx)
+		return
+	}
+	s.refresh(ctx)
 }
 
 func (s *sRuleIngestRunner) refresh(ctx context.Context) {
@@ -101,10 +127,8 @@ func (s *sRuleIngestRunner) runKafkaTask(ctx context.Context, task ruleDataSourc
 			return
 		default:
 		}
-		err := Tenant().WithTenantContext(ctx, task.TenantId, func(ctx context.Context) error {
-			return Rule().processDataSource(ctx, task)
-		})
-		if err != nil {
+		err := Rule().processDataSource(ctx, task)
+		if err != nil && ctx.Err() == nil {
 			g.Log().Errorf(ctx, "Kafka 接入任务 [%s/%s] 消费失败: %v", task.TenantId, task.TaskCode, err)
 		}
 		select {
@@ -123,6 +147,7 @@ func (s *sRuleIngestRunner) stopAll() {
 		delete(s.running, taskId)
 	}
 	s.started = false
+	s.baseCtx = nil
 }
 
 func (s *sRule) loadKafkaIngestTasks(ctx context.Context) ([]ruleDataSourceRow, error) {
@@ -137,7 +162,8 @@ func (s *sRule) loadKafkaIngestTasks(ctx context.Context) ([]ruleDataSourceRow, 
 			var tenantTasks []ruleDataSourceRow
 			err := g.DB().Ctx(ctx).Raw(`
 				SELECT s.id, t.tenant_id, t.id AS task_id, t.code AS task_code,
-				       s.code, s.source_type, t.event_type, s.config::text AS config, t.config::text AS task_config
+				       s.code, s.source_type, t.event_type, s.config::text AS config, t.config::text AS task_config,
+				       t.clean_enabled, t.clean_config::text AS clean_config, t.clean_error_policy, t.dispatch_config::text AS dispatch_config
 				  FROM sys_rule_ingest_task t
 				  INNER JOIN sys_rule_data_source s ON s.id=t.source_id AND s.tenant_id=t.tenant_id AND s.status=1 AND s.deleted_at IS NULL
 				 WHERE t.tenant_id=$1 AND t.status=1 AND t.deleted_at IS NULL
@@ -156,5 +182,8 @@ func (s *sRule) loadKafkaIngestTasks(ctx context.Context) ([]ruleDataSourceRow, 
 }
 
 func ruleIngestTaskSignature(task ruleDataSourceRow) string {
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%s", task.TenantId, task.SourceType, task.EventType, task.Code, task.Config, task.TaskConfig)
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%t|%s|%s|%s",
+		task.TenantId, task.SourceType, task.EventType, task.Code, task.Config, task.TaskConfig,
+		task.CleanEnabled, task.CleanConfig, task.CleanErrorPolicy, task.DispatchConfig,
+	)
 }

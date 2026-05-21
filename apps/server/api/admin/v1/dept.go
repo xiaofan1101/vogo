@@ -12,8 +12,8 @@ type DeptListRes []DeptItem
 
 // DeptItem 部门项
 type DeptItem struct {
-	Id        int64      `json:"id"`
-	Pid       int64      `json:"pid"`
+	Id        int64      `json:"id,string"`
+	Pid       int64      `json:"pid,string"`
 	Name      string     `json:"name"`
 	Leader    string     `json:"leader"`
 	Phone     string     `json:"phone"`

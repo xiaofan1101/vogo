@@ -1,5 +1,14 @@
-import { createIconifyIcon } from '@vben-core/icons';
+import { createIconifyIcon } from "@vben-core/icons";
 
-export * from '@vben-core/icons';
+import { registerOfflineIconCollections } from "./offline";
 
-export const MdiKeyboardEsc = createIconifyIcon('mdi:keyboard-esc');
+registerOfflineIconCollections();
+
+export {
+  getOfflineIconNames,
+  hasOfflineIconCollection,
+  registerOfflineIconCollections,
+} from "./offline";
+export * from "@vben-core/icons";
+
+export const MdiKeyboardEsc = createIconifyIcon("mdi:keyboard-esc");

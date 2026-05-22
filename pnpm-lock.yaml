@@ -1876,6 +1876,9 @@ importers:
 
   packages/icons:
     dependencies:
+      '@iconify/json':
+        specifier: 'catalog:'
+        version: 2.2.450
       '@vben-core/icons':
         specifier: workspace:*
         version: link:../@core/base/icons

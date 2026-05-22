@@ -3,7 +3,7 @@ name: vogo-zookeeper-scram512
 services:
   zookeeper:
     image: bitnamilegacy/zookeeper:3.9.3-debian-12-r22
-    container_name: zookeeper-scram512-vogo
+    container_name: vogo-zookeeper-scram512
     restart: always
     environment:
       ALLOW_ANONYMOUS_LOGIN: "yes"

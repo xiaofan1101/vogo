@@ -3,7 +3,7 @@ name: vogo-kafka-mtls
 services:
   kafka:
     image: bitnamilegacy/kafka:3.5.2-debian-12-r30
-    container_name: kafka-mtls-vogo
+    container_name: vogo-kafka-mtls
     restart: always
     environment:
       KAFKA_ENABLE_KRAFT: "yes"

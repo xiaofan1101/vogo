@@ -3,7 +3,7 @@ name: vogo-kafka-plaintext
 services:
   kafka:
     image: bitnamilegacy/kafka:3.5.2-debian-12-r30
-    container_name: kafka-plaintext-vogo
+    container_name: vogo-kafka-plaintext
     restart: always
     environment:
       KAFKA_ENABLE_KRAFT: "yes"

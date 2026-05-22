@@ -3,7 +3,7 @@ name: vogo-postgres
 services:
   postgres:
     image: postgres:16.8
-    container_name: postgres-vogo
+    container_name: vogo-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: 123456

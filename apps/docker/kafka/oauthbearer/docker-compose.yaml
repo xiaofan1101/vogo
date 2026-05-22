@@ -3,7 +3,7 @@ name: vogo-kafka-oauthbearer
 services:
   kafka:
     image: bitnamilegacy/kafka:3.5.2-debian-12-r30
-    container_name: kafka-oauthbearer-vogo
+    container_name: vogo-kafka-oauthbearer
     restart: always
     environment:
       KAFKA_ENABLE_KRAFT: "yes"

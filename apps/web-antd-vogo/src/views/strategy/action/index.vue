@@ -7,8 +7,8 @@ import {
   deleteStrategyActionApi,
   editStrategyActionApi,
   getStrategyActionListApi,
-  type StrategyApi,
   setStrategyActionStatusApi,
+  type StrategyApi,
 } from "#/api/strategy/strategy";
 
 defineOptions({ name: "StrategyActionList" });

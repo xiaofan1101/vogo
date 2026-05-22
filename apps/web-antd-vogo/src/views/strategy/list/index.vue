@@ -15,9 +15,9 @@ import {
   getStrategyActionListApi,
   getStrategyListApi,
   getStrategySetListApi,
-  type StrategyApi,
   setStrategySetStatusApi,
   setStrategyStatusApi,
+  type StrategyApi,
   testStrategyApi,
 } from "#/api/strategy/strategy";
 
@@ -820,10 +820,7 @@ onMounted(async () => {
               <a-col :span="8">
                 <a-form-item label="决策">
                   <a-select v-model:value="formState.decision">
-                    <a-select-option value="allow">allow</a-select-option
-                    ><a-select-option value="deny">deny</a-select-option
-                    ><a-select-option value="review">review</a-select-option
-                    ><a-select-option value="challenge">challenge</a-select-option>
+                    <a-select-option value="allow">allow</a-select-option><a-select-option value="deny">deny</a-select-option><a-select-option value="review">review</a-select-option><a-select-option value="challenge">challenge</a-select-option>
                   </a-select>
                 </a-form-item>
               </a-col>

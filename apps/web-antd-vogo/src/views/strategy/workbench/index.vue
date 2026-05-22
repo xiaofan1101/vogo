@@ -5,6 +5,7 @@ import {
   type DataIntegrationApi,
   getDataIntegrationFieldTemplateListApi,
 } from "#/api/data-integration/data-integration";
+import { getSecurityStatsApi, type SecurityApi } from "#/api/strategy/security";
 import {
   getStrategyActionListApi,
   getStrategyListApi,
@@ -13,7 +14,6 @@ import {
   getStrategySetListApi,
   type StrategyApi,
 } from "#/api/strategy/strategy";
-import { getSecurityStatsApi, type SecurityApi } from "#/api/strategy/security";
 
 defineOptions({ name: "StrategyWorkbench" });
 

@@ -280,10 +280,10 @@ export async function getStrategyIngestLogListApi(params: {
 }
 
 export async function getStrategyOutputLogListApi(params: {
-  page?: number;
-  pageSize?: number;
   outputCode?: string;
   outputType?: string;
+  page?: number;
+  pageSize?: number;
   status?: string;
 }) {
   return requestClient.get<{ items: StrategyApi.OutputLogItem[]; total: number }>(

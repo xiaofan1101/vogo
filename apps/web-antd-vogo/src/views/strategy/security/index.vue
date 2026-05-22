@@ -12,7 +12,7 @@ import {
   type SecurityApi,
   setSecurityEventStatusApi,
   unlockSecurityAccountApi,
-} from "#/api/rule/security";
+} from "#/api/strategy/security";
 
 defineOptions({ name: "SecurityDetection" });
 

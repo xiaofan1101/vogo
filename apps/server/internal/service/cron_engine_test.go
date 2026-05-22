@@ -18,17 +18,17 @@ func TestIsGlobalCronFunc(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(isGlobalCronFunc("cleanExpiredLogs"), true)
 		t.Assert(isGlobalCronFunc("tenant_expire_check"), true)
-		t.Assert(isGlobalCronFunc("rule_event_queue"), true)
+		t.Assert(isGlobalCronFunc("strategy_event_queue"), true)
 		t.Assert(isGlobalCronFunc("data_integration_source_poll"), true)
 		t.Assert(isGlobalCronFunc("customTenantJob"), false)
 	})
 }
 
-func TestBuiltInCronFuncsIncludeRuleEngineTasks(t *testing.T) {
+func TestBuiltInCronFuncsIncludeStrategyEngineTasks(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		funcs := builtInCronFuncs()
 
-		t.AssertNE(funcs["rule_event_queue"], nil)
+		t.AssertNE(funcs["strategy_event_queue"], nil)
 		t.AssertNE(funcs["data_integration_source_poll"], nil)
 	})
 }

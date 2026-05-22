@@ -7,10 +7,10 @@ import (
 	"vogo/internal/service"
 )
 
-var Rule = cRule{}
+var Strategy = cStrategy{}
 var DataIntegration = cDataIntegration{}
 
-type cRule struct{}
+type cStrategy struct{}
 type cDataIntegration struct{}
 
 func (c *cDataIntegration) DataSourceList(ctx context.Context, req *v1.DataIntegrationSourceListReq) (res *v1.DataIntegrationSourceListRes, err error) {
@@ -79,65 +79,47 @@ func (c *cDataIntegration) OutputSourceTest(ctx context.Context, req *v1.DataInt
 	return service.DataIntegration().OutputSourceTest(ctx, req)
 }
 
-func (c *cRule) OutputRouteList(ctx context.Context, req *v1.RuleOutputRouteListReq) (res *v1.RuleOutputRouteListRes, err error) {
-	return service.Rule().OutputRouteList(ctx, req)
+func (c *cDataIntegration) Ingest(ctx context.Context, req *v1.DataIntegrationIngestReq) (res *v1.DataIntegrationIngestRes, err error) {
+	return service.DataIntegration().Ingest(ctx, req)
 }
 
-func (c *cRule) OutputRouteEdit(ctx context.Context, req *v1.RuleOutputRouteEditReq) (res *v1.RuleOutputRouteEditRes, err error) {
-	return service.Rule().OutputRouteEdit(ctx, req)
-}
-
-func (c *cRule) OutputRouteDelete(ctx context.Context, req *v1.RuleOutputRouteDeleteReq) (res *v1.RuleOutputRouteDeleteRes, err error) {
-	err = service.Rule().OutputRouteDelete(ctx, req.Ids)
-	return &v1.RuleOutputRouteDeleteRes{}, err
-}
-
-func (c *cRule) OutputRouteStatus(ctx context.Context, req *v1.RuleOutputRouteStatusReq) (res *v1.RuleOutputRouteStatusRes, err error) {
-	err = service.Rule().SetOutputRouteStatus(ctx, req.Id, req.Status)
-	return &v1.RuleOutputRouteStatusRes{}, err
-}
-
-func (c *cRule) Ingest(ctx context.Context, req *v1.RuleIngestReq) (res *v1.RuleIngestRes, err error) {
-	return service.Rule().Ingest(ctx, req)
-}
-
-func (c *cRule) SetList(ctx context.Context, req *v1.RuleSetListReq) (res *v1.RuleSetListRes, err error) {
+func (c *cStrategy) SetList(ctx context.Context, req *v1.StrategySetListReq) (res *v1.StrategySetListRes, err error) {
 	return service.Rule().SetList(ctx, req)
 }
 
-func (c *cRule) SetEdit(ctx context.Context, req *v1.RuleSetEditReq) (res *v1.RuleSetEditRes, err error) {
+func (c *cStrategy) SetEdit(ctx context.Context, req *v1.StrategySetEditReq) (res *v1.StrategySetEditRes, err error) {
 	return service.Rule().SetEdit(ctx, req)
 }
 
-func (c *cRule) SetDelete(ctx context.Context, req *v1.RuleSetDeleteReq) (res *v1.RuleSetDeleteRes, err error) {
+func (c *cStrategy) SetDelete(ctx context.Context, req *v1.StrategySetDeleteReq) (res *v1.StrategySetDeleteRes, err error) {
 	err = service.Rule().SetDelete(ctx, req.Ids)
-	return &v1.RuleSetDeleteRes{}, err
+	return &v1.StrategySetDeleteRes{}, err
 }
 
-func (c *cRule) SetStatus(ctx context.Context, req *v1.RuleSetStatusReq) (res *v1.RuleSetStatusRes, err error) {
+func (c *cStrategy) SetStatus(ctx context.Context, req *v1.StrategySetStatusReq) (res *v1.StrategySetStatusRes, err error) {
 	err = service.Rule().SetSetStatus(ctx, req.Id, req.Status)
-	return &v1.RuleSetStatusRes{}, err
+	return &v1.StrategySetStatusRes{}, err
 }
 
-func (c *cRule) List(ctx context.Context, req *v1.RuleListReq) (res *v1.RuleListRes, err error) {
+func (c *cStrategy) List(ctx context.Context, req *v1.StrategyListReq) (res *v1.StrategyListRes, err error) {
 	return service.Rule().List(ctx, req)
 }
 
-func (c *cRule) Edit(ctx context.Context, req *v1.RuleEditReq) (res *v1.RuleEditRes, err error) {
+func (c *cStrategy) Edit(ctx context.Context, req *v1.StrategyEditReq) (res *v1.StrategyEditRes, err error) {
 	return service.Rule().Edit(ctx, req)
 }
 
-func (c *cRule) Delete(ctx context.Context, req *v1.RuleDeleteReq) (res *v1.RuleDeleteRes, err error) {
+func (c *cStrategy) Delete(ctx context.Context, req *v1.StrategyDeleteReq) (res *v1.StrategyDeleteRes, err error) {
 	err = service.Rule().Delete(ctx, req.Ids)
-	return &v1.RuleDeleteRes{}, err
+	return &v1.StrategyDeleteRes{}, err
 }
 
-func (c *cRule) Status(ctx context.Context, req *v1.RuleStatusReq) (res *v1.RuleStatusRes, err error) {
+func (c *cStrategy) Status(ctx context.Context, req *v1.StrategyStatusReq) (res *v1.StrategyStatusRes, err error) {
 	err = service.Rule().SetStatus(ctx, req.Id, req.Status)
-	return &v1.RuleStatusRes{}, err
+	return &v1.StrategyStatusRes{}, err
 }
 
-func (c *cRule) Test(ctx context.Context, req *v1.RuleTestReq) (res *v1.RuleTestRes, err error) {
+func (c *cStrategy) Test(ctx context.Context, req *v1.StrategyTestReq) (res *v1.StrategyTestRes, err error) {
 	return service.Rule().Test(ctx, req)
 }
 
@@ -159,46 +141,46 @@ func (c *cDataIntegration) FieldTemplateStatus(ctx context.Context, req *v1.Data
 	return &v1.DataIntegrationFieldTemplateStatusRes{}, err
 }
 
-func (c *cRule) ActionList(ctx context.Context, req *v1.RuleActionListReq) (res v1.RuleActionListRes, err error) {
+func (c *cStrategy) ActionList(ctx context.Context, req *v1.StrategyActionListReq) (res v1.StrategyActionListRes, err error) {
 	return service.Rule().ActionDefinitions(ctx, req)
 }
 
-func (c *cRule) ActionEdit(ctx context.Context, req *v1.RuleActionEditReq) (res *v1.RuleActionEditRes, err error) {
+func (c *cStrategy) ActionEdit(ctx context.Context, req *v1.StrategyActionEditReq) (res *v1.StrategyActionEditRes, err error) {
 	return service.Rule().ActionDefinitionEdit(ctx, req)
 }
 
-func (c *cRule) ActionDelete(ctx context.Context, req *v1.RuleActionDeleteReq) (res *v1.RuleActionDeleteRes, err error) {
+func (c *cStrategy) ActionDelete(ctx context.Context, req *v1.StrategyActionDeleteReq) (res *v1.StrategyActionDeleteRes, err error) {
 	err = service.Rule().ActionDefinitionDelete(ctx, req.Ids)
-	return &v1.RuleActionDeleteRes{}, err
+	return &v1.StrategyActionDeleteRes{}, err
 }
 
-func (c *cRule) ActionStatus(ctx context.Context, req *v1.RuleActionStatusReq) (res *v1.RuleActionStatusRes, err error) {
+func (c *cStrategy) ActionStatus(ctx context.Context, req *v1.StrategyActionStatusReq) (res *v1.StrategyActionStatusRes, err error) {
 	err = service.Rule().SetActionDefinitionStatus(ctx, req.Id, req.Status)
-	return &v1.RuleActionStatusRes{}, err
+	return &v1.StrategyActionStatusRes{}, err
 }
 
-func (c *cRule) LogList(ctx context.Context, req *v1.RuleLogListReq) (res *v1.RuleLogListRes, err error) {
+func (c *cStrategy) LogList(ctx context.Context, req *v1.StrategyLogListReq) (res *v1.StrategyLogListRes, err error) {
 	return service.Rule().LogList(ctx, req)
 }
 
-func (c *cRule) IngestLogList(ctx context.Context, req *v1.RuleIngestLogListReq) (res *v1.RuleIngestLogListRes, err error) {
+func (c *cStrategy) IngestLogList(ctx context.Context, req *v1.StrategyIngestLogListReq) (res *v1.StrategyIngestLogListRes, err error) {
 	return service.Rule().IngestLogList(ctx, req)
 }
 
-func (c *cRule) OutputLogList(ctx context.Context, req *v1.RuleOutputLogListReq) (res *v1.RuleOutputLogListRes, err error) {
+func (c *cStrategy) OutputLogList(ctx context.Context, req *v1.StrategyOutputLogListReq) (res *v1.StrategyOutputLogListRes, err error) {
 	return service.Rule().OutputLogList(ctx, req)
 }
 
-func (c *cRule) EventQueueList(ctx context.Context, req *v1.RuleEventQueueListReq) (res *v1.RuleEventQueueListRes, err error) {
+func (c *cStrategy) EventQueueList(ctx context.Context, req *v1.StrategyEventQueueListReq) (res *v1.StrategyEventQueueListRes, err error) {
 	return service.Rule().EventQueueList(ctx, req)
 }
 
-func (c *cRule) EventQueueRetry(ctx context.Context, req *v1.RuleEventQueueRetryReq) (res *v1.RuleEventQueueRetryRes, err error) {
+func (c *cStrategy) EventQueueRetry(ctx context.Context, req *v1.StrategyEventQueueRetryReq) (res *v1.StrategyEventQueueRetryRes, err error) {
 	err = service.Rule().EventQueueRetry(ctx, req.Ids)
-	return &v1.RuleEventQueueRetryRes{}, err
+	return &v1.StrategyEventQueueRetryRes{}, err
 }
 
-func (c *cRule) RuntimeStats(ctx context.Context, req *v1.RuleRuntimeStatsReq) (res *v1.RuleRuntimeStatsRes, err error) {
+func (c *cStrategy) RuntimeStats(ctx context.Context, req *v1.StrategyRuntimeStatsReq) (res *v1.StrategyRuntimeStatsRes, err error) {
 	return service.Rule().RuntimeStats(ctx, req)
 }
 

@@ -10,15 +10,15 @@ import (
 	v1 "vogo/api/admin/v1"
 )
 
-type sOps struct{}
+type sSystemStatus struct{}
 
-var opsService = &sOps{}
+var systemStatusService = &sSystemStatus{}
 
-func Ops() *sOps {
-	return opsService
+func SystemStatus() *sSystemStatus {
+	return systemStatusService
 }
 
-func (s *sOps) CronLogList(ctx context.Context, req *v1.OpsCronLogListReq) (*v1.OpsCronLogListRes, error) {
+func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogListReq) (*v1.SystemCronLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "tenant_id = $1"
 	args := []interface{}{tenantId}
@@ -45,17 +45,17 @@ func (s *sOps) CronLogList(ctx context.Context, req *v1.OpsCronLogListReq) (*v1.
 		 ORDER BY started_at DESC, id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.OpsCronLogItem
+	var items []v1.SystemCronLogItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.OpsCronLogItem{}
+		items = []v1.SystemCronLogItem{}
 	}
-	return &v1.OpsCronLogListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.SystemCronLogListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sOps) MigrationList(ctx context.Context, req *v1.OpsMigrationListReq) (*v1.OpsMigrationListRes, error) {
+func (s *sSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrationListReq) (*v1.SystemMigrationListRes, error) {
 	currentTenantId := tenantIdFromContext(ctx)
 	where := "1=1"
 	args := []interface{}{}
@@ -87,17 +87,17 @@ func (s *sOps) MigrationList(ctx context.Context, req *v1.OpsMigrationListReq) (
 		 ORDER BY updated_at DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.OpsMigrationItem
+	var items []v1.SystemMigrationItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.OpsMigrationItem{}
+		items = []v1.SystemMigrationItem{}
 	}
-	return &v1.OpsMigrationListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.SystemMigrationListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sOps) Storage(ctx context.Context) (*v1.OpsStorageRes, error) {
+func (s *sSystemStatus) Storage(ctx context.Context) (*v1.SystemStorageRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	var row struct {
 		FileCount int64 `json:"file_count"`
@@ -109,7 +109,7 @@ func (s *sOps) Storage(ctx context.Context) (*v1.OpsStorageRes, error) {
 		  WHERE tenant_id=$1 AND deleted_at IS NULL`,
 		tenantId,
 	).Scan(&row)
-	return &v1.OpsStorageRes{
+	return &v1.SystemStorageRes{
 		Driver:       g.Cfg().MustGet(ctx, "upload.driver", "local").String(),
 		FileCount:    row.FileCount,
 		TotalSize:    row.TotalSize,

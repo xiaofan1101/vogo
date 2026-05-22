@@ -185,7 +185,7 @@ func (s *sSecurity) CollectSignal(ctx context.Context, signal SecuritySignal) er
 		input.Context["count"] = count + 1
 	}
 	if decision, err := Rule().Decide(ctx, input); err != nil {
-		g.Log().Warningf(ctx, "安全信号规则执行失败: %v", err)
+		g.Log().Warningf(ctx, "安全信号策略执行失败: %v", err)
 	} else if len(decision.MatchedRuleIds) > 0 {
 		event.MatchedRuleId = decision.MatchedRuleIds[0]
 	}

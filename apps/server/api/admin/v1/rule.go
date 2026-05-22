@@ -264,68 +264,8 @@ type DataIntegrationOutputSourceTestRes struct {
 	Message string `json:"message"`
 }
 
-type RuleOutputRouteListReq struct {
-	g.Meta   `path:"/output-route/list" method:"get" tags:"规则引擎" summary:"获取规则输出任务列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
-	SinkType string `json:"sinkType"`
-	Status   int    `json:"status" d:"-1"`
-}
-
-type RuleOutputRouteListRes struct {
-	Items []RuleOutputRouteItem `json:"items"`
-	Total int                   `json:"total"`
-}
-
-type RuleOutputRouteItem struct {
-	Id        int64          `json:"id,string"`
-	TenantId  string         `json:"tenantId"`
-	SinkId    int64          `json:"sinkId,string"`
-	SinkCode  string         `json:"sinkCode"`
-	SinkType  string         `json:"sinkType"`
-	Name      string         `json:"name"`
-	Code      string         `json:"code"`
-	EventType string         `json:"eventType"`
-	Config    map[string]any `json:"config"`
-	Status    int            `json:"status"`
-	Remark    string         `json:"remark"`
-	CreatedAt string         `json:"createdAt"`
-}
-
-type RuleOutputRouteEditReq struct {
-	g.Meta    `path:"/output-route/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则输出任务"`
-	Id        int64          `json:"id"`
-	SinkId    int64          `json:"sinkId" v:"required#请选择数据输出"`
-	Name      string         `json:"name" v:"required#输出任务名称不能为空"`
-	Code      string         `json:"code" v:"required#输出任务编码不能为空"`
-	EventType string         `json:"eventType"`
-	Config    map[string]any `json:"config"`
-	Status    int            `json:"status" d:"1"`
-	Remark    string         `json:"remark"`
-}
-
-type RuleOutputRouteEditRes struct {
-	Id int64 `json:"id,string"`
-}
-
-type RuleOutputRouteDeleteReq struct {
-	g.Meta `path:"/output-route/delete" method:"post" tags:"规则引擎" summary:"删除规则输出任务"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的输出任务"`
-}
-
-type RuleOutputRouteDeleteRes struct{}
-
-type RuleOutputRouteStatusReq struct {
-	g.Meta `path:"/output-route/status" method:"post" tags:"规则引擎" summary:"启停规则输出任务"`
-	Id     int64 `json:"id" v:"required#输出任务ID不能为空"`
-	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
-}
-
-type RuleOutputRouteStatusRes struct{}
-
-type RuleIngestReq struct {
-	g.Meta     `path:"/ingest" method:"post" tags:"规则引擎" summary:"HTTP 数据输入事件"`
+type DataIntegrationIngestReq struct {
+	g.Meta     `path:"/ingest" method:"post" tags:"数据集成" summary:"HTTP 数据输入事件"`
 	TenantId   string         `json:"tenantId"`
 	SourceCode string         `json:"sourceCode" v:"required#数据输入编码不能为空"`
 	EventType  string         `json:"eventType"`
@@ -333,15 +273,15 @@ type RuleIngestReq struct {
 	Payload    map[string]any `json:"payload"`
 }
 
-type RuleIngestRes struct {
+type DataIntegrationIngestRes struct {
 	Decision string   `json:"decision"`
 	Reason   string   `json:"reason"`
 	EventId  int64    `json:"eventId,string"`
 	RuleIds  []string `json:"ruleIds"`
 }
 
-type RuleSetListReq struct {
-	g.Meta   `path:"/set/list" method:"get" tags:"规则引擎" summary:"获取规则集列表"`
+type StrategySetListReq struct {
+	g.Meta   `path:"/set/list" method:"get" tags:"策略引擎" summary:"获取策略集列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
 	Keyword  string `json:"keyword"`
@@ -349,12 +289,12 @@ type RuleSetListReq struct {
 	Status   int    `json:"status" d:"-1"`
 }
 
-type RuleSetListRes struct {
-	Items []RuleSetItem `json:"items"`
-	Total int           `json:"total"`
+type StrategySetListRes struct {
+	Items []StrategySetItem `json:"items"`
+	Total int               `json:"total"`
 }
 
-type RuleSetItem struct {
+type StrategySetItem struct {
 	Id        int64  `json:"id,string"`
 	TenantId  string `json:"tenantId"`
 	Scope     string `json:"scope"`
@@ -367,39 +307,39 @@ type RuleSetItem struct {
 	CreatedAt string `json:"createdAt"`
 }
 
-type RuleSetEditReq struct {
-	g.Meta `path:"/set/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则集"`
+type StrategySetEditReq struct {
+	g.Meta `path:"/set/edit" method:"post" tags:"策略引擎" summary:"创建或更新策略集"`
 	Id     int64  `json:"id"`
 	Scope  string `json:"scope" d:"tenant"`
-	Name   string `json:"name" v:"required#规则集名称不能为空"`
-	Code   string `json:"code" v:"required#规则集编码不能为空"`
+	Name   string `json:"name" v:"required#策略集名称不能为空"`
+	Code   string `json:"code" v:"required#策略集编码不能为空"`
 	Scene  string `json:"scene" d:"risk"`
 	Status int    `json:"status" d:"1"`
 	Sort   int    `json:"sort"`
 	Remark string `json:"remark"`
 }
 
-type RuleSetEditRes struct {
+type StrategySetEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleSetDeleteReq struct {
-	g.Meta `path:"/set/delete" method:"post" tags:"规则引擎" summary:"删除规则集"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的规则集"`
+type StrategySetDeleteReq struct {
+	g.Meta `path:"/set/delete" method:"post" tags:"策略引擎" summary:"删除策略集"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的策略集"`
 }
 
-type RuleSetDeleteRes struct{}
+type StrategySetDeleteRes struct{}
 
-type RuleSetStatusReq struct {
-	g.Meta `path:"/set/status" method:"post" tags:"规则引擎" summary:"启停规则集"`
-	Id     int64 `json:"id" v:"required#规则集ID不能为空"`
+type StrategySetStatusReq struct {
+	g.Meta `path:"/set/status" method:"post" tags:"策略引擎" summary:"启停策略集"`
+	Id     int64 `json:"id" v:"required#策略集ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type RuleSetStatusRes struct{}
+type StrategySetStatusRes struct{}
 
-type RuleListReq struct {
-	g.Meta    `path:"/list" method:"get" tags:"规则引擎" summary:"获取规则列表"`
+type StrategyListReq struct {
+	g.Meta    `path:"/list" method:"get" tags:"策略引擎" summary:"获取策略列表"`
 	Page      int    `json:"page" d:"1" v:"min:1"`
 	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	SetId     int64  `json:"setId"`
@@ -408,32 +348,32 @@ type RuleListReq struct {
 	Status    int    `json:"status" d:"-1"`
 }
 
-type RuleListRes struct {
-	Items []RuleItem `json:"items"`
-	Total int        `json:"total"`
+type StrategyListRes struct {
+	Items []StrategyItem `json:"items"`
+	Total int            `json:"total"`
 }
 
-type RuleItem struct {
-	Id                  int64            `json:"id,string"`
-	TenantId            string           `json:"tenantId"`
-	SetId               int64            `json:"setId,string"`
-	Scope               string           `json:"scope"`
-	Name                string           `json:"name"`
-	Code                string           `json:"code"`
-	EventType           string           `json:"eventType"`
-	DecisionType        string           `json:"decisionType"`
-	Decision            string           `json:"decision"`
-	ConditionExpression string           `json:"conditionExpression"`
-	ConditionJson       map[string]any   `json:"conditionJson"`
-	Priority            int              `json:"priority"`
-	StopOnMatch         bool             `json:"stopOnMatch"`
-	Status              int              `json:"status"`
-	Remark              string           `json:"remark"`
-	CreatedAt           string           `json:"createdAt"`
-	Actions             []RuleActionItem `json:"actions"`
+type StrategyItem struct {
+	Id                  int64                `json:"id,string"`
+	TenantId            string               `json:"tenantId"`
+	SetId               int64                `json:"setId,string"`
+	Scope               string               `json:"scope"`
+	Name                string               `json:"name"`
+	Code                string               `json:"code"`
+	EventType           string               `json:"eventType"`
+	DecisionType        string               `json:"decisionType"`
+	Decision            string               `json:"decision"`
+	ConditionExpression string               `json:"conditionExpression"`
+	ConditionJson       map[string]any       `json:"conditionJson"`
+	Priority            int                  `json:"priority"`
+	StopOnMatch         bool                 `json:"stopOnMatch"`
+	Status              int                  `json:"status"`
+	Remark              string               `json:"remark"`
+	CreatedAt           string               `json:"createdAt"`
+	Actions             []StrategyActionItem `json:"actions"`
 }
 
-type RuleActionItem struct {
+type StrategyActionItem struct {
 	Id           int64          `json:"id,string"`
 	RuleId       int64          `json:"ruleId,string"`
 	ActionType   string         `json:"actionType"`
@@ -442,60 +382,60 @@ type RuleActionItem struct {
 	Status       int            `json:"status"`
 }
 
-type RuleEditReq struct {
-	g.Meta              `path:"/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则"`
-	Id                  int64             `json:"id"`
-	SetId               int64             `json:"setId"`
-	Scope               string            `json:"scope" d:"tenant"`
-	Name                string            `json:"name" v:"required#规则名称不能为空"`
-	Code                string            `json:"code"`
-	EventType           string            `json:"eventType" v:"required#事件模型不能为空"`
-	DecisionType        string            `json:"decisionType" d:"event"`
-	Decision            string            `json:"decision" d:"allow"`
-	ConditionExpression string            `json:"conditionExpression" d:"true"`
-	ConditionJson       map[string]any    `json:"conditionJson"`
-	Priority            int               `json:"priority"`
-	StopOnMatch         bool              `json:"stopOnMatch"`
-	Status              int               `json:"status" d:"1"`
-	Remark              string            `json:"remark"`
-	Actions             []RuleActionInput `json:"actions"`
+type StrategyEditReq struct {
+	g.Meta              `path:"/edit" method:"post" tags:"策略引擎" summary:"创建或更新策略"`
+	Id                  int64                 `json:"id"`
+	SetId               int64                 `json:"setId"`
+	Scope               string                `json:"scope" d:"tenant"`
+	Name                string                `json:"name" v:"required#策略名称不能为空"`
+	Code                string                `json:"code"`
+	EventType           string                `json:"eventType" v:"required#事件模型不能为空"`
+	DecisionType        string                `json:"decisionType" d:"event"`
+	Decision            string                `json:"decision" d:"allow"`
+	ConditionExpression string                `json:"conditionExpression" d:"true"`
+	ConditionJson       map[string]any        `json:"conditionJson"`
+	Priority            int                   `json:"priority"`
+	StopOnMatch         bool                  `json:"stopOnMatch"`
+	Status              int                   `json:"status" d:"1"`
+	Remark              string                `json:"remark"`
+	Actions             []StrategyActionInput `json:"actions"`
 }
 
-type RuleActionInput struct {
+type StrategyActionInput struct {
 	ActionType   string         `json:"actionType" v:"required#动作类型不能为空"`
 	ActionParams map[string]any `json:"actionParams"`
 	Sort         int            `json:"sort"`
 	Status       int            `json:"status" d:"1"`
 }
 
-type RuleEditRes struct {
+type StrategyEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"规则引擎" summary:"删除规则"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的规则"`
+type StrategyDeleteReq struct {
+	g.Meta `path:"/delete" method:"post" tags:"策略引擎" summary:"删除策略"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的策略"`
 }
 
-type RuleDeleteRes struct{}
+type StrategyDeleteRes struct{}
 
-type RuleStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"规则引擎" summary:"启停规则"`
-	Id     int64 `json:"id" v:"required#规则ID不能为空"`
+type StrategyStatusReq struct {
+	g.Meta `path:"/status" method:"post" tags:"策略引擎" summary:"启停策略"`
+	Id     int64 `json:"id" v:"required#策略ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type RuleStatusRes struct{}
+type StrategyStatusRes struct{}
 
-type RuleTestReq struct {
-	g.Meta              `path:"/test" method:"post" tags:"规则引擎" summary:"测试规则"`
-	EventType           string            `json:"eventType"`
-	ConditionExpression string            `json:"conditionExpression" v:"required#CEL 表达式不能为空"`
-	Context             map[string]any    `json:"context"`
-	Actions             []RuleActionInput `json:"actions"`
+type StrategyTestReq struct {
+	g.Meta              `path:"/test" method:"post" tags:"策略引擎" summary:"测试策略"`
+	EventType           string                `json:"eventType"`
+	ConditionExpression string                `json:"conditionExpression" v:"required#CEL 表达式不能为空"`
+	Context             map[string]any        `json:"context"`
+	Actions             []StrategyActionInput `json:"actions"`
 }
 
-type RuleTestRes struct {
+type StrategyTestRes struct {
 	Matched bool   `json:"matched"`
 	Error   string `json:"error"`
 }
@@ -564,16 +504,16 @@ type DataIntegrationFieldTemplateStatusReq struct {
 
 type DataIntegrationFieldTemplateStatusRes struct{}
 
-type RuleActionListReq struct {
-	g.Meta  `path:"/action/list" method:"get" tags:"规则引擎" summary:"获取动作定义"`
+type StrategyActionListReq struct {
+	g.Meta  `path:"/action/list" method:"get" tags:"策略引擎" summary:"获取动作定义"`
 	Keyword string `json:"keyword"`
 	Group   string `json:"group"`
 	Status  int    `json:"status" d:"-1"`
 }
 
-type RuleActionListRes []RuleActionDefinition
+type StrategyActionListRes []StrategyActionDefinition
 
-type RuleActionDefinition struct {
+type StrategyActionDefinition struct {
 	Id           int64             `json:"id,string"`
 	TenantId     string            `json:"tenantId"`
 	Scope        string            `json:"scope"`
@@ -590,8 +530,8 @@ type RuleActionDefinition struct {
 	CreatedAt    string            `json:"createdAt"`
 }
 
-type RuleActionEditReq struct {
-	g.Meta       `path:"/action/edit" method:"post" tags:"规则引擎" summary:"创建或更新动作定义"`
+type StrategyActionEditReq struct {
+	g.Meta       `path:"/action/edit" method:"post" tags:"策略引擎" summary:"创建或更新动作定义"`
 	Id           int64             `json:"id"`
 	Scope        string            `json:"scope" d:"tenant"`
 	ActionType   string            `json:"actionType" v:"required#动作类型不能为空"`
@@ -606,27 +546,27 @@ type RuleActionEditReq struct {
 	Remark       string            `json:"remark"`
 }
 
-type RuleActionEditRes struct {
+type StrategyActionEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleActionDeleteReq struct {
-	g.Meta `path:"/action/delete" method:"post" tags:"规则引擎" summary:"删除动作定义"`
+type StrategyActionDeleteReq struct {
+	g.Meta `path:"/action/delete" method:"post" tags:"策略引擎" summary:"删除动作定义"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的动作定义"`
 }
 
-type RuleActionDeleteRes struct{}
+type StrategyActionDeleteRes struct{}
 
-type RuleActionStatusReq struct {
-	g.Meta `path:"/action/status" method:"post" tags:"规则引擎" summary:"启停动作定义"`
+type StrategyActionStatusReq struct {
+	g.Meta `path:"/action/status" method:"post" tags:"策略引擎" summary:"启停动作定义"`
 	Id     int64 `json:"id" v:"required#动作定义ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type RuleActionStatusRes struct{}
+type StrategyActionStatusRes struct{}
 
-type RuleLogListReq struct {
-	g.Meta    `path:"/log/list" method:"get" tags:"规则引擎" summary:"获取规则执行日志"`
+type StrategyLogListReq struct {
+	g.Meta    `path:"/log/list" method:"get" tags:"策略引擎" summary:"获取策略执行日志"`
 	Page      int    `json:"page" d:"1" v:"min:1"`
 	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	RuleId    int64  `json:"ruleId"`
@@ -634,12 +574,12 @@ type RuleLogListReq struct {
 	Matched   string `json:"matched"`
 }
 
-type RuleLogListRes struct {
-	Items []RuleLogItem `json:"items"`
-	Total int           `json:"total"`
+type StrategyLogListRes struct {
+	Items []StrategyLogItem `json:"items"`
+	Total int               `json:"total"`
 }
 
-type RuleLogItem struct {
+type StrategyLogItem struct {
 	Id           int64  `json:"id,string"`
 	RuleId       int64  `json:"ruleId,string"`
 	EventType    string `json:"eventType"`
@@ -653,8 +593,8 @@ type RuleLogItem struct {
 	CreatedAt    string `json:"createdAt"`
 }
 
-type RuleIngestLogListReq struct {
-	g.Meta     `path:"/ingest-log/list" method:"get" tags:"规则引擎" summary:"获取规则接入日志"`
+type StrategyIngestLogListReq struct {
+	g.Meta     `path:"/ingest-log/list" method:"get" tags:"策略引擎" summary:"获取策略接入日志"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	SourceCode string `json:"sourceCode"`
@@ -662,12 +602,12 @@ type RuleIngestLogListReq struct {
 	Status     string `json:"status"`
 }
 
-type RuleIngestLogListRes struct {
-	Items []RuleIngestLogItem `json:"items"`
-	Total int                 `json:"total"`
+type StrategyIngestLogListRes struct {
+	Items []StrategyIngestLogItem `json:"items"`
+	Total int                     `json:"total"`
 }
 
-type RuleIngestLogItem struct {
+type StrategyIngestLogItem struct {
 	Id             int64  `json:"id,string"`
 	SourceId       int64  `json:"sourceId,string"`
 	SourceCode     string `json:"sourceCode"`
@@ -680,46 +620,46 @@ type RuleIngestLogItem struct {
 	CreatedAt      string `json:"createdAt"`
 }
 
-type RuleOutputLogListReq struct {
-	g.Meta   `path:"/output-log/list" method:"get" tags:"规则引擎" summary:"获取规则输出日志"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	SinkCode string `json:"sinkCode"`
-	SinkType string `json:"sinkType"`
-	Status   string `json:"status"`
+type StrategyOutputLogListReq struct {
+	g.Meta     `path:"/output-log/list" method:"get" tags:"策略引擎" summary:"获取策略输出日志"`
+	Page       int    `json:"page" d:"1" v:"min:1"`
+	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	OutputCode string `json:"outputCode"`
+	OutputType string `json:"outputType"`
+	Status     string `json:"status"`
 }
 
-type RuleOutputLogListRes struct {
-	Items []RuleOutputLogItem `json:"items"`
-	Total int                 `json:"total"`
+type StrategyOutputLogListRes struct {
+	Items []StrategyOutputLogItem `json:"items"`
+	Total int                     `json:"total"`
 }
 
-type RuleOutputLogItem struct {
-	Id        int64  `json:"id,string"`
-	SinkId    int64  `json:"sinkId,string"`
-	SinkCode  string `json:"sinkCode"`
-	SinkType  string `json:"sinkType"`
-	EventType string `json:"eventType"`
-	Payload   string `json:"payload"`
-	Status    string `json:"status"`
-	Error     string `json:"error"`
-	CreatedAt string `json:"createdAt"`
+type StrategyOutputLogItem struct {
+	Id             int64  `json:"id,string"`
+	OutputSourceId int64  `json:"outputSourceId,string"`
+	OutputCode     string `json:"outputCode"`
+	OutputType     string `json:"outputType"`
+	EventType      string `json:"eventType"`
+	Payload        string `json:"payload"`
+	Status         string `json:"status"`
+	Error          string `json:"error"`
+	CreatedAt      string `json:"createdAt"`
 }
 
-type RuleEventQueueListReq struct {
-	g.Meta    `path:"/event-queue/list" method:"get" tags:"规则引擎" summary:"获取规则事件队列"`
+type StrategyEventQueueListReq struct {
+	g.Meta    `path:"/event-queue/list" method:"get" tags:"策略引擎" summary:"获取策略事件队列"`
 	Page      int    `json:"page" d:"1" v:"min:1"`
 	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	EventType string `json:"eventType"`
 	Status    string `json:"status"`
 }
 
-type RuleEventQueueListRes struct {
-	Items []RuleEventQueueItem `json:"items"`
-	Total int                  `json:"total"`
+type StrategyEventQueueListRes struct {
+	Items []StrategyEventQueueItem `json:"items"`
+	Total int                      `json:"total"`
 }
 
-type RuleEventQueueItem struct {
+type StrategyEventQueueItem struct {
 	Id          int64  `json:"id,string"`
 	EventType   string `json:"eventType"`
 	Payload     string `json:"payload"`
@@ -731,18 +671,18 @@ type RuleEventQueueItem struct {
 	CreatedAt   string `json:"createdAt"`
 }
 
-type RuleEventQueueRetryReq struct {
-	g.Meta `path:"/event-queue/retry" method:"post" tags:"规则引擎" summary:"重试规则事件队列"`
+type StrategyEventQueueRetryReq struct {
+	g.Meta `path:"/event-queue/retry" method:"post" tags:"策略引擎" summary:"重试策略事件队列"`
 	Ids    []int64 `json:"ids" v:"required#请选择要重试的事件"`
 }
 
-type RuleEventQueueRetryRes struct{}
+type StrategyEventQueueRetryRes struct{}
 
-type RuleRuntimeStatsReq struct {
-	g.Meta `path:"/runtime/stats" method:"get" tags:"规则引擎" summary:"获取规则运行统计"`
+type StrategyRuntimeStatsReq struct {
+	g.Meta `path:"/runtime/stats" method:"get" tags:"策略引擎" summary:"获取策略运行统计"`
 }
 
-type RuleRuntimeStatsRes struct {
+type StrategyRuntimeStatsRes struct {
 	PendingEvents int `json:"pendingEvents"`
 	FailedEvents  int `json:"failedEvents"`
 	TodayIngest   int `json:"todayIngest"`

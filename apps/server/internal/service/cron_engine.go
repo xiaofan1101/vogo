@@ -69,7 +69,7 @@ func builtInCronFuncs() map[string]CronFunc {
 		"tenant_expire_check":          TenantCron().CheckExpire,
 		"tenant_expire_notify":         TenantCron().NotifyExpiring,
 		"attachment_delete_queue":      Attachment().ProcessDeleteQueue,
-		"rule_event_queue":             Rule().ProcessEventQueue,
+		"strategy_event_queue":         Rule().ProcessEventQueue,
 		"data_integration_source_poll": Rule().ProcessDataIntegrationSources,
 	}
 }
@@ -210,7 +210,7 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 		}
 	}
 	if err := s.emitCronRuleEvent(ctx, tenantId, name, invokeTarget, status, errText, duration); err != nil {
-		g.Log().Warningf(ctx, "定时任务 [%s] 规则引擎事件处理失败: %v", name, err)
+		g.Log().Warningf(ctx, "定时任务 [%s] 策略引擎事件处理失败: %v", name, err)
 	}
 }
 
@@ -354,7 +354,7 @@ func tenantIdFromContext(ctx context.Context) string {
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "rule_event_queue", "data_integration_source_poll":
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "strategy_event_queue", "data_integration_source_poll":
 		return true
 	default:
 		return false

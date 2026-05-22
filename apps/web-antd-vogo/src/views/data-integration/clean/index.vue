@@ -23,7 +23,7 @@ interface DispatchTargetForm {
   config: Record<string, any>;
   enabled: boolean;
   outputCode?: string;
-  type: "output_source" | "rule_engine";
+  type: "output_source" | "strategy_engine";
 }
 
 interface CleanFieldForm {
@@ -178,14 +178,14 @@ const kafkaSampleModeOptions = [
 ];
 
 const dispatchTargetTypes = [
-  { label: "规则引擎", value: "rule_engine" },
+  { label: "策略引擎", value: "strategy_engine" },
   { label: "输出数据源", value: "output_source" },
 ];
 
 const editorStepItems = [
   { description: "配置输入数据源", title: "集成" },
   { description: "选择字段模板并配置清洗动作", title: "清洗" },
-  { description: "配置规则引擎或下游输出", title: "输出" },
+  { description: "配置策略引擎或下游输出", title: "输出" },
 ];
 
 const loading = ref(false);
@@ -253,7 +253,7 @@ const filterGroups = ref<FilterGroupForm[]>([]);
 const dispatchFailurePolicy = ref("continue");
 const dispatchMode = ref("parallel");
 const dispatchTargets = ref<DispatchTargetForm[]>([
-  { config: {}, enabled: true, type: "rule_engine" },
+  { config: {}, enabled: true, type: "strategy_engine" },
 ]);
 
 const sourceOptions = computed(() =>
@@ -538,13 +538,10 @@ function normalizeDispatchConfig(config: Record<string, any> = {}) {
       ? targets.map((item: Record<string, any>) => ({
           config: item.config ?? {},
           enabled: item.enabled !== false,
-          outputCode: item.outputCode ?? item.sinkCode ?? "",
-          type:
-            item.type === "output_source" || item.type === "output_sink"
-              ? "output_source"
-              : "rule_engine",
+          outputCode: item.outputCode ?? "",
+          type: item.type === "output_source" ? "output_source" : "strategy_engine",
         }))
-      : [{ config: {}, enabled: true, type: "rule_engine" }];
+      : [{ config: {}, enabled: true, type: "strategy_engine" }];
 }
 
 function buildCleanConfig() {
@@ -832,7 +829,7 @@ function addDispatchTarget() {
 function removeDispatchTarget(index: number) {
   dispatchTargets.value.splice(index, 1);
   if (dispatchTargets.value.length === 0) {
-    dispatchTargets.value.push({ config: {}, enabled: true, type: "rule_engine" });
+    dispatchTargets.value.push({ config: {}, enabled: true, type: "strategy_engine" });
   }
 }
 
@@ -890,7 +887,7 @@ function buildDefaultDispatchTargetConfig(
         };
       }
       default: {
-        return { messageTemplate: outputConfig.messageTemplate ?? "规则告警：{{message}}" };
+        return { messageTemplate: outputConfig.messageTemplate ?? "策略告警：{{message}}" };
       }
     }
   })();
@@ -898,7 +895,7 @@ function buildDefaultDispatchTargetConfig(
 }
 
 function handleDispatchTypeChange(target: DispatchTargetForm) {
-  if (target.type === "rule_engine") {
+  if (target.type === "strategy_engine") {
     target.outputCode = undefined;
     target.config = {};
   } else {
@@ -1249,7 +1246,7 @@ onMounted(async () => {
       </div>
       <a-alert
         class="mb-4"
-        message="数据清洗负责消费输入数据、执行清洗步骤，并把标准事件发送到规则引擎或多个输出数据源。选择数据源后，Kafka topic/groupId、S3 bucket/prefix、日志 path 等运行参数会按类型展示为可视化表单；字段模板只用于清洗字段映射，事件类型由接入数据中的 eventType 决定。"
+        message="数据清洗负责消费输入数据、执行清洗步骤，并把标准事件发送到策略引擎或多个输出数据源。选择数据源后，Kafka topic/groupId、S3 bucket/prefix、日志 path 等运行参数会按类型展示为可视化表单；字段模板只用于清洗字段映射，事件类型由接入数据中的 eventType 决定。"
         show-icon
         type="info"
       />
@@ -1668,7 +1665,7 @@ onMounted(async () => {
                   placeholder="选择输出数据源"
                   @change="handleDispatchSinkChange(target)"
                 />
-                <span v-else class="rule-ingest-rule-target">进入规则引擎</span>
+                <span v-else class="rule-ingest-rule-target">进入策略引擎</span>
                 <a-button danger type="link" @click="removeDispatchTarget(index)">删除</a-button>
                 <div v-if="target.type === 'output_source'" class="rule-ingest-dispatch-config">
                   <template v-if="selectedDispatchOutputType(target) === 'kafka'">

@@ -1,12 +1,12 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from "vue";
 
-import { getRuleLogListApi, type RuleApi } from "#/api/rule/rule";
+import { getStrategyLogListApi, type StrategyApi } from "#/api/strategy/strategy";
 
-defineOptions({ name: "RuleExecutionLog" });
+defineOptions({ name: "StrategyExecutionLog" });
 
 const loading = ref(false);
-const dataSource = ref<RuleApi.LogItem[]>([]);
+const dataSource = ref<StrategyApi.LogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
   eventType: "",
@@ -16,7 +16,7 @@ const searchForm = reactive({
 
 const columns = [
   { dataIndex: "eventType", title: "事件模型", width: 160 },
-  { dataIndex: "ruleId", title: "规则ID", width: 120 },
+  { dataIndex: "ruleId", title: "策略ID", width: 120 },
   { dataIndex: "decision", title: "决策", width: 100 },
   { dataIndex: "matched", title: "命中", width: 90 },
   { dataIndex: "duration", title: "耗时(ms)", width: 100 },
@@ -27,7 +27,7 @@ const columns = [
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getRuleLogListApi({
+    const data = await getStrategyLogListApi({
       eventType: searchForm.eventType || undefined,
       matched: searchForm.matched,
       page: pagination.current,
@@ -62,7 +62,7 @@ onMounted(loadData);
         <a-form-item label="事件模型">
           <a-input v-model:value="searchForm.eventType" allow-clear />
         </a-form-item>
-        <a-form-item label="规则ID">
+        <a-form-item label="策略ID">
           <a-input-number v-model:value="searchForm.ruleId" />
         </a-form-item>
         <a-form-item label="命中">

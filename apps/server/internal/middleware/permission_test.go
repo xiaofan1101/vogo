@@ -92,23 +92,23 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"ops:cron-log:list"})
+		t.Assert(codes, []string{"system:cron-log:list"})
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"ops:migration:list"})
+		t.Assert(codes, []string{"system:migration:list"})
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/storage", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"ops:storage:list"})
+		t.Assert(codes, []string{"system:storage:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/rule/event-queue/retry", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/strategy/event-queue/retry", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"rule:log:retry"})
+		t.Assert(codes, []string{"strategy:log:retry"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/runtime/stats", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/strategy/runtime/stats", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"rule:log:list"})
+		t.Assert(codes, []string{"strategy:log:list"})
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/source/list", false)
 		t.Assert(ok, true)
@@ -138,6 +138,9 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, false)
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/data-source/list", false)
+		t.Assert(ok, false)
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/list", false)
 		t.Assert(ok, false)
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)

@@ -6,24 +6,24 @@ import {
   getDataIntegrationFieldTemplateListApi,
 } from "#/api/data-integration/data-integration";
 import {
-  getRuleActionListApi,
-  getRuleListApi,
-  getRuleLogListApi,
-  getRuleRuntimeStatsApi,
-  getRuleSetListApi,
-  type RuleApi,
-} from "#/api/rule/rule";
-import { getSecurityStatsApi, type SecurityApi } from "#/api/rule/security";
+  getStrategyActionListApi,
+  getStrategyListApi,
+  getStrategyLogListApi,
+  getStrategyRuntimeStatsApi,
+  getStrategySetListApi,
+  type StrategyApi,
+} from "#/api/strategy/strategy";
+import { getSecurityStatsApi, type SecurityApi } from "#/api/strategy/security";
 
-defineOptions({ name: "RuleWorkbench" });
+defineOptions({ name: "StrategyWorkbench" });
 
 const loading = ref(false);
-const sets = ref<RuleApi.RuleSetItem[]>([]);
-const rules = ref<RuleApi.Item[]>([]);
-const logs = ref<RuleApi.LogItem[]>([]);
+const sets = ref<StrategyApi.StrategySetItem[]>([]);
+const rules = ref<StrategyApi.Item[]>([]);
+const logs = ref<StrategyApi.LogItem[]>([]);
 const schemas = ref<DataIntegrationApi.FieldTemplateItem[]>([]);
-const actions = ref<RuleApi.ActionDefinition[]>([]);
-const runtimeStats = ref<RuleApi.RuntimeStats>({
+const actions = ref<StrategyApi.ActionDefinition[]>([]);
+const runtimeStats = ref<StrategyApi.RuntimeStats>({
   failedEvents: 0,
   failedOutputs: 0,
   pendingEvents: 0,
@@ -45,13 +45,13 @@ async function loadData() {
   try {
     const [setRes, ruleRes, logRes, schemaRes, actionRes, statsRes, runtimeRes] = await Promise.all(
       [
-        getRuleSetListApi({ page: 1, pageSize: 100 }),
-        getRuleListApi({ page: 1, pageSize: 100 }),
-        getRuleLogListApi({ page: 1, pageSize: 8 }),
+        getStrategySetListApi({ page: 1, pageSize: 100 }),
+        getStrategyListApi({ page: 1, pageSize: 100 }),
+        getStrategyLogListApi({ page: 1, pageSize: 8 }),
         getDataIntegrationFieldTemplateListApi(),
-        getRuleActionListApi(),
+        getStrategyActionListApi(),
         getSecurityStatsApi(7),
-        getRuleRuntimeStatsApi(),
+        getStrategyRuntimeStatsApi(),
       ],
     );
     sets.value = setRes.items;
@@ -73,10 +73,10 @@ onMounted(loadData);
   <div class="p-4" :class="{ 'opacity-70': loading }">
     <a-row :gutter="16" class="mb-4">
       <a-col :span="6">
-        <a-card><a-statistic :value="enabledSets" title="启用规则集" /></a-card>
+        <a-card><a-statistic :value="enabledSets" title="启用策略集" /></a-card>
       </a-col>
       <a-col :span="6">
-        <a-card><a-statistic :value="enabledRules" title="启用规则" /></a-card>
+        <a-card><a-statistic :value="enabledRules" title="启用策略" /></a-card>
       </a-col>
       <a-col :span="6">
         <a-card><a-statistic :value="securityStats.openEvents" title="待处理安全事件" /></a-card>
@@ -88,7 +88,7 @@ onMounted(loadData);
 
     <a-row :gutter="16">
       <a-col :span="12">
-        <a-card title="规则集">
+        <a-card title="策略集">
           <a-list :data-source="sets" size="small">
             <template #renderItem="{ item }">
               <a-list-item>

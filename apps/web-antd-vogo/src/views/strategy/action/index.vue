@@ -4,22 +4,22 @@ import { onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 
 import {
-  deleteRuleActionApi,
-  editRuleActionApi,
-  getRuleActionListApi,
-  type RuleApi,
-  setRuleActionStatusApi,
-} from "#/api/rule/rule";
+  deleteStrategyActionApi,
+  editStrategyActionApi,
+  getStrategyActionListApi,
+  type StrategyApi,
+  setStrategyActionStatusApi,
+} from "#/api/strategy/strategy";
 
-defineOptions({ name: "RuleActionList" });
+defineOptions({ name: "StrategyActionList" });
 
-const actions = ref<RuleApi.ActionDefinition[]>([]);
+const actions = ref<StrategyApi.ActionDefinition[]>([]);
 const loading = ref(false);
 const editOpen = ref(false);
 const paramJson = ref("{}");
 const configJson = ref("{}");
 const searchForm = reactive({ group: "", keyword: "", status: -1 });
-const form = reactive<RuleApi.ActionDefinitionEditParams>({
+const form = reactive<StrategyApi.ActionDefinitionEditParams>({
   actionType: "",
   asyncOnly: false,
   configSchema: {},
@@ -67,7 +67,7 @@ function resetForm() {
     executorType: "output.send",
     group: "custom",
     id: undefined,
-    paramSchema: { message: "string", sinkCode: "string" },
+    paramSchema: { message: "string", outputCode: "string" },
     remark: "",
     scope: "tenant",
     status: 1,
@@ -80,7 +80,7 @@ function resetForm() {
 async function loadData() {
   loading.value = true;
   try {
-    actions.value = await getRuleActionListApi(searchForm);
+    actions.value = await getStrategyActionListApi(searchForm);
   } finally {
     loading.value = false;
   }
@@ -91,7 +91,7 @@ function handleCreate() {
   editOpen.value = true;
 }
 
-function handleEdit(record: RuleApi.ActionDefinition) {
+function handleEdit(record: StrategyApi.ActionDefinition) {
   Object.assign(form, {
     actionType: record.actionType,
     asyncOnly: record.asyncOnly,
@@ -119,21 +119,21 @@ async function handleSubmit() {
     message.error("参数模型或配置模型 JSON 格式不正确");
     return;
   }
-  await editRuleActionApi(form);
+  await editStrategyActionApi(form);
   message.success("保存成功");
   editOpen.value = false;
   await loadData();
 }
 
-async function handleDelete(record: RuleApi.ActionDefinition) {
-  await deleteRuleActionApi([record.id]);
+async function handleDelete(record: StrategyApi.ActionDefinition) {
+  await deleteStrategyActionApi([record.id]);
   message.success("删除成功");
   await loadData();
 }
 
-async function handleStatus(record: RuleApi.ActionDefinition, checked: boolean) {
+async function handleStatus(record: StrategyApi.ActionDefinition, checked: boolean) {
   const status = checked ? 1 : 0;
-  await setRuleActionStatusApi(record.id, status);
+  await setStrategyActionStatusApi(record.id, status);
   record.status = status;
   message.success("操作成功");
 }

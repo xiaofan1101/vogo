@@ -175,7 +175,7 @@ func (s *sRule) processDataIntegrationSourcesForTenant(ctx context.Context, tena
 	}
 	for _, source := range sources {
 		if err := s.processDataIntegrationSource(ctx, source); err != nil {
-			g.Log().Errorf(ctx, "规则数据源 [%s] 拉取失败: %v", source.Code, err)
+			g.Log().Errorf(ctx, "数据集成数据源 [%s] 拉取失败: %v", source.Code, err)
 		}
 	}
 	return nil
@@ -1095,14 +1095,14 @@ func renderRuleOutputKey(config map[string]any, payload map[string]any) string {
 	return strings.TrimLeft(template, "/")
 }
 
-func sendSearchOutput(ctx context.Context, sinkType string, config map[string]any, payload map[string]any) error {
+func sendSearchOutput(ctx context.Context, outputType string, config map[string]any, payload map[string]any) error {
 	baseURL := strings.TrimRight(ruleConfigString(config, "baseUrl"), "/")
 	if baseURL == "" {
 		baseURL = strings.TrimRight(ruleConfigString(config, "url"), "/")
 	}
 	index := strings.Trim(ruleConfigString(config, "index"), "/")
 	if baseURL == "" || index == "" {
-		return fmt.Errorf("%s 输出需要配置 baseUrl 和 index", strings.ToUpper(sinkType))
+		return fmt.Errorf("%s 输出需要配置 baseUrl 和 index", strings.ToUpper(outputType))
 	}
 	target := baseURL + "/" + index + "/_doc"
 	return postJSON(ctx, target, config, payload)

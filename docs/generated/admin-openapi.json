@@ -2495,291 +2495,6 @@
         "x-permission": "system:role:edit"
       }
     },
-    "/api/v1/admin/rule/action/delete": {
-      "post": {
-        "operationId": "RuleActionDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除动作定义",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:delete"
-      }
-    },
-    "/api/v1/admin/rule/action/edit": {
-      "post": {
-        "operationId": "RuleActionEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新动作定义",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:rule:add; update=rule:rule:edit"
-      }
-    },
-    "/api/v1/admin/rule/action/list": {
-      "get": {
-        "operationId": "RuleActionList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取动作定义",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:list"
-      }
-    },
-    "/api/v1/admin/rule/action/status": {
-      "post": {
-        "operationId": "RuleActionStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停动作定义",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:status"
-      }
-    },
-    "/api/v1/admin/rule/delete": {
-      "post": {
-        "operationId": "RuleDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除规则",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:delete"
-      }
-    },
-    "/api/v1/admin/rule/edit": {
-      "post": {
-        "operationId": "RuleEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新规则",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:rule:add; update=rule:rule:edit"
-      }
-    },
-    "/api/v1/admin/rule/event-queue/list": {
-      "get": {
-        "operationId": "RuleEventQueueList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则事件队列",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:log:list"
-      }
-    },
-    "/api/v1/admin/rule/event-queue/retry": {
-      "post": {
-        "operationId": "RuleEventQueueRetry",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "重试规则事件队列",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:log:retry"
-      }
-    },
-    "/api/v1/admin/rule/ingest-log/list": {
-      "get": {
-        "operationId": "RuleIngestLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则接入日志",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:log:list"
-      }
-    },
-    "/api/v1/admin/rule/list": {
-      "get": {
-        "operationId": "RuleList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则列表",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:list"
-      }
-    },
-    "/api/v1/admin/rule/log/list": {
-      "get": {
-        "operationId": "RuleLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则执行日志",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:log:list"
-      }
-    },
-    "/api/v1/admin/rule/output-log/list": {
-      "get": {
-        "operationId": "RuleOutputLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则输出日志",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:log:list"
-      }
-    },
-    "/api/v1/admin/rule/runtime/stats": {
-      "get": {
-        "operationId": "RuleRuntimeStats",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则运行统计",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:log:list"
-      }
-    },
-    "/api/v1/admin/rule/set/delete": {
-      "post": {
-        "operationId": "RuleSetDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除规则集",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:set:delete"
-      }
-    },
-    "/api/v1/admin/rule/set/edit": {
-      "post": {
-        "operationId": "RuleSetEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新规则集",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:set:add; update=rule:set:edit"
-      }
-    },
-    "/api/v1/admin/rule/set/list": {
-      "get": {
-        "operationId": "RuleSetList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则集列表",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:set:list"
-      }
-    },
-    "/api/v1/admin/rule/set/status": {
-      "post": {
-        "operationId": "RuleSetStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停规则集",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:set:status"
-      }
-    },
-    "/api/v1/admin/rule/status": {
-      "post": {
-        "operationId": "RuleStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停规则",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:status"
-      }
-    },
-    "/api/v1/admin/rule/test": {
-      "post": {
-        "operationId": "RuleTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试规则",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:test"
-      }
-    },
     "/api/v1/admin/security/account/unlock": {
       "post": {
         "operationId": "SecurityAccountUnlock",
@@ -2885,9 +2600,294 @@
         "x-permission": "security:stats"
       }
     },
+    "/api/v1/admin/strategy/action/delete": {
+      "post": {
+        "operationId": "StrategyActionDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除动作定义",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:action:delete"
+      }
+    },
+    "/api/v1/admin/strategy/action/edit": {
+      "post": {
+        "operationId": "StrategyActionEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新动作定义",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "create=strategy:action:add; update=strategy:action:edit"
+      }
+    },
+    "/api/v1/admin/strategy/action/list": {
+      "get": {
+        "operationId": "StrategyActionList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取动作定义",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:action:list"
+      }
+    },
+    "/api/v1/admin/strategy/action/status": {
+      "post": {
+        "operationId": "StrategyActionStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停动作定义",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:action:status"
+      }
+    },
+    "/api/v1/admin/strategy/delete": {
+      "post": {
+        "operationId": "StrategyDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除策略",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:policy:delete"
+      }
+    },
+    "/api/v1/admin/strategy/edit": {
+      "post": {
+        "operationId": "StrategyEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新策略",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "create=strategy:policy:add; update=strategy:policy:edit"
+      }
+    },
+    "/api/v1/admin/strategy/event-queue/list": {
+      "get": {
+        "operationId": "StrategyEventQueueList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略事件队列",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:log:list"
+      }
+    },
+    "/api/v1/admin/strategy/event-queue/retry": {
+      "post": {
+        "operationId": "StrategyEventQueueRetry",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "重试策略事件队列",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:log:retry"
+      }
+    },
+    "/api/v1/admin/strategy/ingest-log/list": {
+      "get": {
+        "operationId": "StrategyIngestLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略接入日志",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:log:list"
+      }
+    },
+    "/api/v1/admin/strategy/list": {
+      "get": {
+        "operationId": "StrategyList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略列表",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:policy:list"
+      }
+    },
+    "/api/v1/admin/strategy/log/list": {
+      "get": {
+        "operationId": "StrategyLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略执行日志",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:log:list"
+      }
+    },
+    "/api/v1/admin/strategy/output-log/list": {
+      "get": {
+        "operationId": "StrategyOutputLogList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略输出日志",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:log:list"
+      }
+    },
+    "/api/v1/admin/strategy/runtime/stats": {
+      "get": {
+        "operationId": "StrategyRuntimeStats",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略运行统计",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:log:list"
+      }
+    },
+    "/api/v1/admin/strategy/set/delete": {
+      "post": {
+        "operationId": "StrategySetDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除策略集",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:set:delete"
+      }
+    },
+    "/api/v1/admin/strategy/set/edit": {
+      "post": {
+        "operationId": "StrategySetEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新策略集",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "create=strategy:set:add; update=strategy:set:edit"
+      }
+    },
+    "/api/v1/admin/strategy/set/list": {
+      "get": {
+        "operationId": "StrategySetList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取策略集列表",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:set:list"
+      }
+    },
+    "/api/v1/admin/strategy/set/status": {
+      "post": {
+        "operationId": "StrategySetStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停策略集",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:set:status"
+      }
+    },
+    "/api/v1/admin/strategy/status": {
+      "post": {
+        "operationId": "StrategyStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停策略",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:policy:status"
+      }
+    },
+    "/api/v1/admin/strategy/test": {
+      "post": {
+        "operationId": "StrategyTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试策略",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:policy:test"
+      }
+    },
     "/api/v1/admin/system/cron-log/list": {
       "get": {
-        "operationId": "OpsCronLogList",
+        "operationId": "SystemCronLogList",
         "responses": {
           "200": {
             "description": "ok"
@@ -2897,12 +2897,12 @@
         "tags": [
           "系统管理"
         ],
-        "x-permission": "ops:cron-log:list"
+        "x-permission": "system:cron-log:list"
       }
     },
     "/api/v1/admin/system/migration/list": {
       "get": {
-        "operationId": "OpsMigrationList",
+        "operationId": "SystemMigrationList",
         "responses": {
           "200": {
             "description": "ok"
@@ -2912,12 +2912,12 @@
         "tags": [
           "系统管理"
         ],
-        "x-permission": "ops:migration:list"
+        "x-permission": "system:migration:list"
       }
     },
     "/api/v1/admin/system/storage": {
       "get": {
-        "operationId": "OpsStorage",
+        "operationId": "SystemStorage",
         "responses": {
           "200": {
             "description": "ok"
@@ -2927,7 +2927,7 @@
         "tags": [
           "系统管理"
         ],
-        "x-permission": "ops:storage:list"
+        "x-permission": "system:storage:list"
       }
     },
     "/api/v1/admin/tenant/delete": {
@@ -3320,6 +3320,21 @@
         "x-permission": "public"
       }
     },
+    "/api/v1/data-integration/ingest": {
+      "post": {
+        "operationId": "DataIntegrationIngest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "HTTP 数据输入事件",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "public"
+      }
+    },
     "/api/v1/member/login": {
       "post": {
         "operationId": "PortalMemberLogin",
@@ -3406,21 +3421,6 @@
         "summary": "微信支付官方异步通知",
         "tags": [
           "商业化"
-        ],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/rule/ingest": {
-      "post": {
-        "operationId": "RuleIngest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "HTTP 数据输入事件",
-        "tags": [
-          "规则引擎"
         ],
         "x-permission": "public"
       }

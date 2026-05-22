@@ -3,9 +3,9 @@ import { reactive, ref } from "vue";
 
 import { message } from "ant-design-vue";
 
-import { testRuleApi } from "#/api/rule/rule";
+import { testStrategyApi } from "#/api/strategy/strategy";
 
-defineOptions({ name: "RuleTestRunner" });
+defineOptions({ name: "StrategyTestRunner" });
 
 const loading = ref(false);
 const result = ref<null | { error: string; matched: boolean }>(null);
@@ -22,7 +22,7 @@ async function handleRun() {
   try {
     const context = JSON.parse(formState.contextJson || "{}") as Record<string, any>;
     const actions = JSON.parse(formState.actionsJson || "[]");
-    result.value = await testRuleApi({
+    result.value = await testStrategyApi({
       actions,
       conditionExpression: formState.conditionExpression,
       context,
@@ -38,7 +38,7 @@ async function handleRun() {
 
 <template>
   <div class="p-4">
-    <a-card title="规则测试运行">
+    <a-card title="策略测试运行">
       <a-form :label-col="{ span: 3 }">
         <a-form-item label="CEL 条件">
           <a-textarea
@@ -64,7 +64,7 @@ async function handleRun() {
       </a-form>
       <a-alert
         v-if="result"
-        :message="result.matched ? '规则命中' : '规则未命中'"
+        :message="result.matched ? '策略命中' : '策略未命中'"
         :type="result.error ? 'error' : result.matched ? 'success' : 'info'"
         show-icon
       />

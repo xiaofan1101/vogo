@@ -3,34 +3,27 @@ import { onMounted, reactive, ref } from "vue";
 
 import { Modal } from "ant-design-vue";
 
-import { getRuleOutputLogListApi, type RuleApi } from "#/api/rule/rule";
+import { getStrategyIngestLogListApi, type StrategyApi } from "#/api/strategy/strategy";
 
-defineOptions({ name: "RuleOutputLog" });
+defineOptions({ name: "StrategyIngestLog" });
 
 const loading = ref(false);
-const dataSource = ref<RuleApi.OutputLogItem[]>([]);
+const dataSource = ref<StrategyApi.IngestLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
-  sinkCode: "",
-  sinkType: undefined as string | undefined,
+  eventType: "",
+  sourceCode: "",
   status: undefined as string | undefined,
 });
 
-const sinkTypes = [
-  { label: "HTTP Webhook", value: "http" },
-  { label: "Kafka", value: "kafka" },
-  { label: "Feishu/Lark", value: "feishu" },
-  { label: "Lark", value: "lark" },
-  { label: "日志", value: "log" },
-];
-
 const columns = [
-  { dataIndex: "sinkCode", title: "数据输出", width: 160 },
-  { dataIndex: "sinkType", title: "类型", width: 120 },
+  { dataIndex: "sourceCode", title: "数据源", width: 160 },
   { dataIndex: "eventType", title: "事件模型", width: 180 },
   { dataIndex: "status", title: "状态", width: 100 },
+  { dataIndex: "decision", title: "决策", width: 100 },
+  { dataIndex: "matchedRuleIds", title: "命中策略", width: 140 },
   { dataIndex: "error", ellipsis: true, title: "错误" },
-  { dataIndex: "createdAt", title: "输出时间", width: 180 },
+  { dataIndex: "createdAt", title: "接入时间", width: 180 },
   { fixed: "right" as const, key: "action", title: "操作", width: 90 },
 ];
 
@@ -42,10 +35,10 @@ function formatJsonText(raw: string) {
   }
 }
 
-function previewPayload(record: RuleApi.OutputLogItem) {
+function previewPayload(record: StrategyApi.IngestLogItem) {
   Modal.info({
     content: () => record.payload,
-    title: "输出载荷",
+    title: "接入数据",
     width: 760,
   });
 }
@@ -53,15 +46,16 @@ function previewPayload(record: RuleApi.OutputLogItem) {
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getRuleOutputLogListApi({
+    const data = await getStrategyIngestLogListApi({
+      eventType: searchForm.eventType || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      sinkCode: searchForm.sinkCode || undefined,
-      sinkType: searchForm.sinkType,
+      sourceCode: searchForm.sourceCode || undefined,
       status: searchForm.status,
     });
     dataSource.value = data.items.map((item) => ({
       ...item,
+      matchedRuleIds: formatJsonText(item.matchedRuleIds),
       payload: formatJsonText(item.payload),
     }));
     pagination.total = data.total;
@@ -88,17 +82,11 @@ onMounted(loadData);
   <div class="p-4">
     <a-card>
       <a-form class="mb-4" layout="inline">
-        <a-form-item label="数据输出">
-          <a-input v-model:value="searchForm.sinkCode" allow-clear placeholder="sinkCode" />
+        <a-form-item label="数据源">
+          <a-input v-model:value="searchForm.sourceCode" allow-clear placeholder="sourceCode" />
         </a-form-item>
-        <a-form-item label="类型">
-          <a-select
-            v-model:value="searchForm.sinkType"
-            :options="sinkTypes"
-            allow-clear
-            placeholder="全部类型"
-            style="width: 160px"
-          />
+        <a-form-item label="事件模型">
+          <a-input v-model:value="searchForm.eventType" allow-clear placeholder="eventType" />
         </a-form-item>
         <a-form-item label="状态">
           <a-select
@@ -107,6 +95,7 @@ onMounted(loadData);
             placeholder="全部状态"
             style="width: 130px"
           >
+            <a-select-option value="queued">queued</a-select-option>
             <a-select-option value="success">success</a-select-option>
             <a-select-option value="failed">failed</a-select-option>
           </a-select>
@@ -129,11 +118,14 @@ onMounted(loadData);
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'sinkType'">
-            <a-tag color="purple">{{ String(record.sinkType).toUpperCase() }}</a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 'failed' ? 'red' : 'green'">{{ record.status }}</a-tag>
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag
+              :color="
+                record.status === 'failed' ? 'red' : record.status === 'success' ? 'green' : 'blue'
+              "
+            >
+              {{ record.status }}
+            </a-tag>
           </template>
           <template v-else-if="column.key === 'action'">
             <a-button size="small" type="link" @click="previewPayload(record)">查看</a-button>

@@ -31,8 +31,22 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(dataSource.Request, "DataIntegrationSourceListReq")
 		t.Assert(dataSource.Permission, "data-integration:source:list")
 
+		ingest := findEndpoint(spec.Endpoints, "POST", "/api/v1/data-integration/ingest")
+		t.Assert(ingest.Request, "DataIntegrationIngestReq")
+		t.Assert(ingest.Permission, "public")
+
 		oldDataSource := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data/source/list")
 		t.Assert(oldDataSource.Request, "")
+
+		strategy := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/strategy/list")
+		t.Assert(strategy.Request, "StrategyListReq")
+		t.Assert(strategy.Permission, "strategy:policy:list")
+
+		oldRule := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/rule/list")
+		t.Assert(oldRule.Request, "")
+
+		oldRuleIngest := findEndpoint(spec.Endpoints, "POST", "/api/v1/rule/ingest")
+		t.Assert(oldRuleIngest.Request, "")
 
 		userInfo := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/user/info")
 		t.Assert(userInfo.Request, "GetUserInfoReq")

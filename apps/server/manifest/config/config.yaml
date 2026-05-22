@@ -1,0 +1,87 @@
+server:
+  address: ":8000"
+  openapiPath: "/api.json"
+  swaggerPath: "/swagger"
+
+database:
+  default:
+    type: "pgsql"
+    host: "127.0.0.1"
+    port: "5432"
+    user: "postgres"
+    pass: "123456"
+    name: "vogo"
+    timezone: "Asia/Shanghai"
+    extra: "sslmode=disable"
+    createdAt: "created_at"
+    updatedAt: "updated_at"
+    deletedAt: "deleted_at"
+  admin:
+    type: "pgsql"
+    host: "127.0.0.1"
+    port: "5432"
+    user: "postgres"
+    pass: "123456"
+    name: "vogo"
+
+redis:
+  default:
+    address: "127.0.0.1:6379"
+    pass: "123456"
+    db: 0
+
+rule:
+  # 开发阶段先明文放配置文件。生产环境需要换成环境变量或密钥管理系统。
+  configAesKey: "12345678901234567890123456789012"
+  # rule-clean-agent WebSocket 接入 token，生产环境需要换成环境变量或密钥管理系统。
+  agentToken: "dev-rule-agent-token"
+
+payment:
+  # 支付渠道配置 AES-GCM 加密 Key，长度必须为 16、24 或 32 字节。
+  configAesKey: "12345678901234567890123456789012"
+
+tenant:
+  mode: "saas"
+  defaultSchema: "shared"
+  defaultTenantId: "default"
+  backupPath: "./storage/backups"
+
+upload:
+  driver: "local"
+  maxSizeMb: 100
+  allowedExt: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip"
+  localPath: "./resource/upload"
+  publicPrefix: "/api/v1/upload"
+  s3:
+    endpoint: ""
+    bucket: ""
+    region: "us-east-1"
+    accessKey: ""
+    secretKey: ""
+    publicBaseUrl: ""
+  minio:
+    endpoint: ""
+    bucket: ""
+    region: "us-east-1"
+    accessKey: ""
+    secretKey: ""
+    publicBaseUrl: ""
+  oss:
+    endpoint: ""
+    bucket: ""
+    accessKey: ""
+    secretKey: ""
+    publicBaseUrl: ""
+
+jwt:
+  accessSecret: "vogo-access-secret-key-change-in-production"
+  refreshSecret: "vogo-refresh-secret-key-change-in-production"
+  accessExpire: 7200
+  refreshExpire: 604800
+
+logger:
+  path: "./logs"
+  level: "info"
+  format: "json"
+  stdout: true
+  ctxKeys: ["traceId", "tenantId", "userId"]

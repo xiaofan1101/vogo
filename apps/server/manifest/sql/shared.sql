@@ -630,7 +630,7 @@ CREATE TABLE shared.sys_data_integration_clean_task (
     clean_enabled boolean DEFAULT false NOT NULL,
     clean_config jsonb DEFAULT '{}'::jsonb NOT NULL,
     clean_error_policy character varying(16) DEFAULT 'skip'::character varying NOT NULL,
-    dispatch_config jsonb DEFAULT '{"targets":[{"type":"rule_engine","enabled":true}],"mode":"parallel","failurePolicy":"continue"}'::jsonb NOT NULL,
+    dispatch_config jsonb DEFAULT '{"targets":[{"type":"strategy_engine","enabled":true}],"mode":"parallel","failurePolicy":"continue"}'::jsonb NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
     created_by bigint,
@@ -647,7 +647,7 @@ CREATE TABLE shared.sys_data_integration_output_source (
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     name character varying(128) NOT NULL,
     code character varying(128) NOT NULL,
-    sink_type character varying(32) NOT NULL,
+    output_type character varying(32) NOT NULL,
     config jsonb DEFAULT '{}'::jsonb NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
@@ -658,25 +658,6 @@ CREATE TABLE shared.sys_data_integration_output_source (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT sys_data_integration_output_source_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule_output_route
-CREATE TABLE shared.sys_rule_output_route (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    sink_id bigint NOT NULL,
-    name character varying(128) NOT NULL,
-    code character varying(128) NOT NULL,
-    event_type character varying(128) DEFAULT ''::character varying NOT NULL,
-    config jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_rule_output_route_pkey PRIMARY KEY (id)
 );
 -- shared.sys_data_integration_clean_log
 CREATE TABLE shared.sys_data_integration_clean_log (
@@ -697,9 +678,9 @@ CREATE TABLE shared.sys_data_integration_clean_log (
 CREATE TABLE shared.sys_rule_output_log (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    sink_id bigint DEFAULT 0 NOT NULL,
-    sink_code character varying(128) DEFAULT ''::character varying NOT NULL,
-    sink_type character varying(32) DEFAULT ''::character varying NOT NULL,
+    output_source_id bigint DEFAULT 0 NOT NULL,
+    output_code character varying(128) DEFAULT ''::character varying NOT NULL,
+    output_type character varying(32) DEFAULT ''::character varying NOT NULL,
     event_type character varying(128) DEFAULT ''::character varying NOT NULL,
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     status character varying(16) DEFAULT 'success'::character varying NOT NULL,
@@ -958,18 +939,14 @@ CREATE INDEX idx_sys_data_integration_clean_task_source ON shared.sys_data_integ
 CREATE INDEX idx_sys_data_integration_clean_task_event ON shared.sys_data_integration_clean_task USING btree (tenant_id, event_type, status);
 CREATE UNIQUE INDEX uk_sys_data_integration_clean_task_code ON shared.sys_data_integration_clean_task USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.sys_data_integration_output_source indexes
-CREATE INDEX idx_sys_data_integration_output_source_type ON shared.sys_data_integration_output_source USING btree (tenant_id, sink_type, status);
+CREATE INDEX idx_sys_data_integration_output_source_type ON shared.sys_data_integration_output_source USING btree (tenant_id, output_type, status);
 CREATE UNIQUE INDEX uk_sys_data_integration_output_source_code ON shared.sys_data_integration_output_source USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
--- shared.sys_rule_output_route indexes
-CREATE INDEX idx_sys_rule_output_route_sink ON shared.sys_rule_output_route USING btree (tenant_id, sink_id, status);
-CREATE INDEX idx_sys_rule_output_route_event ON shared.sys_rule_output_route USING btree (tenant_id, event_type, status);
-CREATE UNIQUE INDEX uk_sys_rule_output_route_code ON shared.sys_rule_output_route USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.sys_data_integration_clean_log indexes
 CREATE INDEX idx_sys_data_integration_clean_log_created ON shared.sys_data_integration_clean_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_data_integration_clean_log_source ON shared.sys_data_integration_clean_log USING btree (tenant_id, source_code, event_type);
 -- shared.sys_rule_output_log indexes
 CREATE INDEX idx_sys_rule_output_log_created ON shared.sys_rule_output_log USING btree (tenant_id, created_at);
-CREATE INDEX idx_sys_rule_output_log_sink ON shared.sys_rule_output_log USING btree (tenant_id, sink_code, status);
+CREATE INDEX idx_sys_rule_output_log_source ON shared.sys_rule_output_log USING btree (tenant_id, output_code, status);
 -- shared.sys_security_event indexes
 CREATE INDEX idx_sys_security_event_attack ON shared.sys_security_event USING btree (tenant_id, attack_type);
 CREATE INDEX idx_sys_security_event_created ON shared.sys_security_event USING btree (tenant_id, created_at);
@@ -1099,9 +1076,6 @@ ALTER TABLE shared.sys_data_integration_clean_task FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_data_integration_output_source ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_data_integration_output_source ON shared.sys_data_integration_output_source USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_data_integration_output_source FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule_output_route ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_output_route ON shared.sys_rule_output_route USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_rule_output_route FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_data_integration_clean_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_data_integration_clean_log ON shared.sys_data_integration_clean_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_data_integration_clean_log FORCE ROW LEVEL SECURITY;
@@ -1204,13 +1178,13 @@ COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
-COMMENT ON TABLE shared.sys_rule_set IS '规则引擎规则集表';
-COMMENT ON TABLE shared.sys_rule IS '规则引擎规则表';
-COMMENT ON TABLE shared.sys_rule_action IS '规则引擎动作表';
+COMMENT ON TABLE shared.sys_rule_set IS '策略引擎策略集表';
+COMMENT ON TABLE shared.sys_rule IS '策略引擎策略表';
+COMMENT ON TABLE shared.sys_rule_action IS '策略引擎动作表';
 COMMENT ON TABLE shared.sys_data_integration_field_template IS '数据集成字段模板表';
-COMMENT ON TABLE shared.sys_rule_action_definition IS '规则引擎动作定义表';
-COMMENT ON TABLE shared.sys_rule_execution_log IS '规则执行日志表';
-COMMENT ON TABLE shared.sys_rule_event_queue IS '规则异步事件队列表';
+COMMENT ON TABLE shared.sys_rule_action_definition IS '策略引擎动作定义表';
+COMMENT ON TABLE shared.sys_rule_execution_log IS '策略执行日志表';
+COMMENT ON TABLE shared.sys_rule_event_queue IS '策略异步事件队列表';
 COMMENT ON TABLE shared.sys_data_integration_source IS '数据集成数据源表';
 COMMENT ON TABLE shared.sys_data_integration_clean_task IS '数据集成数据清洗任务表';
 COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_enabled IS '是否启用数据清洗';
@@ -1218,9 +1192,8 @@ COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_config IS '数据
 COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_error_policy IS '清洗失败策略: skip=记录失败并跳过 keep_raw=输出原始数据到下游 stop_task=停止任务';
 COMMENT ON COLUMN shared.sys_data_integration_clean_task.dispatch_config IS '清洗后多下游分发配置';
 COMMENT ON TABLE shared.sys_data_integration_output_source IS '数据集成数据输出表';
-COMMENT ON TABLE shared.sys_rule_output_route IS '规则引擎数据输出表';
 COMMENT ON TABLE shared.sys_data_integration_clean_log IS '数据集成清洗日志表';
-COMMENT ON TABLE shared.sys_rule_output_log IS '规则引擎输出日志表';
+COMMENT ON TABLE shared.sys_rule_output_log IS '策略引擎输出日志表';
 COMMENT ON TABLE shared.sys_security_event IS '安全攻击检测事件表';
 COMMENT ON TABLE shared.sys_security_ip_block IS '安全 IP 封禁表';
 COMMENT ON TABLE shared.sys_security_account_lock IS '安全账号锁定表';
@@ -1282,20 +1255,20 @@ VALUES
   (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (900, 'default', 0, 1, '0/', 'About', '关于', '/about', '#/views/_core/about/index.vue', 'lucide:copyright', 2, '', '', FALSE, FALSE, 1, 9999, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1100, 'default', 0, 1, '0/', 'DataIntegration', '数据集成', '/data-integration', '', 'lucide:database', 1, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1000, 'default', 0, 1, '0/', 'RuleEngine', '规则引擎', '/rule', '', 'lucide:workflow', 1, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1001, 'default', 1000, 2, '0/1000/', 'RuleWorkbench', '工作台', '/rule/workbench', '#/views/rule/workbench/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1000, 'default', 0, 1, '0/', 'StrategyEngine', '策略引擎', '/strategy', '', 'lucide:workflow', 1, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1001, 'default', 1000, 2, '0/1000/', 'StrategyWorkbench', '工作台', '/strategy/workbench', '#/views/strategy/workbench/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1008, 'default', 1100, 2, '0/1100/', 'DataIntegrationSource', '数据源', '/data-integration/source', '#/views/data-integration/source/index.vue', 'lucide:database', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1014, 'default', 1100, 2, '0/1100/', 'DataIntegrationClean', '数据清洗', '/data-integration/clean', '#/views/data-integration/clean/index.vue', 'lucide:wand-sparkles', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1015, 'default', 1100, 2, '0/1100/', 'DataIntegrationAgent', '执行节点', '/data-integration/agent', '#/views/data-integration/agent/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1003, 'default', 1100, 2, '0/1100/', 'DataIntegrationFieldTemplate', '字段模板', '/data-integration/field-template', '#/views/data-integration/field-template/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1002, 'default', 1000, 2, '0/1000/', 'RuleList', '规则管理', '/rule/list', '#/views/rule/list/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1004, 'default', 1000, 2, '0/1000/', 'RuleActionList', '动作定义', '/rule/action', '#/views/rule/action/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1005, 'default', 1000, 2, '0/1000/', 'RuleTestRunner', '测试运行', '/rule/test', '#/views/rule/test/index.vue', 'lucide:play-circle', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1006, 'default', 1000, 2, '0/1000/', 'RuleExecutionLog', '执行日志', '/rule/log', '#/views/rule/log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1007, 'default', 1000, 2, '0/1000/', 'RuleSecurityDetection', '安全检测', '/rule/security', '#/views/rule/security/index.vue', 'lucide:shield-alert', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1010, 'default', 1000, 2, '0/1000/', 'RuleIngestLog', '接入日志', '/rule/ingest-log', '#/views/rule/ingest-log/index.vue', 'lucide:inbox', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1012, 'default', 1000, 2, '0/1000/', 'RuleOutputLog', '输出日志', '/rule/output-log', '#/views/rule/output-log/index.vue', 'lucide:logs', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1013, 'default', 1000, 2, '0/1000/', 'RuleEventQueue', '事件队列', '/rule/event-queue', '#/views/rule/event-queue/index.vue', 'lucide:refresh-cw', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1002, 'default', 1000, 2, '0/1000/', 'StrategyList', '策略管理', '/strategy/list', '#/views/strategy/list/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1004, 'default', 1000, 2, '0/1000/', 'StrategyActionList', '动作定义', '/strategy/action', '#/views/strategy/action/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1005, 'default', 1000, 2, '0/1000/', 'StrategyTestRunner', '测试运行', '/strategy/test', '#/views/strategy/test/index.vue', 'lucide:play-circle', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1006, 'default', 1000, 2, '0/1000/', 'StrategyExecutionLog', '执行日志', '/strategy/log', '#/views/strategy/log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1007, 'default', 1000, 2, '0/1000/', 'StrategySecurityDetection', '安全检测', '/strategy/security', '#/views/strategy/security/index.vue', 'lucide:shield-alert', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1010, 'default', 1000, 2, '0/1000/', 'StrategyIngestLog', '接入日志', '/strategy/ingest-log', '#/views/strategy/ingest-log/index.vue', 'lucide:inbox', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1012, 'default', 1000, 2, '0/1000/', 'StrategyOutputLog', '输出日志', '/strategy/output-log', '#/views/strategy/output-log/index.vue', 'lucide:logs', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1013, 'default', 1000, 2, '0/1000/', 'StrategyEventQueue', '事件队列', '/strategy/event-queue', '#/views/strategy/event-queue/index.vue', 'lucide:refresh-cw', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', '查看分析统计', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2010, 'default', 201, 3, '0/200/201/', 'UserList', '查看用户', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2011, 'default', 201, 3, '0/200/201/', 'UserAdd', '新增用户', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1345,18 +1318,23 @@ VALUES
   (2102, 'default', 210, 3, '0/200/210/', 'NoticeEdit', '编辑通知公告', '', '', '', 3, 'system:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2103, 'default', 210, 3, '0/200/210/', 'NoticeDelete', '删除通知公告', '', '', '', 3, 'system:notice:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2104, 'default', 210, 3, '0/200/210/', 'NoticeStatus', '启停通知公告', '', '', '', 3, 'system:notice:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10020, 'default', 1002, 3, '0/1000/1002/', 'RuleSetList', '查看规则集', '', '', '', 3, 'rule:set:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10021, 'default', 1002, 3, '0/1000/1002/', 'RuleSetAdd', '新增规则集', '', '', '', 3, 'rule:set:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10022, 'default', 1002, 3, '0/1000/1002/', 'RuleSetEdit', '编辑规则集', '', '', '', 3, 'rule:set:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10023, 'default', 1002, 3, '0/1000/1002/', 'RuleSetDelete', '删除规则集', '', '', '', 3, 'rule:set:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10024, 'default', 1002, 3, '0/1000/1002/', 'RuleSetStatus', '启停规则集', '', '', '', 3, 'rule:set:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10030, 'default', 1002, 3, '0/1000/1002/', 'RuleListButton', '查看规则', '', '', '', 3, 'rule:rule:list', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10031, 'default', 1002, 3, '0/1000/1002/', 'RuleAdd', '新增规则', '', '', '', 3, 'rule:rule:add', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10032, 'default', 1002, 3, '0/1000/1002/', 'RuleEdit', '编辑规则', '', '', '', 3, 'rule:rule:edit', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10033, 'default', 1002, 3, '0/1000/1002/', 'RuleDelete', '删除规则', '', '', '', 3, 'rule:rule:delete', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10034, 'default', 1002, 3, '0/1000/1002/', 'RuleStatus', '启停规则', '', '', '', 3, 'rule:rule:status', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10050, 'default', 1005, 3, '0/1000/1005/', 'RuleTest', '测试规则', '', '', '', 3, 'rule:rule:test', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10060, 'default', 1006, 3, '0/1000/1006/', 'RuleLogList', '查看规则日志', '', '', '', 3, 'rule:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10020, 'default', 1002, 3, '0/1000/1002/', 'StrategySetList', '查看策略集', '', '', '', 3, 'strategy:set:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10021, 'default', 1002, 3, '0/1000/1002/', 'StrategySetAdd', '新增策略集', '', '', '', 3, 'strategy:set:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10022, 'default', 1002, 3, '0/1000/1002/', 'StrategySetEdit', '编辑策略集', '', '', '', 3, 'strategy:set:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10023, 'default', 1002, 3, '0/1000/1002/', 'StrategySetDelete', '删除策略集', '', '', '', 3, 'strategy:set:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10024, 'default', 1002, 3, '0/1000/1002/', 'StrategySetStatus', '启停策略集', '', '', '', 3, 'strategy:set:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10030, 'default', 1002, 3, '0/1000/1002/', 'StrategyListButton', '查看策略', '', '', '', 3, 'strategy:policy:list', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10031, 'default', 1002, 3, '0/1000/1002/', 'StrategyAdd', '新增策略', '', '', '', 3, 'strategy:policy:add', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10032, 'default', 1002, 3, '0/1000/1002/', 'StrategyEdit', '编辑策略', '', '', '', 3, 'strategy:policy:edit', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10033, 'default', 1002, 3, '0/1000/1002/', 'StrategyDelete', '删除策略', '', '', '', 3, 'strategy:policy:delete', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10034, 'default', 1002, 3, '0/1000/1002/', 'StrategyStatus', '启停策略', '', '', '', 3, 'strategy:policy:status', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10040, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionListButton', '查看动作定义', '', '', '', 3, 'strategy:action:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10041, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionAddButton', '新增动作定义', '', '', '', 3, 'strategy:action:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10042, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionEditButton', '编辑动作定义', '', '', '', 3, 'strategy:action:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10043, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionDeleteButton', '删除动作定义', '', '', '', 3, 'strategy:action:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10044, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionStatusButton', '启停动作定义', '', '', '', 3, 'strategy:action:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10050, 'default', 1005, 3, '0/1000/1005/', 'StrategyTest', '测试策略', '', '', '', 3, 'strategy:policy:test', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10060, 'default', 1006, 3, '0/1000/1006/', 'StrategyLogList', '查看策略日志', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10070, 'default', 1007, 3, '0/1000/1007/', 'SecurityEventList', '查看安全事件', '', '', '', 3, 'security:event:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10071, 'default', 1007, 3, '0/1000/1007/', 'SecurityEventStatus', '处理安全事件', '', '', '', 3, 'security:event:status', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10072, 'default', 1007, 3, '0/1000/1007/', 'SecurityBlockIpList', '查看IP封禁', '', '', '', 3, 'security:block-ip:list', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1390,10 +1368,10 @@ VALUES
   (100302, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateEditButton', '编辑字段模板', '', '', '', 3, 'data-integration:field-template:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (100303, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateDeleteButton', '删除字段模板', '', '', '', 3, 'data-integration:field-template:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (100304, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateStatusButton', '启停字段模板', '', '', '', 3, 'data-integration:field-template:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10100, 'default', 1010, 3, '0/1000/1010/', 'RuleIngestLogList', '查看接入日志', '', '', '', 3, 'rule:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10120, 'default', 1012, 3, '0/1000/1012/', 'RuleOutputLogList', '查看输出日志', '', '', '', 3, 'rule:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10130, 'default', 1013, 3, '0/1000/1013/', 'RuleEventQueueList', '查看事件队列', '', '', '', 3, 'rule:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10131, 'default', 1013, 3, '0/1000/1013/', 'RuleEventQueueRetry', '重试事件队列', '', '', '', 3, 'rule:log:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10100, 'default', 1010, 3, '0/1000/1010/', 'StrategyIngestLogList', '查看接入日志', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10120, 'default', 1012, 3, '0/1000/1012/', 'StrategyOutputLogList', '查看输出日志', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10130, 'default', 1013, 3, '0/1000/1013/', 'StrategyEventQueueList', '查看事件队列', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10131, 'default', 1013, 3, '0/1000/1013/', 'StrategyEventQueueRetry', '重试事件队列', '', '', '', 3, 'strategy:log:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3010, 'default', 301, 3, '0/300/301/', 'OnlineList', '查看在线用户', '', '', '', 3, 'monitor:online:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3011, 'default', 301, 3, '0/300/301/', 'OnlineKick', '踢出在线用户', '', '', '', 3, 'monitor:online:kick', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3021, 'default', 302, 3, '0/300/302/', 'ServerView', '查看服务监控', '', '', '', 3, 'monitor:server:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1460,9 +1438,9 @@ VALUES
   (7031, 'default', 703, 3, '0/700/703/', 'CmsBlockAdd', '新增页面区块', '', '', '', 3, 'cms:block:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7032, 'default', 703, 3, '0/700/703/', 'CmsBlockEdit', '编辑页面区块', '', '', '', 3, 'cms:block:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7033, 'default', 703, 3, '0/700/703/', 'CmsBlockDelete', '删除页面区块', '', '', '', 3, 'cms:block:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8020, 'default', 802, 3, '0/200/802/', 'SystemCronLogList', '查看任务日志', '', '', '', 3, 'ops:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'ops:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'ops:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
+  (8020, 'default', 802, 3, '0/200/802/', 'SystemCronLogList', '查看任务日志', '', '', '', 3, 'system:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'system:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
@@ -1614,6 +1592,11 @@ VALUES
   (12012, 'default', 1, 2100, NOW()),
   (12025, 'default', 1, 10020, NOW()),
   (12026, 'default', 1, 10030, NOW()),
+  (12067, 'default', 1, 10040, NOW()),
+  (12068, 'default', 1, 10041, NOW()),
+  (12069, 'default', 1, 10042, NOW()),
+  (12070, 'default', 1, 10043, NOW()),
+  (12071, 'default', 1, 10044, NOW()),
   (12027, 'default', 1, 10060, NOW()),
   (12028, 'default', 1, 10070, NOW()),
   (12029, 'default', 1, 10072, NOW()),
@@ -1723,9 +1706,9 @@ ON CONFLICT DO NOTHING;
 -- seed: shared.sys_rule_set
 INSERT INTO shared.sys_rule_set (id, tenant_id, scope, name, code, scene, status, sort, remark, created_by, created_at)
 VALUES
-  (100001, 'default', 'platform', '安全攻击检测', 'security_attack_detection', 'security', 1, 1, '内置安全攻击检测规则集', 1, NOW()),
-  (100002, 'default', 'platform', '登录风控', 'login_risk_control', 'risk', 1, 2, '账号登录和暴力破解风控规则集', 1, NOW()),
-  (100003, 'default', 'platform', '会员营销自动化', 'member_marketing', 'marketing', 1, 3, '会员积分、等级和营销自动化规则集', 1, NOW())
+  (100001, 'default', 'platform', '安全攻击检测', 'security_attack_detection', 'security', 1, 1, '内置安全攻击检测策略集', 1, NOW()),
+  (100002, 'default', 'platform', '登录风控', 'login_risk_control', 'risk', 1, 2, '账号登录和暴力破解风控策略集', 1, NOW()),
+  (100003, 'default', 'platform', '会员营销自动化', 'member_marketing', 'marketing', 1, 3, '会员积分、等级和营销自动化策略集', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_data_integration_field_template
 INSERT INTO shared.sys_data_integration_field_template (id, tenant_id, scope, event_type, title, fields, examples, status, remark, created_by, created_at)
@@ -1756,13 +1739,13 @@ VALUES
    1, '越权探测和权限拒绝聚合事件模型', 1, NOW()),
   (101007, 'default', 'platform', 'cron.task.finished', '定时任务完成',
    '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"taskName","type":"string","title":"任务名称"},{"name":"invokeTarget","type":"string","title":"调用目标"},{"name":"status","type":"string","title":"状态"},{"name":"duration","type":"int","title":"耗时毫秒"},{"name":"error","type":"string","title":"错误信息"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","taskName":"规则事件队列处理","invokeTarget":"rule_event_queue","status":"failed","error":"timeout"}]'::jsonb,
+   '[{"tenantId":"default","taskName":"策略事件队列处理","invokeTarget":"strategy_event_queue","status":"failed","error":"timeout"}]'::jsonb,
    1, '任务日志接入和异常检测事件模型', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_rule_action_definition
 INSERT INTO shared.sys_rule_action_definition (id, tenant_id, scope, action_type, executor_type, action_group, title, description, async_only, param_schema, config_schema, status, remark, created_by, created_at)
 VALUES
-  (102001, 'default', 'platform', 'output.send', 'output.send', 'output', '发送到输出数据源', '将规则命中的告警发送到 HTTP/Kafka/飞书等输出数据源', TRUE, '{"outputCode":"string","message":"string","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
+  (102001, 'default', 'platform', 'output.send', 'output.send', 'output', '发送到输出数据源', '将策略命中的告警发送到 HTTP/Kafka/飞书等输出数据源', TRUE, '{"outputCode":"string","message":"string","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102002, 'default', 'platform', 'webhook.call', 'webhook.call', 'system', '调用 HTTPS Webhook', '只允许异步 HTTPS Webhook', TRUE, '{"url":"string","method":"string","timeoutSeconds":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102003, 'default', 'platform', 'system.write_log', 'system.write_log', 'system', '写系统日志', '', FALSE, '{"title":"string","content":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102004, 'default', 'platform', 'security.block_ip', 'security.block_ip', 'security', '封禁 IP', '按 ip/sourceIp 封禁来源 IP', FALSE, '{"ip":"string","reason":"string","expiresMinutes":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
@@ -1785,32 +1768,32 @@ VALUES
   (102021, 'default', 'platform', 'risk.mark_risk', 'risk.mark_risk', 'risk', '标记风险', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_data_integration_output_source
-INSERT INTO shared.sys_data_integration_output_source (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
+INSERT INTO shared.sys_data_integration_output_source (id, tenant_id, name, code, output_type, config, status, remark, created_by, created_at)
 VALUES
-  (105001, 'default', '默认日志数据输出', 'rule-log', 'log', '{"level":"warning"}'::jsonb, 1, '规则引擎默认内置数据输出', 1, NOW())
+  (105001, 'default', '默认日志数据输出', 'strategy-log', 'log', '{"level":"warning"}'::jsonb, 1, '策略引擎默认内置数据输出', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_data_integration_source
 INSERT INTO shared.sys_data_integration_source (id, tenant_id, name, code, source_type, config, status, remark, created_by, created_at)
 VALUES
-  (104001, 'default', 'HTTP 通用数据源', 'risk-http', 'http', '{"token":""}'::jsonb, 1, '外部系统可通过 /api/v1/rule/ingest 推送事件，事件模型由请求 eventType 或 payload.eventType 决定', 1, NOW())
+  (104001, 'default', 'HTTP 通用数据源', 'risk-http', 'http', '{"token":""}'::jsonb, 1, '外部系统可通过 /api/v1/data-integration/ingest 推送事件，事件模型由请求 eventType 或 payload.eventType 决定', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_rule
 INSERT INTO shared.sys_rule (id, tenant_id, set_id, scope, name, code, event_type, decision_type, decision, condition_expression, condition_json, priority, stop_on_match, status, remark, created_by, created_at)
 VALUES
-  (103001, 'default', 100001, 'platform', '高危安全请求阻断', 'security_request_high_risk_deny', 'security.request', 'sync', 'deny', 'riskScore >= 85', '{}'::jsonb, 100, TRUE, 1, '内置 SQL 注入、路径穿越、SSRF 等高危探测阻断规则', 1, NOW()),
+  (103001, 'default', 100001, 'platform', '高危安全请求阻断', 'security_request_high_risk_deny', 'security.request', 'sync', 'deny', 'riskScore >= 85', '{}'::jsonb, 100, TRUE, 1, '内置 SQL 注入、路径穿越、SSRF 等高危探测阻断策略', 1, NOW()),
   (103002, 'default', 100002, 'platform', '登录失败次数过多锁定账号', 'auth_login_failed_lock', 'auth.login.failed', 'event', 'challenge', 'count >= 5', '{}'::jsonb, 90, TRUE, 1, '5 分钟内登录失败达到阈值后锁定账号', 1, NOW()),
   (103003, 'default', 100001, 'platform', '权限拒绝频繁探测', 'permission_denied_probe_review', 'permission.denied', 'event', 'review', 'count >= 5 || riskScore >= 60', '{}'::jsonb, 80, TRUE, 1, '越权探测和权限拒绝聚合告警', 1, NOW()),
-  (103004, 'default', 100001, 'platform', '外部接入高风险事件', 'data_ingest_high_risk_review', 'data.ingest', 'event', 'review', 'riskScore >= 80', '{}'::jsonb, 70, TRUE, 1, '外部 HTTP/Kafka/S3 接入数据的通用高风险告警规则', 1, NOW()),
-  (103005, 'default', 100001, 'platform', '定时任务失败告警', 'cron_task_failed_alert', 'cron.task.finished', 'event', 'review', 'status == "failed" || error != ""', '{}'::jsonb, 60, TRUE, 1, '任务日志异常接入后的默认告警规则', 1, NOW())
+  (103004, 'default', 100001, 'platform', '外部接入高风险事件', 'data_ingest_high_risk_review', 'data.ingest', 'event', 'review', 'riskScore >= 80', '{}'::jsonb, 70, TRUE, 1, '外部 HTTP/Kafka/S3 接入数据的通用高风险告警策略', 1, NOW()),
+  (103005, 'default', 100001, 'platform', '定时任务失败告警', 'cron_task_failed_alert', 'cron.task.finished', 'event', 'review', 'status == "failed" || error != ""', '{}'::jsonb, 60, TRUE, 1, '任务日志异常接入后的默认告警策略', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_rule_action
 INSERT INTO shared.sys_rule_action (id, tenant_id, rule_id, action_type, action_params, sort, status, created_by, created_at)
 VALUES
-  (103101, 'default', 103001, 'output.send', '{"outputCode":"rule-log","message":"高危安全请求已阻断"}'::jsonb, 0, 1, 1, NOW()),
+  (103101, 'default', 103001, 'output.send', '{"outputCode":"strategy-log","message":"高危安全请求已阻断"}'::jsonb, 0, 1, 1, NOW()),
   (103102, 'default', 103002, 'security.lock_account', '{"reason":"登录失败次数过多","expiresMinutes":30}'::jsonb, 0, 1, 1, NOW()),
-  (103103, 'default', 103003, 'output.send', '{"outputCode":"rule-log","message":"权限拒绝频繁探测"}'::jsonb, 0, 1, 1, NOW()),
-  (103104, 'default', 103004, 'output.send', '{"outputCode":"rule-log","message":"外部接入高风险事件"}'::jsonb, 0, 1, 1, NOW()),
-  (103105, 'default', 103005, 'output.send', '{"outputCode":"rule-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW())
+  (103103, 'default', 103003, 'output.send', '{"outputCode":"strategy-log","message":"权限拒绝频繁探测"}'::jsonb, 0, 1, 1, NOW()),
+  (103104, 'default', 103004, 'output.send', '{"outputCode":"strategy-log","message":"外部接入高风险事件"}'::jsonb, 0, 1, 1, NOW()),
+  (103105, 'default', 103005, 'output.send', '{"outputCode":"strategy-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
@@ -1830,8 +1813,8 @@ VALUES
   (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', '规则事件队列处理', 'rule', 'rule_event_queue', '0 */1 * * * *', 0, FALSE, 1, 0, '处理异步规则事件队列', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (805, 'default', '规则数据源拉取', 'rule', 'data_integration_source_poll', '0 */5 * * * *', 0, FALSE, 1, 1, '轮询 S3/日志等非流式数据清洗，Kafka 由输入 Runner 常驻消费', NULL, NULL, NULL, NOW(), NOW(), NULL)
+  (804, 'default', '策略事件队列处理', 'strategy', 'strategy_event_queue', '0 */1 * * * *', 0, FALSE, 1, 0, '处理异步策略事件队列', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (805, 'default', '数据集成数据源拉取', 'data-integration', 'data_integration_source_poll', '0 */5 * * * *', 0, FALSE, 1, 1, '轮询 S3/日志等非流式数据清洗，Kafka 由输入 Runner 常驻消费', NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)

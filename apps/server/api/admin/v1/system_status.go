@@ -2,7 +2,7 @@ package v1
 
 import "github.com/gogf/gf/v2/frame/g"
 
-type OpsCronLogListReq struct {
+type SystemCronLogListReq struct {
 	g.Meta   `path:"/cron-log/list" method:"get" tags:"系统管理" summary:"获取定时任务日志"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
@@ -10,12 +10,12 @@ type OpsCronLogListReq struct {
 	TaskName string `json:"taskName"`
 }
 
-type OpsCronLogListRes struct {
-	Items []OpsCronLogItem `json:"items"`
-	Total int              `json:"total"`
+type SystemCronLogListRes struct {
+	Items []SystemCronLogItem `json:"items"`
+	Total int                 `json:"total"`
 }
 
-type OpsCronLogItem struct {
+type SystemCronLogItem struct {
 	Id           int64  `json:"id,string"`
 	TenantId     string `json:"tenantId"`
 	TaskName     string `json:"taskName"`
@@ -27,7 +27,7 @@ type OpsCronLogItem struct {
 	FinishedAt   string `json:"finishedAt"`
 }
 
-type OpsMigrationListReq struct {
+type SystemMigrationListReq struct {
 	g.Meta   `path:"/migration/list" method:"get" tags:"系统管理" summary:"获取租户迁移状态"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
@@ -35,12 +35,12 @@ type OpsMigrationListReq struct {
 	TenantId string `json:"tenantId"`
 }
 
-type OpsMigrationListRes struct {
-	Items []OpsMigrationItem `json:"items"`
-	Total int                `json:"total"`
+type SystemMigrationListRes struct {
+	Items []SystemMigrationItem `json:"items"`
+	Total int                   `json:"total"`
 }
 
-type OpsMigrationItem struct {
+type SystemMigrationItem struct {
 	TenantId   string `json:"tenantId"`
 	SchemaName string `json:"schemaName"`
 	Version    string `json:"version"`
@@ -50,11 +50,11 @@ type OpsMigrationItem struct {
 	UpdatedAt  string `json:"updatedAt"`
 }
 
-type OpsStorageReq struct {
+type SystemStorageReq struct {
 	g.Meta `path:"/storage" method:"get" tags:"系统管理" summary:"获取存储状态"`
 }
 
-type OpsStorageRes struct {
+type SystemStorageRes struct {
 	Driver       string `json:"driver"`
 	FileCount    int64  `json:"fileCount"`
 	TotalSize    int64  `json:"totalSize"`

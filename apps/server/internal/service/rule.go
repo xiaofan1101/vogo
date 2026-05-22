@@ -88,7 +88,7 @@ func DataIntegration() *sRule {
 	return ruleService
 }
 
-var ruleActionDefinitions = []v1.RuleActionDefinition{
+var ruleActionDefinitions = []v1.StrategyActionDefinition{
 	{ActionType: "member.add_points", ExecutorType: "member.add_points", Group: "member", Title: "增加会员积分", Description: "按 memberId 增加积分并写入积分流水", ParamSchema: map[string]string{"memberId": "int", "points": "int", "reason": "string"}, Status: 1},
 	{ActionType: "member.deduct_points", ExecutorType: "member.deduct_points", Group: "member", Title: "扣减会员积分", Description: "按 memberId 扣减积分并写入积分流水", ParamSchema: map[string]string{"memberId": "int", "points": "int", "reason": "string"}, Status: 1},
 	{ActionType: "member.adjust_level", ExecutorType: "member.adjust_level", Group: "member", Title: "调整会员等级", ParamSchema: map[string]string{"memberId": "int", "levelId": "int"}, Status: 1},
@@ -98,7 +98,7 @@ var ruleActionDefinitions = []v1.RuleActionDefinition{
 	{ActionType: "system.trigger_cron", ExecutorType: "system.trigger_cron", Group: "system", Title: "触发定时任务", AsyncOnly: true, ParamSchema: map[string]string{"cronId": "int", "invokeTarget": "string"}, Status: 1},
 	{ActionType: "system.write_log", ExecutorType: "system.write_log", Group: "system", Title: "写系统日志", ParamSchema: map[string]string{"title": "string", "content": "string"}, Status: 1},
 	{ActionType: "webhook.call", ExecutorType: "webhook.call", Group: "system", Title: "调用 HTTPS Webhook", Description: "只允许异步 HTTPS Webhook", AsyncOnly: true, ParamSchema: map[string]string{"url": "string", "method": "string", "timeoutSeconds": "int"}, Status: 1},
-	{ActionType: "output.send", ExecutorType: "output.send", Group: "output", Title: "发送到输出数据源", Description: "将规则命中的告警发送到 HTTP/Kafka/飞书等输出数据源", ParamSchema: map[string]string{"outputCode": "string", "message": "string", "payload": "object"}, Status: 1},
+	{ActionType: "output.send", ExecutorType: "output.send", Group: "output", Title: "发送到输出数据源", Description: "将策略命中的告警发送到 HTTP/Kafka/飞书等输出数据源", ParamSchema: map[string]string{"outputCode": "string", "message": "string", "payload": "object"}, Status: 1},
 	{ActionType: "risk.deny", ExecutorType: "risk.deny", Group: "risk", Title: "拒绝操作", ParamSchema: map[string]string{"reason": "string"}, Status: 1},
 	{ActionType: "risk.review", ExecutorType: "risk.review", Group: "risk", Title: "要求审核", ParamSchema: map[string]string{"reason": "string", "queue": "string"}, Status: 1},
 	{ActionType: "risk.challenge", ExecutorType: "risk.challenge", Group: "risk", Title: "要求二次校验", ParamSchema: map[string]string{"challengeType": "string"}, Status: 1},
@@ -112,7 +112,7 @@ var ruleActionDefinitions = []v1.RuleActionDefinition{
 	{ActionType: "security.write_event", ExecutorType: "security.write_event", Group: "security", Title: "写安全事件", ParamSchema: map[string]string{"attackType": "string", "riskLevel": "string", "riskScore": "int"}, Status: 1},
 }
 
-var allowedRuleActionSet = func() map[string]struct{} {
+var allowedStrategyActionSet = func() map[string]struct{} {
 	result := make(map[string]struct{}, len(ruleActionDefinitions))
 	for _, item := range ruleActionDefinitions {
 		result[item.ActionType] = struct{}{}
@@ -365,8 +365,8 @@ func toBool(value any) bool {
 	}
 }
 
-func isAllowedRuleAction(actionType string) bool {
-	_, ok := allowedRuleActionSet[strings.TrimSpace(actionType)]
+func isAllowedStrategyAction(actionType string) bool {
+	_, ok := allowedStrategyActionSet[strings.TrimSpace(actionType)]
 	return ok
 }
 
@@ -394,21 +394,21 @@ func signFeishuBot(timestamp, secret string) string {
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func findRuleActionDefinition(actionType string) (v1.RuleActionDefinition, bool) {
+func findStrategyActionDefinition(actionType string) (v1.StrategyActionDefinition, bool) {
 	actionType = strings.TrimSpace(actionType)
 	for _, item := range ruleActionDefinitions {
 		if item.ActionType == actionType {
 			return item, true
 		}
 	}
-	return v1.RuleActionDefinition{}, false
+	return v1.StrategyActionDefinition{}, false
 }
 
-func ruleActionDefinitionEnabled(definition v1.RuleActionDefinition) bool {
+func ruleActionDefinitionEnabled(definition v1.StrategyActionDefinition) bool {
 	return strings.TrimSpace(definition.ActionType) != "" && definition.Status != 0
 }
 
-func ruleActionExecutorAllowed(definition v1.RuleActionDefinition) bool {
+func ruleActionExecutorAllowed(definition v1.StrategyActionDefinition) bool {
 	switch strings.TrimSpace(definition.ExecutorType) {
 	case "risk.deny", "risk.review", "risk.challenge", "risk.mark_risk", "security.alert", "security.raise_risk",
 		"security.kick_session", "member.record_event", "system.notice", "system.trigger_cron", "webhook.call",
@@ -478,7 +478,7 @@ func filterDefaultDataIntegrationFieldTemplates(req *v1.DataIntegrationFieldTemp
 	return filtered
 }
 
-func (s *sRule) loadActionDefinitions(ctx context.Context, where string, args ...interface{}) (v1.RuleActionListRes, error) {
+func (s *sRule) loadActionDefinitions(ctx context.Context, where string, args ...interface{}) (v1.StrategyActionListRes, error) {
 	var rows []struct {
 		Id           int64  `json:"id"`
 		TenantId     string `json:"tenant_id"`
@@ -503,9 +503,9 @@ func (s *sRule) loadActionDefinitions(ctx context.Context, where string, args ..
 		 ORDER BY action_group ASC, action_type ASC, id ASC`, where), args...).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make(v1.RuleActionListRes, 0, len(rows))
+	items := make(v1.StrategyActionListRes, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.RuleActionDefinition{
+		items = append(items, v1.StrategyActionDefinition{
 			Id: row.Id, TenantId: row.TenantId, Scope: row.Scope, ActionType: row.ActionType, ExecutorType: row.ExecutorType,
 			Group: row.Group, Title: row.Title, Description: row.Description, AsyncOnly: row.AsyncOnly,
 			ParamSchema: parseRuleStringMap(row.ParamSchema), ConfigSchema: parseRuleConfig(row.ConfigSchema),
@@ -515,23 +515,23 @@ func (s *sRule) loadActionDefinitions(ctx context.Context, where string, args ..
 	return items, nil
 }
 
-func (s *sRule) loadActionDefinition(ctx context.Context, tenantId, actionType string) (v1.RuleActionDefinition, bool, error) {
+func (s *sRule) loadActionDefinition(ctx context.Context, tenantId, actionType string) (v1.StrategyActionDefinition, bool, error) {
 	items, err := s.loadActionDefinitions(ctx,
 		"deleted_at IS NULL AND status=1 AND action_type=$1 AND ((scope='platform' AND tenant_id='default') OR tenant_id=$2)",
 		strings.TrimSpace(actionType), tenantId,
 	)
 	if err != nil {
-		if item, ok := findRuleActionDefinition(actionType); ok {
+		if item, ok := findStrategyActionDefinition(actionType); ok {
 			return item, true, nil
 		}
-		return v1.RuleActionDefinition{}, false, err
+		return v1.StrategyActionDefinition{}, false, err
 	}
 	for _, item := range items {
 		if ruleActionDefinitionEnabled(item) && ruleActionExecutorAllowed(item) {
 			return item, true, nil
 		}
 	}
-	return v1.RuleActionDefinition{}, false, nil
+	return v1.StrategyActionDefinition{}, false, nil
 }
 
 func (s *sRule) eventFields(ctx context.Context, eventType string) []v1.DataIntegrationFieldItem {
@@ -553,7 +553,7 @@ func ruleAppliesToTenant(scope, ruleTenantId, currentTenantId string) bool {
 	}
 }
 
-func (s *sRule) SetList(ctx context.Context, req *v1.RuleSetListReq) (*v1.RuleSetListRes, error) {
+func (s *sRule) SetList(ctx context.Context, req *v1.StrategySetListReq) (*v1.StrategySetListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "rs.deleted_at IS NULL AND ((rs.scope='platform' AND rs.tenant_id='default') OR rs.tenant_id=$1)"
 	args := []interface{}{tenantId}
@@ -595,17 +595,17 @@ func (s *sRule) SetList(ctx context.Context, req *v1.RuleSetListReq) (*v1.RuleSe
 		 ORDER BY rs.sort ASC, rs.created_at DESC, rs.id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.RuleSetItem
+	var items []v1.StrategySetItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.RuleSetItem{}
+		items = []v1.StrategySetItem{}
 	}
-	return &v1.RuleSetListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.StrategySetListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sRule) SetEdit(ctx context.Context, req *v1.RuleSetEditReq) (*v1.RuleSetEditRes, error) {
+func (s *sRule) SetEdit(ctx context.Context, req *v1.StrategySetEditReq) (*v1.StrategySetEditRes, error) {
 	currentTenantId := tenantIdFromContext(ctx)
 	tenantId := currentTenantId
 	if req.Scope == "" {
@@ -613,12 +613,12 @@ func (s *sRule) SetEdit(ctx context.Context, req *v1.RuleSetEditReq) (*v1.RuleSe
 	}
 	if req.Scope == "platform" {
 		if currentTenantId != "default" {
-			return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台租户可以维护平台规则集")
+			return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台租户可以维护平台策略集")
 		}
 		tenantId = "default"
 	}
 	if req.Scope != "tenant" && req.Scope != "platform" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "规则集作用域无效")
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "策略集作用域无效")
 	}
 	if req.Scene == "" {
 		req.Scene = "risk"
@@ -635,7 +635,7 @@ func (s *sRule) SetEdit(ctx context.Context, req *v1.RuleSetEditReq) (*v1.RuleSe
 			 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
 			req.Scope, req.Name, req.Code, req.Scene, req.Status, req.Sort, req.Remark, userIdFromContext(ctx), id, tenantId,
 		)
-		return &v1.RuleSetEditRes{Id: id}, err
+		return &v1.StrategySetEditRes{Id: id}, err
 	}
 	id = utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx, `
@@ -644,7 +644,7 @@ func (s *sRule) SetEdit(ctx context.Context, req *v1.RuleSetEditReq) (*v1.RuleSe
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())`,
 		id, tenantId, req.Scope, req.Name, req.Code, req.Scene, req.Status, req.Sort, req.Remark, userIdFromContext(ctx),
 	)
-	return &v1.RuleSetEditRes{Id: id}, err
+	return &v1.StrategySetEditRes{Id: id}, err
 }
 
 func (s *sRule) SetDelete(ctx context.Context, ids []int64) error {
@@ -862,13 +862,13 @@ func (s *sRule) loadDataIntegrationSourceMeta(ctx context.Context, sourceId int6
 	return row, nil
 }
 
-func (s *sRule) loadDataIntegrationOutputSourceMeta(ctx context.Context, sinkId int64) (ruleEndpointMeta, error) {
+func (s *sRule) loadDataIntegrationOutputSourceMeta(ctx context.Context, outputSourceId int64) (ruleEndpointMeta, error) {
 	var row ruleEndpointMeta
 	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, code, sink_type AS endpoint_type
+		`SELECT id, code, output_type AS endpoint_type
 		   FROM sys_data_integration_output_source
 		  WHERE id=$1 AND tenant_id=$2 AND status=1 AND deleted_at IS NULL`,
-		sinkId, tenantIdFromContext(ctx),
+		outputSourceId, tenantIdFromContext(ctx),
 	).Scan(&row)
 	if err != nil {
 		if isNoRowsError(err) {
@@ -1265,7 +1265,7 @@ func (s *sRule) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOut
 		argIdx++
 	}
 	if req.OutputType != "" {
-		where += fmt.Sprintf(" AND sink.sink_type = $%d", argIdx)
+		where += fmt.Sprintf(" AND sink.output_type = $%d", argIdx)
 		args = append(args, strings.ToLower(strings.TrimSpace(req.OutputType)))
 		argIdx++
 	}
@@ -1289,7 +1289,7 @@ func (s *sRule) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOut
 	}
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT sink.id, sink.tenant_id, sink.name, sink.code, sink.sink_type, sink.config::text AS config, sink.status, sink.remark, sink.created_at
+		SELECT sink.id, sink.tenant_id, sink.name, sink.code, sink.output_type, sink.config::text AS config, sink.status, sink.remark, sink.created_at
 		  FROM sys_data_integration_output_source sink
 		  `+creatorJoin+`
 		 WHERE %s
@@ -1301,7 +1301,7 @@ func (s *sRule) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOut
 		TenantId   string `json:"tenant_id"`
 		Name       string `json:"name"`
 		Code       string `json:"code"`
-		OutputType string `json:"sink_type"`
+		OutputType string `json:"output_type"`
 		Config     string `json:"config"`
 		Status     int    `json:"status"`
 		Remark     string `json:"remark"`
@@ -1346,7 +1346,7 @@ func (s *sRule) OutputSourceEdit(ctx context.Context, req *v1.DataIntegrationOut
 	if id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx, `
 			UPDATE sys_data_integration_output_source
-			   SET name=$1, code=$2, sink_type=$3, config=CAST($4 AS jsonb), status=$5, remark=$6,
+			   SET name=$1, code=$2, output_type=$3, config=CAST($4 AS jsonb), status=$5, remark=$6,
 			       updated_by=$7, updated_at=NOW()
 			 WHERE id=$8 AND tenant_id=$9 AND deleted_at IS NULL`,
 			req.Name, req.Code, outputType, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
@@ -1356,7 +1356,7 @@ func (s *sRule) OutputSourceEdit(ctx context.Context, req *v1.DataIntegrationOut
 	id = utility.GenID()
 	_, err = g.DB().Ctx(ctx).Exec(ctx, `
 		INSERT INTO sys_data_integration_output_source
-		    (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
+		    (id, tenant_id, name, code, output_type, config, status, remark, created_by, created_at)
 		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),$7,$8,$9,NOW())`,
 		id, tenantIdFromContext(ctx), req.Name, req.Code, outputType, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
 	)
@@ -1401,7 +1401,7 @@ func (s *sRule) OutputSourceTest(ctx context.Context, req *v1.DataIntegrationOut
 	}
 	message := strings.TrimSpace(req.Message)
 	if message == "" {
-		message = "Vogo 规则引擎测试告警"
+		message = "Vogo 策略引擎测试告警"
 	}
 	if err := sendOutputPayload(ctx, outputType, req.Config, map[string]any{"message": message}); err != nil {
 		return &v1.DataIntegrationOutputSourceTestRes{Success: false, Message: err.Error()}, nil
@@ -1409,161 +1409,7 @@ func (s *sRule) OutputSourceTest(ctx context.Context, req *v1.DataIntegrationOut
 	return &v1.DataIntegrationOutputSourceTestRes{Success: true, Message: "数据输出测试成功"}, nil
 }
 
-func (s *sRule) OutputRouteList(ctx context.Context, req *v1.RuleOutputRouteListReq) (*v1.RuleOutputRouteListRes, error) {
-	tenantId := tenantIdFromContext(ctx)
-	where := "r.tenant_id = $1 AND r.deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-	if req.Keyword != "" {
-		where += fmt.Sprintf(" AND (r.name ILIKE $%d OR r.code ILIKE $%d)", argIdx, argIdx+1)
-		keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-		args = append(args, keyword, keyword)
-		argIdx += 2
-	}
-	if req.SinkType != "" {
-		where += fmt.Sprintf(" AND s.sink_type = $%d", argIdx)
-		args = append(args, strings.ToLower(strings.TrimSpace(req.SinkType)))
-		argIdx++
-	}
-	if req.Status >= 0 {
-		where += fmt.Sprintf(" AND r.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	dataScope, err := Role().CurrentDataScope(ctx)
-	if err != nil {
-		return nil, err
-	}
-	creatorJoin := buildCreatorDataScopeJoin("r", "creator")
-	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
-	where += dataScopeCondition
-	args = append(args, dataScopeArgs...)
-	argIdx = nextIdx
-	totalVal, err := g.DB().Ctx(ctx).Raw(`
-		SELECT COUNT(*)
-		  FROM sys_rule_output_route r
-		  `+creatorJoin+`
-		  LEFT JOIN sys_data_integration_output_source s ON s.id=r.sink_id AND s.tenant_id=r.tenant_id AND s.deleted_at IS NULL
-		 WHERE `+where, args...).Value()
-	if err != nil {
-		return nil, err
-	}
-	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT r.id, r.tenant_id, r.sink_id, COALESCE(s.code,'') AS sink_code, COALESCE(s.sink_type,'') AS sink_type,
-		       r.name, r.code, r.event_type, r.config::text AS config, r.status, r.remark, r.created_at
-		  FROM sys_rule_output_route r
-		  `+creatorJoin+`
-		  LEFT JOIN sys_data_integration_output_source s ON s.id=r.sink_id AND s.tenant_id=r.tenant_id AND s.deleted_at IS NULL
-		 WHERE %s
-		 ORDER BY r.created_at DESC, r.id DESC
-		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-	var rows []struct {
-		Id        int64  `json:"id"`
-		TenantId  string `json:"tenant_id"`
-		SinkId    int64  `json:"sink_id"`
-		SinkCode  string `json:"sink_code"`
-		SinkType  string `json:"sink_type"`
-		Name      string `json:"name"`
-		Code      string `json:"code"`
-		EventType string `json:"event_type"`
-		Config    string `json:"config"`
-		Status    int    `json:"status"`
-		Remark    string `json:"remark"`
-		CreatedAt string `json:"created_at"`
-	}
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&rows); err != nil {
-		return nil, err
-	}
-	items := make([]v1.RuleOutputRouteItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, v1.RuleOutputRouteItem{
-			Id: row.Id, TenantId: row.TenantId, SinkId: row.SinkId, SinkCode: row.SinkCode, SinkType: row.SinkType,
-			Name: row.Name, Code: row.Code, EventType: row.EventType, Config: maskRuleEndpointConfig(parseRuleConfig(row.Config)),
-			Status: row.Status, Remark: row.Remark, CreatedAt: row.CreatedAt,
-		})
-	}
-	return &v1.RuleOutputRouteListRes{Items: items, Total: totalVal.Int()}, nil
-}
-
-func (s *sRule) OutputRouteEdit(ctx context.Context, req *v1.RuleOutputRouteEditReq) (*v1.RuleOutputRouteEditRes, error) {
-	if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_output_source", "sink", req.SinkId); err != nil {
-		return nil, err
-	}
-	sink, err := s.loadDataIntegrationOutputSourceMeta(ctx, req.SinkId)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateRuleOutputRouteConfig(sink.EndpointType, req.Config); err != nil {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), err.Error())
-	}
-	config := req.Config
-	id := req.Id
-	if id > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "sys_rule_output_route", "r", id); err != nil {
-			return nil, err
-		}
-		current, err := s.loadRuleEndpointConfig(ctx, "sys_rule_output_route", id, tenantIdFromContext(ctx))
-		if err != nil {
-			return nil, normalizeRuleEndpointConfigLoadError(err, "输出任务")
-		}
-		config = mergeMaskedRuleEndpointConfig(current, config)
-	}
-	encryptedConfig, err := encryptRuleEndpointConfig(config, ruleConfigAesKey(ctx))
-	if err != nil {
-		return nil, err
-	}
-	configJSON := encodeRuleConfig(encryptedConfig)
-	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_rule_output_route
-			   SET sink_id=$1, name=$2, code=$3, event_type=$4, config=CAST($5 AS jsonb), status=$6, remark=$7,
-			       updated_by=$8, updated_at=NOW()
-			 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
-			req.SinkId, req.Name, req.Code, req.EventType, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-		)
-		return &v1.RuleOutputRouteEditRes{Id: id}, err
-	}
-	id = utility.GenID()
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_rule_output_route
-		    (id, tenant_id, sink_id, name, code, event_type, config, status, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),$8,$9,$10,NOW())`,
-		id, tenantIdFromContext(ctx), req.SinkId, req.Name, req.Code, req.EventType, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
-	)
-	return &v1.RuleOutputRouteEditRes{Id: id}, err
-}
-
-func (s *sRule) OutputRouteDelete(ctx context.Context, ids []int64) error {
-	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
-	for _, id := range ids {
-		if err := checkCreatorDataScopeAccess(ctx, "sys_rule_output_route", "r", id); err != nil {
-			return err
-		}
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_rule_output_route SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), now, id, tenantId,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *sRule) SetOutputRouteStatus(ctx context.Context, id int64, status int) error {
-	if err := checkCreatorDataScopeAccess(ctx, "sys_rule_output_route", "r", id); err != nil {
-		return err
-	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_rule_output_route SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-		status, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-	)
-	return err
-}
-
-func (s *sRule) Ingest(ctx context.Context, req *v1.RuleIngestReq) (*v1.RuleIngestRes, error) {
+func (s *sRule) Ingest(ctx context.Context, req *v1.DataIntegrationIngestReq) (*v1.DataIntegrationIngestRes, error) {
 	tenantId := normalizeTenantId(req.TenantId)
 	var result *RuleDecisionResult
 	var eventId int64
@@ -1643,7 +1489,7 @@ func (s *sRule) Ingest(ctx context.Context, req *v1.RuleIngestReq) (*v1.RuleInge
 	if result == nil {
 		result = &RuleDecisionResult{Decision: RuleDecisionAllow}
 	}
-	return &v1.RuleIngestRes{
+	return &v1.DataIntegrationIngestRes{
 		Decision: string(result.Decision),
 		Reason:   result.Reason,
 		EventId:  eventId,
@@ -1651,7 +1497,7 @@ func (s *sRule) Ingest(ctx context.Context, req *v1.RuleIngestReq) (*v1.RuleInge
 	}, nil
 }
 
-func (s *sRule) List(ctx context.Context, req *v1.RuleListReq) (*v1.RuleListRes, error) {
+func (s *sRule) List(ctx context.Context, req *v1.StrategyListReq) (*v1.StrategyListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "r.deleted_at IS NULL AND ((r.scope='platform' AND r.tenant_id='default') OR r.tenant_id=$1)"
 	args := []interface{}{tenantId}
@@ -1721,11 +1567,11 @@ func (s *sRule) List(ctx context.Context, req *v1.RuleListReq) (*v1.RuleListRes,
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make([]v1.RuleItem, 0, len(rows))
+	items := make([]v1.StrategyItem, 0, len(rows))
 	for _, row := range rows {
 		conditionJson := map[string]any{}
 		_ = json.Unmarshal([]byte(row.ConditionJson), &conditionJson)
-		items = append(items, v1.RuleItem{
+		items = append(items, v1.StrategyItem{
 			Id: row.Id, TenantId: row.TenantId, SetId: row.SetId, Scope: row.Scope, Name: row.Name, Code: row.Code,
 			EventType: row.EventType, DecisionType: row.DecisionType, Decision: row.Decision,
 			ConditionExpression: row.ConditionExpression, ConditionJson: conditionJson, Priority: row.Priority,
@@ -1739,18 +1585,18 @@ func (s *sRule) List(ctx context.Context, req *v1.RuleListReq) (*v1.RuleListRes,
 		}
 		items[i].Actions = actions
 	}
-	return &v1.RuleListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.StrategyListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sRule) Edit(ctx context.Context, req *v1.RuleEditReq) (*v1.RuleEditRes, error) {
-	if err := s.validateRuleEdit(ctx, req); err != nil {
+func (s *sRule) Edit(ctx context.Context, req *v1.StrategyEditReq) (*v1.StrategyEditRes, error) {
+	if err := s.validateStrategyEdit(ctx, req); err != nil {
 		return nil, err
 	}
 	currentTenantId := tenantIdFromContext(ctx)
 	tenantId := currentTenantId
 	if req.Scope == "platform" {
 		if currentTenantId != "default" {
-			return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台租户可以维护平台规则")
+			return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台租户可以维护平台策略")
 		}
 		tenantId = "default"
 	}
@@ -1818,15 +1664,15 @@ func (s *sRule) Edit(ctx context.Context, req *v1.RuleEditReq) (*v1.RuleEditRes,
 	if err != nil {
 		return nil, err
 	}
-	return &v1.RuleEditRes{Id: ruleId}, nil
+	return &v1.StrategyEditRes{Id: ruleId}, nil
 }
 
-func (s *sRule) validateRuleEdit(ctx context.Context, req *v1.RuleEditReq) error {
+func (s *sRule) validateStrategyEdit(ctx context.Context, req *v1.StrategyEditReq) error {
 	if req.Scope == "" {
 		req.Scope = "tenant"
 	}
 	if req.Scope != "tenant" && req.Scope != "platform" {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "规则作用域无效")
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "策略作用域无效")
 	}
 	if req.DecisionType == "" {
 		req.DecisionType = "event"
@@ -1837,7 +1683,7 @@ func (s *sRule) validateRuleEdit(ctx context.Context, req *v1.RuleEditReq) error
 	switch RuleDecision(req.Decision) {
 	case RuleDecisionAllow, RuleDecisionDeny, RuleDecisionReview, RuleDecisionChallenge:
 	default:
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "规则决策无效")
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "策略决策无效")
 	}
 	if _, err := evaluateRuleExpressionWithFields(req.ConditionExpression, map[string]any{}, s.eventFields(ctx, req.EventType)); err != nil {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "CEL 表达式无效: "+err.Error())
@@ -1890,20 +1736,20 @@ func (s *sRule) SetStatus(ctx context.Context, id int64, status int) error {
 	return err
 }
 
-func (s *sRule) Test(ctx context.Context, req *v1.RuleTestReq) (*v1.RuleTestRes, error) {
+func (s *sRule) Test(ctx context.Context, req *v1.StrategyTestReq) (*v1.StrategyTestRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	for _, action := range req.Actions {
 		if _, ok, err := s.loadActionDefinition(ctx, tenantId, action.ActionType); err != nil {
 			return nil, err
 		} else if !ok {
-			return &v1.RuleTestRes{Matched: false, Error: "动作定义不存在或已停用: " + action.ActionType}, nil
+			return &v1.StrategyTestRes{Matched: false, Error: "动作定义不存在或已停用: " + action.ActionType}, nil
 		}
 	}
 	matched, err := evaluateRuleExpressionWithFields(req.ConditionExpression, req.Context, s.eventFields(ctx, req.EventType))
 	if err != nil {
-		return &v1.RuleTestRes{Matched: false, Error: err.Error()}, nil
+		return &v1.StrategyTestRes{Matched: false, Error: err.Error()}, nil
 	}
-	return &v1.RuleTestRes{Matched: matched}, nil
+	return &v1.StrategyTestRes{Matched: matched}, nil
 }
 
 func (s *sRule) FieldTemplates(ctx context.Context, req *v1.DataIntegrationFieldTemplateListReq) (v1.DataIntegrationFieldTemplateListRes, error) {
@@ -1996,9 +1842,9 @@ func (s *sRule) SetFieldTemplateStatus(ctx context.Context, id int64, status int
 	return setRuleMetadataStatus(ctx, "sys_data_integration_field_template", id, status)
 }
 
-func (s *sRule) ActionDefinitions(ctx context.Context, req *v1.RuleActionListReq) (v1.RuleActionListRes, error) {
+func (s *sRule) ActionDefinitions(ctx context.Context, req *v1.StrategyActionListReq) (v1.StrategyActionListRes, error) {
 	if req == nil {
-		req = &v1.RuleActionListReq{Status: -1}
+		req = &v1.StrategyActionListReq{Status: -1}
 	}
 	tenantId := tenantIdFromContext(ctx)
 	where := "deleted_at IS NULL AND ((scope='platform' AND tenant_id='default') OR tenant_id=$1)"
@@ -2020,21 +1866,21 @@ func (s *sRule) ActionDefinitions(ctx context.Context, req *v1.RuleActionListReq
 	}
 	items, err := s.loadActionDefinitions(ctx, where, args...)
 	if err != nil {
-		result := make(v1.RuleActionListRes, len(ruleActionDefinitions))
+		result := make(v1.StrategyActionListRes, len(ruleActionDefinitions))
 		copy(result, ruleActionDefinitions)
 		return result, nil
 	}
 	return items, nil
 }
 
-func (s *sRule) ActionDefinitionEdit(ctx context.Context, req *v1.RuleActionEditReq) (*v1.RuleActionEditRes, error) {
+func (s *sRule) ActionDefinitionEdit(ctx context.Context, req *v1.StrategyActionEditReq) (*v1.StrategyActionEditRes, error) {
 	if req.Scope == "" {
 		req.Scope = "tenant"
 	}
 	if err := validateRuleScopeForCurrentTenant(ctx, req.Scope); err != nil {
 		return nil, err
 	}
-	if !ruleActionExecutorAllowed(v1.RuleActionDefinition{ExecutorType: req.ExecutorType}) {
+	if !ruleActionExecutorAllowed(v1.StrategyActionDefinition{ExecutorType: req.ExecutorType}) {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "执行器类型不允许")
 	}
 	tenantId := tenantIdForRuleScope(ctx, req.Scope)
@@ -2051,7 +1897,7 @@ func (s *sRule) ActionDefinitionEdit(ctx context.Context, req *v1.RuleActionEdit
 			req.Scope, req.ActionType, req.ExecutorType, req.Group, req.Title, req.Description, req.AsyncOnly,
 			paramJSON, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantId,
 		)
-		return &v1.RuleActionEditRes{Id: id}, err
+		return &v1.StrategyActionEditRes{Id: id}, err
 	}
 	id = utility.GenID()
 	_, err := g.DB().Ctx(ctx).Exec(ctx, `
@@ -2062,7 +1908,7 @@ func (s *sRule) ActionDefinitionEdit(ctx context.Context, req *v1.RuleActionEdit
 		id, tenantId, req.Scope, req.ActionType, req.ExecutorType, req.Group, req.Title, req.Description, req.AsyncOnly,
 		paramJSON, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
 	)
-	return &v1.RuleActionEditRes{Id: id}, err
+	return &v1.StrategyActionEditRes{Id: id}, err
 }
 
 func (s *sRule) ActionDefinitionDelete(ctx context.Context, ids []int64) error {
@@ -2073,7 +1919,7 @@ func (s *sRule) SetActionDefinitionStatus(ctx context.Context, id int64, status 
 	return setRuleMetadataStatus(ctx, "sys_rule_action_definition", id, status)
 }
 
-func (s *sRule) LogList(ctx context.Context, req *v1.RuleLogListReq) (*v1.RuleLogListRes, error) {
+func (s *sRule) LogList(ctx context.Context, req *v1.StrategyLogListReq) (*v1.StrategyLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "tenant_id = $1"
 	args := []interface{}{tenantId}
@@ -2108,17 +1954,17 @@ func (s *sRule) LogList(ctx context.Context, req *v1.RuleLogListReq) (*v1.RuleLo
 		 ORDER BY created_at DESC, id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.RuleLogItem
+	var items []v1.StrategyLogItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.RuleLogItem{}
+		items = []v1.StrategyLogItem{}
 	}
-	return &v1.RuleLogListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.StrategyLogListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sRule) IngestLogList(ctx context.Context, req *v1.RuleIngestLogListReq) (*v1.RuleIngestLogListRes, error) {
+func (s *sRule) IngestLogList(ctx context.Context, req *v1.StrategyIngestLogListReq) (*v1.StrategyIngestLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "tenant_id = $1"
 	args := []interface{}{tenantId}
@@ -2151,29 +1997,29 @@ func (s *sRule) IngestLogList(ctx context.Context, req *v1.RuleIngestLogListReq)
 		 ORDER BY created_at DESC, id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.RuleIngestLogItem
+	var items []v1.StrategyIngestLogItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.RuleIngestLogItem{}
+		items = []v1.StrategyIngestLogItem{}
 	}
-	return &v1.RuleIngestLogListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.StrategyIngestLogListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sRule) OutputLogList(ctx context.Context, req *v1.RuleOutputLogListReq) (*v1.RuleOutputLogListRes, error) {
+func (s *sRule) OutputLogList(ctx context.Context, req *v1.StrategyOutputLogListReq) (*v1.StrategyOutputLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "tenant_id = $1"
 	args := []interface{}{tenantId}
 	argIdx := 2
-	if req.SinkCode != "" {
-		where += fmt.Sprintf(" AND sink_code = $%d", argIdx)
-		args = append(args, strings.TrimSpace(req.SinkCode))
+	if req.OutputCode != "" {
+		where += fmt.Sprintf(" AND output_code = $%d", argIdx)
+		args = append(args, strings.TrimSpace(req.OutputCode))
 		argIdx++
 	}
-	if req.SinkType != "" {
-		where += fmt.Sprintf(" AND sink_type = $%d", argIdx)
-		args = append(args, strings.TrimSpace(req.SinkType))
+	if req.OutputType != "" {
+		where += fmt.Sprintf(" AND output_type = $%d", argIdx)
+		args = append(args, strings.TrimSpace(req.OutputType))
 		argIdx++
 	}
 	if req.Status != "" {
@@ -2187,23 +2033,23 @@ func (s *sRule) OutputLogList(ctx context.Context, req *v1.RuleOutputLogListReq)
 	}
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT id, sink_id, sink_code, sink_type, event_type, payload::text AS payload, status, error, created_at
+		SELECT id, output_source_id, output_code, output_type, event_type, payload::text AS payload, status, error, created_at
 		  FROM sys_rule_output_log
 		 WHERE %s
 		 ORDER BY created_at DESC, id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.RuleOutputLogItem
+	var items []v1.StrategyOutputLogItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.RuleOutputLogItem{}
+		items = []v1.StrategyOutputLogItem{}
 	}
-	return &v1.RuleOutputLogListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.StrategyOutputLogListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sRule) EventQueueList(ctx context.Context, req *v1.RuleEventQueueListReq) (*v1.RuleEventQueueListRes, error) {
+func (s *sRule) EventQueueList(ctx context.Context, req *v1.StrategyEventQueueListReq) (*v1.StrategyEventQueueListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "tenant_id = $1"
 	args := []interface{}{tenantId}
@@ -2230,14 +2076,14 @@ func (s *sRule) EventQueueList(ctx context.Context, req *v1.RuleEventQueueListRe
 		 ORDER BY created_at DESC, id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
-	var items []v1.RuleEventQueueItem
+	var items []v1.StrategyEventQueueItem
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.RuleEventQueueItem{}
+		items = []v1.StrategyEventQueueItem{}
 	}
-	return &v1.RuleEventQueueListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.StrategyEventQueueListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
 func (s *sRule) EventQueueRetry(ctx context.Context, ids []int64) error {
@@ -2255,9 +2101,9 @@ func (s *sRule) EventQueueRetry(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-func (s *sRule) RuntimeStats(ctx context.Context, req *v1.RuleRuntimeStatsReq) (*v1.RuleRuntimeStatsRes, error) {
+func (s *sRule) RuntimeStats(ctx context.Context, req *v1.StrategyRuntimeStatsReq) (*v1.StrategyRuntimeStatsRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	res := &v1.RuleRuntimeStatsRes{}
+	res := &v1.StrategyRuntimeStatsRes{}
 	if value, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_rule_event_queue WHERE tenant_id=$1 AND status='pending'`, tenantId).Value(); err != nil {
 		return nil, err
 	} else {
@@ -2303,13 +2149,13 @@ func (s *sRule) Decide(ctx context.Context, input RuleInput) (*RuleDecisionResul
 		matched, evalErr := evaluateRuleExpressionWithFields(rule.ConditionExpression, vars, fields)
 		if evalErr != nil {
 			if logErr := s.recordExecutionLog(ctx, input.TenantId, rule.Id, input.EventType, string(result.Decision), matched, vars, result, nil, evalErr, time.Since(start)); logErr != nil {
-				g.Log().Warningf(ctx, "写入规则执行日志失败: %v", logErr)
+				g.Log().Warningf(ctx, "写入策略执行日志失败: %v", logErr)
 			}
 			return nil, evalErr
 		}
 		if !matched {
 			if logErr := s.recordExecutionLog(ctx, input.TenantId, rule.Id, input.EventType, string(result.Decision), false, vars, result, nil, nil, time.Since(start)); logErr != nil {
-				g.Log().Warningf(ctx, "写入规则执行日志失败: %v", logErr)
+				g.Log().Warningf(ctx, "写入策略执行日志失败: %v", logErr)
 			}
 			continue
 		}
@@ -2319,14 +2165,14 @@ func (s *sRule) Decide(ctx context.Context, input RuleInput) (*RuleDecisionResul
 		actions, actionErr := s.loadActions(ctx, rule.TenantId, rule.Id)
 		if actionErr != nil {
 			if logErr := s.recordExecutionLog(ctx, input.TenantId, rule.Id, input.EventType, string(result.Decision), true, vars, result, nil, actionErr, time.Since(start)); logErr != nil {
-				g.Log().Warningf(ctx, "写入规则执行日志失败: %v", logErr)
+				g.Log().Warningf(ctx, "写入策略执行日志失败: %v", logErr)
 			}
 			return nil, actionErr
 		}
-		actionResult := s.executeRuleActions(ctx, input.TenantId, actions, vars)
+		actionResult := s.executeStrategyActions(ctx, input.TenantId, actions, vars)
 		result.Context["actions"] = actionResult
 		if logErr := s.recordExecutionLog(ctx, input.TenantId, rule.Id, input.EventType, string(result.Decision), true, vars, result, actionResult, nil, time.Since(start)); logErr != nil {
-			g.Log().Warningf(ctx, "写入规则执行日志失败: %v", logErr)
+			g.Log().Warningf(ctx, "写入策略执行日志失败: %v", logErr)
 		}
 		if result.Decision != RuleDecisionAllow || rule.StopOnMatch {
 			break
@@ -2440,7 +2286,7 @@ func (s *sRule) loadRuntimeRules(ctx context.Context, tenantId, eventType string
 	return rows, err
 }
 
-func (s *sRule) loadActions(ctx context.Context, tenantId string, ruleId int64) ([]v1.RuleActionItem, error) {
+func (s *sRule) loadActions(ctx context.Context, tenantId string, ruleId int64) ([]v1.StrategyActionItem, error) {
 	var rows []struct {
 		Id           int64  `json:"id"`
 		RuleId       int64  `json:"rule_id"`
@@ -2456,22 +2302,22 @@ func (s *sRule) loadActions(ctx context.Context, tenantId string, ruleId int64) 
 			 ORDER BY sort ASC, id ASC`, tenantId, ruleId).Scan(&rows); err != nil {
 		return nil, err
 	}
-	result := make([]v1.RuleActionItem, 0, len(rows))
+	result := make([]v1.StrategyActionItem, 0, len(rows))
 	for _, row := range rows {
 		params := map[string]any{}
 		_ = json.Unmarshal([]byte(row.ActionParams), &params)
-		result = append(result, v1.RuleActionItem{
+		result = append(result, v1.StrategyActionItem{
 			Id: row.Id, RuleId: row.RuleId, ActionType: row.ActionType, ActionParams: params, Sort: row.Sort, Status: row.Status,
 		})
 	}
 	return result, nil
 }
 
-func (s *sRule) executeRuleActions(ctx context.Context, tenantId string, actions []v1.RuleActionItem, vars map[string]any) []map[string]any {
+func (s *sRule) executeStrategyActions(ctx context.Context, tenantId string, actions []v1.StrategyActionItem, vars map[string]any) []map[string]any {
 	result := make([]map[string]any, 0, len(actions))
 	for _, action := range actions {
 		item := map[string]any{"actionType": action.ActionType, "ok": true}
-		if err := s.executeRuleAction(ctx, tenantId, action, vars); err != nil {
+		if err := s.executeStrategyAction(ctx, tenantId, action, vars); err != nil {
 			item["ok"] = false
 			item["error"] = err.Error()
 			result = append(result, item)
@@ -2482,7 +2328,7 @@ func (s *sRule) executeRuleActions(ctx context.Context, tenantId string, actions
 	return result
 }
 
-func (s *sRule) executeRuleAction(ctx context.Context, tenantId string, action v1.RuleActionItem, vars map[string]any) error {
+func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, action v1.StrategyActionItem, vars map[string]any) error {
 	definition, ok, err := s.loadActionDefinition(ctx, tenantId, action.ActionType)
 	if err != nil {
 		return err
@@ -2497,7 +2343,7 @@ func (s *sRule) executeRuleAction(ctx context.Context, tenantId string, action v
 	params := mergeActionParams(action.ActionParams, vars)
 	switch executorType {
 	case "risk.deny":
-		return s.writeRuleSystemLog(ctx, tenantId, "规则拒绝操作", fmt.Sprint(params["reason"]), params)
+		return s.writeRuleSystemLog(ctx, tenantId, "策略拒绝操作", fmt.Sprint(params["reason"]), params)
 	case "risk.review":
 		return s.writeRuleSecurityEvent(ctx, tenantId, "review_required", fmt.Sprint(params["reason"]), params)
 	case "risk.challenge":
@@ -2506,16 +2352,13 @@ func (s *sRule) executeRuleAction(ctx context.Context, tenantId string, action v
 		return s.writeRuleSecurityEvent(ctx, tenantId, "risk_marked", fmt.Sprint(params["riskLevel"]), params)
 	case "security.alert":
 		outputCode := strings.TrimSpace(fmt.Sprint(params["outputCode"]))
-		if outputCode == "" {
-			outputCode = strings.TrimSpace(fmt.Sprint(params["sinkCode"]))
-		}
 		if outputCode != "" {
 			payload := copyRulePayload(vars)
 			payload["message"] = fmt.Sprint(params["message"])
 			payload["eventType"] = fmt.Sprint(params["eventType"])
 			return s.sendDataIntegrationOutputSource(ctx, tenantId, outputCode, payload)
 		}
-		return s.writeRuleSystemLog(ctx, tenantId, "规则安全告警", fmt.Sprint(params["message"]), params)
+		return s.writeRuleSystemLog(ctx, tenantId, "策略安全告警", fmt.Sprint(params["message"]), params)
 	case "security.kick_session":
 		userId := toInt64(params["userId"])
 		if userId == 0 {
@@ -2523,15 +2366,15 @@ func (s *sRule) executeRuleAction(ctx context.Context, tenantId string, action v
 		}
 		return Online().RemoveSession(ctx, tenantId, userId)
 	case "member.record_event":
-		return s.writeRuleSystemLog(ctx, tenantId, "会员规则事件", fmt.Sprint(params["event"]), params)
+		return s.writeRuleSystemLog(ctx, tenantId, "会员策略事件", fmt.Sprint(params["event"]), params)
 	case "system.notice":
 		title := strings.TrimSpace(fmt.Sprint(params["title"]))
 		if title == "" {
-			title = "规则引擎通知"
+			title = "策略引擎通知"
 		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`INSERT INTO admin_notice (id, tenant_id, title, content, type, status, sort, remark, created_by, created_at)
-			 VALUES ($1,$2,$3,$4,1,1,0,'规则引擎自动创建',$5,NOW())`,
+			 VALUES ($1,$2,$3,$4,1,1,0,'策略引擎自动创建',$5,NOW())`,
 			utility.GenID(), tenantId, title, fmt.Sprint(params["content"]), userIdFromContext(ctx),
 		)
 		return err
@@ -2553,14 +2396,11 @@ func (s *sRule) executeRuleAction(ctx context.Context, tenantId string, action v
 	case "output.send":
 		outputCode := strings.TrimSpace(fmt.Sprint(params["outputCode"]))
 		if outputCode == "" {
-			outputCode = strings.TrimSpace(fmt.Sprint(params["sinkCode"]))
-		}
-		if outputCode == "" {
 			return fmt.Errorf("输出数据源编码不能为空")
 		}
 		message := strings.TrimSpace(fmt.Sprint(params["message"]))
 		if message == "" {
-			message = fmt.Sprintf("规则告警: %s", fmt.Sprint(params["eventType"]))
+			message = fmt.Sprintf("策略告警: %s", fmt.Sprint(params["eventType"]))
 		}
 		payload := copyRulePayload(vars)
 		if extra, ok := params["payload"].(map[string]any); ok {
@@ -2742,7 +2582,7 @@ func validateRuleScopeForCurrentTenant(ctx context.Context, scope string) error 
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "作用域无效")
 	}
 	if scope == "platform" && tenantIdFromContext(ctx) != "default" {
-		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台租户可以维护平台规则元数据")
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台租户可以维护平台策略元数据")
 	}
 	return nil
 }
@@ -2900,34 +2740,6 @@ func validateDataIntegrationOutputSourceConfig(outputType string, config map[str
 	return nil
 }
 
-func validateRuleOutputRouteConfig(sinkType string, config map[string]any) error {
-	switch sinkType {
-	case "kafka":
-		if ruleConfigString(config, "topic") == "" {
-			return fmt.Errorf("Kafka 输出任务需要配置 topic")
-		}
-	case "http":
-		return nil
-	case "feishu", "lark":
-		return nil
-	case "log":
-		return nil
-	case "s3":
-		if ruleConfigString(config, "bucket") == "" {
-			return fmt.Errorf("S3 输出任务需要配置 bucket")
-		}
-	case "elasticsearch", "opensearch":
-		if ruleConfigString(config, "index") == "" {
-			return fmt.Errorf("%s 输出任务需要配置 index", strings.ToUpper(sinkType))
-		}
-	case "splunk":
-		return nil
-	default:
-		return fmt.Errorf("数据输出类型无效")
-	}
-	return nil
-}
-
 func verifyDataSourceToken(ctx context.Context, reqToken string, config map[string]any) bool {
 	expected := ruleConfigString(config, "token")
 	if expected == "" {
@@ -2948,13 +2760,13 @@ func (s *sRule) sendDataIntegrationOutputSource(ctx context.Context, tenantId, o
 
 func (s *sRule) sendDataIntegrationOutputSourceWithConfig(ctx context.Context, tenantId, outputCode string, payload map[string]any, overrideConfig map[string]any) error {
 	var outputSource struct {
-		Id       int64  `json:"id"`
-		Code     string `json:"code"`
-		SinkType string `json:"sink_type"`
-		Config   string `json:"config"`
+		Id         int64  `json:"id"`
+		Code       string `json:"code"`
+		OutputType string `json:"output_type"`
+		Config     string `json:"config"`
 	}
 	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, code, sink_type, config::text AS config
+		SELECT id, code, output_type, config::text AS config
 		  FROM sys_data_integration_output_source
 		 WHERE tenant_id=$1 AND code=$2 AND status=1 AND deleted_at IS NULL
 		 LIMIT 1`, tenantId, outputCode).Scan(&outputSource); err != nil {
@@ -2970,16 +2782,16 @@ func (s *sRule) sendDataIntegrationOutputSourceWithConfig(ctx context.Context, t
 	config = mergeRuleConnectorConfig(config, overrideConfig)
 	status := "success"
 	errorText := ""
-	if err := sendOutputPayload(ctx, outputSource.SinkType, config, payload); err != nil {
+	if err := sendOutputPayload(ctx, outputSource.OutputType, config, payload); err != nil {
 		status = "failed"
 		errorText = err.Error()
 	}
 	payloadJSON := encodeRuleConfig(payload)
 	if _, err := g.DB().Ctx(ctx).Exec(ctx, `
 		INSERT INTO sys_rule_output_log
-		    (id, tenant_id, sink_id, sink_code, sink_type, event_type, payload, status, error, created_at)
+		    (id, tenant_id, output_source_id, output_code, output_type, event_type, payload, status, error, created_at)
 		VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),$8,$9,NOW())`,
-		utility.GenID(), tenantId, outputSource.Id, outputSource.Code, outputSource.SinkType, fmt.Sprint(payload["eventType"]), payloadJSON, status, errorText,
+		utility.GenID(), tenantId, outputSource.Id, outputSource.Code, outputSource.OutputType, fmt.Sprint(payload["eventType"]), payloadJSON, status, errorText,
 	); err != nil {
 		return err
 	}
@@ -2989,70 +2801,11 @@ func (s *sRule) sendDataIntegrationOutputSourceWithConfig(ctx context.Context, t
 	return nil
 }
 
-func (s *sRule) sendOutputRoute(ctx context.Context, tenantId, routeCode string, payload map[string]any) error {
-	return s.sendOutputRouteWithConfig(ctx, tenantId, routeCode, payload, nil)
-}
-
-func (s *sRule) sendOutputRouteWithConfig(ctx context.Context, tenantId, routeCode string, payload map[string]any, overrideConfig map[string]any) error {
-	var route struct {
-		Id         int64  `json:"id"`
-		Code       string `json:"code"`
-		EventType  string `json:"event_type"`
-		Config     string `json:"config"`
-		SinkId     int64  `json:"sink_id"`
-		SinkCode   string `json:"sink_code"`
-		SinkType   string `json:"sink_type"`
-		SinkConfig string `json:"sink_config"`
-	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT r.id, r.code, r.event_type, r.config::text AS config,
-		       s.id AS sink_id, s.code AS sink_code, s.sink_type, s.config::text AS sink_config
-		  FROM sys_rule_output_route r
-		  INNER JOIN sys_data_integration_output_source s ON s.id=r.sink_id AND s.tenant_id=r.tenant_id AND s.status=1 AND s.deleted_at IS NULL
-		 WHERE r.tenant_id=$1 AND r.code=$2 AND r.status=1 AND r.deleted_at IS NULL`, tenantId, routeCode).Scan(&route); err != nil {
+func sendOutputPayload(ctx context.Context, outputType string, config map[string]any, payload map[string]any) error {
+	if err := validateDataIntegrationOutputSourceConfig(outputType, config); err != nil {
 		return err
 	}
-	if route.Id == 0 {
-		return fmt.Errorf("输出任务不存在或已停用: %s", routeCode)
-	}
-	if route.EventType != "" && route.EventType != fmt.Sprint(payload["eventType"]) {
-		return fmt.Errorf("输出任务事件模型不匹配: %s", route.EventType)
-	}
-	sinkConfig, err := decryptRuleEndpointConfig(parseRuleConfig(route.SinkConfig), ruleConfigAesKey(ctx))
-	if err != nil {
-		return err
-	}
-	routeConfig, err := decryptRuleEndpointConfig(parseRuleConfig(route.Config), ruleConfigAesKey(ctx))
-	if err != nil {
-		return err
-	}
-	config := mergeRuleOutputRouteConfig(route.SinkType, sinkConfig, routeConfig, overrideConfig)
-	status := "success"
-	errorText := ""
-	if err := sendOutputPayload(ctx, route.SinkType, config, payload); err != nil {
-		status = "failed"
-		errorText = err.Error()
-	}
-	payloadJSON := encodeRuleConfig(payload)
-	if _, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_rule_output_log
-		    (id, tenant_id, sink_id, sink_code, sink_type, event_type, payload, status, error, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),$8,$9,NOW())`,
-		utility.GenID(), tenantId, route.SinkId, route.SinkCode, route.SinkType, fmt.Sprint(payload["eventType"]), payloadJSON, status, errorText,
-	); err != nil {
-		return err
-	}
-	if errorText != "" {
-		return fmt.Errorf("%s", errorText)
-	}
-	return nil
-}
-
-func sendOutputPayload(ctx context.Context, sinkType string, config map[string]any, payload map[string]any) error {
-	if err := validateDataIntegrationOutputSourceConfig(sinkType, config); err != nil {
-		return err
-	}
-	switch sinkType {
+	switch outputType {
 	case "http":
 		return sendHTTPOutput(ctx, config, payload)
 	case "feishu", "lark":
@@ -3064,7 +2817,7 @@ func sendOutputPayload(ctx context.Context, sinkType string, config map[string]a
 	case "s3":
 		return sendS3Output(ctx, config, payload)
 	case "elasticsearch", "opensearch":
-		return sendSearchOutput(ctx, sinkType, config, payload)
+		return sendSearchOutput(ctx, outputType, config, payload)
 	case "splunk":
 		return sendSplunkOutput(ctx, config, payload)
 	default:
@@ -3096,22 +2849,11 @@ func resolveHTTPOutputURL(config map[string]any) string {
 	return baseURL + "/" + strings.TrimLeft(path, "/")
 }
 
-func mergeRuleOutputRouteConfig(sinkType string, sinkConfig map[string]any, routeConfig map[string]any, overrides ...map[string]any) map[string]any {
-	config := mergeRuleConnectorConfig(sinkConfig, routeConfig)
-	for _, override := range overrides {
-		config = mergeRuleConnectorConfig(config, override)
-	}
-	if sinkType == "http" {
-		config["url"] = resolveHTTPOutputURL(config)
-	}
-	return config
-}
-
 func sendFeishuOutput(ctx context.Context, config map[string]any, payload map[string]any) error {
 	webhook := ruleConfigString(config, "webhook")
 	message := ruleConfigString(payload, "message")
 	if message == "" {
-		message = "Vogo 规则引擎告警"
+		message = "Vogo 策略引擎告警"
 	}
 	if template := ruleConfigString(config, "messageTemplate"); template != "" {
 		message = strings.ReplaceAll(template, "{{message}}", message)

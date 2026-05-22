@@ -8,20 +8,20 @@ import {
   getDataIntegrationFieldTemplateListApi,
 } from "#/api/data-integration/data-integration";
 import {
-  deleteRuleApi,
-  deleteRuleSetApi,
-  editRuleApi,
-  editRuleSetApi,
-  getRuleActionListApi,
-  getRuleListApi,
-  getRuleSetListApi,
-  type RuleApi,
-  setRuleSetStatusApi,
-  setRuleStatusApi,
-  testRuleApi,
-} from "#/api/rule/rule";
+  deleteStrategyApi,
+  deleteStrategySetApi,
+  editStrategyApi,
+  editStrategySetApi,
+  getStrategyActionListApi,
+  getStrategyListApi,
+  getStrategySetListApi,
+  type StrategyApi,
+  setStrategySetStatusApi,
+  setStrategyStatusApi,
+  testStrategyApi,
+} from "#/api/strategy/strategy";
 
-defineOptions({ name: "RuleList" });
+defineOptions({ name: "StrategyList" });
 
 type Logic = "AND" | "OR";
 
@@ -52,10 +52,10 @@ const setLoading = ref(false);
 const editOpen = ref(false);
 const setEditOpen = ref(false);
 const activeTab = ref("rules");
-const dataSource = ref<RuleApi.Item[]>([]);
-const setSource = ref<RuleApi.RuleSetItem[]>([]);
+const dataSource = ref<StrategyApi.Item[]>([]);
+const setSource = ref<StrategyApi.StrategySetItem[]>([]);
 const eventSchemas = ref<DataIntegrationApi.FieldTemplateItem[]>([]);
-const actionDefinitions = ref<RuleApi.ActionDefinition[]>([]);
+const actionDefinitions = ref<StrategyApi.ActionDefinition[]>([]);
 const selectedRowKeys = ref<string[]>([]);
 const rootLogic = ref<Logic>("AND");
 const conditionGroups = ref<ConditionGroup[]>([]);
@@ -74,7 +74,7 @@ const searchForm = reactive({
 });
 const setSearch = reactive({ keyword: "", scene: "", status: undefined as number | undefined });
 
-const formState = reactive<RuleApi.EditParams>({
+const formState = reactive<StrategyApi.EditParams>({
   actions: [],
   code: "",
   conditionExpression: "true",
@@ -91,7 +91,7 @@ const formState = reactive<RuleApi.EditParams>({
   stopOnMatch: true,
 });
 
-const setForm = reactive<RuleApi.RuleSetEditParams>({
+const setForm = reactive<StrategyApi.StrategySetEditParams>({
   code: "",
   name: "",
   remark: "",
@@ -132,7 +132,7 @@ const operatorOptions = [
 ];
 
 const columns = [
-  { dataIndex: "name", title: "规则名称", width: 180 },
+  { dataIndex: "name", title: "策略名称", width: 180 },
   { dataIndex: "eventType", title: "事件模型", width: 160 },
   { dataIndex: "decision", title: "决策", width: 100 },
   { dataIndex: "priority", title: "优先级", width: 90 },
@@ -142,7 +142,7 @@ const columns = [
 ];
 
 const setColumns = [
-  { dataIndex: "name", title: "规则集", width: 180 },
+  { dataIndex: "name", title: "策略集", width: 180 },
   { dataIndex: "scene", title: "场景", width: 120 },
   { dataIndex: "scope", title: "作用域", width: 100 },
   { dataIndex: "status", title: "状态", width: 100 },
@@ -368,7 +368,7 @@ function removeCondition(group: ConditionGroup, conditionId: number) {
   generateConditionExpression();
 }
 
-function resetActionDrafts(actions: RuleApi.ActionInput[] = []) {
+function resetActionDrafts(actions: StrategyApi.ActionInput[] = []) {
   actionDrafts.value =
     actions.length > 0
       ? actions.map((action) => ({
@@ -380,7 +380,7 @@ function resetActionDrafts(actions: RuleApi.ActionInput[] = []) {
         }))
       : [
           {
-            actionParamsText: '{\n  "reason": "命中风控规则"\n}',
+            actionParamsText: '{\n  "reason": "命中风控策略"\n}',
             actionType: "security.alert",
             id: nextId(),
             sort: 0,
@@ -415,7 +415,7 @@ function buildActions() {
 async function loadSets() {
   setLoading.value = true;
   try {
-    const data = await getRuleSetListApi({
+    const data = await getStrategySetListApi({
       keyword: setSearch.keyword || undefined,
       page: setPagination.current,
       pageSize: setPagination.pageSize,
@@ -432,7 +432,7 @@ async function loadSets() {
 async function loadRules() {
   loading.value = true;
   try {
-    const data = await getRuleListApi({
+    const data = await getStrategyListApi({
       eventType: searchForm.eventType || undefined,
       keyword: searchForm.keyword || undefined,
       page: pagination.current,
@@ -482,7 +482,7 @@ function restoreConditionJson(conditionJson?: Record<string, any>) {
   if (conditionGroups.value.length === 0) resetConditionGroups();
 }
 
-function handleEdit(record: RuleApi.Item) {
+function handleEdit(record: StrategyApi.Item) {
   Object.assign(formState, record);
   restoreConditionJson(record.conditionJson);
   resetActionDrafts(record.actions ?? []);
@@ -491,34 +491,34 @@ function handleEdit(record: RuleApi.Item) {
 
 async function handleSubmit() {
   generateConditionExpression();
-  let actions: RuleApi.ActionInput[];
+  let actions: StrategyApi.ActionInput[];
   try {
     actions = buildActions();
   } catch {
     message.error("动作参数 JSON 格式不正确");
     return;
   }
-  await editRuleApi({ ...formState, actions });
+  await editStrategyApi({ ...formState, actions });
   message.success("操作成功");
   editOpen.value = false;
   await loadRules();
 }
 
-function handleDelete(record: RuleApi.Item) {
+function handleDelete(record: StrategyApi.Item) {
   Modal.confirm({
-    content: `确定要删除规则"${record.name}"吗？`,
+    content: `确定要删除策略"${record.name}"吗？`,
     title: "确认删除",
     async onOk() {
-      await deleteRuleApi([record.id]);
+      await deleteStrategyApi([record.id]);
       message.success("操作成功");
       await loadRules();
     },
   });
 }
 
-async function handleStatusChange(record: RuleApi.Item, checked: boolean) {
+async function handleStatusChange(record: StrategyApi.Item, checked: boolean) {
   const status = checked ? 1 : 0;
-  await setRuleStatusApi(record.id, status);
+  await setStrategyStatusApi(record.id, status);
   record.status = status;
   message.success("操作成功");
 }
@@ -541,33 +541,33 @@ function handleSetAdd() {
   setEditOpen.value = true;
 }
 
-function handleSetEdit(record: RuleApi.RuleSetItem) {
+function handleSetEdit(record: StrategyApi.StrategySetItem) {
   Object.assign(setForm, record);
   setEditOpen.value = true;
 }
 
 async function handleSetSubmit() {
-  await editRuleSetApi(setForm);
+  await editStrategySetApi(setForm);
   message.success("操作成功");
   setEditOpen.value = false;
   await loadSets();
 }
 
-function handleSetDelete(record: RuleApi.RuleSetItem) {
+function handleSetDelete(record: StrategyApi.StrategySetItem) {
   Modal.confirm({
-    content: `确定要删除规则集"${record.name}"吗？`,
+    content: `确定要删除策略集"${record.name}"吗？`,
     title: "确认删除",
     async onOk() {
-      await deleteRuleSetApi([record.id]);
+      await deleteStrategySetApi([record.id]);
       message.success("操作成功");
       await loadSets();
     },
   });
 }
 
-async function handleSetStatusChange(record: RuleApi.RuleSetItem, checked: boolean) {
+async function handleSetStatusChange(record: StrategyApi.StrategySetItem, checked: boolean) {
   const status = checked ? 1 : 0;
-  await setRuleSetStatusApi(record.id, status);
+  await setStrategySetStatusApi(record.id, status);
   record.status = status;
   message.success("操作成功");
 }
@@ -575,7 +575,7 @@ async function handleSetStatusChange(record: RuleApi.RuleSetItem, checked: boole
 async function handleTest() {
   generateConditionExpression();
   let context: Record<string, any>;
-  let actions: RuleApi.ActionInput[];
+  let actions: StrategyApi.ActionInput[];
   try {
     context = JSON.parse(testContext.value || "{}") as Record<string, any>;
     actions = buildActions();
@@ -583,7 +583,7 @@ async function handleTest() {
     message.error("测试上下文或动作参数 JSON 格式不正确");
     return;
   }
-  const result = await testRuleApi({
+  const result = await testStrategyApi({
     actions,
     conditionExpression: formState.conditionExpression,
     context,
@@ -593,7 +593,7 @@ async function handleTest() {
     message.error(result.error);
     return;
   }
-  message.success(result.matched ? "规则命中" : "规则未命中");
+  message.success(result.matched ? "策略命中" : "策略未命中");
 }
 
 function loadRuleSearch() {
@@ -621,7 +621,7 @@ function handleSetTableChange(pag: any) {
 onMounted(async () => {
   [eventSchemas.value, actionDefinitions.value] = await Promise.all([
     getDataIntegrationFieldTemplateListApi(),
-    getRuleActionListApi(),
+    getStrategyActionListApi(),
   ]);
   resetConditionGroups();
   resetActionDrafts();
@@ -632,7 +632,7 @@ onMounted(async () => {
 <template>
   <div class="p-4">
     <a-tabs v-model:active-key="activeTab">
-      <a-tab-pane key="sets" tab="规则集">
+      <a-tab-pane key="sets" tab="策略集">
         <a-card>
           <div class="mb-4 flex items-center justify-between">
             <a-form layout="inline">
@@ -651,7 +651,7 @@ onMounted(async () => {
                 <a-button type="primary" @click="loadSetSearch">搜索</a-button>
               </a-form-item>
             </a-form>
-            <a-button type="primary" @click="handleSetAdd">新增规则集</a-button>
+            <a-button type="primary" @click="handleSetAdd">新增策略集</a-button>
           </div>
           <a-table
             :columns="setColumns"
@@ -684,16 +684,16 @@ onMounted(async () => {
         </a-card>
       </a-tab-pane>
 
-      <a-tab-pane key="rules" tab="规则管理">
+      <a-tab-pane key="rules" tab="策略管理">
         <a-card>
           <a-form class="mb-4" layout="inline">
-            <a-form-item label="规则集">
+            <a-form-item label="策略集">
               <a-select
                 v-model:value="searchForm.setId"
                 :options="setOptions"
                 :style="{ width: '220px' }"
                 allow-clear
-                placeholder="全部规则集"
+                placeholder="全部策略集"
               />
             </a-form-item>
             <a-form-item label="事件模型">
@@ -706,13 +706,13 @@ onMounted(async () => {
               />
             </a-form-item>
             <a-form-item label="关键字">
-              <a-input v-model:value="searchForm.keyword" allow-clear placeholder="规则名称/编码" />
+              <a-input v-model:value="searchForm.keyword" allow-clear placeholder="策略名称/编码" />
             </a-form-item>
             <a-form-item>
               <a-button type="primary" @click="loadRuleSearch">搜索</a-button>
             </a-form-item>
             <a-form-item>
-              <a-button type="primary" @click="handleAdd">新增规则</a-button>
+              <a-button type="primary" @click="handleAdd">新增策略</a-button>
             </a-form-item>
           </a-form>
           <a-table
@@ -761,7 +761,7 @@ onMounted(async () => {
       </a-tab-pane>
     </a-tabs>
 
-    <a-modal v-model:open="setEditOpen" title="规则集配置" width="640px" @ok="handleSetSubmit">
+    <a-modal v-model:open="setEditOpen" title="策略集配置" width="640px" @ok="handleSetSubmit">
       <a-form :label-col="{ span: 5 }" :model="setForm">
         <a-form-item label="名称" required><a-input v-model:value="setForm.name" /></a-form-item>
         <a-form-item label="编码" required><a-input v-model:value="setForm.code" /></a-form-item>
@@ -785,7 +785,7 @@ onMounted(async () => {
       </a-form>
     </a-modal>
 
-    <a-modal v-model:open="editOpen" title="风控规则配置" width="1280px" @ok="handleSubmit">
+    <a-modal v-model:open="editOpen" title="风控策略配置" width="1280px" @ok="handleSubmit">
       <a-form class="rule-editor-form" :model="formState" layout="vertical">
         <div class="rule-editor-sections">
           <section class="rule-editor-section basic-section">
@@ -793,22 +793,22 @@ onMounted(async () => {
               <span class="rule-section-index">1</span>
               <div>
                 <div class="rule-section-title">基础信息</div>
-                <div class="rule-section-desc">规则归属、事件模型与执行策略。</div>
+                <div class="rule-section-desc">策略归属、事件模型与执行策略。</div>
               </div>
             </div>
             <a-row class="rule-basic-grid" :gutter="[16, 8]">
               <a-col :span="8">
-                <a-form-item label="规则名称" required>
+                <a-form-item label="策略名称" required>
                   <a-input v-model:value="formState.name" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item label="规则编码">
+                <a-form-item label="策略编码">
                   <a-input v-model:value="formState.code" />
                 </a-form-item>
               </a-col>
               <a-col :span="8">
-                <a-form-item label="规则集">
+                <a-form-item label="策略集">
                   <a-select v-model:value="formState.setId" :options="setOptions" allow-clear />
                 </a-form-item>
               </a-col>
@@ -820,7 +820,10 @@ onMounted(async () => {
               <a-col :span="8">
                 <a-form-item label="决策">
                   <a-select v-model:value="formState.decision">
-                    <a-select-option value="allow">allow</a-select-option><a-select-option value="deny">deny</a-select-option><a-select-option value="review">review</a-select-option><a-select-option value="challenge">challenge</a-select-option>
+                    <a-select-option value="allow">allow</a-select-option
+                    ><a-select-option value="deny">deny</a-select-option
+                    ><a-select-option value="review">review</a-select-option
+                    ><a-select-option value="challenge">challenge</a-select-option>
                   </a-select>
                 </a-form-item>
               </a-col>
@@ -971,7 +974,7 @@ onMounted(async () => {
             </div>
             <a-form-item class="rule-full-item" label="上下文 JSON">
               <a-textarea v-model:value="testContext" :auto-size="{ minRows: 3, maxRows: 6 }" />
-              <a-button class="mt-2" @click="handleTest">测试当前规则</a-button>
+              <a-button class="mt-2" @click="handleTest">测试当前策略</a-button>
             </a-form-item>
             <a-form-item class="rule-full-item" label="备注">
               <a-textarea

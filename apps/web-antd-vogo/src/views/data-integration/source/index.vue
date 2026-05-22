@@ -65,7 +65,7 @@ const editOpen = ref(false);
 const dataSource = ref<UnifiedSourceItem[]>([]);
 const listPageSize = 100;
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const testMessage = ref("Vogo 规则引擎测试告警");
+const testMessage = ref("Vogo 策略引擎测试告警");
 const searchForm = reactive({
   connectorType: undefined as string | undefined,
   keyword: "",
@@ -97,7 +97,7 @@ const configForm = reactive({
   hecUrl: "https://splunk.example.com:8088/services/collector/event",
   insecureSkipVerify: false,
   level: "warning",
-  messageTemplate: "规则告警：{{message}}",
+  messageTemplate: "策略告警：{{message}}",
   region: "us-east-1",
   secret: "",
   secretKey: "",
@@ -205,7 +205,7 @@ function resetConfig(kind: SourceKind, type: string, config: Record<string, any>
       config.hecUrl ?? config.url ?? "https://splunk.example.com:8088/services/collector/event",
     insecureSkipVerify: Boolean(config.insecureSkipVerify),
     level: config.level ?? "warning",
-    messageTemplate: config.messageTemplate ?? (kind === "output" ? "规则告警：{{message}}" : ""),
+    messageTemplate: config.messageTemplate ?? (kind === "output" ? "策略告警：{{message}}" : ""),
     password: kafkaConfigValue(config, "password"),
     region: config.region ?? "us-east-1",
     secret: config.secret ?? "",
@@ -385,7 +385,7 @@ function resetForm() {
     type: "http",
   });
   resetConfig("input", "http");
-  testMessage.value = "Vogo 规则引擎测试告警";
+  testMessage.value = "Vogo 策略引擎测试告警";
 }
 
 function handleAdd() {
@@ -597,7 +597,7 @@ onMounted(loadData);
           <a-form-item label="说明">
             <a-input
               v-model:value="configForm.description"
-              placeholder="POST /api/v1/rule/ingest"
+              placeholder="POST /api/v1/data-integration/ingest"
             />
           </a-form-item>
         </template>

@@ -50,7 +50,7 @@ func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 	})
 }
 
-func TestOpsRoutesExcludeDeletedOverview(t *testing.T) {
+func TestSystemStatusRoutesUseSystemNaming(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("cmd.go")
 		t.AssertNil(err)
@@ -61,9 +61,22 @@ func TestOpsRoutesExcludeDeletedOverview(t *testing.T) {
 		t.Assert(strings.Contains(text, `group.Group("/system"`), true)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Overview)`), false)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Health)`), false)
-		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.CronLogList)`), true)
-		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.MigrationList)`), true)
-		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Storage)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.`), false)
+		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.CronLogList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.MigrationList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.Storage)`), true)
+	})
+}
+
+func TestPublicDataIntegrationIngestRouteUsesDataIntegrationNamespace(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		t.Assert(strings.Contains(text, `group.Group("/data-integration"`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.DataIntegration.Ingest)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Rule.Ingest)`), false)
 	})
 }
 
@@ -95,7 +108,7 @@ func TestDataIntegrationAgentWebSocketRouteIsMountedBeforeAdminAuth(t *testing.T
 	})
 }
 
-func TestDataIntegrationRoutesAreSeparatedFromRuleEngine(t *testing.T) {
+func TestDataIntegrationRoutesAreSeparatedFromStrategyEngine(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("cmd.go")
 		t.AssertNil(err)
@@ -103,7 +116,10 @@ func TestDataIntegrationRoutesAreSeparatedFromRuleEngine(t *testing.T) {
 
 		t.Assert(strings.Contains(text, `group.Group("/data-integration"`), true)
 		t.Assert(strings.Contains(text, `group.Group("/data")`), false)
-		t.Assert(strings.Contains(text, `group.Group("/rule"`), true)
+		t.Assert(strings.Contains(text, `group.Group("/strategy"`), true)
+		t.Assert(strings.Contains(text, `group.Group("/rule"`), false)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Strategy.SetList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Rule.`), false)
 		t.Assert(strings.Contains(text, `group.GET("/rule-agent/ws"`), false)
 		t.Assert(strings.Contains(text, `group.GET("/data-agent/ws"`), false)
 	})

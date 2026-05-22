@@ -3,14 +3,18 @@ import { onMounted, reactive, ref } from "vue";
 
 import { message, Modal } from "ant-design-vue";
 
-import { getRuleEventQueueListApi, retryRuleEventQueueApi, type RuleApi } from "#/api/rule/rule";
+import {
+  getStrategyEventQueueListApi,
+  retryStrategyEventQueueApi,
+  type StrategyApi,
+} from "#/api/strategy/strategy";
 
-defineOptions({ name: "RuleEventQueue" });
+defineOptions({ name: "StrategyEventQueue" });
 
 const loading = ref(false);
 const retrying = ref(false);
 const selectedRowKeys = ref<string[]>([]);
-const dataSource = ref<RuleApi.EventQueueItem[]>([]);
+const dataSource = ref<StrategyApi.EventQueueItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
   eventType: "",
@@ -36,7 +40,7 @@ function formatJsonText(raw: string) {
   }
 }
 
-function previewPayload(record: RuleApi.EventQueueItem) {
+function previewPayload(record: StrategyApi.EventQueueItem) {
   Modal.info({
     content: () => record.payload,
     title: "事件载荷",
@@ -47,7 +51,7 @@ function previewPayload(record: RuleApi.EventQueueItem) {
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getRuleEventQueueListApi({
+    const data = await getStrategyEventQueueListApi({
       eventType: searchForm.eventType || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -72,7 +76,7 @@ async function retryRows(ids: string[]) {
   if (ids.length === 0) return;
   retrying.value = true;
   try {
-    await retryRuleEventQueueApi(ids);
+    await retryStrategyEventQueueApi(ids);
     message.success("已重新加入待处理队列");
     selectedRowKeys.value = [];
     await loadData();
@@ -85,7 +89,7 @@ function handleRetrySelected() {
   retryRows(selectedRowKeys.value);
 }
 
-function handleRetryOne(record: RuleApi.EventQueueItem) {
+function handleRetryOne(record: StrategyApi.EventQueueItem) {
   retryRows([record.id]);
 }
 

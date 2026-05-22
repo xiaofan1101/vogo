@@ -65,8 +65,8 @@ var (
 				group.Bind(admin.Portal.MemberRegister)
 				group.Bind(admin.Portal.MemberLogin)
 				group.Bind(admin.Portal.MemberProfile)
-				group.Group("/rule", func(group *ghttp.RouterGroup) {
-					group.Bind(admin.Rule.Ingest)
+				group.Group("/data-integration", func(group *ghttp.RouterGroup) {
+					group.Bind(admin.DataIntegration.Ingest)
 				})
 				group.GET("/data-integration/agent/ws", service.DataIntegrationAgent().ServeWebSocket)
 
@@ -218,27 +218,27 @@ var (
 							group.Bind(admin.DataIntegration.AgentTaskList)
 							group.Bind(admin.DataIntegration.AgentShardList)
 						})
-						// 规则引擎
-						group.Group("/rule", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Rule.SetList)
-							group.Bind(admin.Rule.SetEdit)
-							group.Bind(admin.Rule.SetDelete)
-							group.Bind(admin.Rule.SetStatus)
-							group.Bind(admin.Rule.List)
-							group.Bind(admin.Rule.Edit)
-							group.Bind(admin.Rule.Delete)
-							group.Bind(admin.Rule.Status)
-							group.Bind(admin.Rule.Test)
-							group.Bind(admin.Rule.ActionList)
-							group.Bind(admin.Rule.ActionEdit)
-							group.Bind(admin.Rule.ActionDelete)
-							group.Bind(admin.Rule.ActionStatus)
-							group.Bind(admin.Rule.LogList)
-							group.Bind(admin.Rule.IngestLogList)
-							group.Bind(admin.Rule.OutputLogList)
-							group.Bind(admin.Rule.EventQueueList)
-							group.Bind(admin.Rule.EventQueueRetry)
-							group.Bind(admin.Rule.RuntimeStats)
+						// 策略引擎
+						group.Group("/strategy", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Strategy.SetList)
+							group.Bind(admin.Strategy.SetEdit)
+							group.Bind(admin.Strategy.SetDelete)
+							group.Bind(admin.Strategy.SetStatus)
+							group.Bind(admin.Strategy.List)
+							group.Bind(admin.Strategy.Edit)
+							group.Bind(admin.Strategy.Delete)
+							group.Bind(admin.Strategy.Status)
+							group.Bind(admin.Strategy.Test)
+							group.Bind(admin.Strategy.ActionList)
+							group.Bind(admin.Strategy.ActionEdit)
+							group.Bind(admin.Strategy.ActionDelete)
+							group.Bind(admin.Strategy.ActionStatus)
+							group.Bind(admin.Strategy.LogList)
+							group.Bind(admin.Strategy.IngestLogList)
+							group.Bind(admin.Strategy.OutputLogList)
+							group.Bind(admin.Strategy.EventQueueList)
+							group.Bind(admin.Strategy.EventQueueRetry)
+							group.Bind(admin.Strategy.RuntimeStats)
 						})
 						// 安全检测
 						group.Group("/security", func(group *ghttp.RouterGroup) {
@@ -283,9 +283,9 @@ var (
 						})
 						// 系统管理扩展状态页
 						group.Group("/system", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Ops.CronLogList)
-							group.Bind(admin.Ops.MigrationList)
-							group.Bind(admin.Ops.Storage)
+							group.Bind(admin.SystemStatus.CronLogList)
+							group.Bind(admin.SystemStatus.MigrationList)
+							group.Bind(admin.SystemStatus.Storage)
 						})
 						// 代码生成
 						group.Group("/gen", func(group *ghttp.RouterGroup) {
@@ -408,7 +408,7 @@ var (
 				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
 			}
 			if err := service.DataIntegrationRunner().Start(ctx); err != nil {
-				g.Log().Warningf(ctx, "启动规则接入任务 Runner 失败: %v", err)
+				g.Log().Warningf(ctx, "启动数据集成 Runner 失败: %v", err)
 			}
 
 			s.Run()

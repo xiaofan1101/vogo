@@ -22,7 +22,7 @@ func ruleConfigAesKey(ctx context.Context) string {
 }
 
 func ruleConfigKeyError() error {
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "规则引擎 AES Key 未配置")
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "策略引擎 AES Key 未配置")
 }
 
 func encryptRuleEndpointConfig(config map[string]any, key string) (map[string]any, error) {

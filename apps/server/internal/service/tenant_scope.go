@@ -46,7 +46,6 @@ var tenantScopedTables = []string{
 	"sys_data_integration_source",
 	"sys_data_integration_clean_task",
 	"sys_data_integration_output_source",
-	"sys_rule_output_route",
 	"sys_data_integration_clean_log",
 	"sys_rule_output_log",
 	"sys_security_event",

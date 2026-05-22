@@ -1,7 +1,7 @@
 import { requestClient } from "#/api/request";
 
-export namespace RuleApi {
-  export interface RuleSetItem {
+export namespace StrategyApi {
+  export interface StrategySetItem {
     code: string;
     createdAt: string;
     id: string;
@@ -14,7 +14,7 @@ export namespace RuleApi {
     tenantId: string;
   }
 
-  export interface RuleSetEditParams {
+  export interface StrategySetEditParams {
     code: string;
     id?: string;
     name: string;
@@ -145,9 +145,9 @@ export namespace RuleApi {
 
   export interface OutputLogItem {
     id: string;
-    sinkId: string;
-    sinkCode: string;
-    sinkType: string;
+    outputSourceId: string;
+    outputCode: string;
+    outputType: string;
     eventType: string;
     payload: string;
     status: string;
@@ -175,134 +175,139 @@ export namespace RuleApi {
   }
 }
 
-export async function getRuleSetListApi(params: {
+export async function getStrategySetListApi(params: {
   keyword?: string;
   page?: number;
   pageSize?: number;
   scene?: string;
   status?: number;
 }) {
-  return requestClient.get<{ items: RuleApi.RuleSetItem[]; total: number }>(
-    "/admin/rule/set/list",
+  return requestClient.get<{ items: StrategyApi.StrategySetItem[]; total: number }>(
+    "/admin/strategy/set/list",
     {
       params,
     },
   );
 }
 
-export async function editRuleSetApi(data: RuleApi.RuleSetEditParams) {
-  return requestClient.post<{ id: string }>("/admin/rule/set/edit", data);
+export async function editStrategySetApi(data: StrategyApi.StrategySetEditParams) {
+  return requestClient.post<{ id: string }>("/admin/strategy/set/edit", data);
 }
 
-export async function deleteRuleSetApi(ids: string[]) {
-  return requestClient.post("/admin/rule/set/delete", { ids });
+export async function deleteStrategySetApi(ids: string[]) {
+  return requestClient.post("/admin/strategy/set/delete", { ids });
 }
 
-export async function setRuleSetStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/rule/set/status", { id, status });
+export async function setStrategySetStatusApi(id: string, status: number) {
+  return requestClient.post("/admin/strategy/set/status", { id, status });
 }
 
-export async function getRuleListApi(params: RuleApi.ListParams) {
-  return requestClient.get<{ items: RuleApi.Item[]; total: number }>("/admin/rule/list", {
+export async function getStrategyListApi(params: StrategyApi.ListParams) {
+  return requestClient.get<{ items: StrategyApi.Item[]; total: number }>("/admin/strategy/list", {
     params,
   });
 }
 
-export async function editRuleApi(data: RuleApi.EditParams) {
-  return requestClient.post<{ id: string }>("/admin/rule/edit", data);
+export async function editStrategyApi(data: StrategyApi.EditParams) {
+  return requestClient.post<{ id: string }>("/admin/strategy/edit", data);
 }
 
-export async function deleteRuleApi(ids: string[]) {
-  return requestClient.post("/admin/rule/delete", { ids });
+export async function deleteStrategyApi(ids: string[]) {
+  return requestClient.post("/admin/strategy/delete", { ids });
 }
 
-export async function setRuleStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/rule/status", { id, status });
+export async function setStrategyStatusApi(id: string, status: number) {
+  return requestClient.post("/admin/strategy/status", { id, status });
 }
 
-export async function testRuleApi(data: {
-  actions?: RuleApi.ActionInput[];
+export async function testStrategyApi(data: {
+  actions?: StrategyApi.ActionInput[];
   conditionExpression: string;
   context?: Record<string, any>;
   eventType?: string;
 }) {
-  return requestClient.post<{ error: string; matched: boolean }>("/admin/rule/test", data);
+  return requestClient.post<{ error: string; matched: boolean }>("/admin/strategy/test", data);
 }
 
-export async function getRuleActionListApi(params?: {
+export async function getStrategyActionListApi(params?: {
   group?: string;
   keyword?: string;
   status?: number;
 }) {
-  return requestClient.get<RuleApi.ActionDefinition[]>("/admin/rule/action/list", { params });
+  return requestClient.get<StrategyApi.ActionDefinition[]>("/admin/strategy/action/list", {
+    params,
+  });
 }
 
-export async function editRuleActionApi(data: RuleApi.ActionDefinitionEditParams) {
-  return requestClient.post<{ id: string }>("/admin/rule/action/edit", data);
+export async function editStrategyActionApi(data: StrategyApi.ActionDefinitionEditParams) {
+  return requestClient.post<{ id: string }>("/admin/strategy/action/edit", data);
 }
 
-export async function deleteRuleActionApi(ids: string[]) {
-  return requestClient.post("/admin/rule/action/delete", { ids });
+export async function deleteStrategyActionApi(ids: string[]) {
+  return requestClient.post("/admin/strategy/action/delete", { ids });
 }
 
-export async function setRuleActionStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/rule/action/status", { id, status });
+export async function setStrategyActionStatusApi(id: string, status: number) {
+  return requestClient.post("/admin/strategy/action/status", { id, status });
 }
 
-export async function getRuleLogListApi(params: {
+export async function getStrategyLogListApi(params: {
   eventType?: string;
   matched?: string;
   page?: number;
   pageSize?: number;
   ruleId?: string;
 }) {
-  return requestClient.get<{ items: RuleApi.LogItem[]; total: number }>("/admin/rule/log/list", {
-    params,
-  });
+  return requestClient.get<{ items: StrategyApi.LogItem[]; total: number }>(
+    "/admin/strategy/log/list",
+    {
+      params,
+    },
+  );
 }
 
-export async function getRuleIngestLogListApi(params: {
+export async function getStrategyIngestLogListApi(params: {
   eventType?: string;
   page?: number;
   pageSize?: number;
   sourceCode?: string;
   status?: string;
 }) {
-  return requestClient.get<{ items: RuleApi.IngestLogItem[]; total: number }>(
-    "/admin/rule/ingest-log/list",
+  return requestClient.get<{ items: StrategyApi.IngestLogItem[]; total: number }>(
+    "/admin/strategy/ingest-log/list",
     { params },
   );
 }
 
-export async function getRuleOutputLogListApi(params: {
+export async function getStrategyOutputLogListApi(params: {
   page?: number;
   pageSize?: number;
-  sinkCode?: string;
-  sinkType?: string;
+  outputCode?: string;
+  outputType?: string;
   status?: string;
 }) {
-  return requestClient.get<{ items: RuleApi.OutputLogItem[]; total: number }>(
-    "/admin/rule/output-log/list",
+  return requestClient.get<{ items: StrategyApi.OutputLogItem[]; total: number }>(
+    "/admin/strategy/output-log/list",
     { params },
   );
 }
 
-export async function getRuleEventQueueListApi(params: {
+export async function getStrategyEventQueueListApi(params: {
   eventType?: string;
   page?: number;
   pageSize?: number;
   status?: string;
 }) {
-  return requestClient.get<{ items: RuleApi.EventQueueItem[]; total: number }>(
-    "/admin/rule/event-queue/list",
+  return requestClient.get<{ items: StrategyApi.EventQueueItem[]; total: number }>(
+    "/admin/strategy/event-queue/list",
     { params },
   );
 }
 
-export async function retryRuleEventQueueApi(ids: string[]) {
-  return requestClient.post("/admin/rule/event-queue/retry", { ids });
+export async function retryStrategyEventQueueApi(ids: string[]) {
+  return requestClient.post("/admin/strategy/event-queue/retry", { ids });
 }
 
-export async function getRuleRuntimeStatsApi() {
-  return requestClient.get<RuleApi.RuntimeStats>("/admin/rule/runtime/stats");
+export async function getStrategyRuntimeStatsApi() {
+  return requestClient.get<StrategyApi.RuntimeStats>("/admin/strategy/runtime/stats");
 }

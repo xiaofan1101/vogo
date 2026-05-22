@@ -7,13 +7,12 @@ import (
 )
 
 const (
-	ruleDispatchTargetRuleEngine   = "rule_engine"
-	ruleDispatchTargetOutputSource = "output_source"
+	ruleDispatchTargetStrategyEngine = "strategy_engine"
+	ruleDispatchTargetOutputSource   = "output_source"
 )
 
 type ruleDispatchTarget struct {
 	Type       string
-	RouteCode  string
 	OutputCode string
 	Config     map[string]any
 	Enabled    bool
@@ -24,7 +23,7 @@ func normalizeRuleDispatchConfig(config map[string]any) map[string]any {
 		config = map[string]any{}
 	}
 	if len(ruleDispatchTargetsFromConfig(config)) == 0 {
-		config["targets"] = []any{map[string]any{"type": ruleDispatchTargetRuleEngine, "enabled": true}}
+		config["targets"] = []any{map[string]any{"type": ruleDispatchTargetStrategyEngine, "enabled": true}}
 	}
 	if strings.TrimSpace(ruleConfigString(config, "failurePolicy")) == "" {
 		config["failurePolicy"] = "continue"
@@ -38,7 +37,7 @@ func normalizeRuleDispatchConfig(config map[string]any) map[string]any {
 func validateRuleDispatchConfig(config map[string]any) error {
 	for _, target := range ruleDispatchTargetsFromConfig(config) {
 		switch target.Type {
-		case ruleDispatchTargetRuleEngine:
+		case ruleDispatchTargetStrategyEngine:
 		case ruleDispatchTargetOutputSource:
 			if target.OutputCode == "" {
 				return fmt.Errorf("数据输出分发目标需要配置 outputCode")
@@ -58,21 +57,14 @@ func ruleDispatchTargetsFromConfig(config map[string]any) []ruleDispatchTarget {
 		if _, ok := item["enabled"]; ok {
 			enabled = ruleConfigBool(item, "enabled")
 		}
-		outputCode := strings.TrimSpace(ruleConfigString(item, "outputCode"))
-		if outputCode == "" {
-			outputCode = strings.TrimSpace(ruleConfigString(item, "sinkCode"))
-		}
 		target := ruleDispatchTarget{
 			Type:       strings.ToLower(strings.TrimSpace(ruleConfigString(item, "type"))),
-			RouteCode:  strings.TrimSpace(ruleConfigString(item, "routeCode")),
-			OutputCode: outputCode,
+			OutputCode: strings.TrimSpace(ruleConfigString(item, "outputCode")),
 			Config:     ruleConfigMap(item, "config"),
 			Enabled:    enabled,
 		}
 		if target.Type == "" {
-			target.Type = ruleDispatchTargetRuleEngine
-		} else if target.Type == "output_sink" {
-			target.Type = ruleDispatchTargetOutputSource
+			target.Type = ruleDispatchTargetStrategyEngine
 		}
 		targets = append(targets, target)
 	}
@@ -82,7 +74,7 @@ func ruleDispatchTargetsFromConfig(config map[string]any) []ruleDispatchTarget {
 func (s *sRule) dispatchIngestPayload(ctx context.Context, source dataIntegrationSourceRow, payload map[string]any, dispatchConfig map[string]any) (string, string, error) {
 	targets := ruleDispatchTargetsFromConfig(normalizeRuleDispatchConfig(dispatchConfig))
 	if len(targets) == 0 {
-		targets = []ruleDispatchTarget{{Type: ruleDispatchTargetRuleEngine, Enabled: true}}
+		targets = []ruleDispatchTarget{{Type: ruleDispatchTargetStrategyEngine, Enabled: true}}
 	}
 	failurePolicy := strings.ToLower(strings.TrimSpace(ruleConfigString(dispatchConfig, "failurePolicy")))
 	if failurePolicy == "" {
@@ -116,7 +108,7 @@ func (s *sRule) dispatchIngestPayload(ctx context.Context, source dataIntegratio
 
 func (s *sRule) dispatchIngestPayloadToTarget(ctx context.Context, source dataIntegrationSourceRow, payload map[string]any, target ruleDispatchTarget) error {
 	switch target.Type {
-	case ruleDispatchTargetRuleEngine:
+	case ruleDispatchTargetStrategyEngine:
 		return s.PublishEvent(ctx, RuleEvent{
 			TenantId:  source.TenantId,
 			EventType: fmt.Sprint(payload["eventType"]),

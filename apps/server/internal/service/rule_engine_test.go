@@ -257,18 +257,18 @@ func TestRuleFilterConfigRunsBeforeCleaning(t *testing.T) {
 	})
 }
 
-func TestRuleDispatchConfigDefaultsToRuleEngineAndSupportsMultipleTargets(t *testing.T) {
+func TestRuleDispatchConfigDefaultsToStrategyEngineAndSupportsMultipleTargets(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		defaults := normalizeRuleDispatchConfig(nil)
 		targets := ruleDispatchTargetsFromConfig(defaults)
 		t.Assert(len(targets), 1)
-		t.Assert(targets[0].Type, ruleDispatchTargetRuleEngine)
+		t.Assert(targets[0].Type, ruleDispatchTargetStrategyEngine)
 		configField, ok := reflect.TypeOf(ruleDispatchTarget{}).FieldByName("Config")
 		t.Assert(ok, true)
 		t.Assert(configField.Type.Kind(), reflect.Map)
 		t.AssertNil(validateRuleDispatchConfig(map[string]any{
 			"targets": []any{
-				map[string]any{"type": "rule_engine", "enabled": true},
+				map[string]any{"type": "strategy_engine", "enabled": true},
 				map[string]any{"type": "output_source", "outputCode": "to-s3", "config": map[string]any{"bucket": "task-bucket"}},
 				map[string]any{"type": "output_source", "outputCode": "debug-log"},
 			},
@@ -291,9 +291,7 @@ func TestRuleConnectorApiIDsSerializeAsStrings(t *testing.T) {
 		assertJSONStringTag(v1.DataIntegrationCleanTaskEditRes{}, "Id")
 		assertJSONStringTag(v1.DataIntegrationOutputSourceItem{}, "Id")
 		assertJSONStringTag(v1.DataIntegrationOutputSourceEditRes{}, "Id")
-		assertJSONStringTag(v1.RuleOutputRouteItem{}, "Id")
-		assertJSONStringTag(v1.RuleOutputRouteItem{}, "SinkId")
-		assertJSONStringTag(v1.RuleOutputRouteEditRes{}, "Id")
+		assertJSONStringTag(v1.StrategyOutputLogItem{}, "OutputSourceId")
 	})
 }
 
@@ -317,18 +315,18 @@ func TestRuleConditionCELRejectsInvalidExpression(t *testing.T) {
 	})
 }
 
-func TestRuleActionWhitelistRejectsUnknownAction(t *testing.T) {
+func TestStrategyActionWhitelistRejectsUnknownAction(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(isAllowedRuleAction("security.block_ip"), true)
-		t.Assert(isAllowedRuleAction("output.send"), true)
-		t.Assert(isAllowedRuleAction("system.exec_shell"), false)
-		t.Assert(isAllowedRuleAction("webhook.call"), true)
+		t.Assert(isAllowedStrategyAction("security.block_ip"), true)
+		t.Assert(isAllowedStrategyAction("output.send"), true)
+		t.Assert(isAllowedStrategyAction("system.exec_shell"), false)
+		t.Assert(isAllowedStrategyAction("webhook.call"), true)
 	})
 }
 
-func TestRuleActionDefinitionsIncludeRiskControlMetadata(t *testing.T) {
+func TestStrategyActionDefinitionsIncludeRiskControlMetadata(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		definition, ok := findRuleActionDefinition("security.block_ip")
+		definition, ok := findStrategyActionDefinition("security.block_ip")
 
 		t.Assert(ok, true)
 		t.Assert(definition.Group, "security")
@@ -399,9 +397,9 @@ func TestRuleBaseFieldsUseEventModelNaming(t *testing.T) {
 	})
 }
 
-func TestRuleActionDefinitionCanBeConfigured(t *testing.T) {
+func TestStrategyActionDefinitionCanBeConfigured(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		definition := v1.RuleActionDefinition{
+		definition := v1.StrategyActionDefinition{
 			ActionType:   "fraud.notify_review",
 			ExecutorType: "output.send",
 			Group:        "fraud",
@@ -430,8 +428,8 @@ func TestRuleEndpointTypeValidation(t *testing.T) {
 		}
 		t.Assert(isAllowedDataIntegrationSourceType("shell"), false)
 
-		for _, sinkType := range []string{"http", "kafka", "feishu", "lark", "log", "s3", "elasticsearch", "opensearch", "splunk"} {
-			t.Assert(isAllowedDataIntegrationOutputSourceType(sinkType), true)
+		for _, outputType := range []string{"http", "kafka", "feishu", "lark", "log", "s3", "elasticsearch", "opensearch", "splunk"} {
+			t.Assert(isAllowedDataIntegrationOutputSourceType(outputType), true)
 		}
 		t.Assert(isAllowedDataIntegrationOutputSourceType("smtp"), false)
 	})
@@ -626,42 +624,13 @@ func TestRuleS3CredentialsAreOptionalAndSupportSessionToken(t *testing.T) {
 	})
 }
 
-func TestRuleOutputSourceAndRouteValidationAreSeparated(t *testing.T) {
+func TestRuleOutputSourceValidationCoversDownstreamTypes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.AssertNil(validateDataIntegrationOutputSourceConfig("kafka", map[string]any{"brokers": []string{"127.0.0.1:9092"}}))
-		t.AssertNil(validateRuleOutputRouteConfig("kafka", map[string]any{"topic": "risk-alerts"}))
-		t.AssertNE(validateRuleOutputRouteConfig("kafka", map[string]any{}), nil)
-		t.AssertNil(validateRuleOutputRouteConfig("feishu", map[string]any{"messageTemplate": "规则告警：{{message}}"}))
 		t.AssertNil(validateDataIntegrationOutputSourceConfig("s3", map[string]any{"endpoint": "https://s3.example.com", "region": "us-east-1", "credentialMode": "role"}))
-		t.AssertNil(validateRuleOutputRouteConfig("s3", map[string]any{"bucket": "cleaned", "keyTemplate": "{{eventId}}.json"}))
 		t.AssertNil(validateDataIntegrationOutputSourceConfig("elasticsearch", map[string]any{"baseUrl": "https://es.example.com"}))
-		t.AssertNil(validateRuleOutputRouteConfig("elasticsearch", map[string]any{"index": "risk-events"}))
 		t.AssertNil(validateDataIntegrationOutputSourceConfig("opensearch", map[string]any{"baseUrl": "https://os.example.com"}))
-		t.AssertNil(validateRuleOutputRouteConfig("opensearch", map[string]any{"index": "risk-events"}))
 		t.AssertNil(validateDataIntegrationOutputSourceConfig("splunk", map[string]any{"hecUrl": "https://splunk.example.com:8088/services/collector/event", "token": "hec-token"}))
-		t.AssertNil(validateRuleOutputRouteConfig("splunk", map[string]any{"index": "security", "sourcetype": "_json"}))
-	})
-}
-
-func TestRuleHttpOutputRouteResolvesBaseUrlAndPath(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		config := mergeRuleOutputRouteConfig("http", map[string]any{"baseUrl": "https://example.com/"}, map[string]any{"path": "/alerts"})
-
-		t.Assert(config["url"], "https://example.com/alerts")
-	})
-}
-
-func TestRuleOutputRouteOverrideConfigWinsOverRouteDefault(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		config := mergeRuleOutputRouteConfig(
-			"kafka",
-			map[string]any{"brokers": []string{"127.0.0.1:9092"}},
-			map[string]any{"topic": "route-topic", "keyTemplate": "{{eventType}}"},
-			map[string]any{"topic": "task-topic", "keyTemplate": "{{sourceCode}}"},
-		)
-
-		t.Assert(config["topic"], "task-topic")
-		t.Assert(config["keyTemplate"], "{{sourceCode}}")
 	})
 }
 

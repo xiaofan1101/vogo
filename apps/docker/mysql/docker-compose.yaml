@@ -1,4 +1,5 @@
-name: vogo
+name: vogo-mysql
+
 services:
   mysql:
     image: mysql:8.4.6

@@ -1,4 +1,5 @@
-name: vogo
+name: vogo-redis
+
 services:
   redis:
     image: redis:7.2-alpine  # 使用轻量级 Alpine 版本

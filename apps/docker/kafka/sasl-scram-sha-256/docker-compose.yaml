@@ -1,4 +1,4 @@
-name: vogo
+name: vogo-zookeeper-scram256
 
 services:
   zookeeper:

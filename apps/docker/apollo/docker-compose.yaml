@@ -1,4 +1,5 @@
-name: vogo
+name: vogo-apollo
+
 services:
   apollo-quick-start:
     image: nobodyiam/apollo-quick-start

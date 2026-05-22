@@ -17,12 +17,20 @@ describe("system ops menu merge", () => {
     const cmsSource = readSource("../../router/routes/modules/cms.ts");
     const systemSource = readSource("../../router/routes/modules/system.ts");
     const monitorSource = readSource("../../router/routes/modules/monitor.ts");
+    const tenantSource = readSource("../../router/routes/modules/tenant.ts");
+    const devSource = readSource("../../router/routes/modules/dev.ts");
+    const dataIntegrationSource = readSource("../../router/routes/modules/data-integration.ts");
+    const ruleSource = readSource("../../router/routes/modules/rule.ts");
     const systemStatusApiSource = readSource("../../api/system/status.ts");
 
-    expect(memberSource).toContain("order: 12");
-    expect(cmsSource).toContain("order: 13");
-    expect(systemSource).toContain("order: 14");
-    expect(monitorSource).toContain("order: 20");
+    expect(systemSource).toContain("order: 1");
+    expect(monitorSource).toContain("order: 2");
+    expect(tenantSource).toContain("order: 3");
+    expect(memberSource).toContain("order: 4");
+    expect(cmsSource).toContain("order: 5");
+    expect(devSource).toContain("order: 6");
+    expect(dataIntegrationSource).toContain("order: 7");
+    expect(ruleSource).toContain("order: 8");
     expect(systemSource).toContain('title: "系统管理"');
     expect(systemSource).toContain('name: "MenuManagement"');
     expect(systemSource).toContain('path: "/system/menu"');

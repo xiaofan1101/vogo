@@ -8,73 +8,75 @@ import (
 )
 
 var Rule = cRule{}
+var DataIntegration = cDataIntegration{}
 
 type cRule struct{}
+type cDataIntegration struct{}
 
-func (c *cRule) DataSourceList(ctx context.Context, req *v1.RuleDataSourceListReq) (res *v1.RuleDataSourceListRes, err error) {
-	return service.Rule().DataSourceList(ctx, req)
+func (c *cDataIntegration) DataSourceList(ctx context.Context, req *v1.DataIntegrationSourceListReq) (res *v1.DataIntegrationSourceListRes, err error) {
+	return service.DataIntegration().DataSourceList(ctx, req)
 }
 
-func (c *cRule) DataSourceEdit(ctx context.Context, req *v1.RuleDataSourceEditReq) (res *v1.RuleDataSourceEditRes, err error) {
-	return service.Rule().DataSourceEdit(ctx, req)
+func (c *cDataIntegration) DataSourceEdit(ctx context.Context, req *v1.DataIntegrationSourceEditReq) (res *v1.DataIntegrationSourceEditRes, err error) {
+	return service.DataIntegration().DataSourceEdit(ctx, req)
 }
 
-func (c *cRule) DataSourceDelete(ctx context.Context, req *v1.RuleDataSourceDeleteReq) (res *v1.RuleDataSourceDeleteRes, err error) {
-	err = service.Rule().DataSourceDelete(ctx, req.Ids)
-	return &v1.RuleDataSourceDeleteRes{}, err
+func (c *cDataIntegration) DataSourceDelete(ctx context.Context, req *v1.DataIntegrationSourceDeleteReq) (res *v1.DataIntegrationSourceDeleteRes, err error) {
+	err = service.DataIntegration().DataSourceDelete(ctx, req.Ids)
+	return &v1.DataIntegrationSourceDeleteRes{}, err
 }
 
-func (c *cRule) DataSourceStatus(ctx context.Context, req *v1.RuleDataSourceStatusReq) (res *v1.RuleDataSourceStatusRes, err error) {
-	err = service.Rule().SetDataSourceStatus(ctx, req.Id, req.Status)
-	return &v1.RuleDataSourceStatusRes{}, err
+func (c *cDataIntegration) DataSourceStatus(ctx context.Context, req *v1.DataIntegrationSourceStatusReq) (res *v1.DataIntegrationSourceStatusRes, err error) {
+	err = service.DataIntegration().SetDataSourceStatus(ctx, req.Id, req.Status)
+	return &v1.DataIntegrationSourceStatusRes{}, err
 }
 
-func (c *cRule) DataSourceTest(ctx context.Context, req *v1.RuleDataSourceTestReq) (res *v1.RuleDataSourceTestRes, err error) {
-	return service.Rule().DataSourceTest(ctx, req)
+func (c *cDataIntegration) DataSourceTest(ctx context.Context, req *v1.DataIntegrationSourceTestReq) (res *v1.DataIntegrationSourceTestRes, err error) {
+	return service.DataIntegration().DataSourceTest(ctx, req)
 }
 
-func (c *cRule) IngestTaskList(ctx context.Context, req *v1.RuleIngestTaskListReq) (res *v1.RuleIngestTaskListRes, err error) {
-	return service.Rule().IngestTaskList(ctx, req)
+func (c *cDataIntegration) CleanTaskList(ctx context.Context, req *v1.DataIntegrationCleanTaskListReq) (res *v1.DataIntegrationCleanTaskListRes, err error) {
+	return service.DataIntegration().CleanTaskList(ctx, req)
 }
 
-func (c *cRule) IngestTaskEdit(ctx context.Context, req *v1.RuleIngestTaskEditReq) (res *v1.RuleIngestTaskEditRes, err error) {
-	return service.Rule().IngestTaskEdit(ctx, req)
+func (c *cDataIntegration) CleanTaskEdit(ctx context.Context, req *v1.DataIntegrationCleanTaskEditReq) (res *v1.DataIntegrationCleanTaskEditRes, err error) {
+	return service.DataIntegration().CleanTaskEdit(ctx, req)
 }
 
-func (c *cRule) IngestTaskDelete(ctx context.Context, req *v1.RuleIngestTaskDeleteReq) (res *v1.RuleIngestTaskDeleteRes, err error) {
-	err = service.Rule().IngestTaskDelete(ctx, req)
-	return &v1.RuleIngestTaskDeleteRes{}, err
+func (c *cDataIntegration) CleanTaskDelete(ctx context.Context, req *v1.DataIntegrationCleanTaskDeleteReq) (res *v1.DataIntegrationCleanTaskDeleteRes, err error) {
+	err = service.DataIntegration().CleanTaskDelete(ctx, req)
+	return &v1.DataIntegrationCleanTaskDeleteRes{}, err
 }
 
-func (c *cRule) IngestTaskStatus(ctx context.Context, req *v1.RuleIngestTaskStatusReq) (res *v1.RuleIngestTaskStatusRes, err error) {
-	err = service.Rule().SetIngestTaskStatus(ctx, req)
-	return &v1.RuleIngestTaskStatusRes{}, err
+func (c *cDataIntegration) CleanTaskStatus(ctx context.Context, req *v1.DataIntegrationCleanTaskStatusReq) (res *v1.DataIntegrationCleanTaskStatusRes, err error) {
+	err = service.DataIntegration().SetCleanTaskStatus(ctx, req)
+	return &v1.DataIntegrationCleanTaskStatusRes{}, err
 }
 
-func (c *cRule) IngestTaskTest(ctx context.Context, req *v1.RuleIngestTaskTestReq) (res *v1.RuleIngestTaskTestRes, err error) {
-	return service.Rule().IngestTaskTest(ctx, req)
+func (c *cDataIntegration) CleanTaskTest(ctx context.Context, req *v1.DataIntegrationCleanTaskTestReq) (res *v1.DataIntegrationCleanTaskTestRes, err error) {
+	return service.DataIntegration().CleanTaskTest(ctx, req)
 }
 
-func (c *cRule) OutputSinkList(ctx context.Context, req *v1.RuleOutputSinkListReq) (res *v1.RuleOutputSinkListRes, err error) {
-	return service.Rule().OutputSinkList(ctx, req)
+func (c *cDataIntegration) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOutputSourceListReq) (res *v1.DataIntegrationOutputSourceListRes, err error) {
+	return service.DataIntegration().OutputSourceList(ctx, req)
 }
 
-func (c *cRule) OutputSinkEdit(ctx context.Context, req *v1.RuleOutputSinkEditReq) (res *v1.RuleOutputSinkEditRes, err error) {
-	return service.Rule().OutputSinkEdit(ctx, req)
+func (c *cDataIntegration) OutputSourceEdit(ctx context.Context, req *v1.DataIntegrationOutputSourceEditReq) (res *v1.DataIntegrationOutputSourceEditRes, err error) {
+	return service.DataIntegration().OutputSourceEdit(ctx, req)
 }
 
-func (c *cRule) OutputSinkDelete(ctx context.Context, req *v1.RuleOutputSinkDeleteReq) (res *v1.RuleOutputSinkDeleteRes, err error) {
-	err = service.Rule().OutputSinkDelete(ctx, req.Ids)
-	return &v1.RuleOutputSinkDeleteRes{}, err
+func (c *cDataIntegration) OutputSourceDelete(ctx context.Context, req *v1.DataIntegrationOutputSourceDeleteReq) (res *v1.DataIntegrationOutputSourceDeleteRes, err error) {
+	err = service.DataIntegration().OutputSourceDelete(ctx, req.Ids)
+	return &v1.DataIntegrationOutputSourceDeleteRes{}, err
 }
 
-func (c *cRule) OutputSinkStatus(ctx context.Context, req *v1.RuleOutputSinkStatusReq) (res *v1.RuleOutputSinkStatusRes, err error) {
-	err = service.Rule().SetOutputSinkStatus(ctx, req.Id, req.Status)
-	return &v1.RuleOutputSinkStatusRes{}, err
+func (c *cDataIntegration) OutputSourceStatus(ctx context.Context, req *v1.DataIntegrationOutputSourceStatusReq) (res *v1.DataIntegrationOutputSourceStatusRes, err error) {
+	err = service.DataIntegration().SetOutputSourceStatus(ctx, req.Id, req.Status)
+	return &v1.DataIntegrationOutputSourceStatusRes{}, err
 }
 
-func (c *cRule) OutputSinkTest(ctx context.Context, req *v1.RuleOutputSinkTestReq) (res *v1.RuleOutputSinkTestRes, err error) {
-	return service.Rule().OutputSinkTest(ctx, req)
+func (c *cDataIntegration) OutputSourceTest(ctx context.Context, req *v1.DataIntegrationOutputSourceTestReq) (res *v1.DataIntegrationOutputSourceTestRes, err error) {
+	return service.DataIntegration().OutputSourceTest(ctx, req)
 }
 
 func (c *cRule) OutputRouteList(ctx context.Context, req *v1.RuleOutputRouteListReq) (res *v1.RuleOutputRouteListRes, err error) {
@@ -139,22 +141,22 @@ func (c *cRule) Test(ctx context.Context, req *v1.RuleTestReq) (res *v1.RuleTest
 	return service.Rule().Test(ctx, req)
 }
 
-func (c *cRule) EventSchemaList(ctx context.Context, req *v1.RuleEventSchemaListReq) (res v1.RuleEventSchemaListRes, err error) {
-	return service.Rule().EventSchemas(ctx, req)
+func (c *cDataIntegration) FieldTemplateList(ctx context.Context, req *v1.DataIntegrationFieldTemplateListReq) (res v1.DataIntegrationFieldTemplateListRes, err error) {
+	return service.DataIntegration().FieldTemplates(ctx, req)
 }
 
-func (c *cRule) EventSchemaEdit(ctx context.Context, req *v1.RuleEventSchemaEditReq) (res *v1.RuleEventSchemaEditRes, err error) {
-	return service.Rule().EventSchemaEdit(ctx, req)
+func (c *cDataIntegration) FieldTemplateEdit(ctx context.Context, req *v1.DataIntegrationFieldTemplateEditReq) (res *v1.DataIntegrationFieldTemplateEditRes, err error) {
+	return service.DataIntegration().FieldTemplateEdit(ctx, req)
 }
 
-func (c *cRule) EventSchemaDelete(ctx context.Context, req *v1.RuleEventSchemaDeleteReq) (res *v1.RuleEventSchemaDeleteRes, err error) {
-	err = service.Rule().EventSchemaDelete(ctx, req.Ids)
-	return &v1.RuleEventSchemaDeleteRes{}, err
+func (c *cDataIntegration) FieldTemplateDelete(ctx context.Context, req *v1.DataIntegrationFieldTemplateDeleteReq) (res *v1.DataIntegrationFieldTemplateDeleteRes, err error) {
+	err = service.DataIntegration().FieldTemplateDelete(ctx, req.Ids)
+	return &v1.DataIntegrationFieldTemplateDeleteRes{}, err
 }
 
-func (c *cRule) EventSchemaStatus(ctx context.Context, req *v1.RuleEventSchemaStatusReq) (res *v1.RuleEventSchemaStatusRes, err error) {
-	err = service.Rule().SetEventSchemaStatus(ctx, req.Id, req.Status)
-	return &v1.RuleEventSchemaStatusRes{}, err
+func (c *cDataIntegration) FieldTemplateStatus(ctx context.Context, req *v1.DataIntegrationFieldTemplateStatusReq) (res *v1.DataIntegrationFieldTemplateStatusRes, err error) {
+	err = service.DataIntegration().SetFieldTemplateStatus(ctx, req.Id, req.Status)
+	return &v1.DataIntegrationFieldTemplateStatusRes{}, err
 }
 
 func (c *cRule) ActionList(ctx context.Context, req *v1.RuleActionListReq) (res v1.RuleActionListRes, err error) {
@@ -198,4 +200,24 @@ func (c *cRule) EventQueueRetry(ctx context.Context, req *v1.RuleEventQueueRetry
 
 func (c *cRule) RuntimeStats(ctx context.Context, req *v1.RuleRuntimeStatsReq) (res *v1.RuleRuntimeStatsRes, err error) {
 	return service.Rule().RuntimeStats(ctx, req)
+}
+
+func (c *cDataIntegration) AgentList(ctx context.Context, req *v1.DataIntegrationAgentListReq) (res *v1.DataIntegrationAgentListRes, err error) {
+	return service.DataIntegration().AgentList(ctx, req)
+}
+
+func (c *cDataIntegration) AgentFieldList(ctx context.Context, req *v1.DataIntegrationAgentFieldListReq) (res *v1.DataIntegrationAgentFieldListRes, err error) {
+	return service.DataIntegration().AgentFieldList(ctx, req)
+}
+
+func (c *cDataIntegration) CleanTaskSample(ctx context.Context, req *v1.DataIntegrationCleanTaskSampleReq) (res *v1.DataIntegrationCleanTaskSampleRes, err error) {
+	return service.DataIntegration().CleanTaskSample(ctx, req)
+}
+
+func (c *cDataIntegration) AgentTaskList(ctx context.Context, req *v1.DataIntegrationAgentTaskListReq) (res *v1.DataIntegrationAgentTaskListRes, err error) {
+	return service.DataIntegration().AgentTaskList(ctx, req)
+}
+
+func (c *cDataIntegration) AgentShardList(ctx context.Context, req *v1.DataIntegrationAgentShardListReq) (res *v1.DataIntegrationAgentShardListRes, err error) {
+	return service.DataIntegration().AgentShardList(ctx, req)
 }

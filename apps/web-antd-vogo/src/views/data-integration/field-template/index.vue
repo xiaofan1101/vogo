@@ -4,22 +4,22 @@ import { onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 
 import {
-  deleteRuleEventSchemaApi,
-  editRuleEventSchemaApi,
-  getRuleEventSchemaListApi,
-  type RuleApi,
-  setRuleEventSchemaStatusApi,
-} from "#/api/rule/rule";
+  type DataIntegrationApi,
+  deleteDataIntegrationFieldTemplateApi,
+  editDataIntegrationFieldTemplateApi,
+  getDataIntegrationFieldTemplateListApi,
+  setDataIntegrationFieldTemplateStatusApi,
+} from "#/api/data-integration/data-integration";
 
-defineOptions({ name: "RuleFieldTemplate" });
+defineOptions({ name: "DataIntegrationFieldTemplate" });
 
 const loading = ref(false);
 const editOpen = ref(false);
-const schemas = ref<RuleApi.EventSchemaItem[]>([]);
+const schemas = ref<DataIntegrationApi.FieldTemplateItem[]>([]);
 const fieldJson = ref("[]");
 const exampleJson = ref("[]");
 const searchForm = reactive({ keyword: "", status: -1 });
-const form = reactive<RuleApi.EventSchemaEditParams>({
+const form = reactive<DataIntegrationApi.FieldTemplateEditParams>({
   eventType: "",
   examples: [],
   fields: [],
@@ -60,7 +60,7 @@ function resetForm() {
 async function loadData() {
   loading.value = true;
   try {
-    schemas.value = await getRuleEventSchemaListApi(searchForm);
+    schemas.value = await getDataIntegrationFieldTemplateListApi(searchForm);
   } finally {
     loading.value = false;
   }
@@ -71,7 +71,7 @@ function handleCreate() {
   editOpen.value = true;
 }
 
-function handleEdit(record: RuleApi.EventSchemaItem) {
+function handleEdit(record: DataIntegrationApi.FieldTemplateItem) {
   Object.assign(form, {
     eventType: record.eventType,
     examples: record.examples ?? [],
@@ -89,27 +89,27 @@ function handleEdit(record: RuleApi.EventSchemaItem) {
 
 async function handleSubmit() {
   try {
-    form.fields = JSON.parse(fieldJson.value || "[]") as RuleApi.FieldItem[];
+    form.fields = JSON.parse(fieldJson.value || "[]") as DataIntegrationApi.FieldItem[];
     form.examples = JSON.parse(exampleJson.value || "[]") as Record<string, any>[];
   } catch {
     message.error("字段列表或示例 JSON 格式不正确");
     return;
   }
-  await editRuleEventSchemaApi(form);
+  await editDataIntegrationFieldTemplateApi(form);
   message.success("保存成功");
   editOpen.value = false;
   await loadData();
 }
 
-async function handleDelete(record: RuleApi.EventSchemaItem) {
-  await deleteRuleEventSchemaApi([record.id]);
+async function handleDelete(record: DataIntegrationApi.FieldTemplateItem) {
+  await deleteDataIntegrationFieldTemplateApi([record.id]);
   message.success("删除成功");
   await loadData();
 }
 
-async function handleStatus(record: RuleApi.EventSchemaItem, checked: boolean) {
+async function handleStatus(record: DataIntegrationApi.FieldTemplateItem, checked: boolean) {
   const status = checked ? 1 : 0;
-  await setRuleEventSchemaStatusApi(record.id, status);
+  await setDataIntegrationFieldTemplateStatusApi(record.id, status);
   record.status = status;
   message.success("操作成功");
 }

@@ -2,8 +2,8 @@ package v1
 
 import "github.com/gogf/gf/v2/frame/g"
 
-type RuleDataSourceListReq struct {
-	g.Meta     `path:"/data-source/list" method:"get" tags:"规则引擎" summary:"获取规则数据输入列表"`
+type DataIntegrationSourceListReq struct {
+	g.Meta     `path:"/source/list" method:"get" tags:"数据集成" summary:"获取数据输入列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Keyword    string `json:"keyword"`
@@ -11,12 +11,12 @@ type RuleDataSourceListReq struct {
 	Status     int    `json:"status" d:"-1"`
 }
 
-type RuleDataSourceListRes struct {
-	Items []RuleDataSourceItem `json:"items"`
-	Total int                  `json:"total"`
+type DataIntegrationSourceListRes struct {
+	Items []DataIntegrationSourceItem `json:"items"`
+	Total int                         `json:"total"`
 }
 
-type RuleDataSourceItem struct {
+type DataIntegrationSourceItem struct {
 	Id         int64          `json:"id,string"`
 	TenantId   string         `json:"tenantId"`
 	Name       string         `json:"name"`
@@ -28,8 +28,8 @@ type RuleDataSourceItem struct {
 	CreatedAt  string         `json:"createdAt"`
 }
 
-type RuleDataSourceEditReq struct {
-	g.Meta     `path:"/data-source/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则数据输入"`
+type DataIntegrationSourceEditReq struct {
+	g.Meta     `path:"/source/edit" method:"post" tags:"数据集成" summary:"创建或更新数据输入"`
 	Id         int64          `json:"id"`
 	Name       string         `json:"name" v:"required#数据输入名称不能为空"`
 	Code       string         `json:"code" v:"required#数据输入编码不能为空"`
@@ -39,38 +39,38 @@ type RuleDataSourceEditReq struct {
 	Remark     string         `json:"remark"`
 }
 
-type RuleDataSourceEditRes struct {
+type DataIntegrationSourceEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleDataSourceDeleteReq struct {
-	g.Meta `path:"/data-source/delete" method:"post" tags:"规则引擎" summary:"删除规则数据输入"`
+type DataIntegrationSourceDeleteReq struct {
+	g.Meta `path:"/source/delete" method:"post" tags:"数据集成" summary:"删除数据输入"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的数据输入"`
 }
 
-type RuleDataSourceDeleteRes struct{}
+type DataIntegrationSourceDeleteRes struct{}
 
-type RuleDataSourceStatusReq struct {
-	g.Meta `path:"/data-source/status" method:"post" tags:"规则引擎" summary:"启停规则数据输入"`
+type DataIntegrationSourceStatusReq struct {
+	g.Meta `path:"/source/status" method:"post" tags:"数据集成" summary:"启停数据输入"`
 	Id     int64 `json:"id" v:"required#数据输入ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type RuleDataSourceStatusRes struct{}
+type DataIntegrationSourceStatusRes struct{}
 
-type RuleDataSourceTestReq struct {
-	g.Meta     `path:"/data-source/test" method:"post" tags:"规则引擎" summary:"测试规则数据输入配置"`
+type DataIntegrationSourceTestReq struct {
+	g.Meta     `path:"/source/test" method:"post" tags:"数据集成" summary:"测试数据输入配置"`
 	SourceType string         `json:"sourceType" v:"required#数据输入类型不能为空"`
 	Config     map[string]any `json:"config"`
 }
 
-type RuleDataSourceTestRes struct {
+type DataIntegrationSourceTestRes struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
 }
 
-type RuleIngestTaskListReq struct {
-	g.Meta     `path:"/data-clean/list" method:"get" tags:"规则引擎" summary:"获取规则数据清洗任务列表"`
+type DataIntegrationCleanTaskListReq struct {
+	g.Meta     `path:"/clean/list" method:"get" tags:"数据集成" summary:"获取数据清洗任务列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Keyword    string `json:"keyword"`
@@ -86,12 +86,12 @@ type RuleIngestTaskListReq struct {
 	Status     int    `json:"status" d:"-1"`
 }
 
-type RuleIngestTaskListRes struct {
-	Items []RuleIngestTaskItem `json:"items"`
-	Total int                  `json:"total"`
+type DataIntegrationCleanTaskListRes struct {
+	Items []DataIntegrationCleanTaskItem `json:"items"`
+	Total int                            `json:"total"`
 }
 
-type RuleIngestTaskItem struct {
+type DataIntegrationCleanTaskItem struct {
 	Id               int64          `json:"id,string"`
 	TenantId         string         `json:"tenantId"`
 	SourceId         int64          `json:"sourceId,string"`
@@ -110,8 +110,8 @@ type RuleIngestTaskItem struct {
 	CreatedAt        string         `json:"createdAt"`
 }
 
-type RuleIngestTaskEditReq struct {
-	g.Meta           `path:"/data-clean/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则数据清洗任务"`
+type DataIntegrationCleanTaskEditReq struct {
+	g.Meta           `path:"/clean/edit" method:"post" tags:"数据集成" summary:"创建或更新数据清洗任务"`
 	Id               int64          `json:"id"`
 	SourceId         int64          `json:"sourceId" v:"required#请选择数据输入"`
 	Name             string         `json:"name" v:"required#数据清洗名称不能为空"`
@@ -126,12 +126,12 @@ type RuleIngestTaskEditReq struct {
 	Remark           string         `json:"remark"`
 }
 
-type RuleIngestTaskEditRes struct {
+type DataIntegrationCleanTaskEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleIngestTaskDeleteReq struct {
-	g.Meta       `path:"/data-clean/delete" method:"post" tags:"规则引擎" summary:"删除规则数据清洗任务"`
+type DataIntegrationCleanTaskDeleteReq struct {
+	g.Meta       `path:"/clean/delete" method:"post" tags:"数据集成" summary:"删除数据清洗任务"`
 	Ids          []int64 `json:"ids"`
 	All          bool    `json:"all"`
 	Keyword      string  `json:"keyword"`
@@ -147,10 +147,10 @@ type RuleIngestTaskDeleteReq struct {
 	FilterStatus int     `json:"filterStatus" d:"-1"`
 }
 
-type RuleIngestTaskDeleteRes struct{}
+type DataIntegrationCleanTaskDeleteRes struct{}
 
-type RuleIngestTaskStatusReq struct {
-	g.Meta       `path:"/data-clean/status" method:"post" tags:"规则引擎" summary:"启停规则数据清洗任务"`
+type DataIntegrationCleanTaskStatusReq struct {
+	g.Meta       `path:"/clean/status" method:"post" tags:"数据集成" summary:"启停数据清洗任务"`
 	Id           int64   `json:"id"`
 	Ids          []int64 `json:"ids"`
 	All          bool    `json:"all"`
@@ -168,83 +168,98 @@ type RuleIngestTaskStatusReq struct {
 	Status       int     `json:"status" v:"in:0,1#状态值无效"`
 }
 
-type RuleIngestTaskStatusRes struct{}
+type DataIntegrationCleanTaskStatusRes struct{}
 
-type RuleIngestTaskTestReq struct {
-	g.Meta   `path:"/data-clean/test" method:"post" tags:"规则引擎" summary:"测试规则数据清洗任务配置"`
+type DataIntegrationCleanTaskTestReq struct {
+	g.Meta   `path:"/clean/test" method:"post" tags:"数据集成" summary:"测试数据清洗任务配置"`
 	SourceId int64          `json:"sourceId" v:"required#请选择数据输入"`
 	Config   map[string]any `json:"config"`
 }
 
-type RuleIngestTaskTestRes struct {
+type DataIntegrationCleanTaskTestRes struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
 }
 
-type RuleOutputSinkListReq struct {
-	g.Meta   `path:"/output-source/list" method:"get" tags:"规则引擎" summary:"获取规则数据输出列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword  string `json:"keyword"`
-	SinkType string `json:"sinkType"`
-	Status   int    `json:"status" d:"-1"`
+type DataIntegrationCleanTaskSampleReq struct {
+	g.Meta         `path:"/clean/sample" method:"post" tags:"数据集成" summary:"采样数据清洗字段"`
+	Id             int64          `json:"id"`
+	SourceId       int64          `json:"sourceId" v:"required#请选择数据输入"`
+	Config         map[string]any `json:"config"`
+	CleanConfig    map[string]any `json:"cleanConfig"`
+	Limit          int            `json:"limit" d:"50" v:"min:1|max:500"`
+	TimeoutSeconds int            `json:"timeoutSeconds" d:"10" v:"min:1|max:60"`
 }
 
-type RuleOutputSinkListRes struct {
-	Items []RuleOutputSinkItem `json:"items"`
-	Total int                  `json:"total"`
+type DataIntegrationCleanTaskSampleRes struct {
+	Items []DataIntegrationAgentFieldItem `json:"items"`
+	Total int                             `json:"total"`
 }
 
-type RuleOutputSinkItem struct {
-	Id        int64          `json:"id,string"`
-	TenantId  string         `json:"tenantId"`
-	Name      string         `json:"name"`
-	Code      string         `json:"code"`
-	SinkType  string         `json:"sinkType"`
-	Config    map[string]any `json:"config"`
-	Status    int            `json:"status"`
-	Remark    string         `json:"remark"`
-	CreatedAt string         `json:"createdAt"`
+type DataIntegrationOutputSourceListReq struct {
+	g.Meta     `path:"/output-source/list" method:"get" tags:"数据集成" summary:"获取数据输出列表"`
+	Page       int    `json:"page" d:"1" v:"min:1"`
+	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Keyword    string `json:"keyword"`
+	OutputType string `json:"outputType"`
+	Status     int    `json:"status" d:"-1"`
 }
 
-type RuleOutputSinkEditReq struct {
-	g.Meta   `path:"/output-source/edit" method:"post" tags:"规则引擎" summary:"创建或更新规则数据输出"`
-	Id       int64          `json:"id"`
-	Name     string         `json:"name" v:"required#数据输出名称不能为空"`
-	Code     string         `json:"code" v:"required#数据输出编码不能为空"`
-	SinkType string         `json:"sinkType" v:"required#数据输出类型不能为空"`
-	Config   map[string]any `json:"config"`
-	Status   int            `json:"status" d:"1"`
-	Remark   string         `json:"remark"`
+type DataIntegrationOutputSourceListRes struct {
+	Items []DataIntegrationOutputSourceItem `json:"items"`
+	Total int                               `json:"total"`
 }
 
-type RuleOutputSinkEditRes struct {
+type DataIntegrationOutputSourceItem struct {
+	Id         int64          `json:"id,string"`
+	TenantId   string         `json:"tenantId"`
+	Name       string         `json:"name"`
+	Code       string         `json:"code"`
+	OutputType string         `json:"outputType"`
+	Config     map[string]any `json:"config"`
+	Status     int            `json:"status"`
+	Remark     string         `json:"remark"`
+	CreatedAt  string         `json:"createdAt"`
+}
+
+type DataIntegrationOutputSourceEditReq struct {
+	g.Meta     `path:"/output-source/edit" method:"post" tags:"数据集成" summary:"创建或更新数据输出"`
+	Id         int64          `json:"id"`
+	Name       string         `json:"name" v:"required#数据输出名称不能为空"`
+	Code       string         `json:"code" v:"required#数据输出编码不能为空"`
+	OutputType string         `json:"outputType" v:"required#数据输出类型不能为空"`
+	Config     map[string]any `json:"config"`
+	Status     int            `json:"status" d:"1"`
+	Remark     string         `json:"remark"`
+}
+
+type DataIntegrationOutputSourceEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleOutputSinkDeleteReq struct {
-	g.Meta `path:"/output-source/delete" method:"post" tags:"规则引擎" summary:"删除规则数据输出"`
+type DataIntegrationOutputSourceDeleteReq struct {
+	g.Meta `path:"/output-source/delete" method:"post" tags:"数据集成" summary:"删除数据输出"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的数据输出"`
 }
 
-type RuleOutputSinkDeleteRes struct{}
+type DataIntegrationOutputSourceDeleteRes struct{}
 
-type RuleOutputSinkStatusReq struct {
-	g.Meta `path:"/output-source/status" method:"post" tags:"规则引擎" summary:"启停规则数据输出"`
+type DataIntegrationOutputSourceStatusReq struct {
+	g.Meta `path:"/output-source/status" method:"post" tags:"数据集成" summary:"启停数据输出"`
 	Id     int64 `json:"id" v:"required#数据输出ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type RuleOutputSinkStatusRes struct{}
+type DataIntegrationOutputSourceStatusRes struct{}
 
-type RuleOutputSinkTestReq struct {
-	g.Meta   `path:"/output-source/test" method:"post" tags:"规则引擎" summary:"测试规则数据输出"`
-	SinkType string         `json:"sinkType" v:"required#数据输出类型不能为空"`
-	Config   map[string]any `json:"config"`
-	Message  string         `json:"message"`
+type DataIntegrationOutputSourceTestReq struct {
+	g.Meta     `path:"/output-source/test" method:"post" tags:"数据集成" summary:"测试数据输出"`
+	OutputType string         `json:"outputType" v:"required#数据输出类型不能为空"`
+	Config     map[string]any `json:"config"`
+	Message    string         `json:"message"`
 }
 
-type RuleOutputSinkTestRes struct {
+type DataIntegrationOutputSourceTestRes struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
 }
@@ -485,29 +500,29 @@ type RuleTestRes struct {
 	Error   string `json:"error"`
 }
 
-type RuleEventSchemaListReq struct {
-	g.Meta    `path:"/event-schema/list" method:"get" tags:"规则引擎" summary:"获取事件字段字典"`
+type DataIntegrationFieldTemplateListReq struct {
+	g.Meta    `path:"/field-template/list" method:"get" tags:"数据集成" summary:"获取字段模板"`
 	EventType string `json:"eventType"`
 	Keyword   string `json:"keyword"`
 	Status    int    `json:"status" d:"-1"`
 }
 
-type RuleEventSchemaListRes []RuleEventSchemaItem
+type DataIntegrationFieldTemplateListRes []DataIntegrationFieldTemplateItem
 
-type RuleEventSchemaItem struct {
-	Id        int64            `json:"id,string"`
-	TenantId  string           `json:"tenantId"`
-	Scope     string           `json:"scope"`
-	EventType string           `json:"eventType"`
-	Title     string           `json:"title"`
-	Fields    []RuleFieldItem  `json:"fields"`
-	Examples  []map[string]any `json:"examples"`
-	Status    int              `json:"status"`
-	Remark    string           `json:"remark"`
-	CreatedAt string           `json:"createdAt"`
+type DataIntegrationFieldTemplateItem struct {
+	Id        int64                      `json:"id,string"`
+	TenantId  string                     `json:"tenantId"`
+	Scope     string                     `json:"scope"`
+	EventType string                     `json:"eventType"`
+	Title     string                     `json:"title"`
+	Fields    []DataIntegrationFieldItem `json:"fields"`
+	Examples  []map[string]any           `json:"examples"`
+	Status    int                        `json:"status"`
+	Remark    string                     `json:"remark"`
+	CreatedAt string                     `json:"createdAt"`
 }
 
-type RuleFieldItem struct {
+type DataIntegrationFieldItem struct {
 	Name        string   `json:"name"`
 	Type        string   `json:"type"`
 	Title       string   `json:"title"`
@@ -518,36 +533,36 @@ type RuleFieldItem struct {
 	Description string   `json:"description"`
 }
 
-type RuleEventSchemaEditReq struct {
-	g.Meta    `path:"/event-schema/edit" method:"post" tags:"规则引擎" summary:"创建或更新事件模型"`
-	Id        int64            `json:"id"`
-	Scope     string           `json:"scope" d:"tenant"`
-	EventType string           `json:"eventType" v:"required#事件模型不能为空"`
-	Title     string           `json:"title" v:"required#事件名称不能为空"`
-	Fields    []RuleFieldItem  `json:"fields" v:"required#字段模型不能为空"`
-	Examples  []map[string]any `json:"examples"`
-	Status    int              `json:"status" d:"1"`
-	Remark    string           `json:"remark"`
+type DataIntegrationFieldTemplateEditReq struct {
+	g.Meta    `path:"/field-template/edit" method:"post" tags:"数据集成" summary:"创建或更新字段模板"`
+	Id        int64                      `json:"id"`
+	Scope     string                     `json:"scope" d:"tenant"`
+	EventType string                     `json:"eventType" v:"required#事件模型不能为空"`
+	Title     string                     `json:"title" v:"required#事件名称不能为空"`
+	Fields    []DataIntegrationFieldItem `json:"fields" v:"required#字段模型不能为空"`
+	Examples  []map[string]any           `json:"examples"`
+	Status    int                        `json:"status" d:"1"`
+	Remark    string                     `json:"remark"`
 }
 
-type RuleEventSchemaEditRes struct {
+type DataIntegrationFieldTemplateEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type RuleEventSchemaDeleteReq struct {
-	g.Meta `path:"/event-schema/delete" method:"post" tags:"规则引擎" summary:"删除事件模型"`
+type DataIntegrationFieldTemplateDeleteReq struct {
+	g.Meta `path:"/field-template/delete" method:"post" tags:"数据集成" summary:"删除字段模板"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的事件模型"`
 }
 
-type RuleEventSchemaDeleteRes struct{}
+type DataIntegrationFieldTemplateDeleteRes struct{}
 
-type RuleEventSchemaStatusReq struct {
-	g.Meta `path:"/event-schema/status" method:"post" tags:"规则引擎" summary:"启停事件模型"`
+type DataIntegrationFieldTemplateStatusReq struct {
+	g.Meta `path:"/field-template/status" method:"post" tags:"数据集成" summary:"启停字段模板"`
 	Id     int64 `json:"id" v:"required#事件模型ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type RuleEventSchemaStatusRes struct{}
+type DataIntegrationFieldTemplateStatusRes struct{}
 
 type RuleActionListReq struct {
 	g.Meta  `path:"/action/list" method:"get" tags:"规则引擎" summary:"获取动作定义"`
@@ -732,4 +747,94 @@ type RuleRuntimeStatsRes struct {
 	FailedEvents  int `json:"failedEvents"`
 	TodayIngest   int `json:"todayIngest"`
 	FailedOutputs int `json:"failedOutputs"`
+}
+
+type DataIntegrationAgentListReq struct {
+	g.Meta `path:"/agent/list" method:"get" tags:"数据集成" summary:"获取执行节点列表"`
+}
+
+type DataIntegrationAgentListRes struct {
+	Items []DataIntegrationAgentItem `json:"items"`
+	Total int                        `json:"total"`
+}
+
+type DataIntegrationAgentItem struct {
+	AgentId        string   `json:"agentId"`
+	Hostname       string   `json:"hostname"`
+	Version        string   `json:"version"`
+	Capabilities   []string `json:"capabilities"`
+	TotalSlots     int      `json:"totalSlots"`
+	AvailableSlots int      `json:"availableSlots"`
+	LastSeenAt     string   `json:"lastSeenAt"`
+}
+
+type DataIntegrationAgentFieldListReq struct {
+	g.Meta `path:"/agent-field/list" method:"get" tags:"数据集成" summary:"获取执行节点采集字段列表"`
+	TaskId int64 `json:"taskId" v:"required#数据清洗任务ID不能为空"`
+}
+
+type DataIntegrationAgentFieldListRes struct {
+	Items []DataIntegrationAgentFieldItem `json:"items"`
+	Total int                             `json:"total"`
+}
+
+type DataIntegrationAgentFieldItem struct {
+	TaskId       int64            `json:"taskId,string"`
+	FieldPath    string           `json:"fieldPath"`
+	FieldType    string           `json:"fieldType"`
+	TypeStats    map[string]int64 `json:"typeStats"`
+	SampleValues []string         `json:"sampleValues"`
+	Count        int64            `json:"count"`
+	NullCount    int64            `json:"nullCount"`
+	AgentIds     []string         `json:"agentIds"`
+	FirstSeenAt  string           `json:"firstSeenAt"`
+	LastSeenAt   string           `json:"lastSeenAt"`
+}
+
+type DataIntegrationAgentTaskListReq struct {
+	g.Meta  `path:"/agent-task/list" method:"get" tags:"数据集成" summary:"获取执行节点运行任务列表"`
+	AgentId string `json:"agentId"`
+	TaskId  int64  `json:"taskId"`
+}
+
+type DataIntegrationAgentTaskListRes struct {
+	Items []DataIntegrationAgentTaskItem `json:"items"`
+	Total int                            `json:"total"`
+}
+
+type DataIntegrationAgentTaskItem struct {
+	TenantId      string  `json:"tenantId"`
+	AgentId       string  `json:"agentId"`
+	TaskId        int64   `json:"taskId,string"`
+	TaskCode      string  `json:"taskCode"`
+	SourceType    string  `json:"sourceType"`
+	Status        string  `json:"status"`
+	ShardCount    int     `json:"shardCount"`
+	ConfigVersion int64   `json:"configVersion"`
+	ReadTps       float64 `json:"readTps"`
+	CleanTps      float64 `json:"cleanTps"`
+	OutputTps     float64 `json:"outputTps"`
+	LastSeenAt    string  `json:"lastSeenAt"`
+}
+
+type DataIntegrationAgentShardListReq struct {
+	g.Meta  `path:"/agent-shard/list" method:"get" tags:"数据集成" summary:"获取执行节点执行分片列表"`
+	AgentId string `json:"agentId"`
+	TaskId  int64  `json:"taskId"`
+}
+
+type DataIntegrationAgentShardListRes struct {
+	Items []DataIntegrationAgentShardItem `json:"items"`
+	Total int                             `json:"total"`
+}
+
+type DataIntegrationAgentShardItem struct {
+	TenantId      string `json:"tenantId"`
+	AgentId       string `json:"agentId"`
+	TaskId        int64  `json:"taskId,string"`
+	ShardKey      string `json:"shardKey"`
+	Status        string `json:"status"`
+	ConfigVersion int64  `json:"configVersion"`
+	Checkpoint    string `json:"checkpoint"`
+	LastSeenAt    string `json:"lastSeenAt"`
 }

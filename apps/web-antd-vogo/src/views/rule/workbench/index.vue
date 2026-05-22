@@ -2,8 +2,11 @@
 import { computed, onMounted, ref } from "vue";
 
 import {
+  type DataIntegrationApi,
+  getDataIntegrationFieldTemplateListApi,
+} from "#/api/data-integration/data-integration";
+import {
   getRuleActionListApi,
-  getRuleEventSchemaListApi,
   getRuleListApi,
   getRuleLogListApi,
   getRuleRuntimeStatsApi,
@@ -18,7 +21,7 @@ const loading = ref(false);
 const sets = ref<RuleApi.RuleSetItem[]>([]);
 const rules = ref<RuleApi.Item[]>([]);
 const logs = ref<RuleApi.LogItem[]>([]);
-const schemas = ref<RuleApi.EventSchemaItem[]>([]);
+const schemas = ref<DataIntegrationApi.FieldTemplateItem[]>([]);
 const actions = ref<RuleApi.ActionDefinition[]>([]);
 const runtimeStats = ref<RuleApi.RuntimeStats>({
   failedEvents: 0,
@@ -45,7 +48,7 @@ async function loadData() {
         getRuleSetListApi({ page: 1, pageSize: 100 }),
         getRuleListApi({ page: 1, pageSize: 100 }),
         getRuleLogListApi({ page: 1, pageSize: 8 }),
-        getRuleEventSchemaListApi(),
+        getDataIntegrationFieldTemplateListApi(),
         getRuleActionListApi(),
         getSecurityStatsApi(7),
         getRuleRuntimeStatsApi(),

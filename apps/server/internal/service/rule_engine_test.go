@@ -65,7 +65,7 @@ func TestRuleEndpointConfigLoaderNormalizesNoRows(t *testing.T) {
 	})
 }
 
-func TestRuleIngestRunnerRefreshNowUsesServerContextImmediately(t *testing.T) {
+func TestDataIntegrationRunnerRefreshNowUsesServerContextImmediately(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		type contextKey string
 		key := contextKey("owner")
@@ -73,13 +73,13 @@ func TestRuleIngestRunnerRefreshNowUsesServerContextImmediately(t *testing.T) {
 			calls       int
 			receivedCtx context.Context
 		)
-		runner := &sRuleIngestRunner{
+		runner := &sDataIntegrationRunner{
 			baseCtx: context.WithValue(context.Background(), key, "server"),
 			refreshFunc: func(ctx context.Context) {
 				calls++
 				receivedCtx = ctx
 			},
-			running: make(map[int64]ruleIngestRunnerTask),
+			running: make(map[int64]dataIntegrationRunnerTask),
 			started: true,
 		}
 
@@ -90,14 +90,14 @@ func TestRuleIngestRunnerRefreshNowUsesServerContextImmediately(t *testing.T) {
 	})
 }
 
-func TestRuleIngestRunnerRefreshNowIgnoresStoppedRunner(t *testing.T) {
+func TestDataIntegrationRunnerRefreshNowIgnoresStoppedRunner(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		calls := 0
-		runner := &sRuleIngestRunner{
+		runner := &sDataIntegrationRunner{
 			refreshFunc: func(context.Context) {
 				calls++
 			},
-			running: make(map[int64]ruleIngestRunnerTask),
+			running: make(map[int64]dataIntegrationRunnerTask),
 		}
 
 		runner.RefreshNow(context.Background())
@@ -106,12 +106,12 @@ func TestRuleIngestRunnerRefreshNowIgnoresStoppedRunner(t *testing.T) {
 	})
 }
 
-func TestRuleIngestTaskBulkRequestsSupportSelectedAndFilteredAll(t *testing.T) {
+func TestDataIntegrationCleanTaskBulkRequestsSupportSelectedAndFilteredAll(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, requestType := range []reflect.Type{
-			reflect.TypeOf(v1.RuleIngestTaskListReq{}),
-			reflect.TypeOf(v1.RuleIngestTaskDeleteReq{}),
-			reflect.TypeOf(v1.RuleIngestTaskStatusReq{}),
+			reflect.TypeOf(v1.DataIntegrationCleanTaskListReq{}),
+			reflect.TypeOf(v1.DataIntegrationCleanTaskDeleteReq{}),
+			reflect.TypeOf(v1.DataIntegrationCleanTaskStatusReq{}),
 		} {
 			for _, field := range []string{"SourceId", "Topic", "GroupId", "Broker", "Username", "Bucket", "Prefix", "Path"} {
 				_, ok := requestType.FieldByName(field)
@@ -121,9 +121,9 @@ func TestRuleIngestTaskBulkRequestsSupportSelectedAndFilteredAll(t *testing.T) {
 	})
 }
 
-func TestRuleIngestTaskCleanAndDispatchFields(t *testing.T) {
+func TestDataIntegrationCleanTaskCleanAndDispatchFields(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		for _, target := range []any{v1.RuleIngestTaskItem{}, v1.RuleIngestTaskEditReq{}} {
+		for _, target := range []any{v1.DataIntegrationCleanTaskItem{}, v1.DataIntegrationCleanTaskEditReq{}} {
 			typ := reflect.TypeOf(target)
 			for _, field := range []string{"CleanEnabled", "CleanConfig", "CleanErrorPolicy", "DispatchConfig"} {
 				_, ok := typ.FieldByName(field)
@@ -191,6 +191,72 @@ func TestRuleCleanPayloadBypassesConfigWhenDisabled(t *testing.T) {
 	})
 }
 
+func TestRuleFilterConfigRunsBeforeCleaning(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		result, err := prepareRuleIngestCleanPayload(map[string]any{
+			"action": "login",
+			"name":   "  alice  ",
+			"payload": map[string]any{
+				"riskScore": float64(92),
+				"sourceIp":  "10.0.0.1",
+			},
+		}, true, map[string]any{
+			"filter": map[string]any{
+				"enabled": true,
+				"logic":   "and",
+				"groups": []any{
+					map[string]any{
+						"logic": "or",
+						"conditions": []any{
+							map[string]any{"field": "payload.riskScore", "operator": "gte", "value": 80},
+							map[string]any{"field": "payload.sourceIp", "operator": "matches", "value": "^192\\.168\\."},
+						},
+					},
+					map[string]any{
+						"logic": "and",
+						"conditions": []any{
+							map[string]any{"field": "action", "operator": "in", "value": []any{"login", "register"}},
+						},
+					},
+				},
+			},
+			"steps": []any{map[string]any{"type": "trim", "field": "name"}},
+		})
+
+		t.AssertNil(err)
+		t.Assert(result.Dropped, false)
+		t.Assert(result.Payload["name"], "alice")
+
+		dropped, err := prepareRuleIngestCleanPayload(map[string]any{
+			"action": "logout",
+			"name":   "  bob  ",
+			"payload": map[string]any{
+				"riskScore": float64(20),
+				"sourceIp":  "10.0.0.2",
+			},
+		}, true, map[string]any{
+			"filter": map[string]any{
+				"enabled": true,
+				"logic":   "and",
+				"groups": []any{
+					map[string]any{
+						"logic": "or",
+						"conditions": []any{
+							map[string]any{"field": "payload.riskScore", "operator": "gte", "value": 80},
+							map[string]any{"field": "payload.sourceIp", "operator": "matches", "value": "^192\\.168\\."},
+						},
+					},
+				},
+			},
+			"steps": []any{map[string]any{"type": "trim", "field": "name"}},
+		})
+
+		t.AssertNil(err)
+		t.Assert(dropped.Dropped, true)
+		t.Assert(dropped.Payload["name"], "  bob  ")
+	})
+}
+
 func TestRuleDispatchConfigDefaultsToRuleEngineAndSupportsMultipleTargets(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		defaults := normalizeRuleDispatchConfig(nil)
@@ -203,8 +269,8 @@ func TestRuleDispatchConfigDefaultsToRuleEngineAndSupportsMultipleTargets(t *tes
 		t.AssertNil(validateRuleDispatchConfig(map[string]any{
 			"targets": []any{
 				map[string]any{"type": "rule_engine", "enabled": true},
-				map[string]any{"type": "output_sink", "sinkCode": "to-s3", "config": map[string]any{"bucket": "task-bucket"}},
-				map[string]any{"type": "output_sink", "sinkCode": "debug-log"},
+				map[string]any{"type": "output_source", "outputCode": "to-s3", "config": map[string]any{"bucket": "task-bucket"}},
+				map[string]any{"type": "output_source", "outputCode": "debug-log"},
 			},
 		}))
 	})
@@ -218,13 +284,13 @@ func TestRuleConnectorApiIDsSerializeAsStrings(t *testing.T) {
 			t.Assert(strings.Contains(string(field.Tag.Get("json")), ",string"), true)
 		}
 
-		assertJSONStringTag(v1.RuleDataSourceItem{}, "Id")
-		assertJSONStringTag(v1.RuleDataSourceEditRes{}, "Id")
-		assertJSONStringTag(v1.RuleIngestTaskItem{}, "Id")
-		assertJSONStringTag(v1.RuleIngestTaskItem{}, "SourceId")
-		assertJSONStringTag(v1.RuleIngestTaskEditRes{}, "Id")
-		assertJSONStringTag(v1.RuleOutputSinkItem{}, "Id")
-		assertJSONStringTag(v1.RuleOutputSinkEditRes{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationSourceItem{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationSourceEditRes{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationCleanTaskItem{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationCleanTaskItem{}, "SourceId")
+		assertJSONStringTag(v1.DataIntegrationCleanTaskEditRes{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationOutputSourceItem{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationOutputSourceEditRes{}, "Id")
 		assertJSONStringTag(v1.RuleOutputRouteItem{}, "Id")
 		assertJSONStringTag(v1.RuleOutputRouteItem{}, "SinkId")
 		assertJSONStringTag(v1.RuleOutputRouteEditRes{}, "Id")
@@ -273,7 +339,7 @@ func TestRuleActionDefinitionsIncludeRiskControlMetadata(t *testing.T) {
 
 func TestRuleConditionCELSupportsDynamicEventFields(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		fields := []v1.RuleFieldItem{
+		fields := []v1.DataIntegrationFieldItem{
 			{Name: "orderAmount", Type: "number", Title: "订单金额"},
 			{Name: "vip", Type: "bool", Title: "是否 VIP"},
 			{Name: "country", Type: "string", Title: "国家"},
@@ -303,7 +369,7 @@ func TestRuleConditionCELSupportsIpCidrFunction(t *testing.T) {
 
 func TestRuleConditionCELSupportsJsonPathEventFields(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		fields := []v1.RuleFieldItem{
+		fields := []v1.DataIntegrationFieldItem{
 			{Name: "orderAmount", Type: "int", Title: "订单金额", JsonPath: "$.order.amount"},
 			{Name: "buyerCountry", Type: "string", Title: "买家国家", JsonPath: "$.buyer.country"},
 		}
@@ -340,7 +406,7 @@ func TestRuleActionDefinitionCanBeConfigured(t *testing.T) {
 			ExecutorType: "output.send",
 			Group:        "fraud",
 			Title:        "发送风控审核告警",
-			ParamSchema:  map[string]string{"sinkCode": "string", "message": "string"},
+			ParamSchema:  map[string]string{"outputCode": "string", "message": "string"},
 			Status:       1,
 		}
 
@@ -360,18 +426,18 @@ func TestRuleTenantScopeMatching(t *testing.T) {
 func TestRuleEndpointTypeValidation(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, sourceType := range []string{"http", "kafka", "s3", "log", "manual"} {
-			t.Assert(isAllowedRuleDataSourceType(sourceType), true)
+			t.Assert(isAllowedDataIntegrationSourceType(sourceType), true)
 		}
-		t.Assert(isAllowedRuleDataSourceType("shell"), false)
+		t.Assert(isAllowedDataIntegrationSourceType("shell"), false)
 
 		for _, sinkType := range []string{"http", "kafka", "feishu", "lark", "log", "s3", "elasticsearch", "opensearch", "splunk"} {
-			t.Assert(isAllowedRuleOutputSinkType(sinkType), true)
+			t.Assert(isAllowedDataIntegrationOutputSourceType(sinkType), true)
 		}
-		t.Assert(isAllowedRuleOutputSinkType("smtp"), false)
+		t.Assert(isAllowedDataIntegrationOutputSourceType("smtp"), false)
 	})
 }
 
-func TestRuleConnectionAndIngestTaskValidationAreSeparated(t *testing.T) {
+func TestRuleConnectionAndCleanTaskValidationAreSeparated(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.AssertNil(validateDataSourceConfig("kafka", map[string]any{"brokers": []string{"127.0.0.1:9092"}}))
 		t.AssertNil(validateDataSourceConfig("s3", map[string]any{
@@ -381,17 +447,17 @@ func TestRuleConnectionAndIngestTaskValidationAreSeparated(t *testing.T) {
 		}))
 		t.AssertNE(validateDataSourceConfig("s3", map[string]any{"region": "us-east-1"}), nil)
 
-		t.AssertNil(validateRuleIngestTaskConfig("kafka", map[string]any{"groupId": "vogo-risk", "topic": "risk-events"}))
-		t.AssertNE(validateRuleIngestTaskConfig("kafka", map[string]any{"groupId": "vogo-risk"}), nil)
-		t.AssertNil(validateRuleIngestTaskConfig("s3", map[string]any{"bucket": "logs", "prefix": "risk/"}))
-		t.AssertNE(validateRuleIngestTaskConfig("s3", map[string]any{"prefix": "risk/"}), nil)
+		t.AssertNil(validateDataIntegrationCleanTaskConfig("kafka", map[string]any{"groupId": "vogo-risk", "topic": "risk-events"}))
+		t.AssertNE(validateDataIntegrationCleanTaskConfig("kafka", map[string]any{"groupId": "vogo-risk"}), nil)
+		t.AssertNil(validateDataIntegrationCleanTaskConfig("s3", map[string]any{"bucket": "logs", "prefix": "risk/"}))
+		t.AssertNE(validateDataIntegrationCleanTaskConfig("s3", map[string]any{"prefix": "risk/"}), nil)
 	})
 }
 
-func TestRuleDataSourceDoesNotOwnEventType(t *testing.T) {
+func TestDataIntegrationSourceDoesNotOwnEventType(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		_, itemHasEventType := reflect.TypeOf(v1.RuleDataSourceItem{}).FieldByName("EventType")
-		_, editHasEventType := reflect.TypeOf(v1.RuleDataSourceEditReq{}).FieldByName("EventType")
+		_, itemHasEventType := reflect.TypeOf(v1.DataIntegrationSourceItem{}).FieldByName("EventType")
+		_, editHasEventType := reflect.TypeOf(v1.DataIntegrationSourceEditReq{}).FieldByName("EventType")
 
 		t.Assert(itemHasEventType, false)
 		t.Assert(editHasEventType, false)
@@ -473,6 +539,70 @@ func TestRuleKafkaAuthModes(t *testing.T) {
 	})
 }
 
+func TestRuleKafkaConsumerGroupDefaultsPerTask(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source := dataIntegrationSourceRow{
+			Code:     "shared-kafka",
+			TaskCode: "risk-login-clean",
+			TaskId:   2057,
+			TenantId: "default",
+		}
+
+		t.Assert(ruleKafkaConsumerGroupId(source, map[string]any{}), "vogo-rule-default-risk-login-clean")
+		t.Assert(ruleKafkaConsumerGroupId(source, map[string]any{"groupId": "custom-group"}), "custom-group")
+	})
+}
+
+func TestRuleKafkaStartModeSupportsLatestEarliestAndSpecific(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(ruleKafkaInitialOffset(map[string]any{"startMode": "latest"}), sarama.OffsetNewest)
+		t.Assert(ruleKafkaInitialOffset(map[string]any{"startMode": "earliest"}), sarama.OffsetOldest)
+		t.Assert(ruleKafkaInitialOffset(map[string]any{"startMode": "specific", "startOffset": 42}), int64(42))
+		t.Assert(ruleKafkaPartitionStartOffset(map[string]any{
+			"startMode":    "specific",
+			"startOffset":  10,
+			"startOffsets": map[string]any{"1": 99},
+		}, 1), int64(99))
+		t.Assert(ruleKafkaPartitionStartOffset(map[string]any{
+			"startMode":    "specific",
+			"startOffset":  10,
+			"startOffsets": map[string]any{"1": 99},
+		}, 2), int64(10))
+	})
+}
+
+func TestRuleIngestSampleProfilesNestedPayloadFields(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		fields := profileRuleIngestSampleFields([]map[string]any{
+			{
+				"payload": map[string]any{
+					"user": map[string]any{"id": "1001"},
+				},
+				"action": "login",
+			},
+		}, 2)
+
+		t.Assert(findDataIntegrationAgentFieldProfile(fields, "action").FieldType, "string")
+		t.Assert(findDataIntegrationAgentFieldProfile(fields, "payload.user").FieldType, "object")
+		t.Assert(findDataIntegrationAgentFieldProfile(fields, "payload.user.id").FieldPath, "")
+	})
+}
+
+func TestRuleSampleRatioAllowsExpectedCountPerHundred(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		allowed := 0
+		for i := 0; i < 100; i++ {
+			if ruleSampleRatioAllows(i, 10) {
+				allowed++
+			}
+		}
+
+		t.Assert(allowed, 10)
+		t.Assert(ruleSampleRatioAllows(0, 0), false)
+		t.Assert(ruleSampleRatioAllows(99, 100), true)
+	})
+}
+
 func TestRuleS3CredentialsAreOptionalAndSupportSessionToken(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		_, ok := ruleS3CredentialsFromConfig(map[string]any{"endpoint": "https://s3.example.com"})
@@ -498,17 +628,17 @@ func TestRuleS3CredentialsAreOptionalAndSupportSessionToken(t *testing.T) {
 
 func TestRuleOutputSourceAndRouteValidationAreSeparated(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.AssertNil(validateOutputSinkConfig("kafka", map[string]any{"brokers": []string{"127.0.0.1:9092"}}))
+		t.AssertNil(validateDataIntegrationOutputSourceConfig("kafka", map[string]any{"brokers": []string{"127.0.0.1:9092"}}))
 		t.AssertNil(validateRuleOutputRouteConfig("kafka", map[string]any{"topic": "risk-alerts"}))
 		t.AssertNE(validateRuleOutputRouteConfig("kafka", map[string]any{}), nil)
 		t.AssertNil(validateRuleOutputRouteConfig("feishu", map[string]any{"messageTemplate": "规则告警：{{message}}"}))
-		t.AssertNil(validateOutputSinkConfig("s3", map[string]any{"endpoint": "https://s3.example.com", "region": "us-east-1", "credentialMode": "role"}))
+		t.AssertNil(validateDataIntegrationOutputSourceConfig("s3", map[string]any{"endpoint": "https://s3.example.com", "region": "us-east-1", "credentialMode": "role"}))
 		t.AssertNil(validateRuleOutputRouteConfig("s3", map[string]any{"bucket": "cleaned", "keyTemplate": "{{eventId}}.json"}))
-		t.AssertNil(validateOutputSinkConfig("elasticsearch", map[string]any{"baseUrl": "https://es.example.com"}))
+		t.AssertNil(validateDataIntegrationOutputSourceConfig("elasticsearch", map[string]any{"baseUrl": "https://es.example.com"}))
 		t.AssertNil(validateRuleOutputRouteConfig("elasticsearch", map[string]any{"index": "risk-events"}))
-		t.AssertNil(validateOutputSinkConfig("opensearch", map[string]any{"baseUrl": "https://os.example.com"}))
+		t.AssertNil(validateDataIntegrationOutputSourceConfig("opensearch", map[string]any{"baseUrl": "https://os.example.com"}))
 		t.AssertNil(validateRuleOutputRouteConfig("opensearch", map[string]any{"index": "risk-events"}))
-		t.AssertNil(validateOutputSinkConfig("splunk", map[string]any{"hecUrl": "https://splunk.example.com:8088/services/collector/event", "token": "hec-token"}))
+		t.AssertNil(validateDataIntegrationOutputSourceConfig("splunk", map[string]any{"hecUrl": "https://splunk.example.com:8088/services/collector/event", "token": "hec-token"}))
 		t.AssertNil(validateRuleOutputRouteConfig("splunk", map[string]any{"index": "security", "sourcetype": "_json"}))
 	})
 }
@@ -535,25 +665,25 @@ func TestRuleOutputRouteOverrideConfigWinsOverRouteDefault(t *testing.T) {
 	})
 }
 
-func TestRuleIngestTaskSignatureChangesWhenTaskConfigChanges(t *testing.T) {
+func TestDataIntegrationCleanTaskSignatureChangesWhenTaskConfigChanges(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		task := ruleDataSourceRow{TenantId: "default", SourceType: "kafka", EventType: "risk.event", Code: "prod-kafka", Config: `{"brokers":["127.0.0.1:9092"]}`, TaskConfig: `{"topic":"a"}`}
+		task := dataIntegrationSourceRow{TenantId: "default", SourceType: "kafka", EventType: "risk.event", Code: "prod-kafka", Config: `{"brokers":["127.0.0.1:9092"]}`, TaskConfig: `{"topic":"a"}`}
 		next := task
 		next.TaskConfig = `{"topic":"b"}`
 
-		t.AssertNE(ruleIngestTaskSignature(task), ruleIngestTaskSignature(next))
+		t.AssertNE(dataIntegrationCleanTaskSignature(task), dataIntegrationCleanTaskSignature(next))
 
 		next = task
 		next.CleanConfig = `{"steps":[{"type":"trim","field":"name"}]}`
-		t.AssertNE(ruleIngestTaskSignature(task), ruleIngestTaskSignature(next))
+		t.AssertNE(dataIntegrationCleanTaskSignature(task), dataIntegrationCleanTaskSignature(next))
 
 		next = task
-		next.DispatchConfig = `{"targets":[{"type":"output_sink","sinkCode":"to-s3","config":{"bucket":"cleaned"}}]}`
-		t.AssertNE(ruleIngestTaskSignature(task), ruleIngestTaskSignature(next))
+		next.DispatchConfig = `{"targets":[{"type":"output_source","outputCode":"to-s3","config":{"bucket":"cleaned"}}]}`
+		t.AssertNE(dataIntegrationCleanTaskSignature(task), dataIntegrationCleanTaskSignature(next))
 	})
 }
 
-func TestRuleOutputSinkFeishuSignature(t *testing.T) {
+func TestDataIntegrationOutputSourceFeishuSignature(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sign := signFeishuBot("1700000000", "test-secret")
 
@@ -625,6 +755,38 @@ func TestRuleDataPayloadParserSupportsObjectArrayAndJsonLines(t *testing.T) {
 		t.AssertNil(err)
 		t.Assert(len(linePayloads), 2)
 		t.Assert(linePayloads[1]["amount"], float64(200))
+	})
+}
+
+func TestRuleDataPayloadParserSupportsTextHeaderLogs(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		raw := []byte("version account-id interface-id srcaddr dstaddr action\n2 123456789 eni-1 10.0.0.1 10.0.0.2 ACCEPT\n")
+		payloads, err := parseRuleDataPayloadsWithConfig(raw, map[string]any{
+			"payloadFormat": "text",
+			"textDelimiter": "whitespace",
+		}, nil)
+
+		t.AssertNil(err)
+		t.Assert(len(payloads), 1)
+		t.Assert(payloads[0]["version"], "2")
+		t.Assert(payloads[0]["account-id"], "123456789")
+		t.Assert(payloads[0]["srcaddr"], "10.0.0.1")
+		t.Assert(payloads[0]["action"], "ACCEPT")
+	})
+}
+
+func TestRuleDataPayloadParserLimitsNestedJsonDepth(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		payloads, err := parseRuleDataPayloadsWithConfig([]byte(`{"level1":{"level2":{"level3":{"value":1}}},"keep":"ok"}`), nil, map[string]any{
+			"parseDepth": 2,
+		})
+
+		t.AssertNil(err)
+		t.Assert(len(payloads), 1)
+		level1, ok := payloads[0]["level1"].(map[string]any)
+		t.Assert(ok, true)
+		t.Assert(level1["level2"], `{"level3":{"value":1}}`)
+		t.Assert(payloads[0]["keep"], "ok")
 	})
 }
 

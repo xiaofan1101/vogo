@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -22,6 +23,11 @@ type JsonResponse struct {
 
 // ResponseHandler 统一响应包装中间件
 func ResponseHandler(r *ghttp.Request) {
+	if isWebSocketUpgrade(r) {
+		r.Middleware.Next()
+		return
+	}
+
 	r.Middleware.Next()
 
 	// 已经有自定义的响应内容，不再包装
@@ -75,6 +81,13 @@ func ResponseHandler(r *ghttp.Request) {
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})
+}
+
+func isWebSocketUpgrade(r *ghttp.Request) bool {
+	if r == nil || r.Request == nil {
+		return false
+	}
+	return strings.EqualFold(r.GetHeader("Upgrade"), "websocket")
 }
 
 func responseForUnhandledHttpStatus(status int) (code int, message string, ok bool) {

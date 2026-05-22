@@ -20,16 +20,16 @@
 - Test: `apps/server/internal/service/rule_engine_test.go`
 
 - [ ] **Step 1: Write failing tests**
-  - 断言 `RuleIngestTaskItem` / `RuleIngestTaskEditReq` 暴露 `CleanEnabled`、`CleanConfig`、`CleanErrorPolicy`、`DispatchConfig`。
-  - 断言初始化 SQL 中 `shared.sys_rule_ingest_task` 包含对应列。
-  - 断言 `sys_rule_output_sink` 支持 `s3`、`elasticsearch`、`opensearch`、`splunk`。
+  - 断言 `DataIntegrationCleanTaskItem` / `DataIntegrationCleanTaskEditReq` 暴露 `CleanEnabled`、`CleanConfig`、`CleanErrorPolicy`、`DispatchConfig`。
+  - 断言初始化 SQL 中 `shared.sys_data_integration_clean_task` 包含对应列。
+  - 断言 `sys_data_integration_output_source` 支持 `s3`、`elasticsearch`、`opensearch`、`splunk`。
 
 - [ ] **Step 2: Run failing tests**
   - `cd apps/server && go test ./internal/service -run 'TestRuleIngest|TestRuleOutput|TestRuleClean'`
   - `cd apps/server && go test ./internal/cmd -run TestInitSQL`
 
 - [ ] **Step 3: Implement API and SQL fields**
-  - `sys_rule_ingest_task` 新增：
+  - `sys_data_integration_clean_task` 新增：
     - `clean_enabled boolean DEFAULT false NOT NULL`
     - `clean_config jsonb DEFAULT '{}'::jsonb NOT NULL`
     - `clean_error_policy character varying(16) DEFAULT 'skip' NOT NULL`
@@ -66,8 +66,8 @@
   - 单个输出失败时默认 `continue`，其他目标继续执行并写日志。
 
 - [ ] **Step 2: Implement dispatch**
-  - 将 `publishDataSourcePayloads` 拆成清洗、系统 enrich、dispatch 三步。
-  - 增加 `dispatchCleanedPayload`，支持 `rule_engine` 和多个 `output_sink`。
+  - 将 `publishDataIntegrationPayloads` 拆成清洗、系统 enrich、dispatch 三步。
+  - 增加 `dispatchCleanedPayload`，支持 `rule_engine` 和多个 `output_source`。
   - 接入日志记录清洗状态和分发摘要。
 
 ### Task 4: 输出连接器扩展
@@ -78,7 +78,7 @@
 - Test: `apps/server/internal/service/rule_engine_test.go`
 
 - [ ] **Step 1: Write failing output tests**
-  - `isAllowedRuleOutputSinkType` 接受 `s3/elasticsearch/opensearch/splunk`。
+  - `isAllowedDataIntegrationOutputSourceType` 接受 `s3/elasticsearch/opensearch/splunk`。
   - 校验 S3、ES、OpenSearch、Splunk HEC 配置。
 
 - [ ] **Step 2: Implement output senders**

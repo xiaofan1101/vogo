@@ -4,12 +4,15 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { message, Modal } from "ant-design-vue";
 
 import {
+  type DataIntegrationApi,
+  getDataIntegrationFieldTemplateListApi,
+} from "#/api/data-integration/data-integration";
+import {
   deleteRuleApi,
   deleteRuleSetApi,
   editRuleApi,
   editRuleSetApi,
   getRuleActionListApi,
-  getRuleEventSchemaListApi,
   getRuleListApi,
   getRuleSetListApi,
   type RuleApi,
@@ -51,7 +54,7 @@ const setEditOpen = ref(false);
 const activeTab = ref("rules");
 const dataSource = ref<RuleApi.Item[]>([]);
 const setSource = ref<RuleApi.RuleSetItem[]>([]);
-const eventSchemas = ref<RuleApi.EventSchemaItem[]>([]);
+const eventSchemas = ref<DataIntegrationApi.FieldTemplateItem[]>([]);
 const actionDefinitions = ref<RuleApi.ActionDefinition[]>([]);
 const selectedRowKeys = ref<string[]>([]);
 const rootLogic = ref<Logic>("AND");
@@ -617,7 +620,7 @@ function handleSetTableChange(pag: any) {
 
 onMounted(async () => {
   [eventSchemas.value, actionDefinitions.value] = await Promise.all([
-    getRuleEventSchemaListApi(),
+    getDataIntegrationFieldTemplateListApi(),
     getRuleActionListApi(),
   ]);
   resetConditionGroups();

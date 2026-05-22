@@ -11,6 +11,7 @@ describe("admin api id precision", () => {
   it("keeps backend snowflake ids as strings in frontend contracts", () => {
     const apiFiles = [
       "../../api/cms/cms.ts",
+      "../../api/data-integration/data-integration.ts",
       "../../api/member/member.ts",
       "../../api/rule/rule.ts",
       "../../api/rule/security.ts",

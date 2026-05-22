@@ -24,6 +24,9 @@ func normalizeRuleCleanErrorPolicy(policy string) string {
 }
 
 func validateRuleCleanConfig(config map[string]any) error {
+	if err := validateRuleFilterConfig(ruleConfigMap(config, "filter")); err != nil {
+		return err
+	}
 	for _, step := range ruleConfigMapSlice(config, "steps") {
 		stepType := strings.ToLower(strings.TrimSpace(ruleConfigString(step, "type")))
 		switch stepType {
@@ -39,6 +42,13 @@ func validateRuleCleanConfig(config map[string]any) error {
 func prepareRuleIngestCleanPayload(payload map[string]any, cleanEnabled bool, config map[string]any) (ruleCleanResult, error) {
 	if !cleanEnabled {
 		return ruleCleanResult{Payload: payload}, nil
+	}
+	filterMatched, err := ruleFilterMatches(payload, ruleConfigMap(config, "filter"))
+	if err != nil {
+		return ruleCleanResult{}, err
+	}
+	if !filterMatched {
+		return ruleCleanResult{Payload: payload, Dropped: true}, nil
 	}
 	return applyRuleCleanPipeline(payload, config)
 }
@@ -171,6 +181,225 @@ func ruleCleanDropIf(payload map[string]any, condition string) (bool, error) {
 	vars["payload"] = payload
 	vars["data"] = payload
 	return evaluateRuleExpression(condition, vars)
+}
+
+func validateRuleFilterConfig(filter map[string]any) error {
+	if len(filter) == 0 {
+		return nil
+	}
+	for _, condition := range ruleConfigMapSlice(filter, "conditions") {
+		if err := validateRuleFilterCondition(condition); err != nil {
+			return err
+		}
+	}
+	for _, group := range ruleConfigMapSlice(filter, "groups") {
+		if err := validateRuleFilterConfig(group); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateRuleFilterCondition(condition map[string]any) error {
+	operator := normalizeRuleFilterOperator(ruleConfigString(condition, "operator"))
+	switch operator {
+	case "eq", "ne", "contains", "not_contains", "matches", "empty", "not_empty",
+		"gt", "gte", "lt", "lte", "between", "in", "not_in":
+		return nil
+	default:
+		return fmt.Errorf("数据过滤操作符无效: %s", operator)
+	}
+}
+
+func ruleFilterMatches(payload map[string]any, filter map[string]any) (bool, error) {
+	if len(filter) == 0 || !ruleConfigBool(filter, "enabled") {
+		return true, nil
+	}
+	results := make([]bool, 0)
+	for _, condition := range ruleConfigMapSlice(filter, "conditions") {
+		matched, err := ruleFilterConditionMatches(payload, condition)
+		if err != nil {
+			return false, err
+		}
+		results = append(results, matched)
+	}
+	for _, group := range ruleConfigMapSlice(filter, "groups") {
+		matched, err := ruleFilterGroupMatches(payload, group)
+		if err != nil {
+			return false, err
+		}
+		results = append(results, matched)
+	}
+	if len(results) == 0 {
+		return true, nil
+	}
+	return combineRuleFilterResults(ruleConfigString(filter, "logic"), results), nil
+}
+
+func ruleFilterGroupMatches(payload map[string]any, group map[string]any) (bool, error) {
+	results := make([]bool, 0)
+	for _, condition := range ruleConfigMapSlice(group, "conditions") {
+		matched, err := ruleFilterConditionMatches(payload, condition)
+		if err != nil {
+			return false, err
+		}
+		results = append(results, matched)
+	}
+	for _, child := range ruleConfigMapSlice(group, "groups") {
+		matched, err := ruleFilterGroupMatches(payload, child)
+		if err != nil {
+			return false, err
+		}
+		results = append(results, matched)
+	}
+	if len(results) == 0 {
+		return true, nil
+	}
+	return combineRuleFilterResults(ruleConfigString(group, "logic"), results), nil
+}
+
+func ruleFilterConditionMatches(payload map[string]any, condition map[string]any) (bool, error) {
+	field := strings.TrimSpace(ruleConfigString(condition, "field"))
+	operator := normalizeRuleFilterOperator(ruleConfigString(condition, "operator"))
+	actual, exists := ruleCleanGet(payload, field)
+	expected := condition["value"]
+
+	switch operator {
+	case "empty":
+		return !exists || ruleFilterValueEmpty(actual), nil
+	case "not_empty":
+		return exists && !ruleFilterValueEmpty(actual), nil
+	}
+	if !exists {
+		return false, nil
+	}
+	switch operator {
+	case "eq":
+		return ruleFilterEqual(actual, expected), nil
+	case "ne":
+		return !ruleFilterEqual(actual, expected), nil
+	case "contains":
+		return strings.Contains(fmt.Sprint(actual), fmt.Sprint(expected)), nil
+	case "not_contains":
+		return !strings.Contains(fmt.Sprint(actual), fmt.Sprint(expected)), nil
+	case "matches":
+		return regexp.MatchString(fmt.Sprint(expected), fmt.Sprint(actual))
+	case "gt":
+		return toFloat64(actual) > toFloat64(expected), nil
+	case "gte":
+		return toFloat64(actual) >= toFloat64(expected), nil
+	case "lt":
+		return toFloat64(actual) < toFloat64(expected), nil
+	case "lte":
+		return toFloat64(actual) <= toFloat64(expected), nil
+	case "between":
+		minValue, maxValue := ruleFilterBetweenValues(condition)
+		return toFloat64(actual) >= toFloat64(minValue) && toFloat64(actual) <= toFloat64(maxValue), nil
+	case "in":
+		return ruleFilterIn(actual, expected), nil
+	case "not_in":
+		return !ruleFilterIn(actual, expected), nil
+	default:
+		return false, fmt.Errorf("数据过滤操作符无效: %s", operator)
+	}
+}
+
+func combineRuleFilterResults(logic string, results []bool) bool {
+	if strings.EqualFold(strings.TrimSpace(logic), "or") {
+		for _, result := range results {
+			if result {
+				return true
+			}
+		}
+		return false
+	}
+	for _, result := range results {
+		if !result {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeRuleFilterOperator(operator string) string {
+	operator = strings.TrimSpace(operator)
+	operator = strings.ReplaceAll(operator, "-", "_")
+	switch operator {
+	case "notContains":
+		return "not_contains"
+	case "notEmpty":
+		return "not_empty"
+	case "notIn":
+		return "not_in"
+	default:
+		return strings.ToLower(operator)
+	}
+}
+
+func ruleFilterValueEmpty(value any) bool {
+	if value == nil {
+		return true
+	}
+	switch typed := value.(type) {
+	case string:
+		return strings.TrimSpace(typed) == ""
+	case []any:
+		return len(typed) == 0
+	case map[string]any:
+		return len(typed) == 0
+	default:
+		return fmt.Sprint(value) == ""
+	}
+}
+
+func ruleFilterEqual(actual, expected any) bool {
+	if _, ok := actual.(float64); ok {
+		return toFloat64(actual) == toFloat64(expected)
+	}
+	return fmt.Sprint(actual) == fmt.Sprint(expected)
+}
+
+func ruleFilterBetweenValues(condition map[string]any) (any, any) {
+	values := ruleFilterValueSlice(condition["value"])
+	if len(values) >= 2 {
+		return values[0], values[1]
+	}
+	return condition["min"], condition["max"]
+}
+
+func ruleFilterIn(actual, expected any) bool {
+	for _, item := range ruleFilterValueSlice(expected) {
+		if ruleFilterEqual(actual, item) {
+			return true
+		}
+	}
+	return false
+}
+
+func ruleFilterValueSlice(value any) []any {
+	switch typed := value.(type) {
+	case []any:
+		return typed
+	case []string:
+		items := make([]any, 0, len(typed))
+		for _, item := range typed {
+			items = append(items, item)
+		}
+		return items
+	default:
+		raw := strings.TrimSpace(fmt.Sprint(value))
+		if raw == "" {
+			return nil
+		}
+		parts := strings.Split(raw, ",")
+		items := make([]any, 0, len(parts))
+		for _, part := range parts {
+			if part = strings.TrimSpace(part); part != "" {
+				items = append(items, part)
+			}
+		}
+		return items
+	}
 }
 
 func ruleCleanTransform(payload map[string]any, field string, transform func(any) any) {

@@ -110,6 +110,36 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"rule:log:list"})
 
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/source/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:source:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/data-integration/source/edit", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:source:add"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/data-integration/source/edit", true)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:source:edit"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/clean/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:clean:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/field-template/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:field-template:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/agent/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:agent:list"})
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/data/source/list", false)
+		t.Assert(ok, false)
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/data-source/list", false)
+		t.Assert(ok, false)
+
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
 		t.Assert(ok, false)
 	})

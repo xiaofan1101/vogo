@@ -4,7 +4,7 @@ const routes: RouteRecordRaw[] = [
   {
     meta: {
       icon: "lucide:workflow",
-      order: 16,
+      order: 8,
       title: "规则引擎",
     },
     name: "RuleEngine",
@@ -18,28 +18,10 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:gauge", title: "工作台" },
       },
       {
-        name: "RuleDataSource",
-        path: "/rule/data-source",
-        component: () => import("#/views/rule/data-source/index.vue"),
-        meta: { icon: "lucide:database", title: "数据源" },
-      },
-      {
-        name: "RuleDataClean",
-        path: "/rule/data-clean",
-        component: () => import("#/views/rule/ingest-task/index.vue"),
-        meta: { icon: "lucide:wand-sparkles", title: "数据清洗" },
-      },
-      {
         name: "RuleList",
         path: "/rule/list",
         component: () => import("#/views/rule/list/index.vue"),
         meta: { icon: "lucide:list-checks", title: "规则管理" },
-      },
-      {
-        name: "RuleFieldTemplate",
-        path: "/rule/field-template",
-        component: () => import("#/views/rule/event-schema/index.vue"),
-        meta: { icon: "lucide:braces", title: "字段模板" },
       },
       {
         name: "RuleActionList",

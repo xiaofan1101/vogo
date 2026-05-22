@@ -4,20 +4,20 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { message, Modal } from "ant-design-vue";
 
 import {
-  deleteRuleDataSourceApi,
-  deleteRuleOutputSourceApi,
-  editRuleDataSourceApi,
-  editRuleOutputSourceApi,
-  getRuleDataSourceListApi,
-  getRuleOutputSourceListApi,
-  type RuleApi,
-  setRuleDataSourceStatusApi,
-  setRuleOutputSourceStatusApi,
-  testRuleDataSourceApi,
-  testRuleOutputSourceApi,
-} from "#/api/rule/rule";
+  type DataIntegrationApi,
+  deleteDataIntegrationOutputSourceApi,
+  deleteDataIntegrationSourceApi,
+  editDataIntegrationOutputSourceApi,
+  editDataIntegrationSourceApi,
+  getDataIntegrationOutputSourceListApi,
+  getDataIntegrationSourceListApi,
+  setDataIntegrationOutputSourceStatusApi,
+  setDataIntegrationSourceStatusApi,
+  testDataIntegrationOutputSourceApi,
+  testDataIntegrationSourceApi,
+} from "#/api/data-integration/data-integration";
 
-defineOptions({ name: "RuleDataSource" });
+defineOptions({ name: "DataIntegrationSource" });
 
 type SourceKind = "input" | "output";
 
@@ -295,7 +295,7 @@ function buildConfig() {
   return { level: configForm.level };
 }
 
-function toUnifiedInput(item: RuleApi.DataSourceItem): UnifiedSourceItem {
+function toUnifiedInput(item: DataIntegrationApi.DataSourceItem): UnifiedSourceItem {
   return {
     code: item.code,
     config: item.config,
@@ -310,11 +310,11 @@ function toUnifiedInput(item: RuleApi.DataSourceItem): UnifiedSourceItem {
   };
 }
 
-function toUnifiedOutput(item: RuleApi.OutputSourceItem): UnifiedSourceItem {
+function toUnifiedOutput(item: DataIntegrationApi.OutputSourceItem): UnifiedSourceItem {
   return {
     code: item.code,
     config: item.config,
-    connectorType: item.sinkType,
+    connectorType: item.outputType,
     createdAt: item.createdAt,
     id: item.id,
     name: item.name,
@@ -330,7 +330,7 @@ async function loadData() {
   try {
     const items: UnifiedSourceItem[] = [];
     if (searchForm.sourceKind !== "output") {
-      const input = await getRuleDataSourceListApi({
+      const input = await getDataIntegrationSourceListApi({
         keyword: searchForm.keyword || undefined,
         page: 1,
         pageSize: listPageSize,
@@ -340,11 +340,11 @@ async function loadData() {
       items.push(...input.items.map((item) => toUnifiedInput(item)));
     }
     if (searchForm.sourceKind !== "input") {
-      const output = await getRuleOutputSourceListApi({
+      const output = await getDataIntegrationOutputSourceListApi({
         keyword: searchForm.keyword || undefined,
         page: 1,
         pageSize: listPageSize,
-        sinkType: searchForm.connectorType,
+        outputType: searchForm.connectorType,
         status: searchForm.status,
       });
       items.push(...output.items.map((item) => toUnifiedOutput(item)));
@@ -412,7 +412,7 @@ async function handleSave() {
   saving.value = true;
   try {
     await (form.sourceKind === "input"
-      ? editRuleDataSourceApi({
+      ? editDataIntegrationSourceApi({
           code: form.code,
           config,
           id: form.id,
@@ -421,13 +421,13 @@ async function handleSave() {
           sourceType: form.type,
           status: form.status,
         })
-      : editRuleOutputSourceApi({
+      : editDataIntegrationOutputSourceApi({
           code: form.code,
           config,
           id: form.id,
           name: form.name,
           remark: form.remark,
-          sinkType: form.type,
+          outputType: form.type,
           status: form.status,
         }));
     message.success("操作成功");
@@ -441,15 +441,15 @@ async function handleSave() {
 async function handleTest() {
   const config = buildConfig();
   if (form.sourceKind === "input") {
-    const res = await testRuleDataSourceApi({ config, sourceType: form.type });
+    const res = await testDataIntegrationSourceApi({ config, sourceType: form.type });
     if (res.success) message.success(res.message);
     else message.error(res.message);
     return;
   }
-  const res = await testRuleOutputSourceApi({
+  const res = await testDataIntegrationOutputSourceApi({
     config,
     message: testMessage.value,
-    sinkType: form.type,
+    outputType: form.type,
   });
   if (res.success) message.success(res.message);
   else message.error(res.message);
@@ -457,8 +457,8 @@ async function handleTest() {
 
 async function handleStatus(record: UnifiedSourceItem) {
   await (record.sourceKind === "input"
-    ? setRuleDataSourceStatusApi(record.id, record.status === 1 ? 0 : 1)
-    : setRuleOutputSourceStatusApi(record.id, record.status === 1 ? 0 : 1));
+    ? setDataIntegrationSourceStatusApi(record.id, record.status === 1 ? 0 : 1)
+    : setDataIntegrationOutputSourceStatusApi(record.id, record.status === 1 ? 0 : 1));
   message.success("操作成功");
   await loadData();
 }
@@ -469,8 +469,8 @@ function handleDelete(record: UnifiedSourceItem) {
     title: "确认删除",
     async onOk() {
       await (record.sourceKind === "input"
-        ? deleteRuleDataSourceApi([record.id])
-        : deleteRuleOutputSourceApi([record.id]));
+        ? deleteDataIntegrationSourceApi([record.id])
+        : deleteDataIntegrationOutputSourceApi([record.id]));
       message.success("操作成功");
       await loadData();
     },

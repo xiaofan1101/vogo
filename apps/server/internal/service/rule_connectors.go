@@ -30,7 +30,7 @@ const (
 	ruleS3CredentialTimeout = 2 * time.Second
 )
 
-type ruleDataSourceRow struct {
+type dataIntegrationSourceRow struct {
 	Id               int64  `json:"id"`
 	TenantId         string `json:"tenant_id"`
 	TaskId           int64  `json:"task_id"`
@@ -96,10 +96,22 @@ func (c *ruleSaramaSCRAMClient) Done() bool {
 
 type ruleKafkaConsumerGroupHandler struct {
 	service *sRule
-	source  ruleDataSourceRow
+	source  dataIntegrationSourceRow
+	config  map[string]any
 }
 
-func (h *ruleKafkaConsumerGroupHandler) Setup(sarama.ConsumerGroupSession) error {
+func (h *ruleKafkaConsumerGroupHandler) Setup(session sarama.ConsumerGroupSession) error {
+	return h.setupSpecificOffsets(session)
+}
+
+func (h *ruleKafkaConsumerGroupHandler) setupSpecificOffsets(session sarama.ConsumerGroupSession) error {
+	if normalizeRuleKafkaStartMode(h.config) == "specific" {
+		for topic, partitions := range session.Claims() {
+			for _, partition := range partitions {
+				session.ResetOffset(topic, partition, ruleKafkaPartitionStartOffset(h.config, partition), "")
+			}
+		}
+	}
 	return nil
 }
 
@@ -116,13 +128,13 @@ func (h *ruleKafkaConsumerGroupHandler) ConsumeClaim(session sarama.ConsumerGrou
 			if !ok {
 				return nil
 			}
-			payloads, err := parseRuleDataPayloads(msg.Value)
+			payloads, err := parseRuleDataPayloadsWithConfig(msg.Value, h.config, parseRuleConfig(h.source.CleanConfig))
 			if err != nil {
 				g.Log().Errorf(session.Context(), "Kafka 消息解析失败 [%s/%d/%d]: %v", msg.Topic, msg.Partition, msg.Offset, err)
 				return err
 			}
 			err = Tenant().WithTenantContext(session.Context(), h.source.TenantId, func(ctx context.Context) error {
-				return h.service.publishDataSourcePayloads(ctx, h.source, payloads)
+				return h.service.publishDataIntegrationPayloads(ctx, h.source, payloads)
 			})
 			if err != nil {
 				return err
@@ -132,7 +144,7 @@ func (h *ruleKafkaConsumerGroupHandler) ConsumeClaim(session sarama.ConsumerGrou
 	}
 }
 
-func (s *sRule) ProcessDataSources(ctx context.Context) error {
+func (s *sRule) ProcessDataIntegrationSources(ctx context.Context) error {
 	scopes, err := Tenant().listTenantScopes(ctx, true)
 	if err != nil {
 		return err
@@ -140,7 +152,7 @@ func (s *sRule) ProcessDataSources(ctx context.Context) error {
 	for _, scope := range scopes {
 		scope := scope
 		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
-			return s.processDataSourcesForTenant(ctx, scope.Id)
+			return s.processDataIntegrationSourcesForTenant(ctx, scope.Id)
 		}); err != nil {
 			return err
 		}
@@ -148,28 +160,28 @@ func (s *sRule) ProcessDataSources(ctx context.Context) error {
 	return nil
 }
 
-func (s *sRule) processDataSourcesForTenant(ctx context.Context, tenantId string) error {
-	var sources []ruleDataSourceRow
+func (s *sRule) processDataIntegrationSourcesForTenant(ctx context.Context, tenantId string) error {
+	var sources []dataIntegrationSourceRow
 	if err := g.DB().Ctx(ctx).Raw(`
 		SELECT s.id, t.tenant_id, t.id AS task_id, t.code AS task_code,
 		       s.code, s.source_type, t.event_type, s.config::text AS config, t.config::text AS task_config,
 		       t.clean_enabled, t.clean_config::text AS clean_config, t.clean_error_policy, t.dispatch_config::text AS dispatch_config
-		  FROM sys_rule_ingest_task t
-		  INNER JOIN sys_rule_data_source s ON s.id=t.source_id AND s.tenant_id=t.tenant_id AND s.status=1 AND s.deleted_at IS NULL
+		  FROM sys_data_integration_clean_task t
+		  INNER JOIN sys_data_integration_source s ON s.id=t.source_id AND s.tenant_id=t.tenant_id AND s.status=1 AND s.deleted_at IS NULL
 		 WHERE t.tenant_id=$1 AND t.status=1 AND t.deleted_at IS NULL
 		   AND s.source_type IN ('s3','log','manual')
 		 ORDER BY t.id ASC`, tenantId).Scan(&sources); err != nil {
 		return err
 	}
 	for _, source := range sources {
-		if err := s.processDataSource(ctx, source); err != nil {
+		if err := s.processDataIntegrationSource(ctx, source); err != nil {
 			g.Log().Errorf(ctx, "规则数据源 [%s] 拉取失败: %v", source.Code, err)
 		}
 	}
 	return nil
 }
 
-func (s *sRule) processDataSource(ctx context.Context, source ruleDataSourceRow) error {
+func (s *sRule) processDataIntegrationSource(ctx context.Context, source dataIntegrationSourceRow) error {
 	sourceConfig, err := decryptRuleEndpointConfig(parseRuleConfig(source.Config), ruleConfigAesKey(ctx))
 	if err != nil {
 		return err
@@ -181,11 +193,11 @@ func (s *sRule) processDataSource(ctx context.Context, source ruleDataSourceRow)
 	config := mergeRuleConnectorConfig(sourceConfig, taskConfig)
 	switch source.SourceType {
 	case "kafka":
-		return s.processKafkaDataSource(ctx, source, config)
+		return s.processKafkaDataIntegrationSource(ctx, source, config)
 	case "s3":
-		return s.processS3DataSource(ctx, source, config)
+		return s.processS3DataIntegrationSource(ctx, source, config)
 	case "log":
-		return s.processLogDataSource(ctx, source, config)
+		return s.processLogDataIntegrationSource(ctx, source, config)
 	case "manual":
 		return nil
 	default:
@@ -204,7 +216,7 @@ func mergeRuleConnectorConfig(base map[string]any, override map[string]any) map[
 	return result
 }
 
-func (s *sRule) processKafkaDataSource(ctx context.Context, source ruleDataSourceRow, config map[string]any) error {
+func (s *sRule) processKafkaDataIntegrationSource(ctx context.Context, source dataIntegrationSourceRow, config map[string]any) error {
 	brokers := ruleConfigStringSlice(config, "brokers")
 	topic := ruleConfigString(config, "topic")
 	if len(brokers) == 0 || topic == "" {
@@ -214,17 +226,14 @@ func (s *sRule) processKafkaDataSource(ctx context.Context, source ruleDataSourc
 	if err != nil {
 		return err
 	}
-	groupId := ruleConfigString(config, "groupId")
-	if groupId == "" {
-		groupId = "vogo-rule-" + source.TenantId + "-" + source.Code
-	}
+	groupId := ruleKafkaConsumerGroupId(source, config)
 	consumerGroup, err := sarama.NewConsumerGroup(brokers, groupId, kafkaConfig)
 	if err != nil {
 		return err
 	}
 	defer consumerGroup.Close()
 
-	handler := &ruleKafkaConsumerGroupHandler{service: s, source: source}
+	handler := &ruleKafkaConsumerGroupHandler{service: s, source: source, config: config}
 	for ctx.Err() == nil {
 		if err := consumerGroup.Consume(ctx, []string{topic}, handler); err != nil {
 			return err
@@ -261,6 +270,23 @@ func buildRuleKafkaConfig(config map[string]any) (*sarama.Config, error) {
 		return nil, err
 	}
 	return kafkaConfig, nil
+}
+
+func ruleKafkaConsumerGroupId(source dataIntegrationSourceRow, config map[string]any) string {
+	if groupId := ruleConfigString(config, "groupId"); groupId != "" {
+		return groupId
+	}
+	slug := strings.TrimSpace(source.TaskCode)
+	if slug == "" && source.TaskId > 0 {
+		slug = fmt.Sprint(source.TaskId)
+	}
+	if slug == "" {
+		slug = strings.TrimSpace(source.Code)
+	}
+	if slug == "" {
+		slug = "task"
+	}
+	return "vogo-rule-" + source.TenantId + "-" + slug
 }
 
 func buildRuleKafkaTLSConfig(config map[string]any) (*tls.Config, error) {
@@ -392,15 +418,52 @@ func ruleKafkaConfigInt32(config map[string]any, key string, fallback int32) int
 }
 
 func ruleKafkaInitialOffset(config map[string]any) int64 {
-	switch strings.ToLower(strings.TrimSpace(ruleConfigString(config, "initialOffset"))) {
-	case "earliest", "oldest", "beginning":
+	switch normalizeRuleKafkaStartMode(config) {
+	case "earliest":
 		return sarama.OffsetOldest
+	case "specific":
+		return ruleKafkaStartOffset(config)
 	default:
 		return sarama.OffsetNewest
 	}
 }
 
-func (s *sRule) processLogDataSource(ctx context.Context, source ruleDataSourceRow, config map[string]any) error {
+func normalizeRuleKafkaStartMode(config map[string]any) string {
+	mode := strings.ToLower(strings.TrimSpace(ruleConfigString(config, "startMode")))
+	if mode == "" {
+		mode = strings.ToLower(strings.TrimSpace(ruleConfigString(config, "initialOffset")))
+	}
+	switch mode {
+	case "earliest", "oldest", "beginning":
+		return "earliest"
+	case "specific", "offset":
+		return "specific"
+	default:
+		return "latest"
+	}
+}
+
+func ruleKafkaStartOffset(config map[string]any) int64 {
+	offset := toInt64(config["startOffset"])
+	if offset < 0 {
+		return 0
+	}
+	return offset
+}
+
+func ruleKafkaPartitionStartOffset(config map[string]any, partition int32) int64 {
+	if offsets, ok := config["startOffsets"].(map[string]any); ok {
+		if value, exists := offsets[fmt.Sprint(partition)]; exists {
+			offset := toInt64(value)
+			if offset >= 0 {
+				return offset
+			}
+		}
+	}
+	return ruleKafkaStartOffset(config)
+}
+
+func (s *sRule) processLogDataIntegrationSource(ctx context.Context, source dataIntegrationSourceRow, config map[string]any) error {
 	path := ruleConfigString(config, "path")
 	if path == "" {
 		path = ruleConfigString(config, "file")
@@ -431,21 +494,21 @@ func (s *sRule) processLogDataSource(ctx context.Context, source ruleDataSourceR
 	if len(strings.TrimSpace(string(raw))) == 0 {
 		return nil
 	}
-	payloads, err := parseRuleDataPayloads(raw)
+	payloads, err := parseRuleDataPayloadsWithConfig(raw, config, parseRuleConfig(source.CleanConfig))
 	if err != nil {
 		return err
 	}
-	if err := s.publishDataSourcePayloads(ctx, source, payloads); err != nil {
+	if err := s.publishDataIntegrationPayloads(ctx, source, payloads); err != nil {
 		return err
 	}
 	newOffset, _ := file.Seek(0, io.SeekCurrent)
 	checkpoint := ruleConfigCheckpoint(config)
 	checkpoint["offset"] = newOffset
 	config["_checkpoint"] = checkpoint
-	return s.updateRuleDataSourceConfig(ctx, source, config)
+	return s.updateDataIntegrationSourceConfig(ctx, source, config)
 }
 
-func (s *sRule) processS3DataSource(ctx context.Context, source ruleDataSourceRow, config map[string]any) error {
+func (s *sRule) processS3DataIntegrationSource(ctx context.Context, source dataIntegrationSourceRow, config map[string]any) error {
 	endpoint := strings.TrimRight(ruleConfigString(config, "endpoint"), "/")
 	bucket := ruleConfigString(config, "bucket")
 	region := ruleConfigString(config, "region")
@@ -471,18 +534,18 @@ func (s *sRule) processS3DataSource(ctx context.Context, source ruleDataSourceRo
 		if err != nil {
 			return err
 		}
-		payloads, err := parseRuleDataPayloads(raw)
+		payloads, err := parseRuleDataPayloadsWithConfig(raw, config, parseRuleConfig(source.CleanConfig))
 		if err != nil {
 			return err
 		}
-		if err := s.publishDataSourcePayloads(ctx, source, payloads); err != nil {
+		if err := s.publishDataIntegrationPayloads(ctx, source, payloads); err != nil {
 			return err
 		}
 	}
 	checkpoint := ruleConfigCheckpoint(config)
 	checkpoint["lastKey"] = keys[len(keys)-1]
 	config["_checkpoint"] = checkpoint
-	return s.updateRuleDataSourceConfig(ctx, source, config)
+	return s.updateDataIntegrationSourceConfig(ctx, source, config)
 }
 
 func ruleS3ConfigHasStaticCredentials(config map[string]any) bool {
@@ -717,11 +780,15 @@ func getRuleS3Object(ctx context.Context, endpoint, bucket, key, region string, 
 	return io.ReadAll(io.LimitReader(resp.Body, ruleSourceDefaultBytes))
 }
 
-func (s *sRule) publishDataSourcePayloads(ctx context.Context, source ruleDataSourceRow, payloads []map[string]any) error {
+func (s *sRule) publishDataIntegrationPayloads(ctx context.Context, source dataIntegrationSourceRow, payloads []map[string]any) error {
 	cleanConfig := parseRuleConfig(source.CleanConfig)
 	dispatchConfig := normalizeRuleDispatchConfig(parseRuleConfig(source.DispatchConfig))
 	cleanErrorPolicy := normalizeRuleCleanErrorPolicy(source.CleanErrorPolicy)
-	for _, payload := range payloads {
+	sampleRatio := ruleIngestOutputSampleRatio(parseRuleConfig(source.TaskConfig))
+	for index, payload := range payloads {
+		if !ruleSampleRatioAllows(index, sampleRatio) {
+			continue
+		}
 		eventId := utility.GenID()
 		cleaned, err := prepareRuleIngestCleanPayload(payload, source.CleanEnabled, cleanConfig)
 		cleanedPayload := cleaned.Payload
@@ -762,7 +829,32 @@ func (s *sRule) publishDataSourcePayloads(ctx context.Context, source ruleDataSo
 	return nil
 }
 
-func enrichRuleIngestPayload(source ruleDataSourceRow, payload map[string]any, eventType string, eventId int64) map[string]any {
+func ruleIngestOutputSampleRatio(config map[string]any) int {
+	value, ok := config["sampleRatio"]
+	if !ok {
+		return 100
+	}
+	ratio := toInt64(value)
+	if ratio <= 0 {
+		return 0
+	}
+	if ratio > 100 {
+		return 100
+	}
+	return int(ratio)
+}
+
+func ruleSampleRatioAllows(index int, ratio int) bool {
+	if ratio <= 0 {
+		return false
+	}
+	if ratio >= 100 {
+		return true
+	}
+	return index%100 < ratio
+}
+
+func enrichRuleIngestPayload(source dataIntegrationSourceRow, payload map[string]any, eventType string, eventId int64) map[string]any {
 	enriched := copyRulePayload(payload)
 	enriched["tenantId"] = source.TenantId
 	enriched["sourceCode"] = source.Code
@@ -790,14 +882,14 @@ func ruleEventTypeFromPayload(payload map[string]any, fallback string) string {
 	return "custom.event"
 }
 
-func (s *sRule) recordRuleIngestLog(ctx context.Context, id int64, source ruleDataSourceRow, payload map[string]any, status, decision, errorText string, ruleIds []int64) error {
+func (s *sRule) recordRuleIngestLog(ctx context.Context, id int64, source dataIntegrationSourceRow, payload map[string]any, status, decision, errorText string, ruleIds []int64) error {
 	if ruleIds == nil {
 		ruleIds = []int64{}
 	}
 	payloadJSON := encodeRuleConfig(payload)
 	ruleIdsBytes, _ := json.Marshal(ruleIds)
 	_, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_rule_ingest_log
+		INSERT INTO sys_data_integration_clean_log
 		    (id, tenant_id, source_id, source_code, event_type, payload, decision, matched_rule_ids, status, error, created_at)
 		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),$7,CAST($8 AS jsonb),$9,$10,NOW())`,
 		id, source.TenantId, source.Id, source.Code, source.EventType, payloadJSON, decision, string(ruleIdsBytes), status, errorText,
@@ -805,33 +897,33 @@ func (s *sRule) recordRuleIngestLog(ctx context.Context, id int64, source ruleDa
 	return err
 }
 
-func (s *sRule) updateRuleDataSourceConfig(ctx context.Context, source ruleDataSourceRow, config map[string]any) error {
+func (s *sRule) updateDataIntegrationSourceConfig(ctx context.Context, source dataIntegrationSourceRow, config map[string]any) error {
 	if source.TaskId > 0 {
 		taskConfig, err := decryptRuleEndpointConfig(parseRuleConfig(source.TaskConfig), ruleConfigAesKey(ctx))
 		if err != nil {
 			return err
 		}
 		taskConfig["_checkpoint"] = ruleConfigCheckpoint(config)
-		return s.updateRuleIngestTaskConfig(ctx, source, taskConfig)
+		return s.updateDataIntegrationCleanTaskConfig(ctx, source, taskConfig)
 	}
 	encrypted, err := encryptRuleEndpointConfig(config, ruleConfigAesKey(ctx))
 	if err != nil {
 		return err
 	}
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_rule_data_source SET config=CAST($1 AS jsonb), updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
+		`UPDATE sys_data_integration_source SET config=CAST($1 AS jsonb), updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
 		encodeRuleConfig(encrypted), source.Id, source.TenantId,
 	)
 	return err
 }
 
-func (s *sRule) updateRuleIngestTaskConfig(ctx context.Context, source ruleDataSourceRow, config map[string]any) error {
+func (s *sRule) updateDataIntegrationCleanTaskConfig(ctx context.Context, source dataIntegrationSourceRow, config map[string]any) error {
 	encrypted, err := encryptRuleEndpointConfig(config, ruleConfigAesKey(ctx))
 	if err != nil {
 		return err
 	}
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_rule_ingest_task SET config=CAST($1 AS jsonb), updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
+		`UPDATE sys_data_integration_clean_task SET config=CAST($1 AS jsonb), updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
 		encodeRuleConfig(encrypted), source.TaskId, source.TenantId,
 	)
 	return err

@@ -4,7 +4,7 @@ const routes: RouteRecordRaw[] = [
   {
     meta: {
       icon: "lucide:users-round",
-      order: 12,
+      order: 4,
       title: "会员管理",
     },
     name: "Member",

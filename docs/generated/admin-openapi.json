@@ -470,6 +470,366 @@
         "x-permission": "dashboard:stats:view"
       }
     },
+    "/api/v1/admin/data-integration/agent-field/list": {
+      "get": {
+        "operationId": "DataIntegrationAgentFieldList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点采集字段列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:agent:list"
+      }
+    },
+    "/api/v1/admin/data-integration/agent-shard/list": {
+      "get": {
+        "operationId": "DataIntegrationAgentShardList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点执行分片列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:agent:list"
+      }
+    },
+    "/api/v1/admin/data-integration/agent-task/list": {
+      "get": {
+        "operationId": "DataIntegrationAgentTaskList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点运行任务列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:agent:list"
+      }
+    },
+    "/api/v1/admin/data-integration/agent/list": {
+      "get": {
+        "operationId": "DataIntegrationAgentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:agent:list"
+      }
+    },
+    "/api/v1/admin/data-integration/clean/delete": {
+      "post": {
+        "operationId": "DataIntegrationCleanTaskDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除数据清洗任务",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:clean:delete"
+      }
+    },
+    "/api/v1/admin/data-integration/clean/edit": {
+      "post": {
+        "operationId": "DataIntegrationCleanTaskEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新数据清洗任务",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "create=data-integration:clean:add; update=data-integration:clean:edit"
+      }
+    },
+    "/api/v1/admin/data-integration/clean/list": {
+      "get": {
+        "operationId": "DataIntegrationCleanTaskList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取数据清洗任务列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:clean:list"
+      }
+    },
+    "/api/v1/admin/data-integration/clean/sample": {
+      "post": {
+        "operationId": "DataIntegrationCleanTaskSample",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "采样数据清洗字段",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:clean:sample"
+      }
+    },
+    "/api/v1/admin/data-integration/clean/status": {
+      "post": {
+        "operationId": "DataIntegrationCleanTaskStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停数据清洗任务",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:clean:status"
+      }
+    },
+    "/api/v1/admin/data-integration/clean/test": {
+      "post": {
+        "operationId": "DataIntegrationCleanTaskTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试数据清洗任务配置",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:clean:test"
+      }
+    },
+    "/api/v1/admin/data-integration/field-template/delete": {
+      "post": {
+        "operationId": "DataIntegrationFieldTemplateDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除字段模板",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:field-template:delete"
+      }
+    },
+    "/api/v1/admin/data-integration/field-template/edit": {
+      "post": {
+        "operationId": "DataIntegrationFieldTemplateEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新字段模板",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "create=data-integration:field-template:add; update=data-integration:field-template:edit"
+      }
+    },
+    "/api/v1/admin/data-integration/field-template/list": {
+      "get": {
+        "operationId": "DataIntegrationFieldTemplateList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取字段模板",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:field-template:list"
+      }
+    },
+    "/api/v1/admin/data-integration/field-template/status": {
+      "post": {
+        "operationId": "DataIntegrationFieldTemplateStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停字段模板",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:field-template:status"
+      }
+    },
+    "/api/v1/admin/data-integration/output-source/delete": {
+      "post": {
+        "operationId": "DataIntegrationOutputSourceDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除数据输出",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:output-source:delete"
+      }
+    },
+    "/api/v1/admin/data-integration/output-source/edit": {
+      "post": {
+        "operationId": "DataIntegrationOutputSourceEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新数据输出",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "create=data-integration:output-source:add; update=data-integration:output-source:edit"
+      }
+    },
+    "/api/v1/admin/data-integration/output-source/list": {
+      "get": {
+        "operationId": "DataIntegrationOutputSourceList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取数据输出列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:output-source:list"
+      }
+    },
+    "/api/v1/admin/data-integration/output-source/status": {
+      "post": {
+        "operationId": "DataIntegrationOutputSourceStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停数据输出",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:output-source:status"
+      }
+    },
+    "/api/v1/admin/data-integration/output-source/test": {
+      "post": {
+        "operationId": "DataIntegrationOutputSourceTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试数据输出",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:output-source:test"
+      }
+    },
+    "/api/v1/admin/data-integration/source/delete": {
+      "post": {
+        "operationId": "DataIntegrationSourceDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除数据输入",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:source:delete"
+      }
+    },
+    "/api/v1/admin/data-integration/source/edit": {
+      "post": {
+        "operationId": "DataIntegrationSourceEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新数据输入",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "create=data-integration:source:add; update=data-integration:source:edit"
+      }
+    },
+    "/api/v1/admin/data-integration/source/list": {
+      "get": {
+        "operationId": "DataIntegrationSourceList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取数据输入列表",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:source:list"
+      }
+    },
+    "/api/v1/admin/data-integration/source/status": {
+      "post": {
+        "operationId": "DataIntegrationSourceStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停数据输入",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:source:status"
+      }
+    },
+    "/api/v1/admin/data-integration/source/test": {
+      "post": {
+        "operationId": "DataIntegrationSourceTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试数据输入配置",
+        "tags": [
+          "数据集成"
+        ],
+        "x-permission": "data-integration:source:test"
+      }
+    },
     "/api/v1/admin/dept/delete": {
       "post": {
         "operationId": "DeptDelete",
@@ -2195,156 +2555,6 @@
         "x-permission": "rule:rule:status"
       }
     },
-    "/api/v1/admin/rule/data-clean/delete": {
-      "post": {
-        "operationId": "RuleIngestTaskDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除规则数据清洗任务",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-clean:delete"
-      }
-    },
-    "/api/v1/admin/rule/data-clean/edit": {
-      "post": {
-        "operationId": "RuleIngestTaskEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新规则数据清洗任务",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:data-clean:add; update=rule:data-clean:edit"
-      }
-    },
-    "/api/v1/admin/rule/data-clean/list": {
-      "get": {
-        "operationId": "RuleIngestTaskList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则数据清洗任务列表",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-clean:list"
-      }
-    },
-    "/api/v1/admin/rule/data-clean/status": {
-      "post": {
-        "operationId": "RuleIngestTaskStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停规则数据清洗任务",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-clean:status"
-      }
-    },
-    "/api/v1/admin/rule/data-clean/test": {
-      "post": {
-        "operationId": "RuleIngestTaskTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试规则数据清洗任务配置",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-clean:test"
-      }
-    },
-    "/api/v1/admin/rule/data-source/delete": {
-      "post": {
-        "operationId": "RuleDataSourceDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除规则数据输入",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-source:delete"
-      }
-    },
-    "/api/v1/admin/rule/data-source/edit": {
-      "post": {
-        "operationId": "RuleDataSourceEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新规则数据输入",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:data-source:add; update=rule:data-source:edit"
-      }
-    },
-    "/api/v1/admin/rule/data-source/list": {
-      "get": {
-        "operationId": "RuleDataSourceList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则数据输入列表",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-source:list"
-      }
-    },
-    "/api/v1/admin/rule/data-source/status": {
-      "post": {
-        "operationId": "RuleDataSourceStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停规则数据输入",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-source:status"
-      }
-    },
-    "/api/v1/admin/rule/data-source/test": {
-      "post": {
-        "operationId": "RuleDataSourceTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试规则数据输入配置",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:data-source:test"
-      }
-    },
     "/api/v1/admin/rule/delete": {
       "post": {
         "operationId": "RuleDelete",
@@ -2405,66 +2615,6 @@
         "x-permission": "rule:log:retry"
       }
     },
-    "/api/v1/admin/rule/event-schema/delete": {
-      "post": {
-        "operationId": "RuleEventSchemaDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除事件模型",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:delete"
-      }
-    },
-    "/api/v1/admin/rule/event-schema/edit": {
-      "post": {
-        "operationId": "RuleEventSchemaEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新事件模型",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:rule:add; update=rule:rule:edit"
-      }
-    },
-    "/api/v1/admin/rule/event-schema/list": {
-      "get": {
-        "operationId": "RuleEventSchemaList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取事件字段字典",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:list"
-      }
-    },
-    "/api/v1/admin/rule/event-schema/status": {
-      "post": {
-        "operationId": "RuleEventSchemaStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停事件模型",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:rule:status"
-      }
-    },
     "/api/v1/admin/rule/ingest-log/list": {
       "get": {
         "operationId": "RuleIngestLogList",
@@ -2523,81 +2673,6 @@
           "规则引擎"
         ],
         "x-permission": "rule:log:list"
-      }
-    },
-    "/api/v1/admin/rule/output-source/delete": {
-      "post": {
-        "operationId": "RuleOutputSinkDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除规则数据输出",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:output-source:delete"
-      }
-    },
-    "/api/v1/admin/rule/output-source/edit": {
-      "post": {
-        "operationId": "RuleOutputSinkEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新规则数据输出",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "create=rule:output-source:add; update=rule:output-source:edit"
-      }
-    },
-    "/api/v1/admin/rule/output-source/list": {
-      "get": {
-        "operationId": "RuleOutputSinkList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取规则数据输出列表",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:output-source:list"
-      }
-    },
-    "/api/v1/admin/rule/output-source/status": {
-      "post": {
-        "operationId": "RuleOutputSinkStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停规则数据输出",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:output-source:status"
-      }
-    },
-    "/api/v1/admin/rule/output-source/test": {
-      "post": {
-        "operationId": "RuleOutputSinkTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试规则数据输出",
-        "tags": [
-          "规则引擎"
-        ],
-        "x-permission": "rule:output-source:test"
       }
     },
     "/api/v1/admin/rule/runtime/stats": {

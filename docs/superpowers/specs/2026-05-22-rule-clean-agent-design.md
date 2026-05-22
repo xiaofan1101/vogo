@@ -2,15 +2,22 @@
 
 ## 当前状态
 
-当前 `rule-clean-agent` 还没有被拆成独立进程。真实执行逻辑仍在 `apps/server` 内：
+当前已经完成第一阶段拆分：
 
-- 常驻 Kafka runner：`internal/service/rule_ingest_runner.go`
-- 输入读取、清洗、输出、checkpoint：`internal/service/rule_connectors.go`
-- 字段清洗流水线：`internal/service/rule_cleaner.go`
-- 输出分发：`internal/service/rule_dispatch.go`
-- server 启动 runner：`internal/cmd/cmd.go`
+- `apps/agent` 已作为独立进程存在，具备 WebSocket client、hello、heartbeat、协议结构、并发计划和字段采集去重能力。
+- `apps/server` 已提供 `/api/v1/data-integration/agent/ws` WebSocket 入口，能记录 agent 在线状态、字段采样、任务执行态、分片执行态。
+- 后台已新增“规则引擎 / 执行节点”页面，可查看在线 Agent、运行任务和执行分片。
+- “数据清洗”第二步已支持过滤规则，执行链路为 `过滤 -> 清洗 -> 输出`。
+- “数据清洗”第一步已支持 JSON/JSON Lines 与文本表头日志两种输入格式；第二步已支持按任务配置 JSON 嵌套解析深度，默认不限制。
+- “数据清洗”不再预置固定字段；新建任务通过“采样字段”读取小批量历史数据生成原始字段。
+- “数据清洗”不再使用总开关；字段动作或过滤规则有配置时自动启用，没有配置时原始数据直接进入输出配置。
+- “数据清洗”支持输出抽样比例，抽样发生在进入下游输出前；例如 10% 表示每 100 条最多输出 10 条。
+- 清洗异常策略中的 `keep_raw` 表示清洗失败时将原始 payload 继续输出到下游，而不是只写日志。
+- JSON 嵌套字段在前端按点路径展示，例如 `payload.user.profile.email`。
+- Kafka 任务已支持按最新、最老、指定位点启动消费；默认消费组按任务生成，避免多个任务共用同一个消费组。
+- 现有 Kafka runner、输入读取、输出分发等真实执行逻辑仍在 `apps/server/internal/service` 内，后续需要继续抽到 agent 执行层。
 
-所以当前不能单独启动一个 `rule-clean-agent`。这些 service 代码可以复用，但还需要抽成执行层、增加 agent/server 通信协议、增加 agent 入口和执行态表。
+所以当前 agent 可以单独启动并连接 server，但还没有完整承接 Kafka/S3/HTTP/日志读取和下游输出执行。下一阶段重点是把 `rule_connectors.go`、`rule_cleaner.go`、`rule_dispatch.go` 中的执行核心抽成 server/agent 共享包，再由 agent 真正执行。
 
 ## 目标
 
@@ -56,18 +63,19 @@ server 不直接消费 Kafka/S3/日志。server 保存配置并负责调度，ag
 
 ## Agent 与 Server 通信机制
 
-推荐采用“HTTP 管理 API + SSE 配置流 + agent 主动拉取”的组合。
+采用 WebSocket 长连接，一步到位做双向实时通信。
 
 原因：
 
 - agent 一般部署在内网、容器或多机环境，agent 主动连 server 更容易穿透网络边界。
-- HTTP API 易调试、易鉴权。
-- SSE 可做轻量实时配置变更通知，不必一开始引入 gRPC。
-- 即使 SSE 断开，agent 也可以定期 poll 保底。
+- 同一条连接上，agent 可以主动上报字段、日志、指标、checkpoint。
+- server 可以实时下发任务分片、配置版本、暂停、恢复、撤销、重载等控制消息。
+- 相比 SSE + HTTP POST，WebSocket 更适合实时日志流、任务控制和高频指标。
+- 断线后 agent 主动重连，server 根据分片 lease 和 checkpoint 做故障接管。
 
 ### 鉴权
 
-所有 agent API 使用独立鉴权，不复用后台管理员 token。
+所有 agent WebSocket 连接使用独立鉴权，不复用后台管理员 token。
 
 支持两种方式：
 
@@ -77,58 +85,81 @@ server 不直接消费 Kafka/S3/日志。server 保存配置并负责调度，ag
 请求头：
 
 ```text
+GET /api/v1/data-integration/agent/ws
 X-Agent-Id: agent-001
+X-Agent-Token: token
 X-Agent-Timestamp: 1770000000000
 X-Agent-Nonce: random
-X-Agent-Signature: hmac_sha256(method + path + body_hash + timestamp + nonce)
+X-Agent-Signature: hmac_sha256(path + timestamp + nonce + token_hash)
 ```
 
 server 校验时间窗口、nonce 防重放、agent 状态和权限。
 
-### Agent API
+### WebSocket 消息
 
 ```text
-POST /api/v1/rule-agent/register
-POST /api/v1/rule-agent/heartbeat
-POST /api/v1/rule-agent/tasks/poll
-POST /api/v1/rule-agent/tasks/lease
-POST /api/v1/rule-agent/tasks/checkpoint
-POST /api/v1/rule-agent/fields/report
-POST /api/v1/rule-agent/logs/report
-POST /api/v1/rule-agent/metrics/report
-GET  /api/v1/rule-agent/config/stream
+agent.hello
+agent.heartbeat
+agent.fields.report
+agent.logs.report
+agent.metrics.report
+agent.checkpoint.report
+agent.config.applied
+agent.config.failed
+
+server.hello_ack
+server.task.assign
+server.task.revoke
+server.task.pause
+server.task.resume
+server.task.config
+server.task.stop
 ```
 
 职责：
 
-- `register`：agent 启动注册机器、版本、能力、标签。
-- `heartbeat`：上报在线状态、负载、运行任务数。
-- `tasks/poll`：agent 拉取可执行任务摘要。
-- `tasks/lease`：agent 抢占或续约任务租约。
-- `tasks/checkpoint`：上报 Kafka offset、S3 lastKey、日志 offset 等。
-- `fields/report`：上报字段采样和类型推断。
-- `logs/report`：上报接入日志、清洗错误、输出错误、样例。
-- `metrics/report`：上报吞吐、延迟、失败率。
-- `config/stream`：server 推送配置版本变化、任务启停、强制重载、停止任务。
+- `agent.hello`：agent 启动后注册机器、版本、能力、标签、slot 容量。
+- `agent.heartbeat`：上报在线状态、负载、运行分片数、剩余 slot。
+- `agent.fields.report`：上报字段采样和类型推断。
+- `agent.logs.report`：上报接入日志、清洗错误、输出错误、样例。
+- `agent.metrics.report`：上报吞吐、延迟、失败率、积压量。
+- `agent.checkpoint.report`：上报 Kafka offset、S3 lastKey、日志 offset、HTTP cursor。
+- `server.task.assign`：server 下发分片 lease 和当前配置版本。
+- `server.task.config`：server 推送输入、清洗、输出、并发配置。
+- `server.task.revoke/pause/resume/stop`：server 控制 agent 上的分片运行。
 
 ## 任务下发模型
 
-server 不把任务“推给某台 agent 后就结束”，而是维护任务分配状态。agent 通过租约拿任务。
+server 不把整个任务只交给一台 agent。任务只是逻辑配置，真正被调度的是分片。
 
 ```text
-agent poll tasks
+Task 数据清洗任务
+  -> Shard / WorkUnit 执行分片
+  -> Lease 分片临时归属
+  -> Agent Slot 执行容量
+```
+
+调度目标：
+
+- 所有在线 agent 都可以参与同一个大任务。
+- 空闲 agent 因为可用 slot 更多，会拿到更多分片。
+- 单个 agent 内部继续用 worker pool 并发读取、清洗、输出。
+- 大任务可以通过增加分片数和 agent 数横向扩容。
+
+```text
+agent 通过 WebSocket 上报 slot / capability
       |
       v
-server 返回候选任务 task_id + config_version + shard_plan
+server 计算 shard_plan
       |
       v
-agent lease task shard
+server 下发 server.task.assign
       |
       v
-server 写 sys_rule_clean_lease
+agent 持有 task_id + shard_key + config_version 的 lease
       |
       v
-agent 执行
+agent 多 goroutine 执行 reader -> cleaner -> dispatcher
 ```
 
 ### 租约规则
@@ -137,8 +168,48 @@ agent 执行
 - agent 定时续约，续约失败要停止对应任务。
 - 租约超时后其他 agent 可接管。
 - server 可下发 `revoke`，agent 收到后优雅停止任务。
-- Kafka 任务优先使用 Kafka consumer group 做分区均衡；server 租约用于任务生命周期和配置版本控制。
-- S3/日志/HTTP 任务使用 server shard 规划，避免多 agent 重复读取同一份数据。
+- Kafka 任务按 partition 分片，consumer group 负责底层 rebalance，server 记录分片归属、配置版本和 checkpoint。
+- S3 任务按 bucket/prefix/object/key range 分片。
+- 日志任务按文件、offset range、tail shard 分片。
+- HTTP 任务按分页、时间窗口、cursor、业务 key 分片。
+
+### 三层并发
+
+```text
+跨机器并发：多个 agent 同时跑一个任务的不同分片
+单机分片并发：一个 agent 同时跑多个 shard
+单分片流水线并发：reader workers -> clean workers -> output workers
+```
+
+任务并发配置：
+
+```json
+{
+  "parallelism": {
+    "mode": "auto",
+    "maxAgents": 8,
+    "shardCount": 64,
+    "readerConcurrency": 4,
+    "cleanWorkers": 16,
+    "outputWorkers": 8,
+    "maxInFlight": 5000,
+    "batchSize": 200
+  },
+  "ordering": {
+    "mode": "none"
+  },
+  "checkpoint": {
+    "mode": "after_output_success"
+  }
+}
+```
+
+顺序保证：
+
+- `none`：不保证顺序，性能最高。
+- `partition`：Kafka partition 内尽量保序。
+- `key`：同一个业务 key 保序，不同 key 并发。
+- `strict`：严格顺序，性能最低。
 
 ## 配置版本与实时更新
 
@@ -168,13 +239,13 @@ agent 持有任务时必须带着版本运行：
 实时更新流程：
 
 1. server 保存新配置并递增 `config_version`。
-2. server 通过 SSE 发出 `task.config.updated`。
-3. agent 收到后拉取完整配置。
+2. server 通过 WebSocket 下发 `server.task.config`。
+3. agent 收到后校验 `config_version`。
 4. 如果只改清洗/输出配置，agent 热更新内存配置。
 5. 如果改输入连接、topic、bucket、groupId，agent 重启对应 reader。
 6. agent 上报 `config_applied` 或 `config_apply_failed`。
 
-SSE 断开时，agent 每 30 秒 poll 一次任务版本，保证最终一致。
+WebSocket 断开时，agent 自动重连；server 按 lease 过期时间回收分片，agent 重连后可继续申请或接收新的分片。
 
 ## 字段采集与合并
 
@@ -213,6 +284,8 @@ server 按 `tenant_id + task_id + field_path` 合并：
 - `firstSeenAt`：取最早。
 - `lastSeenAt`：取最新。
 - `source`：记录字段来自 Kafka/S3/HTTP/日志和哪个任务。
+- `field_hash`：按 `field_path + type` 生成，server 返回 `FieldSnapshot` 给 agent。
+- `snapshot_version`：只有发现新字段或类型变化时递增；agent 本地已知字段不再重复上报。
 
 前端“数据清洗”的清洗配置页展示：
 
@@ -246,6 +319,9 @@ agent reader 读取原始数据
 agent profiler 抽样字段并回传 server
       |
       v
+agent filter 根据最新 filter_config 过滤
+      |
+      v
 agent cleaner 根据最新 clean_config 清洗
       |
       v
@@ -262,6 +338,41 @@ agent dispatcher 输出到:
       v
 agent logs/metrics/checkpoint 回传 server
 ```
+
+## 日志格式与解析深度
+
+每个数据清洗任务的输入配置保存日志解析方式：
+
+- `payloadFormat=json`：支持 JSON 对象、JSON 数组、JSON Lines。
+- `payloadFormat=text`：支持“表头 + 数据行”的文本日志，适用于类似 AWS VPC Flow 这种空白分隔日志，也支持逗号、Tab、竖线分隔。
+- `textHeader`：可手动填写表头；不填写时使用第一行非空内容作为表头。
+- `textDelimiter`：控制文本字段分隔符。
+
+清洗配置保存 `parseDepth`：
+
+- 默认 `0` 或空值表示不限制嵌套解析深度。
+- 设置为正整数后，超过深度的 JSON 对象或数组不再继续展开，作为整体 JSON 字符串或对象样例保留。
+- server 读取 Kafka/S3/日志时按任务清洗配置限制 payload 展开。
+- agent 字段采集时按 `maxParseDepth` 限制字段路径展开，避免深层嵌套日志把字段采样和网络上报放大。
+
+### 字段采样
+
+新建任务时不配置任何默认字段。用户进入清洗步骤后点击“采样字段”：
+
+- Kafka 默认从历史数据采样，可以切换为最新数据或指定位点。
+- S3 从已有对象中采样，适合长时间没有新增对象的 bucket/prefix。
+- 日志文件从文件历史内容采样，可配置采样字节数。
+- 采样以数量或超时时间先到为准，避免长时间阻塞。
+- 已保存任务采样后，server 会把字段写入字段聚合缓存，后续 agent 上报新字段时也会自动合并并在 WebSocket ack 中返回最新字段快照。
+
+### Kafka 起始位点与消费组
+
+Kafka 任务配置包含：
+
+- `groupId`：每个数据清洗任务独立消费组；为空时 server 使用 `vogo-rule-{tenantId}-{taskCode}`。
+- `startMode=latest`：新消费组或重置后从最新数据开始。
+- `startMode=earliest`：新消费组或重置后从最老数据开始。
+- `startMode=specific`：按 `startOffset` 或 `startOffsets` 从指定位点开始，任务重启时会重置到指定 offset。
 
 ## 数据表设计
 
@@ -338,6 +449,7 @@ agent logs/metrics/checkpoint 回传 server
    - 支持刷新字段采样。
    - 支持选择字段模板。
    - 支持字段映射。
+   - 支持过滤规则：条件组、AND/OR、多字段组合、常用比较/包含/正则/区间/in 操作符。
    - 支持清洗动作链。
    - 支持预览：原始样本 -> 清洗后样本。
 
@@ -346,7 +458,7 @@ agent logs/metrics/checkpoint 回传 server
    - 每个目标有独立 topic/index/bucket/path。
    - 支持失败策略：继续、停止、重试、死信。
 
-新增运维视图：
+新增执行节点视图：
 
 - Agent 列表：在线、离线、版本、标签、能力、运行任务数。
 - 任务分配：哪个任务在哪台 agent 上跑。
@@ -380,13 +492,14 @@ agent logs/metrics/checkpoint 回传 server
 
 ## 实现顺序
 
-1. 增加 runner mode 配置，让 server 可关闭内置 runner。
-2. 抽出执行核心：reader、profiler、cleaner、dispatcher。
-3. 新增 agent API 鉴权、注册、心跳。
-4. 增加执行态表：agent、lease、field_profile、config_version。
-5. 新增 `cmd/rule-clean-agent` 独立入口。
-6. 实现任务 poll、lease、checkpoint。
-7. 实现字段采集上报和 server 合并。
-8. 前端清洗页接入合并字段展示和手动刷新。
-9. 实现配置版本和 SSE 配置流。
-10. 前端增加 Agent 运维视图。
+1. 新增 `apps/agent` 独立进程和 WebSocket client。
+2. server 新增 `/api/v1/data-integration/agent/ws` WebSocket 入口。
+3. 实现 agent hello、heartbeat、字段上报、日志上报、指标上报、checkpoint 上报。
+4. 实现分片调度：`task_id + shard_key + config_version` lease。
+5. 增加 agent slot 调度，让空闲机器获得更多分片。
+6. 抽出执行核心：reader、profiler、cleaner、dispatcher。
+7. agent 内实现 reader/clean/output worker pool。
+8. 增加执行态表：agent、lease、field_profile、config_version。
+9. 前端清洗页接入合并字段展示和手动刷新。
+10. 前端增加 Agent 执行节点视图和任务分片视图。
+11. 把 server 内现有真实执行逻辑抽到 agent 运行。

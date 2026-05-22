@@ -27,6 +27,13 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(restore.Request, "TenantBackupRestoreReq")
 		t.Assert(restore.Permission, "tenant:backup:restore")
 
+		dataSource := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data-integration/source/list")
+		t.Assert(dataSource.Request, "DataIntegrationSourceListReq")
+		t.Assert(dataSource.Permission, "data-integration:source:list")
+
+		oldDataSource := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data/source/list")
+		t.Assert(oldDataSource.Request, "")
+
 		userInfo := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/user/info")
 		t.Assert(userInfo.Request, "GetUserInfoReq")
 		t.Assert(userInfo.Permission, "exempt")

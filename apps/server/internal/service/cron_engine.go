@@ -64,13 +64,13 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
-		"cleanExpiredLogs":        cleanExpiredLogs,
-		"refreshConfigCache":      refreshConfigCache,
-		"tenant_expire_check":     TenantCron().CheckExpire,
-		"tenant_expire_notify":    TenantCron().NotifyExpiring,
-		"attachment_delete_queue": Attachment().ProcessDeleteQueue,
-		"rule_event_queue":        Rule().ProcessEventQueue,
-		"rule_data_source_poll":   Rule().ProcessDataSources,
+		"cleanExpiredLogs":             cleanExpiredLogs,
+		"refreshConfigCache":           refreshConfigCache,
+		"tenant_expire_check":          TenantCron().CheckExpire,
+		"tenant_expire_notify":         TenantCron().NotifyExpiring,
+		"attachment_delete_queue":      Attachment().ProcessDeleteQueue,
+		"rule_event_queue":             Rule().ProcessEventQueue,
+		"data_integration_source_poll": Rule().ProcessDataIntegrationSources,
 	}
 }
 
@@ -354,7 +354,7 @@ func tenantIdFromContext(ctx context.Context) string {
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "rule_event_queue", "rule_data_source_poll":
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "rule_event_queue", "data_integration_source_poll":
 		return true
 	default:
 		return false

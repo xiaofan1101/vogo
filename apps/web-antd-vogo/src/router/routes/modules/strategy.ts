@@ -24,6 +24,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:list-checks", title: "策略管理" },
       },
       {
+        name: "StrategyEventSchema",
+        path: "/strategy/event-schema",
+        component: () => import("#/views/strategy/event-schema/index.vue"),
+        meta: { icon: "lucide:braces", title: "事件模型" },
+      },
+      {
         name: "StrategyActionList",
         path: "/strategy/action",
         component: () => import("#/views/strategy/action/index.vue"),

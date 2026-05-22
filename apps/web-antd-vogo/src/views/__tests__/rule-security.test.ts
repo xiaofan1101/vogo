@@ -22,6 +22,7 @@ describe("strategy engine and security detection pages", () => {
     const rulePage = readSource("../../views/strategy/list/index.vue");
     const workbenchPage = readSource("../../views/strategy/workbench/index.vue");
     const securityPage = readSource("../../views/strategy/security/index.vue");
+    const strategyEventSchemaPage = readSource("../../views/strategy/event-schema/index.vue");
     const dataSourcePage = readSource("../../views/data-integration/source/index.vue");
     const ingestTaskPage = readSource("../../views/data-integration/clean/index.vue");
     const eventSchemaPage = readSource("../../views/data-integration/field-template/index.vue");
@@ -39,7 +40,8 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleRoute).not.toContain('path: "/rule"');
     expect(ruleRoute).toContain('path: "/strategy/workbench"');
     expect(ruleRoute).toContain('path: "/strategy/list"');
-    expect(ruleRoute).not.toContain('path: "/strategy/event-schema"');
+    expect(ruleRoute).toContain('path: "/strategy/event-schema"');
+    expect(ruleRoute).toContain('name: "StrategyEventSchema"');
     expect(ruleRoute).toContain('path: "/strategy/action"');
     expect(ruleRoute).toContain('path: "/strategy/test"');
     expect(ruleRoute).toContain('path: "/strategy/log"');
@@ -54,6 +56,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleRoute).toContain('path: "/strategy/output-log"');
     expect(ruleRoute).toContain('path: "/strategy/event-queue"');
     expect(ruleRoute).toContain('title: "工作台"');
+    expect(ruleRoute).toContain('title: "事件模型"');
     expect(ruleRoute).not.toContain('title: "数据源"');
     expect(ruleRoute).not.toContain('title: "数据清洗"');
     expect(ruleRoute).not.toContain('title: "字段模板"');
@@ -95,6 +98,10 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleApi).toContain('"/admin/strategy/action/edit"');
     expect(ruleApi).toContain('"/admin/strategy/action/delete"');
     expect(ruleApi).toContain('"/admin/strategy/action/status"');
+    expect(ruleApi).toContain('"/admin/strategy/event-schema/list"');
+    expect(ruleApi).toContain('"/admin/strategy/event-schema/edit"');
+    expect(ruleApi).toContain('"/admin/strategy/event-schema/delete"');
+    expect(ruleApi).toContain('"/admin/strategy/event-schema/status"');
     expect(ruleApi).toContain('"/admin/strategy/log/list"');
     expect(ruleApi).not.toContain('"/admin/rule/');
     expect(ruleApi).not.toContain('"/admin/data/');
@@ -121,7 +128,6 @@ describe("strategy engine and security detection pages", () => {
     expect(dataIntegrationApi).toContain('"/admin/data-integration/agent-task/list"');
     expect(dataIntegrationApi).toContain('"/admin/data-integration/agent-shard/list"');
     expect(dataIntegrationApi).toContain('"/admin/data-integration/clean/sample"');
-    expect(ruleApi).not.toContain('"/admin/strategy/event-schema/');
     expect(ruleApi).not.toContain('"/admin/strategy/data-source/');
     expect(ruleApi).not.toContain('"/admin/strategy/data-clean/');
     expect(ruleApi).not.toContain('"/admin/strategy/sink/');
@@ -373,6 +379,13 @@ describe("strategy engine and security detection pages", () => {
     expect(eventSchemaPage).toContain("字段列表");
     expect(eventSchemaPage).toContain('title="字段模板配置"');
     expect(eventSchemaPage).toContain('label="模板编码"');
+    expect(strategyEventSchemaPage).toContain("handleEdit");
+    expect(strategyEventSchemaPage).toContain('defineOptions({ name: "StrategyEventSchema" })');
+    expect(strategyEventSchemaPage).toContain("事件模型");
+    expect(strategyEventSchemaPage).toContain("字段列表");
+    expect(strategyEventSchemaPage).toContain('title="事件模型配置"');
+    expect(strategyEventSchemaPage).toContain('label="模型编码"');
+    expect(strategyEventSchemaPage).toContain("getStrategyEventSchemaListApi");
     expect(logPage).toContain('title: "事件模型"');
     expect(logPage).toContain('label="事件模型"');
     expect(readSource("../../views/strategy/action/index.vue")).toContain("handleEdit");
@@ -395,7 +408,7 @@ describe("strategy engine and security detection pages", () => {
     expect(existsSync(sourcePath("../../views/strategy/data-source/index.vue"))).toBe(false);
     expect(existsSync(sourcePath("../../views/strategy/ingest-task/index.vue"))).toBe(false);
     expect(existsSync(sourcePath("../../views/strategy/agent/index.vue"))).toBe(false);
-    expect(existsSync(sourcePath("../../views/strategy/event-schema/index.vue"))).toBe(false);
+    expect(existsSync(sourcePath("../../views/strategy/event-schema/index.vue"))).toBe(true);
     expect(existsSync(sourcePath("../../views/strategy/sink/index.vue"))).toBe(false);
     expect(existsSync(sourcePath("../../views/strategy/output-route/index.vue"))).toBe(false);
   });

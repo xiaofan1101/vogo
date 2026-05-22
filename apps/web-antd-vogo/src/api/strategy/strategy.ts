@@ -116,6 +116,41 @@ export namespace StrategyApi {
     title: string;
   }
 
+  export interface EventSchemaFieldItem {
+    default?: any;
+    description?: string;
+    enums?: string[];
+    jsonPath?: string;
+    name: string;
+    required?: boolean;
+    title: string;
+    type: string;
+  }
+
+  export interface EventSchemaItem {
+    createdAt?: string;
+    eventType: string;
+    examples?: Record<string, any>[];
+    fields: EventSchemaFieldItem[];
+    id: string;
+    remark?: string;
+    scope: string;
+    status: number;
+    tenantId?: string;
+    title: string;
+  }
+
+  export interface EventSchemaEditParams {
+    eventType: string;
+    examples?: Record<string, any>[];
+    fields: EventSchemaFieldItem[];
+    id?: string;
+    remark?: string;
+    scope?: string;
+    status?: number;
+    title: string;
+  }
+
   export interface LogItem {
     id: string;
     ruleId: string;
@@ -249,6 +284,28 @@ export async function deleteStrategyActionApi(ids: string[]) {
 
 export async function setStrategyActionStatusApi(id: string, status: number) {
   return requestClient.post("/admin/strategy/action/status", { id, status });
+}
+
+export async function getStrategyEventSchemaListApi(params?: {
+  eventType?: string;
+  keyword?: string;
+  status?: number;
+}) {
+  return requestClient.get<StrategyApi.EventSchemaItem[]>("/admin/strategy/event-schema/list", {
+    params,
+  });
+}
+
+export async function editStrategyEventSchemaApi(data: StrategyApi.EventSchemaEditParams) {
+  return requestClient.post<{ id: string }>("/admin/strategy/event-schema/edit", data);
+}
+
+export async function deleteStrategyEventSchemaApi(ids: string[]) {
+  return requestClient.post("/admin/strategy/event-schema/delete", { ids });
+}
+
+export async function setStrategyEventSchemaStatusApi(id: string, status: number) {
+  return requestClient.post("/admin/strategy/event-schema/status", { id, status });
 }
 
 export async function getStrategyLogListApi(params: {

@@ -504,6 +504,45 @@ type DataIntegrationFieldTemplateStatusReq struct {
 
 type DataIntegrationFieldTemplateStatusRes struct{}
 
+type StrategyEventSchemaListReq struct {
+	g.Meta    `path:"/event-schema/list" method:"get" tags:"策略引擎" summary:"获取事件模型"`
+	EventType string `json:"eventType"`
+	Keyword   string `json:"keyword"`
+	Status    int    `json:"status" d:"-1"`
+}
+
+type StrategyEventSchemaListRes = DataIntegrationFieldTemplateListRes
+type StrategyEventSchemaItem = DataIntegrationFieldTemplateItem
+
+type StrategyEventSchemaEditReq struct {
+	g.Meta    `path:"/event-schema/edit" method:"post" tags:"策略引擎" summary:"创建或更新事件模型"`
+	Id        int64                      `json:"id"`
+	Scope     string                     `json:"scope" d:"tenant"`
+	EventType string                     `json:"eventType" v:"required#事件模型不能为空"`
+	Title     string                     `json:"title" v:"required#事件名称不能为空"`
+	Fields    []DataIntegrationFieldItem `json:"fields" v:"required#字段模型不能为空"`
+	Examples  []map[string]any           `json:"examples"`
+	Status    int                        `json:"status" d:"1"`
+	Remark    string                     `json:"remark"`
+}
+
+type StrategyEventSchemaEditRes = DataIntegrationFieldTemplateEditRes
+
+type StrategyEventSchemaDeleteReq struct {
+	g.Meta `path:"/event-schema/delete" method:"post" tags:"策略引擎" summary:"删除事件模型"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的事件模型"`
+}
+
+type StrategyEventSchemaDeleteRes struct{}
+
+type StrategyEventSchemaStatusReq struct {
+	g.Meta `path:"/event-schema/status" method:"post" tags:"策略引擎" summary:"启停事件模型"`
+	Id     int64 `json:"id" v:"required#事件模型ID不能为空"`
+	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
+}
+
+type StrategyEventSchemaStatusRes struct{}
+
 type StrategyActionListReq struct {
 	g.Meta  `path:"/action/list" method:"get" tags:"策略引擎" summary:"获取动作定义"`
 	Keyword string `json:"keyword"`

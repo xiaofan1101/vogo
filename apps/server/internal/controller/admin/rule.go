@@ -141,6 +141,37 @@ func (c *cDataIntegration) FieldTemplateStatus(ctx context.Context, req *v1.Data
 	return &v1.DataIntegrationFieldTemplateStatusRes{}, err
 }
 
+func (c *cStrategy) EventSchemaList(ctx context.Context, req *v1.StrategyEventSchemaListReq) (res v1.StrategyEventSchemaListRes, err error) {
+	return service.Rule().FieldTemplates(ctx, &v1.DataIntegrationFieldTemplateListReq{
+		EventType: req.EventType,
+		Keyword:   req.Keyword,
+		Status:    req.Status,
+	})
+}
+
+func (c *cStrategy) EventSchemaEdit(ctx context.Context, req *v1.StrategyEventSchemaEditReq) (res *v1.StrategyEventSchemaEditRes, err error) {
+	return service.Rule().FieldTemplateEdit(ctx, &v1.DataIntegrationFieldTemplateEditReq{
+		Id:        req.Id,
+		Scope:     req.Scope,
+		EventType: req.EventType,
+		Title:     req.Title,
+		Fields:    req.Fields,
+		Examples:  req.Examples,
+		Status:    req.Status,
+		Remark:    req.Remark,
+	})
+}
+
+func (c *cStrategy) EventSchemaDelete(ctx context.Context, req *v1.StrategyEventSchemaDeleteReq) (res *v1.StrategyEventSchemaDeleteRes, err error) {
+	err = service.Rule().FieldTemplateDelete(ctx, req.Ids)
+	return &v1.StrategyEventSchemaDeleteRes{}, err
+}
+
+func (c *cStrategy) EventSchemaStatus(ctx context.Context, req *v1.StrategyEventSchemaStatusReq) (res *v1.StrategyEventSchemaStatusRes, err error) {
+	err = service.Rule().SetFieldTemplateStatus(ctx, req.Id, req.Status)
+	return &v1.StrategyEventSchemaStatusRes{}, err
+}
+
 func (c *cStrategy) ActionList(ctx context.Context, req *v1.StrategyActionListReq) (res v1.StrategyActionListRes, err error) {
 	return service.Rule().ActionDefinitions(ctx, req)
 }

@@ -2720,6 +2720,66 @@
         "x-permission": "strategy:log:retry"
       }
     },
+    "/api/v1/admin/strategy/event-schema/delete": {
+      "post": {
+        "operationId": "StrategyEventSchemaDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除事件模型",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:event-schema:delete"
+      }
+    },
+    "/api/v1/admin/strategy/event-schema/edit": {
+      "post": {
+        "operationId": "StrategyEventSchemaEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新事件模型",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "create=strategy:event-schema:add; update=strategy:event-schema:edit"
+      }
+    },
+    "/api/v1/admin/strategy/event-schema/list": {
+      "get": {
+        "operationId": "StrategyEventSchemaList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取事件模型",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:event-schema:list"
+      }
+    },
+    "/api/v1/admin/strategy/event-schema/status": {
+      "post": {
+        "operationId": "StrategyEventSchemaStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停事件模型",
+        "tags": [
+          "策略引擎"
+        ],
+        "x-permission": "strategy:event-schema:status"
+      }
+    },
     "/api/v1/admin/strategy/ingest-log/list": {
       "get": {
         "operationId": "StrategyIngestLogList",

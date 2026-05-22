@@ -72,6 +72,8 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		{StrategyEditRes{}, []string{"Id"}},
 		{DataIntegrationFieldTemplateItem{}, []string{"Id"}},
 		{DataIntegrationFieldTemplateEditRes{}, []string{"Id"}},
+		{StrategyEventSchemaItem{}, []string{"Id"}},
+		{StrategyEventSchemaEditRes{}, []string{"Id"}},
 		{StrategyActionDefinition{}, []string{"Id"}},
 		{StrategyActionEditRes{}, []string{"Id"}},
 		{StrategyLogItem{}, []string{"Id", "RuleId"}},

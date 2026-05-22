@@ -49,6 +49,10 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(strategy.Request, "StrategyListReq")
 		t.Assert(strategy.Permission, "strategy:policy:list")
 
+		eventSchema := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/strategy/event-schema/list")
+		t.Assert(eventSchema.Request, "StrategyEventSchemaListReq")
+		t.Assert(eventSchema.Permission, "strategy:event-schema:list")
+
 		oldRule := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/rule/list")
 		t.Assert(oldRule.Request, "")
 

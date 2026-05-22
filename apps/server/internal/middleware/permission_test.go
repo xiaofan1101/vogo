@@ -110,6 +110,18 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"strategy:log:list"})
 
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/strategy/event-schema/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"strategy:event-schema:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/strategy/event-schema/edit", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"strategy:event-schema:add"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/strategy/event-schema/edit", true)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"strategy:event-schema:edit"})
+
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/source/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"data-integration:source:list"})

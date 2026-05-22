@@ -180,6 +180,10 @@
 | `POST` | `/api/v1/admin/strategy/edit`                          | `create=strategy:policy:add; update=strategy:policy:edit`                                 |
 | `GET`  | `/api/v1/admin/strategy/event-queue/list`              | `strategy:log:list`                                                                       |
 | `POST` | `/api/v1/admin/strategy/event-queue/retry`             | `strategy:log:retry`                                                                      |
+| `POST` | `/api/v1/admin/strategy/event-schema/delete`           | `strategy:event-schema:delete`                                                            |
+| `POST` | `/api/v1/admin/strategy/event-schema/edit`             | `create=strategy:event-schema:add; update=strategy:event-schema:edit`                     |
+| `GET`  | `/api/v1/admin/strategy/event-schema/list`             | `strategy:event-schema:list`                                                              |
+| `POST` | `/api/v1/admin/strategy/event-schema/status`           | `strategy:event-schema:status`                                                            |
 | `GET`  | `/api/v1/admin/strategy/ingest-log/list`               | `strategy:log:list`                                                                       |
 | `GET`  | `/api/v1/admin/strategy/list`                          | `strategy:policy:list`                                                                    |
 | `GET`  | `/api/v1/admin/strategy/log/list`                      | `strategy:log:list`                                                                       |

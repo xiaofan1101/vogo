@@ -5,21 +5,21 @@ import { message, Modal } from "ant-design-vue";
 
 import {
   type DataIntegrationApi,
-  deleteDataIntegrationOutputSourceApi,
+  deleteDataIntegrationSinkApi,
   deleteDataIntegrationSourceApi,
-  editDataIntegrationOutputSourceApi,
+  editDataIntegrationSinkApi,
   editDataIntegrationSourceApi,
-  getDataIntegrationOutputSourceListApi,
+  getDataIntegrationSinkListApi,
   getDataIntegrationSourceListApi,
-  setDataIntegrationOutputSourceStatusApi,
+  setDataIntegrationSinkStatusApi,
   setDataIntegrationSourceStatusApi,
-  testDataIntegrationOutputSourceApi,
+  testDataIntegrationSinkApi,
   testDataIntegrationSourceApi,
 } from "#/api/data-integration/data-integration";
 
 defineOptions({ name: "DataIntegrationSource" });
 
-type SourceKind = "input" | "output";
+type SourceKind = "sink" | "source";
 
 interface UnifiedSourceItem {
   code: string;
@@ -35,11 +35,11 @@ interface UnifiedSourceItem {
 }
 
 const kindOptions = [
-  { label: "输入", value: "input" },
-  { label: "输出", value: "output" },
+  { label: "输入", value: "source" },
+  { label: "输出", value: "sink" },
 ];
 
-const inputTypes = [
+const sourceTypes = [
   { label: "HTTP", value: "http" },
   { label: "Kafka", value: "kafka" },
   { label: "S3", value: "s3" },
@@ -47,7 +47,7 @@ const inputTypes = [
   { label: "手动", value: "manual" },
 ];
 
-const outputTypes = [
+const sinkTypes = [
   { label: "HTTP Webhook", value: "http" },
   { label: "Kafka", value: "kafka" },
   { label: "Feishu/Lark 飞书群机器人", value: "feishu" },
@@ -77,7 +77,7 @@ const form = reactive({
   id: undefined as string | undefined,
   name: "",
   remark: "",
-  sourceKind: "input" as SourceKind,
+  sourceKind: "source" as SourceKind,
   status: 1,
   type: "http",
 });
@@ -112,15 +112,15 @@ const configForm = reactive({
 });
 
 const connectorOptions = computed(() => {
-  if (searchForm.sourceKind === "output") return outputTypes;
-  if (searchForm.sourceKind === "input") return inputTypes;
+  if (searchForm.sourceKind === "sink") return sinkTypes;
+  if (searchForm.sourceKind === "source") return sourceTypes;
   return [
-    ...inputTypes,
-    ...outputTypes.filter((item) => !inputTypes.some((input) => input.value === item.value)),
+    ...sourceTypes,
+    ...sinkTypes.filter((item) => !sourceTypes.some((source) => source.value === item.value)),
   ];
 });
-const formTypeOptions = computed(() => (form.sourceKind === "input" ? inputTypes : outputTypes));
-const isInput = computed(() => form.sourceKind === "input");
+const formTypeOptions = computed(() => (form.sourceKind === "source" ? sourceTypes : sinkTypes));
+const isSource = computed(() => form.sourceKind === "source");
 const kafkaAuthNeedsPassword = computed(
   () => form.type === "kafka" && !["none", "oauthbearer"].includes(configForm.authMode),
 );
@@ -205,7 +205,7 @@ function resetConfig(kind: SourceKind, type: string, config: Record<string, any>
       config.hecUrl ?? config.url ?? "https://splunk.example.com:8088/services/collector/event",
     insecureSkipVerify: Boolean(config.insecureSkipVerify),
     level: config.level ?? "warning",
-    messageTemplate: config.messageTemplate ?? (kind === "output" ? "策略告警：{{message}}" : ""),
+    messageTemplate: config.messageTemplate ?? (kind === "sink" ? "策略告警：{{message}}" : ""),
     password: kafkaConfigValue(config, "password"),
     region: config.region ?? "us-east-1",
     secret: config.secret ?? "",
@@ -226,7 +226,7 @@ function resetConfig(kind: SourceKind, type: string, config: Record<string, any>
 }
 
 function buildConfig() {
-  if (form.sourceKind === "input") {
+  if (form.sourceKind === "source") {
     if (form.type === "http")
       return { description: configForm.description, token: configForm.token };
     if (form.type === "kafka") {
@@ -304,23 +304,23 @@ function toUnifiedInput(item: DataIntegrationApi.DataSourceItem): UnifiedSourceI
     id: item.id,
     name: item.name,
     remark: item.remark,
-    rowKey: `input-${item.id}`,
-    sourceKind: "input",
+    rowKey: `source-${item.id}`,
+    sourceKind: "source",
     status: item.status,
   };
 }
 
-function toUnifiedOutput(item: DataIntegrationApi.OutputSourceItem): UnifiedSourceItem {
+function toUnifiedSink(item: DataIntegrationApi.SinkItem): UnifiedSourceItem {
   return {
     code: item.code,
     config: item.config,
-    connectorType: item.outputType,
+    connectorType: item.sinkType,
     createdAt: item.createdAt,
     id: item.id,
     name: item.name,
     remark: item.remark,
-    rowKey: `output-${item.id}`,
-    sourceKind: "output",
+    rowKey: `sink-${item.id}`,
+    sourceKind: "sink",
     status: item.status,
   };
 }
@@ -329,25 +329,25 @@ async function loadData() {
   loading.value = true;
   try {
     const items: UnifiedSourceItem[] = [];
-    if (searchForm.sourceKind !== "output") {
-      const input = await getDataIntegrationSourceListApi({
+    if (searchForm.sourceKind !== "sink") {
+      const source = await getDataIntegrationSourceListApi({
         keyword: searchForm.keyword || undefined,
         page: 1,
         pageSize: listPageSize,
         sourceType: searchForm.connectorType,
         status: searchForm.status,
       });
-      items.push(...input.items.map((item) => toUnifiedInput(item)));
+      items.push(...source.items.map((item) => toUnifiedInput(item)));
     }
-    if (searchForm.sourceKind !== "input") {
-      const output = await getDataIntegrationOutputSourceListApi({
+    if (searchForm.sourceKind !== "source") {
+      const sink = await getDataIntegrationSinkListApi({
         keyword: searchForm.keyword || undefined,
         page: 1,
         pageSize: listPageSize,
-        outputType: searchForm.connectorType,
+        sinkType: searchForm.connectorType,
         status: searchForm.status,
       });
-      items.push(...output.items.map((item) => toUnifiedOutput(item)));
+      items.push(...sink.items.map((item) => toUnifiedSink(item)));
     }
     dataSource.value = items.toSorted((a, b) =>
       String(b.createdAt).localeCompare(String(a.createdAt)),
@@ -365,7 +365,7 @@ function handleSearch() {
 
 function handleKindChange(kind: SourceKind) {
   form.sourceKind = kind;
-  form.type = kind === "input" ? "http" : "feishu";
+  form.type = kind === "source" ? "http" : "feishu";
   resetConfig(kind, form.type);
 }
 
@@ -380,11 +380,11 @@ function resetForm() {
     id: undefined,
     name: "",
     remark: "",
-    sourceKind: "input",
+    sourceKind: "source",
     status: 1,
     type: "http",
   });
-  resetConfig("input", "http");
+  resetConfig("source", "http");
   testMessage.value = "Vogo 策略引擎测试告警";
 }
 
@@ -411,7 +411,7 @@ async function handleSave() {
   const config = buildConfig();
   saving.value = true;
   try {
-    await (form.sourceKind === "input"
+    await (form.sourceKind === "source"
       ? editDataIntegrationSourceApi({
           code: form.code,
           config,
@@ -421,13 +421,13 @@ async function handleSave() {
           sourceType: form.type,
           status: form.status,
         })
-      : editDataIntegrationOutputSourceApi({
+      : editDataIntegrationSinkApi({
           code: form.code,
           config,
           id: form.id,
           name: form.name,
           remark: form.remark,
-          outputType: form.type,
+          sinkType: form.type,
           status: form.status,
         }));
     message.success("操作成功");
@@ -440,25 +440,25 @@ async function handleSave() {
 
 async function handleTest() {
   const config = buildConfig();
-  if (form.sourceKind === "input") {
+  if (form.sourceKind === "source") {
     const res = await testDataIntegrationSourceApi({ config, sourceType: form.type });
     if (res.success) message.success(res.message);
     else message.error(res.message);
     return;
   }
-  const res = await testDataIntegrationOutputSourceApi({
+  const res = await testDataIntegrationSinkApi({
     config,
     message: testMessage.value,
-    outputType: form.type,
+    sinkType: form.type,
   });
   if (res.success) message.success(res.message);
   else message.error(res.message);
 }
 
 async function handleStatus(record: UnifiedSourceItem) {
-  await (record.sourceKind === "input"
+  await (record.sourceKind === "source"
     ? setDataIntegrationSourceStatusApi(record.id, record.status === 1 ? 0 : 1)
-    : setDataIntegrationOutputSourceStatusApi(record.id, record.status === 1 ? 0 : 1));
+    : setDataIntegrationSinkStatusApi(record.id, record.status === 1 ? 0 : 1));
   message.success("操作成功");
   await loadData();
 }
@@ -468,9 +468,9 @@ function handleDelete(record: UnifiedSourceItem) {
     content: `确定要删除数据源"${record.name}"吗？`,
     title: "确认删除",
     async onOk() {
-      await (record.sourceKind === "input"
+      await (record.sourceKind === "source"
         ? deleteDataIntegrationSourceApi([record.id])
-        : deleteDataIntegrationOutputSourceApi([record.id]));
+        : deleteDataIntegrationSinkApi([record.id]));
       message.success("操作成功");
       await loadData();
     },
@@ -520,7 +520,7 @@ onMounted(loadData);
       </div>
       <a-alert
         class="mb-4"
-        message="数据源统一管理输入连接和输出连接。新增时先选择用途；输入源供「数据清洗」消费，输出源供「数据清洗」任务投递到下游。连接参数使用可视化表单配置，敏感字段会 AES 加密存储。"
+        message="数据源统一管理输入连接和输出目标。新增时先选择用途；输入源供「数据清洗」消费，输出目标供「数据清洗」任务投递到下游。连接参数使用可视化表单配置，敏感字段会 AES 加密存储。"
         show-icon
         type="info"
       />
@@ -539,8 +539,8 @@ onMounted(loadData);
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'sourceKind'">
-            <a-tag :color="record.sourceKind === 'input' ? 'blue' : 'purple'">
-              {{ record.sourceKind === "input" ? "输入" : "输出" }}
+            <a-tag :color="record.sourceKind === 'source' ? 'blue' : 'purple'">
+              {{ record.sourceKind === "source" ? "输入" : "输出" }}
             </a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'connectorType'">
@@ -592,7 +592,7 @@ onMounted(loadData);
           />
         </a-form-item>
 
-        <template v-if="isInput && form.type === 'http'">
+        <template v-if="isSource && form.type === 'http'">
           <a-form-item label="接入 Token"><a-input v-model:value="configForm.token" /></a-form-item>
           <a-form-item label="说明">
             <a-input
@@ -652,7 +652,7 @@ onMounted(loadData);
               />
             </a-form-item>
           </template>
-          <a-form-item v-if="!isInput" label="超时秒数">
+          <a-form-item v-if="!isSource" label="超时秒数">
             <a-input-number v-model:value="configForm.timeoutSeconds" class="w-full" :min="1" />
           </a-form-item>
         </template>
@@ -678,12 +678,12 @@ onMounted(loadData);
             <a-input-password v-model:value="configForm.sessionToken" placeholder="临时凭证可选" />
           </a-form-item>
         </template>
-        <template v-else-if="isInput && form.type === 'log'">
+        <template v-else-if="isSource && form.type === 'log'">
           <a-form-item label="日志目录" required>
             <a-input v-model:value="configForm.basePath" />
           </a-form-item>
         </template>
-        <template v-else-if="!isInput && form.type === 'http'">
+        <template v-else-if="!isSource && form.type === 'http'">
           <a-form-item label="Base URL" required>
             <a-input v-model:value="configForm.baseUrl" />
           </a-form-item>
@@ -694,7 +694,7 @@ onMounted(loadData);
             <a-input-number v-model:value="configForm.timeoutSeconds" class="w-full" :min="1" />
           </a-form-item>
         </template>
-        <template v-else-if="!isInput && (form.type === 'feishu' || form.type === 'lark')">
+        <template v-else-if="!isSource && (form.type === 'feishu' || form.type === 'lark')">
           <a-form-item label="Webhook" required>
             <a-input v-model:value="configForm.webhook" />
           </a-form-item>
@@ -708,7 +708,7 @@ onMounted(loadData);
             />
           </a-form-item>
         </template>
-        <template v-else-if="!isInput && form.type === 'log'">
+        <template v-else-if="!isSource && form.type === 'log'">
           <a-form-item label="日志等级">
             <a-select v-model:value="configForm.level">
               <a-select-option value="debug">debug</a-select-option>
@@ -719,7 +719,7 @@ onMounted(loadData);
           </a-form-item>
         </template>
         <template
-          v-else-if="!isInput && (form.type === 'elasticsearch' || form.type === 'opensearch')"
+          v-else-if="!isSource && (form.type === 'elasticsearch' || form.type === 'opensearch')"
         >
           <a-form-item label="Base URL" required>
             <a-input v-model:value="configForm.baseUrl" />
@@ -731,7 +731,7 @@ onMounted(loadData);
             <a-input-number v-model:value="configForm.timeoutSeconds" class="w-full" :min="1" />
           </a-form-item>
         </template>
-        <template v-else-if="!isInput && form.type === 'splunk'">
+        <template v-else-if="!isSource && form.type === 'splunk'">
           <a-form-item label="HEC URL" required>
             <a-input v-model:value="configForm.hecUrl" />
           </a-form-item>
@@ -746,7 +746,7 @@ onMounted(loadData);
           <a-form-item label="说明"><a-input v-model:value="configForm.description" /></a-form-item>
         </template>
 
-        <a-form-item v-if="!isInput" label="测试消息">
+        <a-form-item v-if="!isSource" label="测试消息">
           <a-input v-model:value="testMessage" />
         </a-form-item>
         <a-form-item label="状态">

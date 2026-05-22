@@ -994,7 +994,7 @@ func sendKafkaOutput(ctx context.Context, config map[string]any, payload map[str
 	brokers := ruleConfigStringSlice(config, "brokers")
 	topic := ruleConfigString(config, "topic")
 	if len(brokers) == 0 || topic == "" {
-		return fmt.Errorf("Kafka 输出源需要配置 brokers 和 topic")
+		return fmt.Errorf("Kafka sink 需要配置 brokers 和 topic")
 	}
 	kafkaConfig, err := buildRuleKafkaConfig(config)
 	if err != nil {
@@ -1095,14 +1095,14 @@ func renderRuleOutputKey(config map[string]any, payload map[string]any) string {
 	return strings.TrimLeft(template, "/")
 }
 
-func sendSearchOutput(ctx context.Context, outputType string, config map[string]any, payload map[string]any) error {
+func sendSearchOutput(ctx context.Context, sinkType string, config map[string]any, payload map[string]any) error {
 	baseURL := strings.TrimRight(ruleConfigString(config, "baseUrl"), "/")
 	if baseURL == "" {
 		baseURL = strings.TrimRight(ruleConfigString(config, "url"), "/")
 	}
 	index := strings.Trim(ruleConfigString(config, "index"), "/")
 	if baseURL == "" || index == "" {
-		return fmt.Errorf("%s 输出需要配置 baseUrl 和 index", strings.ToUpper(outputType))
+		return fmt.Errorf("%s sink 需要配置 baseUrl 和 index", strings.ToUpper(sinkType))
 	}
 	target := baseURL + "/" + index + "/_doc"
 	return postJSON(ctx, target, config, payload)

@@ -126,6 +126,18 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"data-integration:clean:list"})
 
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/sink/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:sink:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/data-integration/sink/edit", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:sink:add"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/data-integration/sink/edit", true)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"data-integration:sink:edit"})
+
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/field-template/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"data-integration:field-template:list"})
@@ -138,6 +150,9 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, false)
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/data-source/list", false)
+		t.Assert(ok, false)
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/output-source/list", false)
 		t.Assert(ok, false)
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/rule/list", false)

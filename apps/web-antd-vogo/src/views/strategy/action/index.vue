@@ -67,7 +67,7 @@ function resetForm() {
     executorType: "output.send",
     group: "custom",
     id: undefined,
-    paramSchema: { message: "string", outputCode: "string" },
+    paramSchema: { message: "string", sinkCode: "string" },
     remark: "",
     scope: "tenant",
     status: 1,

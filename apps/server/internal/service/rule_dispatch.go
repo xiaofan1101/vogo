@@ -8,14 +8,14 @@ import (
 
 const (
 	ruleDispatchTargetStrategyEngine = "strategy_engine"
-	ruleDispatchTargetOutputSource   = "output_source"
+	ruleDispatchTargetSink           = "sink"
 )
 
 type ruleDispatchTarget struct {
-	Type       string
-	OutputCode string
-	Config     map[string]any
-	Enabled    bool
+	Type     string
+	SinkCode string
+	Config   map[string]any
+	Enabled  bool
 }
 
 func normalizeRuleDispatchConfig(config map[string]any) map[string]any {
@@ -38,9 +38,9 @@ func validateRuleDispatchConfig(config map[string]any) error {
 	for _, target := range ruleDispatchTargetsFromConfig(config) {
 		switch target.Type {
 		case ruleDispatchTargetStrategyEngine:
-		case ruleDispatchTargetOutputSource:
-			if target.OutputCode == "" {
-				return fmt.Errorf("数据输出分发目标需要配置 outputCode")
+		case ruleDispatchTargetSink:
+			if target.SinkCode == "" {
+				return fmt.Errorf("输出目标分发目标需要配置 sinkCode")
 			}
 		default:
 			return fmt.Errorf("分发目标类型无效: %s", target.Type)
@@ -58,10 +58,10 @@ func ruleDispatchTargetsFromConfig(config map[string]any) []ruleDispatchTarget {
 			enabled = ruleConfigBool(item, "enabled")
 		}
 		target := ruleDispatchTarget{
-			Type:       strings.ToLower(strings.TrimSpace(ruleConfigString(item, "type"))),
-			OutputCode: strings.TrimSpace(ruleConfigString(item, "outputCode")),
-			Config:     ruleConfigMap(item, "config"),
-			Enabled:    enabled,
+			Type:     strings.ToLower(strings.TrimSpace(ruleConfigString(item, "type"))),
+			SinkCode: strings.TrimSpace(ruleConfigString(item, "sinkCode")),
+			Config:   ruleConfigMap(item, "config"),
+			Enabled:  enabled,
 		}
 		if target.Type == "" {
 			target.Type = ruleDispatchTargetStrategyEngine
@@ -114,8 +114,8 @@ func (s *sRule) dispatchIngestPayloadToTarget(ctx context.Context, source dataIn
 			EventType: fmt.Sprint(payload["eventType"]),
 			Payload:   payload,
 		})
-	case ruleDispatchTargetOutputSource:
-		return s.sendDataIntegrationOutputSourceWithConfig(ctx, source.TenantId, target.OutputCode, payload, target.Config)
+	case ruleDispatchTargetSink:
+		return s.sendDataIntegrationSinkWithConfig(ctx, source.TenantId, target.SinkCode, payload, target.Config)
 	default:
 		return fmt.Errorf("分发目标类型无效: %s", target.Type)
 	}

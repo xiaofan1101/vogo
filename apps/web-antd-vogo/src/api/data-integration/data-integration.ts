@@ -87,25 +87,25 @@ export namespace DataIntegrationApi {
     timeoutSeconds?: number;
   }
 
-  export interface OutputSourceItem {
+  export interface SinkItem {
     code: string;
     config?: Record<string, any>;
     createdAt: string;
     id: string;
     name: string;
     remark: string;
-    outputType: string;
+    sinkType: string;
     status: number;
     tenantId: string;
   }
 
-  export interface OutputSourceEditParams {
+  export interface SinkEditParams {
     code: string;
     config?: Record<string, any>;
     id?: string;
     name: string;
     remark?: string;
-    outputType: string;
+    sinkType: string;
     status?: number;
   }
 
@@ -301,40 +301,38 @@ export async function sampleDataIntegrationCleanTaskApi(
   );
 }
 
-export async function getDataIntegrationOutputSourceListApi(params: {
+export async function getDataIntegrationSinkListApi(params: {
   keyword?: string;
-  outputType?: string;
   page?: number;
   pageSize?: number;
+  sinkType?: string;
   status?: number;
 }) {
-  return requestClient.get<{ items: DataIntegrationApi.OutputSourceItem[]; total: number }>(
-    "/admin/data-integration/output-source/list",
+  return requestClient.get<{ items: DataIntegrationApi.SinkItem[]; total: number }>(
+    "/admin/data-integration/sink/list",
     { params },
   );
 }
 
-export async function editDataIntegrationOutputSourceApi(
-  data: DataIntegrationApi.OutputSourceEditParams,
-) {
-  return requestClient.post<{ id: string }>("/admin/data-integration/output-source/edit", data);
+export async function editDataIntegrationSinkApi(data: DataIntegrationApi.SinkEditParams) {
+  return requestClient.post<{ id: string }>("/admin/data-integration/sink/edit", data);
 }
 
-export async function deleteDataIntegrationOutputSourceApi(ids: string[]) {
-  return requestClient.post("/admin/data-integration/output-source/delete", { ids });
+export async function deleteDataIntegrationSinkApi(ids: string[]) {
+  return requestClient.post("/admin/data-integration/sink/delete", { ids });
 }
 
-export async function setDataIntegrationOutputSourceStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/data-integration/output-source/status", { id, status });
+export async function setDataIntegrationSinkStatusApi(id: string, status: number) {
+  return requestClient.post("/admin/data-integration/sink/status", { id, status });
 }
 
-export async function testDataIntegrationOutputSourceApi(data: {
+export async function testDataIntegrationSinkApi(data: {
   config?: Record<string, any>;
   message?: string;
-  outputType: string;
+  sinkType: string;
 }) {
   return requestClient.post<{ message: string; success: boolean }>(
-    "/admin/data-integration/output-source/test",
+    "/admin/data-integration/sink/test",
     data,
   );
 }

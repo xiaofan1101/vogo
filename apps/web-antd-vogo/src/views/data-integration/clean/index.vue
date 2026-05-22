@@ -10,7 +10,7 @@ import {
   getDataIntegrationAgentFieldListApi,
   getDataIntegrationCleanTaskListApi,
   getDataIntegrationFieldTemplateListApi,
-  getDataIntegrationOutputSourceListApi,
+  getDataIntegrationSinkListApi,
   getDataIntegrationSourceListApi,
   sampleDataIntegrationCleanTaskApi,
   setDataIntegrationCleanTaskStatusApi,
@@ -22,8 +22,8 @@ defineOptions({ name: "DataIntegrationClean" });
 interface DispatchTargetForm {
   config: Record<string, any>;
   enabled: boolean;
-  outputCode?: string;
-  type: "output_source" | "strategy_engine";
+  sinkCode?: string;
+  type: "sink" | "strategy_engine";
 }
 
 interface CleanFieldForm {
@@ -179,11 +179,11 @@ const kafkaSampleModeOptions = [
 
 const dispatchTargetTypes = [
   { label: "策略引擎", value: "strategy_engine" },
-  { label: "输出数据源", value: "output_source" },
+  { label: "输出目标", value: "sink" },
 ];
 
 const editorStepItems = [
-  { description: "配置输入数据源", title: "集成" },
+  { description: "配置数据源", title: "集成" },
   { description: "选择字段模板并配置清洗动作", title: "清洗" },
   { description: "配置策略引擎或下游输出", title: "输出" },
 ];
@@ -195,7 +195,7 @@ const saving = ref(false);
 const editOpen = ref(false);
 const dataSource = ref<DataIntegrationApi.CleanTaskItem[]>([]);
 const fieldTemplates = ref<DataIntegrationApi.FieldTemplateItem[]>([]);
-const outputSources = ref<DataIntegrationApi.OutputSourceItem[]>([]);
+const sinks = ref<DataIntegrationApi.SinkItem[]>([]);
 const sources = ref<DataIntegrationApi.DataSourceItem[]>([]);
 const selectedRowKeys = ref<string[]>([]);
 const currentEditorStep = ref(0);
@@ -270,11 +270,11 @@ const sourceFilterOptions = computed(() =>
     value: item.id,
   })),
 );
-const outputSourceOptions = computed(() =>
-  outputSources.value
+const sinkOptions = computed(() =>
+  sinks.value
     .filter((item) => item.status === 1)
     .map((item) => ({
-      label: `${item.name}（${item.code} / ${item.outputType}）`,
+      label: `${item.name}（${item.code} / ${item.sinkType}）`,
       value: item.code,
     })),
 );
@@ -311,7 +311,7 @@ const rowSelection = computed(() => ({
 const columns = [
   { dataIndex: "name", title: "集成名称" },
   { dataIndex: "code", title: "编码", width: 150 },
-  { dataIndex: "sourceCode", title: "输入数据源", width: 150 },
+  { dataIndex: "sourceCode", title: "数据源", width: 150 },
   { dataIndex: "sourceType", title: "类型", width: 100 },
   { dataIndex: "status", title: "状态", width: 90 },
   { dataIndex: "createdAt", title: "创建时间", width: 180 },
@@ -538,8 +538,8 @@ function normalizeDispatchConfig(config: Record<string, any> = {}) {
       ? targets.map((item: Record<string, any>) => ({
           config: item.config ?? {},
           enabled: item.enabled !== false,
-          outputCode: item.outputCode ?? "",
-          type: item.type === "output_source" ? "output_source" : "strategy_engine",
+          sinkCode: item.sinkCode ?? "",
+          type: item.type === "sink" ? "sink" : "strategy_engine",
         }))
       : [{ config: {}, enabled: true, type: "strategy_engine" }];
 }
@@ -699,9 +699,9 @@ function buildDispatchConfig() {
     failurePolicy: dispatchFailurePolicy.value,
     mode: dispatchMode.value,
     targets: dispatchTargets.value.map((target) => ({
-      config: target.type === "output_source" ? target.config : undefined,
+      config: target.type === "sink" ? target.config : undefined,
       enabled: target.enabled,
-      outputCode: target.type === "output_source" ? target.outputCode : undefined,
+      sinkCode: target.type === "sink" ? target.sinkCode : undefined,
       type: target.type,
     })),
   };
@@ -797,7 +797,7 @@ function loadNestedJsonExample() {
 
 async function sampleFields() {
   if (!form.sourceId) {
-    message.warning("请先选择输入数据源");
+    message.warning("请先选择数据源");
     return;
   }
   const config = buildConfig();
@@ -823,7 +823,7 @@ async function sampleFields() {
 }
 
 function addDispatchTarget() {
-  dispatchTargets.value.push({ config: {}, enabled: true, outputCode: "", type: "output_source" });
+  dispatchTargets.value.push({ config: {}, enabled: true, sinkCode: "", type: "sink" });
 }
 
 function removeDispatchTarget(index: number) {
@@ -833,49 +833,49 @@ function removeDispatchTarget(index: number) {
   }
 }
 
-function normalizeOutputSlug() {
+function normalizeSinkSlug() {
   return (
-    String(form.code || form.name || selectedSourceType.value || "rule-output")
+    String(form.code || form.name || selectedSourceType.value || "rule-sink")
       .trim()
       .toLowerCase()
       .replaceAll(/[^a-z0-9_-]+/g, "-")
-      .replaceAll(/^-+|-+$/g, "") || "rule-output"
+      .replaceAll(/^-+|-+$/g, "") || "rule-sink"
   );
 }
 
-function findOutputSource(outputCode?: string) {
-  return outputSources.value.find((item) => item.code === outputCode);
+function findSink(sinkCode?: string) {
+  return sinks.value.find((item) => item.code === sinkCode);
 }
 
-function selectedDispatchOutputType(target: DispatchTargetForm) {
-  return findOutputSource(target.outputCode)?.outputType ?? "";
+function selectedDispatchSinkType(target: DispatchTargetForm) {
+  return findSink(target.sinkCode)?.sinkType ?? "";
 }
 
 function buildDefaultDispatchTargetConfig(
-  outputSource?: DataIntegrationApi.OutputSourceItem,
+  sink?: DataIntegrationApi.SinkItem,
   existing: Record<string, any> = {},
 ) {
-  const outputConfig = outputSource?.config ?? {};
-  const slug = normalizeOutputSlug();
-  const outputType = outputSource?.outputType ?? "";
+  const sinkConfig = sink?.config ?? {};
+  const slug = normalizeSinkSlug();
+  const sinkType = sink?.sinkType ?? "";
   const defaults: Record<string, any> = (() => {
-    switch (outputType) {
+    switch (sinkType) {
       case "elasticsearch":
       case "opensearch": {
         return { index: `${slug}-events` };
       }
       case "http": {
-        return { path: outputConfig.path ?? "", timeoutSeconds: outputConfig.timeoutSeconds ?? 5 };
+        return { path: sinkConfig.path ?? "", timeoutSeconds: sinkConfig.timeoutSeconds ?? 5 };
       }
       case "kafka": {
         return {
-          keyTemplate: outputConfig.keyTemplate ?? "{{eventType}}",
+          keyTemplate: sinkConfig.keyTemplate ?? "{{eventType}}",
           topic: `${slug}-events`,
         };
       }
       case "s3": {
         return {
-          bucket: outputConfig.bucket ?? configForm.bucket ?? "cleaned-events",
+          bucket: sinkConfig.bucket ?? configForm.bucket ?? "cleaned-events",
           keyTemplate: `${slug}/{{eventId}}.json`,
         };
       }
@@ -883,11 +883,11 @@ function buildDefaultDispatchTargetConfig(
         return {
           index: slug,
           source: form.code || slug,
-          sourcetype: outputConfig.sourcetype ?? "_json",
+          sourcetype: sinkConfig.sourcetype ?? "_json",
         };
       }
       default: {
-        return { messageTemplate: outputConfig.messageTemplate ?? "策略告警：{{message}}" };
+        return { messageTemplate: sinkConfig.messageTemplate ?? "策略告警：{{message}}" };
       }
     }
   })();
@@ -896,18 +896,15 @@ function buildDefaultDispatchTargetConfig(
 
 function handleDispatchTypeChange(target: DispatchTargetForm) {
   if (target.type === "strategy_engine") {
-    target.outputCode = undefined;
+    target.sinkCode = undefined;
     target.config = {};
   } else {
-    target.config = buildDefaultDispatchTargetConfig(findOutputSource(target.outputCode));
+    target.config = buildDefaultDispatchTargetConfig(findSink(target.sinkCode));
   }
 }
 
 function handleDispatchSinkChange(target: DispatchTargetForm) {
-  target.config = buildDefaultDispatchTargetConfig(
-    findOutputSource(target.outputCode),
-    target.config,
-  );
+  target.config = buildDefaultDispatchTargetConfig(findSink(target.sinkCode), target.config);
 }
 
 function applySourceTemplate(sourceId: string) {
@@ -921,9 +918,9 @@ async function loadSources() {
   sources.value = data.items;
 }
 
-async function loadOutputSources() {
-  const data = await getDataIntegrationOutputSourceListApi({ page: 1, pageSize: 100, status: 1 });
-  outputSources.value = data.items;
+async function loadSinks() {
+  const data = await getDataIntegrationSinkListApi({ page: 1, pageSize: 100, status: 1 });
+  sinks.value = data.items;
 }
 
 async function loadFieldTemplates() {
@@ -1158,7 +1155,7 @@ function handleTableChange(pag: any) {
 
 onMounted(async () => {
   await loadSources();
-  await loadOutputSources();
+  await loadSinks();
   await loadFieldTemplates();
   await loadData();
 });
@@ -1177,7 +1174,7 @@ onMounted(async () => {
           allow-clear
           show-search
           option-filter-prop="label"
-          placeholder="输入数据源"
+          placeholder="数据源"
         />
         <a-select
           v-model:value="searchForm.sourceType"
@@ -1246,7 +1243,7 @@ onMounted(async () => {
       </div>
       <a-alert
         class="mb-4"
-        message="数据清洗负责消费输入数据、执行清洗步骤，并把标准事件发送到策略引擎或多个输出数据源。选择数据源后，Kafka topic/groupId、S3 bucket/prefix、日志 path 等运行参数会按类型展示为可视化表单；字段模板只用于清洗字段映射，事件类型由接入数据中的 eventType 决定。"
+        message="数据清洗负责消费输入数据、执行清洗步骤，并把标准事件发送到策略引擎或多个输出目标。选择数据源后，Kafka topic/groupId、S3 bucket/prefix、日志 path 等运行参数会按类型展示为可视化表单；字段模板只用于清洗字段映射，事件类型由接入数据中的 eventType 决定。"
         show-icon
         type="info"
       />
@@ -1309,7 +1306,7 @@ onMounted(async () => {
               <a-input v-model:value="form.code" placeholder="如 risk-kafka-task" />
             </a-form-item>
             <a-divider orientation="left">输入配置</a-divider>
-            <a-form-item label="输入数据源" required>
+            <a-form-item label="数据源" required>
               <a-select
                 v-model:value="form.sourceId"
                 :options="sourceOptions"
@@ -1656,40 +1653,40 @@ onMounted(async () => {
                   @change="handleDispatchTypeChange(target)"
                 />
                 <a-select
-                  v-if="target.type === 'output_source'"
-                  v-model:value="target.outputCode"
-                  :options="outputSourceOptions"
+                  v-if="target.type === 'sink'"
+                  v-model:value="target.sinkCode"
+                  :options="sinkOptions"
                   allow-clear
                   show-search
                   option-filter-prop="label"
-                  placeholder="选择输出数据源"
+                  placeholder="选择输出目标"
                   @change="handleDispatchSinkChange(target)"
                 />
                 <span v-else class="rule-ingest-rule-target">进入策略引擎</span>
                 <a-button danger type="link" @click="removeDispatchTarget(index)">删除</a-button>
-                <div v-if="target.type === 'output_source'" class="rule-ingest-dispatch-config">
-                  <template v-if="selectedDispatchOutputType(target) === 'kafka'">
+                <div v-if="target.type === 'sink'" class="rule-ingest-dispatch-config">
+                  <template v-if="selectedDispatchSinkType(target) === 'kafka'">
                     <a-input v-model:value="target.config.topic" placeholder="输出 Topic" />
                     <a-input v-model:value="target.config.keyTemplate" placeholder="Key 模板" />
                   </template>
-                  <template v-else-if="selectedDispatchOutputType(target) === 's3'">
+                  <template v-else-if="selectedDispatchSinkType(target) === 's3'">
                     <a-input v-model:value="target.config.bucket" placeholder="Bucket" />
                     <a-input v-model:value="target.config.keyTemplate" placeholder="Object Key" />
                   </template>
                   <template
                     v-else-if="
-                      selectedDispatchOutputType(target) === 'elasticsearch' ||
-                      selectedDispatchOutputType(target) === 'opensearch'
+                      selectedDispatchSinkType(target) === 'elasticsearch' ||
+                      selectedDispatchSinkType(target) === 'opensearch'
                     "
                   >
                     <a-input v-model:value="target.config.index" placeholder="输出 Index" />
                   </template>
-                  <template v-else-if="selectedDispatchOutputType(target) === 'splunk'">
+                  <template v-else-if="selectedDispatchSinkType(target) === 'splunk'">
                     <a-input v-model:value="target.config.index" placeholder="输出 Index" />
                     <a-input v-model:value="target.config.source" placeholder="Source" />
                     <a-input v-model:value="target.config.sourcetype" placeholder="SourceType" />
                   </template>
-                  <template v-else-if="selectedDispatchOutputType(target) === 'http'">
+                  <template v-else-if="selectedDispatchSinkType(target) === 'http'">
                     <a-input v-model:value="target.config.path" placeholder="请求路径" />
                     <a-input-number
                       v-model:value="target.config.timeoutSeconds"

@@ -641,13 +641,13 @@ CREATE TABLE shared.sys_data_integration_clean_task (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_data_integration_clean_task_pkey PRIMARY KEY (id)
 );
--- shared.sys_data_integration_output_source
-CREATE TABLE shared.sys_data_integration_output_source (
+-- shared.sys_data_integration_sink
+CREATE TABLE shared.sys_data_integration_sink (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     name character varying(128) NOT NULL,
     code character varying(128) NOT NULL,
-    output_type character varying(32) NOT NULL,
+    sink_type character varying(32) NOT NULL,
     config jsonb DEFAULT '{}'::jsonb NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
     remark text DEFAULT ''::text NOT NULL,
@@ -657,7 +657,7 @@ CREATE TABLE shared.sys_data_integration_output_source (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT sys_data_integration_output_source_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_data_integration_sink_pkey PRIMARY KEY (id)
 );
 -- shared.sys_data_integration_clean_log
 CREATE TABLE shared.sys_data_integration_clean_log (
@@ -678,9 +678,9 @@ CREATE TABLE shared.sys_data_integration_clean_log (
 CREATE TABLE shared.sys_rule_output_log (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    output_source_id bigint DEFAULT 0 NOT NULL,
-    output_code character varying(128) DEFAULT ''::character varying NOT NULL,
-    output_type character varying(32) DEFAULT ''::character varying NOT NULL,
+    sink_id bigint DEFAULT 0 NOT NULL,
+    sink_code character varying(128) DEFAULT ''::character varying NOT NULL,
+    sink_type character varying(32) DEFAULT ''::character varying NOT NULL,
     event_type character varying(128) DEFAULT ''::character varying NOT NULL,
     payload jsonb DEFAULT '{}'::jsonb NOT NULL,
     status character varying(16) DEFAULT 'success'::character varying NOT NULL,
@@ -938,15 +938,15 @@ CREATE UNIQUE INDEX uk_sys_data_integration_source_code ON shared.sys_data_integ
 CREATE INDEX idx_sys_data_integration_clean_task_source ON shared.sys_data_integration_clean_task USING btree (tenant_id, source_id, status);
 CREATE INDEX idx_sys_data_integration_clean_task_event ON shared.sys_data_integration_clean_task USING btree (tenant_id, event_type, status);
 CREATE UNIQUE INDEX uk_sys_data_integration_clean_task_code ON shared.sys_data_integration_clean_task USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
--- shared.sys_data_integration_output_source indexes
-CREATE INDEX idx_sys_data_integration_output_source_type ON shared.sys_data_integration_output_source USING btree (tenant_id, output_type, status);
-CREATE UNIQUE INDEX uk_sys_data_integration_output_source_code ON shared.sys_data_integration_output_source USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+-- shared.sys_data_integration_sink indexes
+CREATE INDEX idx_sys_data_integration_sink_type ON shared.sys_data_integration_sink USING btree (tenant_id, sink_type, status);
+CREATE UNIQUE INDEX uk_sys_data_integration_sink_code ON shared.sys_data_integration_sink USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.sys_data_integration_clean_log indexes
 CREATE INDEX idx_sys_data_integration_clean_log_created ON shared.sys_data_integration_clean_log USING btree (tenant_id, created_at);
 CREATE INDEX idx_sys_data_integration_clean_log_source ON shared.sys_data_integration_clean_log USING btree (tenant_id, source_code, event_type);
 -- shared.sys_rule_output_log indexes
 CREATE INDEX idx_sys_rule_output_log_created ON shared.sys_rule_output_log USING btree (tenant_id, created_at);
-CREATE INDEX idx_sys_rule_output_log_source ON shared.sys_rule_output_log USING btree (tenant_id, output_code, status);
+CREATE INDEX idx_sys_rule_output_log_source ON shared.sys_rule_output_log USING btree (tenant_id, sink_code, status);
 -- shared.sys_security_event indexes
 CREATE INDEX idx_sys_security_event_attack ON shared.sys_security_event USING btree (tenant_id, attack_type);
 CREATE INDEX idx_sys_security_event_created ON shared.sys_security_event USING btree (tenant_id, created_at);
@@ -1073,9 +1073,9 @@ ALTER TABLE shared.sys_data_integration_source FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_data_integration_clean_task ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_data_integration_clean_task ON shared.sys_data_integration_clean_task USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_data_integration_clean_task FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_data_integration_output_source ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_data_integration_output_source ON shared.sys_data_integration_output_source USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_data_integration_output_source FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sys_data_integration_sink ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_data_integration_sink ON shared.sys_data_integration_sink USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sys_data_integration_sink FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_data_integration_clean_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_data_integration_clean_log ON shared.sys_data_integration_clean_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_data_integration_clean_log FORCE ROW LEVEL SECURITY;
@@ -1191,7 +1191,7 @@ COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_enabled IS '是�
 COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_config IS '数据清洗可视化配置';
 COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_error_policy IS '清洗失败策略: skip=记录失败并跳过 keep_raw=输出原始数据到下游 stop_task=停止任务';
 COMMENT ON COLUMN shared.sys_data_integration_clean_task.dispatch_config IS '清洗后多下游分发配置';
-COMMENT ON TABLE shared.sys_data_integration_output_source IS '数据集成数据输出表';
+COMMENT ON TABLE shared.sys_data_integration_sink IS '数据集成输出目标表';
 COMMENT ON TABLE shared.sys_data_integration_clean_log IS '数据集成清洗日志表';
 COMMENT ON TABLE shared.sys_rule_output_log IS '策略引擎输出日志表';
 COMMENT ON TABLE shared.sys_security_event IS '安全攻击检测事件表';
@@ -1343,18 +1343,18 @@ VALUES
   (10075, 'default', 1007, 3, '0/1000/1007/', 'SecurityBlockIpDelete', '删除IP封禁', '', '', '', 3, 'security:block-ip:delete', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10076, 'default', 1007, 3, '0/1000/1007/', 'SecurityAccountUnlock', '解锁账号', '', '', '', 3, 'security:account:unlock', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10077, 'default', 1007, 3, '0/1000/1007/', 'SecurityStats', '查看安全统计', '', '', '', 3, 'security:stats', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10080, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceListButton', '查看输入数据源', '', '', '', 3, 'data-integration:source:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10081, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceAddButton', '新增输入数据源', '', '', '', 3, 'data-integration:source:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10082, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceEditButton', '编辑输入数据源', '', '', '', 3, 'data-integration:source:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10083, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceDeleteButton', '删除输入数据源', '', '', '', 3, 'data-integration:source:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10084, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceStatusButton', '启停输入数据源', '', '', '', 3, 'data-integration:source:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10085, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceTestButton', '测试输入数据源', '', '', '', 3, 'data-integration:source:test', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10090, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationOutputSourceListButton', '查看输出数据源', '', '', '', 3, 'data-integration:output-source:list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10091, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationOutputSourceAddButton', '新增输出数据源', '', '', '', 3, 'data-integration:output-source:add', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10092, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationOutputSourceEditButton', '编辑输出数据源', '', '', '', 3, 'data-integration:output-source:edit', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10093, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationOutputSourceDeleteButton', '删除输出数据源', '', '', '', 3, 'data-integration:output-source:delete', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10094, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationOutputSourceStatusButton', '启停输出数据源', '', '', '', 3, 'data-integration:output-source:status', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10095, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationOutputSourceTestButton', '测试输出数据源', '', '', '', 3, 'data-integration:output-source:test', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10080, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceListButton', '查看数据源', '', '', '', 3, 'data-integration:source:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10081, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceAddButton', '新增数据源', '', '', '', 3, 'data-integration:source:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10082, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceEditButton', '编辑数据源', '', '', '', 3, 'data-integration:source:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10083, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceDeleteButton', '删除数据源', '', '', '', 3, 'data-integration:source:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10084, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceStatusButton', '启停数据源', '', '', '', 3, 'data-integration:source:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10085, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceTestButton', '测试数据源', '', '', '', 3, 'data-integration:source:test', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10090, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkListButton', '查看输出目标', '', '', '', 3, 'data-integration:sink:list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10091, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkAddButton', '新增输出目标', '', '', '', 3, 'data-integration:sink:add', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10092, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkEditButton', '编辑输出目标', '', '', '', 3, 'data-integration:sink:edit', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10093, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkDeleteButton', '删除输出目标', '', '', '', 3, 'data-integration:sink:delete', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10094, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkStatusButton', '启停输出目标', '', '', '', 3, 'data-integration:sink:status', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (10095, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkTestButton', '测试输出目标', '', '', '', 3, 'data-integration:sink:test', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10140, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanListButton', '查看数据清洗', '', '', '', 3, 'data-integration:clean:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10141, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanAddButton', '新增数据清洗', '', '', '', 3, 'data-integration:clean:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10142, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanEditButton', '编辑数据清洗', '', '', '', 3, 'data-integration:clean:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1745,7 +1745,7 @@ ON CONFLICT DO NOTHING;
 -- seed: shared.sys_rule_action_definition
 INSERT INTO shared.sys_rule_action_definition (id, tenant_id, scope, action_type, executor_type, action_group, title, description, async_only, param_schema, config_schema, status, remark, created_by, created_at)
 VALUES
-  (102001, 'default', 'platform', 'output.send', 'output.send', 'output', '发送到输出数据源', '将策略命中的告警发送到 HTTP/Kafka/飞书等输出数据源', TRUE, '{"outputCode":"string","message":"string","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
+  (102001, 'default', 'platform', 'output.send', 'output.send', 'output', '发送到输出目标', '将策略命中的告警发送到 HTTP/Kafka/飞书等输出目标', TRUE, '{"sinkCode":"string","message":"string","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102002, 'default', 'platform', 'webhook.call', 'webhook.call', 'system', '调用 HTTPS Webhook', '只允许异步 HTTPS Webhook', TRUE, '{"url":"string","method":"string","timeoutSeconds":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102003, 'default', 'platform', 'system.write_log', 'system.write_log', 'system', '写系统日志', '', FALSE, '{"title":"string","content":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102004, 'default', 'platform', 'security.block_ip', 'security.block_ip', 'security', '封禁 IP', '按 ip/sourceIp 封禁来源 IP', FALSE, '{"ip":"string","reason":"string","expiresMinutes":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
@@ -1761,16 +1761,16 @@ VALUES
   (102014, 'default', 'platform', 'member.record_event', 'member.record_event', 'member', '记录会员事件', '', TRUE, '{"event":"string","memberId":"int","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102015, 'default', 'platform', 'system.notice', 'system.notice', 'system', '发送通知公告', '', TRUE, '{"title":"string","content":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102016, 'default', 'platform', 'system.trigger_cron', 'system.trigger_cron', 'system', '触发定时任务', '', TRUE, '{"invokeTarget":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102017, 'default', 'platform', 'security.alert', 'security.alert', 'security', '发送安全告警', '', TRUE, '{"outputCode":"string","message":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
+  (102017, 'default', 'platform', 'security.alert', 'security.alert', 'security', '发送安全告警', '', TRUE, '{"sinkCode":"string","message":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102018, 'default', 'platform', 'security.kick_session', 'security.kick_session', 'security', '踢出在线会话', '', FALSE, '{"userId":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102019, 'default', 'platform', 'security.force_password_change', 'security.force_password_change', 'security', '强制改密', '', FALSE, '{"username":"string","userId":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102020, 'default', 'platform', 'security.raise_risk', 'security.raise_risk', 'security', '提升风险等级', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102021, 'default', 'platform', 'risk.mark_risk', 'risk.mark_risk', 'risk', '标记风险', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW())
 ON CONFLICT DO NOTHING;
--- seed: shared.sys_data_integration_output_source
-INSERT INTO shared.sys_data_integration_output_source (id, tenant_id, name, code, output_type, config, status, remark, created_by, created_at)
+-- seed: shared.sys_data_integration_sink
+INSERT INTO shared.sys_data_integration_sink (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
 VALUES
-  (105001, 'default', '默认日志数据输出', 'strategy-log', 'log', '{"level":"warning"}'::jsonb, 1, '策略引擎默认内置数据输出', 1, NOW())
+  (105001, 'default', '默认日志输出目标', 'strategy-log', 'log', '{"level":"warning"}'::jsonb, 1, '策略引擎默认内置输出目标', 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.sys_data_integration_source
 INSERT INTO shared.sys_data_integration_source (id, tenant_id, name, code, source_type, config, status, remark, created_by, created_at)
@@ -1789,11 +1789,11 @@ ON CONFLICT DO NOTHING;
 -- seed: shared.sys_rule_action
 INSERT INTO shared.sys_rule_action (id, tenant_id, rule_id, action_type, action_params, sort, status, created_by, created_at)
 VALUES
-  (103101, 'default', 103001, 'output.send', '{"outputCode":"strategy-log","message":"高危安全请求已阻断"}'::jsonb, 0, 1, 1, NOW()),
+  (103101, 'default', 103001, 'output.send', '{"sinkCode":"strategy-log","message":"高危安全请求已阻断"}'::jsonb, 0, 1, 1, NOW()),
   (103102, 'default', 103002, 'security.lock_account', '{"reason":"登录失败次数过多","expiresMinutes":30}'::jsonb, 0, 1, 1, NOW()),
-  (103103, 'default', 103003, 'output.send', '{"outputCode":"strategy-log","message":"权限拒绝频繁探测"}'::jsonb, 0, 1, 1, NOW()),
-  (103104, 'default', 103004, 'output.send', '{"outputCode":"strategy-log","message":"外部接入高风险事件"}'::jsonb, 0, 1, 1, NOW()),
-  (103105, 'default', 103005, 'output.send', '{"outputCode":"strategy-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW())
+  (103103, 'default', 103003, 'output.send', '{"sinkCode":"strategy-log","message":"权限拒绝频繁探测"}'::jsonb, 0, 1, 1, NOW()),
+  (103104, 'default', 103004, 'output.send', '{"sinkCode":"strategy-log","message":"外部接入高风险事件"}'::jsonb, 0, 1, 1, NOW()),
+  (103105, 'default', 103005, 'output.send', '{"sinkCode":"strategy-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW())
 ON CONFLICT DO NOTHING;
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)

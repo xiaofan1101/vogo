@@ -145,9 +145,9 @@ export namespace StrategyApi {
 
   export interface OutputLogItem {
     id: string;
-    outputSourceId: string;
-    outputCode: string;
-    outputType: string;
+    sinkId: string;
+    sinkCode: string;
+    sinkType: string;
     eventType: string;
     payload: string;
     status: string;
@@ -280,10 +280,10 @@ export async function getStrategyIngestLogListApi(params: {
 }
 
 export async function getStrategyOutputLogListApi(params: {
-  outputCode?: string;
-  outputType?: string;
   page?: number;
   pageSize?: number;
+  sinkCode?: string;
+  sinkType?: string;
   status?: string;
 }) {
   return requestClient.get<{ items: StrategyApi.OutputLogItem[]; total: number }>(

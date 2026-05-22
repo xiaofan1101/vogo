@@ -48,7 +48,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleRoute).not.toContain('path: "/strategy/data-clean"');
     expect(ruleRoute).not.toContain('path: "/strategy/agent"');
     expect(ruleRoute).not.toContain('path: "/strategy/field-template"');
-    expect(ruleRoute).not.toContain('path: "/strategy/output-source"');
+    expect(ruleRoute).not.toContain('path: "/strategy/sink"');
     expect(ruleRoute).not.toContain('path: "/strategy/output-route"');
     expect(ruleRoute).toContain('path: "/strategy/ingest-log"');
     expect(ruleRoute).toContain('path: "/strategy/output-log"');
@@ -59,7 +59,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleRoute).not.toContain('title: "字段模板"');
     expect(ruleRoute).not.toContain('title: "执行节点"');
     expect(ruleRoute).not.toContain('title: "数据集成"');
-    expect(ruleRoute).not.toContain('title: "数据输出"');
+    expect(ruleRoute).not.toContain('title: "输出目标"');
 
     expect(dataIntegrationRoute).toContain('name: "DataIntegration"');
     expect(dataIntegrationRoute).toContain('path: "/data-integration"');
@@ -106,11 +106,11 @@ describe("strategy engine and security detection pages", () => {
     expect(dataIntegrationApi).toContain('"/admin/data-integration/source/list"');
     expect(dataIntegrationApi).toContain('"/admin/data-integration/clean/list"');
     expect(dataIntegrationApi).toContain('"/admin/data-integration/clean/edit"');
-    expect(dataIntegrationApi).toContain('"/admin/data-integration/output-source/list"');
+    expect(dataIntegrationApi).toContain('"/admin/data-integration/sink/list"');
     expect(ruleApi).not.toContain('"/admin/strategy/output-route/list"');
     expect(ruleApi).not.toContain('"/admin/strategy/output-route/edit"');
     expect(ruleApi).not.toContain("RuleOutputRoute");
-    expect(dataIntegrationApi).toContain('"/admin/data-integration/output-source/test"');
+    expect(dataIntegrationApi).toContain('"/admin/data-integration/sink/test"');
     expect(ruleApi).toContain('"/admin/strategy/ingest-log/list"');
     expect(ruleApi).toContain('"/admin/strategy/output-log/list"');
     expect(ruleApi).toContain('"/admin/strategy/event-queue/list"');
@@ -124,7 +124,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleApi).not.toContain('"/admin/strategy/event-schema/');
     expect(ruleApi).not.toContain('"/admin/strategy/data-source/');
     expect(ruleApi).not.toContain('"/admin/strategy/data-clean/');
-    expect(ruleApi).not.toContain('"/admin/strategy/output-source/');
+    expect(ruleApi).not.toContain('"/admin/strategy/sink/');
     expect(ruleApi).not.toContain('"/admin/strategy/agent/');
     expect(ruleApi).not.toContain('"/admin/strategy/agent-field/');
     expect(ruleApi).not.toContain('"/admin/strategy/agent-task/');
@@ -171,8 +171,8 @@ describe("strategy engine and security detection pages", () => {
     expect(securityPage).toContain("IP封禁");
     expect(dataSourcePage).toContain('defineOptions({ name: "DataIntegrationSource" })');
     expect(dataSourcePage).toContain("SourceKind");
-    expect(dataSourcePage).toContain("getDataIntegrationOutputSourceListApi");
-    expect(dataSourcePage).toContain("editDataIntegrationOutputSourceApi");
+    expect(dataSourcePage).toContain("getDataIntegrationSinkListApi");
+    expect(dataSourcePage).toContain("editDataIntegrationSinkApi");
     expect(dataSourcePage).not.toContain("pageSize: 500");
     expect(dataSourcePage).toContain("用途");
     expect(dataSourcePage).toContain("输入");
@@ -293,11 +293,11 @@ describe("strategy engine and security detection pages", () => {
     expect(ingestTaskPage).not.toContain("添加清洗步骤");
     expect(ingestTaskPage).toContain("输出配置");
     expect(ingestTaskPage).toContain("添加下游");
-    expect(ingestTaskPage).toContain("output_source");
+    expect(ingestTaskPage).toContain("sink");
     expect(ingestTaskPage).toContain("strategy_engine");
-    expect(ingestTaskPage).toContain("outputCode");
-    expect(ingestTaskPage).toContain("getDataIntegrationOutputSourceListApi");
-    expect(ingestTaskPage).toContain("outputSourceOptions");
+    expect(ingestTaskPage).toContain("sinkCode");
+    expect(ingestTaskPage).toContain("getDataIntegrationSinkListApi");
+    expect(ingestTaskPage).toContain("sinkOptions");
     expect(ingestTaskPage).not.toContain("getStrategyOutputRouteListApi");
     expect(ingestTaskPage).not.toContain("routeCode");
     expect(ingestTaskPage).toContain("target.config");
@@ -377,12 +377,14 @@ describe("strategy engine and security detection pages", () => {
     expect(logPage).toContain('label="事件模型"');
     expect(readSource("../../views/strategy/action/index.vue")).toContain("handleEdit");
     expect(readSource("../../views/strategy/action/index.vue")).toContain("执行器类型");
-    expect(readSource("../../views/strategy/action/index.vue")).toContain('outputCode: "string"');
-    expect(readSource("../../views/strategy/action/index.vue")).not.toContain('sinkCode: "string"');
-    expect(outputLogPage).toContain("outputCode");
-    expect(outputLogPage).toContain("outputType");
-    expect(outputLogPage).not.toContain("sinkCode");
-    expect(outputLogPage).not.toContain("sinkType");
+    expect(readSource("../../views/strategy/action/index.vue")).toContain('sinkCode: "string"');
+    expect(readSource("../../views/strategy/action/index.vue")).not.toContain(
+      'outputCode: "string"',
+    );
+    expect(outputLogPage).toContain("sinkCode");
+    expect(outputLogPage).toContain("sinkType");
+    expect(outputLogPage).not.toContain("outputCode");
+    expect(outputLogPage).not.toContain("outputType");
 
     expect(existsSync(sourcePath("../../api/system/strategy.ts"))).toBe(false);
     expect(existsSync(sourcePath("../../api/system/security.ts"))).toBe(false);
@@ -394,7 +396,7 @@ describe("strategy engine and security detection pages", () => {
     expect(existsSync(sourcePath("../../views/strategy/ingest-task/index.vue"))).toBe(false);
     expect(existsSync(sourcePath("../../views/strategy/agent/index.vue"))).toBe(false);
     expect(existsSync(sourcePath("../../views/strategy/event-schema/index.vue"))).toBe(false);
-    expect(existsSync(sourcePath("../../views/strategy/output-source/index.vue"))).toBe(false);
+    expect(existsSync(sourcePath("../../views/strategy/sink/index.vue"))).toBe(false);
     expect(existsSync(sourcePath("../../views/strategy/output-route/index.vue"))).toBe(false);
   });
 });

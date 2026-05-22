@@ -680,79 +680,79 @@
         "x-permission": "data-integration:field-template:status"
       }
     },
-    "/api/v1/admin/data-integration/output-source/delete": {
+    "/api/v1/admin/data-integration/sink/delete": {
       "post": {
-        "operationId": "DataIntegrationOutputSourceDelete",
+        "operationId": "DataIntegrationSinkDelete",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "删除数据输出",
+        "summary": "删除输出目标",
         "tags": [
           "数据集成"
         ],
-        "x-permission": "data-integration:output-source:delete"
+        "x-permission": "data-integration:sink:delete"
       }
     },
-    "/api/v1/admin/data-integration/output-source/edit": {
+    "/api/v1/admin/data-integration/sink/edit": {
       "post": {
-        "operationId": "DataIntegrationOutputSourceEdit",
+        "operationId": "DataIntegrationSinkEdit",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "创建或更新数据输出",
+        "summary": "创建或更新输出目标",
         "tags": [
           "数据集成"
         ],
-        "x-permission": "create=data-integration:output-source:add; update=data-integration:output-source:edit"
+        "x-permission": "create=data-integration:sink:add; update=data-integration:sink:edit"
       }
     },
-    "/api/v1/admin/data-integration/output-source/list": {
+    "/api/v1/admin/data-integration/sink/list": {
       "get": {
-        "operationId": "DataIntegrationOutputSourceList",
+        "operationId": "DataIntegrationSinkList",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "获取数据输出列表",
+        "summary": "获取输出目标列表",
         "tags": [
           "数据集成"
         ],
-        "x-permission": "data-integration:output-source:list"
+        "x-permission": "data-integration:sink:list"
       }
     },
-    "/api/v1/admin/data-integration/output-source/status": {
+    "/api/v1/admin/data-integration/sink/status": {
       "post": {
-        "operationId": "DataIntegrationOutputSourceStatus",
+        "operationId": "DataIntegrationSinkStatus",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "启停数据输出",
+        "summary": "启停输出目标",
         "tags": [
           "数据集成"
         ],
-        "x-permission": "data-integration:output-source:status"
+        "x-permission": "data-integration:sink:status"
       }
     },
-    "/api/v1/admin/data-integration/output-source/test": {
+    "/api/v1/admin/data-integration/sink/test": {
       "post": {
-        "operationId": "DataIntegrationOutputSourceTest",
+        "operationId": "DataIntegrationSinkTest",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "测试数据输出",
+        "summary": "测试输出目标",
         "tags": [
           "数据集成"
         ],
-        "x-permission": "data-integration:output-source:test"
+        "x-permission": "data-integration:sink:test"
       }
     },
     "/api/v1/admin/data-integration/source/delete": {

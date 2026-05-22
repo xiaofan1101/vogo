@@ -196,70 +196,70 @@ type DataIntegrationCleanTaskSampleRes struct {
 	Total int                             `json:"total"`
 }
 
-type DataIntegrationOutputSourceListReq struct {
-	g.Meta     `path:"/output-source/list" method:"get" tags:"数据集成" summary:"获取数据输出列表"`
-	Page       int    `json:"page" d:"1" v:"min:1"`
-	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Keyword    string `json:"keyword"`
-	OutputType string `json:"outputType"`
-	Status     int    `json:"status" d:"-1"`
+type DataIntegrationSinkListReq struct {
+	g.Meta   `path:"/sink/list" method:"get" tags:"数据集成" summary:"获取输出目标列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Keyword  string `json:"keyword"`
+	SinkType string `json:"sinkType"`
+	Status   int    `json:"status" d:"-1"`
 }
 
-type DataIntegrationOutputSourceListRes struct {
-	Items []DataIntegrationOutputSourceItem `json:"items"`
-	Total int                               `json:"total"`
+type DataIntegrationSinkListRes struct {
+	Items []DataIntegrationSinkItem `json:"items"`
+	Total int                       `json:"total"`
 }
 
-type DataIntegrationOutputSourceItem struct {
-	Id         int64          `json:"id,string"`
-	TenantId   string         `json:"tenantId"`
-	Name       string         `json:"name"`
-	Code       string         `json:"code"`
-	OutputType string         `json:"outputType"`
-	Config     map[string]any `json:"config"`
-	Status     int            `json:"status"`
-	Remark     string         `json:"remark"`
-	CreatedAt  string         `json:"createdAt"`
+type DataIntegrationSinkItem struct {
+	Id        int64          `json:"id,string"`
+	TenantId  string         `json:"tenantId"`
+	Name      string         `json:"name"`
+	Code      string         `json:"code"`
+	SinkType  string         `json:"sinkType"`
+	Config    map[string]any `json:"config"`
+	Status    int            `json:"status"`
+	Remark    string         `json:"remark"`
+	CreatedAt string         `json:"createdAt"`
 }
 
-type DataIntegrationOutputSourceEditReq struct {
-	g.Meta     `path:"/output-source/edit" method:"post" tags:"数据集成" summary:"创建或更新数据输出"`
-	Id         int64          `json:"id"`
-	Name       string         `json:"name" v:"required#数据输出名称不能为空"`
-	Code       string         `json:"code" v:"required#数据输出编码不能为空"`
-	OutputType string         `json:"outputType" v:"required#数据输出类型不能为空"`
-	Config     map[string]any `json:"config"`
-	Status     int            `json:"status" d:"1"`
-	Remark     string         `json:"remark"`
+type DataIntegrationSinkEditReq struct {
+	g.Meta   `path:"/sink/edit" method:"post" tags:"数据集成" summary:"创建或更新输出目标"`
+	Id       int64          `json:"id"`
+	Name     string         `json:"name" v:"required#输出目标名称不能为空"`
+	Code     string         `json:"code" v:"required#输出目标编码不能为空"`
+	SinkType string         `json:"sinkType" v:"required#输出目标类型不能为空"`
+	Config   map[string]any `json:"config"`
+	Status   int            `json:"status" d:"1"`
+	Remark   string         `json:"remark"`
 }
 
-type DataIntegrationOutputSourceEditRes struct {
+type DataIntegrationSinkEditRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type DataIntegrationOutputSourceDeleteReq struct {
-	g.Meta `path:"/output-source/delete" method:"post" tags:"数据集成" summary:"删除数据输出"`
-	Ids    []int64 `json:"ids" v:"required#请选择要删除的数据输出"`
+type DataIntegrationSinkDeleteReq struct {
+	g.Meta `path:"/sink/delete" method:"post" tags:"数据集成" summary:"删除输出目标"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的输出目标"`
 }
 
-type DataIntegrationOutputSourceDeleteRes struct{}
+type DataIntegrationSinkDeleteRes struct{}
 
-type DataIntegrationOutputSourceStatusReq struct {
-	g.Meta `path:"/output-source/status" method:"post" tags:"数据集成" summary:"启停数据输出"`
-	Id     int64 `json:"id" v:"required#数据输出ID不能为空"`
+type DataIntegrationSinkStatusReq struct {
+	g.Meta `path:"/sink/status" method:"post" tags:"数据集成" summary:"启停输出目标"`
+	Id     int64 `json:"id" v:"required#输出目标ID不能为空"`
 	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
 }
 
-type DataIntegrationOutputSourceStatusRes struct{}
+type DataIntegrationSinkStatusRes struct{}
 
-type DataIntegrationOutputSourceTestReq struct {
-	g.Meta     `path:"/output-source/test" method:"post" tags:"数据集成" summary:"测试数据输出"`
-	OutputType string         `json:"outputType" v:"required#数据输出类型不能为空"`
-	Config     map[string]any `json:"config"`
-	Message    string         `json:"message"`
+type DataIntegrationSinkTestReq struct {
+	g.Meta   `path:"/sink/test" method:"post" tags:"数据集成" summary:"测试输出目标"`
+	SinkType string         `json:"sinkType" v:"required#输出目标类型不能为空"`
+	Config   map[string]any `json:"config"`
+	Message  string         `json:"message"`
 }
 
-type DataIntegrationOutputSourceTestRes struct {
+type DataIntegrationSinkTestRes struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
 }
@@ -621,12 +621,12 @@ type StrategyIngestLogItem struct {
 }
 
 type StrategyOutputLogListReq struct {
-	g.Meta     `path:"/output-log/list" method:"get" tags:"策略引擎" summary:"获取策略输出日志"`
-	Page       int    `json:"page" d:"1" v:"min:1"`
-	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	OutputCode string `json:"outputCode"`
-	OutputType string `json:"outputType"`
-	Status     string `json:"status"`
+	g.Meta   `path:"/output-log/list" method:"get" tags:"策略引擎" summary:"获取策略输出日志"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	SinkCode string `json:"sinkCode"`
+	SinkType string `json:"sinkType"`
+	Status   string `json:"status"`
 }
 
 type StrategyOutputLogListRes struct {
@@ -635,15 +635,15 @@ type StrategyOutputLogListRes struct {
 }
 
 type StrategyOutputLogItem struct {
-	Id             int64  `json:"id,string"`
-	OutputSourceId int64  `json:"outputSourceId,string"`
-	OutputCode     string `json:"outputCode"`
-	OutputType     string `json:"outputType"`
-	EventType      string `json:"eventType"`
-	Payload        string `json:"payload"`
-	Status         string `json:"status"`
-	Error          string `json:"error"`
-	CreatedAt      string `json:"createdAt"`
+	Id        int64  `json:"id,string"`
+	SinkId    int64  `json:"sinkId,string"`
+	SinkCode  string `json:"sinkCode"`
+	SinkType  string `json:"sinkType"`
+	EventType string `json:"eventType"`
+	Payload   string `json:"payload"`
+	Status    string `json:"status"`
+	Error     string `json:"error"`
+	CreatedAt string `json:"createdAt"`
 }
 
 type StrategyEventQueueListReq struct {

@@ -11,12 +11,12 @@ const loading = ref(false);
 const dataSource = ref<StrategyApi.OutputLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({
-  outputCode: "",
-  outputType: undefined as string | undefined,
+  sinkCode: "",
+  sinkType: undefined as string | undefined,
   status: undefined as string | undefined,
 });
 
-const outputTypes = [
+const sinkTypes = [
   { label: "HTTP Webhook", value: "http" },
   { label: "Kafka", value: "kafka" },
   { label: "Feishu/Lark", value: "feishu" },
@@ -25,8 +25,8 @@ const outputTypes = [
 ];
 
 const columns = [
-  { dataIndex: "outputCode", title: "数据输出", width: 160 },
-  { dataIndex: "outputType", title: "类型", width: 120 },
+  { dataIndex: "sinkCode", title: "输出目标", width: 160 },
+  { dataIndex: "sinkType", title: "类型", width: 120 },
   { dataIndex: "eventType", title: "事件模型", width: 180 },
   { dataIndex: "status", title: "状态", width: 100 },
   { dataIndex: "error", ellipsis: true, title: "错误" },
@@ -56,8 +56,8 @@ async function loadData() {
     const data = await getStrategyOutputLogListApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      outputCode: searchForm.outputCode || undefined,
-      outputType: searchForm.outputType,
+      sinkCode: searchForm.sinkCode || undefined,
+      sinkType: searchForm.sinkType,
       status: searchForm.status,
     });
     dataSource.value = data.items.map((item) => ({
@@ -88,13 +88,13 @@ onMounted(loadData);
   <div class="p-4">
     <a-card>
       <a-form class="mb-4" layout="inline">
-        <a-form-item label="数据输出">
-          <a-input v-model:value="searchForm.outputCode" allow-clear placeholder="outputCode" />
+        <a-form-item label="输出目标">
+          <a-input v-model:value="searchForm.sinkCode" allow-clear placeholder="sinkCode" />
         </a-form-item>
         <a-form-item label="类型">
           <a-select
-            v-model:value="searchForm.outputType"
-            :options="outputTypes"
+            v-model:value="searchForm.sinkType"
+            :options="sinkTypes"
             allow-clear
             placeholder="全部类型"
             style="width: 160px"
@@ -129,8 +129,8 @@ onMounted(loadData);
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'outputType'">
-            <a-tag color="purple">{{ String(record.outputType).toUpperCase() }}</a-tag>
+          <template v-if="column.dataIndex === 'sinkType'">
+            <a-tag color="purple">{{ String(record.sinkType).toUpperCase() }}</a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 'failed' ? 'red' : 'green'">{{ record.status }}</a-tag>

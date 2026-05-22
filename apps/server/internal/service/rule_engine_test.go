@@ -59,9 +59,9 @@ func TestRuleEndpointConfigLoaderNormalizesNoRows(t *testing.T) {
 		t.AssertNE(err, nil)
 		t.Assert(strings.Contains(err.Error(), "数据输入不存在或已删除"), true)
 
-		wrapped := normalizeRuleEndpointConfigLoadError(fmt.Errorf("scan: %w", sql.ErrNoRows), "数据输出")
+		wrapped := normalizeRuleEndpointConfigLoadError(fmt.Errorf("scan: %w", sql.ErrNoRows), "输出目标")
 		t.AssertNE(wrapped, nil)
-		t.Assert(strings.Contains(wrapped.Error(), "数据输出不存在或已删除"), true)
+		t.Assert(strings.Contains(wrapped.Error(), "输出目标不存在或已删除"), true)
 	})
 }
 
@@ -269,8 +269,8 @@ func TestRuleDispatchConfigDefaultsToStrategyEngineAndSupportsMultipleTargets(t 
 		t.AssertNil(validateRuleDispatchConfig(map[string]any{
 			"targets": []any{
 				map[string]any{"type": "strategy_engine", "enabled": true},
-				map[string]any{"type": "output_source", "outputCode": "to-s3", "config": map[string]any{"bucket": "task-bucket"}},
-				map[string]any{"type": "output_source", "outputCode": "debug-log"},
+				map[string]any{"type": "sink", "sinkCode": "to-s3", "config": map[string]any{"bucket": "task-bucket"}},
+				map[string]any{"type": "sink", "sinkCode": "debug-log"},
 			},
 		}))
 	})
@@ -289,9 +289,9 @@ func TestRuleConnectorApiIDsSerializeAsStrings(t *testing.T) {
 		assertJSONStringTag(v1.DataIntegrationCleanTaskItem{}, "Id")
 		assertJSONStringTag(v1.DataIntegrationCleanTaskItem{}, "SourceId")
 		assertJSONStringTag(v1.DataIntegrationCleanTaskEditRes{}, "Id")
-		assertJSONStringTag(v1.DataIntegrationOutputSourceItem{}, "Id")
-		assertJSONStringTag(v1.DataIntegrationOutputSourceEditRes{}, "Id")
-		assertJSONStringTag(v1.StrategyOutputLogItem{}, "OutputSourceId")
+		assertJSONStringTag(v1.DataIntegrationSinkItem{}, "Id")
+		assertJSONStringTag(v1.DataIntegrationSinkEditRes{}, "Id")
+		assertJSONStringTag(v1.StrategyOutputLogItem{}, "SinkId")
 	})
 }
 
@@ -404,7 +404,7 @@ func TestStrategyActionDefinitionCanBeConfigured(t *testing.T) {
 			ExecutorType: "output.send",
 			Group:        "fraud",
 			Title:        "发送风控审核告警",
-			ParamSchema:  map[string]string{"outputCode": "string", "message": "string"},
+			ParamSchema:  map[string]string{"sinkCode": "string", "message": "string"},
 			Status:       1,
 		}
 
@@ -428,10 +428,10 @@ func TestRuleEndpointTypeValidation(t *testing.T) {
 		}
 		t.Assert(isAllowedDataIntegrationSourceType("shell"), false)
 
-		for _, outputType := range []string{"http", "kafka", "feishu", "lark", "log", "s3", "elasticsearch", "opensearch", "splunk"} {
-			t.Assert(isAllowedDataIntegrationOutputSourceType(outputType), true)
+		for _, sinkType := range []string{"http", "kafka", "feishu", "lark", "log", "s3", "elasticsearch", "opensearch", "splunk"} {
+			t.Assert(isAllowedDataIntegrationSinkType(sinkType), true)
 		}
-		t.Assert(isAllowedDataIntegrationOutputSourceType("smtp"), false)
+		t.Assert(isAllowedDataIntegrationSinkType("smtp"), false)
 	})
 }
 
@@ -624,13 +624,13 @@ func TestRuleS3CredentialsAreOptionalAndSupportSessionToken(t *testing.T) {
 	})
 }
 
-func TestRuleOutputSourceValidationCoversDownstreamTypes(t *testing.T) {
+func TestRuleSinkValidationCoversDownstreamTypes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.AssertNil(validateDataIntegrationOutputSourceConfig("kafka", map[string]any{"brokers": []string{"127.0.0.1:9092"}}))
-		t.AssertNil(validateDataIntegrationOutputSourceConfig("s3", map[string]any{"endpoint": "https://s3.example.com", "region": "us-east-1", "credentialMode": "role"}))
-		t.AssertNil(validateDataIntegrationOutputSourceConfig("elasticsearch", map[string]any{"baseUrl": "https://es.example.com"}))
-		t.AssertNil(validateDataIntegrationOutputSourceConfig("opensearch", map[string]any{"baseUrl": "https://os.example.com"}))
-		t.AssertNil(validateDataIntegrationOutputSourceConfig("splunk", map[string]any{"hecUrl": "https://splunk.example.com:8088/services/collector/event", "token": "hec-token"}))
+		t.AssertNil(validateDataIntegrationSinkConfig("kafka", map[string]any{"brokers": []string{"127.0.0.1:9092"}}))
+		t.AssertNil(validateDataIntegrationSinkConfig("s3", map[string]any{"endpoint": "https://s3.example.com", "region": "us-east-1", "credentialMode": "role"}))
+		t.AssertNil(validateDataIntegrationSinkConfig("elasticsearch", map[string]any{"baseUrl": "https://es.example.com"}))
+		t.AssertNil(validateDataIntegrationSinkConfig("opensearch", map[string]any{"baseUrl": "https://os.example.com"}))
+		t.AssertNil(validateDataIntegrationSinkConfig("splunk", map[string]any{"hecUrl": "https://splunk.example.com:8088/services/collector/event", "token": "hec-token"}))
 	})
 }
 
@@ -647,12 +647,12 @@ func TestDataIntegrationCleanTaskSignatureChangesWhenTaskConfigChanges(t *testin
 		t.AssertNE(dataIntegrationCleanTaskSignature(task), dataIntegrationCleanTaskSignature(next))
 
 		next = task
-		next.DispatchConfig = `{"targets":[{"type":"output_source","outputCode":"to-s3","config":{"bucket":"cleaned"}}]}`
+		next.DispatchConfig = `{"targets":[{"type":"sink","sinkCode":"to-s3","config":{"bucket":"cleaned"}}]}`
 		t.AssertNE(dataIntegrationCleanTaskSignature(task), dataIntegrationCleanTaskSignature(next))
 	})
 }
 
-func TestDataIntegrationOutputSourceFeishuSignature(t *testing.T) {
+func TestDataIntegrationSinkFeishuSignature(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sign := signFeishuBot("1700000000", "test-secret")
 

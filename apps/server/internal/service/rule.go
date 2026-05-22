@@ -98,7 +98,7 @@ var ruleActionDefinitions = []v1.StrategyActionDefinition{
 	{ActionType: "system.trigger_cron", ExecutorType: "system.trigger_cron", Group: "system", Title: "触发定时任务", AsyncOnly: true, ParamSchema: map[string]string{"cronId": "int", "invokeTarget": "string"}, Status: 1},
 	{ActionType: "system.write_log", ExecutorType: "system.write_log", Group: "system", Title: "写系统日志", ParamSchema: map[string]string{"title": "string", "content": "string"}, Status: 1},
 	{ActionType: "webhook.call", ExecutorType: "webhook.call", Group: "system", Title: "调用 HTTPS Webhook", Description: "只允许异步 HTTPS Webhook", AsyncOnly: true, ParamSchema: map[string]string{"url": "string", "method": "string", "timeoutSeconds": "int"}, Status: 1},
-	{ActionType: "output.send", ExecutorType: "output.send", Group: "output", Title: "发送到输出数据源", Description: "将策略命中的告警发送到 HTTP/Kafka/飞书等输出数据源", ParamSchema: map[string]string{"outputCode": "string", "message": "string", "payload": "object"}, Status: 1},
+	{ActionType: "output.send", ExecutorType: "output.send", Group: "output", Title: "发送到输出目标", Description: "将策略命中的告警发送到 HTTP/Kafka/飞书等输出目标", ParamSchema: map[string]string{"sinkCode": "string", "message": "string", "payload": "object"}, Status: 1},
 	{ActionType: "risk.deny", ExecutorType: "risk.deny", Group: "risk", Title: "拒绝操作", ParamSchema: map[string]string{"reason": "string"}, Status: 1},
 	{ActionType: "risk.review", ExecutorType: "risk.review", Group: "risk", Title: "要求审核", ParamSchema: map[string]string{"reason": "string", "queue": "string"}, Status: 1},
 	{ActionType: "risk.challenge", ExecutorType: "risk.challenge", Group: "risk", Title: "要求二次校验", ParamSchema: map[string]string{"challengeType": "string"}, Status: 1},
@@ -379,8 +379,8 @@ func isAllowedDataIntegrationSourceType(sourceType string) bool {
 	}
 }
 
-func isAllowedDataIntegrationOutputSourceType(outputType string) bool {
-	switch strings.ToLower(strings.TrimSpace(outputType)) {
+func isAllowedDataIntegrationSinkType(sinkType string) bool {
+	switch strings.ToLower(strings.TrimSpace(sinkType)) {
 	case "http", "kafka", "feishu", "lark", "log", "s3", "elasticsearch", "opensearch", "splunk":
 		return true
 	default:
@@ -862,22 +862,22 @@ func (s *sRule) loadDataIntegrationSourceMeta(ctx context.Context, sourceId int6
 	return row, nil
 }
 
-func (s *sRule) loadDataIntegrationOutputSourceMeta(ctx context.Context, outputSourceId int64) (ruleEndpointMeta, error) {
+func (s *sRule) loadDataIntegrationSinkMeta(ctx context.Context, sinkId int64) (ruleEndpointMeta, error) {
 	var row ruleEndpointMeta
 	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, code, output_type AS endpoint_type
-		   FROM sys_data_integration_output_source
+		`SELECT id, code, sink_type AS endpoint_type
+		   FROM sys_data_integration_sink
 		  WHERE id=$1 AND tenant_id=$2 AND status=1 AND deleted_at IS NULL`,
-		outputSourceId, tenantIdFromContext(ctx),
+		sinkId, tenantIdFromContext(ctx),
 	).Scan(&row)
 	if err != nil {
 		if isNoRowsError(err) {
-			return row, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据输出不存在或已停用")
+			return row, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "输出目标不存在或已停用")
 		}
 		return row, err
 	}
 	if row.Id == 0 {
-		return row, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据输出不存在或已停用")
+		return row, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "输出目标不存在或已停用")
 	}
 	return row, nil
 }
@@ -1254,7 +1254,7 @@ func (s *sRule) CleanTaskTest(ctx context.Context, req *v1.DataIntegrationCleanT
 	return &v1.DataIntegrationCleanTaskTestRes{Success: true, Message: "数据清洗输入配置有效"}, nil
 }
 
-func (s *sRule) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOutputSourceListReq) (*v1.DataIntegrationOutputSourceListRes, error) {
+func (s *sRule) SinkList(ctx context.Context, req *v1.DataIntegrationSinkListReq) (*v1.DataIntegrationSinkListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	where := "sink.tenant_id = $1 AND sink.deleted_at IS NULL"
 	args := []interface{}{tenantId}
@@ -1264,9 +1264,9 @@ func (s *sRule) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOut
 		args = append(args, "%"+strings.TrimSpace(req.Keyword)+"%")
 		argIdx++
 	}
-	if req.OutputType != "" {
-		where += fmt.Sprintf(" AND sink.output_type = $%d", argIdx)
-		args = append(args, strings.ToLower(strings.TrimSpace(req.OutputType)))
+	if req.SinkType != "" {
+		where += fmt.Sprintf(" AND sink.sink_type = $%d", argIdx)
+		args = append(args, strings.ToLower(strings.TrimSpace(req.SinkType)))
 		argIdx++
 	}
 	if req.Status >= 0 {
@@ -1283,58 +1283,58 @@ func (s *sRule) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOut
 	where += dataScopeCondition
 	args = append(args, dataScopeArgs...)
 	argIdx = nextIdx
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_data_integration_output_source sink"+creatorJoin+" WHERE "+where, args...).Value()
+	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_data_integration_sink sink"+creatorJoin+" WHERE "+where, args...).Value()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT sink.id, sink.tenant_id, sink.name, sink.code, sink.output_type, sink.config::text AS config, sink.status, sink.remark, sink.created_at
-		  FROM sys_data_integration_output_source sink
+		SELECT sink.id, sink.tenant_id, sink.name, sink.code, sink.sink_type, sink.config::text AS config, sink.status, sink.remark, sink.created_at
+		  FROM sys_data_integration_sink sink
 		  `+creatorJoin+`
 		 WHERE %s
 		 ORDER BY sink.created_at DESC, sink.id DESC
 		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 	args = append(args, req.PageSize, offset)
 	var rows []struct {
-		Id         int64  `json:"id"`
-		TenantId   string `json:"tenant_id"`
-		Name       string `json:"name"`
-		Code       string `json:"code"`
-		OutputType string `json:"output_type"`
-		Config     string `json:"config"`
-		Status     int    `json:"status"`
-		Remark     string `json:"remark"`
-		CreatedAt  string `json:"created_at"`
+		Id        int64  `json:"id"`
+		TenantId  string `json:"tenant_id"`
+		Name      string `json:"name"`
+		Code      string `json:"code"`
+		SinkType  string `json:"sink_type"`
+		Config    string `json:"config"`
+		Status    int    `json:"status"`
+		Remark    string `json:"remark"`
+		CreatedAt string `json:"created_at"`
 	}
 	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make([]v1.DataIntegrationOutputSourceItem, 0, len(rows))
+	items := make([]v1.DataIntegrationSinkItem, 0, len(rows))
 	for _, row := range rows {
 		config := maskRuleEndpointConfig(parseRuleConfig(row.Config))
-		items = append(items, v1.DataIntegrationOutputSourceItem{
-			Id: row.Id, TenantId: row.TenantId, Name: row.Name, Code: row.Code, OutputType: row.OutputType,
+		items = append(items, v1.DataIntegrationSinkItem{
+			Id: row.Id, TenantId: row.TenantId, Name: row.Name, Code: row.Code, SinkType: row.SinkType,
 			Config: config, Status: row.Status, Remark: row.Remark, CreatedAt: row.CreatedAt,
 		})
 	}
-	return &v1.DataIntegrationOutputSourceListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.DataIntegrationSinkListRes{Items: items, Total: totalVal.Int()}, nil
 }
 
-func (s *sRule) OutputSourceEdit(ctx context.Context, req *v1.DataIntegrationOutputSourceEditReq) (*v1.DataIntegrationOutputSourceEditRes, error) {
-	outputType := strings.ToLower(strings.TrimSpace(req.OutputType))
-	if !isAllowedDataIntegrationOutputSourceType(outputType) {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据输出类型无效")
+func (s *sRule) SinkEdit(ctx context.Context, req *v1.DataIntegrationSinkEditReq) (*v1.DataIntegrationSinkEditRes, error) {
+	sinkType := strings.ToLower(strings.TrimSpace(req.SinkType))
+	if !isAllowedDataIntegrationSinkType(sinkType) {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "输出目标类型无效")
 	}
 	config := req.Config
 	id := req.Id
 	if id > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_output_source", "sink", id); err != nil {
+		if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_sink", "sink", id); err != nil {
 			return nil, err
 		}
-		current, err := s.loadRuleEndpointConfig(ctx, "sys_data_integration_output_source", id, tenantIdFromContext(ctx))
+		current, err := s.loadRuleEndpointConfig(ctx, "sys_data_integration_sink", id, tenantIdFromContext(ctx))
 		if err != nil {
-			return nil, normalizeRuleEndpointConfigLoadError(err, "数据输出")
+			return nil, normalizeRuleEndpointConfigLoadError(err, "输出目标")
 		}
 		config = mergeMaskedRuleEndpointConfig(current, config)
 	}
@@ -1345,33 +1345,33 @@ func (s *sRule) OutputSourceEdit(ctx context.Context, req *v1.DataIntegrationOut
 	configJSON := encodeRuleConfig(encryptedConfig)
 	if id > 0 {
 		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_data_integration_output_source
-			   SET name=$1, code=$2, output_type=$3, config=CAST($4 AS jsonb), status=$5, remark=$6,
+			UPDATE sys_data_integration_sink
+			   SET name=$1, code=$2, sink_type=$3, config=CAST($4 AS jsonb), status=$5, remark=$6,
 			       updated_by=$7, updated_at=NOW()
 			 WHERE id=$8 AND tenant_id=$9 AND deleted_at IS NULL`,
-			req.Name, req.Code, outputType, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
+			req.Name, req.Code, sinkType, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
 		)
-		return &v1.DataIntegrationOutputSourceEditRes{Id: id}, err
+		return &v1.DataIntegrationSinkEditRes{Id: id}, err
 	}
 	id = utility.GenID()
 	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_data_integration_output_source
-		    (id, tenant_id, name, code, output_type, config, status, remark, created_by, created_at)
+		INSERT INTO sys_data_integration_sink
+		    (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
 		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),$7,$8,$9,NOW())`,
-		id, tenantIdFromContext(ctx), req.Name, req.Code, outputType, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
+		id, tenantIdFromContext(ctx), req.Name, req.Code, sinkType, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
 	)
-	return &v1.DataIntegrationOutputSourceEditRes{Id: id}, err
+	return &v1.DataIntegrationSinkEditRes{Id: id}, err
 }
 
-func (s *sRule) OutputSourceDelete(ctx context.Context, ids []int64) error {
+func (s *sRule) SinkDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	now := time.Now()
 	for _, id := range ids {
-		if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_output_source", "sink", id); err != nil {
+		if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_sink", "sink", id); err != nil {
 			return err
 		}
 		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_data_integration_output_source SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+			`UPDATE sys_data_integration_sink SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 			userIdFromContext(ctx), now, id, tenantId,
 		); err != nil {
 			return err
@@ -1380,33 +1380,33 @@ func (s *sRule) OutputSourceDelete(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-func (s *sRule) SetOutputSourceStatus(ctx context.Context, id int64, status int) error {
-	if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_output_source", "sink", id); err != nil {
+func (s *sRule) SetSinkStatus(ctx context.Context, id int64, status int) error {
+	if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_sink", "sink", id); err != nil {
 		return err
 	}
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_data_integration_output_source SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
+		`UPDATE sys_data_integration_sink SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
 		status, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
 	)
 	return err
 }
 
-func (s *sRule) OutputSourceTest(ctx context.Context, req *v1.DataIntegrationOutputSourceTestReq) (*v1.DataIntegrationOutputSourceTestRes, error) {
-	outputType := strings.ToLower(strings.TrimSpace(req.OutputType))
-	if !isAllowedDataIntegrationOutputSourceType(outputType) {
-		return &v1.DataIntegrationOutputSourceTestRes{Success: false, Message: "数据输出类型无效"}, nil
+func (s *sRule) SinkTest(ctx context.Context, req *v1.DataIntegrationSinkTestReq) (*v1.DataIntegrationSinkTestRes, error) {
+	sinkType := strings.ToLower(strings.TrimSpace(req.SinkType))
+	if !isAllowedDataIntegrationSinkType(sinkType) {
+		return &v1.DataIntegrationSinkTestRes{Success: false, Message: "输出目标类型无效"}, nil
 	}
-	if err := validateDataIntegrationOutputSourceConfig(outputType, req.Config); err != nil {
-		return &v1.DataIntegrationOutputSourceTestRes{Success: false, Message: err.Error()}, nil
+	if err := validateDataIntegrationSinkConfig(sinkType, req.Config); err != nil {
+		return &v1.DataIntegrationSinkTestRes{Success: false, Message: err.Error()}, nil
 	}
 	message := strings.TrimSpace(req.Message)
 	if message == "" {
 		message = "Vogo 策略引擎测试告警"
 	}
-	if err := sendOutputPayload(ctx, outputType, req.Config, map[string]any{"message": message}); err != nil {
-		return &v1.DataIntegrationOutputSourceTestRes{Success: false, Message: err.Error()}, nil
+	if err := sendOutputPayload(ctx, sinkType, req.Config, map[string]any{"message": message}); err != nil {
+		return &v1.DataIntegrationSinkTestRes{Success: false, Message: err.Error()}, nil
 	}
-	return &v1.DataIntegrationOutputSourceTestRes{Success: true, Message: "数据输出测试成功"}, nil
+	return &v1.DataIntegrationSinkTestRes{Success: true, Message: "输出目标测试成功"}, nil
 }
 
 func (s *sRule) Ingest(ctx context.Context, req *v1.DataIntegrationIngestReq) (*v1.DataIntegrationIngestRes, error) {
@@ -2012,14 +2012,14 @@ func (s *sRule) OutputLogList(ctx context.Context, req *v1.StrategyOutputLogList
 	where := "tenant_id = $1"
 	args := []interface{}{tenantId}
 	argIdx := 2
-	if req.OutputCode != "" {
-		where += fmt.Sprintf(" AND output_code = $%d", argIdx)
-		args = append(args, strings.TrimSpace(req.OutputCode))
+	if req.SinkCode != "" {
+		where += fmt.Sprintf(" AND sink_code = $%d", argIdx)
+		args = append(args, strings.TrimSpace(req.SinkCode))
 		argIdx++
 	}
-	if req.OutputType != "" {
-		where += fmt.Sprintf(" AND output_type = $%d", argIdx)
-		args = append(args, strings.TrimSpace(req.OutputType))
+	if req.SinkType != "" {
+		where += fmt.Sprintf(" AND sink_type = $%d", argIdx)
+		args = append(args, strings.TrimSpace(req.SinkType))
 		argIdx++
 	}
 	if req.Status != "" {
@@ -2033,7 +2033,7 @@ func (s *sRule) OutputLogList(ctx context.Context, req *v1.StrategyOutputLogList
 	}
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT id, output_source_id, output_code, output_type, event_type, payload::text AS payload, status, error, created_at
+		SELECT id, sink_id, sink_code, sink_type, event_type, payload::text AS payload, status, error, created_at
 		  FROM sys_rule_output_log
 		 WHERE %s
 		 ORDER BY created_at DESC, id DESC
@@ -2351,12 +2351,12 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 	case "risk.mark_risk", "security.raise_risk":
 		return s.writeRuleSecurityEvent(ctx, tenantId, "risk_marked", fmt.Sprint(params["riskLevel"]), params)
 	case "security.alert":
-		outputCode := strings.TrimSpace(fmt.Sprint(params["outputCode"]))
-		if outputCode != "" {
+		sinkCode := strings.TrimSpace(fmt.Sprint(params["sinkCode"]))
+		if sinkCode != "" {
 			payload := copyRulePayload(vars)
 			payload["message"] = fmt.Sprint(params["message"])
 			payload["eventType"] = fmt.Sprint(params["eventType"])
-			return s.sendDataIntegrationOutputSource(ctx, tenantId, outputCode, payload)
+			return s.sendDataIntegrationSink(ctx, tenantId, sinkCode, payload)
 		}
 		return s.writeRuleSystemLog(ctx, tenantId, "策略安全告警", fmt.Sprint(params["message"]), params)
 	case "security.kick_session":
@@ -2394,9 +2394,9 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 			"timeoutSeconds": params["timeoutSeconds"],
 		}, payload)
 	case "output.send":
-		outputCode := strings.TrimSpace(fmt.Sprint(params["outputCode"]))
-		if outputCode == "" {
-			return fmt.Errorf("输出数据源编码不能为空")
+		sinkCode := strings.TrimSpace(fmt.Sprint(params["sinkCode"]))
+		if sinkCode == "" {
+			return fmt.Errorf("输出目标编码不能为空")
 		}
 		message := strings.TrimSpace(fmt.Sprint(params["message"]))
 		if message == "" {
@@ -2409,7 +2409,7 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 			}
 		}
 		payload["message"] = message
-		return s.sendDataIntegrationOutputSource(ctx, tenantId, outputCode, payload)
+		return s.sendDataIntegrationSink(ctx, tenantId, sinkCode, payload)
 	case "security.block_ip":
 		ip := strings.TrimSpace(fmt.Sprint(params["ip"]))
 		if ip == "" {
@@ -2699,40 +2699,40 @@ func validateDataIntegrationCleanTaskConfig(sourceType string, config map[string
 	return nil
 }
 
-func validateDataIntegrationOutputSourceConfig(outputType string, config map[string]any) error {
-	switch outputType {
+func validateDataIntegrationSinkConfig(sinkType string, config map[string]any) error {
+	switch sinkType {
 	case "http":
 		if ruleConfigString(config, "url") == "" && ruleConfigString(config, "baseUrl") == "" {
-			return fmt.Errorf("HTTP 数据输出需要配置 url 或 baseUrl")
+			return fmt.Errorf("HTTP 输出目标需要配置 url 或 baseUrl")
 		}
 	case "feishu", "lark":
 		if ruleConfigString(config, "webhook") == "" {
-			return fmt.Errorf("飞书数据输出需要配置 webhook")
+			return fmt.Errorf("飞书输出目标需要配置 webhook")
 		}
 	case "kafka":
 		if !ruleConfigHasStringOrList(config, "brokers") {
-			return fmt.Errorf("Kafka 数据输出需要配置 brokers")
+			return fmt.Errorf("Kafka 输出目标需要配置 brokers")
 		}
 		if _, err := buildRuleKafkaConfig(config); err != nil {
 			return err
 		}
 	case "s3":
 		if ruleConfigString(config, "endpoint") == "" {
-			return fmt.Errorf("S3 数据输出需要配置 endpoint")
+			return fmt.Errorf("S3 输出目标需要配置 endpoint")
 		}
 		if strings.EqualFold(ruleConfigString(config, "credentialMode"), "static") && !ruleS3ConfigHasStaticCredentials(config) {
 			return fmt.Errorf("S3 静态凭证需要配置 accessKey、secretKey")
 		}
 	case "elasticsearch", "opensearch":
 		if ruleConfigString(config, "baseUrl") == "" && ruleConfigString(config, "url") == "" {
-			return fmt.Errorf("%s 数据输出需要配置 baseUrl", strings.ToUpper(outputType))
+			return fmt.Errorf("%s 输出目标需要配置 baseUrl", strings.ToUpper(sinkType))
 		}
 	case "splunk":
 		if ruleConfigString(config, "hecUrl") == "" && ruleConfigString(config, "url") == "" {
-			return fmt.Errorf("Splunk 数据输出需要配置 HEC URL")
+			return fmt.Errorf("Splunk 输出目标需要配置 HEC URL")
 		}
 		if ruleConfigString(config, "token") == "" {
-			return fmt.Errorf("Splunk 数据输出需要配置 HEC token")
+			return fmt.Errorf("Splunk 输出目标需要配置 HEC token")
 		}
 	case "log":
 		return nil
@@ -2754,44 +2754,44 @@ func verifyDataSourceToken(ctx context.Context, reqToken string, config map[stri
 	return hmac.Equal([]byte(token), []byte(expected))
 }
 
-func (s *sRule) sendDataIntegrationOutputSource(ctx context.Context, tenantId, outputCode string, payload map[string]any) error {
-	return s.sendDataIntegrationOutputSourceWithConfig(ctx, tenantId, outputCode, payload, nil)
+func (s *sRule) sendDataIntegrationSink(ctx context.Context, tenantId, sinkCode string, payload map[string]any) error {
+	return s.sendDataIntegrationSinkWithConfig(ctx, tenantId, sinkCode, payload, nil)
 }
 
-func (s *sRule) sendDataIntegrationOutputSourceWithConfig(ctx context.Context, tenantId, outputCode string, payload map[string]any, overrideConfig map[string]any) error {
-	var outputSource struct {
-		Id         int64  `json:"id"`
-		Code       string `json:"code"`
-		OutputType string `json:"output_type"`
-		Config     string `json:"config"`
+func (s *sRule) sendDataIntegrationSinkWithConfig(ctx context.Context, tenantId, sinkCode string, payload map[string]any, overrideConfig map[string]any) error {
+	var sink struct {
+		Id       int64  `json:"id"`
+		Code     string `json:"code"`
+		SinkType string `json:"sink_type"`
+		Config   string `json:"config"`
 	}
 	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, code, output_type, config::text AS config
-		  FROM sys_data_integration_output_source
+		SELECT id, code, sink_type, config::text AS config
+		  FROM sys_data_integration_sink
 		 WHERE tenant_id=$1 AND code=$2 AND status=1 AND deleted_at IS NULL
-		 LIMIT 1`, tenantId, outputCode).Scan(&outputSource); err != nil {
+		 LIMIT 1`, tenantId, sinkCode).Scan(&sink); err != nil {
 		return err
 	}
-	if outputSource.Id == 0 {
-		return fmt.Errorf("数据输出不存在或已停用: %s", outputCode)
+	if sink.Id == 0 {
+		return fmt.Errorf("输出目标不存在或已停用: %s", sinkCode)
 	}
-	config, err := decryptRuleEndpointConfig(parseRuleConfig(outputSource.Config), ruleConfigAesKey(ctx))
+	config, err := decryptRuleEndpointConfig(parseRuleConfig(sink.Config), ruleConfigAesKey(ctx))
 	if err != nil {
 		return err
 	}
 	config = mergeRuleConnectorConfig(config, overrideConfig)
 	status := "success"
 	errorText := ""
-	if err := sendOutputPayload(ctx, outputSource.OutputType, config, payload); err != nil {
+	if err := sendOutputPayload(ctx, sink.SinkType, config, payload); err != nil {
 		status = "failed"
 		errorText = err.Error()
 	}
 	payloadJSON := encodeRuleConfig(payload)
 	if _, err := g.DB().Ctx(ctx).Exec(ctx, `
 		INSERT INTO sys_rule_output_log
-		    (id, tenant_id, output_source_id, output_code, output_type, event_type, payload, status, error, created_at)
+		    (id, tenant_id, sink_id, sink_code, sink_type, event_type, payload, status, error, created_at)
 		VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),$8,$9,NOW())`,
-		utility.GenID(), tenantId, outputSource.Id, outputSource.Code, outputSource.OutputType, fmt.Sprint(payload["eventType"]), payloadJSON, status, errorText,
+		utility.GenID(), tenantId, sink.Id, sink.Code, sink.SinkType, fmt.Sprint(payload["eventType"]), payloadJSON, status, errorText,
 	); err != nil {
 		return err
 	}
@@ -2801,11 +2801,11 @@ func (s *sRule) sendDataIntegrationOutputSourceWithConfig(ctx context.Context, t
 	return nil
 }
 
-func sendOutputPayload(ctx context.Context, outputType string, config map[string]any, payload map[string]any) error {
-	if err := validateDataIntegrationOutputSourceConfig(outputType, config); err != nil {
+func sendOutputPayload(ctx context.Context, sinkType string, config map[string]any, payload map[string]any) error {
+	if err := validateDataIntegrationSinkConfig(sinkType, config); err != nil {
 		return err
 	}
-	switch outputType {
+	switch sinkType {
 	case "http":
 		return sendHTTPOutput(ctx, config, payload)
 	case "feishu", "lark":
@@ -2817,18 +2817,18 @@ func sendOutputPayload(ctx context.Context, outputType string, config map[string
 	case "s3":
 		return sendS3Output(ctx, config, payload)
 	case "elasticsearch", "opensearch":
-		return sendSearchOutput(ctx, outputType, config, payload)
+		return sendSearchOutput(ctx, sinkType, config, payload)
 	case "splunk":
 		return sendSplunkOutput(ctx, config, payload)
 	default:
-		return fmt.Errorf("数据输出类型无效")
+		return fmt.Errorf("输出目标类型无效")
 	}
 }
 
 func sendHTTPOutput(ctx context.Context, config map[string]any, payload map[string]any) error {
 	url := resolveHTTPOutputURL(config)
 	if !strings.HasPrefix(strings.ToLower(url), "https://") && !ruleConfigBool(config, "allowInsecure") {
-		return fmt.Errorf("HTTP 数据输出默认只允许 HTTPS，开发环境可显式配置 allowInsecure")
+		return fmt.Errorf("HTTP 输出目标默认只允许 HTTPS，开发环境可显式配置 allowInsecure")
 	}
 	return postJSON(ctx, url, config, payload)
 }
@@ -2898,7 +2898,7 @@ func postJSON(ctx context.Context, url string, config map[string]any, payload ma
 	defer resp.Body.Close()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("数据输出 HTTP 状态码异常: %d %s", resp.StatusCode, string(body))
+		return fmt.Errorf("输出目标 HTTP 状态码异常: %d %s", resp.StatusCode, string(body))
 	}
 	return nil
 }

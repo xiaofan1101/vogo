@@ -102,11 +102,11 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/data-integration/clean/test":   {codes: []string{"data-integration:clean:test"}},
 	"POST /admin/data-integration/clean/sample": {codes: []string{"data-integration:clean:sample"}},
 
-	"GET /admin/data-integration/output-source/list":    {codes: []string{"data-integration:output-source:list"}},
-	"POST /admin/data-integration/output-source/edit":   {createCode: "data-integration:output-source:add", updateCode: "data-integration:output-source:edit"},
-	"POST /admin/data-integration/output-source/delete": {codes: []string{"data-integration:output-source:delete"}},
-	"POST /admin/data-integration/output-source/status": {codes: []string{"data-integration:output-source:status"}},
-	"POST /admin/data-integration/output-source/test":   {codes: []string{"data-integration:output-source:test"}},
+	"GET /admin/data-integration/sink/list":    {codes: []string{"data-integration:sink:list"}},
+	"POST /admin/data-integration/sink/edit":   {createCode: "data-integration:sink:add", updateCode: "data-integration:sink:edit"},
+	"POST /admin/data-integration/sink/delete": {codes: []string{"data-integration:sink:delete"}},
+	"POST /admin/data-integration/sink/status": {codes: []string{"data-integration:sink:status"}},
+	"POST /admin/data-integration/sink/test":   {codes: []string{"data-integration:sink:test"}},
 
 	"GET /admin/data-integration/field-template/list":    {codes: []string{"data-integration:field-template:list"}},
 	"POST /admin/data-integration/field-template/edit":   {createCode: "data-integration:field-template:add", updateCode: "data-integration:field-template:edit"},

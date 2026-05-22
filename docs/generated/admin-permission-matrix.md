@@ -45,11 +45,11 @@
 | `POST` | `/api/v1/admin/data-integration/field-template/edit`   | `create=data-integration:field-template:add; update=data-integration:field-template:edit` |
 | `GET`  | `/api/v1/admin/data-integration/field-template/list`   | `data-integration:field-template:list`                                                    |
 | `POST` | `/api/v1/admin/data-integration/field-template/status` | `data-integration:field-template:status`                                                  |
-| `POST` | `/api/v1/admin/data-integration/output-source/delete`  | `data-integration:output-source:delete`                                                   |
-| `POST` | `/api/v1/admin/data-integration/output-source/edit`    | `create=data-integration:output-source:add; update=data-integration:output-source:edit`   |
-| `GET`  | `/api/v1/admin/data-integration/output-source/list`    | `data-integration:output-source:list`                                                     |
-| `POST` | `/api/v1/admin/data-integration/output-source/status`  | `data-integration:output-source:status`                                                   |
-| `POST` | `/api/v1/admin/data-integration/output-source/test`    | `data-integration:output-source:test`                                                     |
+| `POST` | `/api/v1/admin/data-integration/sink/delete`           | `data-integration:sink:delete`                                                            |
+| `POST` | `/api/v1/admin/data-integration/sink/edit`             | `create=data-integration:sink:add; update=data-integration:sink:edit`                     |
+| `GET`  | `/api/v1/admin/data-integration/sink/list`             | `data-integration:sink:list`                                                              |
+| `POST` | `/api/v1/admin/data-integration/sink/status`           | `data-integration:sink:status`                                                            |
+| `POST` | `/api/v1/admin/data-integration/sink/test`             | `data-integration:sink:test`                                                              |
 | `POST` | `/api/v1/admin/data-integration/source/delete`         | `data-integration:source:delete`                                                          |
 | `POST` | `/api/v1/admin/data-integration/source/edit`           | `create=data-integration:source:add; update=data-integration:source:edit`                 |
 | `GET`  | `/api/v1/admin/data-integration/source/list`           | `data-integration:source:list`                                                            |

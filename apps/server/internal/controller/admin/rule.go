@@ -57,26 +57,26 @@ func (c *cDataIntegration) CleanTaskTest(ctx context.Context, req *v1.DataIntegr
 	return service.DataIntegration().CleanTaskTest(ctx, req)
 }
 
-func (c *cDataIntegration) OutputSourceList(ctx context.Context, req *v1.DataIntegrationOutputSourceListReq) (res *v1.DataIntegrationOutputSourceListRes, err error) {
-	return service.DataIntegration().OutputSourceList(ctx, req)
+func (c *cDataIntegration) SinkList(ctx context.Context, req *v1.DataIntegrationSinkListReq) (res *v1.DataIntegrationSinkListRes, err error) {
+	return service.DataIntegration().SinkList(ctx, req)
 }
 
-func (c *cDataIntegration) OutputSourceEdit(ctx context.Context, req *v1.DataIntegrationOutputSourceEditReq) (res *v1.DataIntegrationOutputSourceEditRes, err error) {
-	return service.DataIntegration().OutputSourceEdit(ctx, req)
+func (c *cDataIntegration) SinkEdit(ctx context.Context, req *v1.DataIntegrationSinkEditReq) (res *v1.DataIntegrationSinkEditRes, err error) {
+	return service.DataIntegration().SinkEdit(ctx, req)
 }
 
-func (c *cDataIntegration) OutputSourceDelete(ctx context.Context, req *v1.DataIntegrationOutputSourceDeleteReq) (res *v1.DataIntegrationOutputSourceDeleteRes, err error) {
-	err = service.DataIntegration().OutputSourceDelete(ctx, req.Ids)
-	return &v1.DataIntegrationOutputSourceDeleteRes{}, err
+func (c *cDataIntegration) SinkDelete(ctx context.Context, req *v1.DataIntegrationSinkDeleteReq) (res *v1.DataIntegrationSinkDeleteRes, err error) {
+	err = service.DataIntegration().SinkDelete(ctx, req.Ids)
+	return &v1.DataIntegrationSinkDeleteRes{}, err
 }
 
-func (c *cDataIntegration) OutputSourceStatus(ctx context.Context, req *v1.DataIntegrationOutputSourceStatusReq) (res *v1.DataIntegrationOutputSourceStatusRes, err error) {
-	err = service.DataIntegration().SetOutputSourceStatus(ctx, req.Id, req.Status)
-	return &v1.DataIntegrationOutputSourceStatusRes{}, err
+func (c *cDataIntegration) SinkStatus(ctx context.Context, req *v1.DataIntegrationSinkStatusReq) (res *v1.DataIntegrationSinkStatusRes, err error) {
+	err = service.DataIntegration().SetSinkStatus(ctx, req.Id, req.Status)
+	return &v1.DataIntegrationSinkStatusRes{}, err
 }
 
-func (c *cDataIntegration) OutputSourceTest(ctx context.Context, req *v1.DataIntegrationOutputSourceTestReq) (res *v1.DataIntegrationOutputSourceTestRes, err error) {
-	return service.DataIntegration().OutputSourceTest(ctx, req)
+func (c *cDataIntegration) SinkTest(ctx context.Context, req *v1.DataIntegrationSinkTestReq) (res *v1.DataIntegrationSinkTestRes, err error) {
+	return service.DataIntegration().SinkTest(ctx, req)
 }
 
 func (c *cDataIntegration) Ingest(ctx context.Context, req *v1.DataIntegrationIngestReq) (res *v1.DataIntegrationIngestRes, err error) {

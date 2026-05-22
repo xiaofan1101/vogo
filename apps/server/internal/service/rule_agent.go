@@ -24,6 +24,7 @@ const (
 	dataIntegrationAgentMessageHello         = "agent.hello"
 	dataIntegrationAgentMessageHeartbeat     = "agent.heartbeat"
 	dataIntegrationAgentMessageFieldsReport  = "agent.fields.report"
+	dataIntegrationAgentMessageStatsReport   = "agent.stats.report"
 	dataIntegrationAgentMessageLogsReport    = "agent.logs.report"
 	dataIntegrationAgentMessageMetricsReport = "agent.metrics.report"
 	dataIntegrationAgentMessageCheckpoint    = "agent.checkpoint.report"
@@ -31,6 +32,8 @@ const (
 	dataIntegrationAgentMessageHelloAck     = "server.hello_ack"
 	dataIntegrationAgentMessageHeartbeatAck = "server.heartbeat_ack"
 	dataIntegrationAgentMessageError        = "server.error"
+	dataIntegrationAgentMessageTaskConfig   = "server.task.config"
+	dataIntegrationAgentMessageTaskStop     = "server.task.stop"
 )
 
 type DataIntegrationAgentTaskPlanInput struct {
@@ -55,6 +58,54 @@ type DataIntegrationAgentShardLease struct {
 	ConfigVersion int64  `json:"configVersion"`
 }
 
+type DataIntegrationAgentTaskConfigPayload struct {
+	TenantId      string                                `json:"tenantId"`
+	TaskId        int64                                 `json:"taskId"`
+	ConfigVersion int64                                 `json:"configVersion"`
+	Shards        []DataIntegrationAgentTaskShard       `json:"shards"`
+	Integration   DataIntegrationAgentIntegration       `json:"integration"`
+	Clean         DataIntegrationAgentCleanConfig       `json:"clean"`
+	Outputs       []DataIntegrationAgentOutputConfig    `json:"outputs"`
+	FieldSnapshot DataIntegrationAgentFieldSnapshot     `json:"fieldSnapshot,omitempty"`
+	Parallelism   DataIntegrationAgentParallelismConfig `json:"parallelism"`
+}
+
+type DataIntegrationAgentTaskShard struct {
+	ShardKey string         `json:"shardKey"`
+	Config   map[string]any `json:"config,omitempty"`
+}
+
+type DataIntegrationAgentIntegration struct {
+	SourceType string         `json:"sourceType"`
+	Config     map[string]any `json:"config"`
+}
+
+type DataIntegrationAgentCleanConfig struct {
+	Enabled    bool             `json:"enabled"`
+	Filter     map[string]any   `json:"filter,omitempty"`
+	ParseDepth int              `json:"parseDepth,omitempty"`
+	Steps      []map[string]any `json:"steps"`
+}
+
+type DataIntegrationAgentOutputConfig struct {
+	Type   string         `json:"type"`
+	Config map[string]any `json:"config"`
+}
+
+type DataIntegrationAgentParallelismConfig struct {
+	ReaderConcurrency int `json:"readerConcurrency"`
+	CleanWorkers      int `json:"cleanWorkers"`
+	OutputWorkers     int `json:"outputWorkers"`
+	MaxInFlight       int `json:"maxInFlight"`
+	BatchSize         int `json:"batchSize"`
+}
+
+type DataIntegrationAgentTaskStopPayload struct {
+	TenantId      string `json:"tenantId"`
+	TaskId        int64  `json:"taskId"`
+	ConfigVersion int64  `json:"configVersion,omitempty"`
+}
+
 type DataIntegrationAgentFieldReport struct {
 	TenantId string                            `json:"tenantId"`
 	TaskId   int64                             `json:"taskId"`
@@ -69,6 +120,48 @@ type DataIntegrationAgentFieldSample struct {
 	Hash      string `json:"hash"`
 	Count     int64  `json:"count"`
 	NullCount int64  `json:"nullCount"`
+}
+
+type DataIntegrationAgentStatsReport struct {
+	AgentId     string                            `json:"agentId"`
+	WindowStart time.Time                         `json:"windowStart"`
+	WindowEnd   time.Time                         `json:"windowEnd"`
+	Metrics     []DataIntegrationAgentStatsMetric `json:"metrics"`
+}
+
+type DataIntegrationAgentStatsMetric struct {
+	TenantId string `json:"tenantId"`
+	TaskId   int64  `json:"taskId"`
+	Name     string `json:"name"`
+	GroupKey string `json:"groupKey,omitempty"`
+	Value    int64  `json:"value"`
+}
+
+type DataIntegrationAgentAggregatedMetric struct {
+	TenantId    string    `json:"tenantId"`
+	TaskId      int64     `json:"taskId,string"`
+	Name        string    `json:"name"`
+	GroupKey    string    `json:"groupKey"`
+	Value       int64     `json:"value"`
+	WindowStart time.Time `json:"windowStart"`
+	WindowEnd   time.Time `json:"windowEnd"`
+	AgentIds    []string  `json:"agentIds"`
+}
+
+type DataIntegrationAgentStrategyRule struct {
+	Id                  int64                                `json:"id"`
+	Name                string                               `json:"name"`
+	EventType           string                               `json:"eventType"`
+	Decision            string                               `json:"decision"`
+	ConditionExpression string                               `json:"conditionExpression"`
+	Priority            int                                  `json:"priority"`
+	StopOnMatch         bool                                 `json:"stopOnMatch"`
+	Actions             []DataIntegrationAgentStrategyAction `json:"actions"`
+}
+
+type DataIntegrationAgentStrategyAction struct {
+	ActionType   string         `json:"actionType"`
+	ActionParams map[string]any `json:"actionParams"`
 }
 
 type DataIntegrationAgentFieldProfile struct {
@@ -155,6 +248,7 @@ type DataIntegrationAgentRuntime struct {
 	fieldVersions     map[string]int64
 	shards            map[string]*DataIntegrationAgentShardStatus
 	tasks             map[string]*DataIntegrationAgentTaskStatus
+	stats             map[string]*DataIntegrationAgentAggregatedMetric
 }
 
 type DataIntegrationAgentStatus struct {
@@ -194,10 +288,23 @@ type dataIntegrationAgentHeartbeatPayload struct {
 }
 
 type sDataIntegrationAgent struct {
-	runtime *DataIntegrationAgentRuntime
+	runtime  *DataIntegrationAgentRuntime
+	mu       sync.Mutex
+	conns    map[string]*dataIntegrationAgentConn
+	assigned map[string]map[int64]int64
 }
 
-var dataIntegrationAgentService = &sDataIntegrationAgent{runtime: NewDataIntegrationAgentRuntime()}
+type dataIntegrationAgentConn struct {
+	agentId string
+	ws      *ghttp.WebSocket
+	mu      sync.Mutex
+}
+
+var dataIntegrationAgentService = &sDataIntegrationAgent{
+	runtime:  NewDataIntegrationAgentRuntime(),
+	conns:    make(map[string]*dataIntegrationAgentConn),
+	assigned: make(map[string]map[int64]int64),
+}
 
 func DataIntegrationAgent() *sDataIntegrationAgent {
 	return dataIntegrationAgentService
@@ -212,6 +319,7 @@ func NewDataIntegrationAgentRuntime() *DataIntegrationAgentRuntime {
 		fieldVersions:     make(map[string]int64),
 		shards:            make(map[string]*DataIntegrationAgentShardStatus),
 		tasks:             make(map[string]*DataIntegrationAgentTaskStatus),
+		stats:             make(map[string]*DataIntegrationAgentAggregatedMetric),
 	}
 }
 
@@ -362,6 +470,39 @@ func (r *DataIntegrationAgentRuntime) RecordMetricsReport(report DataIntegration
 		shard.LastSeenAt = now
 	}
 	r.refreshTaskShardCountsLocked()
+}
+
+func (r *DataIntegrationAgentRuntime) RecordStatsReport(report DataIntegrationAgentStatsReport) {
+	if report.AgentId == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, metric := range report.Metrics {
+		if metric.TenantId == "" || metric.TaskId == 0 || metric.Name == "" {
+			continue
+		}
+		key := dataIntegrationAgentStatsKey(metric.TenantId, metric.TaskId, metric.Name, metric.GroupKey)
+		item := r.stats[key]
+		if item == nil {
+			item = &DataIntegrationAgentAggregatedMetric{
+				TenantId:    metric.TenantId,
+				TaskId:      metric.TaskId,
+				Name:        metric.Name,
+				GroupKey:    metric.GroupKey,
+				WindowStart: report.WindowStart,
+			}
+			r.stats[key] = item
+		}
+		if item.WindowStart.IsZero() || report.WindowStart.Before(item.WindowStart) {
+			item.WindowStart = report.WindowStart
+		}
+		if report.WindowEnd.After(item.WindowEnd) {
+			item.WindowEnd = report.WindowEnd
+		}
+		item.Value += metric.Value
+		item.AgentIds = appendUniqueString(item.AgentIds, report.AgentId)
+	}
 }
 
 func (r *DataIntegrationAgentRuntime) RecordFieldReport(report DataIntegrationAgentFieldReport) {
@@ -524,6 +665,370 @@ func (r *DataIntegrationAgentRuntime) ShardStatuses(tenantId, agentId string, ta
 	return items
 }
 
+func (s *sDataIntegrationAgent) registerConn(agentId string, ws *ghttp.WebSocket) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conns[agentId] = &dataIntegrationAgentConn{agentId: agentId, ws: ws}
+	if s.assigned[agentId] == nil {
+		s.assigned[agentId] = make(map[int64]int64)
+	}
+}
+
+func (s *sDataIntegrationAgent) unregisterConn(agentId string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.conns, agentId)
+	delete(s.assigned, agentId)
+}
+
+func (s *sDataIntegrationAgent) HasConnections() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.conns) > 0
+}
+
+func (s *sDataIntegrationAgent) PushActiveTasks(ctx context.Context) {
+	s.mu.Lock()
+	conns := make(map[string]*dataIntegrationAgentConn, len(s.conns))
+	for agentId, conn := range s.conns {
+		conns[agentId] = conn
+	}
+	s.mu.Unlock()
+	if len(conns) == 0 {
+		return
+	}
+	tasks, err := Rule().loadActiveDataIntegrationCleanTasks(ctx)
+	if err != nil {
+		g.Log().Warningf(ctx, "加载 agent 数据清洗任务失败: %v", err)
+		return
+	}
+	statuses := s.runtime.AgentStatuses()
+	activeByAgent := make(map[string]map[int64]int64)
+	for _, task := range tasks {
+		leases := BuildDataIntegrationAgentShardPlan(DataIntegrationAgentTaskPlanInput{
+			TenantId:      task.TenantId,
+			TaskId:        task.TaskId,
+			SourceType:    task.SourceType,
+			ShardCount:    dataIntegrationAgentTaskShardCount(task),
+			ConfigVersion: dataIntegrationAgentTaskConfigVersion(task),
+		}, dataIntegrationAgentCapacities(statuses))
+		if len(leases) == 0 {
+			continue
+		}
+		s.runtime.RecordShardLeases(leases)
+		leasesByAgent := make(map[string][]DataIntegrationAgentShardLease)
+		for _, lease := range leases {
+			leasesByAgent[lease.AgentId] = append(leasesByAgent[lease.AgentId], lease)
+		}
+		for agentId, agentLeases := range leasesByAgent {
+			conn := conns[agentId]
+			if conn == nil {
+				continue
+			}
+			payload, err := Rule().buildDataIntegrationAgentTaskConfig(ctx, task, agentLeases)
+			if err != nil {
+				g.Log().Warningf(ctx, "构建 agent 任务配置失败 [%s/%d]: %v", task.TenantId, task.TaskId, err)
+				continue
+			}
+			if err := conn.writeJSON(dataIntegrationAgentEnvelope{
+				Type:    dataIntegrationAgentMessageTaskConfig,
+				SentAt:  time.Now(),
+				Payload: mustDataIntegrationAgentPayload(payload),
+			}); err != nil {
+				g.Log().Warningf(ctx, "下发 agent 任务失败 [%s/%d -> %s]: %v", task.TenantId, task.TaskId, agentId, err)
+				continue
+			}
+			if activeByAgent[agentId] == nil {
+				activeByAgent[agentId] = make(map[int64]int64)
+			}
+			activeByAgent[agentId][task.TaskId] = agentLeases[0].ConfigVersion
+		}
+	}
+	s.stopRemovedAssignments(ctx, activeByAgent, conns)
+}
+
+func (s *sDataIntegrationAgent) stopRemovedAssignments(ctx context.Context, activeByAgent map[string]map[int64]int64, conns map[string]*dataIntegrationAgentConn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for agentId, assigned := range s.assigned {
+		conn := conns[agentId]
+		active := activeByAgent[agentId]
+		for taskId, version := range assigned {
+			if active != nil {
+				if activeVersion, ok := active[taskId]; ok && activeVersion == version {
+					continue
+				}
+			}
+			if conn != nil {
+				if err := conn.writeJSON(dataIntegrationAgentEnvelope{
+					Type:   dataIntegrationAgentMessageTaskStop,
+					SentAt: time.Now(),
+					Payload: mustDataIntegrationAgentPayload(DataIntegrationAgentTaskStopPayload{
+						TaskId:        taskId,
+						ConfigVersion: version,
+					}),
+				}); err != nil {
+					g.Log().Warningf(ctx, "停止 agent 任务失败 [%d -> %s]: %v", taskId, agentId, err)
+				}
+			}
+			delete(assigned, taskId)
+		}
+		for taskId, version := range active {
+			assigned[taskId] = version
+		}
+	}
+	for agentId, active := range activeByAgent {
+		if s.assigned[agentId] == nil {
+			s.assigned[agentId] = make(map[int64]int64)
+		}
+		for taskId, version := range active {
+			s.assigned[agentId][taskId] = version
+		}
+	}
+}
+
+func (c *dataIntegrationAgentConn) writeJSON(payload any) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ws.WriteJSON(payload)
+}
+
+func dataIntegrationAgentCapacities(statuses []DataIntegrationAgentStatus) []DataIntegrationAgentCapacity {
+	capacities := make([]DataIntegrationAgentCapacity, 0, len(statuses))
+	for _, status := range statuses {
+		capacities = append(capacities, DataIntegrationAgentCapacity{
+			AgentId:        status.AgentId,
+			AvailableSlots: status.AvailableSlots,
+			Capabilities:   status.Capabilities,
+		})
+	}
+	return capacities
+}
+
+func dataIntegrationAgentTaskShardCount(task dataIntegrationSourceRow) int {
+	config := parseRuleConfig(task.TaskConfig)
+	value := toInt64(config["readerConcurrency"])
+	if value <= 0 {
+		value = toInt64(config["shardCount"])
+	}
+	if value <= 0 {
+		return 1
+	}
+	if value > 64 {
+		return 64
+	}
+	return int(value)
+}
+
+func dataIntegrationAgentTaskConfigVersion(task dataIntegrationSourceRow) int64 {
+	hash := sha256.Sum256([]byte(dataIntegrationCleanTaskSignature(task)))
+	return int64(hash[0])<<56 | int64(hash[1])<<48 | int64(hash[2])<<40 | int64(hash[3])<<32 |
+		int64(hash[4])<<24 | int64(hash[5])<<16 | int64(hash[6])<<8 | int64(hash[7])
+}
+
+func (s *sRule) buildDataIntegrationAgentTaskConfig(ctx context.Context, task dataIntegrationSourceRow, leases []DataIntegrationAgentShardLease) (DataIntegrationAgentTaskConfigPayload, error) {
+	if len(leases) == 0 {
+		return DataIntegrationAgentTaskConfigPayload{}, fmt.Errorf("agent task leases 不能为空")
+	}
+	sourceConfig, err := decryptRuleEndpointConfig(parseRuleConfig(task.Config), ruleConfigAesKey(ctx))
+	if err != nil {
+		return DataIntegrationAgentTaskConfigPayload{}, err
+	}
+	taskConfig, err := decryptRuleEndpointConfig(parseRuleConfig(task.TaskConfig), ruleConfigAesKey(ctx))
+	if err != nil {
+		return DataIntegrationAgentTaskConfigPayload{}, err
+	}
+	integrationConfig := mergeRuleConnectorConfig(sourceConfig, taskConfig)
+	integrationConfig["_tenantId"] = task.TenantId
+	integrationConfig["_taskId"] = task.TaskId
+	integrationConfig["_sourceCode"] = task.Code
+	integrationConfig["_eventType"] = task.EventType
+	if task.SourceType == "kafka" && strings.TrimSpace(ruleConfigString(integrationConfig, "groupId")) == "" {
+		integrationConfig["groupId"] = fmt.Sprintf("vogo-agent-%s-%d", task.TenantId, task.TaskId)
+	}
+	cleanConfig := parseRuleConfig(task.CleanConfig)
+	outputs, err := s.buildDataIntegrationAgentOutputs(ctx, task.TenantId, task.EventType, normalizeRuleDispatchConfig(parseRuleConfig(task.DispatchConfig)))
+	if err != nil {
+		return DataIntegrationAgentTaskConfigPayload{}, err
+	}
+	return DataIntegrationAgentTaskConfigPayload{
+		TenantId:      task.TenantId,
+		TaskId:        task.TaskId,
+		ConfigVersion: leases[0].ConfigVersion,
+		Shards:        dataIntegrationAgentTaskShards(task, leases),
+		Integration: DataIntegrationAgentIntegration{
+			SourceType: task.SourceType,
+			Config:     integrationConfig,
+		},
+		Clean: DataIntegrationAgentCleanConfig{
+			Enabled:    task.CleanEnabled,
+			Filter:     ruleConfigMap(cleanConfig, "filter"),
+			ParseDepth: int(toInt64(cleanConfig["parseDepth"])),
+			Steps:      ruleConfigMapSlice(cleanConfig, "steps"),
+		},
+		Outputs:       outputs,
+		FieldSnapshot: DataIntegrationAgent().runtime.FieldSnapshot(task.TenantId, task.TaskId, int(toInt64(cleanConfig["parseDepth"]))),
+		Parallelism: DataIntegrationAgentParallelismConfig{
+			ReaderConcurrency: int(toInt64(taskConfig["readerConcurrency"])),
+			CleanWorkers:      int(toInt64(taskConfig["cleanWorkers"])),
+			OutputWorkers:     int(toInt64(taskConfig["outputWorkers"])),
+			MaxInFlight:       int(toInt64(taskConfig["maxInFlight"])),
+			BatchSize:         int(toInt64(taskConfig["batchSize"])),
+		},
+	}, nil
+}
+
+func dataIntegrationAgentTaskShards(task dataIntegrationSourceRow, leases []DataIntegrationAgentShardLease) []DataIntegrationAgentTaskShard {
+	shards := make([]DataIntegrationAgentTaskShard, 0, len(leases))
+	for _, lease := range leases {
+		shards = append(shards, DataIntegrationAgentTaskShard{
+			ShardKey: lease.ShardKey,
+			Config:   leaseShardConfig(task, lease),
+		})
+	}
+	return shards
+}
+
+func leaseShardConfig(task dataIntegrationSourceRow, lease DataIntegrationAgentShardLease) map[string]any {
+	if task.SourceType != "kafka" {
+		return nil
+	}
+	return map[string]any{"shardKey": lease.ShardKey}
+}
+
+func (s *sRule) buildDataIntegrationAgentOutputs(ctx context.Context, tenantId, eventType string, dispatchConfig map[string]any) ([]DataIntegrationAgentOutputConfig, error) {
+	targets := ruleDispatchTargetsFromConfig(normalizeRuleDispatchConfig(dispatchConfig))
+	outputs := make([]DataIntegrationAgentOutputConfig, 0, len(targets))
+	for _, target := range targets {
+		if !target.Enabled {
+			continue
+		}
+		switch target.Type {
+		case ruleDispatchTargetStrategyEngine:
+			output, err := s.buildDataIntegrationAgentStrategyOutput(ctx, tenantId, eventType)
+			if err != nil {
+				return nil, err
+			}
+			outputs = append(outputs, output)
+		case ruleDispatchTargetSink:
+			output, err := s.loadDataIntegrationAgentSinkOutput(ctx, tenantId, target.SinkCode, target.Config)
+			if err != nil {
+				return nil, err
+			}
+			outputs = append(outputs, output)
+		default:
+			return nil, fmt.Errorf("分发目标类型无效: %s", target.Type)
+		}
+	}
+	if len(outputs) == 0 {
+		output, err := s.buildDataIntegrationAgentStrategyOutput(ctx, tenantId, eventType)
+		if err != nil {
+			return nil, err
+		}
+		outputs = append(outputs, output)
+	}
+	return outputs, nil
+}
+
+func (s *sRule) buildDataIntegrationAgentStrategyOutput(ctx context.Context, tenantId, eventType string) (DataIntegrationAgentOutputConfig, error) {
+	rules, err := s.loadAgentStrategyRules(ctx, tenantId, eventType)
+	if err != nil {
+		return DataIntegrationAgentOutputConfig{}, err
+	}
+	sinks, err := s.loadAgentStrategySinks(ctx, tenantId, rules)
+	if err != nil {
+		return DataIntegrationAgentOutputConfig{}, err
+	}
+	return DataIntegrationAgentOutputConfig{
+		Type: "strategy",
+		Config: map[string]any{
+			"rules": rules,
+			"sinks": sinks,
+		},
+	}, nil
+}
+
+func (s *sRule) loadDataIntegrationAgentSinkOutput(ctx context.Context, tenantId, sinkCode string, overrideConfig map[string]any) (DataIntegrationAgentOutputConfig, error) {
+	var sink struct {
+		SinkType string `json:"sink_type"`
+		Config   string `json:"config"`
+	}
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT sink_type, config::text AS config
+		  FROM sys_data_integration_sink
+		 WHERE tenant_id=$1 AND code=$2 AND status=1 AND deleted_at IS NULL
+		 LIMIT 1`, tenantId, sinkCode).Scan(&sink); err != nil {
+		return DataIntegrationAgentOutputConfig{}, err
+	}
+	if sink.SinkType == "" {
+		return DataIntegrationAgentOutputConfig{}, fmt.Errorf("输出目标不存在或已停用: %s", sinkCode)
+	}
+	config, err := decryptRuleEndpointConfig(parseRuleConfig(sink.Config), ruleConfigAesKey(ctx))
+	if err != nil {
+		return DataIntegrationAgentOutputConfig{}, err
+	}
+	return DataIntegrationAgentOutputConfig{
+		Type:   sink.SinkType,
+		Config: mergeRuleConnectorConfig(config, overrideConfig),
+	}, nil
+}
+
+func (s *sRule) loadAgentStrategyRules(ctx context.Context, tenantId, eventType string) ([]DataIntegrationAgentStrategyRule, error) {
+	rules, err := s.loadRuntimeRules(ctx, tenantId, eventType)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]DataIntegrationAgentStrategyRule, 0, len(rules))
+	for _, rule := range rules {
+		actions, err := s.loadActions(ctx, rule.TenantId, rule.Id)
+		if err != nil {
+			return nil, err
+		}
+		item := DataIntegrationAgentStrategyRule{
+			Id:                  rule.Id,
+			Name:                rule.Name,
+			EventType:           rule.EventType,
+			Decision:            rule.Decision,
+			ConditionExpression: rule.ConditionExpression,
+			Priority:            rule.Priority,
+			StopOnMatch:         rule.StopOnMatch,
+			Actions:             make([]DataIntegrationAgentStrategyAction, 0, len(actions)),
+		}
+		for _, action := range actions {
+			item.Actions = append(item.Actions, DataIntegrationAgentStrategyAction{
+				ActionType:   action.ActionType,
+				ActionParams: action.ActionParams,
+			})
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func (s *sRule) loadAgentStrategySinks(ctx context.Context, tenantId string, rules []DataIntegrationAgentStrategyRule) (map[string]DataIntegrationAgentOutputConfig, error) {
+	sinkCodes := map[string]struct{}{}
+	for _, rule := range rules {
+		for _, action := range rule.Actions {
+			if action.ActionType != "output.send" && action.ActionType != "security.alert" {
+				continue
+			}
+			sinkCode := strings.TrimSpace(fmt.Sprint(action.ActionParams["sinkCode"]))
+			if sinkCode != "" {
+				sinkCodes[sinkCode] = struct{}{}
+			}
+		}
+	}
+	result := make(map[string]DataIntegrationAgentOutputConfig, len(sinkCodes))
+	for sinkCode := range sinkCodes {
+		output, err := s.loadDataIntegrationAgentSinkOutput(ctx, tenantId, sinkCode, nil)
+		if err != nil {
+			return nil, err
+		}
+		result[sinkCode] = output
+	}
+	return result, nil
+}
+
 func (s *sRule) AgentList(ctx context.Context, req *v1.DataIntegrationAgentListReq) (*v1.DataIntegrationAgentListRes, error) {
 	statuses := DataIntegrationAgent().runtime.AgentStatuses()
 	items := make([]v1.DataIntegrationAgentItem, 0, len(statuses))
@@ -626,12 +1131,18 @@ func (s *sDataIntegrationAgent) ServeWebSocket(r *ghttp.Request) {
 }
 
 func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSocket) {
+	agentId := ""
+	defer func() {
+		if agentId != "" {
+			s.unregisterConn(agentId)
+		}
+	}()
 	for {
 		var envelope dataIntegrationAgentEnvelope
 		if err := ws.ReadJSON(&envelope); err != nil {
 			return
 		}
-		response, err := s.handleEnvelope(envelope)
+		response, err := s.handleEnvelope(ctx, envelope)
 		if err != nil {
 			response = dataIntegrationAgentEnvelope{
 				Type:      dataIntegrationAgentMessageError,
@@ -647,10 +1158,18 @@ func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSock
 			g.Log().Warningf(ctx, "agent websocket 写入失败: %v", err)
 			return
 		}
+		if envelope.Type == dataIntegrationAgentMessageHello {
+			var payload dataIntegrationAgentHelloPayload
+			if err := json.Unmarshal(envelope.Payload, &payload); err == nil && payload.AgentId != "" {
+				agentId = payload.AgentId
+				s.registerConn(payload.AgentId, ws)
+				s.PushActiveTasks(ctx)
+			}
+		}
 	}
 }
 
-func (s *sDataIntegrationAgent) handleEnvelope(envelope dataIntegrationAgentEnvelope) (dataIntegrationAgentEnvelope, error) {
+func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dataIntegrationAgentEnvelope) (dataIntegrationAgentEnvelope, error) {
 	switch envelope.Type {
 	case dataIntegrationAgentMessageHello:
 		var payload dataIntegrationAgentHelloPayload
@@ -686,6 +1205,13 @@ func (s *sDataIntegrationAgent) handleEnvelope(envelope dataIntegrationAgentEnve
 			SentAt:    time.Now(),
 			Payload:   mustDataIntegrationAgentPayload(s.runtime.FieldSnapshot(payload.TenantId, payload.TaskId)),
 		}, nil
+	case dataIntegrationAgentMessageStatsReport:
+		var payload DataIntegrationAgentStatsReport
+		if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
+			return dataIntegrationAgentEnvelope{}, err
+		}
+		s.runtime.RecordStatsReport(payload)
+		return dataIntegrationAgentEnvelope{Type: "server.ack", RequestId: envelope.RequestId, SentAt: time.Now()}, nil
 	case dataIntegrationAgentMessageMetricsReport:
 		var payload DataIntegrationAgentMetricsReport
 		if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
@@ -718,6 +1244,10 @@ func dataIntegrationAgentFieldKey(tenantId string, taskId int64, path string) st
 
 func dataIntegrationAgentFieldSnapshotKey(tenantId string, taskId int64) string {
 	return fmt.Sprintf("%s:%d", tenantId, taskId)
+}
+
+func dataIntegrationAgentStatsKey(tenantId string, taskId int64, name, groupKey string) string {
+	return fmt.Sprintf("%s:%d:%s:%s", tenantId, taskId, name, groupKey)
 }
 
 func dataIntegrationAgentTaskStatusKey(tenantId, agentId string, taskId int64) string {

@@ -133,6 +133,32 @@ func TestDataIntegrationAgentFieldSnapshotCarriesParseDepth(t *testing.T) {
 	})
 }
 
+func TestDataIntegrationAgentRuntimeMergesWindowStatsWithoutPayload(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		runtime := NewDataIntegrationAgentRuntime()
+		runtime.RecordStatsReport(DataIntegrationAgentStatsReport{
+			AgentId: "agent-a",
+			Metrics: []DataIntegrationAgentStatsMetric{
+				{TenantId: "default", TaskId: 1001, Name: "records.read", Value: 10},
+				{TenantId: "default", TaskId: 1001, Name: "records.output", GroupKey: "risk-alert", Value: 3},
+			},
+		})
+		runtime.RecordStatsReport(DataIntegrationAgentStatsReport{
+			AgentId: "agent-b",
+			Metrics: []DataIntegrationAgentStatsMetric{
+				{TenantId: "default", TaskId: 1001, Name: "records.read", Value: 7},
+			},
+		})
+
+		readMetric := runtime.stats[dataIntegrationAgentStatsKey("default", 1001, "records.read", "")]
+		outputMetric := runtime.stats[dataIntegrationAgentStatsKey("default", 1001, "records.output", "risk-alert")]
+
+		t.Assert(readMetric.Value, int64(17))
+		t.Assert(len(readMetric.AgentIds), 2)
+		t.Assert(outputMetric.Value, int64(3))
+	})
+}
+
 func TestDataIntegrationAgentAdminApiTypesExposeRuntimeLists(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, target := range []any{

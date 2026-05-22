@@ -12,7 +12,10 @@ const (
 	MessageAgentHello     = "agent.hello"
 	MessageAgentHeartbeat = "agent.heartbeat"
 	MessageFieldsReport   = "agent.fields.report"
+	MessageStatsReport    = "agent.stats.report"
+	MessageAgentError     = "agent.error"
 	MessageTaskConfig     = "server.task.config"
+	MessageTaskStop       = "server.task.stop"
 )
 
 type Envelope struct {
@@ -59,6 +62,12 @@ type TaskConfigPayload struct {
 	Outputs       []OutputConfig    `json:"outputs"`
 	FieldSnapshot FieldSnapshot     `json:"fieldSnapshot,omitempty"`
 	Parallelism   ParallelismConfig `json:"parallelism"`
+}
+
+type TaskStopPayload struct {
+	TenantId      string `json:"tenantId"`
+	TaskId        int64  `json:"taskId"`
+	ConfigVersion int64  `json:"configVersion,omitempty"`
 }
 
 type TaskShard struct {
@@ -115,6 +124,27 @@ type FieldsReportPayload struct {
 	Fields   []FieldSample `json:"fields"`
 }
 
+type StatsReportPayload struct {
+	AgentId     string        `json:"agentId"`
+	WindowStart time.Time     `json:"windowStart"`
+	WindowEnd   time.Time     `json:"windowEnd"`
+	Metrics     []StatsMetric `json:"metrics"`
+}
+
+type StatsMetric struct {
+	TenantId string `json:"tenantId"`
+	TaskId   int64  `json:"taskId"`
+	Name     string `json:"name"`
+	GroupKey string `json:"groupKey,omitempty"`
+	Value    int64  `json:"value"`
+}
+
+type ErrorPayload struct {
+	AgentId string `json:"agentId"`
+	TaskId  int64  `json:"taskId,omitempty"`
+	Message string `json:"message"`
+}
+
 func FieldHash(path, fieldType string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(path) + "\x00" + strings.TrimSpace(fieldType)))
 	return hex.EncodeToString(sum[:])
@@ -143,6 +173,34 @@ func NewHeartbeatEnvelope(agentId string, slots SlotStatus, metrics RuntimeMetri
 			Slots:   slots,
 			Metrics: metrics,
 			Time:    now,
+		}),
+	}
+}
+
+func NewFieldsReportEnvelope(payload FieldsReportPayload) Envelope {
+	return Envelope{
+		Type:    MessageFieldsReport,
+		SentAt:  time.Now(),
+		Payload: mustPayload(payload),
+	}
+}
+
+func NewStatsReportEnvelope(payload StatsReportPayload) Envelope {
+	return Envelope{
+		Type:    MessageStatsReport,
+		SentAt:  time.Now(),
+		Payload: mustPayload(payload),
+	}
+}
+
+func NewErrorEnvelope(agentId string, taskId int64, message string) Envelope {
+	return Envelope{
+		Type:   MessageAgentError,
+		SentAt: time.Now(),
+		Payload: mustPayload(ErrorPayload{
+			AgentId: agentId,
+			TaskId:  taskId,
+			Message: message,
 		}),
 	}
 }

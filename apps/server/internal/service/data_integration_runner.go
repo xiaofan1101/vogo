@@ -83,12 +83,18 @@ func (s *sDataIntegrationRunner) RefreshNow(ctx context.Context) {
 func (s *sDataIntegrationRunner) runRefresh(ctx context.Context) {
 	if s.refreshFunc != nil {
 		s.refreshFunc(ctx)
+		DataIntegrationAgent().PushActiveTasks(ctx)
 		return
 	}
 	s.refresh(ctx)
+	DataIntegrationAgent().PushActiveTasks(ctx)
 }
 
 func (s *sDataIntegrationRunner) refresh(ctx context.Context) {
+	if DataIntegrationAgent().HasConnections() {
+		s.stopAll()
+		return
+	}
 	tasks, err := Rule().loadKafkaDataIntegrationCleanTasks(ctx)
 	if err != nil {
 		g.Log().Warningf(ctx, "刷新 Kafka 数据集成任务失败: %v", err)
@@ -151,6 +157,20 @@ func (s *sDataIntegrationRunner) stopAll() {
 }
 
 func (s *sRule) loadKafkaDataIntegrationCleanTasks(ctx context.Context) ([]dataIntegrationSourceRow, error) {
+	tasks, err := s.loadActiveDataIntegrationCleanTasks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]dataIntegrationSourceRow, 0, len(tasks))
+	for _, task := range tasks {
+		if task.SourceType == "kafka" {
+			filtered = append(filtered, task)
+		}
+	}
+	return filtered, nil
+}
+
+func (s *sRule) loadActiveDataIntegrationCleanTasks(ctx context.Context) ([]dataIntegrationSourceRow, error) {
 	scopes, err := Tenant().listTenantScopes(ctx, true)
 	if err != nil {
 		return nil, err
@@ -167,7 +187,6 @@ func (s *sRule) loadKafkaDataIntegrationCleanTasks(ctx context.Context) ([]dataI
 				  FROM sys_data_integration_clean_task t
 				  INNER JOIN sys_data_integration_source s ON s.id=t.source_id AND s.tenant_id=t.tenant_id AND s.status=1 AND s.deleted_at IS NULL
 				 WHERE t.tenant_id=$1 AND t.status=1 AND t.deleted_at IS NULL
-				   AND s.source_type='kafka'
 				 ORDER BY t.id ASC`, scope.Id).Scan(&tenantTasks)
 			if err != nil {
 				return err

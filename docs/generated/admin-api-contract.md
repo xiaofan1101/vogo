@@ -4,6 +4,10 @@
 
 | Method | Path                                                   | Request                                 | Permission                                                                                | Summary                  |
 | ------ | ------------------------------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------ |
+| `POST` | `/api/v1/admin/app-config/delete`                      | `AppConfigDeleteReq`                    | `system:app-config:delete`                                                                | 删除应用配置项           |
+| `POST` | `/api/v1/admin/app-config/edit`                        | `AppConfigEditReq`                      | `create=system:app-config:add; update=system:app-config:edit`                             | 创建或更新应用配置项     |
+| `GET`  | `/api/v1/admin/app-config/key`                         | `AppConfigGetByKeyReq`                  | `system:app-config:list`                                                                  | 根据键获取应用配置值     |
+| `GET`  | `/api/v1/admin/app-config/list`                        | `AppConfigListReq`                      | `system:app-config:list`                                                                  | 获取应用配置列表         |
 | `POST` | `/api/v1/admin/app/delete`                             | `AppDeleteReq`                          | `system:app:delete`                                                                       | 删除应用                 |
 | `POST` | `/api/v1/admin/app/edit`                               | `AppEditReq`                            | `create=system:app:add; update=system:app:edit`                                           | 创建或更新应用           |
 | `GET`  | `/api/v1/admin/app/list`                               | `AppListReq`                            | `system:app:list`                                                                         | 获取应用列表             |
@@ -35,10 +39,6 @@
 | `GET`  | `/api/v1/admin/cron/list`                              | `CronListReq`                           | `system:cron:list`                                                                        | 获取定时任务列表         |
 | `POST` | `/api/v1/admin/cron/status`                            | `CronStatusReq`                         | `system:cron:status`                                                                      | 修改定时任务状态         |
 | `GET`  | `/api/v1/admin/dashboard/stats`                        | `DashboardStatsReq`                     | `dashboard:stats:view`                                                                    | 获取 Dashboard 统计数据  |
-| `GET`  | `/api/v1/admin/data-integration/agent-field/list`      | `DataIntegrationAgentFieldListReq`      | `data-integration:agent:list`                                                             | 获取执行节点采集字段列表 |
-| `GET`  | `/api/v1/admin/data-integration/agent-shard/list`      | `DataIntegrationAgentShardListReq`      | `data-integration:agent:list`                                                             | 获取执行节点执行分片列表 |
-| `GET`  | `/api/v1/admin/data-integration/agent-task/list`       | `DataIntegrationAgentTaskListReq`       | `data-integration:agent:list`                                                             | 获取执行节点运行任务列表 |
-| `GET`  | `/api/v1/admin/data-integration/agent/list`            | `DataIntegrationAgentListReq`           | `data-integration:agent:list`                                                             | 获取执行节点列表         |
 | `POST` | `/api/v1/admin/data-integration/clean/delete`          | `DataIntegrationCleanTaskDeleteReq`     | `data-integration:clean:delete`                                                           | 删除数据清洗任务         |
 | `POST` | `/api/v1/admin/data-integration/clean/edit`            | `DataIntegrationCleanTaskEditReq`       | `create=data-integration:clean:add; update=data-integration:clean:edit`                   | 创建或更新数据清洗任务   |
 | `GET`  | `/api/v1/admin/data-integration/clean/list`            | `DataIntegrationCleanTaskListReq`       | `data-integration:clean:list`                                                             | 获取数据清洗任务列表     |
@@ -71,6 +71,10 @@
 | `POST` | `/api/v1/admin/dict-type/edit`                         | `DictTypeEditReq`                       | `create=system:dict-type:add; update=system:dict-type:edit`                               | 创建或更新字典类型       |
 | `GET`  | `/api/v1/admin/dict-type/list`                         | `DictTypeListReq`                       | `system:dict-type:list`                                                                   | 获取字典类型列表         |
 | `POST` | `/api/v1/admin/dict-type/status`                       | `DictTypeStatusReq`                     | `system:dict-type:status`                                                                 | 修改字典类型状态         |
+| `GET`  | `/api/v1/admin/execution/agent-field/list`             | `ExecutionAgentFieldListReq`            | `execution:agent:list`                                                                    | 获取执行节点采集字段列表 |
+| `GET`  | `/api/v1/admin/execution/agent-shard/list`             | `ExecutionAgentShardListReq`            | `execution:agent:list`                                                                    | 获取执行节点执行分片列表 |
+| `GET`  | `/api/v1/admin/execution/agent-task/list`              | `ExecutionAgentTaskListReq`             | `execution:agent:list`                                                                    | 获取执行节点运行任务列表 |
+| `GET`  | `/api/v1/admin/execution/agent/list`                   | `ExecutionAgentListReq`                 | `execution:agent:list`                                                                    | 获取执行节点列表         |
 | `GET`  | `/api/v1/admin/gen/column/list`                        | `GenColumnListReq`                      | `dev:gen:list`                                                                            | 获取表列信息             |
 | `POST` | `/api/v1/admin/gen/create-table`                       | `GenCreateTableReq`                     | `dev:gen:edit`                                                                            | 可视化建表               |
 | `POST` | `/api/v1/admin/gen/delete`                             | `GenCodesDeleteReq`                     | `dev:gen:delete`                                                                          | 删除生成配置             |
@@ -229,6 +233,7 @@
 | `GET`  | `/api/v1/cms/article/detail`                           | `PortalArticleDetailReq`                | `public`                                                                                  | 获取官网文章详情         |
 | `GET`  | `/api/v1/cms/articles`                                 | `PortalArticleListReq`                  | `public`                                                                                  | 获取官网文章列表         |
 | `GET`  | `/api/v1/cms/home`                                     | `PortalHomeReq`                         | `public`                                                                                  | 获取官网首页内容         |
+| `POST` | `/api/v1/data-integration/agent/enroll`                | `DataIntegrationAgentEnrollReq`         | `public`                                                                                  | 执行节点注册             |
 | `POST` | `/api/v1/data-integration/ingest`                      | `DataIntegrationIngestReq`              | `public`                                                                                  | HTTP 数据输入事件        |
 | `POST` | `/api/v1/member/login`                                 | `PortalMemberLoginReq`                  | `public`                                                                                  | 官网会员登录             |
 | `GET`  | `/api/v1/member/profile`                               | `PortalMemberProfileReq`                | `public`                                                                                  | 获取官网会员资料         |

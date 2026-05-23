@@ -83,6 +83,10 @@ func (c *cDataIntegration) Ingest(ctx context.Context, req *v1.DataIntegrationIn
 	return service.DataIntegration().Ingest(ctx, req)
 }
 
+func (c *cDataIntegration) AgentEnroll(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq) (res *v1.DataIntegrationAgentEnrollRes, err error) {
+	return service.DataIntegration().AgentEnroll(ctx, req)
+}
+
 func (c *cStrategy) SetList(ctx context.Context, req *v1.StrategySetListReq) (res *v1.StrategySetListRes, err error) {
 	return service.Rule().SetList(ctx, req)
 }

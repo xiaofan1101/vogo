@@ -11,10 +11,16 @@ type TenantPublicConfigReq struct {
 
 // TenantPublicConfigRes 租户公开配置响应
 type TenantPublicConfigRes struct {
-	TenantId   string                 `json:"tenantId"`
-	Name       string                 `json:"name"`
-	SystemName string                 `json:"systemName"`
-	Domain     string                 `json:"domain"`
-	Logo       string                 `json:"logo"`
-	Theme      map[string]interface{} `json:"theme"`
+	TenantId               string                 `json:"tenantId"`
+	Name                   string                 `json:"name"`
+	SystemName             string                 `json:"systemName"`
+	Domain                 string                 `json:"domain"`
+	Logo                   string                 `json:"logo"`
+	Theme                  map[string]interface{} `json:"theme"`
+	AdminEntryEnabled      bool                   `json:"adminEntryEnabled"`
+	DefaultHomePath        string                 `json:"defaultHomePath"`
+	LoginCaptchaEnabled    bool                   `json:"loginCaptchaEnabled"`
+	RememberAccountEnabled bool                   `json:"rememberAccountEnabled"`
+	MaintenanceEnabled     bool                   `json:"maintenanceEnabled"`
+	MaintenanceMessage     string                 `json:"maintenanceMessage"`
 }

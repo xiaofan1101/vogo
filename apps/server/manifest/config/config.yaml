@@ -33,8 +33,32 @@ redis:
 rule:
   # 开发阶段先明文放配置文件。生产环境需要换成环境变量或密钥管理系统。
   configAesKey: "12345678901234567890123456789012"
-  # rule-clean-agent WebSocket 接入 token，生产环境需要换成环境变量或密钥管理系统。
-  agentToken: "dev-rule-agent-token"
+  agentAuth:
+    # Agent 证书私钥签名时间窗口，超过窗口会被拒绝，避免重放请求。
+    clockSkewSeconds: 300
+    # 生产环境建议开启 requireMtls，并使用 wss + 客户端证书。开发环境可先用证书私钥签名走 ws。
+    requireMtls: false
+    registryPath: "./manifest/config/agent_registry.json"
+    ca:
+      certPath: "./manifest/config/agent_ca.crt"
+      keyPath: "./manifest/config/agent_ca.key"
+      autoGenerate: true
+      commonName: "vogo-agent-ca"
+    # 注册令牌只用于首次注册/证书续期，不用于任务派发认证。
+    enrollTokens:
+      - name: "本地开发 Agent"
+        token: "dev-agent-enroll-token"
+        disabled: false
+        autoApprove: true
+        certTtlHours: 8760
+        capabilities:
+          - kafka
+          - s3
+          - http
+          - log
+        allowedIpCidrs:
+          - "127.0.0.1/32"
+          - "::1/128"
 
 payment:
   # 支付渠道配置 AES-GCM 加密 Key，长度必须为 16、24 或 32 字节。

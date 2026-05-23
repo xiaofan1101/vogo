@@ -24,23 +24,26 @@ var (
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			s := g.Server()
 			s.SetDumpRouterMap(false)
+			if err := service.DataIntegrationAgent().ConfigureServerTLS(ctx, s); err != nil {
+				g.Log().Warningf(ctx, "配置 agent mTLS 失败: %v", err)
+			}
 			s.SetServerRoot("resource/public/portal")
 			s.AddStaticPath("/admin", "resource/public/admin")
 			s.SetIndexFolder(false)
 			s.BindStatusHandler(http.StatusNotFound, serveFrontendFallback)
 
-			uploadPath := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
-			uploadPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/api/v1/upload").String(), "/")
+			if err := service.Config().ApplyRuntime(ctx); err != nil {
+				g.Log().Warningf(ctx, "应用系统运行配置失败: %v", err)
+			}
+
+			uploadPath := service.Config().RuntimeString(ctx, "upload.localPath", "upload.localPath", "./resource/upload")
+			uploadPrefix := strings.TrimRight(service.Config().RuntimeString(ctx, "upload.publicPrefix", "upload.publicPrefix", "/api/v1/upload"), "/")
 			if err := gfile.Mkdir(uploadPath); err != nil {
 				g.Log().Warningf(ctx, "创建上传目录失败: %v", err)
 			} else {
 				s.AddStaticPath(uploadPrefix, uploadPath)
 			}
 
-			// 加载操作日志配置
-			if err := service.LogConfig().Load(ctx); err != nil {
-				g.Log().Warningf(ctx, "加载操作日志配置失败: %v", err)
-			}
 			// 全局中间件
 			s.Use(middleware.CORS)
 			s.Use(middleware.ResponseHandler)
@@ -67,6 +70,7 @@ var (
 				group.Bind(admin.Portal.MemberProfile)
 				group.Group("/data-integration", func(group *ghttp.RouterGroup) {
 					group.Bind(admin.DataIntegration.Ingest)
+					group.Bind(admin.DataIntegration.AgentEnroll)
 				})
 				group.GET("/data-integration/agent/ws", service.DataIntegrationAgent().ServeWebSocket)
 
@@ -83,6 +87,7 @@ var (
 					group.Group("/", func(group *ghttp.RouterGroup) {
 						group.Middleware(middleware.AdminAuth)
 						group.Middleware(middleware.TenantResolver)
+						group.Middleware(middleware.MaintenanceGuard)
 						group.Middleware(middleware.SecurityGuard)
 						group.Middleware(middleware.ForcePasswordChange)
 						group.Middleware(middleware.Permission)
@@ -151,6 +156,13 @@ var (
 							group.Bind(admin.Config.Delete)
 							group.Bind(admin.Config.GetByKey)
 						})
+						// 应用配置
+						group.Group("/app-config", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.AppConfig.List)
+							group.Bind(admin.AppConfig.Edit)
+							group.Bind(admin.AppConfig.Delete)
+							group.Bind(admin.AppConfig.GetByKey)
+						})
 						// 操作日志
 						group.Group("/oper-log", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.OperLog.List)
@@ -213,10 +225,13 @@ var (
 							group.Bind(admin.DataIntegration.FieldTemplateEdit)
 							group.Bind(admin.DataIntegration.FieldTemplateDelete)
 							group.Bind(admin.DataIntegration.FieldTemplateStatus)
-							group.Bind(admin.DataIntegration.AgentList)
-							group.Bind(admin.DataIntegration.AgentFieldList)
-							group.Bind(admin.DataIntegration.AgentTaskList)
-							group.Bind(admin.DataIntegration.AgentShardList)
+						})
+						// 执行中心
+						group.Group("/execution", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Execution.AgentList)
+							group.Bind(admin.Execution.AgentFieldList)
+							group.Bind(admin.Execution.AgentTaskList)
+							group.Bind(admin.Execution.AgentShardList)
 						})
 						// 策略引擎
 						group.Group("/strategy", func(group *ghttp.RouterGroup) {

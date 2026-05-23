@@ -64,7 +64,7 @@ func OperLog(r *ghttp.Request) {
 	module := parts[0]
 
 	// 检查模块是否开启日志
-	if !service.LogConfig().IsModuleEnabled(module) {
+	if !isOperationLogModuleEnabled(r.GetCtx(), module) {
 		return
 	}
 
@@ -116,6 +116,16 @@ func OperLog(r *ghttp.Request) {
 			g.Log().Errorf(asyncCtx, "写入操作日志失败: %v", err)
 		}
 	}()
+}
+
+func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
+	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms,strategy,data-integration")
+	for _, item := range strings.Split(value, ",") {
+		if strings.TrimSpace(item) == module {
+			return true
+		}
+	}
+	return false
 }
 
 // sanitizeBody 脱敏请求体中的敏感字段

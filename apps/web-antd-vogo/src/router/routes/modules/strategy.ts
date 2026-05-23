@@ -71,6 +71,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import("#/views/strategy/security/index.vue"),
         meta: { icon: "lucide:shield-alert", title: "安全检测" },
       },
+      {
+        name: "StrategyConfig",
+        path: "/strategy/config",
+        component: () => import("#/views/strategy/config/index.vue"),
+        meta: { icon: "lucide:settings-2", title: "策略配置" },
+      },
     ],
   },
 ];

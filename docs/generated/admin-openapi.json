@@ -5,6 +5,66 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/admin/app-config/delete": {
+      "post": {
+        "operationId": "AppConfigDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除应用配置项",
+        "tags": [
+          "应用配置"
+        ],
+        "x-permission": "system:app-config:delete"
+      }
+    },
+    "/api/v1/admin/app-config/edit": {
+      "post": {
+        "operationId": "AppConfigEdit",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或更新应用配置项",
+        "tags": [
+          "应用配置"
+        ],
+        "x-permission": "create=system:app-config:add; update=system:app-config:edit"
+      }
+    },
+    "/api/v1/admin/app-config/key": {
+      "get": {
+        "operationId": "AppConfigGetByKey",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "根据键获取应用配置值",
+        "tags": [
+          "应用配置"
+        ],
+        "x-permission": "system:app-config:list"
+      }
+    },
+    "/api/v1/admin/app-config/list": {
+      "get": {
+        "operationId": "AppConfigList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取应用配置列表",
+        "tags": [
+          "应用配置"
+        ],
+        "x-permission": "system:app-config:list"
+      }
+    },
     "/api/v1/admin/app/delete": {
       "post": {
         "operationId": "AppDelete",
@@ -468,66 +528,6 @@
           "Dashboard"
         ],
         "x-permission": "dashboard:stats:view"
-      }
-    },
-    "/api/v1/admin/data-integration/agent-field/list": {
-      "get": {
-        "operationId": "DataIntegrationAgentFieldList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点采集字段列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:agent:list"
-      }
-    },
-    "/api/v1/admin/data-integration/agent-shard/list": {
-      "get": {
-        "operationId": "DataIntegrationAgentShardList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点执行分片列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:agent:list"
-      }
-    },
-    "/api/v1/admin/data-integration/agent-task/list": {
-      "get": {
-        "operationId": "DataIntegrationAgentTaskList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点运行任务列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:agent:list"
-      }
-    },
-    "/api/v1/admin/data-integration/agent/list": {
-      "get": {
-        "operationId": "DataIntegrationAgentList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:agent:list"
       }
     },
     "/api/v1/admin/data-integration/clean/delete": {
@@ -1008,6 +1008,66 @@
           "字典类型管理"
         ],
         "x-permission": "system:dict-type:status"
+      }
+    },
+    "/api/v1/admin/execution/agent-field/list": {
+      "get": {
+        "operationId": "ExecutionAgentFieldList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点采集字段列表",
+        "tags": [
+          "执行中心"
+        ],
+        "x-permission": "execution:agent:list"
+      }
+    },
+    "/api/v1/admin/execution/agent-shard/list": {
+      "get": {
+        "operationId": "ExecutionAgentShardList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点执行分片列表",
+        "tags": [
+          "执行中心"
+        ],
+        "x-permission": "execution:agent:list"
+      }
+    },
+    "/api/v1/admin/execution/agent-task/list": {
+      "get": {
+        "operationId": "ExecutionAgentTaskList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点运行任务列表",
+        "tags": [
+          "执行中心"
+        ],
+        "x-permission": "execution:agent:list"
+      }
+    },
+    "/api/v1/admin/execution/agent/list": {
+      "get": {
+        "operationId": "ExecutionAgentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取执行节点列表",
+        "tags": [
+          "执行中心"
+        ],
+        "x-permission": "execution:agent:list"
       }
     },
     "/api/v1/admin/gen/column/list": {
@@ -3376,6 +3436,21 @@
         "summary": "获取官网首页内容",
         "tags": [
           "官网"
+        ],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/data-integration/agent/enroll": {
+      "post": {
+        "operationId": "DataIntegrationAgentEnroll",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "执行节点注册",
+        "tags": [
+          "数据集成"
         ],
         "x-permission": "public"
       }

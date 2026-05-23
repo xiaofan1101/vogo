@@ -2419,6 +2419,9 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 			return fmt.Errorf("封禁 IP 不能为空")
 		}
 		expiresMinutes := toInt64(params["expiresMinutes"])
+		if expiresMinutes <= 0 {
+			expiresMinutes = int64(Config().RuntimeInt(ctx, "security.ipBlock.defaultMinutes", "", 60))
+		}
 		expiresExpr := "NULL"
 		if expiresMinutes > 0 {
 			expiresExpr = fmt.Sprintf("NOW() + INTERVAL '%d minutes'", expiresMinutes)
@@ -2437,10 +2440,14 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 		if username == "" && userId == 0 {
 			return fmt.Errorf("锁定账号必须提供 username 或 userId")
 		}
+		expiresMinutes := toInt64(params["expiresMinutes"])
+		if expiresMinutes <= 0 {
+			expiresMinutes = int64(Config().RuntimeInt(ctx, "security.ipBlock.defaultMinutes", "", 60))
+		}
 		_, err := g.DB().Ctx(ctx).Exec(ctx, `
 			INSERT INTO sys_security_account_lock (id, tenant_id, username, user_id, reason, expires_at, status, created_by, created_at)
 			VALUES ($1,$2,$3,$4,$5,CASE WHEN $6 > 0 THEN NOW() + ($6 || ' minutes')::interval ELSE NULL END,1,$7,NOW())`,
-			utility.GenID(), tenantId, username, userId, fmt.Sprint(params["reason"]), toInt64(params["expiresMinutes"]), userIdFromContext(ctx),
+			utility.GenID(), tenantId, username, userId, fmt.Sprint(params["reason"]), expiresMinutes, userIdFromContext(ctx),
 		)
 		return err
 	case "security.force_password_change":

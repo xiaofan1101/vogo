@@ -64,7 +64,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 		RealName:           user.RealName,
 		Avatar:             user.Avatar,
 		Roles:              roleCodes,
-		HomePath:           "/analytics",
+		HomePath:           Config().RuntimeString(ctx, "tenant.defaultHomePath", "", "/analytics"),
 		Desc:               "",
 		MustChangePassword: user.MustChangePassword,
 	}, nil
@@ -225,9 +225,10 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			if err != nil {
 				return err
 			}
+			mustChangePassword := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
 			_, err = g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE admin_user SET password=$1, must_change_password=TRUE, updated_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-				hash, now, req.Id, tenantId,
+				`UPDATE admin_user SET password=$1, must_change_password=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
+				hash, mustChangePassword, now, req.Id, tenantId,
 			)
 			if err != nil {
 				return err
@@ -263,9 +264,10 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		}
 
 		targetUserId = utility.GenID()
+		mustChangePassword := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
 		_, err = g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, must_change_password, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, TRUE, $15, $16)`,
-			targetUserId, tenantId, req.Username, hash, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now,
+			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, must_change_password, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+			targetUserId, tenantId, req.Username, hash, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, mustChangePassword, userId, now,
 		)
 		if err != nil {
 			return err
@@ -385,8 +387,8 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 
 	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE admin_user SET password=$1, must_change_password=TRUE, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		hash, userId, now, id, tenantId,
+		`UPDATE admin_user SET password=$1, must_change_password=$2, updated_by=$3, updated_at=$4 WHERE id=$5 AND tenant_id=$6 AND deleted_at IS NULL`,
+		hash, Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true), userId, now, id, tenantId,
 	)
 	if err == nil {
 		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {

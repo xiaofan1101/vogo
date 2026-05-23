@@ -36,6 +36,10 @@ func onlineKey(tenantId string, userId int64) string {
 	return fmt.Sprintf("online:%s:%d", tenantId, userId)
 }
 
+func onlineSessionKey(tenantId string, userId int64, sessionId string) string {
+	return fmt.Sprintf("online:%s:%d:%s", tenantId, userId, sessionId)
+}
+
 // SaveSession 保存在线会话到 Redis
 func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string) error {
 	session := onlineSession{
@@ -57,6 +61,9 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 	ttl := expire.Int64()
 
 	key := onlineKey(tenantId, userId)
+	if !Config().RuntimeBoolForTenant(ctx, tenantId, "auth.singleSessionOnly", "", false) {
+		key = onlineSessionKey(tenantId, userId, sessionId)
+	}
 	_, err = g.Redis().Set(ctx, key, string(data))
 	if err != nil {
 		return err
@@ -67,8 +74,11 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 
 // RemoveSession 移除在线会话
 func (s *sOnline) RemoveSession(ctx context.Context, tenantId string, userId int64) error {
-	_, err := g.Redis().Del(ctx, onlineKey(tenantId, userId))
-	return err
+	if _, err := g.Redis().Del(ctx, onlineKey(tenantId, userId)); err != nil {
+		return err
+	}
+	pattern := fmt.Sprintf("online:%s:%d:*", tenantId, userId)
+	return s.deleteSessionKeysByPattern(ctx, pattern)
 }
 
 // IsOnline 检查用户是否在线
@@ -84,22 +94,42 @@ func onlineSessionMatches(session onlineSession, sessionId string) bool {
 	return sessionId != "" && session.SessionId == sessionId
 }
 
+func onlineSessionValueMatches(value string, sessionId string) bool {
+	if value == "" {
+		return false
+	}
+	var session onlineSession
+	if err := json.Unmarshal([]byte(value), &session); err != nil {
+		return false
+	}
+	return onlineSessionMatches(session, sessionId)
+}
+
+func onlineSessionValuesMatch(legacyValue, currentValue, sessionId string) bool {
+	if onlineSessionValueMatches(legacyValue, sessionId) {
+		return true
+	}
+	return onlineSessionValueMatches(currentValue, sessionId)
+}
+
 // MatchSession 检查 token 中的会话 ID 是否仍是当前有效会话。
 func (s *sOnline) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
 	if sessionId == "" {
 		return false
 	}
 
+	legacyValue := ""
 	val, err := g.Redis().Get(ctx, onlineKey(tenantId, userId))
-	if err != nil || val.IsEmpty() {
-		return false
+	if err == nil && !val.IsEmpty() {
+		legacyValue = val.String()
 	}
 
-	var session onlineSession
-	if err := json.Unmarshal([]byte(val.String()), &session); err != nil {
-		return false
+	currentValue := ""
+	val, err = g.Redis().Get(ctx, onlineSessionKey(tenantId, userId, sessionId))
+	if err == nil && !val.IsEmpty() {
+		currentValue = val.String()
 	}
-	return onlineSessionMatches(session, sessionId)
+	return onlineSessionValuesMatch(legacyValue, currentValue, sessionId)
 }
 
 // List 获取在线用户列表
@@ -159,6 +189,28 @@ func (s *sOnline) Kick(ctx context.Context, userId int64) error {
 	r := g.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	return s.RemoveSession(ctx, tenantId, userId)
+}
+
+func (s *sOnline) deleteSessionKeysByPattern(ctx context.Context, pattern string) error {
+	var cursor uint64
+	for {
+		result, err := g.Redis().Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
+		if err != nil {
+			return err
+		}
+		scanResult := result.Interfaces()
+		if len(scanResult) != 2 {
+			return nil
+		}
+		cursor = gconv.Uint64(scanResult[0])
+		keyVals, _ := scanResult[1].([]interface{})
+		for _, key := range keyVals {
+			_, _ = g.Redis().Del(ctx, key.(string))
+		}
+		if cursor == 0 {
+			return nil
+		}
+	}
 }
 
 // OnlineCount 获取当前租户在线用户数

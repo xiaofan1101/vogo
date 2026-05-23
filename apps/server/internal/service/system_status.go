@@ -110,9 +110,9 @@ func (s *sSystemStatus) Storage(ctx context.Context) (*v1.SystemStorageRes, erro
 		tenantId,
 	).Scan(&row)
 	return &v1.SystemStorageRes{
-		Driver:       g.Cfg().MustGet(ctx, "upload.driver", "local").String(),
+		Driver:       Config().RuntimeString(ctx, "upload.driver", "upload.driver", "local"),
 		FileCount:    row.FileCount,
 		TotalSize:    row.TotalSize,
-		PublicPrefix: g.Cfg().MustGet(ctx, "upload.publicPrefix", "/api/v1/upload").String(),
+		PublicPrefix: Config().RuntimeString(ctx, "upload.publicPrefix", "upload.publicPrefix", "/api/v1/upload"),
 	}, nil
 }

@@ -24,16 +24,16 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:wand-sparkles", title: "数据清洗" },
       },
       {
-        name: "DataIntegrationAgent",
-        path: "/data-integration/agent",
-        component: () => import("#/views/data-integration/agent/index.vue"),
-        meta: { icon: "lucide:server", title: "执行节点" },
-      },
-      {
         name: "DataIntegrationFieldTemplate",
         path: "/data-integration/field-template",
         component: () => import("#/views/data-integration/field-template/index.vue"),
         meta: { icon: "lucide:braces", title: "字段模板" },
+      },
+      {
+        name: "DataIntegrationConfig",
+        path: "/data-integration/config",
+        component: () => import("#/views/data-integration/config/index.vue"),
+        meta: { icon: "lucide:settings-2", title: "数据集成配置" },
       },
     ],
   },

@@ -64,6 +64,11 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/config/edit":   {createCode: "system:config:add", updateCode: "system:config:edit"},
 	"POST /admin/config/delete": {codes: []string{"system:config:delete"}},
 
+	"GET /admin/app-config/list":    {codes: []string{"system:app-config:list"}},
+	"GET /admin/app-config/key":     {codes: []string{"system:app-config:list"}},
+	"POST /admin/app-config/edit":   {createCode: "system:app-config:add", updateCode: "system:app-config:edit"},
+	"POST /admin/app-config/delete": {codes: []string{"system:app-config:delete"}},
+
 	"GET /admin/attachment/list":     {codes: []string{"system:attachment:list"}},
 	"GET /admin/attachment/sign-url": {codes: []string{"system:attachment:list"}},
 	"POST /admin/attachment/upload":  {codes: []string{"system:attachment:upload"}},
@@ -112,10 +117,10 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/data-integration/field-template/edit":   {createCode: "data-integration:field-template:add", updateCode: "data-integration:field-template:edit"},
 	"POST /admin/data-integration/field-template/delete": {codes: []string{"data-integration:field-template:delete"}},
 	"POST /admin/data-integration/field-template/status": {codes: []string{"data-integration:field-template:status"}},
-	"GET /admin/data-integration/agent/list":             {codes: []string{"data-integration:agent:list"}},
-	"GET /admin/data-integration/agent-field/list":       {codes: []string{"data-integration:agent:list"}},
-	"GET /admin/data-integration/agent-task/list":        {codes: []string{"data-integration:agent:list"}},
-	"GET /admin/data-integration/agent-shard/list":       {codes: []string{"data-integration:agent:list"}},
+	"GET /admin/execution/agent/list":                    {codes: []string{"execution:agent:list"}},
+	"GET /admin/execution/agent-field/list":              {codes: []string{"execution:agent:list"}},
+	"GET /admin/execution/agent-task/list":               {codes: []string{"execution:agent:list"}},
+	"GET /admin/execution/agent-shard/list":              {codes: []string{"execution:agent:list"}},
 
 	"GET /admin/strategy/list":                 {codes: []string{"strategy:policy:list"}},
 	"POST /admin/strategy/edit":                {createCode: "strategy:policy:add", updateCode: "strategy:policy:edit"},

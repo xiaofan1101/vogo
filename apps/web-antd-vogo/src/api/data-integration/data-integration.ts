@@ -144,16 +144,6 @@ export namespace DataIntegrationApi {
     title: string;
   }
 
-  export interface AgentItem {
-    agentId: string;
-    availableSlots: number;
-    capabilities: string[];
-    hostname: string;
-    lastSeenAt: string;
-    totalSlots: number;
-    version: string;
-  }
-
   export interface AgentFieldItem {
     agentIds: string[];
     count: number;
@@ -165,32 +155,6 @@ export namespace DataIntegrationApi {
     sampleValues: string[];
     taskId: string;
     typeStats: Record<string, number>;
-  }
-
-  export interface AgentTaskItem {
-    agentId: string;
-    cleanTps: number;
-    configVersion: number;
-    lastSeenAt: string;
-    outputTps: number;
-    readTps: number;
-    shardCount: number;
-    sourceType: string;
-    status: string;
-    taskCode: string;
-    taskId: string;
-    tenantId: string;
-  }
-
-  export interface AgentShardItem {
-    agentId: string;
-    checkpoint: string;
-    configVersion: number;
-    lastSeenAt: string;
-    shardKey: string;
-    status: string;
-    taskId: string;
-    tenantId: string;
   }
 }
 
@@ -362,37 +326,4 @@ export async function deleteDataIntegrationFieldTemplateApi(ids: string[]) {
 
 export async function setDataIntegrationFieldTemplateStatusApi(id: string, status: number) {
   return requestClient.post("/admin/data-integration/field-template/status", { id, status });
-}
-
-export async function getDataIntegrationAgentListApi() {
-  return requestClient.get<{ items: DataIntegrationApi.AgentItem[]; total: number }>(
-    "/admin/data-integration/agent/list",
-  );
-}
-
-export async function getDataIntegrationAgentTaskListApi(params?: {
-  agentId?: string;
-  taskId?: string;
-}) {
-  return requestClient.get<{ items: DataIntegrationApi.AgentTaskItem[]; total: number }>(
-    "/admin/data-integration/agent-task/list",
-    { params },
-  );
-}
-
-export async function getDataIntegrationAgentShardListApi(params?: {
-  agentId?: string;
-  taskId?: string;
-}) {
-  return requestClient.get<{ items: DataIntegrationApi.AgentShardItem[]; total: number }>(
-    "/admin/data-integration/agent-shard/list",
-    { params },
-  );
-}
-
-export async function getDataIntegrationAgentFieldListApi(params: { taskId: string }) {
-  return requestClient.get<{ items: DataIntegrationApi.AgentFieldItem[]; total: number }>(
-    "/admin/data-integration/agent-field/list",
-    { params },
-  );
 }

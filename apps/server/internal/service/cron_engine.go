@@ -363,10 +363,8 @@ func isGlobalCronFunc(invokeTarget string) bool {
 
 // ---- 内置任务 ----
 
-// cleanExpiredLogs 清理 30 天前的操作日志和登录日志
+// cleanExpiredLogs 按系统配置清理过期日志
 func cleanExpiredLogs(ctx context.Context) error {
-	cutoff := time.Now().AddDate(0, 0, -30).Format("2006-01-02 15:04:05")
-
 	scopes, err := Tenant().listTenantScopes(ctx, false)
 	if err != nil {
 		return err
@@ -374,18 +372,27 @@ func cleanExpiredLogs(ctx context.Context) error {
 	for _, scope := range scopes {
 		scope := scope
 		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
-			_, err := g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_log WHERE created_at < $1", cutoff)
+			operCutoff := retentionCutoff(ctx, "audit.operLog.retentionDays", 180)
+			loginCutoff := retentionCutoff(ctx, "audit.loginLog.retentionDays", 180)
+			cronCutoff := retentionCutoff(ctx, "audit.cronLog.retentionDays", 180)
+			securityCutoff := retentionCutoff(ctx, "audit.securityEvent.retentionDays", 365)
+
+			_, err := g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_log WHERE created_at < $1", operCutoff)
 			if err != nil {
 				return fmt.Errorf("清理操作日志失败: %w", err)
 			}
 
-			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_login_log WHERE login_time < $1", cutoff)
+			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_login_log WHERE login_time < $1", loginCutoff)
 			if err != nil {
 				return fmt.Errorf("清理登录日志失败: %w", err)
 			}
-			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_cron_log WHERE started_at < $1", cutoff)
+			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_cron_log WHERE started_at < $1", cronCutoff)
 			if err != nil {
 				return fmt.Errorf("清理定时任务日志失败: %w", err)
+			}
+			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_security_event WHERE created_at < $1", securityCutoff)
+			if err != nil {
+				return fmt.Errorf("清理安全事件失败: %w", err)
 			}
 			return nil
 		}); err != nil {
@@ -398,6 +405,14 @@ func cleanExpiredLogs(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+func retentionCutoff(ctx context.Context, key string, fallbackDays int) string {
+	days := Config().RuntimeInt(ctx, key, "", fallbackDays)
+	if days <= 0 {
+		days = fallbackDays
+	}
+	return time.Now().AddDate(0, 0, -days).Format("2006-01-02 15:04:05")
 }
 
 // refreshConfigCache 刷新操作日志模块配置缓存

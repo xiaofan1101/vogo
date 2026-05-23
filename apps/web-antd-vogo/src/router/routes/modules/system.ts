@@ -53,6 +53,12 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: "lucide:sliders-horizontal", title: "系统配置" },
       },
       {
+        name: "AppConfigManagement",
+        path: "/system/app-config",
+        component: () => import("#/views/system/app-config/index.vue"),
+        meta: { icon: "lucide:settings-2", title: "应用配置" },
+      },
+      {
         name: "AttachmentManagement",
         path: "/system/attachment",
         component: () => import("#/views/system/attachment/index.vue"),

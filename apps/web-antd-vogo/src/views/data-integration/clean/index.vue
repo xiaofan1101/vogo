@@ -7,7 +7,6 @@ import {
   type DataIntegrationApi,
   deleteDataIntegrationCleanTaskApi,
   editDataIntegrationCleanTaskApi,
-  getDataIntegrationAgentFieldListApi,
   getDataIntegrationCleanTaskListApi,
   getDataIntegrationFieldTemplateListApi,
   getDataIntegrationSinkListApi,
@@ -16,6 +15,7 @@ import {
   setDataIntegrationCleanTaskStatusApi,
   testDataIntegrationCleanTaskApi,
 } from "#/api/data-integration/data-integration";
+import { getExecutionAgentFieldListApi } from "#/api/execution/agent";
 
 defineOptions({ name: "DataIntegrationClean" });
 
@@ -730,7 +730,7 @@ async function loadAgentFields() {
     message.warning("请先保存数据清洗任务，Agent 采集到字段后才能刷新");
     return;
   }
-  const data = await getDataIntegrationAgentFieldListApi({ taskId: form.id });
+  const data = await getExecutionAgentFieldListApi({ taskId: form.id });
   mergeSampleFields(data.items);
   if (data.items.length === 0) {
     message.info("暂未采集到字段");

@@ -16,8 +16,10 @@ describe("strategy engine and security detection pages", () => {
     const systemRoute = readSource("../../router/routes/modules/system.ts");
     const ruleRoute = readSource("../../router/routes/modules/strategy.ts");
     const dataIntegrationRoute = readSource("../../router/routes/modules/data-integration.ts");
+    const executionRoute = readSource("../../router/routes/modules/execution.ts");
     const ruleApi = readSource("../../api/strategy/strategy.ts");
     const dataIntegrationApi = readSource("../../api/data-integration/data-integration.ts");
+    const executionApi = readSource("../../api/execution/agent.ts");
     const securityApi = readSource("../../api/strategy/security.ts");
     const rulePage = readSource("../../views/strategy/list/index.vue");
     const workbenchPage = readSource("../../views/strategy/workbench/index.vue");
@@ -30,7 +32,7 @@ describe("strategy engine and security detection pages", () => {
     const ingestLogPage = readSource("../../views/strategy/ingest-log/index.vue");
     const outputLogPage = readSource("../../views/strategy/output-log/index.vue");
     const eventQueuePage = readSource("../../views/strategy/event-queue/index.vue");
-    const agentPage = readSource("../../views/data-integration/agent/index.vue");
+    const agentPage = readSource("../../views/execution/agent/index.vue");
 
     expect(systemRoute).not.toContain('path: "/system/strategy"');
     expect(systemRoute).not.toContain('path: "/system/security"');
@@ -55,6 +57,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleRoute).toContain('path: "/strategy/ingest-log"');
     expect(ruleRoute).toContain('path: "/strategy/output-log"');
     expect(ruleRoute).toContain('path: "/strategy/event-queue"');
+    expect(ruleRoute).toContain('path: "/strategy/config"');
     expect(ruleRoute).toContain('title: "工作台"');
     expect(ruleRoute).toContain('title: "事件模型"');
     expect(ruleRoute).not.toContain('title: "数据源"');
@@ -69,27 +72,33 @@ describe("strategy engine and security detection pages", () => {
     expect(dataIntegrationRoute).toContain('title: "数据集成"');
     expect(dataIntegrationRoute).toContain('path: "/data-integration/source"');
     expect(dataIntegrationRoute).toContain('path: "/data-integration/clean"');
-    expect(dataIntegrationRoute).toContain('path: "/data-integration/agent"');
     expect(dataIntegrationRoute).toContain('path: "/data-integration/field-template"');
+    expect(dataIntegrationRoute).toContain('path: "/data-integration/config"');
     expect(dataIntegrationRoute).toContain('name: "DataIntegrationSource"');
     expect(dataIntegrationRoute).toContain('name: "DataIntegrationClean"');
-    expect(dataIntegrationRoute).toContain('name: "DataIntegrationAgent"');
     expect(dataIntegrationRoute).toContain('name: "DataIntegrationFieldTemplate"');
+    expect(dataIntegrationRoute).toContain('name: "DataIntegrationConfig"');
     expect(dataIntegrationRoute).toContain('title: "数据源"');
     expect(dataIntegrationRoute).toContain('title: "数据清洗"');
-    expect(dataIntegrationRoute).toContain('title: "执行节点"');
     expect(dataIntegrationRoute).toContain('title: "字段模板"');
+    expect(dataIntegrationRoute).toContain('title: "数据集成配置"');
     expect(dataIntegrationRoute.indexOf('path: "/data-integration/source"')).toBeLessThan(
       dataIntegrationRoute.indexOf('path: "/data-integration/clean"'),
     );
     expect(dataIntegrationRoute.indexOf('path: "/data-integration/clean"')).toBeLessThan(
-      dataIntegrationRoute.indexOf('path: "/data-integration/agent"'),
-    );
-    expect(dataIntegrationRoute.indexOf('path: "/data-integration/agent"')).toBeLessThan(
       dataIntegrationRoute.indexOf('path: "/data-integration/field-template"'),
+    );
+    expect(dataIntegrationRoute.indexOf('path: "/data-integration/field-template"')).toBeLessThan(
+      dataIntegrationRoute.indexOf('path: "/data-integration/config"'),
     );
     expect(dataIntegrationRoute).not.toContain('path: "/data"');
     expect(existsSync(sourcePath("../../router/routes/modules/data.ts"))).toBe(false);
+    expect(executionRoute).toContain('name: "ExecutionCenter"');
+    expect(executionRoute).toContain('path: "/execution"');
+    expect(executionRoute).toContain('title: "执行中心"');
+    expect(executionRoute).toContain('name: "ExecutionAgent"');
+    expect(executionRoute).toContain('path: "/execution/agent"');
+    expect(executionRoute).toContain('title: "执行节点"');
 
     expect(ruleApi).toContain('"/admin/strategy/set/list"');
     expect(ruleApi).toContain('"/admin/strategy/list"');
@@ -123,10 +132,11 @@ describe("strategy engine and security detection pages", () => {
     expect(ruleApi).toContain('"/admin/strategy/event-queue/list"');
     expect(ruleApi).toContain('"/admin/strategy/event-queue/retry"');
     expect(ruleApi).toContain('"/admin/strategy/runtime/stats"');
-    expect(dataIntegrationApi).toContain('"/admin/data-integration/agent/list"');
-    expect(dataIntegrationApi).toContain('"/admin/data-integration/agent-field/list"');
-    expect(dataIntegrationApi).toContain('"/admin/data-integration/agent-task/list"');
-    expect(dataIntegrationApi).toContain('"/admin/data-integration/agent-shard/list"');
+    expect(dataIntegrationApi).not.toContain('"/admin/data-integration/agent/list"');
+    expect(executionApi).toContain('"/admin/execution/agent/list"');
+    expect(executionApi).toContain('"/admin/execution/agent-field/list"');
+    expect(executionApi).toContain('"/admin/execution/agent-task/list"');
+    expect(executionApi).toContain('"/admin/execution/agent-shard/list"');
     expect(dataIntegrationApi).toContain('"/admin/data-integration/clean/sample"');
     expect(ruleApi).not.toContain('"/admin/strategy/data-source/');
     expect(ruleApi).not.toContain('"/admin/strategy/data-clean/');
@@ -272,7 +282,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ingestTaskPage).toContain("AND");
     expect(ingestTaskPage).toContain("OR");
     expect(ingestTaskPage).toContain("fieldCleanRows");
-    expect(ingestTaskPage).toContain("getDataIntegrationAgentFieldListApi");
+    expect(ingestTaskPage).toContain("getExecutionAgentFieldListApi");
     expect(ingestTaskPage).toContain("同步已采集字段");
     expect(ingestTaskPage).toContain("loadAgentFields");
     expect(ingestTaskPage).toContain("buildFieldCleanSteps");
@@ -366,10 +376,10 @@ describe("strategy engine and security detection pages", () => {
     expect(outputLogPage).toContain("getStrategyOutputLogListApi");
     expect(eventQueuePage).toContain('defineOptions({ name: "StrategyEventQueue" })');
     expect(eventQueuePage).toContain("retryStrategyEventQueueApi");
-    expect(agentPage).toContain('defineOptions({ name: "DataIntegrationAgent" })');
-    expect(agentPage).toContain("getDataIntegrationAgentListApi");
-    expect(agentPage).toContain("getDataIntegrationAgentTaskListApi");
-    expect(agentPage).toContain("getDataIntegrationAgentShardListApi");
+    expect(agentPage).toContain('defineOptions({ name: "ExecutionAgent" })');
+    expect(agentPage).toContain("getExecutionAgentListApi");
+    expect(agentPage).toContain("getExecutionAgentTaskListApi");
+    expect(agentPage).toContain("getExecutionAgentShardListApi");
     expect(agentPage).toContain("在线 Agent");
     expect(agentPage).toContain("运行任务");
     expect(agentPage).toContain("执行分片");

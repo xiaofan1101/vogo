@@ -89,6 +89,9 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		}
 
 		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
+			if recordErr := Security().RecordLoginFailure(ctx, tenantId, user.Username, user.Id); recordErr != nil {
+				g.Log().Warningf(ctx, "记录登录失败风控失败: %v", recordErr)
+			}
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
 
@@ -103,7 +106,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		}
 
 		sessionId := fmt.Sprintf("%d", utility.GenID())
-		accessToken, err := utility.GenerateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds, sessionId)
+		accessToken, err := s.generateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds, sessionId)
 		if err != nil {
 			return gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
 		}
@@ -204,10 +207,34 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			refreshRoleIds = append(refreshRoleIds, v.Int64())
 		}
 
-		token, err = utility.GenerateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId)
+		token, err = s.generateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId)
 		return err
 	})
 	return token, err
+}
+
+func (s *sAuth) generateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string) (string, error) {
+	minutes := Config().RuntimeIntForTenant(ctx, tenantId, "auth.accessTokenExpireMinutes", "", 120)
+	if minutes <= 0 {
+		minutes = 120
+	}
+	return utility.GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, minutes*60)
+}
+
+func (s *sAuth) GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (string, error) {
+	return utility.GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, s.RefreshTokenMaxAgeSecondsForTenant(ctx, tenantId))
+}
+
+func (s *sAuth) RefreshTokenMaxAgeSeconds(ctx context.Context) int {
+	return s.RefreshTokenMaxAgeSecondsForTenant(ctx, tenantIdFromContext(ctx))
+}
+
+func (s *sAuth) RefreshTokenMaxAgeSecondsForTenant(ctx context.Context, tenantId string) int {
+	days := Config().RuntimeIntForTenant(ctx, tenantId, "auth.refreshTokenExpireDays", "", 7)
+	if days <= 0 {
+		days = 7
+	}
+	return days * 24 * 60 * 60
 }
 
 // GetAccessCodes 获取权限码（从数据库查询真实权限）

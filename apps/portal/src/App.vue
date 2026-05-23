@@ -93,6 +93,7 @@ onMounted(loadData);
         <a href="#solutions">方案</a>
         <a href="#pricing">价格</a>
         <a href="#content">内容</a>
+        <a v-if="home?.site?.adminEntryEnabled" href="/admin/">后台</a>
       </nav>
       <a class="nav-action" href="#member">{{ member?.nickname || member?.username || "登录" }}</a>
     </header>

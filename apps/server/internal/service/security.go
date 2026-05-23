@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
@@ -211,6 +212,11 @@ func (s *sSecurity) CheckRequest(ctx context.Context, signal SecuritySignal) (*R
 	if blocked {
 		return buildSecurityDenyDecision(signal.SourceIp, reason), nil
 	}
+	if rateLimited, _, rateErr := s.checkRequestRateLimit(ctx, signal); rateErr != nil {
+		g.Log().Warningf(ctx, "安全限流检查失败: %v", rateErr)
+	} else if rateLimited {
+		return buildSecurityDenyDecision(signal.SourceIp, "请求过于频繁，请稍后再试"), nil
+	}
 	input, classified := buildSecurityRuleInput(signal)
 	if count, countErr := s.securitySignalWindowCount(ctx, signal, 5); countErr == nil {
 		input.Context["count"] = count + 1
@@ -230,11 +236,28 @@ func (s *sSecurity) CheckRequest(ctx context.Context, signal SecuritySignal) (*R
 		if decision.Decision != RuleDecisionAllow {
 			return decision, nil
 		}
-		if classified && event.RiskLevel == "high" {
+		if classified && event.RiskLevel == "high" && Config().RuntimeBool(ctx, "security.request.blockHighRisk", "", true) {
 			return buildSecurityDenyDecision(signal.SourceIp, "高风险攻击探测已阻断"), nil
 		}
 	}
 	return decision, nil
+}
+
+func (s *sSecurity) checkRequestRateLimit(ctx context.Context, signal SecuritySignal) (bool, int64, error) {
+	limit := Config().RuntimeInt(ctx, "security.rateLimit.perMinute", "", 600)
+	if limit <= 0 || signal.SourceIp == "" {
+		return false, 0, nil
+	}
+	key := fmt.Sprintf("security:rate:%s:%s:%s", signal.TenantId, signal.SourceIp, time.Now().Format("200601021504"))
+	value, err := g.Redis().Do(ctx, "INCR", key)
+	if err != nil {
+		return false, 0, err
+	}
+	count := value.Int64()
+	if count == 1 {
+		_, _ = g.Redis().Expire(ctx, key, 70)
+	}
+	return count > int64(limit), count, nil
 }
 
 func (s *sSecurity) writeEvent(ctx context.Context, event SecurityEventRecord) error {
@@ -330,6 +353,38 @@ func (s *sSecurity) IsAccountLocked(ctx context.Context, tenantId, username stri
 		return false, "", err
 	}
 	return row.Id > 0, row.Reason, nil
+}
+
+func (s *sSecurity) RecordLoginFailure(ctx context.Context, tenantId, username string, userId int64) error {
+	maxAttempts := Config().RuntimeIntForTenant(ctx, tenantId, "security.login.maxFailedAttempts", "", 5)
+	if maxAttempts <= 0 {
+		return nil
+	}
+	lockMinutes := Config().RuntimeIntForTenant(ctx, tenantId, "security.login.lockMinutes", "", 30)
+	if lockMinutes <= 0 {
+		lockMinutes = 30
+	}
+	value, err := g.DB().Ctx(ctx).Raw(`
+		SELECT COUNT(*)
+		  FROM sys_login_log
+		 WHERE tenant_id=$1
+		   AND username=$2
+		   AND status=2
+		   AND login_time >= NOW() - (CAST($3 AS text) || ' minutes')::interval`,
+		tenantId, username, lockMinutes,
+	).Value()
+	if err != nil {
+		return err
+	}
+	if value.Int()+1 < maxAttempts {
+		return nil
+	}
+	_, err = g.DB().Ctx(ctx).Exec(ctx, `
+		INSERT INTO sys_security_account_lock (id, tenant_id, username, user_id, reason, expires_at, status, created_at)
+		VALUES ($1,$2,$3,$4,$5,NOW() + (CAST($6 AS text) || ' minutes')::interval,1,NOW())`,
+		utility.GenID(), tenantId, username, userId, "登录失败次数过多", lockMinutes,
+	)
+	return err
 }
 
 func (s *sSecurity) securitySignalWindowCount(ctx context.Context, signal SecuritySignal, minutes int) (int64, error) {

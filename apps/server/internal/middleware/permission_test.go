@@ -154,9 +154,12 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"data-integration:field-template:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/agent/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/execution/agent/list", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"data-integration:agent:list"})
+		t.Assert(codes, []string{"execution:agent:list"})
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/data-integration/agent/list", false)
+		t.Assert(ok, false)
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/data/source/list", false)
 		t.Assert(ok, false)

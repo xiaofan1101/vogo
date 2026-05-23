@@ -70,8 +70,9 @@ async function handleSubmit() {
   const { valid } = await formApi.validate();
   const values = await formApi.getValues();
   if (valid) {
-    localStorage.setItem(REMEMBER_ME_KEY, rememberMe.value ? values?.username : "");
-    localStorage.setItem(REMEMBER_PASSWORD_KEY, rememberMe.value ? values?.password : "");
+    const shouldRemember = props.showRememberMe && rememberMe.value;
+    localStorage.setItem(REMEMBER_ME_KEY, shouldRemember ? values?.username : "");
+    localStorage.setItem(REMEMBER_PASSWORD_KEY, shouldRemember ? values?.password : "");
     emit("submit", values);
   }
 }

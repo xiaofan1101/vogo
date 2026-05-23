@@ -2,6 +2,7 @@ const API_BASE = import.meta.env.VITE_API_BASE || "/api/v1";
 const TENANT_ID = import.meta.env.VITE_TENANT_ID || "";
 
 export interface SiteConfig {
+  adminEntryEnabled: boolean;
   tenantId: string;
   name: string;
   systemName: string;

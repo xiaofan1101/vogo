@@ -362,6 +362,23 @@ CREATE TABLE shared.sys_config (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_config_pkey PRIMARY KEY (id)
 );
+-- shared.app_config
+CREATE TABLE shared.app_config (
+    id bigint NOT NULL,
+    config_key character varying(128) NOT NULL,
+    config_value text DEFAULT ''::text,
+    value_type character varying(32) DEFAULT 'string'::character varying,
+    status smallint DEFAULT 1,
+    sort integer DEFAULT 0,
+    remark text,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT app_config_pkey PRIMARY KEY (id)
+);
 -- shared.sys_cron
 CREATE TABLE shared.sys_cron (
     id bigint NOT NULL,
@@ -890,6 +907,8 @@ CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_del
 CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
 CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
+-- shared.app_config indexes
+CREATE UNIQUE INDEX uk_app_config_key ON shared.app_config USING btree (config_key) WHERE (deleted_at IS NULL);
 -- shared.sys_cron indexes
 CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
 -- shared.sys_cron_log indexes
@@ -1170,6 +1189,7 @@ COMMENT ON TABLE shared.sys_app IS '租户应用表';
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件远端对象延迟删除队列表';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
+COMMENT ON TABLE shared.app_config IS '应用配置表';
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
 COMMENT ON TABLE shared.sys_cron_log IS '定时任务执行日志';
 COMMENT ON TABLE shared.sys_dict_data IS '字典数据表';
@@ -1208,6 +1228,45 @@ VALUES
   (2, 'default', 1, 2, '0/1/', '技术部', '', '', '', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', 1, 2, '0/1/', '市场部', '', '', '', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
 ON CONFLICT DO NOTHING;
+-- seed: shared.sys_config
+INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+VALUES
+  (120001, 'default', 'basic', '平台名称', 'site.name', 'Vogo SaaS 平台', 'string', 1, 1, '用于后台标题和默认展示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120002, 'default', 'basic', '显示后台入口', 'site.adminEntryEnabled', 'true', 'boolean', 1, 2, '官网是否展示后台入口', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120003, 'default', 'basic', '默认首页路径', 'tenant.defaultHomePath', '/dashboard/analytics', 'string', 1, 3, '后台登录后的默认首页', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120004, 'default', 'basic', '维护模式', 'system.maintenance.enabled', 'false', 'boolean', 1, 4, '是否进入系统维护状态', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120005, 'default', 'basic', '维护提示文案', 'system.maintenance.message', '系统维护中，请稍后再试', 'textarea', 1, 5, '维护模式对用户展示的提示', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120006, 'default', 'basic', '系统时区', 'system.timezone', 'Asia/Shanghai', 'string', 1, 6, '系统默认时区', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120021, 'default', 'auth', '访问令牌有效分钟数', 'auth.accessTokenExpireMinutes', '120', 'number', 1, 1, '后台访问令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120022, 'default', 'auth', '刷新令牌有效天数', 'auth.refreshTokenExpireDays', '7', 'number', 1, 2, '后台刷新令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120023, 'default', 'auth', '单账号仅保留一个会话', 'auth.singleSessionOnly', 'false', 'boolean', 1, 3, '启用后同一账号新登录会挤下旧会话', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120024, 'default', 'auth', '启用登录滑块验证', 'auth.loginCaptchaEnabled', 'true', 'boolean', 1, 4, '后台登录是否启用滑块验证', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120025, 'default', 'auth', '允许记住账号', 'auth.rememberAccountEnabled', 'true', 'boolean', 1, 5, '后台登录页是否允许记住账号', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120011, 'default', 'security', '登录失败锁定次数', 'security.login.maxFailedAttempts', '5', 'number', 1, 1, '同一账号连续失败达到该次数后进入锁定流程', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120012, 'default', 'security', '账号锁定分钟数', 'security.login.lockMinutes', '30', 'number', 1, 2, '登录失败触发锁定后的默认锁定时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120013, 'default', 'security', '阻断高风险请求', 'security.request.blockHighRisk', 'true', 'boolean', 1, 3, '安全检测命中高风险后是否直接阻断', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120014, 'default', 'security', '重置后强制改密', 'security.password.forceChangeOnReset', 'true', 'boolean', 1, 4, '管理员重置密码后要求用户首次登录修改密码', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120015, 'default', 'security', '默认封禁分钟数', 'security.ipBlock.defaultMinutes', '60', 'number', 1, 5, '安全封禁动作默认封禁时长', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120016, 'default', 'security', '接口限流每分钟请求数', 'security.rateLimit.perMinute', '600', 'number', 1, 6, '单来源默认接口访问限流阈值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120051, 'default', 'upload', '默认存储驱动', 'upload.driver', 'local', 'select', 1, 1, '附件上传默认存储驱动', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120054, 'default', 'upload', '签名链接有效秒数', 'upload.signUrlExpireSeconds', '300', 'number', 1, 4, '私有文件临时访问链接有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120055, 'default', 'upload', '本地存储目录', 'upload.localPath', './resource/upload', 'string', 1, 5, '本地附件存储目录', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120056, 'default', 'upload', '本地访问前缀', 'upload.publicPrefix', '/api/v1/upload', 'string', 1, 6, '本地附件访问 URL 前缀', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120071, 'default', 'object-storage', 'S3 Endpoint', 'upload.s3.endpoint', '', 'string', 1, 1, 'S3 兼容对象存储 Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120072, 'default', 'object-storage', 'S3 Bucket', 'upload.s3.bucket', '', 'string', 1, 2, 'S3 Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120073, 'default', 'object-storage', 'S3 Region', 'upload.s3.region', 'us-east-1', 'string', 1, 3, 'S3 区域', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120074, 'default', 'object-storage', 'S3 公开访问域名', 'upload.s3.publicBaseUrl', '', 'string', 1, 4, 'S3 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120075, 'default', 'object-storage', 'OSS Endpoint', 'upload.oss.endpoint', '', 'string', 1, 5, 'OSS Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120076, 'default', 'object-storage', 'OSS Bucket', 'upload.oss.bucket', '', 'string', 1, 6, 'OSS Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120077, 'default', 'object-storage', 'OSS 公开访问域名', 'upload.oss.publicBaseUrl', '', 'string', 1, 7, 'OSS 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms,strategy,data-integration', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120064, 'default', 'audit', '安全事件保留天数', 'audit.securityEvent.retentionDays', '365', 'number', 1, 4, '安全检测事件默认保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 5, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL)
+ON CONFLICT DO NOTHING;
 -- seed: shared.admin_menu
 INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1222,9 +1281,10 @@ VALUES
   (205, 'default', 200, 2, '0/200/', 'PostManagement', '岗位管理', '/system/post', '#/views/system/post/index.vue', 'lucide:briefcase', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (206, 'default', 200, 2, '0/200/', 'DictManagement', '字典管理', '/system/dict', '#/views/system/dict/index.vue', 'lucide:book-open', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (207, 'default', 200, 2, '0/200/', 'ConfigManagement', '系统配置', '/system/config', '#/views/system/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', '文件管理', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1201, 'default', 200, 2, '0/200/', 'AppConfigManagement', '应用配置', '/system/app-config', '#/views/system/app-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', '文件管理', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1256,11 +1316,13 @@ VALUES
   (900, 'default', 0, 1, '0/', 'About', '关于', '/about', '#/views/_core/about/index.vue', 'lucide:copyright', 2, '', '', FALSE, FALSE, 1, 9999, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1100, 'default', 0, 1, '0/', 'DataIntegration', '数据集成', '/data-integration', '', 'lucide:database', 1, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1000, 'default', 0, 1, '0/', 'StrategyEngine', '策略引擎', '/strategy', '', 'lucide:workflow', 1, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1300, 'default', 0, 1, '0/', 'ExecutionCenter', '执行中心', '/execution', '', 'lucide:server-cog', 1, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1301, 'default', 1300, 2, '0/1300/', 'ExecutionAgent', '执行节点', '/execution/agent', '#/views/execution/agent/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1001, 'default', 1000, 2, '0/1000/', 'StrategyWorkbench', '工作台', '/strategy/workbench', '#/views/strategy/workbench/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1008, 'default', 1100, 2, '0/1100/', 'DataIntegrationSource', '数据源', '/data-integration/source', '#/views/data-integration/source/index.vue', 'lucide:database', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1014, 'default', 1100, 2, '0/1100/', 'DataIntegrationClean', '数据清洗', '/data-integration/clean', '#/views/data-integration/clean/index.vue', 'lucide:wand-sparkles', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1015, 'default', 1100, 2, '0/1100/', 'DataIntegrationAgent', '执行节点', '/data-integration/agent', '#/views/data-integration/agent/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1003, 'default', 1100, 2, '0/1100/', 'DataIntegrationFieldTemplate', '字段模板', '/data-integration/field-template', '#/views/data-integration/field-template/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1003, 'default', 1100, 2, '0/1100/', 'DataIntegrationFieldTemplate', '字段模板', '/data-integration/field-template', '#/views/data-integration/field-template/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1015, 'default', 1100, 2, '0/1100/', 'DataIntegrationConfig', '数据集成配置', '/data-integration/config', '#/views/data-integration/config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1002, 'default', 1000, 2, '0/1000/', 'StrategyList', '策略管理', '/strategy/list', '#/views/strategy/list/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1009, 'default', 1000, 2, '0/1000/', 'StrategyEventSchema', '事件模型', '/strategy/event-schema', '#/views/strategy/event-schema/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1004, 'default', 1000, 2, '0/1000/', 'StrategyActionList', '动作定义', '/strategy/action', '#/views/strategy/action/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1270,6 +1332,7 @@ VALUES
   (1010, 'default', 1000, 2, '0/1000/', 'StrategyIngestLog', '接入日志', '/strategy/ingest-log', '#/views/strategy/ingest-log/index.vue', 'lucide:inbox', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1012, 'default', 1000, 2, '0/1000/', 'StrategyOutputLog', '输出日志', '/strategy/output-log', '#/views/strategy/output-log/index.vue', 'lucide:logs', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1013, 'default', 1000, 2, '0/1000/', 'StrategyEventQueue', '事件队列', '/strategy/event-queue', '#/views/strategy/event-queue/index.vue', 'lucide:refresh-cw', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1017, 'default', 1000, 2, '0/1000/', 'StrategyConfig', '策略配置', '/strategy/config', '#/views/strategy/config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', '查看分析统计', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2010, 'default', 201, 3, '0/200/201/', 'UserList', '查看用户', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2011, 'default', 201, 3, '0/200/201/', 'UserAdd', '新增用户', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1306,6 +1369,10 @@ VALUES
   (2071, 'default', 207, 3, '0/200/207/', 'ConfigAdd', '新增系统配置', '', '', '', 3, 'system:config:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2072, 'default', 207, 3, '0/200/207/', 'ConfigEdit', '编辑系统配置', '', '', '', 3, 'system:config:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2073, 'default', 207, 3, '0/200/207/', 'ConfigDelete', '删除系统配置', '', '', '', 3, 'system:config:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (12010, 'default', 1201, 3, '0/200/1201/', 'AppConfigList', '查看应用配置', '', '', '', 3, 'system:app-config:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (12011, 'default', 1201, 3, '0/200/1201/', 'AppConfigAdd', '新增应用配置', '', '', '', 3, 'system:app-config:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (12012, 'default', 1201, 3, '0/200/1201/', 'AppConfigEdit', '编辑应用配置', '', '', '', 3, 'system:app-config:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (12013, 'default', 1201, 3, '0/200/1201/', 'AppConfigDelete', '删除应用配置', '', '', '', 3, 'system:app-config:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2082, 'default', 208, 3, '0/200/208/', 'AttachmentDelete', '删除文件', '', '', '', 3, 'system:attachment:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1368,7 +1435,7 @@ VALUES
   (10144, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanStatusButton', '启停数据清洗', '', '', '', 3, 'data-integration:clean:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10145, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanTestButton', '测试数据清洗', '', '', '', 3, 'data-integration:clean:test', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (10146, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanSampleButton', '采样数据清洗字段', '', '', '', 3, 'data-integration:clean:sample', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10150, 'default', 1015, 3, '0/1100/1015/', 'DataIntegrationAgentListButton', '查看执行节点', '', '', '', 3, 'data-integration:agent:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13010, 'default', 1301, 3, '0/1300/1301/', 'ExecutionAgentListButton', '查看执行节点', '', '', '', 3, 'execution:agent:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (100300, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateListButton', '查看字段模板', '', '', '', 3, 'data-integration:field-template:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (100301, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateAddButton', '新增字段模板', '', '', '', 3, 'data-integration:field-template:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (100302, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateEditButton', '编辑字段模板', '', '', '', 3, 'data-integration:field-template:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1642,7 +1709,10 @@ VALUES
   (12049, 'default', 1, 1013, NOW()),
   (12050, 'default', 1, 10130, NOW()),
   (12051, 'default', 1, 10131, NOW()),
-  (12061, 'default', 1, 10150, NOW()),
+  (12061, 'default', 1, 1300, NOW()),
+  (12078, 'default', 1, 1301, NOW()),
+  (12079, 'default', 1, 13010, NOW()),
+  (12080, 'default', 1, 1017, NOW()),
   (12062, 'default', 1, 100300, NOW()),
   (12063, 'default', 1, 100301, NOW()),
   (12064, 'default', 1, 100302, NOW()),
@@ -1700,6 +1770,11 @@ VALUES
   (13040, 'default', 1, 8020, NOW()),
   (13041, 'default', 1, 8030, NOW()),
   (13042, 'default', 1, 8040, NOW()),
+  (15001, 'default', 1, 1201, NOW()),
+  (15002, 'default', 1, 12010, NOW()),
+  (15003, 'default', 1, 12011, NOW()),
+  (15004, 'default', 1, 12012, NOW()),
+  (15005, 'default', 1, 12013, NOW()),
   (14001, 'default', 1, 900, NOW()),
   (14002, 'default', 2, 900, NOW())
 ON CONFLICT DO NOTHING;

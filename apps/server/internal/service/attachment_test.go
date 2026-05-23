@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,22 +36,16 @@ func TestValidateUploadExtension(t *testing.T) {
 	})
 }
 
-func TestScanUploadContentBytes(t *testing.T) {
+func TestAttachmentServiceDoesNotImplementVirusScanning(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.AssertNil(scanUploadContentBytes([]byte("plain invoice file")))
-		t.AssertNE(scanUploadContentBytes([]byte(eicarTestSignature)), nil)
-	})
-}
-
-func TestBuildUploadScanCommand(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		name, args, err := buildUploadScanCommand("clamscan --no-summary", "/tmp/upload.bin")
+		source, err := os.ReadFile("attachment.go")
 		t.AssertNil(err)
-		t.Assert(name, "clamscan")
-		t.Assert(args, []string{"--no-summary", "/tmp/upload.bin"})
 
-		_, _, err = buildUploadScanCommand("", "/tmp/upload.bin")
-		t.AssertNE(err, nil)
+		text := string(source)
+		t.Assert(strings.Contains(text, "upload.scan.clamav"), false)
+		t.Assert(strings.Contains(text, "clamscan"), false)
+		t.Assert(strings.Contains(strings.ToLower(text), "eicar"), false)
+		t.Assert(strings.Contains(text, "scanUploadContent"), false)
 	})
 }
 

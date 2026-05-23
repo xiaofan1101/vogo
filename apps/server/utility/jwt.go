@@ -31,9 +31,15 @@ type MemberJwtClaims struct {
 
 // GenerateAccessToken 生成 AccessToken
 func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string) (string, error) {
-	secret, _ := g.Cfg().Get(ctx, "jwt.accessSecret")
 	expire, _ := g.Cfg().Get(ctx, "jwt.accessExpire", 7200)
+	return GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, expire.Int())
+}
 
+func GenerateAccessTokenWithExpireSeconds(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, expireSeconds int) (string, error) {
+	secret, _ := g.Cfg().Get(ctx, "jwt.accessSecret")
+	if expireSeconds <= 0 {
+		expireSeconds = 7200
+	}
 	claims := JwtClaims{
 		UserId:    userId,
 		TenantId:  tenantId,
@@ -41,7 +47,7 @@ func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username s
 		RoleIds:   roleIds,
 		SessionId: sessionId,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expire.Int()) * time.Second)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Issuer:    "vogo",
 			ID:        sessionId,
@@ -80,12 +86,18 @@ func GenerateMemberAccessToken(ctx context.Context, memberId int64, tenantId, us
 
 // GenerateRefreshToken 生成 RefreshToken
 func GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (string, error) {
-	secret, _ := g.Cfg().Get(ctx, "jwt.refreshSecret")
 	expire, _ := g.Cfg().Get(ctx, "jwt.refreshExpire", 604800)
+	return GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, expire.Int())
+}
 
+func GenerateRefreshTokenWithExpireSeconds(ctx context.Context, userId int64, tenantId, sessionId string, expireSeconds int) (string, error) {
+	secret, _ := g.Cfg().Get(ctx, "jwt.refreshSecret")
+	if expireSeconds <= 0 {
+		expireSeconds = 604800
+	}
 	claims := jwt.RegisteredClaims{
 		Subject:   fmt.Sprintf("%d", userId),
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expire.Int()) * time.Second)),
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		Issuer:    "vogo",
 		Audience:  jwt.ClaimStrings{tenantId},

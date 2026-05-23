@@ -448,7 +448,26 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 	if result.Theme == nil {
 		result.Theme = map[string]interface{}{}
 	}
+	if err := s.applyPublicSystemConfig(ctx, &result); err != nil {
+		g.Log().Warningf(ctx, "加载租户公开系统配置失败: %v", err)
+	}
 	return &result, nil
+}
+
+func (s *sTenant) applyPublicSystemConfig(ctx context.Context, result *v1.TenantPublicConfigRes) error {
+	return s.WithTenantContext(ctx, result.TenantId, func(ctx context.Context) error {
+		siteName := strings.TrimSpace(Config().RuntimeStringForTenant(ctx, result.TenantId, "site.name", "", result.SystemName))
+		if siteName != "" {
+			result.SystemName = siteName
+		}
+		result.AdminEntryEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "site.adminEntryEnabled", "", true)
+		result.DefaultHomePath = Config().RuntimeStringForTenant(ctx, result.TenantId, "tenant.defaultHomePath", "", "/analytics")
+		result.LoginCaptchaEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "auth.loginCaptchaEnabled", "", true)
+		result.RememberAccountEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "auth.rememberAccountEnabled", "", true)
+		result.MaintenanceEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "system.maintenance.enabled", "", false)
+		result.MaintenanceMessage = Config().RuntimeStringForTenant(ctx, result.TenantId, "system.maintenance.message", "", "系统维护中，请稍后再试")
+		return nil
+	})
 }
 
 func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error) bool {
@@ -619,8 +638,8 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 
 		if _, err = tx.ExecContext(ctx,
 			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, status, must_change_password, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, 1, TRUE, $6, $7)`,
-			adminId, tenantId, "admin", hashedPwd, req.ContactName, userId, now,
+			 VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $8)`,
+			adminId, tenantId, "admin", hashedPwd, req.ContactName, Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true), userId, now,
 		); err != nil {
 			return fmt.Errorf("创建租户管理员失败: %v", err)
 		}

@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -42,8 +41,6 @@ type s3AttachmentStorage struct {
 type ossAttachmentStorage struct{}
 
 var attachmentService = &sAttachment{}
-
-const eicarTestSignature = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 
 func Attachment() *sAttachment {
 	return attachmentService
@@ -221,7 +218,7 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64) (*v1.AttachmentSign
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件不存在")
 	}
 
-	expires := normalizeAttachmentSignExpires(g.Cfg().MustGet(ctx, "upload.signUrlExpireSeconds", 300).Int64())
+	expires := normalizeAttachmentSignExpires(Config().RuntimeInt64(ctx, "upload.signUrlExpireSeconds", "upload.signUrlExpireSeconds", 300))
 	now := time.Now().UTC()
 	signedURL, err := signAttachmentObjectURL(ctx, attachment.Driver, attachment.Path, attachment.Url, expires, now)
 	if err != nil {
@@ -278,15 +275,15 @@ func signAttachmentObjectURL(ctx context.Context, driver, path, rawURL string, e
 	case "", "local":
 		return rawURL, nil
 	case "s3", "minio":
-		endpoint := g.Cfg().MustGet(ctx, "upload."+driver+".endpoint", "").String()
-		bucket := g.Cfg().MustGet(ctx, "upload."+driver+".bucket", "").String()
-		region := g.Cfg().MustGet(ctx, "upload."+driver+".region", "us-east-1").String()
+		endpoint := uploadConfigString(ctx, driver, "endpoint", "")
+		bucket := uploadConfigString(ctx, driver, "bucket", "")
+		region := uploadConfigString(ctx, driver, "region", "us-east-1")
 		accessKey := g.Cfg().MustGet(ctx, "upload."+driver+".accessKey", "").String()
 		secretKey := g.Cfg().MustGet(ctx, "upload."+driver+".secretKey", "").String()
 		return buildS3PresignedGetURL(endpoint, bucket, path, region, accessKey, secretKey, expires, now)
 	case "oss":
-		endpoint := g.Cfg().MustGet(ctx, "upload.oss.endpoint", "").String()
-		bucket := g.Cfg().MustGet(ctx, "upload.oss.bucket", "").String()
+		endpoint := uploadConfigString(ctx, "oss", "endpoint", "")
+		bucket := uploadConfigString(ctx, "oss", "bucket", "")
 		accessKey := g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String()
 		secretKey := g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String()
 		return buildOssPresignedGetURL(endpoint, bucket, path, accessKey, secretKey, expires, now)
@@ -299,7 +296,7 @@ func signAttachmentObjectURL(ctx context.Context, driver, path, rawURL string, e
 }
 
 func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
-	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.driver", "local").String()))
+	driver := strings.ToLower(strings.TrimSpace(Config().RuntimeString(ctx, "upload.driver", "upload.driver", "local")))
 	switch driver {
 	case "", "local":
 		return localAttachmentStorage{}, nil
@@ -312,8 +309,13 @@ func attachmentDriver(ctx context.Context) (attachmentStorageDriver, error) {
 	}
 }
 
+func uploadConfigString(ctx context.Context, driver, key, fallback string) string {
+	configKey := "upload." + driver + "." + key
+	return Config().RuntimeString(ctx, configKey, configKey, fallback)
+}
+
 func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq) (*v1.AttachmentUploadReq, error) {
-	maxSizeMb := g.Cfg().MustGet(ctx, "upload.maxSizeMb", 100).Int64()
+	maxSizeMb := Config().RuntimeInt64(ctx, "upload.maxSizeMb", "upload.maxSizeMb", 100)
 	if err := validateUploadSize(req.File.Size, maxSizeMb); err != nil {
 		return nil, err
 	}
@@ -322,21 +324,9 @@ func (localAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1
 	if err := validateUploadExtension(originalName, uploadAllowedExtensions(ctx)); err != nil {
 		return nil, err
 	}
-	file, err := req.File.Open()
-	if err != nil {
-		return nil, err
-	}
-	body, err := io.ReadAll(file)
-	_ = file.Close()
-	if err != nil {
-		return nil, err
-	}
-	if err := scanUploadContent(ctx, body); err != nil {
-		return nil, err
-	}
 
-	uploadRoot := g.Cfg().MustGet(ctx, "upload.localPath", "./resource/upload").String()
-	publicPrefix := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.publicPrefix", "/api/v1/upload").String(), "/")
+	uploadRoot := Config().RuntimeString(ctx, "upload.localPath", "upload.localPath", "./resource/upload")
+	publicPrefix := strings.TrimRight(Config().RuntimeString(ctx, "upload.publicPrefix", "upload.publicPrefix", "/api/v1/upload"), "/")
 	dateDir := time.Now().Format("20060102")
 	dstDir := gfile.Join(uploadRoot, tenantId, dateDir)
 	savedName, err := req.File.Save(dstDir, true)
@@ -364,9 +354,9 @@ func (s s3AttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.
 	if err != nil {
 		return nil, err
 	}
-	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload."+s.driver+".endpoint", "").String(), "/")
-	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".bucket", "").String())
-	region := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".region", "us-east-1").String())
+	endpoint := strings.TrimRight(uploadConfigString(ctx, s.driver, "endpoint", ""), "/")
+	bucket := strings.TrimSpace(uploadConfigString(ctx, s.driver, "bucket", ""))
+	region := strings.TrimSpace(uploadConfigString(ctx, s.driver, "region", "us-east-1"))
 	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".accessKey", "").String())
 	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".secretKey", "").String())
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
@@ -391,7 +381,7 @@ func (s s3AttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.
 		return nil, fmt.Errorf("对象存储上传失败: %s %s", resp.Status, string(raw))
 	}
 
-	object.Url = objectStoragePublicURL(g.Cfg().MustGet(ctx, "upload."+s.driver+".publicBaseUrl", "").String(), object.Key)
+	object.Url = objectStoragePublicURL(uploadConfigString(ctx, s.driver, "publicBaseUrl", ""), object.Key)
 	if object.Url == object.Key {
 		object.Url = targetURL
 	}
@@ -403,8 +393,8 @@ func (ossAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.A
 	if err != nil {
 		return nil, err
 	}
-	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.oss.endpoint", "").String(), "/")
-	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.bucket", "").String())
+	endpoint := strings.TrimRight(uploadConfigString(ctx, "oss", "endpoint", ""), "/")
+	bucket := strings.TrimSpace(uploadConfigString(ctx, "oss", "bucket", ""))
 	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
 	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
@@ -430,7 +420,7 @@ func (ossAttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.A
 		return nil, fmt.Errorf("OSS 上传失败: %s %s", resp.Status, string(raw))
 	}
 
-	object.Url = objectStoragePublicURL(g.Cfg().MustGet(ctx, "upload.oss.publicBaseUrl", "").String(), object.Key)
+	object.Url = objectStoragePublicURL(uploadConfigString(ctx, "oss", "publicBaseUrl", ""), object.Key)
 	if object.Url == object.Key {
 		object.Url = targetURL
 	}
@@ -461,7 +451,7 @@ func (o remoteUploadObject) toUploadReq() *v1.AttachmentUploadReq {
 }
 
 func readRemoteUploadObject(ctx context.Context, tenantId string, req *v1.AttachmentUploadReq, driver string) (*remoteUploadObject, error) {
-	maxSizeMb := g.Cfg().MustGet(ctx, "upload.maxSizeMb", 100).Int64()
+	maxSizeMb := Config().RuntimeInt64(ctx, "upload.maxSizeMb", "upload.maxSizeMb", 100)
 	if err := validateUploadSize(req.File.Size, maxSizeMb); err != nil {
 		return nil, err
 	}
@@ -476,9 +466,6 @@ func readRemoteUploadObject(ctx context.Context, tenantId string, req *v1.Attach
 	defer file.Close()
 	body, err := io.ReadAll(file)
 	if err != nil {
-		return nil, err
-	}
-	if err := scanUploadContent(ctx, body); err != nil {
 		return nil, err
 	}
 	extWithDot := strings.ToLower(filepath.Ext(originalName))
@@ -697,9 +684,9 @@ func deleteAttachmentObject(ctx context.Context, driver, path, rawURL string) er
 }
 
 func deleteS3Object(ctx context.Context, driver, key string) error {
-	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload."+driver+".endpoint", "").String(), "/")
-	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".bucket", "").String())
-	region := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".region", "us-east-1").String())
+	endpoint := strings.TrimRight(uploadConfigString(ctx, driver, "endpoint", ""), "/")
+	bucket := strings.TrimSpace(uploadConfigString(ctx, driver, "bucket", ""))
+	region := strings.TrimSpace(uploadConfigString(ctx, driver, "region", "us-east-1"))
 	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".accessKey", "").String())
 	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".secretKey", "").String())
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" || key == "" {
@@ -724,8 +711,8 @@ func deleteS3Object(ctx context.Context, driver, key string) error {
 }
 
 func deleteOssObject(ctx context.Context, key string) error {
-	endpoint := strings.TrimRight(g.Cfg().MustGet(ctx, "upload.oss.endpoint", "").String(), "/")
-	bucket := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.bucket", "").String())
+	endpoint := strings.TrimRight(uploadConfigString(ctx, "oss", "endpoint", ""), "/")
+	bucket := strings.TrimSpace(uploadConfigString(ctx, "oss", "bucket", ""))
 	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.accessKey", "").String())
 	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.oss.secretKey", "").String())
 	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" || key == "" {
@@ -752,7 +739,7 @@ func deleteOssObject(ctx context.Context, key string) error {
 }
 
 func uploadAllowedExtensions(ctx context.Context) []string {
-	value := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip").String())
+	value := strings.TrimSpace(Config().RuntimeString(ctx, "upload.allowedExt", "upload.allowedExt", ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip"))
 	if value == "" {
 		return nil
 	}
@@ -769,73 +756,6 @@ func uploadAllowedExtensions(ctx context.Context) []string {
 		result = append(result, ext)
 	}
 	return result
-}
-
-func scanUploadContentBytes(body []byte) error {
-	if bytes.Contains(body, []byte(eicarTestSignature)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件安全扫描未通过")
-	}
-	return nil
-}
-
-func scanUploadContent(ctx context.Context, body []byte) error {
-	if err := scanUploadContentBytes(body); err != nil {
-		return err
-	}
-	if !g.Cfg().MustGet(ctx, "upload.scan.clamav.enabled", false).Bool() {
-		return nil
-	}
-	return scanUploadContentByCommand(ctx, body)
-}
-
-func buildUploadScanCommand(command, filePath string) (string, []string, error) {
-	parts := strings.Fields(strings.TrimSpace(command))
-	if len(parts) == 0 {
-		return "", nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "文件扫描命令不能为空")
-	}
-	args := append([]string{}, parts[1:]...)
-	args = append(args, filePath)
-	return parts[0], args, nil
-}
-
-func scanUploadContentByCommand(ctx context.Context, body []byte) error {
-	tempFile, err := os.CreateTemp("", "vogo-upload-scan-*")
-	if err != nil {
-		return err
-	}
-	tempPath := tempFile.Name()
-	defer os.Remove(tempPath)
-	if _, err := tempFile.Write(body); err != nil {
-		_ = tempFile.Close()
-		return err
-	}
-	if err := tempFile.Close(); err != nil {
-		return err
-	}
-
-	command := g.Cfg().MustGet(ctx, "upload.scan.clamav.command", "clamscan --no-summary").String()
-	timeoutSeconds := g.Cfg().MustGet(ctx, "upload.scan.clamav.timeoutSeconds", 30).Int()
-	if timeoutSeconds <= 0 {
-		timeoutSeconds = 30
-	}
-	cmdCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSeconds)*time.Second)
-	defer cancel()
-	name, args, err := buildUploadScanCommand(command, tempPath)
-	if err != nil {
-		return err
-	}
-	output, err := exec.CommandContext(cmdCtx, name, args...).CombinedOutput()
-	if err == nil {
-		return nil
-	}
-	message := strings.TrimSpace(string(output))
-	if len(message) > 512 {
-		message = message[:512]
-	}
-	if message == "" {
-		message = err.Error()
-	}
-	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文件安全扫描未通过: "+message)
 }
 
 func bytesToMegabytes(size int64) int64 {

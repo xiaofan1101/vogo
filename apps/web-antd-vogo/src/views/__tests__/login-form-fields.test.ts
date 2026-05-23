@@ -13,6 +13,9 @@ describe("login form field guidance", () => {
 
     expect(source).toContain('@submit="handleLogin"');
     expect(source).toContain("tenantId: detectedTenantId.value");
+    expect(source).toContain("config.loginCaptchaEnabled !== false");
+    expect(source).toContain("config.rememberAccountEnabled !== false");
+    expect(source).toContain(':show-remember-me="rememberAccountEnabled"');
     expect(source).toContain('placeholder: "请输入管理员账号"');
     expect(source).toContain('placeholder: "请输入登录密码"');
     expect(source).not.toContain("MOCK_USER_OPTIONS");
@@ -28,7 +31,8 @@ describe("login form field guidance", () => {
     );
 
     expect(source).toContain("REMEMBER_ME_PASSWORD_");
-    expect(source).toMatch(/rememberMe\.value \? values\?\.password : ["']{2}/);
+    expect(source).toContain("props.showRememberMe && rememberMe.value");
+    expect(source).toMatch(/shouldRemember \? values\?\.password : ["']{2}/);
     expect(source).toMatch(/formApi\.setFieldValue\(["']password["'], localPassword\)/);
     expect(source).not.toContain("showRememberPassword");
     expect(source).not.toContain("rememberPassword");

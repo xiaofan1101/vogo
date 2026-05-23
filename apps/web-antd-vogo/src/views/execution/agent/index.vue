@@ -4,21 +4,21 @@ import { computed, onMounted, ref } from "vue";
 import { message } from "ant-design-vue";
 
 import {
-  type DataIntegrationApi,
-  getDataIntegrationAgentListApi,
-  getDataIntegrationAgentShardListApi,
-  getDataIntegrationAgentTaskListApi,
-} from "#/api/data-integration/data-integration";
+  type ExecutionApi,
+  getExecutionAgentListApi,
+  getExecutionAgentShardListApi,
+  getExecutionAgentTaskListApi,
+} from "#/api/execution/agent";
 
-defineOptions({ name: "DataIntegrationAgent" });
+defineOptions({ name: "ExecutionAgent" });
 
 const loading = ref(false);
 const selectedAgentId = ref<string>();
-const agents = ref<DataIntegrationApi.AgentItem[]>([]);
-const tasks = ref<DataIntegrationApi.AgentTaskItem[]>([]);
-const shards = ref<DataIntegrationApi.AgentShardItem[]>([]);
+const agents = ref<ExecutionApi.AgentItem[]>([]);
+const tasks = ref<ExecutionApi.AgentTaskItem[]>([]);
+const shards = ref<ExecutionApi.AgentShardItem[]>([]);
 
-const onlineAgents = computed(() => agents.value.length);
+const onlineAgents = computed(() => agents.value.filter((item) => item.online).length);
 const runningTasks = computed(() => tasks.value.filter((item) => item.status === "running").length);
 const runningShards = computed(
   () =>
@@ -28,6 +28,8 @@ const runningShards = computed(
 const agentColumns = [
   { dataIndex: "agentId", title: "Agent ID" },
   { dataIndex: "hostname", title: "主机名" },
+  { dataIndex: "online", title: "在线状态", width: 110 },
+  { dataIndex: "dispatchAllowed", title: "派发状态", width: 110 },
   { dataIndex: "capabilities", title: "能力" },
   { dataIndex: "availableSlots", title: "可用 Slot", width: 120 },
   { dataIndex: "version", title: "版本", width: 110 },
@@ -74,11 +76,11 @@ function agentStatusColor(status?: string) {
   }
 }
 
-function taskRowKey(record: DataIntegrationApi.AgentTaskItem) {
+function taskRowKey(record: ExecutionApi.AgentTaskItem) {
   return `${record.agentId}-${record.taskId}`;
 }
 
-function shardRowKey(record: DataIntegrationApi.AgentShardItem) {
+function shardRowKey(record: ExecutionApi.AgentShardItem) {
   return `${record.agentId}-${record.shardKey}`;
 }
 
@@ -87,9 +89,9 @@ async function loadData() {
   try {
     const params = selectedAgentId.value ? { agentId: selectedAgentId.value } : undefined;
     const [agentRes, taskRes, shardRes] = await Promise.all([
-      getDataIntegrationAgentListApi(),
-      getDataIntegrationAgentTaskListApi(params),
-      getDataIntegrationAgentShardListApi(params),
+      getExecutionAgentListApi(),
+      getExecutionAgentTaskListApi(params),
+      getExecutionAgentShardListApi(params),
     ]);
     agents.value = agentRes.items;
     tasks.value = taskRes.items;
@@ -158,6 +160,16 @@ onMounted(loadData);
               </a-tag>
             </a-space>
           </template>
+          <template v-else-if="column.dataIndex === 'online'">
+            <a-tag :color="record.online ? 'green' : 'default'">
+              {{ record.online ? "在线" : "离线" }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'dispatchAllowed'">
+            <a-tag :color="record.dispatchAllowed ? 'green' : 'orange'">
+              {{ record.dispatchAllowed ? "已授权" : "未授权" }}
+            </a-tag>
+          </template>
           <template v-else-if="column.dataIndex === 'availableSlots'">
             {{ record.availableSlots }} / {{ record.totalSlots }}
           </template>
@@ -208,16 +220,10 @@ onMounted(loadData);
 .rule-agent-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .rule-agent-filter {
   width: 220px;
-}
-
-@media (max-width: 768px) {
-  .rule-agent-stats {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

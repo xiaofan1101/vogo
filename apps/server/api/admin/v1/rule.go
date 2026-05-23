@@ -280,6 +280,23 @@ type DataIntegrationIngestRes struct {
 	RuleIds  []string `json:"ruleIds"`
 }
 
+type DataIntegrationAgentEnrollReq struct {
+	g.Meta       `path:"/agent/enroll" method:"post" tags:"数据集成" summary:"执行节点注册"`
+	AgentId      string   `json:"agentId" v:"required#Agent ID不能为空"`
+	Hostname     string   `json:"hostname"`
+	Capabilities []string `json:"capabilities"`
+	EnrollToken  string   `json:"enrollToken" v:"required#注册令牌不能为空"`
+	CsrPem       string   `json:"csrPem" v:"required#CSR不能为空"`
+}
+
+type DataIntegrationAgentEnrollRes struct {
+	AgentId          string `json:"agentId"`
+	CertificatePem   string `json:"certificatePem"`
+	CaCertificatePem string `json:"caCertificatePem"`
+	Fingerprint      string `json:"fingerprint"`
+	DispatchAllowed  bool   `json:"dispatchAllowed"`
+}
+
 type StrategySetListReq struct {
 	g.Meta   `path:"/set/list" method:"get" tags:"策略引擎" summary:"获取策略集列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
@@ -738,13 +755,15 @@ type DataIntegrationAgentListRes struct {
 }
 
 type DataIntegrationAgentItem struct {
-	AgentId        string   `json:"agentId"`
-	Hostname       string   `json:"hostname"`
-	Version        string   `json:"version"`
-	Capabilities   []string `json:"capabilities"`
-	TotalSlots     int      `json:"totalSlots"`
-	AvailableSlots int      `json:"availableSlots"`
-	LastSeenAt     string   `json:"lastSeenAt"`
+	AgentId         string   `json:"agentId"`
+	Hostname        string   `json:"hostname"`
+	Version         string   `json:"version"`
+	Capabilities    []string `json:"capabilities"`
+	DispatchAllowed bool     `json:"dispatchAllowed"`
+	Online          bool     `json:"online"`
+	TotalSlots      int      `json:"totalSlots"`
+	AvailableSlots  int      `json:"availableSlots"`
+	LastSeenAt      string   `json:"lastSeenAt"`
 }
 
 type DataIntegrationAgentFieldListReq struct {

@@ -2340,12 +2340,11 @@ func (s *sRule) PublishEvent(ctx context.Context, event RuleEvent) error {
 	if event.TenantId == "" {
 		event.TenantId = tenantIdFromContext(ctx)
 	}
-	payload, _ := json.Marshal(event.Payload)
 	_, err := dao.SysRuleEventQueue.Ctx(ctx).Data(do.SysRuleEventQueue{
 		Id:          utility.GenID(),
 		TenantId:    event.TenantId,
 		EventType:   event.EventType,
-		Payload:     gjson.New(string(payload)),
+		Payload:     gjson.New(encodeRuleAny(event.Payload)),
 		Status:      "pending",
 		ScheduledAt: gtime.Now(),
 	}).Insert()
@@ -2727,12 +2726,16 @@ func normalizeRuleEndpointConfigLoadError(err error, label string) error {
 }
 
 func encodeRuleAny(value any) string {
+	return encodeRuleAnyWithFallback(value, "{}")
+}
+
+func encodeRuleAnyWithFallback(value any, fallback string) string {
 	if value == nil {
-		return "{}"
+		return fallback
 	}
 	raw, err := json.Marshal(value)
 	if err != nil || len(raw) == 0 || string(raw) == "null" {
-		return "{}"
+		return fallback
 	}
 	return string(raw)
 }
@@ -3216,9 +3219,6 @@ func (s *sRule) writeRuleSecurityEvent(ctx context.Context, tenantId, attackType
 }
 
 func (s *sRule) recordExecutionLog(ctx context.Context, tenantId string, ruleId int64, eventType, decision string, matched bool, input map[string]any, output any, actionResult any, evalErr error, duration time.Duration) error {
-	inputJSON, _ := json.Marshal(input)
-	outputJSON, _ := json.Marshal(output)
-	actionJSON, _ := json.Marshal(actionResult)
 	errText := ""
 	if evalErr != nil {
 		errText = evalErr.Error()
@@ -3230,9 +3230,9 @@ func (s *sRule) recordExecutionLog(ctx context.Context, tenantId string, ruleId 
 		EventType:    eventType,
 		Decision:     decision,
 		Matched:      matched,
-		Input:        gjson.New(string(inputJSON)),
-		Output:       gjson.New(string(outputJSON)),
-		ActionResult: gjson.New(string(actionJSON)),
+		Input:        gjson.New(encodeRuleAny(input)),
+		Output:       gjson.New(encodeRuleAny(output)),
+		ActionResult: gjson.New(encodeRuleAnyWithFallback(actionResult, "[]")),
 		Error:        errText,
 		Duration:     int(duration.Milliseconds()),
 	}).Insert()

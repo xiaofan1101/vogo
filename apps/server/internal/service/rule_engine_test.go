@@ -13,9 +13,12 @@ import (
 	"time"
 
 	"github.com/IBM/sarama"
+	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
 	"github.com/gogf/gf/v2/test/gtest"
 
 	v1 "vogo/api/admin/strategy"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 func TestRuleConditionCELDecisionVariables(t *testing.T) {
@@ -62,6 +65,50 @@ func TestRuleEndpointConfigLoaderNormalizesNoRows(t *testing.T) {
 		wrapped := normalizeRuleEndpointConfigLoadError(fmt.Errorf("scan: %w", sql.ErrNoRows), "输出目标")
 		t.AssertNE(wrapped, nil)
 		t.Assert(strings.Contains(wrapped.Error(), "输出目标不存在或已删除"), true)
+	})
+}
+
+func TestRuleExecutionLogNilActionResultUsesEmptyArray(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		ctx := context.Background()
+		eventType := fmt.Sprintf("test.nil-action-result.%d", time.Now().UnixNano())
+
+		err := Tenant().WithTenantContext(ctx, "default", func(ctx context.Context) error {
+			logErr := Rule().recordExecutionLog(
+				ctx,
+				"default",
+				0,
+				eventType,
+				string(RuleDecisionAllow),
+				false,
+				map[string]any{"tenantId": "default"},
+				map[string]any{"decision": RuleDecisionAllow},
+				nil,
+				nil,
+				time.Millisecond,
+			)
+			t.AssertNil(logErr)
+			if logErr != nil {
+				return logErr
+			}
+
+			var row struct {
+				ActionResult string `json:"action_result"`
+			}
+			scanErr := dao.SysRuleExecutionLog.Ctx(ctx).
+				Fields("action_result::text AS action_result").
+				Where(do.SysRuleExecutionLog{TenantId: "default", EventType: eventType}).
+				Scan(&row)
+			t.AssertNil(scanErr)
+			t.Assert(row.ActionResult, "[]")
+
+			_, deleteErr := dao.SysRuleExecutionLog.Ctx(ctx).
+				Where(do.SysRuleExecutionLog{TenantId: "default", EventType: eventType}).
+				Delete()
+			t.AssertNil(deleteErr)
+			return deleteErr
+		})
+		t.AssertNil(err)
 	})
 }
 

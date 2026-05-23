@@ -1,4 +1,4 @@
-package service
+package {{.ModulePath}}
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/{{.ModulePath}}"
 	"vogo/internal/consts"
 	"vogo/utility"
 )

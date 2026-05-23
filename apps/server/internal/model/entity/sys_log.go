@@ -1,0 +1,27 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package entity
+
+import (
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// SysLog is the golang structure for table sys_log.
+type SysLog struct {
+	Id           int64       `json:"id"            orm:"id"            description:""`
+	TenantId     string      `json:"tenant_id"     orm:"tenant_id"     description:""`
+	Title        string      `json:"title"         orm:"title"         description:""`
+	Method       string      `json:"method"        orm:"method"        description:""`
+	Url          string      `json:"url"           orm:"url"           description:""`
+	Ip           string      `json:"ip"            orm:"ip"            description:""`
+	UserAgent    string      `json:"user_agent"    orm:"user_agent"    description:""`
+	RequestBody  string      `json:"request_body"  orm:"request_body"  description:""`
+	ResponseBody string      `json:"response_body" orm:"response_body" description:""`
+	Status       int         `json:"status"        orm:"status"        description:""`
+	Duration     int         `json:"duration"      orm:"duration"      description:""`
+	UserId       int64       `json:"user_id"       orm:"user_id"       description:""`
+	Username     string      `json:"username"      orm:"username"      description:""`
+	CreatedAt    *gtime.Time `json:"created_at"    orm:"created_at"    description:""`
+}

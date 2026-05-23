@@ -16,9 +16,12 @@ import (
 	"time"
 
 	"github.com/IBM/sarama"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	xdgscram "github.com/xdg-go/scram"
 
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -888,12 +891,18 @@ func (s *sRule) recordRuleIngestLog(ctx context.Context, id int64, source dataIn
 	}
 	payloadJSON := encodeRuleConfig(payload)
 	ruleIdsBytes, _ := json.Marshal(ruleIds)
-	_, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_data_integration_clean_log
-		    (id, tenant_id, source_id, source_code, event_type, payload, decision, matched_rule_ids, status, error, created_at)
-		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),$7,CAST($8 AS jsonb),$9,$10,NOW())`,
-		id, source.TenantId, source.Id, source.Code, source.EventType, payloadJSON, decision, string(ruleIdsBytes), status, errorText,
-	)
+	_, err := dao.SysDataIntegrationCleanLog.Ctx(ctx).Data(do.SysDataIntegrationCleanLog{
+		Id:             id,
+		TenantId:       source.TenantId,
+		SourceId:       source.Id,
+		SourceCode:     source.Code,
+		EventType:      source.EventType,
+		Payload:        gjson.New(payloadJSON),
+		Decision:       decision,
+		MatchedRuleIds: gjson.New(string(ruleIdsBytes)),
+		Status:         status,
+		Error:          errorText,
+	}).Insert()
 	return err
 }
 
@@ -910,10 +919,10 @@ func (s *sRule) updateDataIntegrationSourceConfig(ctx context.Context, source da
 	if err != nil {
 		return err
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_data_integration_source SET config=CAST($1 AS jsonb), updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
-		encodeRuleConfig(encrypted), source.Id, source.TenantId,
-	)
+	_, err = dao.SysDataIntegrationSource.Ctx(ctx).
+		Where(do.SysDataIntegrationSource{Id: source.Id, TenantId: source.TenantId}).
+		Data(do.SysDataIntegrationSource{Config: gjson.New(encodeRuleConfig(encrypted))}).
+		Update()
 	return err
 }
 
@@ -922,10 +931,10 @@ func (s *sRule) updateDataIntegrationCleanTaskConfig(ctx context.Context, source
 	if err != nil {
 		return err
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_data_integration_clean_task SET config=CAST($1 AS jsonb), updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
-		encodeRuleConfig(encrypted), source.TaskId, source.TenantId,
-	)
+	_, err = dao.SysDataIntegrationCleanTask.Ctx(ctx).
+		Where(do.SysDataIntegrationCleanTask{Id: source.TaskId, TenantId: source.TenantId}).
+		Data(do.SysDataIntegrationCleanTask{Config: gjson.New(encodeRuleConfig(encrypted))}).
+		Update()
 	return err
 }
 

@@ -5,16 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
-	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/devtool"
 	"vogo/hack/cli/generator"
 	"vogo/hack/cli/parser"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -62,17 +64,16 @@ func (s *sGen) GetTableList(ctx context.Context, req *v1.GenTableListReq) (v1.Ge
 	}
 
 	// 查询已导入的表名
-	var imported []string
-	err = g.DB().Ctx(ctx).Raw(
-		"SELECT table_name FROM gen_codes WHERE tenant_id = $1 AND deleted_at IS NULL",
-		tenantId,
-	).Scan(&imported)
+	importedVals, err := dao.GenCodes.Ctx(ctx).
+		Fields("table_name").
+		Where(do.GenCodes{TenantId: tenantId}).
+		Array()
 	if err != nil {
 		return nil, err
 	}
-	importedMap := make(map[string]bool, len(imported))
-	for _, name := range imported {
-		importedMap[name] = true
+	importedMap := make(map[string]bool, len(importedVals))
+	for _, name := range importedVals {
+		importedMap[name.String()] = true
 	}
 
 	// 过滤
@@ -160,48 +161,32 @@ func (s *sGen) GetColumnList(ctx context.Context, req *v1.GenColumnListReq) (v1.
 func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "tenant_id = $1 AND deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.GenType > 0 {
-		where += fmt.Sprintf(" AND gen_type = $%d", argIdx)
-		args = append(args, req.GenType)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.GenCodes.Ctx(ctx).Where(do.GenCodes{TenantId: tenantId})
+		if req.GenType > 0 {
+			model = model.Where("gen_type", req.GenType)
+		}
+		if req.VarName != "" {
+			model = model.Where("var_name ILIKE ?", "%"+req.VarName+"%")
+		}
+		if req.GenStatus >= 0 {
+			model = model.Where("gen_status", req.GenStatus)
+		}
+		return model
 	}
 
-	if req.VarName != "" {
-		where += fmt.Sprintf(" AND var_name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.VarName+"%")
-		argIdx++
-	}
-
-	if req.GenStatus >= 0 {
-		where += fmt.Sprintf(" AND gen_status = $%d", argIdx)
-		args = append(args, req.GenStatus)
-		argIdx++
-	}
-
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM gen_codes WHERE "+where, countArgs...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(
-		"SELECT id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at FROM gen_codes WHERE %s ORDER BY id DESC LIMIT $%d OFFSET $%d",
-		where, argIdx, argIdx+1,
-	)
-	args = append(args, req.PageSize, offset)
-
 	var result []v1.GenCodesItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	if err = buildModel().
+		Fields("id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at").
+		Order("id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
@@ -216,10 +201,10 @@ func (s *sGen) Detail(ctx context.Context, req *v1.GenDetailReq) (*v1.GenDetailR
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	var result v1.GenDetailRes
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		req.Id, tenantId,
-	).Scan(&result)
+	err := dao.GenCodes.Ctx(ctx).
+		Fields("id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at").
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Scan(&result)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +216,6 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	// 新建时如果没有提供字段配置，自动推断
 	if req.Id == 0 && (req.MasterColumns == "" || req.MasterColumns == "[]") {
@@ -256,10 +240,24 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 	}
 
 	if req.Id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE gen_codes SET gen_type=$1, gen_template=$2, var_name=$3, db_name=$4, table_name=$5, table_comment=$6, module_name=$7, business_name=$8, schema_name=$9, options=$10, master_columns=$11, remark=$12, updated_by=$13, updated_at=$14 WHERE id=$15 AND tenant_id=$16 AND deleted_at IS NULL`,
-			req.GenType, req.GenTemplate, req.VarName, req.DbName, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.Options, req.MasterColumns, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.GenCodes.Ctx(ctx).
+			Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+			Data(do.GenCodes{
+				GenType:       req.GenType,
+				GenTemplate:   req.GenTemplate,
+				VarName:       req.VarName,
+				DbName:        req.DbName,
+				TableName:     req.TableName,
+				TableComment:  req.TableComment,
+				ModuleName:    req.ModuleName,
+				BusinessName:  req.BusinessName,
+				SchemaName:    req.SchemaName,
+				Options:       gjson.New(req.Options),
+				MasterColumns: gjson.New(req.MasterColumns),
+				Remark:        req.Remark,
+				UpdatedBy:     userId,
+			}).
+			Update()
 		if err != nil {
 			return nil, err
 		}
@@ -267,10 +265,23 @@ func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesE
 	}
 
 	id := utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO gen_codes (id, tenant_id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, schema_name, options, master_columns, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-		id, tenantId, req.GenType, req.GenTemplate, req.VarName, req.DbName, req.TableName, req.TableComment, req.ModuleName, req.BusinessName, req.SchemaName, req.Options, req.MasterColumns, req.Remark, userId, now,
-	)
+	_, err := dao.GenCodes.Ctx(ctx).Data(do.GenCodes{
+		Id:            id,
+		TenantId:      tenantId,
+		GenType:       req.GenType,
+		GenTemplate:   req.GenTemplate,
+		VarName:       req.VarName,
+		DbName:        req.DbName,
+		TableName:     req.TableName,
+		TableComment:  req.TableComment,
+		ModuleName:    req.ModuleName,
+		BusinessName:  req.BusinessName,
+		SchemaName:    req.SchemaName,
+		Options:       gjson.New(req.Options),
+		MasterColumns: gjson.New(req.MasterColumns),
+		Remark:        req.Remark,
+		CreatedBy:     userId,
+	}).Insert()
 	if err != nil {
 		return nil, err
 	}
@@ -282,14 +293,17 @@ func (s *sGen) Delete(ctx context.Context, ids []int64) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE gen_codes SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.GenCodes.Ctx(ctx).
+			Where(do.GenCodes{Id: id, TenantId: tenantId}).
+			Data(do.GenCodes{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.GenCodes.Ctx(ctx).
+			Where(do.GenCodes{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -308,10 +322,10 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 		MasterColumns *gjson.Json `json:"master_columns"`
 	}
 	var cfg configRow
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT table_name, schema_name, gen_type, master_columns FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		req.Id, tenantId,
-	).Scan(&cfg)
+	err := dao.GenCodes.Ctx(ctx).
+		Fields("table_name, schema_name, gen_type, master_columns").
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Scan(&cfg)
 	if err != nil {
 		return err
 	}
@@ -345,10 +359,10 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 		return fmt.Errorf("序列化字段配置失败: %w", err)
 	}
 
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE gen_codes SET master_columns = $1, updated_at = NOW() WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL",
-		string(columnsJson), req.Id, tenantId,
-	)
+	_, err = dao.GenCodes.Ctx(ctx).
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Data(do.GenCodes{MasterColumns: gjson.New(string(columnsJson))}).
+		Update()
 	return err
 }
 
@@ -364,10 +378,10 @@ func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPrevi
 		SchemaName   string `json:"schema_name"`
 	}
 	var cfg genConfig
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT table_name, table_comment, module_name, schema_name FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		req.Id, tenantId,
-	).Scan(&cfg)
+	err := dao.GenCodes.Ctx(ctx).
+		Fields("table_name, table_comment, module_name, schema_name").
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Scan(&cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -454,10 +468,10 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 		SchemaName   string `json:"schema_name"`
 	}
 	var cfg genConfig
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT table_name, table_comment, module_name, schema_name FROM gen_codes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		req.Id, tenantId,
-	).Scan(&cfg)
+	err := dao.GenCodes.Ctx(ctx).
+		Fields("table_name, table_comment, module_name, schema_name").
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Scan(&cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -527,10 +541,10 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 	}
 
 	// 更新生成状态
-	_, _ = g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE gen_codes SET gen_status = 1, updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		req.Id, tenantId,
-	)
+	_, _ = dao.GenCodes.Ctx(ctx).
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Data(do.GenCodes{GenStatus: 1}).
+		Update()
 
 	return &v1.GenExecuteRes{Files: generatedFiles}, nil
 }
@@ -570,9 +584,11 @@ func (s *sGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (*v1.GenSelec
 		DictName string `json:"dict_name"`
 	}
 	var dicts []dictRow
-	_ = g.DB().Ctx(ctx).Raw(
-		"SELECT type AS dict_type, name AS dict_name FROM sys_dict_type WHERE deleted_at IS NULL AND status = 1 ORDER BY id",
-	).Scan(&dicts)
+	_ = dao.SysDictType.Ctx(ctx).
+		Fields("type AS dict_type, name AS dict_name").
+		Where(do.SysDictType{Status: 1}).
+		Order("id ASC").
+		Scan(&dicts)
 	for _, d := range dicts {
 		res.DictTypes = append(res.DictTypes, v1.GenSelectOption{Value: d.DictType, Label: d.DictName})
 	}

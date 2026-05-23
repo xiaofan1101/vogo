@@ -2,14 +2,13 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"time"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/database/gdb"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -23,45 +22,32 @@ func Cron() *sCron {
 
 // List 获取定时任务分页列表
 func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
-
-	where := "tenant_id = $1 AND deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Name != "" {
-		where += fmt.Sprintf(" AND name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Name+"%")
-		argIdx++
-	}
-	if req.GroupName != "" {
-		where += fmt.Sprintf(" AND group_name = $%d", argIdx)
-		args = append(args, req.GroupName)
-		argIdx++
-	}
-	if req.Status > 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: tenantIdFromContext(ctx)})
+		if req.Name != "" {
+			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+		}
+		if req.GroupName != "" {
+			model = model.Where("group_name", req.GroupName)
+		}
+		if req.Status > 0 {
+			model = model.Where("status", req.Status)
+		}
+		return model
 	}
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_cron WHERE "+where, countArgs...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
-
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_at FROM sys_cron WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 
 	var result []v1.CronItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	if err := buildModel().
+		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_at").
+		Order("sort ASC, id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
@@ -73,16 +59,23 @@ func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes,
 
 // Edit 创建或更新定时任务
 func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
-
 	if req.Id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_cron SET name=$1, group_name=$2, invoke_target=$3, cron_expression=$4, misfire_policy=$5, concurrent=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11 WHERE id=$12 AND tenant_id=$13 AND deleted_at IS NULL`,
-			req.Name, req.GroupName, req.InvokeTarget, req.CronExpression, req.MisfirePolicy, req.Concurrent, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.SysCron.Ctx(ctx).
+			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
+			Where("id", req.Id).
+			Data(do.SysCron{
+				Name:           req.Name,
+				GroupName:      req.GroupName,
+				InvokeTarget:   req.InvokeTarget,
+				CronExpression: req.CronExpression,
+				MisfirePolicy:  req.MisfirePolicy,
+				Concurrent:     req.Concurrent,
+				Status:         req.Status,
+				Sort:           req.Sort,
+				Remark:         req.Remark,
+				UpdatedBy:      userIdFromContext(ctx),
+			}).
+			Update()
 		if err != nil {
 			return err
 		}
@@ -95,10 +88,20 @@ func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
 	}
 
 	id := utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-		id, tenantId, req.Name, req.GroupName, req.InvokeTarget, req.CronExpression, req.MisfirePolicy, req.Concurrent, req.Status, req.Sort, req.Remark, userId, now,
-	)
+	_, err := dao.SysCron.Ctx(ctx).Data(do.SysCron{
+		Id:             id,
+		TenantId:       tenantIdFromContext(ctx),
+		Name:           req.Name,
+		GroupName:      req.GroupName,
+		InvokeTarget:   req.InvokeTarget,
+		CronExpression: req.CronExpression,
+		MisfirePolicy:  req.MisfirePolicy,
+		Concurrent:     req.Concurrent,
+		Status:         req.Status,
+		Sort:           req.Sort,
+		Remark:         req.Remark,
+		CreatedBy:      userIdFromContext(ctx),
+	}).Insert()
 	if err != nil {
 		return err
 	}
@@ -110,17 +113,18 @@ func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
 
 // Delete 删除定时任务
 func (s *sCron) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
-
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_cron SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.SysCron.Ctx(ctx).
+			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
+			Where("id", id).
+			Data(do.SysCron{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysCron.Ctx(ctx).
+			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
+			Where("id", id).
+			Delete(); err != nil {
 			return err
 		}
 		CronEngine().RemoveTask(ctx, id)
@@ -130,15 +134,11 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 
 // SetStatus 修改定时任务状态
 func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
-
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_cron SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		status, userId, now, id, tenantId,
-	)
+	_, err := dao.SysCron.Ctx(ctx).
+		Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
+		Where("id", id).
+		Data(do.SysCron{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	if err != nil {
 		return err
 	}
@@ -150,10 +150,11 @@ func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
 			CronExpression string `json:"cron_expression"`
 			Concurrent     bool   `json:"concurrent"`
 		}
-		err = g.DB().Ctx(ctx).Raw(
-			"SELECT name, invoke_target, cron_expression, concurrent FROM sys_cron WHERE id = $1 AND tenant_id = $2",
-			id, tenantId,
-		).Scan(&task)
+		err = dao.SysCron.Ctx(ctx).
+			Fields("name,invoke_target,cron_expression,concurrent").
+			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
+			Where("id", id).
+			Scan(&task)
 		if err == nil && task.Name != "" {
 			_ = CronEngine().AddTask(ctx, id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent)
 		}

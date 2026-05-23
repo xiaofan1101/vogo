@@ -1,0 +1,39 @@
+package system
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/net/ghttp"
+
+	v1 "vogo/api/admin/system"
+	"vogo/internal/consts"
+	"vogo/internal/service"
+)
+
+var Menu = cMenu{}
+
+type cMenu struct{}
+
+// GetAllMenus 获取用户菜单树（前端动态路由用）
+func (c *cMenu) GetAllMenus(ctx context.Context, req *v1.GetAllMenusReq) (res v1.GetAllMenusRes, err error) {
+	r := ghttp.RequestFromCtx(ctx)
+	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	return service.Menu().GetAllMenus(ctx, userId)
+}
+
+// List 获取菜单管理列表
+func (c *cMenu) List(ctx context.Context, req *v1.MenuListReq) (res v1.MenuListRes, err error) {
+	return service.Menu().List(ctx)
+}
+
+// Edit 创建或更新菜单
+func (c *cMenu) Edit(ctx context.Context, req *v1.MenuEditReq) (res *v1.MenuEditRes, err error) {
+	err = service.Menu().Edit(ctx, req)
+	return &v1.MenuEditRes{}, err
+}
+
+// Delete 删除菜单
+func (c *cMenu) Delete(ctx context.Context, req *v1.MenuDeleteReq) (res *v1.MenuDeleteRes, err error) {
+	err = service.Menu().Delete(ctx, req.Ids)
+	return &v1.MenuDeleteRes{}, err
+}

@@ -18,14 +18,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gfile"
+	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/common"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -80,52 +84,44 @@ func (s *sAttachment) ProcessDeleteQueue(ctx context.Context) error {
 func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.AttachmentListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "a.tenant_id = $1 AND a.deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Name != "" {
-		where += fmt.Sprintf(" AND a.name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Name+"%")
-		argIdx++
-	}
-	if req.Ext != "" {
-		where += fmt.Sprintf(" AND a.ext = $%d", argIdx)
-		args = append(args, req.Ext)
-		argIdx++
-	}
-	if req.Driver != "" {
-		where += fmt.Sprintf(" AND a.driver = $%d", argIdx)
-		args = append(args, req.Driver)
-		argIdx++
-	}
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	creatorJoin := buildCreatorDataScopeJoin("a", "creator")
-	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
-	where += dataScopeCondition
-	args = append(args, dataScopeArgs...)
-	argIdx = nextIdx
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_attachment a"+creatorJoin+" WHERE "+where, countArgs...).Value()
+	buildModel := func() *gdb.Model {
+		model := dao.SysAttachment.Ctx(ctx).
+			As("a").
+			LeftJoin("admin_user creator", "creator.id = a.created_by AND creator.tenant_id = a.tenant_id AND creator.deleted_at IS NULL").
+			Where("a.tenant_id", tenantId)
+		if req.Name != "" {
+			model = model.Where("a.name ILIKE ?", "%"+req.Name+"%")
+		}
+		if req.Ext != "" {
+			model = model.Where("a.ext", req.Ext)
+		}
+		if req.Driver != "" {
+			model = model.Where("a.driver", req.Driver)
+		}
+		return applyDataScopeModelCondition(model, dataScopeColumns{
+			Alias:        "creator",
+			UserIdColumn: "id",
+			DeptIdColumn: "dept_id",
+		}, dataScope)
+	}
+
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT a.id, a.name, a.url, a.size, a.ext, a.mime_type, a.driver, a.path, a.status, a.created_by, a.created_at FROM sys_attachment a%s WHERE %s ORDER BY a.created_at DESC, a.id DESC LIMIT $%d OFFSET $%d", creatorJoin, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
 	var result []v1.AttachmentItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	if err := buildModel().
+		Fields("a.id, a.name, a.url, a.size, a.ext, a.mime_type, a.driver, a.path, a.status, a.created_by, a.created_at").
+		Order("a.created_at DESC, a.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
@@ -139,25 +135,47 @@ func (s *sAttachment) List(ctx context.Context, req *v1.AttachmentListReq) (*v1.
 func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now()
 
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_attachment", "a", id); err != nil {
 			return err
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`WITH deleted AS (
-				UPDATE sys_attachment
-				   SET deleted_by=$1, deleted_at=$2
-				 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL
-			 RETURNING id, tenant_id, driver, path, url
-			)
-			INSERT INTO sys_attachment_delete_queue
-				(id, tenant_id, attachment_id, driver, path, url, status, created_at)
-			SELECT $5, tenant_id, id, driver, path, url, 'pending', $2 FROM deleted`,
-			userId, now, id, tenantId, utility.GenID(),
-		)
-		if err != nil {
+		var item struct {
+			Id       int64  `json:"id"`
+			TenantId string `json:"tenant_id"`
+			Driver   string `json:"driver"`
+			Path     string `json:"path"`
+			Url      string `json:"url"`
+		}
+		if err := dao.SysAttachment.Ctx(ctx).
+			Fields("id, tenant_id, driver, path, url").
+			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+			Scan(&item); err != nil {
+			return err
+		}
+		if item.Id == 0 {
+			continue
+		}
+		if _, err := dao.SysAttachment.Ctx(ctx).
+			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+			Data(do.SysAttachment{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysAttachment.Ctx(ctx).
+			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
+			return err
+		}
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).Data(do.SysAttachmentDeleteQueue{
+			Id:           utility.GenID(),
+			TenantId:     item.TenantId,
+			AttachmentId: item.Id,
+			Driver:       item.Driver,
+			Path:         item.Path,
+			Url:          item.Url,
+			Status:       "pending",
+		}).Insert(); err != nil {
 			return err
 		}
 	}
@@ -169,7 +187,6 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	if req.File != nil {
 		driver, err := attachmentDriver(ctx)
@@ -191,10 +208,18 @@ func (s *sAttachment) Upload(ctx context.Context, req *v1.AttachmentUploadReq) (
 	}
 
 	id := utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_attachment (id, tenant_id, name, url, size, ext, mime_type, driver, path, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, tenantId, req.Name, req.Url, req.Size, req.Ext, req.MimeType, req.Driver, req.Path, userId, now,
-	)
+	_, err := dao.SysAttachment.Ctx(ctx).Data(do.SysAttachment{
+		Id:        id,
+		TenantId:  tenantId,
+		Name:      req.Name,
+		Url:       req.Url,
+		Size:      req.Size,
+		Ext:       req.Ext,
+		MimeType:  req.MimeType,
+		Driver:    req.Driver,
+		Path:      req.Path,
+		CreatedBy: userId,
+	}).Insert()
 	if err != nil {
 		return 0, err
 	}
@@ -220,11 +245,10 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64) (*v1.AttachmentSign
 		Path   string `json:"path"`
 		Url    string `json:"url"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, driver, path, url
-		  FROM sys_attachment
-		 WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
-	`, id, tenantId).Scan(&attachment); err != nil {
+	if err := dao.SysAttachment.Ctx(ctx).
+		Fields("id, driver, path, url").
+		Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+		Scan(&attachment); err != nil {
 		return nil, err
 	}
 	if attachment.Id == 0 {
@@ -251,32 +275,34 @@ func (s *sAttachment) processTenantDeleteQueue(ctx context.Context, tenantId str
 		Url    string `json:"url"`
 	}
 	var items []deleteItem
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, driver, path, url
-		  FROM sys_attachment_delete_queue
-		 WHERE tenant_id = $1 AND status = 'pending'
-		 ORDER BY created_at ASC
-		 LIMIT 50
-	`, tenantId).Scan(&items); err != nil {
+	if err := dao.SysAttachmentDeleteQueue.Ctx(ctx).
+		Fields("id, driver, path, url").
+		Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, Status: "pending"}).
+		Order("created_at ASC").
+		Limit(50).
+		Scan(&items); err != nil {
 		return err
 	}
 	for _, item := range items {
 		if err := deleteAttachmentObject(ctx, item.Driver, item.Path, item.Url); err != nil {
-			_, _ = g.DB().Ctx(ctx).Exec(ctx, `
-				UPDATE sys_attachment_delete_queue
-				   SET status = CASE WHEN retry_count >= 4 THEN 'failed' ELSE 'pending' END,
-				       retry_count = retry_count + 1,
-				       error = $1
-				 WHERE id = $2 AND tenant_id = $3
-			`, err.Error(), item.Id, tenantId)
+			_, _ = dao.SysAttachmentDeleteQueue.Ctx(ctx).
+				Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
+				Data(do.SysAttachmentDeleteQueue{
+					Status:     gdb.Raw("CASE WHEN retry_count >= 4 THEN 'failed' ELSE 'pending' END"),
+					RetryCount: gdb.Raw("retry_count + 1"),
+					Error:      err.Error(),
+				}).
+				Update()
 			continue
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_attachment_delete_queue
-			   SET status = 'done', error = '', processed_at = NOW()
-			 WHERE id = $1 AND tenant_id = $2
-		`, item.Id, tenantId)
-		if err != nil {
+		if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).
+			Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
+			Data(do.SysAttachmentDeleteQueue{
+				Status:      "done",
+				Error:       "",
+				ProcessedAt: gtime.Now(),
+			}).
+			Update(); err != nil {
 			return err
 		}
 	}

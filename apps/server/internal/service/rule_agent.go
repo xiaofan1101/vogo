@@ -28,7 +28,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	"vogo/internal/model"
 )
 
 const (
@@ -1161,31 +1161,31 @@ func (s *sRule) loadAgentStrategySinks(ctx context.Context, tenantId string, rul
 	return result, nil
 }
 
-func (s *sRule) AgentEnroll(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq) (*v1.DataIntegrationAgentEnrollRes, error) {
+func (s *sRule) AgentEnroll(ctx context.Context, in model.AgentEnrollInput) (*model.AgentEnrollOutput, error) {
 	config := loadDataIntegrationAgentAccessConfig(ctx)
-	res, err := enrollDataIntegrationAgent(ctx, req, config, time.Now())
+	res, err := enrollDataIntegrationAgent(ctx, in, config, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	if err := persistComputeAgentRegistration(ctx, req, res); err != nil {
+	if err := persistComputeAgentRegistration(ctx, in, res); err != nil {
 		g.Log().Warningf(ctx, "持久化 agent 注册信息失败: %v", err)
 	}
 	return res, nil
 }
 
-func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq, config dataIntegrationAgentAccessConfig, now time.Time) (*v1.DataIntegrationAgentEnrollRes, error) {
-	token, ok := findDataIntegrationAgentEnrollToken(config, req.EnrollToken)
+func enrollDataIntegrationAgent(ctx context.Context, in model.AgentEnrollInput, config dataIntegrationAgentAccessConfig, now time.Time) (*model.AgentEnrollOutput, error) {
+	token, ok := findDataIntegrationAgentEnrollToken(config, in.EnrollToken)
 	if !ok {
 		return nil, fmt.Errorf("agent 注册令牌无效")
 	}
-	csr, err := parseDataIntegrationAgentCSR(req.CsrPem)
+	csr, err := parseDataIntegrationAgentCSR(in.CsrPem)
 	if err != nil {
 		return nil, err
 	}
 	if err := csr.CheckSignature(); err != nil {
 		return nil, fmt.Errorf("agent CSR 签名无效: %w", err)
 	}
-	if csr.Subject.CommonName != "" && csr.Subject.CommonName != req.AgentId {
+	if csr.Subject.CommonName != "" && csr.Subject.CommonName != in.AgentId {
 		return nil, fmt.Errorf("agent CSR 身份与请求不一致")
 	}
 	caCert, caKey, caCertPEM, err := loadOrCreateDataIntegrationAgentCA(config.CA, now)
@@ -1198,7 +1198,7 @@ func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgen
 	}
 	template := &x509.Certificate{
 		SerialNumber:          dataIntegrationAgentSerialNumber(),
-		Subject:               pkix.Name{CommonName: req.AgentId},
+		Subject:               pkix.Name{CommonName: in.AgentId},
 		NotBefore:             now.Add(-time.Minute),
 		NotAfter:              now.Add(time.Duration(ttlHours) * time.Hour),
 		KeyUsage:              x509.KeyUsageDigitalSignature,
@@ -1215,7 +1215,7 @@ func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgen
 	}
 	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
 	fingerprint := dataIntegrationAgentCertificateFingerprint(cert)
-	capabilities := intersectDataIntegrationAgentStrings(req.Capabilities, token.Capabilities)
+	capabilities := intersectDataIntegrationAgentStrings(in.Capabilities, token.Capabilities)
 	if len(capabilities) == 0 {
 		capabilities = normalizeDataIntegrationAgentStrings(token.Capabilities)
 	}
@@ -1225,8 +1225,8 @@ func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgen
 	}
 	timestamp := now.Format(time.RFC3339)
 	registry.Upsert(dataIntegrationAgentRegistryEntry{
-		AgentId:                req.AgentId,
-		Hostname:               req.Hostname,
+		AgentId:                in.AgentId,
+		Hostname:               in.Hostname,
 		CertificateFingerprint: fingerprint,
 		CertificatePem:         certPEM,
 		AllowDispatch:          token.AutoApprove,
@@ -1239,8 +1239,8 @@ func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgen
 	if err := saveDataIntegrationAgentRegistry(config.RegistryPath, registry); err != nil {
 		return nil, err
 	}
-	return &v1.DataIntegrationAgentEnrollRes{
-		AgentId:          req.AgentId,
+	return &model.AgentEnrollOutput{
+		AgentId:          in.AgentId,
 		CertificatePem:   certPEM,
 		CaCertificatePem: string(caCertPEM),
 		Fingerprint:      fingerprint,
@@ -1482,7 +1482,7 @@ func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentH
 	); err != nil {
 		return err
 	}
-	cacheComputeAgentStatus(ctx, v1.DataIntegrationAgentItem{
+	cacheComputeAgentStatus(ctx, model.AgentItem{
 		AgentId:         payload.AgentId,
 		Hostname:        payload.Hostname,
 		Version:         payload.Version,
@@ -1513,22 +1513,22 @@ func persistComputeAgentHeartbeat(ctx context.Context, payload dataIntegrationAg
 	return err
 }
 
-func persistComputeAgentRegistration(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq, res *v1.DataIntegrationAgentEnrollRes) error {
+func persistComputeAgentRegistration(ctx context.Context, in model.AgentEnrollInput, out *model.AgentEnrollOutput) error {
 	now := time.Now()
 	registerStatus := "pending"
 	dispatchStatus := "disabled"
-	if res.DispatchAllowed {
+	if out.DispatchAllowed {
 		registerStatus = "approved"
 		dispatchStatus = "enabled"
 	}
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
 		buildComputeAgentRegistrationUpsertSQL(),
-		res.AgentId,
-		req.Hostname,
-		encodeRuleAny(normalizeDataIntegrationAgentStrings(res.Capabilities)),
-		res.Fingerprint,
-		res.CertificatePem,
-		encodeRuleAny(normalizeDataIntegrationAgentStrings(res.AllowedIpCidrs)),
+		out.AgentId,
+		in.Hostname,
+		encodeRuleAny(normalizeDataIntegrationAgentStrings(out.Capabilities)),
+		out.Fingerprint,
+		out.CertificatePem,
+		encodeRuleAny(normalizeDataIntegrationAgentStrings(out.AllowedIpCidrs)),
 		registerStatus,
 		dispatchStatus,
 		now,
@@ -1655,7 +1655,7 @@ func persistComputeAgentFieldProfiles(ctx context.Context, profiles []DataIntegr
 	return nil
 }
 
-func listPersistedComputeAgents(ctx context.Context) ([]v1.DataIntegrationAgentItem, error) {
+func listPersistedComputeAgents(ctx context.Context) ([]model.AgentItem, error) {
 	type agentRow struct {
 		AgentId         string    `json:"agent_id"`
 		Hostname        string    `json:"hostname"`
@@ -1678,9 +1678,9 @@ func listPersistedComputeAgents(ctx context.Context) ([]v1.DataIntegrationAgentI
 	`).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make([]v1.DataIntegrationAgentItem, 0, len(rows))
+	items := make([]model.AgentItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.DataIntegrationAgentItem{
+		items = append(items, model.AgentItem{
 			AgentId:         row.AgentId,
 			Hostname:        row.Hostname,
 			Version:         row.Version,
@@ -1695,7 +1695,7 @@ func listPersistedComputeAgents(ctx context.Context) ([]v1.DataIntegrationAgentI
 	return items, nil
 }
 
-func listPersistedComputeAgentFields(ctx context.Context, tenantId string, taskId int64) ([]v1.DataIntegrationAgentFieldItem, error) {
+func listPersistedComputeAgentFields(ctx context.Context, tenantId string, taskId int64) ([]model.AgentFieldItem, error) {
 	type fieldRow struct {
 		TaskId       int64     `json:"task_id"`
 		FieldPath    string    `json:"field_path"`
@@ -1719,9 +1719,9 @@ func listPersistedComputeAgentFields(ctx context.Context, tenantId string, taskI
 	`, tenantId, taskId).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make([]v1.DataIntegrationAgentFieldItem, 0, len(rows))
+	items := make([]model.AgentFieldItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.DataIntegrationAgentFieldItem{
+		items = append(items, model.AgentFieldItem{
 			TaskId:       row.TaskId,
 			FieldPath:    row.FieldPath,
 			FieldType:    row.FieldType,
@@ -1737,7 +1737,7 @@ func listPersistedComputeAgentFields(ctx context.Context, tenantId string, taskI
 	return items, nil
 }
 
-func listPersistedComputeAgentTasks(ctx context.Context, tenantId, agentId string, taskId int64) ([]v1.DataIntegrationAgentTaskItem, error) {
+func listPersistedComputeAgentTasks(ctx context.Context, tenantId, agentId string, taskId int64) ([]model.AgentTaskItem, error) {
 	where := "tenant_id = $1"
 	args := []any{tenantId}
 	argIdx := 2
@@ -1760,9 +1760,9 @@ func listPersistedComputeAgentTasks(ctx context.Context, tenantId, agentId strin
 	`, where), args...).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make([]v1.DataIntegrationAgentTaskItem, 0, len(rows))
+	items := make([]model.AgentTaskItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.DataIntegrationAgentTaskItem{
+		items = append(items, model.AgentTaskItem{
 			TenantId:      row.TenantId,
 			AgentId:       row.AgentId,
 			TaskId:        row.TaskId,
@@ -1780,7 +1780,7 @@ func listPersistedComputeAgentTasks(ctx context.Context, tenantId, agentId strin
 	return items, nil
 }
 
-func listPersistedComputeAgentShards(ctx context.Context, tenantId, agentId string, taskId int64) ([]v1.DataIntegrationAgentShardItem, error) {
+func listPersistedComputeAgentShards(ctx context.Context, tenantId, agentId string, taskId int64) ([]model.AgentShardItem, error) {
 	where := "tenant_id = $1"
 	args := []any{tenantId}
 	argIdx := 2
@@ -1802,9 +1802,9 @@ func listPersistedComputeAgentShards(ctx context.Context, tenantId, agentId stri
 	`, where), args...).Scan(&rows); err != nil {
 		return nil, err
 	}
-	items := make([]v1.DataIntegrationAgentShardItem, 0, len(rows))
+	items := make([]model.AgentShardItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.DataIntegrationAgentShardItem{
+		items = append(items, model.AgentShardItem{
 			TenantId:      row.TenantId,
 			AgentId:       row.AgentId,
 			TaskId:        row.TaskId,
@@ -1818,7 +1818,7 @@ func listPersistedComputeAgentShards(ctx context.Context, tenantId, agentId stri
 	return items, nil
 }
 
-func cacheComputeAgentStatus(ctx context.Context, item v1.DataIntegrationAgentItem) {
+func cacheComputeAgentStatus(ctx context.Context, item model.AgentItem) {
 	data, err := json.Marshal(item)
 	if err != nil {
 		return

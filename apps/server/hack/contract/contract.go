@@ -45,7 +45,7 @@ var (
 	controllerPattern = regexp.MustCompile(`^var\s+(\w+)\s*=\s*(c\w+)\{\}`)
 	methodPattern     = regexp.MustCompile(`^func\s+\(\w+\s+\*(c\w+)\)\s+(\w+)\s*\(\s*ctx\s+context\.Context,\s*req\s+\*v1\.(\w+Req)\)`)
 	groupPattern      = regexp.MustCompile(`(?:s|group)\.Group\("([^"]+)"`)
-	bindPattern       = regexp.MustCompile(`group\.Bind\(admin\.(\w+)\.(\w+)\)`)
+	bindPattern       = regexp.MustCompile(`group\.Bind\((?:\w+\.)?(\w+)\.(\w+)\)`)
 	permissionPattern = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)
 	codesPattern      = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
 	createPattern     = regexp.MustCompile(`createCode:\s+"([^"]+)"`)
@@ -53,7 +53,7 @@ var (
 )
 
 func Generate(serverRoot string) (Spec, error) {
-	apiMetas, err := parseAPIMetas(filepath.Join(serverRoot, "api", "admin", "v1"))
+	apiMetas, err := parseAPIMetas(filepath.Join(serverRoot, "api", "admin"))
 	if err != nil {
 		return Spec{}, err
 	}
@@ -226,7 +226,7 @@ func WriteGenerated(serverRoot string) error {
 }
 
 func parseAPIMetas(dir string) (map[string]apiMeta, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	files, err := goFiles(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -264,12 +264,12 @@ func parseAPIMetas(dir string) (map[string]apiMeta, error) {
 var currentReqType string
 
 func parseControllerMethods(dir string) (map[string]string, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	typeToVar := map[string]string{}
+	methodToReq := map[string]string{}
+	files, err := goFiles(dir)
 	if err != nil {
 		return nil, err
 	}
-	typeToVar := map[string]string{}
-	methodToReq := map[string]string{}
 	for _, file := range files {
 		if strings.HasSuffix(file, "_test.go") {
 			continue
@@ -290,6 +290,24 @@ func parseControllerMethods(dir string) (map[string]string, error) {
 		}
 	}
 	return methodToReq, nil
+}
+
+func goFiles(dir string) ([]string, error) {
+	var files []string
+	if err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		files = append(files, path)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	return files, nil
 }
 
 func parseRouteBindings(file string) ([]routeBinding, error) {

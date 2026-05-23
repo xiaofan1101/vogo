@@ -77,6 +77,7 @@
 - 依赖中间件配置：`apps/docker/`
 - 初始化 SQL：`apps/server/manifest/sql/`
 - GoFrame 官方 Skills：`.agents/skills/goframe-v2/`
+- GoFrame 目录参考：`/Users/user/Documents/code/GolandProjects/hotgo/server`
 
 ## 工作原则
 
@@ -120,19 +121,25 @@ pnpm test:unit
 - `.agents/skills/goframe-v2/references/框架设计/工程开发设计/代码分层设计.md`
 - `.agents/skills/goframe-v2/references/项目脚手架/接口开发/`
 
-本文件只写项目级硬约束，不复制 GoFrame 官方目录、API 示例和脚手架文档。官方规范以 skill 文档为准。
+本文件只写项目级硬约束，不复制 GoFrame 官方目录、API 示例和脚手架文档。官方规范以 skill 文档为准；如果官方 skill 与本项目明确写入的流程冲突，以本文件的项目级流程为准。
 
 ### 分层规则
 
-- 使用 GoFrame 最新设计：`api -> controller -> service -> dao`。
-- 禁止新增 `internal/logic` 分层。
+- 使用 GoFrame 最新项目分层：`api -> controller -> service -> dao`。
 - `api` 只定义对外 `Req/Res`、`g.Meta`、参数校验和接口说明。
+- 后台管理接口放 `api/admin/<module>`，不使用 `v1/v2` 区分版本。
+- 对外开放接口放 `api/api/<module>/v1`、`api/api/<module>/v2` 等版本目录。
+- `controller/admin/<module>`、`service/<module>` 需要和 `api/admin/<module>` 一一对应；对外 API 也按 `api/api/<module>/v1` 对应拆分。
 - `controller` 负责接收 `Req`、入口校验、调用 `service` 或 `dao`、组装 `Res`。
 - 简单且不可复用的逻辑可以在 `controller` 中直接用 `dao + do`。
-- 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用必须沉淀到 `service`。
-- `service` 不允许直接使用 `api/admin/v1` 的 `Req/Res` 作为入参或返回值。
+- 禁止新增或恢复 `internal/logic` 分层。
+- 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用必须沉淀到 `service`，不能堆在 controller。
+- `service` 不允许直接使用 `api/admin` 或 `api/api` 的 `Req/Res` 作为入参或返回值。
 - `model` 只放内部公共 `Input/Output`、业务模型和复用结构。
-- `dao/do/entity` 必须由 `gf gen dao` 生成，禁止手动修改。
+- `dao/do/entity` 目录中的 Go 代码只能由 `gf gen dao` 生成，禁止使用编辑器、`apply_patch`、脚本、复制粘贴等任何方式手动新增或修改其中的 `.go` 文件。
+- `.gitkeep` 等目录占位文件不属于生成代码，可以保留；但不得在 `dao/do/entity` 目录下放业务代码、手写 Go 文件或临时脚本。
+- 即使顶层 `dao/*.go` 文件头写着 `You may modify it as needed`，本项目也禁止手改；需要扩展 DAO 行为时，在 `service` 或独立非生成目录封装。
+- 检查到 `dao/do/entity` 下存在非 GoFrame CLI 生成的 `.go` 文件时，只能删除这些非生成 Go 文件，然后重新执行 `gf gen dao`；禁止为了“修一下”直接编辑生成文件。
 
 ### 数据库访问规则
 
@@ -159,17 +166,28 @@ Raw SQL 必须满足：
 - 配套测试覆盖关键 SQL 结构和边界条件。
 - PostgreSQL 下禁止使用 `Raw(...).Value()` 执行 `INSERT/UPDATE/DELETE ... RETURNING`。需要返回值时用 `Scan` 或 `Query`，不需要返回值时用 `Exec + RowsAffected`。
 
-### 后端开发步骤
+### 标准开发步骤
 
-1. 阅读同模块现有 `api/controller/service/dao/model/manifest/sql`。
-2. 如涉及表结构，先更新初始化 SQL 和约束。
-3. 执行或准备执行 `gf gen dao`，生成 `dao/do/entity`。
-4. 定义或调整 `api/admin/v1` 的接口契约。
-5. 执行或补齐 `gf gen ctrl` 生成的 controller。
-6. 按分层规则实现 controller/service。
-7. 同步菜单、权限码、OpenAPI、API 合约和前端 API。
-8. 写测试并先确认失败，再实现通过。
-9. 运行 `go test ./...` 和 `git diff --check`。
+1. 先看现有模块结构。
+   查 `api/admin`、`api/api`、`controller/admin`、`controller/api`、`service`、`dao/do/entity`、初始化 SQL，确认是否已有同类模式。
+2. 设计数据表。
+   先改初始化 SQL，包含主键、租户字段、唯一约束、索引、公共字段、软删除字段。不能只改代码不改初始化 SQL。
+3. 生成 DAO。
+   执行 `gf gen dao`，生成 `dao/do/entity`。生成的 `.go` 文件不手改；若发现非 `gf gen dao` 生成的 Go 文件，先删除再重新生成。`.gitkeep` 等目录占位文件保留。
+4. 定义 API。
+   后台管理接口在 `api/admin/<module>` 写 `Req/Res`；对外开放接口在 `api/api/<module>/v1` 写 `Req/Res`。使用 `g.Meta` 定义路径、方法、标签、summary，用 `v` 标签做基础校验。
+5. 生成 Controller。
+   执行 `gf gen ctrl` 或按当前项目控制器模式补齐 controller 文件。controller 只做入口编排。
+6. 定义内部模型。
+   复杂业务在 `internal/model` 定义 `XxxInput/XxxOutput`。不要把 API 的 `Req/Res` 传进 service。
+7. 实现业务逻辑。
+   业务逻辑放 `internal/service/<module>`。业务逻辑调用 `dao + do`，普通 CRUD 不写 Raw SQL。
+8. 注册路由和权限。
+   检查 `cmd` 路由注册、权限中间件、菜单 SQL、角色菜单、接口文档是否同步。
+9. 写测试。
+   至少覆盖：参数校验、租户隔离、权限、事务失败、唯一约束、关键 SQL/ORM 行为。
+10. 验证。
+    后端跑 `go test ./...`。涉及前端接口再跑前端 typecheck。最后跑 `git diff --check`。
 
 ## 前端约束
 

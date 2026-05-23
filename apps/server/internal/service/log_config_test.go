@@ -1,17 +1,20 @@
 package service
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestBuildLogModuleConfigQueryDoesNotEmbedLimit(t *testing.T) {
+func TestLogConfigUsesGeneratedDao(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		query := buildLogModuleConfigQuery()
+		raw, err := os.ReadFile("log_config.go")
+		t.AssertNil(err)
 
-		t.Assert(strings.Contains(strings.ToLower(query), "limit 1"), false)
-		t.Assert(strings.Contains(query, "sys.log.module"), true)
+		source := string(raw)
+		t.Assert(strings.Contains(source, "dao.SysConfig.Ctx(ctx)"), true)
+		t.Assert(strings.Contains(source, "g.DB()"), false)
 	})
 }

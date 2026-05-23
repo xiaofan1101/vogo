@@ -15,7 +15,9 @@ import (
 
 	"github.com/gogf/gf/v2/test/gtest"
 
-	v1 "vogo/api/admin/v1"
+	agentv1 "vogo/api/admin/agent"
+	v1 "vogo/api/admin/strategy"
+	"vogo/internal/model"
 )
 
 func TestDataIntegrationAgentShardPlannerUsesAgentSlots(t *testing.T) {
@@ -171,17 +173,17 @@ func TestDataIntegrationAgentRuntimeMergesWindowStatsWithoutPayload(t *testing.T
 func TestDataIntegrationAgentAdminApiTypesExposeRuntimeLists(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, target := range []any{
-			v1.AgentListReq{},
-			v1.AgentFieldListReq{},
+			agentv1.AgentListReq{},
+			agentv1.AgentFieldListReq{},
 			v1.DataIntegrationCleanTaskSampleReq{},
-			v1.AgentTaskListReq{},
-			v1.AgentShardListReq{},
+			agentv1.AgentTaskListReq{},
+			agentv1.AgentShardListReq{},
 		} {
 			meta, ok := reflect.TypeOf(target).FieldByName("Meta")
 			t.Assert(ok, true)
 			t.AssertNE(meta.Tag.Get("path"), "")
 		}
-		_, ok := reflect.TypeOf(v1.AgentFieldListReq{}).FieldByName("TaskId")
+		_, ok := reflect.TypeOf(agentv1.AgentFieldListReq{}).FieldByName("TaskId")
 		t.Assert(ok, true)
 	})
 }
@@ -212,7 +214,7 @@ func TestDataIntegrationAgentEnrollSignsCertificateAndRegistersAgent(t *testing.
 			},
 		}
 
-		res, err := enrollDataIntegrationAgent(context.Background(), &v1.DataIntegrationAgentEnrollReq{
+		res, err := enrollDataIntegrationAgent(context.Background(), model.AgentEnrollInput{
 			AgentId:      "agent-a",
 			Hostname:     "worker-a",
 			Capabilities: []string{"kafka", "http"},
@@ -251,7 +253,7 @@ func TestDataIntegrationAgentAuthAcceptsMtlsCertificateFromRegistry(t *testing.T
 				{Token: "enroll-token-a", AutoApprove: true, Capabilities: []string{"kafka"}, CertTTLHours: 24},
 			},
 		}
-		enrolled, err := enrollDataIntegrationAgent(context.Background(), &v1.DataIntegrationAgentEnrollReq{
+		enrolled, err := enrollDataIntegrationAgent(context.Background(), model.AgentEnrollInput{
 			AgentId:      "agent-a",
 			Capabilities: []string{"kafka"},
 			EnrollToken:  "enroll-token-a",
@@ -291,7 +293,7 @@ func TestDataIntegrationAgentAuthAcceptsCertificateSignedHeadersForLocalWs(t *te
 				{Token: "enroll-token-a", AutoApprove: true, Capabilities: []string{"kafka"}, CertTTLHours: 24},
 			},
 		}
-		enrolled, err := enrollDataIntegrationAgent(context.Background(), &v1.DataIntegrationAgentEnrollReq{
+		enrolled, err := enrollDataIntegrationAgent(context.Background(), model.AgentEnrollInput{
 			AgentId:      "agent-a",
 			Capabilities: []string{"kafka"},
 			EnrollToken:  "enroll-token-a",
@@ -356,7 +358,7 @@ func TestDataIntegrationAgentAuthRejectsReplayNonce(t *testing.T) {
 				{Token: "enroll-token-a", AutoApprove: true, Capabilities: []string{"kafka"}, CertTTLHours: 24},
 			},
 		}
-		enrolled, err := enrollDataIntegrationAgent(context.Background(), &v1.DataIntegrationAgentEnrollReq{
+		enrolled, err := enrollDataIntegrationAgent(context.Background(), model.AgentEnrollInput{
 			AgentId:      "agent-a",
 			Capabilities: []string{"kafka"},
 			EnrollToken:  "enroll-token-a",

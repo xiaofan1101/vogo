@@ -1,0 +1,121 @@
+// ==========================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// ==========================================================================
+
+package internal
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+)
+
+// TenantMemberDao is the data access object for the table tenant_member.
+type TenantMemberDao struct {
+	table    string              // table is the underlying table name of the DAO.
+	group    string              // group is the database configuration group name of the current DAO.
+	columns  TenantMemberColumns // columns contains all the column names of Table for convenient usage.
+	handlers []gdb.ModelHandler  // handlers for customized model modification.
+}
+
+// TenantMemberColumns defines and stores column names for the table tenant_member.
+type TenantMemberColumns struct {
+	Id          string //
+	TenantId    string //
+	Username    string //
+	Phone       string //
+	Email       string //
+	Password    string //
+	Nickname    string //
+	Avatar      string //
+	Gender      string //
+	LevelId     string //
+	Points      string //
+	Status      string //
+	RegisterAt  string //
+	RegisterIp  string //
+	LastLoginAt string //
+	Remark      string //
+	CreatedBy   string //
+	UpdatedBy   string //
+	DeletedBy   string //
+	CreatedAt   string //
+	UpdatedAt   string //
+	DeletedAt   string //
+}
+
+// tenantMemberColumns holds the columns for the table tenant_member.
+var tenantMemberColumns = TenantMemberColumns{
+	Id:          "id",
+	TenantId:    "tenant_id",
+	Username:    "username",
+	Phone:       "phone",
+	Email:       "email",
+	Password:    "password",
+	Nickname:    "nickname",
+	Avatar:      "avatar",
+	Gender:      "gender",
+	LevelId:     "level_id",
+	Points:      "points",
+	Status:      "status",
+	RegisterAt:  "register_at",
+	RegisterIp:  "register_ip",
+	LastLoginAt: "last_login_at",
+	Remark:      "remark",
+	CreatedBy:   "created_by",
+	UpdatedBy:   "updated_by",
+	DeletedBy:   "deleted_by",
+	CreatedAt:   "created_at",
+	UpdatedAt:   "updated_at",
+	DeletedAt:   "deleted_at",
+}
+
+// NewTenantMemberDao creates and returns a new DAO object for table data access.
+func NewTenantMemberDao(handlers ...gdb.ModelHandler) *TenantMemberDao {
+	return &TenantMemberDao{
+		group:    "default",
+		table:    "tenant_member",
+		columns:  tenantMemberColumns,
+		handlers: handlers,
+	}
+}
+
+// DB retrieves and returns the underlying raw database management object of the current DAO.
+func (dao *TenantMemberDao) DB() gdb.DB {
+	return g.DB(dao.group)
+}
+
+// Table returns the table name of the current DAO.
+func (dao *TenantMemberDao) Table() string {
+	return dao.table
+}
+
+// Columns returns all column names of the current DAO.
+func (dao *TenantMemberDao) Columns() TenantMemberColumns {
+	return dao.columns
+}
+
+// Group returns the database configuration group name of the current DAO.
+func (dao *TenantMemberDao) Group() string {
+	return dao.group
+}
+
+// Ctx creates and returns a Model for the current DAO. It automatically sets the context for the current operation.
+func (dao *TenantMemberDao) Ctx(ctx context.Context) *gdb.Model {
+	model := dao.DB().Model(dao.table)
+	for _, handler := range dao.handlers {
+		model = handler(model)
+	}
+	return model.Safe().Ctx(ctx)
+}
+
+// Transaction wraps the transaction logic using function f.
+// It rolls back the transaction and returns the error if function f returns a non-nil error.
+// It commits the transaction and returns nil if function f returns nil.
+//
+// Note: Do not commit or roll back the transaction in function f,
+// as it is automatically handled by this function.
+func (dao *TenantMemberDao) Transaction(ctx context.Context, f func(ctx context.Context, tx gdb.TX) error) (err error) {
+	return dao.Ctx(ctx).Transaction(ctx, f)
+}

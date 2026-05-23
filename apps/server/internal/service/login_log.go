@@ -2,14 +2,16 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"strings"
-	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -51,11 +53,18 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 	browser, osName := parseLoginUserAgent(userAgent)
 
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO sys_login_log (id, tenant_id, username, ip, location, browser, os, status, msg, login_time)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			utility.GenID(), tenantId, username, ip, "", browser, osName, loginLogStatus(success), msg, time.Now(),
-		)
+		_, err := dao.SysLoginLog.Ctx(ctx).Data(do.SysLoginLog{
+			Id:        utility.GenID(),
+			TenantId:  tenantId,
+			Username:  username,
+			Ip:        ip,
+			Location:  "",
+			Browser:   browser,
+			Os:        osName,
+			Status:    loginLogStatus(success),
+			Msg:       msg,
+			LoginTime: gtime.Now(),
+		}).Insert()
 		return err
 	})
 	if err == nil {
@@ -100,64 +109,46 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.LoginLogListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "l.tenant_id = $1"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Username != "" {
-		where += fmt.Sprintf(" AND l.username ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Username+"%")
-		argIdx++
-	}
-	if req.Ip != "" {
-		where += fmt.Sprintf(" AND l.ip ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Ip+"%")
-		argIdx++
-	}
-	if req.Status > 0 {
-		where += fmt.Sprintf(" AND l.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	if req.BeginTime != "" {
-		where += fmt.Sprintf(" AND l.login_time >= $%d", argIdx)
-		args = append(args, req.BeginTime)
-		argIdx++
-	}
-	if req.EndTime != "" {
-		where += fmt.Sprintf(" AND l.login_time <= $%d", argIdx)
-		args = append(args, req.EndTime)
-		argIdx++
-	}
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	dataScopeWhere, dataScopeArgs, nextArgIdx := buildDataScopeConditionWithColumns(dataScopeColumns{
-		Alias:          "l",
-		UsernameColumn: "username",
-	}, dataScope, argIdx)
-	where += dataScopeWhere
-	args = append(args, dataScopeArgs...)
-	argIdx = nextArgIdx
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_login_log l WHERE "+where, countArgs...).Value()
+	buildModel := func() *gdb.Model {
+		model := dao.SysLoginLog.Ctx(ctx).As("l").Where("l.tenant_id", tenantId)
+		if req.Username != "" {
+			model = model.Where("l.username ILIKE ?", "%"+req.Username+"%")
+		}
+		if req.Ip != "" {
+			model = model.Where("l.ip ILIKE ?", "%"+req.Ip+"%")
+		}
+		if req.Status > 0 {
+			model = model.Where("l.status", req.Status)
+		}
+		if req.BeginTime != "" {
+			model = model.Where("l.login_time >= ?", req.BeginTime)
+		}
+		if req.EndTime != "" {
+			model = model.Where("l.login_time <= ?", req.EndTime)
+		}
+		return applyDataScopeModelCondition(model, dataScopeColumns{
+			Alias:          "l",
+			UsernameColumn: "username",
+		}, dataScope)
+	}
+
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time FROM sys_login_log l WHERE %s ORDER BY l.login_time DESC, l.id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
 	var result []v1.LoginLogItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	if err := buildModel().
+		Fields("l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time").
+		Order("l.login_time DESC, l.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
@@ -172,10 +163,7 @@ func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM sys_login_log WHERE id=$1 AND tenant_id=$2`,
-			id, tenantId,
-		)
+		_, err := dao.SysLoginLog.Ctx(ctx).Where(do.SysLoginLog{Id: id, TenantId: tenantId}).Delete()
 		if err != nil {
 			return err
 		}
@@ -187,9 +175,6 @@ func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
 func (s *sLoginLog) Clean(ctx context.Context) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`DELETE FROM sys_login_log WHERE tenant_id=$1`,
-		tenantId,
-	)
+	_, err := dao.SysLoginLog.Ctx(ctx).Where(do.SysLoginLog{TenantId: tenantId}).Delete()
 	return err
 }

@@ -3,13 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -64,21 +65,23 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 		return nil, err
 	}
 	if hasSuperRoleCode(roleCodes) {
-		err = g.DB().Ctx(ctx).Raw(
-			"SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort FROM admin_menu WHERE tenant_id = $1 AND type != 3 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
-			tenantId,
-		).Scan(&rows)
-		if err != nil {
+		if err = dao.AdminMenu.Ctx(ctx).
+			Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort").
+			Where(do.AdminMenu{TenantId: tenantId, Status: 1}).
+			Where("type != ?", 3).
+			Order("sort ASC, id ASC").
+			Scan(&rows); err != nil {
 			return nil, err
 		}
 		return buildFrontendMenuTree(rows), nil
 	}
 
 	// 2. 获取角色关联的菜单ID
-	menuVals, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT DISTINCT menu_id FROM admin_role_menu WHERE role_id IN (%s) AND tenant_id = $1", buildInPlaceholders(roleIds, 2)),
-		buildInArgs(tenantId, roleIds)...,
-	).Array()
+	menuVals, err := dao.AdminRoleMenu.Ctx(ctx).
+		Fields("DISTINCT menu_id").
+		Where(do.AdminRoleMenu{TenantId: tenantId}).
+		WhereIn("role_id", roleIds).
+		Array()
 	if err != nil {
 		return nil, err
 	}
@@ -92,11 +95,13 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	}
 
 	// 3. 查询菜单（排除按钮类型 type=3）
-	err = g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort FROM admin_menu WHERE id IN (%s) AND tenant_id = $1 AND type != 3 AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC", buildInPlaceholders(menuIds, 2)),
-		buildInArgs(tenantId, menuIds)...,
-	).Scan(&rows)
-	if err != nil {
+	if err = dao.AdminMenu.Ctx(ctx).
+		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort").
+		Where(do.AdminMenu{TenantId: tenantId, Status: 1}).
+		Where("type != ?", 3).
+		WhereIn("id", menuIds).
+		Order("sort ASC, id ASC").
+		Scan(&rows); err != nil {
 		return nil, err
 	}
 
@@ -131,11 +136,11 @@ func (s *sMenu) List(ctx context.Context) (v1.MenuListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	var rows []menuRow
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_at FROM admin_menu WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY sort ASC, id ASC",
-		tenantId,
-	).Scan(&rows)
-	if err != nil {
+	if err := dao.AdminMenu.Ctx(ctx).
+		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_at").
+		Where(do.AdminMenu{TenantId: tenantId}).
+		Order("sort ASC, id ASC").
+		Scan(&rows); err != nil {
 		return nil, err
 	}
 
@@ -169,7 +174,6 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	if isProtectedPlatformAuthCode(tenantId, req.AuthCode) {
 		return newProtectedPlatformPermissionError()
@@ -183,11 +187,10 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 			Level    int    `json:"level"`
 			TreePath string `json:"tree_path"`
 		}
-		err := g.DB().Ctx(ctx).Raw(
-			"SELECT level, tree_path FROM admin_menu WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-			req.Pid, tenantId,
-		).Scan(&parent)
-		if err != nil {
+		if err := dao.AdminMenu.Ctx(ctx).
+			Fields("level, tree_path").
+			Where(do.AdminMenu{Id: req.Pid, TenantId: tenantId}).
+			Scan(&parent); err != nil {
 			return err
 		}
 		level = parent.Level + 1
@@ -195,18 +198,53 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 	}
 
 	if req.Id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_menu SET pid=$1, level=$2, tree_path=$3, name=$4, title=$5, path=$6, component=$7, icon=$8, type=$9, auth_code=$10, redirect=$11, hide_in_menu=$12, affix_tab=$13, status=$14, sort=$15, remark=$16, updated_by=$17, updated_at=$18 WHERE id=$19 AND tenant_id=$20 AND deleted_at IS NULL`,
-			req.Pid, level, treePath, req.Name, req.Title, req.Path, req.Component, req.Icon, req.Type, req.AuthCode, req.Redirect, req.HideInMenu, req.AffixTab, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.AdminMenu.Ctx(ctx).
+			Where(do.AdminMenu{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminMenu{
+				Pid:        req.Pid,
+				Level:      level,
+				TreePath:   treePath,
+				Name:       req.Name,
+				Title:      req.Title,
+				Path:       req.Path,
+				Component:  req.Component,
+				Icon:       req.Icon,
+				Type:       req.Type,
+				AuthCode:   req.AuthCode,
+				Redirect:   req.Redirect,
+				HideInMenu: req.HideInMenu,
+				AffixTab:   req.AffixTab,
+				Status:     req.Status,
+				Sort:       req.Sort,
+				Remark:     req.Remark,
+				UpdatedBy:  userId,
+			}).
+			Update()
 		return err
 	}
 
 	id := utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
-		id, tenantId, req.Pid, level, treePath, req.Name, req.Title, req.Path, req.Component, req.Icon, req.Type, req.AuthCode, req.Redirect, req.HideInMenu, req.AffixTab, req.Status, req.Sort, req.Remark, userId, now,
-	)
+	_, err := dao.AdminMenu.Ctx(ctx).Data(do.AdminMenu{
+		Id:         id,
+		TenantId:   tenantId,
+		Pid:        req.Pid,
+		Level:      level,
+		TreePath:   treePath,
+		Name:       req.Name,
+		Title:      req.Title,
+		Path:       req.Path,
+		Component:  req.Component,
+		Icon:       req.Icon,
+		Type:       req.Type,
+		AuthCode:   req.AuthCode,
+		Redirect:   req.Redirect,
+		HideInMenu: req.HideInMenu,
+		AffixTab:   req.AffixTab,
+		Status:     req.Status,
+		Sort:       req.Sort,
+		Remark:     req.Remark,
+		CreatedBy:  userId,
+	}).Insert()
 	return err
 }
 
@@ -215,14 +253,17 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_menu SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.AdminMenu.Ctx(ctx).
+			Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+			Data(do.AdminMenu{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminMenu.Ctx(ctx).
+			Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -247,10 +288,11 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 		return nil, err
 	}
 	if hasSuperRoleCode(roleCodes) {
-		codeVals, err := g.DB().Ctx(ctx).Raw(
-			"SELECT DISTINCT auth_code FROM admin_menu WHERE tenant_id = $1 AND type = 3 AND status = 1 AND deleted_at IS NULL AND auth_code != ''",
-			tenantId,
-		).Array()
+		codeVals, err := dao.AdminMenu.Ctx(ctx).
+			Fields("DISTINCT auth_code").
+			Where(do.AdminMenu{TenantId: tenantId, Type: 3, Status: 1}).
+			Where("auth_code <> ''").
+			Array()
 		if err != nil {
 			return nil, err
 		}
@@ -262,15 +304,16 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	}
 
 	// 获取角色关联的菜单中 type=3 的 auth_code
-	codeVals, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(
-			`SELECT DISTINCT m.auth_code FROM admin_menu m
-			INNER JOIN admin_role_menu rm ON rm.menu_id = m.id
-			WHERE rm.role_id IN (%s) AND rm.tenant_id = $1 AND m.tenant_id = $1 AND m.type = 3 AND m.status = 1 AND m.deleted_at IS NULL AND m.auth_code != ''`,
-			buildInPlaceholders(roleIds, 2),
-		),
-		buildInArgs(tenantId, roleIds)...,
-	).Array()
+	codeVals, err := dao.AdminMenu.Ctx(ctx).
+		As("m").
+		InnerJoin("admin_role_menu rm", "rm.menu_id = m.id").
+		Fields("DISTINCT m.auth_code").
+		Where("rm.tenant_id", tenantId).
+		Where("m.tenant_id", tenantId).
+		Where(do.AdminMenu{Type: 3, Status: 1}).
+		Where("m.auth_code <> ''").
+		WhereIn("rm.role_id", roleIds).
+		Array()
 	if err != nil {
 		return nil, err
 	}
@@ -318,10 +361,10 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 }
 
 func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
-	roleVals, err := g.DB().Ctx(ctx).Raw(
-		"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-		userId, tenantId,
-	).Array()
+	roleVals, err := dao.AdminUserRole.Ctx(ctx).
+		Fields("role_id").
+		Where(do.AdminUserRole{UserId: userId, TenantId: tenantId}).
+		Array()
 	if err != nil {
 		return nil, err
 	}
@@ -336,10 +379,11 @@ func roleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]s
 	if len(roleIds) == 0 {
 		return []string{}, nil
 	}
-	vals, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT code FROM admin_role WHERE id IN (%s) AND tenant_id = $1 AND status = 1 AND deleted_at IS NULL", buildInPlaceholders(roleIds, 2)),
-		buildInArgs(tenantId, roleIds)...,
-	).Array()
+	vals, err := dao.AdminRole.Ctx(ctx).
+		Fields("code").
+		Where(do.AdminRole{TenantId: tenantId, Status: 1}).
+		WhereIn("id", roleIds).
+		Array()
 	if err != nil {
 		return nil, err
 	}

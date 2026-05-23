@@ -6,8 +6,10 @@ import (
 
 	"github.com/gogf/gf/v2/frame/g"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/dashboard"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 type sDashboard struct{}
@@ -26,19 +28,16 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 	tenantTotal := 0
 	if tenantId == "default" {
 		// 租户总数属于平台视角，普通租户不能看到该统计。
-		tenantTotalVal, err := g.DB().Ctx(ctx).Raw(
-			"SELECT COUNT(*) FROM public.tenant WHERE status = 1 AND deleted_at IS NULL",
-		).Value()
+		count, err := dao.Tenant.Ctx(ctx).Where(do.Tenant{Status: 1}).Count()
 		if err != nil {
 			g.Log().Warningf(ctx, "查询租户总数失败: %v", err)
+		} else {
+			tenantTotal = count
 		}
-		tenantTotal = tenantTotalVal.Int()
 	}
 
 	// 用户总数
-	userTotal, err := g.DB().Ctx(ctx).Raw(
-		"SELECT COUNT(*) FROM admin_user WHERE deleted_at IS NULL",
-	).Value()
+	userTotal, err := dao.AdminUser.Ctx(ctx).Count()
 	if err != nil {
 		g.Log().Warningf(ctx, "查询用户总数失败: %v", err)
 	}
@@ -47,14 +46,12 @@ func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error
 	onlineCount := Online().OnlineCount(ctx, tenantId)
 
 	// 今日登录数
-	todayLoginCount, err := g.DB().Ctx(ctx).Raw(
-		"SELECT COUNT(*) FROM sys_login_log WHERE login_time >= $1", today,
-	).Value()
+	todayLoginCount, err := dao.SysLoginLog.Ctx(ctx).Where("login_time >= ?", today).Count()
 	if err != nil {
 		g.Log().Warningf(ctx, "查询今日登录数失败: %v", err)
 	}
 
-	overview := buildDashboardOverview(tenantId, tenantTotal, userTotal.Int(), onlineCount, todayLoginCount.Int())
+	overview := buildDashboardOverview(tenantId, tenantTotal, userTotal, onlineCount, todayLoginCount)
 
 	// 近 30 天注册趋势（按用户创建时间统计）
 	registerTrend, _ := s.getRegisterTrend(ctx)
@@ -85,18 +82,17 @@ func buildDashboardOverview(tenantId string, tenantTotal int, userTotal int, onl
 func (s *sDashboard) getTrend(ctx context.Context, table string, days int) ([]v1.DashboardTrend, error) {
 	startDate := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 
-	// sys_login_log 使用 login_time 字段，其他表使用 created_at
-	timeCol := "created_at"
-	if table == "sys_login_log" {
-		timeCol = "login_time"
+	if table != "sys_login_log" {
+		return []v1.DashboardTrend{}, nil
 	}
 
 	var result []v1.DashboardTrend
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT DATE("+timeCol+") as date, COUNT(*) as count FROM "+table+" WHERE "+timeCol+" >= $1 GROUP BY DATE("+timeCol+") ORDER BY date ASC",
-		startDate,
-	).Scan(&result)
-	if err != nil {
+	if err := dao.SysLoginLog.Ctx(ctx).
+		Fields("DATE(login_time) AS date, COUNT(*) AS count").
+		Where("login_time >= ?", startDate).
+		Group("DATE(login_time)").
+		Order("date ASC").
+		Scan(&result); err != nil {
 		return []v1.DashboardTrend{}, err
 	}
 	if result == nil {
@@ -110,11 +106,12 @@ func (s *sDashboard) getRegisterTrend(ctx context.Context) ([]v1.DashboardTrend,
 	startDate := time.Now().AddDate(0, 0, -29).Format("2006-01-02")
 
 	var result []v1.DashboardTrend
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT DATE(created_at) as date, COUNT(*) as count FROM admin_user WHERE created_at >= $1 AND deleted_at IS NULL GROUP BY DATE(created_at) ORDER BY date ASC",
-		startDate,
-	).Scan(&result)
-	if err != nil {
+	if err := dao.AdminUser.Ctx(ctx).
+		Fields("DATE(created_at) AS date, COUNT(*) AS count").
+		Where("created_at >= ?", startDate).
+		Group("DATE(created_at)").
+		Order("date ASC").
+		Scan(&result); err != nil {
 		return []v1.DashboardTrend{}, err
 	}
 	if result == nil {

@@ -10,6 +10,8 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 var protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:"}
@@ -49,25 +51,23 @@ func ensureTenantMenuIdsAssignable(ctx context.Context, tenantId string, menuIds
 	}
 
 	menuIds = uniqueInt64s(menuIds)
-	args := buildInArgs(tenantId, menuIds)
-	placeholders := buildInPlaceholders(menuIds, 2)
-
-	totalVal, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT COUNT(*) FROM admin_menu WHERE tenant_id = $1 AND id IN (%s) AND deleted_at IS NULL", placeholders),
-		args...,
-	).Value()
+	count, err := dao.AdminMenu.Ctx(ctx).
+		Where(do.AdminMenu{TenantId: tenantId}).
+		WhereIn("id", menuIds).
+		Count()
 	if err != nil {
 		return err
 	}
-	if totalVal.Int() != len(menuIds) {
+	if count != len(menuIds) {
 		return newProtectedPlatformPermissionError()
 	}
 
 	var rows []platformMenuRow
-	if err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf("SELECT auth_code, path FROM admin_menu WHERE tenant_id = $1 AND id IN (%s) AND deleted_at IS NULL", placeholders),
-		args...,
-	).Scan(&rows); err != nil {
+	if err := dao.AdminMenu.Ctx(ctx).
+		Fields("auth_code, path").
+		Where(do.AdminMenu{TenantId: tenantId}).
+		WhereIn("id", menuIds).
+		Scan(&rows); err != nil {
 		return err
 	}
 	for _, row := range rows {

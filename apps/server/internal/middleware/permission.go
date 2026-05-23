@@ -7,10 +7,11 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/internal/service"
 )
 
@@ -346,10 +347,10 @@ func ForcePasswordChange(r *ghttp.Request) {
 		MustChangePassword bool `json:"must_change_password"`
 	}
 	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context) error {
-		return g.DB().Ctx(ctx).Raw(
-			`SELECT must_change_password FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-			userId, tenantId,
-		).Scan(&row)
+		return dao.AdminUser.Ctx(ctx).
+			Fields("must_change_password").
+			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+			Scan(&row)
 	}); err != nil {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "校验初始密码状态失败"))
 		return

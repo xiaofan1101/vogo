@@ -11,6 +11,8 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/internal/service"
 	"vogo/utility"
 )
@@ -104,12 +106,21 @@ func OperLog(r *ghttp.Request) {
 	go func() {
 		asyncCtx := gctx.New()
 		err := service.Tenant().WithTenantContext(asyncCtx, tenantId, func(ctx context.Context) error {
-			_, err := g.DB().Ctx(ctx).Exec(ctx,
-				`INSERT INTO sys_log (id, tenant_id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-				id, tenantId, title, method, path, ip, userAgent,
-				requestBody, responseBody, status, duration, userId, username, time.Now(),
-			)
+			_, err := dao.SysLog.Ctx(ctx).Data(do.SysLog{
+				Id:           id,
+				TenantId:     tenantId,
+				Title:        title,
+				Method:       method,
+				Url:          path,
+				Ip:           ip,
+				UserAgent:    userAgent,
+				RequestBody:  requestBody,
+				ResponseBody: responseBody,
+				Status:       status,
+				Duration:     duration,
+				UserId:       userId,
+				Username:     username,
+			}).Insert()
 			return err
 		})
 		if err != nil {

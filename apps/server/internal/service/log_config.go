@@ -5,7 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gogf/gf/v2/frame/g"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 type sLogConfig struct {
@@ -24,7 +25,10 @@ func LogConfig() *sLogConfig {
 func (s *sLogConfig) Load(ctx context.Context) error {
 	modules := make(map[string]bool)
 	if err := Tenant().WithTenantContext(ctx, "default", func(ctx context.Context) error {
-		val, err := g.DB().Ctx(ctx).Raw(buildLogModuleConfigQuery()).Value()
+		val, err := dao.SysConfig.Ctx(ctx).
+			Fields("value").
+			Where(do.SysConfig{Key: "sys.log.module", Status: 1}).
+			Value()
 		if err != nil {
 			return err
 		}
@@ -47,10 +51,6 @@ func (s *sLogConfig) Load(ctx context.Context) error {
 	s.loaded = true
 	s.mu.Unlock()
 	return nil
-}
-
-func buildLogModuleConfigQuery() string {
-	return "SELECT value FROM sys_config WHERE key = 'sys.log.module' AND status = 1 AND deleted_at IS NULL"
 }
 
 // IsModuleEnabled 判断模块是否开启日志记录

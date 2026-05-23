@@ -17,9 +17,10 @@ func TestNormalizeCmsSlug(t *testing.T) {
 
 func TestBuildPortalArticleDetailQueryDoesNotEmbedLimit(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		query := buildPortalArticleDetailQuery("a.tenant_id=$1 AND a.id=$2")
+		fields := cmsArticleListFields()
 
-		t.Assert(strings.Contains(strings.ToLower(query), "limit 1"), false)
-		t.Assert(strings.Contains(query, "a.tenant_id=$1 AND a.id=$2"), true)
+		t.Assert(strings.Contains(strings.ToLower(fields), "limit 1"), false)
+		t.Assert(strings.Contains(fields, "a.category_id"), true)
+		t.Assert(strings.Contains(fields, "category_name"), true)
 	})
 }

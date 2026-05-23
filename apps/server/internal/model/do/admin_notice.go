@@ -1,0 +1,29 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package do
+
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// AdminNotice is the golang structure of table admin_notice for DAO operations like Where/Data.
+type AdminNotice struct {
+	g.Meta    `orm:"table:admin_notice, do:true"`
+	Id        any         //
+	TenantId  any         //
+	Title     any         //
+	Content   any         //
+	Type      any         // 类型(1通知 2公告)
+	Status    any         //
+	Sort      any         //
+	Remark    any         //
+	CreatedBy any         //
+	UpdatedBy any         //
+	DeletedBy any         //
+	CreatedAt *gtime.Time //
+	UpdatedAt *gtime.Time //
+	DeletedAt *gtime.Time //
+}

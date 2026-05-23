@@ -1,0 +1,119 @@
+// ==========================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// ==========================================================================
+
+package internal
+
+import (
+	"context"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+)
+
+// AdminUserDao is the data access object for the table admin_user.
+type AdminUserDao struct {
+	table    string             // table is the underlying table name of the DAO.
+	group    string             // group is the database configuration group name of the current DAO.
+	columns  AdminUserColumns   // columns contains all the column names of Table for convenient usage.
+	handlers []gdb.ModelHandler // handlers for customized model modification.
+}
+
+// AdminUserColumns defines and stores column names for the table admin_user.
+type AdminUserColumns struct {
+	Id                 string //
+	TenantId           string //
+	Username           string // 用户名
+	Password           string // 密码
+	RealName           string // 真实姓名
+	Avatar             string // 头像
+	Email              string // 邮箱
+	Phone              string // 手机号
+	Gender             string // 性别(0未知 1男 2女)
+	DeptId             string // 部门ID
+	PostIds            string // 岗位ID列表(逗号分隔)
+	Status             string //
+	Sort               string //
+	Remark             string //
+	CreatedBy          string //
+	UpdatedBy          string //
+	DeletedBy          string //
+	CreatedAt          string //
+	UpdatedAt          string //
+	DeletedAt          string //
+	MustChangePassword string // 是否要求用户下次登录后先修改密码
+}
+
+// adminUserColumns holds the columns for the table admin_user.
+var adminUserColumns = AdminUserColumns{
+	Id:                 "id",
+	TenantId:           "tenant_id",
+	Username:           "username",
+	Password:           "password",
+	RealName:           "real_name",
+	Avatar:             "avatar",
+	Email:              "email",
+	Phone:              "phone",
+	Gender:             "gender",
+	DeptId:             "dept_id",
+	PostIds:            "post_ids",
+	Status:             "status",
+	Sort:               "sort",
+	Remark:             "remark",
+	CreatedBy:          "created_by",
+	UpdatedBy:          "updated_by",
+	DeletedBy:          "deleted_by",
+	CreatedAt:          "created_at",
+	UpdatedAt:          "updated_at",
+	DeletedAt:          "deleted_at",
+	MustChangePassword: "must_change_password",
+}
+
+// NewAdminUserDao creates and returns a new DAO object for table data access.
+func NewAdminUserDao(handlers ...gdb.ModelHandler) *AdminUserDao {
+	return &AdminUserDao{
+		group:    "default",
+		table:    "admin_user",
+		columns:  adminUserColumns,
+		handlers: handlers,
+	}
+}
+
+// DB retrieves and returns the underlying raw database management object of the current DAO.
+func (dao *AdminUserDao) DB() gdb.DB {
+	return g.DB(dao.group)
+}
+
+// Table returns the table name of the current DAO.
+func (dao *AdminUserDao) Table() string {
+	return dao.table
+}
+
+// Columns returns all column names of the current DAO.
+func (dao *AdminUserDao) Columns() AdminUserColumns {
+	return dao.columns
+}
+
+// Group returns the database configuration group name of the current DAO.
+func (dao *AdminUserDao) Group() string {
+	return dao.group
+}
+
+// Ctx creates and returns a Model for the current DAO. It automatically sets the context for the current operation.
+func (dao *AdminUserDao) Ctx(ctx context.Context) *gdb.Model {
+	model := dao.DB().Model(dao.table)
+	for _, handler := range dao.handlers {
+		model = handler(model)
+	}
+	return model.Safe().Ctx(ctx)
+}
+
+// Transaction wraps the transaction logic using function f.
+// It rolls back the transaction and returns the error if function f returns a non-nil error.
+// It commits the transaction and returns nil if function f returns nil.
+//
+// Note: Do not commit or roll back the transaction in function f,
+// as it is automatically handled by this function.
+func (dao *AdminUserDao) Transaction(ctx context.Context, f func(ctx context.Context, tx gdb.TX) error) (err error) {
+	return dao.Ctx(ctx).Transaction(ctx, f)
+}

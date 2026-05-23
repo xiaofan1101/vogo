@@ -3,13 +3,14 @@ package service
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -24,9 +25,7 @@ func Dept() *sDept {
 // List 获取部门树
 func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
-	where := "d.tenant_id = $1 AND d.deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
+	model := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
@@ -37,10 +36,9 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 			deptIds = mergeDataScopeDeptIds([]int64{dataScope.DeptId}, deptIds)
 		}
 		if len(deptIds) > 0 {
-			where += fmt.Sprintf(" AND d.id IN (%s)", buildCompactPlaceholders(len(deptIds), argIdx))
-			args = append(args, int64Args(deptIds)...)
+			model = model.Where(fmt.Sprintf("d.id IN (%s)", buildQuestionPlaceholders(len(deptIds))), int64Args(deptIds)...)
 		} else {
-			where += " AND 1 = 0"
+			model = model.Where("1 = 0")
 		}
 	}
 
@@ -57,11 +55,10 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 		CreatedAt string `json:"created_at"`
 	}
 
-	err = g.DB().Ctx(ctx).Raw(
-		"SELECT d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_at FROM admin_dept d WHERE "+where+" ORDER BY d.sort ASC, d.id ASC",
-		args...,
-	).Scan(&items)
-	if err != nil {
+	if err := model.
+		Fields("d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_at").
+		Order("d.sort ASC, d.id ASC").
+		Scan(&items); err != nil {
 		return nil, err
 	}
 
@@ -90,7 +87,6 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	// 计算 level 和 tree_path
 	level := 1
@@ -103,11 +99,10 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 			Level    int    `json:"level"`
 			TreePath string `json:"tree_path"`
 		}
-		err := g.DB().Ctx(ctx).Raw(
-			"SELECT level, tree_path FROM admin_dept WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-			req.Pid, tenantId,
-		).Scan(&parent)
-		if err != nil {
+		if err := dao.AdminDept.Ctx(ctx).
+			Fields("level, tree_path").
+			Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
+			Scan(&parent); err != nil {
 			return err
 		}
 		level = parent.Level + 1
@@ -118,20 +113,42 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 		if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
 			return err
 		}
-		// 更新
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_dept SET pid=$1, level=$2, tree_path=$3, name=$4, leader=$5, phone=$6, email=$7, status=$8, sort=$9, remark=$10, updated_by=$11, updated_at=$12 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
-			req.Pid, level, treePath, req.Name, req.Leader, req.Phone, req.Email, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.AdminDept.Ctx(ctx).
+			Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminDept{
+				Pid:       req.Pid,
+				Level:     level,
+				TreePath:  treePath,
+				Name:      req.Name,
+				Leader:    req.Leader,
+				Phone:     req.Phone,
+				Email:     req.Email,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: userId,
+			}).
+			Update()
 		return err
 	}
 
 	// 创建
 	id := utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO admin_dept (id, tenant_id, pid, level, tree_path, name, leader, phone, email, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		id, tenantId, req.Pid, level, treePath, req.Name, req.Leader, req.Phone, req.Email, req.Status, req.Sort, req.Remark, userId, now,
-	)
+	_, err := dao.AdminDept.Ctx(ctx).Data(do.AdminDept{
+		Id:        id,
+		TenantId:  tenantId,
+		Pid:       req.Pid,
+		Level:     level,
+		TreePath:  treePath,
+		Name:      req.Name,
+		Leader:    req.Leader,
+		Phone:     req.Phone,
+		Email:     req.Email,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: userId,
+	}).Insert()
 	return err
 }
 
@@ -140,17 +157,20 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
 		if err := checkDeptDataScopeAccess(ctx, id); err != nil {
 			return err
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_dept SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.AdminDept.Ctx(ctx).
+			Where(do.AdminDept{Id: id, TenantId: tenantId}).
+			Data(do.AdminDept{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminDept.Ctx(ctx).
+			Where(do.AdminDept{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}

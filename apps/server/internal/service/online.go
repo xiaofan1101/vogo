@@ -9,7 +9,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
 )
 

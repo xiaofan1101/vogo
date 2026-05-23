@@ -1,0 +1,94 @@
+package system
+
+import "github.com/gogf/gf/v2/frame/g"
+
+// GetAllMenusReq 获取用户菜单树请求（前端动态路由用）
+type GetAllMenusReq struct {
+	g.Meta `path:"/all" method:"get" tags:"菜单" summary:"获取用户菜单树"`
+}
+
+// GetAllMenusRes 用户菜单树响应
+type GetAllMenusRes []MenuItem
+
+// MenuItem 菜单项（前端路由格式）
+type MenuItem struct {
+	Id        int64      `json:"id,string"`
+	Pid       int64      `json:"pid,string"`
+	Name      string     `json:"name"`
+	Path      string     `json:"path"`
+	Component string     `json:"component"`
+	Redirect  string     `json:"redirect,omitempty"`
+	Meta      MenuMeta   `json:"meta"`
+	Children  []MenuItem `json:"children,omitempty"`
+}
+
+// MenuMeta 菜单元数据
+type MenuMeta struct {
+	Title      string `json:"title"`
+	Icon       string `json:"icon,omitempty"`
+	HideInMenu bool   `json:"hideInMenu,omitempty"`
+	AffixTab   bool   `json:"affixTab,omitempty"`
+	AuthCode   string `json:"authCode,omitempty"`
+	Order      int    `json:"order"`
+}
+
+// MenuListReq 菜单管理列表请求（后台管理用）
+type MenuListReq struct {
+	g.Meta `path:"/list" method:"get" tags:"菜单管理" summary:"获取菜单管理树"`
+}
+
+// MenuListRes 菜单管理列表响应（树结构）
+type MenuListRes []MenuListItem
+
+// MenuListItem 菜单管理项
+type MenuListItem struct {
+	Id         int64          `json:"id,string"`
+	Pid        int64          `json:"pid,string"`
+	Name       string         `json:"name"`
+	Title      string         `json:"title"`
+	Path       string         `json:"path"`
+	Component  string         `json:"component"`
+	Icon       string         `json:"icon"`
+	Type       int            `json:"type"`
+	AuthCode   string         `json:"authCode"`
+	Redirect   string         `json:"redirect"`
+	HideInMenu bool           `json:"hideInMenu"`
+	AffixTab   bool           `json:"affixTab"`
+	Status     int            `json:"status"`
+	Sort       int            `json:"sort"`
+	Remark     string         `json:"remark"`
+	CreatedAt  string         `json:"createdAt"`
+	Children   []MenuListItem `json:"children,omitempty"`
+}
+
+// MenuEditReq 菜单编辑请求（创建/更新）
+type MenuEditReq struct {
+	g.Meta     `path:"/edit" method:"post" tags:"菜单管理" summary:"创建或更新菜单"`
+	Id         int64  `json:"id"`
+	Pid        int64  `json:"pid" d:"0"`
+	Name       string `json:"name" v:"required#菜单名称不能为空"`
+	Title      string `json:"title" v:"required#菜单标题不能为空"`
+	Path       string `json:"path"`
+	Component  string `json:"component"`
+	Icon       string `json:"icon"`
+	Type       int    `json:"type" d:"1"` // 1=目录 2=菜单 3=按钮
+	AuthCode   string `json:"authCode"`
+	Redirect   string `json:"redirect"`
+	HideInMenu bool   `json:"hideInMenu"`
+	AffixTab   bool   `json:"affixTab"`
+	Status     int    `json:"status" d:"1"`
+	Sort       int    `json:"sort" d:"0"`
+	Remark     string `json:"remark"`
+}
+
+// MenuEditRes 菜单编辑响应
+type MenuEditRes struct{}
+
+// MenuDeleteReq 菜单删除请求
+type MenuDeleteReq struct {
+	g.Meta `path:"/delete" method:"post" tags:"菜单管理" summary:"删除菜单"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的菜单"`
+}
+
+// MenuDeleteRes 菜单删除响应
+type MenuDeleteRes struct{}

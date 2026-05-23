@@ -15,15 +15,19 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/google/cel-go/cel"
 	"github.com/google/cel-go/common/types"
 	"github.com/google/cel-go/common/types/ref"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/strategy"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -628,36 +632,52 @@ func (s *sRule) SetEdit(ctx context.Context, req *v1.StrategySetEditReq) (*v1.St
 		if err := checkCreatorDataScopeAccess(ctx, "sys_rule_set", "rs", id); err != nil {
 			return nil, err
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_rule_set
-			   SET scope=$1, name=$2, code=$3, scene=$4, status=$5, sort=$6, remark=$7,
-			       updated_by=$8, updated_at=NOW()
-			 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
-			req.Scope, req.Name, req.Code, req.Scene, req.Status, req.Sort, req.Remark, userIdFromContext(ctx), id, tenantId,
-		)
+		_, err := dao.SysRuleSet.Ctx(ctx).
+			Where(do.SysRuleSet{Id: id, TenantId: tenantId}).
+			Data(do.SysRuleSet{
+				Scope:     req.Scope,
+				Name:      req.Name,
+				Code:      req.Code,
+				Scene:     req.Scene,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: userIdFromContext(ctx),
+			}).
+			Update()
 		return &v1.StrategySetEditRes{Id: id}, err
 	}
 	id = utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_rule_set
-		    (id, tenant_id, scope, name, code, scene, status, sort, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())`,
-		id, tenantId, req.Scope, req.Name, req.Code, req.Scene, req.Status, req.Sort, req.Remark, userIdFromContext(ctx),
-	)
+	_, err := dao.SysRuleSet.Ctx(ctx).Data(do.SysRuleSet{
+		Id:        id,
+		TenantId:  tenantId,
+		Scope:     req.Scope,
+		Name:      req.Name,
+		Code:      req.Code,
+		Scene:     req.Scene,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: userIdFromContext(ctx),
+	}).Insert()
 	return &v1.StrategySetEditRes{Id: id}, err
 }
 
 func (s *sRule) SetDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_rule_set", "rs", id); err != nil {
 			return err
 		}
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_rule_set SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), now, id, tenantId,
-		); err != nil {
+		if _, err := dao.SysRuleSet.Ctx(ctx).
+			Where(do.SysRuleSet{Id: id, TenantId: tenantId}).
+			Data(do.SysRuleSet{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysRuleSet.Ctx(ctx).
+			Where(do.SysRuleSet{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -668,10 +688,10 @@ func (s *sRule) SetSetStatus(ctx context.Context, id int64, status int) error {
 	if err := checkCreatorDataScopeAccess(ctx, "sys_rule_set", "rs", id); err != nil {
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_rule_set SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-		status, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-	)
+	_, err := dao.SysRuleSet.Ctx(ctx).
+		Where(do.SysRuleSet{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.SysRuleSet{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	return err
 }
 
@@ -765,13 +785,18 @@ func (s *sRule) DataSourceEdit(ctx context.Context, req *v1.DataIntegrationSourc
 	}
 	configJSON := encodeRuleConfig(encryptedConfig)
 	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_data_integration_source
-			   SET name=$1, code=$2, source_type=$3, config=CAST($4 AS jsonb), status=$5, remark=$6,
-			       updated_by=$7, updated_at=NOW()
-			 WHERE id=$8 AND tenant_id=$9 AND deleted_at IS NULL`,
-			req.Name, req.Code, sourceType, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-		)
+		_, err := dao.SysDataIntegrationSource.Ctx(ctx).
+			Where(do.SysDataIntegrationSource{Id: id, TenantId: tenantIdFromContext(ctx)}).
+			Data(do.SysDataIntegrationSource{
+				Name:       req.Name,
+				Code:       req.Code,
+				SourceType: sourceType,
+				Config:     gjson.New(configJSON),
+				Status:     req.Status,
+				Remark:     req.Remark,
+				UpdatedBy:  userIdFromContext(ctx),
+			}).
+			Update()
 		if err != nil {
 			return nil, err
 		}
@@ -779,12 +804,17 @@ func (s *sRule) DataSourceEdit(ctx context.Context, req *v1.DataIntegrationSourc
 		return &v1.DataIntegrationSourceEditRes{Id: id}, nil
 	}
 	id = utility.GenID()
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_data_integration_source
-		    (id, tenant_id, name, code, source_type, config, status, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),$7,$8,$9,NOW())`,
-		id, tenantIdFromContext(ctx), req.Name, req.Code, sourceType, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
-	)
+	_, err = dao.SysDataIntegrationSource.Ctx(ctx).Data(do.SysDataIntegrationSource{
+		Id:         id,
+		TenantId:   tenantIdFromContext(ctx),
+		Name:       req.Name,
+		Code:       req.Code,
+		SourceType: sourceType,
+		Config:     gjson.New(configJSON),
+		Status:     req.Status,
+		Remark:     req.Remark,
+		CreatedBy:  userIdFromContext(ctx),
+	}).Insert()
 	if err != nil {
 		return nil, err
 	}
@@ -794,15 +824,19 @@ func (s *sRule) DataSourceEdit(ctx context.Context, req *v1.DataIntegrationSourc
 
 func (s *sRule) DataSourceDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_source", "ds", id); err != nil {
 			return err
 		}
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_data_integration_source SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), now, id, tenantId,
-		); err != nil {
+		if _, err := dao.SysDataIntegrationSource.Ctx(ctx).
+			Where(do.SysDataIntegrationSource{Id: id, TenantId: tenantId}).
+			Data(do.SysDataIntegrationSource{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysDataIntegrationSource.Ctx(ctx).
+			Where(do.SysDataIntegrationSource{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -814,10 +848,10 @@ func (s *sRule) SetDataSourceStatus(ctx context.Context, id int64, status int) e
 	if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_source", "ds", id); err != nil {
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_data_integration_source SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-		status, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-	)
+	_, err := dao.SysDataIntegrationSource.Ctx(ctx).
+		Where(do.SysDataIntegrationSource{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.SysDataIntegrationSource{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	if err != nil {
 		return err
 	}
@@ -844,12 +878,10 @@ type ruleEndpointMeta struct {
 
 func (s *sRule) loadDataIntegrationSourceMeta(ctx context.Context, sourceId int64) (ruleEndpointMeta, error) {
 	var row ruleEndpointMeta
-	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, code, source_type AS endpoint_type
-		   FROM sys_data_integration_source
-		  WHERE id=$1 AND tenant_id=$2 AND status=1 AND deleted_at IS NULL`,
-		sourceId, tenantIdFromContext(ctx),
-	).Scan(&row)
+	err := dao.SysDataIntegrationSource.Ctx(ctx).
+		Fields("id, code, source_type AS endpoint_type").
+		Where(do.SysDataIntegrationSource{Id: sourceId, TenantId: tenantIdFromContext(ctx), Status: 1}).
+		Scan(&row)
 	if err != nil {
 		if isNoRowsError(err) {
 			return row, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "数据输入不存在或已停用")
@@ -864,12 +896,10 @@ func (s *sRule) loadDataIntegrationSourceMeta(ctx context.Context, sourceId int6
 
 func (s *sRule) loadDataIntegrationSinkMeta(ctx context.Context, sinkId int64) (ruleEndpointMeta, error) {
 	var row ruleEndpointMeta
-	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, code, sink_type AS endpoint_type
-		   FROM sys_data_integration_sink
-		  WHERE id=$1 AND tenant_id=$2 AND status=1 AND deleted_at IS NULL`,
-		sinkId, tenantIdFromContext(ctx),
-	).Scan(&row)
+	err := dao.SysDataIntegrationSink.Ctx(ctx).
+		Fields("id, code, sink_type AS endpoint_type").
+		Where(do.SysDataIntegrationSink{Id: sinkId, TenantId: tenantIdFromContext(ctx), Status: 1}).
+		Scan(&row)
 	if err != nil {
 		if isNoRowsError(err) {
 			return row, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "输出目标不存在或已停用")
@@ -1013,15 +1043,23 @@ func (s *sRule) CleanTaskEdit(ctx context.Context, req *v1.DataIntegrationCleanT
 		eventType = "custom.event"
 	}
 	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_data_integration_clean_task
-			   SET source_id=$1, name=$2, code=$3, event_type=$4, config=CAST($5 AS jsonb),
-			       clean_enabled=$6, clean_config=CAST($7 AS jsonb), clean_error_policy=$8, dispatch_config=CAST($9 AS jsonb),
-			       status=$10, remark=$11, updated_by=$12, updated_at=NOW()
-			 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
-			req.SourceId, req.Name, req.Code, eventType, configJSON, req.CleanEnabled, cleanConfigJSON, cleanErrorPolicy, dispatchConfigJSON,
-			req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-		)
+		_, err := dao.SysDataIntegrationCleanTask.Ctx(ctx).
+			Where(do.SysDataIntegrationCleanTask{Id: id, TenantId: tenantIdFromContext(ctx)}).
+			Data(do.SysDataIntegrationCleanTask{
+				SourceId:         req.SourceId,
+				Name:             req.Name,
+				Code:             req.Code,
+				EventType:        eventType,
+				Config:           gjson.New(configJSON),
+				CleanEnabled:     req.CleanEnabled,
+				CleanConfig:      gjson.New(cleanConfigJSON),
+				CleanErrorPolicy: cleanErrorPolicy,
+				DispatchConfig:   gjson.New(dispatchConfigJSON),
+				Status:           req.Status,
+				Remark:           req.Remark,
+				UpdatedBy:        userIdFromContext(ctx),
+			}).
+			Update()
 		if err != nil {
 			return nil, err
 		}
@@ -1029,13 +1067,22 @@ func (s *sRule) CleanTaskEdit(ctx context.Context, req *v1.DataIntegrationCleanT
 		return &v1.DataIntegrationCleanTaskEditRes{Id: id}, nil
 	}
 	id = utility.GenID()
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_data_integration_clean_task
-		    (id, tenant_id, source_id, name, code, event_type, config, clean_enabled, clean_config, clean_error_policy, dispatch_config, status, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),$8,CAST($9 AS jsonb),$10,CAST($11 AS jsonb),$12,$13,$14,NOW())`,
-		id, tenantIdFromContext(ctx), req.SourceId, req.Name, req.Code, eventType, configJSON,
-		req.CleanEnabled, cleanConfigJSON, cleanErrorPolicy, dispatchConfigJSON, req.Status, req.Remark, userIdFromContext(ctx),
-	)
+	_, err = dao.SysDataIntegrationCleanTask.Ctx(ctx).Data(do.SysDataIntegrationCleanTask{
+		Id:               id,
+		TenantId:         tenantIdFromContext(ctx),
+		SourceId:         req.SourceId,
+		Name:             req.Name,
+		Code:             req.Code,
+		EventType:        eventType,
+		Config:           gjson.New(configJSON),
+		CleanEnabled:     req.CleanEnabled,
+		CleanConfig:      gjson.New(cleanConfigJSON),
+		CleanErrorPolicy: cleanErrorPolicy,
+		DispatchConfig:   gjson.New(dispatchConfigJSON),
+		Status:           req.Status,
+		Remark:           req.Remark,
+		CreatedBy:        userIdFromContext(ctx),
+	}).Insert()
 	if err != nil {
 		return nil, err
 	}
@@ -1191,12 +1238,16 @@ func (s *sRule) CleanTaskDelete(ctx context.Context, req *v1.DataIntegrationClea
 		return nil
 	}
 	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
 	for _, id := range ids {
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_data_integration_clean_task SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), now, id, tenantId,
-		); err != nil {
+		if _, err := dao.SysDataIntegrationCleanTask.Ctx(ctx).
+			Where(do.SysDataIntegrationCleanTask{Id: id, TenantId: tenantId}).
+			Data(do.SysDataIntegrationCleanTask{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysDataIntegrationCleanTask.Ctx(ctx).
+			Where(do.SysDataIntegrationCleanTask{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -1228,10 +1279,10 @@ func (s *sRule) SetCleanTaskStatus(ctx context.Context, req *v1.DataIntegrationC
 	}
 	tenantId := tenantIdFromContext(ctx)
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_data_integration_clean_task SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			req.Status, userIdFromContext(ctx), id, tenantId,
-		)
+		_, err := dao.SysDataIntegrationCleanTask.Ctx(ctx).
+			Where(do.SysDataIntegrationCleanTask{Id: id, TenantId: tenantId}).
+			Data(do.SysDataIntegrationCleanTask{Status: req.Status, UpdatedBy: userIdFromContext(ctx)}).
+			Update()
 		if err != nil {
 			return err
 		}
@@ -1344,36 +1395,50 @@ func (s *sRule) SinkEdit(ctx context.Context, req *v1.DataIntegrationSinkEditReq
 	}
 	configJSON := encodeRuleConfig(encryptedConfig)
 	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_data_integration_sink
-			   SET name=$1, code=$2, sink_type=$3, config=CAST($4 AS jsonb), status=$5, remark=$6,
-			       updated_by=$7, updated_at=NOW()
-			 WHERE id=$8 AND tenant_id=$9 AND deleted_at IS NULL`,
-			req.Name, req.Code, sinkType, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-		)
+		_, err := dao.SysDataIntegrationSink.Ctx(ctx).
+			Where(do.SysDataIntegrationSink{Id: id, TenantId: tenantIdFromContext(ctx)}).
+			Data(do.SysDataIntegrationSink{
+				Name:      req.Name,
+				Code:      req.Code,
+				SinkType:  sinkType,
+				Config:    gjson.New(configJSON),
+				Status:    req.Status,
+				Remark:    req.Remark,
+				UpdatedBy: userIdFromContext(ctx),
+			}).
+			Update()
 		return &v1.DataIntegrationSinkEditRes{Id: id}, err
 	}
 	id = utility.GenID()
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_data_integration_sink
-		    (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),$7,$8,$9,NOW())`,
-		id, tenantIdFromContext(ctx), req.Name, req.Code, sinkType, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
-	)
+	_, err = dao.SysDataIntegrationSink.Ctx(ctx).Data(do.SysDataIntegrationSink{
+		Id:        id,
+		TenantId:  tenantIdFromContext(ctx),
+		Name:      req.Name,
+		Code:      req.Code,
+		SinkType:  sinkType,
+		Config:    gjson.New(configJSON),
+		Status:    req.Status,
+		Remark:    req.Remark,
+		CreatedBy: userIdFromContext(ctx),
+	}).Insert()
 	return &v1.DataIntegrationSinkEditRes{Id: id}, err
 }
 
 func (s *sRule) SinkDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_sink", "sink", id); err != nil {
 			return err
 		}
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_data_integration_sink SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), now, id, tenantId,
-		); err != nil {
+		if _, err := dao.SysDataIntegrationSink.Ctx(ctx).
+			Where(do.SysDataIntegrationSink{Id: id, TenantId: tenantId}).
+			Data(do.SysDataIntegrationSink{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysDataIntegrationSink.Ctx(ctx).
+			Where(do.SysDataIntegrationSink{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -1384,10 +1449,10 @@ func (s *sRule) SetSinkStatus(ctx context.Context, id int64, status int) error {
 	if err := checkCreatorDataScopeAccess(ctx, "sys_data_integration_sink", "sink", id); err != nil {
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_data_integration_sink SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-		status, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-	)
+	_, err := dao.SysDataIntegrationSink.Ctx(ctx).
+		Where(do.SysDataIntegrationSink{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.SysDataIntegrationSink{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	return err
 }
 
@@ -1601,7 +1666,6 @@ func (s *sRule) Edit(ctx context.Context, req *v1.StrategyEditReq) (*v1.Strategy
 		tenantId = "default"
 	}
 	userId := userIdFromContext(ctx)
-	now := time.Now()
 	ruleId := req.Id
 	if req.SetId > 0 {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_rule_set", "rs", req.SetId); err != nil {
@@ -1617,44 +1681,70 @@ func (s *sRule) Edit(ctx context.Context, req *v1.StrategyEditReq) (*v1.Strategy
 			if err := checkCreatorDataScopeAccess(ctx, "sys_rule", "r", ruleId); err != nil {
 				return err
 			}
-			_, err := tx.ExecContext(ctx, `
-				UPDATE sys_rule
-				   SET set_id=$1, scope=$2, name=$3, code=$4, event_type=$5, decision_type=$6, decision=$7,
-				       condition_expression=$8, condition_json=CAST($9 AS jsonb), priority=$10, stop_on_match=$11, status=$12,
-				       remark=$13, updated_by=$14, updated_at=$15
-				 WHERE id=$16 AND tenant_id=$17 AND deleted_at IS NULL`,
-				req.SetId, req.Scope, req.Name, req.Code, req.EventType, req.DecisionType, req.Decision,
-				req.ConditionExpression, string(conditionJSON), req.Priority, req.StopOnMatch, req.Status,
-				req.Remark, userId, now, ruleId, tenantId,
-			)
+			_, err := dao.SysRule.Ctx(ctx).TX(tx).
+				Where(do.SysRule{Id: ruleId, TenantId: tenantId}).
+				Data(do.SysRule{
+					SetId:               req.SetId,
+					Scope:               req.Scope,
+					Name:                req.Name,
+					Code:                req.Code,
+					EventType:           req.EventType,
+					DecisionType:        req.DecisionType,
+					Decision:            req.Decision,
+					ConditionExpression: req.ConditionExpression,
+					ConditionJson:       gjson.New(string(conditionJSON)),
+					Priority:            req.Priority,
+					StopOnMatch:         req.StopOnMatch,
+					Status:              req.Status,
+					Remark:              req.Remark,
+					UpdatedBy:           userId,
+				}).
+				Update()
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM sys_rule_action WHERE rule_id=$1 AND tenant_id=$2`, ruleId, tenantId); err != nil {
+			if _, err := dao.SysRuleAction.Ctx(ctx).TX(tx).
+				Where(do.SysRuleAction{RuleId: ruleId, TenantId: tenantId}).
+				Unscoped().
+				Delete(); err != nil {
 				return err
 			}
 		} else {
 			ruleId = utility.GenID()
-			_, err := tx.ExecContext(ctx, `
-				INSERT INTO sys_rule
-				    (id, tenant_id, set_id, scope, name, code, event_type, decision_type, decision,
-				     condition_expression, condition_json, priority, stop_on_match, status, remark, created_by, created_at)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CAST($11 AS jsonb),$12,$13,$14,$15,$16,$17)`,
-				ruleId, tenantId, req.SetId, req.Scope, req.Name, req.Code, req.EventType, req.DecisionType, req.Decision,
-				req.ConditionExpression, string(conditionJSON), req.Priority, req.StopOnMatch, req.Status, req.Remark, userId, now,
-			)
+			_, err := dao.SysRule.Ctx(ctx).TX(tx).Data(do.SysRule{
+				Id:                  ruleId,
+				TenantId:            tenantId,
+				SetId:               req.SetId,
+				Scope:               req.Scope,
+				Name:                req.Name,
+				Code:                req.Code,
+				EventType:           req.EventType,
+				DecisionType:        req.DecisionType,
+				Decision:            req.Decision,
+				ConditionExpression: req.ConditionExpression,
+				ConditionJson:       gjson.New(string(conditionJSON)),
+				Priority:            req.Priority,
+				StopOnMatch:         req.StopOnMatch,
+				Status:              req.Status,
+				Remark:              req.Remark,
+				CreatedBy:           userId,
+			}).Insert()
 			if err != nil {
 				return err
 			}
 		}
 		for _, action := range req.Actions {
 			params, _ := json.Marshal(action.ActionParams)
-			_, err := tx.ExecContext(ctx, `
-				INSERT INTO sys_rule_action
-				    (id, tenant_id, rule_id, action_type, action_params, sort, status, created_by, created_at)
-				VALUES ($1,$2,$3,$4,CAST($5 AS jsonb),$6,$7,$8,$9)`,
-				utility.GenID(), tenantId, ruleId, action.ActionType, string(params), action.Sort, action.Status, userId, now,
-			)
+			_, err := dao.SysRuleAction.Ctx(ctx).TX(tx).Data(do.SysRuleAction{
+				Id:           utility.GenID(),
+				TenantId:     tenantId,
+				RuleId:       ruleId,
+				ActionType:   action.ActionType,
+				ActionParams: gjson.New(string(params)),
+				Sort:         action.Sort,
+				Status:       action.Status,
+				CreatedBy:    userId,
+			}).Insert()
 			if err != nil {
 				return err
 			}
@@ -1709,16 +1799,19 @@ func (s *sRule) validateStrategyEdit(ctx context.Context, req *v1.StrategyEditRe
 
 func (s *sRule) Delete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_rule", "r", id); err != nil {
 			return err
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_rule SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.SysRule.Ctx(ctx).
+			Where(do.SysRule{Id: id, TenantId: tenantId}).
+			Data(do.SysRule{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysRule.Ctx(ctx).
+			Where(do.SysRule{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -1729,10 +1822,10 @@ func (s *sRule) SetStatus(ctx context.Context, id int64, status int) error {
 	if err := checkCreatorDataScopeAccess(ctx, "sys_rule", "r", id); err != nil {
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_rule SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		status, userIdFromContext(ctx), time.Now(), id, tenantIdFromContext(ctx),
-	)
+	_, err := dao.SysRule.Ctx(ctx).
+		Where(do.SysRule{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.SysRule{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	return err
 }
 
@@ -1815,22 +1908,34 @@ func (s *sRule) FieldTemplateEdit(ctx context.Context, req *v1.DataIntegrationFi
 	examplesJSON := encodeRuleAny(req.Examples)
 	id := req.Id
 	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_data_integration_field_template
-			   SET scope=$1, event_type=$2, title=$3, fields=CAST($4 AS jsonb), examples=CAST($5 AS jsonb), status=$6,
-			       remark=$7, updated_by=$8, updated_at=NOW()
-			 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
-			req.Scope, req.EventType, req.Title, fieldsJSON, examplesJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantId,
-		)
+		_, err := dao.SysDataIntegrationFieldTemplate.Ctx(ctx).
+			Where(do.SysDataIntegrationFieldTemplate{Id: id, TenantId: tenantId}).
+			Data(do.SysDataIntegrationFieldTemplate{
+				Scope:     req.Scope,
+				EventType: req.EventType,
+				Title:     req.Title,
+				Fields:    gjson.New(fieldsJSON),
+				Examples:  gjson.New(examplesJSON),
+				Status:    req.Status,
+				Remark:    req.Remark,
+				UpdatedBy: userIdFromContext(ctx),
+			}).
+			Update()
 		return &v1.DataIntegrationFieldTemplateEditRes{Id: id}, err
 	}
 	id = utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_data_integration_field_template
-		    (id, tenant_id, scope, event_type, title, fields, examples, status, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,CAST($6 AS jsonb),CAST($7 AS jsonb),$8,$9,$10,NOW())`,
-		id, tenantId, req.Scope, req.EventType, req.Title, fieldsJSON, examplesJSON, req.Status, req.Remark, userIdFromContext(ctx),
-	)
+	_, err := dao.SysDataIntegrationFieldTemplate.Ctx(ctx).Data(do.SysDataIntegrationFieldTemplate{
+		Id:        id,
+		TenantId:  tenantId,
+		Scope:     req.Scope,
+		EventType: req.EventType,
+		Title:     req.Title,
+		Fields:    gjson.New(fieldsJSON),
+		Examples:  gjson.New(examplesJSON),
+		Status:    req.Status,
+		Remark:    req.Remark,
+		CreatedBy: userIdFromContext(ctx),
+	}).Insert()
 	return &v1.DataIntegrationFieldTemplateEditRes{Id: id}, err
 }
 
@@ -1888,26 +1993,42 @@ func (s *sRule) ActionDefinitionEdit(ctx context.Context, req *v1.StrategyAction
 	configJSON := encodeRuleAny(req.ConfigSchema)
 	id := req.Id
 	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE sys_rule_action_definition
-			   SET scope=$1, action_type=$2, executor_type=$3, action_group=$4, title=$5, description=$6,
-			       async_only=$7, param_schema=CAST($8 AS jsonb), config_schema=CAST($9 AS jsonb), status=$10, remark=$11,
-			       updated_by=$12, updated_at=NOW()
-			 WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
-			req.Scope, req.ActionType, req.ExecutorType, req.Group, req.Title, req.Description, req.AsyncOnly,
-			paramJSON, configJSON, req.Status, req.Remark, userIdFromContext(ctx), id, tenantId,
-		)
+		_, err := dao.SysRuleActionDefinition.Ctx(ctx).
+			Where(do.SysRuleActionDefinition{Id: id, TenantId: tenantId}).
+			Data(do.SysRuleActionDefinition{
+				Scope:        req.Scope,
+				ActionType:   req.ActionType,
+				ExecutorType: req.ExecutorType,
+				ActionGroup:  req.Group,
+				Title:        req.Title,
+				Description:  req.Description,
+				AsyncOnly:    req.AsyncOnly,
+				ParamSchema:  gjson.New(paramJSON),
+				ConfigSchema: gjson.New(configJSON),
+				Status:       req.Status,
+				Remark:       req.Remark,
+				UpdatedBy:    userIdFromContext(ctx),
+			}).
+			Update()
 		return &v1.StrategyActionEditRes{Id: id}, err
 	}
 	id = utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_rule_action_definition
-		    (id, tenant_id, scope, action_type, executor_type, action_group, title, description, async_only,
-		     param_schema, config_schema, status, remark, created_by, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CAST($10 AS jsonb),CAST($11 AS jsonb),$12,$13,$14,NOW())`,
-		id, tenantId, req.Scope, req.ActionType, req.ExecutorType, req.Group, req.Title, req.Description, req.AsyncOnly,
-		paramJSON, configJSON, req.Status, req.Remark, userIdFromContext(ctx),
-	)
+	_, err := dao.SysRuleActionDefinition.Ctx(ctx).Data(do.SysRuleActionDefinition{
+		Id:           id,
+		TenantId:     tenantId,
+		Scope:        req.Scope,
+		ActionType:   req.ActionType,
+		ExecutorType: req.ExecutorType,
+		ActionGroup:  req.Group,
+		Title:        req.Title,
+		Description:  req.Description,
+		AsyncOnly:    req.AsyncOnly,
+		ParamSchema:  gjson.New(paramJSON),
+		ConfigSchema: gjson.New(configJSON),
+		Status:       req.Status,
+		Remark:       req.Remark,
+		CreatedBy:    userIdFromContext(ctx),
+	}).Insert()
 	return &v1.StrategyActionEditRes{Id: id}, err
 }
 
@@ -2089,12 +2210,17 @@ func (s *sRule) EventQueueList(ctx context.Context, req *v1.StrategyEventQueueLi
 func (s *sRule) EventQueueRetry(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	for _, id := range ids {
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_rule_event_queue
-			    SET status='pending', retry_count=0, error='', scheduled_at=NOW(), processed_at=NULL, updated_at=NOW()
-			  WHERE id=$1 AND tenant_id=$2 AND status='failed'`,
-			id, tenantId,
-		); err != nil {
+		model := dao.SysRuleEventQueue.Ctx(ctx).
+			Where(do.SysRuleEventQueue{Id: id, TenantId: tenantId, Status: "failed"})
+		if _, err := model.Data(do.SysRuleEventQueue{
+			Status:      "pending",
+			RetryCount:  0,
+			Error:       "",
+			ScheduledAt: gtime.Now(),
+		}).Update(); err != nil {
+			return err
+		}
+		if _, err := model.Data("processed_at", nil).Update(); err != nil {
 			return err
 		}
 	}
@@ -2104,25 +2230,34 @@ func (s *sRule) EventQueueRetry(ctx context.Context, ids []int64) error {
 func (s *sRule) RuntimeStats(ctx context.Context, req *v1.StrategyRuntimeStatsReq) (*v1.StrategyRuntimeStatsRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	res := &v1.StrategyRuntimeStatsRes{}
-	if value, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_rule_event_queue WHERE tenant_id=$1 AND status='pending'`, tenantId).Value(); err != nil {
+	if value, err := dao.SysRuleEventQueue.Ctx(ctx).
+		Where(do.SysRuleEventQueue{TenantId: tenantId, Status: "pending"}).
+		Count(); err != nil {
 		return nil, err
 	} else {
-		res.PendingEvents = value.Int()
+		res.PendingEvents = value
 	}
-	if value, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_rule_event_queue WHERE tenant_id=$1 AND status='failed'`, tenantId).Value(); err != nil {
+	if value, err := dao.SysRuleEventQueue.Ctx(ctx).
+		Where(do.SysRuleEventQueue{TenantId: tenantId, Status: "failed"}).
+		Count(); err != nil {
 		return nil, err
 	} else {
-		res.FailedEvents = value.Int()
+		res.FailedEvents = value
 	}
-	if value, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_data_integration_clean_log WHERE tenant_id=$1 AND created_at >= CURRENT_DATE`, tenantId).Value(); err != nil {
+	if value, err := dao.SysDataIntegrationCleanLog.Ctx(ctx).
+		Where(do.SysDataIntegrationCleanLog{TenantId: tenantId}).
+		Where("created_at >= CURRENT_DATE").
+		Count(); err != nil {
 		return nil, err
 	} else {
-		res.TodayIngest = value.Int()
+		res.TodayIngest = value
 	}
-	if value, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_rule_output_log WHERE tenant_id=$1 AND status='failed'`, tenantId).Value(); err != nil {
+	if value, err := dao.SysRuleOutputLog.Ctx(ctx).
+		Where(do.SysRuleOutputLog{TenantId: tenantId, Status: "failed"}).
+		Count(); err != nil {
 		return nil, err
 	} else {
-		res.FailedOutputs = value.Int()
+		res.FailedOutputs = value
 	}
 	return res, nil
 }
@@ -2206,11 +2341,14 @@ func (s *sRule) PublishEvent(ctx context.Context, event RuleEvent) error {
 		event.TenantId = tenantIdFromContext(ctx)
 	}
 	payload, _ := json.Marshal(event.Payload)
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_rule_event_queue (id, tenant_id, event_type, payload, status, scheduled_at, created_at)
-		 VALUES ($1,$2,$3,CAST($4 AS jsonb),'pending',NOW(),NOW())`,
-		utility.GenID(), event.TenantId, event.EventType, string(payload),
-	)
+	_, err := dao.SysRuleEventQueue.Ctx(ctx).Data(do.SysRuleEventQueue{
+		Id:          utility.GenID(),
+		TenantId:    event.TenantId,
+		EventType:   event.EventType,
+		Payload:     gjson.New(string(payload)),
+		Status:      "pending",
+		ScheduledAt: gtime.Now(),
+	}).Insert()
 	return err
 }
 
@@ -2372,11 +2510,17 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 		if title == "" {
 			title = "策略引擎通知"
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO admin_notice (id, tenant_id, title, content, type, status, sort, remark, created_by, created_at)
-			 VALUES ($1,$2,$3,$4,1,1,0,'策略引擎自动创建',$5,NOW())`,
-			utility.GenID(), tenantId, title, fmt.Sprint(params["content"]), userIdFromContext(ctx),
-		)
+		_, err := dao.AdminNotice.Ctx(ctx).Data(do.AdminNotice{
+			Id:        utility.GenID(),
+			TenantId:  tenantId,
+			Title:     title,
+			Content:   fmt.Sprint(params["content"]),
+			Type:      1,
+			Status:    1,
+			Sort:      0,
+			Remark:    "策略引擎自动创建",
+			CreatedBy: userIdFromContext(ctx),
+		}).Insert()
 		return err
 	case "system.trigger_cron":
 		return CronEngine().RunInvokeTarget(ctx, tenantId, strings.TrimSpace(fmt.Sprint(params["invokeTarget"])))
@@ -2444,23 +2588,38 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 		if expiresMinutes <= 0 {
 			expiresMinutes = int64(Config().RuntimeInt(ctx, "security.ipBlock.defaultMinutes", "", 60))
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			INSERT INTO sys_security_account_lock (id, tenant_id, username, user_id, reason, expires_at, status, created_by, created_at)
-			VALUES ($1,$2,$3,$4,$5,CASE WHEN $6 > 0 THEN NOW() + ($6 || ' minutes')::interval ELSE NULL END,1,$7,NOW())`,
-			utility.GenID(), tenantId, username, userId, fmt.Sprint(params["reason"]), expiresMinutes, userIdFromContext(ctx),
-		)
+		var expiresAt *gtime.Time
+		if expiresMinutes > 0 {
+			expiresAt = gtime.Now().Add(time.Duration(expiresMinutes) * time.Minute)
+		}
+		_, err := dao.SysSecurityAccountLock.Ctx(ctx).Data(do.SysSecurityAccountLock{
+			Id:        utility.GenID(),
+			TenantId:  tenantId,
+			Username:  username,
+			UserId:    userId,
+			Reason:    fmt.Sprint(params["reason"]),
+			ExpiresAt: expiresAt,
+			Status:    1,
+			CreatedBy: userIdFromContext(ctx),
+		}).Insert()
 		return err
 	case "security.force_password_change":
 		userId := toInt64(params["userId"])
 		username := strings.TrimSpace(fmt.Sprint(params["username"]))
 		if userId > 0 {
-			_, err := g.DB().Ctx(ctx).Exec(ctx, `UPDATE admin_user SET must_change_password=TRUE, updated_at=NOW() WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, userId, tenantId)
+			_, err := dao.AdminUser.Ctx(ctx).
+				Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+				Data(do.AdminUser{MustChangePassword: true}).
+				Update()
 			return err
 		}
 		if username == "" {
 			return fmt.Errorf("强制改密必须提供 username 或 userId")
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `UPDATE admin_user SET must_change_password=TRUE, updated_at=NOW() WHERE username=$1 AND tenant_id=$2 AND deleted_at IS NULL`, username, tenantId)
+		_, err := dao.AdminUser.Ctx(ctx).
+			Where(do.AdminUser{Username: username, TenantId: tenantId}).
+			Data(do.AdminUser{MustChangePassword: true}).
+			Update()
 		return err
 	case "security.write_event":
 		return Security().writeEvent(ctx, SecurityEventRecord{
@@ -2478,20 +2637,35 @@ func (s *sRule) executeStrategyAction(ctx context.Context, tenantId string, acti
 			Evidence:   params,
 		})
 	case "system.write_log":
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO sys_log (id, tenant_id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at)
-			 VALUES ($1,$2,$3,'RULE',$4,$5,$6,$7,'',1,0,$8,$9,NOW())`,
-			utility.GenID(), tenantId, fmt.Sprint(params["title"]), fmt.Sprint(params["path"]), fmt.Sprint(params["sourceIp"]),
-			fmt.Sprint(params["userAgent"]), fmt.Sprint(params["content"]), toInt64(params["userId"]), fmt.Sprint(params["username"]),
-		)
+		_, err := dao.SysLog.Ctx(ctx).Data(do.SysLog{
+			Id:           utility.GenID(),
+			TenantId:     tenantId,
+			Title:        fmt.Sprint(params["title"]),
+			Method:       "RULE",
+			Url:          fmt.Sprint(params["path"]),
+			Ip:           fmt.Sprint(params["sourceIp"]),
+			UserAgent:    fmt.Sprint(params["userAgent"]),
+			RequestBody:  fmt.Sprint(params["content"]),
+			ResponseBody: "",
+			Status:       1,
+			Duration:     0,
+			UserId:       toInt64(params["userId"]),
+			Username:     fmt.Sprint(params["username"]),
+		}).Insert()
 		return err
 	case "member.add_points", "member.deduct_points":
 		return s.executeMemberPointsAction(ctx, tenantId, executorType, params)
 	case "member.adjust_level":
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `UPDATE tenant_member SET level_id=$1, updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`, toInt64(params["levelId"]), toInt64(params["memberId"]), tenantId)
+		_, err := dao.TenantMember.Ctx(ctx).
+			Where(do.TenantMember{Id: toInt64(params["memberId"]), TenantId: tenantId}).
+			Data(do.TenantMember{LevelId: toInt64(params["levelId"])}).
+			Update()
 		return err
 	case "member.disable":
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `UPDATE tenant_member SET status=0, remark=$1, updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`, fmt.Sprint(params["reason"]), toInt64(params["memberId"]), tenantId)
+		_, err := dao.TenantMember.Ctx(ctx).
+			Where(do.TenantMember{Id: toInt64(params["memberId"]), TenantId: tenantId}).
+			Data(do.TenantMember{Status: 0, Remark: fmt.Sprint(params["reason"])}).
+			Update()
 		return err
 	default:
 		return fmt.Errorf("不支持的执行器: %s", executorType)
@@ -2603,25 +2777,57 @@ func tenantIdForRuleScope(ctx context.Context, scope string) string {
 
 func softDeleteRuleMetadata(ctx context.Context, table string, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
-	now := time.Now()
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			fmt.Sprintf(`UPDATE %s SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`, table),
-			userIdFromContext(ctx), now, id, tenantId,
-		)
-		if err != nil {
-			return err
+		switch table {
+		case "sys_data_integration_field_template":
+			if _, err := dao.SysDataIntegrationFieldTemplate.Ctx(ctx).
+				Where(do.SysDataIntegrationFieldTemplate{Id: id, TenantId: tenantId}).
+				Data(do.SysDataIntegrationFieldTemplate{DeletedBy: userIdFromContext(ctx)}).
+				Update(); err != nil {
+				return err
+			}
+			if _, err := dao.SysDataIntegrationFieldTemplate.Ctx(ctx).
+				Where(do.SysDataIntegrationFieldTemplate{Id: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+		case "sys_rule_action_definition":
+			if _, err := dao.SysRuleActionDefinition.Ctx(ctx).
+				Where(do.SysRuleActionDefinition{Id: id, TenantId: tenantId}).
+				Data(do.SysRuleActionDefinition{DeletedBy: userIdFromContext(ctx)}).
+				Update(); err != nil {
+				return err
+			}
+			if _, err := dao.SysRuleActionDefinition.Ctx(ctx).
+				Where(do.SysRuleActionDefinition{Id: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+		default:
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "不支持的策略元数据表")
 		}
 	}
 	return nil
 }
 
 func setRuleMetadataStatus(ctx context.Context, table string, id int64, status int) error {
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		fmt.Sprintf(`UPDATE %s SET status=$1, updated_by=$2, updated_at=NOW() WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`, table),
-		status, userIdFromContext(ctx), id, tenantIdFromContext(ctx),
-	)
-	return err
+	tenantId := tenantIdFromContext(ctx)
+	switch table {
+	case "sys_data_integration_field_template":
+		_, err := dao.SysDataIntegrationFieldTemplate.Ctx(ctx).
+			Where(do.SysDataIntegrationFieldTemplate{Id: id, TenantId: tenantId}).
+			Data(do.SysDataIntegrationFieldTemplate{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+			Update()
+		return err
+	case "sys_rule_action_definition":
+		_, err := dao.SysRuleActionDefinition.Ctx(ctx).
+			Where(do.SysRuleActionDefinition{Id: id, TenantId: tenantId}).
+			Data(do.SysRuleActionDefinition{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+			Update()
+		return err
+	default:
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "不支持的策略元数据表")
+	}
 }
 
 func copyRulePayload(payload map[string]any) map[string]any {
@@ -2772,11 +2978,11 @@ func (s *sRule) sendDataIntegrationSinkWithConfig(ctx context.Context, tenantId,
 		SinkType string `json:"sink_type"`
 		Config   string `json:"config"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, code, sink_type, config::text AS config
-		  FROM sys_data_integration_sink
-		 WHERE tenant_id=$1 AND code=$2 AND status=1 AND deleted_at IS NULL
-		 LIMIT 1`, tenantId, sinkCode).Scan(&sink); err != nil {
+	if err := dao.SysDataIntegrationSink.Ctx(ctx).
+		Fields("id, code, sink_type, config::text AS config").
+		Where(do.SysDataIntegrationSink{TenantId: tenantId, Code: sinkCode, Status: 1}).
+		Limit(1).
+		Scan(&sink); err != nil {
 		return err
 	}
 	if sink.Id == 0 {
@@ -2794,12 +3000,17 @@ func (s *sRule) sendDataIntegrationSinkWithConfig(ctx context.Context, tenantId,
 		errorText = err.Error()
 	}
 	payloadJSON := encodeRuleConfig(payload)
-	if _, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_rule_output_log
-		    (id, tenant_id, sink_id, sink_code, sink_type, event_type, payload, status, error, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),$8,$9,NOW())`,
-		utility.GenID(), tenantId, sink.Id, sink.Code, sink.SinkType, fmt.Sprint(payload["eventType"]), payloadJSON, status, errorText,
-	); err != nil {
+	if _, err := dao.SysRuleOutputLog.Ctx(ctx).Data(do.SysRuleOutputLog{
+		Id:        utility.GenID(),
+		TenantId:  tenantId,
+		SinkId:    sink.Id,
+		SinkCode:  sink.Code,
+		SinkType:  sink.SinkType,
+		EventType: fmt.Sprint(payload["eventType"]),
+		Payload:   gjson.New(payloadJSON),
+		Status:    status,
+		Error:     errorText,
+	}).Insert(); err != nil {
 		return err
 	}
 	if errorText != "" {
@@ -2937,11 +3148,16 @@ func (s *sRule) executeMemberPointsAction(ctx context.Context, tenantId, actionT
 			return err
 		}
 		balance = value.Int64()
-		_, err = tx.ExecContext(ctx,
-			`INSERT INTO tenant_member_points_log (id, tenant_id, member_id, change_type, points, balance, reason, created_by, created_at)
-			 VALUES ($1,$2,$3,'rule',$4,$5,$6,$7,NOW())`,
-			utility.GenID(), tenantId, memberId, points, balance, fmt.Sprint(params["reason"]), userIdFromContext(ctx),
-		)
+		_, err = dao.TenantMemberPointsLog.Ctx(ctx).TX(tx).Data(do.TenantMemberPointsLog{
+			Id:         utility.GenID(),
+			TenantId:   tenantId,
+			MemberId:   memberId,
+			ChangeType: "rule",
+			Points:     points,
+			Balance:    balance,
+			Reason:     fmt.Sprint(params["reason"]),
+			CreatedBy:  userIdFromContext(ctx),
+		}).Insert()
 		return err
 	})
 	return err
@@ -2957,12 +3173,21 @@ func ruleMemberPointsUpdateSQL() string {
 }
 
 func (s *sRule) writeRuleSystemLog(ctx context.Context, tenantId, title, content string, params map[string]any) error {
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_log (id, tenant_id, title, method, url, ip, user_agent, request_body, response_body, status, duration, user_id, username, created_at)
-		 VALUES ($1,$2,$3,'RULE',$4,$5,$6,$7,'',1,0,$8,$9,NOW())`,
-		utility.GenID(), tenantId, title, fmt.Sprint(params["path"]), fmt.Sprint(params["sourceIp"]),
-		fmt.Sprint(params["userAgent"]), content, toInt64(params["userId"]), fmt.Sprint(params["username"]),
-	)
+	_, err := dao.SysLog.Ctx(ctx).Data(do.SysLog{
+		Id:           utility.GenID(),
+		TenantId:     tenantId,
+		Title:        title,
+		Method:       "RULE",
+		Url:          fmt.Sprint(params["path"]),
+		Ip:           fmt.Sprint(params["sourceIp"]),
+		UserAgent:    fmt.Sprint(params["userAgent"]),
+		RequestBody:  content,
+		ResponseBody: "",
+		Status:       1,
+		Duration:     0,
+		UserId:       toInt64(params["userId"]),
+		Username:     fmt.Sprint(params["username"]),
+	}).Insert()
 	return err
 }
 
@@ -2998,11 +3223,18 @@ func (s *sRule) recordExecutionLog(ctx context.Context, tenantId string, ruleId 
 	if evalErr != nil {
 		errText = evalErr.Error()
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_rule_execution_log
-		    (id, tenant_id, rule_id, event_type, decision, matched, input, output, action_result, error, duration, created_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,CAST($7 AS jsonb),CAST($8 AS jsonb),CAST($9 AS jsonb),$10,$11,NOW())`,
-		utility.GenID(), tenantId, ruleId, eventType, decision, matched, string(inputJSON), string(outputJSON), string(actionJSON), errText, int(duration.Milliseconds()),
-	)
+	_, err := dao.SysRuleExecutionLog.Ctx(ctx).Data(do.SysRuleExecutionLog{
+		Id:           utility.GenID(),
+		TenantId:     tenantId,
+		RuleId:       ruleId,
+		EventType:    eventType,
+		Decision:     decision,
+		Matched:      matched,
+		Input:        gjson.New(string(inputJSON)),
+		Output:       gjson.New(string(outputJSON)),
+		ActionResult: gjson.New(string(actionJSON)),
+		Error:        errText,
+		Duration:     int(duration.Milliseconds()),
+	}).Insert()
 	return err
 }

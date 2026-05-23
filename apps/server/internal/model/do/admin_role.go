@@ -1,0 +1,29 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package do
+
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// AdminRole is the golang structure of table admin_role for DAO operations like Where/Data.
+type AdminRole struct {
+	g.Meta    `orm:"table:admin_role, do:true"`
+	Id        any         //
+	TenantId  any         //
+	Name      any         // 角色名称
+	Code      any         // 角色编码
+	DataScope any         // 数据范围(1全部 2本部门 3部门及下级 4仅本人)
+	Status    any         //
+	Sort      any         //
+	Remark    any         //
+	CreatedBy any         //
+	UpdatedBy any         //
+	DeletedBy any         //
+	CreatedAt *gtime.Time //
+	UpdatedAt *gtime.Time //
+	DeletedAt *gtime.Time //
+}

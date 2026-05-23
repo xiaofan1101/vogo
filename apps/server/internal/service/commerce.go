@@ -19,7 +19,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/commerce"
 	"vogo/internal/consts"
 	"vogo/utility"
 )

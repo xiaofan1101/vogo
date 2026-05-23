@@ -2,15 +2,19 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gctx"
+	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/strategy"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -264,15 +268,23 @@ func (s *sSecurity) writeEvent(ctx context.Context, event SecurityEventRecord) e
 	if event.TenantId == "" {
 		event.TenantId = tenantIdFromContext(ctx)
 	}
-	evidence, _ := json.Marshal(event.Evidence)
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_security_event
-		    (id, tenant_id, event_type, attack_type, risk_level, risk_score, source_ip, username,
-		     user_id, path, method, user_agent, evidence, status, matched_rule_id, created_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,CAST($13 AS jsonb),'open',$14,NOW())`,
-		utility.GenID(), event.TenantId, event.EventType, event.AttackType, event.RiskLevel, event.RiskScore,
-		event.SourceIp, event.Username, event.UserId, event.Path, event.Method, event.UserAgent, string(evidence), event.MatchedRuleId,
-	)
+	_, err := dao.SysSecurityEvent.Ctx(ctx).Data(do.SysSecurityEvent{
+		Id:            utility.GenID(),
+		TenantId:      event.TenantId,
+		EventType:     event.EventType,
+		AttackType:    event.AttackType,
+		RiskLevel:     event.RiskLevel,
+		RiskScore:     event.RiskScore,
+		SourceIp:      event.SourceIp,
+		Username:      event.Username,
+		UserId:        event.UserId,
+		Path:          event.Path,
+		Method:        event.Method,
+		UserAgent:     event.UserAgent,
+		Evidence:      gjson.New(event.Evidence),
+		Status:        "open",
+		MatchedRuleId: event.MatchedRuleId,
+	}).Insert()
 	return err
 }
 
@@ -288,23 +300,6 @@ func (s *sSecurity) writeEventAsync(event SecurityEventRecord) {
 			g.Log().Warningf(ctx, "写入安全事件失败: %v", err)
 		}
 	}(event)
-}
-
-func activeIpBlockQuery() string {
-	return `
-		SELECT id, reason
-		  FROM sys_security_ip_block
-		 WHERE tenant_id=$1 AND ip=$2 AND status=1 AND deleted_at IS NULL
-		   AND (expires_at IS NULL OR expires_at > NOW())`
-}
-
-func activeAccountLockQuery() string {
-	return `
-		SELECT id, reason
-		  FROM sys_security_account_lock
-		 WHERE tenant_id=$1 AND status=1 AND deleted_at IS NULL
-		   AND (expires_at IS NULL OR expires_at > NOW())
-		   AND (($2 <> '' AND username=$3) OR ($4 > 0 AND user_id=$5))`
 }
 
 func securitySignalWindowCountQuery() string {
@@ -332,7 +327,11 @@ func (s *sSecurity) IsIpBlocked(ctx context.Context, tenantId, ip string) (bool,
 		Id     int64  `json:"id"`
 		Reason string `json:"reason"`
 	}
-	err := g.DB().Ctx(ctx).Raw(activeIpBlockQuery(), tenantId, ip).Scan(&row)
+	err := dao.SysSecurityIpBlock.Ctx(ctx).
+		Fields("id, reason").
+		Where(do.SysSecurityIpBlock{TenantId: tenantId, Ip: ip, Status: 1}).
+		Where("(expires_at IS NULL OR expires_at > NOW())").
+		Scan(&row)
 	if err = normalizeSecurityLookupError(err); err != nil {
 		return false, "", err
 	}
@@ -348,7 +347,12 @@ func (s *sSecurity) IsAccountLocked(ctx context.Context, tenantId, username stri
 		Id     int64  `json:"id"`
 		Reason string `json:"reason"`
 	}
-	err := g.DB().Ctx(ctx).Raw(activeAccountLockQuery(), tenantId, username, username, userId, userId).Scan(&row)
+	err := dao.SysSecurityAccountLock.Ctx(ctx).
+		Fields("id, reason").
+		Where(do.SysSecurityAccountLock{TenantId: tenantId, Status: 1}).
+		Where("(expires_at IS NULL OR expires_at > NOW())").
+		Where("((? <> '' AND username = ?) OR (? > 0 AND user_id = ?))", username, username, userId, userId).
+		Scan(&row)
 	if err = normalizeSecurityLookupError(err); err != nil {
 		return false, "", err
 	}
@@ -364,26 +368,25 @@ func (s *sSecurity) RecordLoginFailure(ctx context.Context, tenantId, username s
 	if lockMinutes <= 0 {
 		lockMinutes = 30
 	}
-	value, err := g.DB().Ctx(ctx).Raw(`
-		SELECT COUNT(*)
-		  FROM sys_login_log
-		 WHERE tenant_id=$1
-		   AND username=$2
-		   AND status=2
-		   AND login_time >= NOW() - (CAST($3 AS text) || ' minutes')::interval`,
-		tenantId, username, lockMinutes,
-	).Value()
+	value, err := dao.SysLoginLog.Ctx(ctx).
+		Where(do.SysLoginLog{TenantId: tenantId, Username: username, Status: 2}).
+		Where("login_time >= ?", gtime.Now().Add(-time.Duration(lockMinutes)*time.Minute)).
+		Count()
 	if err != nil {
 		return err
 	}
-	if value.Int()+1 < maxAttempts {
+	if value+1 < maxAttempts {
 		return nil
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO sys_security_account_lock (id, tenant_id, username, user_id, reason, expires_at, status, created_at)
-		VALUES ($1,$2,$3,$4,$5,NOW() + (CAST($6 AS text) || ' minutes')::interval,1,NOW())`,
-		utility.GenID(), tenantId, username, userId, "登录失败次数过多", lockMinutes,
-	)
+	_, err = dao.SysSecurityAccountLock.Ctx(ctx).Data(do.SysSecurityAccountLock{
+		Id:        utility.GenID(),
+		TenantId:  tenantId,
+		Username:  username,
+		UserId:    userId,
+		Reason:    "登录失败次数过多",
+		ExpiresAt: gtime.Now().Add(time.Duration(lockMinutes) * time.Minute),
+		Status:    1,
+	}).Insert()
 	return err
 }
 
@@ -411,136 +414,161 @@ func (s *sSecurity) securitySignalWindowCount(ctx context.Context, signal Securi
 
 func (s *sSecurity) EventList(ctx context.Context, req *v1.SecurityEventListReq) (*v1.SecurityEventListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id = $1"
-	args := []interface{}{tenantId}
-	argIdx := 2
-	if req.AttackType != "" {
-		where += fmt.Sprintf(" AND attack_type = $%d", argIdx)
-		args = append(args, req.AttackType)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.SysSecurityEvent.Ctx(ctx).Where(do.SysSecurityEvent{TenantId: tenantId})
+		if req.AttackType != "" {
+			model = model.Where("attack_type", req.AttackType)
+		}
+		if req.RiskLevel != "" {
+			model = model.Where("risk_level", req.RiskLevel)
+		}
+		if req.Status != "" {
+			model = model.Where("status", req.Status)
+		}
+		if req.SourceIp != "" {
+			model = model.Where("source_ip ILIKE ?", "%"+strings.TrimSpace(req.SourceIp)+"%")
+		}
+		if req.Username != "" {
+			model = model.Where("username ILIKE ?", "%"+strings.TrimSpace(req.Username)+"%")
+		}
+		return model
 	}
-	if req.RiskLevel != "" {
-		where += fmt.Sprintf(" AND risk_level = $%d", argIdx)
-		args = append(args, req.RiskLevel)
-		argIdx++
-	}
-	if req.Status != "" {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	if req.SourceIp != "" {
-		where += fmt.Sprintf(" AND source_ip ILIKE $%d", argIdx)
-		args = append(args, "%"+strings.TrimSpace(req.SourceIp)+"%")
-		argIdx++
-	}
-	if req.Username != "" {
-		where += fmt.Sprintf(" AND username ILIKE $%d", argIdx)
-		args = append(args, "%"+strings.TrimSpace(req.Username)+"%")
-		argIdx++
-	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_security_event WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT id, event_type, attack_type, risk_level, risk_score, source_ip, username,
-		       COALESCE(user_id, 0) AS user_id, path, method, user_agent, evidence::text AS evidence,
-		       status, COALESCE(matched_rule_id, 0) AS matched_rule_id,
-		       COALESCE(handled_by, 0) AS handled_by, handled_remark, created_at, handled_at
-		  FROM sys_security_event
-		 WHERE %s
-		 ORDER BY created_at DESC, id DESC
-		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 	var items []v1.SecurityEventItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields(`id, event_type, attack_type, risk_level, risk_score, source_ip, username,
+		        COALESCE(user_id, 0) AS user_id, path, method, user_agent, evidence::text AS evidence,
+		        status, COALESCE(matched_rule_id, 0) AS matched_rule_id,
+		        COALESCE(handled_by, 0) AS handled_by, handled_remark, created_at, handled_at`).
+		Order("created_at DESC, id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.SecurityEventItem{}
 	}
-	return &v1.SecurityEventListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.SecurityEventListRes{Items: items, Total: total}, nil
 }
 
 func (s *sSecurity) SetEventStatus(ctx context.Context, req *v1.SecurityEventStatusReq) error {
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE sys_security_event
-		    SET status=$1, handled_by=$2, handled_remark=$3, handled_at=NOW()
-		  WHERE id=$4 AND tenant_id=$5`,
-		req.Status, userIdFromContext(ctx), req.Remark, req.Id, tenantIdFromContext(ctx),
-	)
+	_, err := dao.SysSecurityEvent.Ctx(ctx).
+		Where(do.SysSecurityEvent{Id: req.Id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.SysSecurityEvent{
+			Status:        req.Status,
+			HandledBy:     userIdFromContext(ctx),
+			HandledRemark: req.Remark,
+			HandledAt:     gtime.Now(),
+		}).
+		Update()
 	return err
 }
 
 func (s *sSecurity) BlockIpList(ctx context.Context, req *v1.SecurityBlockIpListReq) (*v1.SecurityBlockIpListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id = $1 AND deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-	if req.Ip != "" {
-		where += fmt.Sprintf(" AND ip ILIKE $%d", argIdx)
-		args = append(args, "%"+strings.TrimSpace(req.Ip)+"%")
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.SysSecurityIpBlock.Ctx(ctx).Where(do.SysSecurityIpBlock{TenantId: tenantId})
+		if req.Ip != "" {
+			model = model.Where("ip ILIKE ?", "%"+strings.TrimSpace(req.Ip)+"%")
+		}
+		if req.Status >= 0 {
+			model = model.Where("status", req.Status)
+		}
+		return model
 	}
-	if req.Status >= 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_security_ip_block WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT id, ip, reason, source, expires_at, status, created_at
-		  FROM sys_security_ip_block
-		 WHERE %s
-		 ORDER BY created_at DESC, id DESC
-		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 	var items []v1.SecurityBlockIpItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields("id, ip, reason, source, expires_at, status, created_at").
+		Order("created_at DESC, id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.SecurityBlockIpItem{}
 	}
-	return &v1.SecurityBlockIpListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.SecurityBlockIpListRes{Items: items, Total: total}, nil
 }
 
 func (s *sSecurity) BlockIpEdit(ctx context.Context, req *v1.SecurityBlockIpEditReq) (*v1.SecurityBlockIpEditRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	id := req.Id
+	expiresAt, err := parseSecurityExpiresAt(req.ExpiresAt)
+	if err != nil {
+		return nil, err
+	}
 	if id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_security_ip_block
-			    SET ip=$1, reason=$2, source=$3, expires_at=NULLIF($4, '')::timestamptz,
-			        status=$5, updated_by=$6, updated_at=NOW()
-			  WHERE id=$7 AND tenant_id=$8 AND deleted_at IS NULL`,
-			req.Ip, req.Reason, req.Source, req.ExpiresAt, req.Status, userIdFromContext(ctx), id, tenantId,
-		)
+		_, err := dao.SysSecurityIpBlock.Ctx(ctx).
+			Where(do.SysSecurityIpBlock{Id: id, TenantId: tenantId}).
+			Data(do.SysSecurityIpBlock{
+				Ip:        req.Ip,
+				Reason:    req.Reason,
+				Source:    req.Source,
+				ExpiresAt: expiresAt,
+				Status:    req.Status,
+				UpdatedBy: userIdFromContext(ctx),
+			}).
+			Update()
+		if err == nil && expiresAt == nil {
+			err = clearSecurityBlockExpiresAt(ctx, tenantId, id)
+		}
 		return &v1.SecurityBlockIpEditRes{Id: id}, err
 	}
 	id = utility.GenID()
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO sys_security_ip_block
-		    (id, tenant_id, ip, reason, source, expires_at, status, created_by, created_at)
-		 VALUES ($1,$2,$3,$4,$5,NULLIF($6, '')::timestamptz,$7,$8,NOW())`,
-		id, tenantId, req.Ip, req.Reason, req.Source, req.ExpiresAt, req.Status, userIdFromContext(ctx),
-	)
+	_, err = dao.SysSecurityIpBlock.Ctx(ctx).Data(do.SysSecurityIpBlock{
+		Id:        id,
+		TenantId:  tenantId,
+		Ip:        req.Ip,
+		Reason:    req.Reason,
+		Source:    req.Source,
+		ExpiresAt: expiresAt,
+		Status:    req.Status,
+		CreatedBy: userIdFromContext(ctx),
+	}).Insert()
 	return &v1.SecurityBlockIpEditRes{Id: id}, err
+}
+
+func parseSecurityExpiresAt(value string) (*gtime.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	expiresAt := gtime.NewFromStr(value)
+	if expiresAt == nil {
+		return nil, fmt.Errorf("无效的封禁过期时间")
+	}
+	return expiresAt, nil
+}
+
+func clearSecurityBlockExpiresAt(ctx context.Context, tenantId string, id int64) error {
+	_, err := dao.SysSecurityIpBlock.Ctx(ctx).
+		Where(do.SysSecurityIpBlock{Id: id, TenantId: tenantId}).
+		Data("expires_at", nil).
+		Update()
+	return err
 }
 
 func (s *sSecurity) BlockIpDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	for _, id := range ids {
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE sys_security_ip_block SET deleted_by=$1, deleted_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL`,
-			userIdFromContext(ctx), id, tenantId,
-		); err != nil {
+		if _, err := dao.SysSecurityIpBlock.Ctx(ctx).
+			Where(do.SysSecurityIpBlock{Id: id, TenantId: tenantId}).
+			Data(do.SysSecurityIpBlock{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysSecurityIpBlock.Ctx(ctx).
+			Where(do.SysSecurityIpBlock{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -549,45 +577,50 @@ func (s *sSecurity) BlockIpDelete(ctx context.Context, ids []int64) error {
 
 func (s *sSecurity) AccountUnlock(ctx context.Context, req *v1.SecurityAccountUnlockReq) error {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id=$1 AND status=1 AND deleted_at IS NULL"
-	args := []interface{}{tenantId}
+	model := dao.SysSecurityAccountLock.Ctx(ctx).Where(do.SysSecurityAccountLock{TenantId: tenantId, Status: 1})
 	if req.UserId > 0 {
-		where += " AND user_id=$2"
-		args = append(args, req.UserId)
+		model = model.Where("user_id", req.UserId)
 	} else {
-		where += " AND username=$2"
-		args = append(args, req.Username)
+		model = model.Where("username", req.Username)
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE sys_security_account_lock SET status=0, updated_by=$3, updated_at=NOW() WHERE "+where,
-		append(args, userIdFromContext(ctx))...,
-	)
+	_, err := model.Data(do.SysSecurityAccountLock{Status: 0, UpdatedBy: userIdFromContext(ctx)}).Update()
 	return err
 }
 
 func (s *sSecurity) Stats(ctx context.Context, req *v1.SecurityStatsReq) (*v1.SecurityStatsRes, error) {
 	tenantId := tenantIdFromContext(ctx)
 	res := &v1.SecurityStatsRes{}
-	openVal, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_security_event WHERE tenant_id=$1 AND status='open'`, tenantId).Value()
+	openCount, err := dao.SysSecurityEvent.Ctx(ctx).
+		Where(do.SysSecurityEvent{TenantId: tenantId, Status: "open"}).
+		Count()
 	if err != nil {
 		return nil, err
 	}
-	highVal, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_security_event WHERE tenant_id=$1 AND risk_level='high' AND created_at >= NOW() - ($2 || ' days')::interval`, tenantId, req.Days).Value()
+	highCount, err := dao.SysSecurityEvent.Ctx(ctx).
+		Where(do.SysSecurityEvent{TenantId: tenantId, RiskLevel: "high"}).
+		Where("created_at >= ?", gtime.Now().Add(-time.Duration(req.Days)*24*time.Hour)).
+		Count()
 	if err != nil {
 		return nil, err
 	}
-	blockVal, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_security_ip_block WHERE tenant_id=$1 AND status=1 AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())`, tenantId).Value()
+	blockCount, err := dao.SysSecurityIpBlock.Ctx(ctx).
+		Where(do.SysSecurityIpBlock{TenantId: tenantId, Status: 1}).
+		Where("(expires_at IS NULL OR expires_at > NOW())").
+		Count()
 	if err != nil {
 		return nil, err
 	}
-	lockVal, err := g.DB().Ctx(ctx).Raw(`SELECT COUNT(*) FROM sys_security_account_lock WHERE tenant_id=$1 AND status=1 AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())`, tenantId).Value()
+	lockCount, err := dao.SysSecurityAccountLock.Ctx(ctx).
+		Where(do.SysSecurityAccountLock{TenantId: tenantId, Status: 1}).
+		Where("(expires_at IS NULL OR expires_at > NOW())").
+		Count()
 	if err != nil {
 		return nil, err
 	}
-	res.OpenEvents = openVal.Int()
-	res.HighRiskEvents = highVal.Int()
-	res.BlockedIps = blockVal.Int()
-	res.LockedAccounts = lockVal.Int()
+	res.OpenEvents = openCount
+	res.HighRiskEvents = highCount
+	res.BlockedIps = blockCount
+	res.LockedAccounts = lockCount
 	var trend []v1.SecurityTrendItem
 	err = g.DB().Ctx(ctx).Raw(`
 		SELECT TO_CHAR(created_at::date, 'YYYY-MM-DD') AS date, attack_type, COUNT(*)::int AS count

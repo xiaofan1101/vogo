@@ -13,6 +13,7 @@ import (
 	"github.com/gogf/gf/v2/os/gctx"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/utility"
 )
 
@@ -377,20 +378,20 @@ func cleanExpiredLogs(ctx context.Context) error {
 			cronCutoff := retentionCutoff(ctx, "audit.cronLog.retentionDays", 180)
 			securityCutoff := retentionCutoff(ctx, "audit.securityEvent.retentionDays", 365)
 
-			_, err := g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_log WHERE created_at < $1", operCutoff)
+			_, err := dao.SysLog.Ctx(ctx).Where("created_at < ?", operCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理操作日志失败: %w", err)
 			}
 
-			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_login_log WHERE login_time < $1", loginCutoff)
+			_, err = dao.SysLoginLog.Ctx(ctx).Where("login_time < ?", loginCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理登录日志失败: %w", err)
 			}
-			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_cron_log WHERE started_at < $1", cronCutoff)
+			_, err = dao.SysCronLog.Ctx(ctx).Where("started_at < ?", cronCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理定时任务日志失败: %w", err)
 			}
-			_, err = g.DB().Ctx(ctx).Exec(ctx, "DELETE FROM sys_security_event WHERE created_at < $1", securityCutoff)
+			_, err = dao.SysSecurityEvent.Ctx(ctx).Where("created_at < ?", securityCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理安全事件失败: %w", err)
 			}

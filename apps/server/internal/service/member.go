@@ -11,10 +11,15 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
-	v1 "vogo/api/admin/v1"
+	portalv1 "vogo/api/admin/content"
+	v1 "vogo/api/admin/member"
+	tenantpublicv1 "vogo/api/admin/tenant"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -57,61 +62,54 @@ func registerClientIpFromContext(ctx context.Context) string {
 // List 获取租户会员列表。
 func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.TenantMemberListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "m.tenant_id = $1 AND m.deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Keyword != "" {
-		where += fmt.Sprintf(" AND (m.username ILIKE $%d OR m.nickname ILIKE $%d OR m.phone ILIKE $%d OR m.email ILIKE $%d)", argIdx, argIdx, argIdx, argIdx)
-		args = append(args, "%"+strings.TrimSpace(req.Keyword)+"%")
-		argIdx++
-	}
-	if req.Status >= 0 {
-		where += fmt.Sprintf(" AND m.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	if req.LevelId > 0 {
-		where += fmt.Sprintf(" AND m.level_id = $%d", argIdx)
-		args = append(args, req.LevelId)
-		argIdx++
-	}
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	creatorJoin := buildCreatorDataScopeJoin("m", "creator")
-	dataScopeCondition, dataScopeArgs, nextIdx := buildCreatorDataScopeCondition("creator", dataScope, argIdx)
-	where += dataScopeCondition
-	args = append(args, dataScopeArgs...)
-	argIdx = nextIdx
 
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM tenant_member m"+creatorJoin+" WHERE "+where, args...).Value()
+	buildModel := func() *gdb.Model {
+		model := dao.TenantMember.Ctx(ctx).
+			As("m").
+			LeftJoin("tenant_member_level l", "l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL").
+			LeftJoin("admin_user creator", "creator.id = m.created_by AND creator.tenant_id = m.tenant_id AND creator.deleted_at IS NULL").
+			Where("m.tenant_id", tenantId)
+		if req.Keyword != "" {
+			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			model = model.Where("(m.username ILIKE ? OR m.nickname ILIKE ? OR m.phone ILIKE ? OR m.email ILIKE ?)", keyword, keyword, keyword, keyword)
+		}
+		if req.Status >= 0 {
+			model = model.Where("m.status", req.Status)
+		}
+		if req.LevelId > 0 {
+			model = model.Where("m.level_id", req.LevelId)
+		}
+		return applyDataScopeModelCondition(model, dataScopeColumns{
+			Alias:        "creator",
+			UserIdColumn: "id",
+			DeptIdColumn: "dept_id",
+		}, dataScope)
+	}
+
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT m.id, m.username, m.phone, m.email, m.nickname, m.avatar, m.gender,
-		       COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
-		       m.points, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at
-		  FROM tenant_member m
-		  `+creatorJoin+`
-		  LEFT JOIN tenant_member_level l ON l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL
-		 WHERE %s
-		 ORDER BY m.created_at DESC, m.id DESC
-		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
 	var items []v1.TenantMemberItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields(`m.id, m.username, m.phone, m.email, m.nickname, m.avatar, m.gender,
+		        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
+		        m.points, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at`).
+		Order("m.created_at DESC, m.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.TenantMemberItem{}
 	}
-	return &v1.TenantMemberListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.TenantMemberListRes{Items: items, Total: total}, nil
 }
 
 // Edit 创建或更新租户会员。
@@ -125,33 +123,34 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	username := normalizeMemberIdentity(req.Username)
 	email := normalizeMemberIdentity(req.Email)
 	phone := strings.TrimSpace(req.Phone)
-	now := nowString()
 
 	if req.Id > 0 {
 		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", req.Id); err != nil {
 			return err
+		}
+		data := do.TenantMember{
+			Username:  username,
+			Phone:     phone,
+			Email:     email,
+			Nickname:  req.Nickname,
+			Avatar:    req.Avatar,
+			Gender:    req.Gender,
+			LevelId:   nilMemberLevelId(req.LevelId),
+			Status:    req.Status,
+			Remark:    req.Remark,
+			UpdatedBy: userId,
 		}
 		if req.Password != "" {
 			hash, err := Auth().HashPassword(req.Password)
 			if err != nil {
 				return err
 			}
-			_, err = g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE tenant_member
-				    SET username=$1, phone=$2, email=$3, password=$4, nickname=$5, avatar=$6, gender=$7,
-				        level_id=NULLIF($8, 0), status=$9, remark=$10, updated_by=$11, updated_at=$12
-				  WHERE id=$13 AND tenant_id=$14 AND deleted_at IS NULL`,
-				username, phone, email, hash, req.Nickname, req.Avatar, req.Gender, req.LevelId, req.Status, req.Remark, userId, now, req.Id, tenantId,
-			)
-			return err
+			data.Password = hash
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE tenant_member
-			    SET username=$1, phone=$2, email=$3, nickname=$4, avatar=$5, gender=$6,
-			        level_id=NULLIF($7, 0), status=$8, remark=$9, updated_by=$10, updated_at=$11
-			  WHERE id=$12 AND tenant_id=$13 AND deleted_at IS NULL`,
-			username, phone, email, req.Nickname, req.Avatar, req.Gender, req.LevelId, req.Status, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.TenantMember.Ctx(ctx).
+			Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+			Data(data).
+			Update()
 		return err
 	}
 
@@ -163,28 +162,49 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	if err != nil {
 		return err
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO tenant_member
-		    (id, tenant_id, username, phone, email, password, nickname, avatar, gender, level_id, status, remark, register_at, register_ip, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, 0), $11, $12, $13, $14, $15, $16)`,
-		utility.GenID(), tenantId, username, phone, email, hash, req.Nickname, req.Avatar, req.Gender, req.LevelId, req.Status, req.Remark,
-		now, registerClientIpFromContext(ctx), userId, now,
-	)
+	_, err = dao.TenantMember.Ctx(ctx).Data(do.TenantMember{
+		Id:         utility.GenID(),
+		TenantId:   tenantId,
+		Username:   username,
+		Phone:      phone,
+		Email:      email,
+		Password:   hash,
+		Nickname:   req.Nickname,
+		Avatar:     req.Avatar,
+		Gender:     req.Gender,
+		LevelId:    nilMemberLevelId(req.LevelId),
+		Status:     req.Status,
+		Remark:     req.Remark,
+		RegisterAt: gtime.Now(),
+		RegisterIp: registerClientIpFromContext(ctx),
+		CreatedBy:  userId,
+	}).Insert()
 	return err
+}
+
+func nilMemberLevelId(levelId int64) interface{} {
+	if levelId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return levelId
 }
 
 func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
-	now := nowString()
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
 			return err
 		}
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE tenant_member SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		); err != nil {
+		if _, err := dao.TenantMember.Ctx(ctx).
+			Where(do.TenantMember{Id: id, TenantId: tenantId}).
+			Data(do.TenantMember{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.TenantMember.Ctx(ctx).
+			Where(do.TenantMember{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -195,10 +215,10 @@ func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
 	if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE tenant_member SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		status, userIdFromContext(ctx), nowString(), id, tenantIdFromContext(ctx),
-	)
+	_, err := dao.TenantMember.Ctx(ctx).
+		Where(do.TenantMember{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.TenantMember{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	return err
 }
 
@@ -210,77 +230,93 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 	if err != nil {
 		return err
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE tenant_member SET password=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		hash, userIdFromContext(ctx), nowString(), id, tenantIdFromContext(ctx),
-	)
+	_, err = dao.TenantMember.Ctx(ctx).
+		Where(do.TenantMember{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.TenantMember{Password: hash, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	return err
 }
 
 func (s *sMember) LevelList(ctx context.Context, req *v1.TenantMemberLevelListReq) (*v1.TenantMemberLevelListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id = $1 AND deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-	if req.Keyword != "" {
-		where += fmt.Sprintf(" AND (name ILIKE $%d OR code ILIKE $%d)", argIdx, argIdx)
-		args = append(args, "%"+strings.TrimSpace(req.Keyword)+"%")
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.TenantMemberLevel.Ctx(ctx).Where(do.TenantMemberLevel{TenantId: tenantId})
+		if req.Keyword != "" {
+			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			model = model.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
+		}
+		if req.Status >= 0 {
+			model = model.Where("status", req.Status)
+		}
+		return model
 	}
-	if req.Status >= 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM tenant_member_level WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, code, points_min, discount, status, sort, remark, created_at FROM tenant_member_level WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 	var items []v1.TenantMemberLevelItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields("id, name, code, points_min, discount, status, sort, remark, created_at").
+		Order("sort ASC, id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.TenantMemberLevelItem{}
 	}
-	return &v1.TenantMemberLevelListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.TenantMemberLevelListRes{Items: items, Total: total}, nil
 }
 
 func (s *sMember) LevelEdit(ctx context.Context, req *v1.TenantMemberLevelEditReq) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	code := normalizeMemberIdentity(req.Code)
-	now := nowString()
 	if req.Id > 0 {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE tenant_member_level
-			    SET name=$1, code=$2, points_min=$3, discount=$4, status=$5, sort=$6, remark=$7, updated_by=$8, updated_at=$9
-			  WHERE id=$10 AND tenant_id=$11 AND deleted_at IS NULL`,
-			req.Name, code, req.PointsMin, req.Discount, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.TenantMemberLevel.Ctx(ctx).
+			Where(do.TenantMemberLevel{Id: req.Id, TenantId: tenantId}).
+			Data(do.TenantMemberLevel{
+				Name:      req.Name,
+				Code:      code,
+				PointsMin: req.PointsMin,
+				Discount:  req.Discount,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: userId,
+			}).
+			Update()
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO tenant_member_level
-		    (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		utility.GenID(), tenantId, req.Name, code, req.PointsMin, req.Discount, req.Status, req.Sort, req.Remark, userId, now,
-	)
+	_, err := dao.TenantMemberLevel.Ctx(ctx).Data(do.TenantMemberLevel{
+		Id:        utility.GenID(),
+		TenantId:  tenantId,
+		Name:      req.Name,
+		Code:      code,
+		PointsMin: req.PointsMin,
+		Discount:  req.Discount,
+		Status:    req.Status,
+		Sort:      req.Sort,
+		Remark:    req.Remark,
+		CreatedBy: userId,
+	}).Insert()
 	return err
 }
 
 func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
-	now := nowString()
 	for _, id := range ids {
-		if _, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE tenant_member_level SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		); err != nil {
+		if _, err := dao.TenantMemberLevel.Ctx(ctx).
+			Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
+			Data(do.TenantMemberLevel{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.TenantMemberLevel.Ctx(ctx).
+			Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 	}
@@ -341,71 +377,68 @@ func memberPointsSelectSQL() string {
 
 func (s *sMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsLogListReq) (*v1.TenantMemberPointsLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "l.tenant_id = $1"
-	args := []interface{}{tenantId}
-	argIdx := 2
-	if req.MemberId > 0 {
-		where += fmt.Sprintf(" AND l.member_id = $%d", argIdx)
-		args = append(args, req.MemberId)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.TenantMemberPointsLog.Ctx(ctx).
+			As("l").
+			LeftJoin("tenant_member m", "m.id = l.member_id AND m.tenant_id = l.tenant_id").
+			Where("l.tenant_id", tenantId)
+		if req.MemberId > 0 {
+			model = model.Where("l.member_id", req.MemberId)
+		}
+		return model
 	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM tenant_member_points_log l WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT l.id, l.member_id, COALESCE(m.username, '') AS username, l.change_type, l.points, l.balance, l.reason, l.created_at
-		  FROM tenant_member_points_log l
-		  LEFT JOIN tenant_member m ON m.id = l.member_id AND m.tenant_id = l.tenant_id
-		 WHERE %s
-		 ORDER BY l.created_at DESC, l.id DESC
-		 LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 	var items []v1.TenantMemberPointsLogItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields("l.id, l.member_id, COALESCE(m.username, '') AS username, l.change_type, l.points, l.balance, l.reason, l.created_at").
+		Order("l.created_at DESC, l.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.TenantMemberPointsLogItem{}
 	}
-	return &v1.TenantMemberPointsLogListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.TenantMemberPointsLogListRes{Items: items, Total: total}, nil
 }
 
 func (s *sMember) LoginLogList(ctx context.Context, req *v1.TenantMemberLoginLogListReq) (*v1.TenantMemberLoginLogListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
-	where := "tenant_id = $1"
-	args := []interface{}{tenantId}
-	argIdx := 2
-	if req.Keyword != "" {
-		where += fmt.Sprintf(" AND username ILIKE $%d", argIdx)
-		args = append(args, "%"+strings.TrimSpace(req.Keyword)+"%")
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
+		if req.Keyword != "" {
+			model = model.Where("username ILIKE ?", "%"+strings.TrimSpace(req.Keyword)+"%")
+		}
+		if req.Success != "" {
+			model = model.Where("success", req.Success == "true" || req.Success == "1")
+		}
+		return model
 	}
-	if req.Success != "" {
-		where += fmt.Sprintf(" AND success = $%d", argIdx)
-		args = append(args, req.Success == "true" || req.Success == "1")
-		argIdx++
-	}
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM tenant_member_login_log WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at FROM tenant_member_login_log WHERE %s ORDER BY created_at DESC, id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 	var items []v1.TenantMemberLoginLogItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields("id, COALESCE(member_id, 0) AS member_id, username, ip, user_agent, success, message, created_at").
+		Order("created_at DESC, id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.TenantMemberLoginLogItem{}
 	}
-	return &v1.TenantMemberLoginLogListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.TenantMemberLoginLogListRes{Items: items, Total: total}, nil
 }
 
-func (s *sMember) PortalRegister(ctx context.Context, req *v1.PortalMemberRegisterReq) error {
-	site, err := Tenant().PublicConfig(ctx, &v1.TenantPublicConfigReq{TenantId: req.TenantId, Host: portalRequestHost(ctx)})
+func (s *sMember) PortalRegister(ctx context.Context, req *portalv1.PortalMemberRegisterReq) error {
+	site, err := Tenant().PublicConfig(ctx, &tenantpublicv1.TenantPublicConfigReq{TenantId: req.TenantId, Host: portalRequestHost(ctx)})
 	if err != nil {
 		return err
 	}
@@ -418,20 +451,24 @@ func (s *sMember) PortalRegister(ctx context.Context, req *v1.PortalMemberRegist
 		return err
 	}
 	return Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
-		now := nowString()
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO tenant_member
-			    (id, tenant_id, username, phone, email, password, nickname, status, register_at, register_ip, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10)`,
-			utility.GenID(), site.TenantId, username, strings.TrimSpace(req.Phone),
-			normalizeMemberIdentity(req.Email), hash, req.Nickname, now, registerClientIpFromContext(ctx), now,
-		)
+		_, err := dao.TenantMember.Ctx(ctx).Data(do.TenantMember{
+			Id:         utility.GenID(),
+			TenantId:   site.TenantId,
+			Username:   username,
+			Phone:      strings.TrimSpace(req.Phone),
+			Email:      normalizeMemberIdentity(req.Email),
+			Password:   hash,
+			Nickname:   req.Nickname,
+			Status:     consts.StatusEnabled,
+			RegisterAt: gtime.Now(),
+			RegisterIp: registerClientIpFromContext(ctx),
+		}).Insert()
 		return err
 	})
 }
 
-func (s *sMember) PortalLogin(ctx context.Context, req *v1.PortalMemberLoginReq) (res *v1.PortalMemberLoginRes, err error) {
-	site, err := Tenant().PublicConfig(ctx, &v1.TenantPublicConfigReq{TenantId: req.TenantId, Host: portalRequestHost(ctx)})
+func (s *sMember) PortalLogin(ctx context.Context, req *portalv1.PortalMemberLoginReq) (res *portalv1.PortalMemberLoginRes, err error) {
+	site, err := Tenant().PublicConfig(ctx, &tenantpublicv1.TenantPublicConfigReq{TenantId: req.TenantId, Host: portalRequestHost(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -457,12 +494,10 @@ func (s *sMember) PortalLogin(ctx context.Context, req *v1.PortalMemberLoginReq)
 		}
 	}()
 	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
-		if err := g.DB().Ctx(ctx).Raw(
-			`SELECT id, username, password, nickname, status
-			   FROM tenant_member
-			  WHERE tenant_id=$1 AND username=$2 AND deleted_at IS NULL`,
-			site.TenantId, username,
-		).Scan(&member); err != nil {
+		if err := dao.TenantMember.Ctx(ctx).
+			Fields("id, username, password, nickname, status").
+			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
+			Scan(&member); err != nil {
 			return err
 		}
 		if member.Id == 0 || bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(req.Password)) != nil {
@@ -471,10 +506,10 @@ func (s *sMember) PortalLogin(ctx context.Context, req *v1.PortalMemberLoginReq)
 		if member.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员已禁用")
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE tenant_member SET last_login_at=NOW(), updated_at=NOW() WHERE id=$1 AND tenant_id=$2`,
-			member.Id, site.TenantId,
-		)
+		_, err := dao.TenantMember.Ctx(ctx).
+			Where(do.TenantMember{Id: member.Id, TenantId: site.TenantId}).
+			Data(do.TenantMember{LastLoginAt: gtime.Now()}).
+			Update()
 		return err
 	})
 	if err != nil {
@@ -485,7 +520,7 @@ func (s *sMember) PortalLogin(ctx context.Context, req *v1.PortalMemberLoginReq)
 	if err != nil {
 		return nil, err
 	}
-	return &v1.PortalMemberLoginRes{
+	return &portalv1.PortalMemberLoginRes{
 		AccessToken: token,
 		TenantId:    site.TenantId,
 		MemberId:    member.Id,
@@ -494,20 +529,17 @@ func (s *sMember) PortalLogin(ctx context.Context, req *v1.PortalMemberLoginReq)
 	}, nil
 }
 
-func (s *sMember) PortalProfile(ctx context.Context) (*v1.PortalMemberProfileRes, error) {
+func (s *sMember) PortalProfile(ctx context.Context) (*portalv1.PortalMemberProfileRes, error) {
 	claims, err := s.memberClaimsFromRequest(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var profile v1.PortalMemberProfileRes
+	var profile portalv1.PortalMemberProfileRes
 	err = Tenant().WithTenantContext(ctx, claims.TenantId, func(ctx context.Context) error {
-		return g.DB().Ctx(ctx).Raw(
-			`SELECT id, tenant_id, username, phone, email, nickname, avatar, gender,
-			        COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip
-			   FROM tenant_member
-			  WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`,
-			claims.MemberId, claims.TenantId,
-		).Scan(&profile)
+		return dao.TenantMember.Ctx(ctx).
+			Fields("id, tenant_id, username, phone, email, nickname, avatar, gender, COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip").
+			Where(do.TenantMember{Id: claims.MemberId, TenantId: claims.TenantId}).
+			Scan(&profile)
 	})
 	if err != nil {
 		return nil, err
@@ -537,14 +569,25 @@ func (s *sMember) recordPortalLogin(ctx context.Context, tenantId string, member
 		userAgent = r.UserAgent()
 	}
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO tenant_member_login_log
-			    (id, tenant_id, member_id, username, ip, user_agent, success, message, created_at)
-			 VALUES ($1, $2, NULLIF($3, 0), $4, $5, $6, $7, $8, $9)`,
-			utility.GenID(), tenantId, memberId, username, ip, userAgent, success, message, nowString(),
-		)
+		_, err := dao.TenantMemberLoginLog.Ctx(ctx).Data(do.TenantMemberLoginLog{
+			Id:        utility.GenID(),
+			TenantId:  tenantId,
+			MemberId:  nilMemberId(memberId),
+			Username:  username,
+			Ip:        ip,
+			UserAgent: userAgent,
+			Success:   success,
+			Message:   message,
+		}).Insert()
 		return err
 	})
+}
+
+func nilMemberId(memberId int64) interface{} {
+	if memberId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return memberId
 }
 
 func portalRequestHost(ctx context.Context) string {

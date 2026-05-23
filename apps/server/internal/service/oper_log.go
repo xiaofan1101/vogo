@@ -2,12 +2,14 @@ package service
 
 import (
 	"context"
-	"fmt"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 type sOperLog struct{}
@@ -22,64 +24,46 @@ func OperLog() *sOperLog {
 func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLogListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "l.tenant_id = $1"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Title != "" {
-		where += fmt.Sprintf(" AND l.title ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Title+"%")
-		argIdx++
-	}
-	if req.Username != "" {
-		where += fmt.Sprintf(" AND l.username ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Username+"%")
-		argIdx++
-	}
-	if req.Status > 0 {
-		where += fmt.Sprintf(" AND l.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	if req.BeginTime != "" {
-		where += fmt.Sprintf(" AND l.created_at >= $%d", argIdx)
-		args = append(args, req.BeginTime)
-		argIdx++
-	}
-	if req.EndTime != "" {
-		where += fmt.Sprintf(" AND l.created_at <= $%d", argIdx)
-		args = append(args, req.EndTime)
-		argIdx++
-	}
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	dataScopeWhere, dataScopeArgs, nextArgIdx := buildDataScopeConditionWithColumns(dataScopeColumns{
-		Alias:        "l",
-		UserIdColumn: "user_id",
-	}, dataScope, argIdx)
-	where += dataScopeWhere
-	args = append(args, dataScopeArgs...)
-	argIdx = nextArgIdx
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM sys_log l WHERE "+where, countArgs...).Value()
+	buildModel := func() *gdb.Model {
+		model := dao.SysLog.Ctx(ctx).As("l").Where("l.tenant_id", tenantId)
+		if req.Title != "" {
+			model = model.Where("l.title ILIKE ?", "%"+req.Title+"%")
+		}
+		if req.Username != "" {
+			model = model.Where("l.username ILIKE ?", "%"+req.Username+"%")
+		}
+		if req.Status > 0 {
+			model = model.Where("l.status", req.Status)
+		}
+		if req.BeginTime != "" {
+			model = model.Where("l.created_at >= ?", req.BeginTime)
+		}
+		if req.EndTime != "" {
+			model = model.Where("l.created_at <= ?", req.EndTime)
+		}
+		return applyDataScopeModelCondition(model, dataScopeColumns{
+			Alias:        "l",
+			UserIdColumn: "user_id",
+		}, dataScope)
+	}
+
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT l.id, l.title, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.status, l.duration, l.user_id, l.username, l.created_at FROM sys_log l WHERE %s ORDER BY l.created_at DESC, l.id DESC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
 	var result []v1.OperLogItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	if err := buildModel().
+		Fields("l.id, l.title, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.status, l.duration, l.user_id, l.username, l.created_at").
+		Order("l.created_at DESC, l.id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
@@ -94,10 +78,7 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM sys_log WHERE id=$1 AND tenant_id=$2`,
-			id, tenantId,
-		)
+		_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{Id: id, TenantId: tenantId}).Delete()
 		if err != nil {
 			return err
 		}
@@ -109,9 +90,6 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 func (s *sOperLog) Clean(ctx context.Context) error {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`DELETE FROM sys_log WHERE tenant_id=$1`,
-		tenantId,
-	)
+	_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{TenantId: tenantId}).Delete()
 	return err
 }

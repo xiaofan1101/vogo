@@ -24,7 +24,7 @@ const (
 const (
 	CtxKeyTenantId = "tenantId"
 	CtxKeyUserId   = "userId"
-	CtxKeyUsername  = "username"
+	CtxKeyUsername = "username"
 	CtxKeyRoleIds  = "roleIds"
 	CtxKeyTraceId  = "traceId"
 )

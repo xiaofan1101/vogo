@@ -75,7 +75,7 @@ func TestPublicDataIntegrationIngestRouteUsesDataIntegrationNamespace(t *testing
 		text := string(source)
 
 		t.Assert(strings.Contains(text, `group.Group("/data-integration"`), true)
-		t.Assert(strings.Contains(text, `group.Bind(admin.DataIntegration.Ingest)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(dataIntegrationController.DataIntegration.Ingest)`), true)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Rule.Ingest)`), false)
 	})
 }
@@ -118,7 +118,7 @@ func TestDataIntegrationRoutesAreSeparatedFromStrategyEngine(t *testing.T) {
 		t.Assert(strings.Contains(text, `group.Group("/data")`), false)
 		t.Assert(strings.Contains(text, `group.Group("/strategy"`), true)
 		t.Assert(strings.Contains(text, `group.Group("/rule"`), false)
-		t.Assert(strings.Contains(text, `group.Bind(admin.Strategy.SetList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(strategyController.Strategy.SetList)`), true)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Rule.`), false)
 		t.Assert(strings.Contains(text, `group.GET("/rule-agent/ws"`), false)
 		t.Assert(strings.Contains(text, `group.GET("/data-agent/ws"`), false)

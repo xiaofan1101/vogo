@@ -8,6 +8,8 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -29,12 +31,12 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 	now := gtime.Now().Time
 
 	// 1. 启用 → 已过期：expire_at 已过且尚未进入宽限期计算
-	res1, err := g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE public.tenant SET status = $1, updated_at = NOW() WHERE status = $2 AND expire_at IS NOT NULL AND expire_at <= $3 AND deleted_at IS NULL",
-		consts.TenantStatusExpired,
-		consts.TenantStatusEnabled,
-		now,
-	)
+	res1, err := dao.Tenant.Ctx(ctx).
+		Where(do.Tenant{Status: consts.TenantStatusEnabled}).
+		WhereNotNull("expire_at").
+		Where("expire_at <= ?", now).
+		Data(do.Tenant{Status: consts.TenantStatusExpired}).
+		Update()
 	if err != nil {
 		return fmt.Errorf("更新租户到期状态失败: %w", err)
 	}
@@ -43,12 +45,12 @@ func (s *sTenantCron) CheckExpire(ctx context.Context) error {
 	}
 
 	// 2. 已过期 → 停用：expire_at + grace_days 天 <= now
-	res2, err := g.DB().Ctx(ctx).Exec(ctx,
-		"UPDATE public.tenant SET status = $1, updated_at = NOW() WHERE status = $2 AND expire_at IS NOT NULL AND (expire_at + grace_days * INTERVAL '1 day') <= $3 AND deleted_at IS NULL",
-		consts.TenantStatusDisabled,
-		consts.TenantStatusExpired,
-		now,
-	)
+	res2, err := dao.Tenant.Ctx(ctx).
+		Where(do.Tenant{Status: consts.TenantStatusExpired}).
+		WhereNotNull("expire_at").
+		Where("(expire_at + grace_days * INTERVAL '1 day') <= ?", now).
+		Data(do.Tenant{Status: consts.TenantStatusDisabled}).
+		Update()
 	if err != nil {
 		return fmt.Errorf("更新租户宽限期状态失败: %w", err)
 	}
@@ -72,12 +74,13 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 		Id   string `json:"id"`
 		Name string `json:"name"`
 	}
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, name FROM public.tenant WHERE status = $1 AND expire_at IS NOT NULL AND expire_at > $2 AND expire_at <= $3 AND deleted_at IS NULL",
-		consts.TenantStatusEnabled,
-		now,
-		deadline,
-	).Scan(&tenants)
+	err := dao.Tenant.Ctx(ctx).
+		Fields("id, name").
+		Where(do.Tenant{Status: consts.TenantStatusEnabled}).
+		WhereNotNull("expire_at").
+		Where("expire_at > ?", now).
+		Where("expire_at <= ?", deadline).
+		Scan(&tenants)
 	if err != nil {
 		return fmt.Errorf("查询即将到期租户失败: %w", err)
 	}
@@ -91,14 +94,15 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 	for _, t := range tenants {
 		noticeId := utility.GenID()
 		err := Tenant().WithTenantContext(ctx, t.Id, func(ctx context.Context) error {
-			_, err := g.DB().Ctx(ctx).Exec(ctx,
-				`INSERT INTO admin_notice (id, tenant_id, title, content, type, status, sort, created_at, updated_at)
-				 VALUES ($1, $2, $3, $4, 1, 1, 0, NOW(), NOW())`,
-				noticeId,
-				t.Id,
-				"租户即将到期提醒",
-				fmt.Sprintf("您的租户「%s」将在 7 天内到期，请及时续费以免影响正常使用。", t.Name),
-			)
+			_, err := dao.AdminNotice.Ctx(ctx).Data(do.AdminNotice{
+				Id:       noticeId,
+				TenantId: t.Id,
+				Title:    "租户即将到期提醒",
+				Content:  fmt.Sprintf("您的租户「%s」将在 7 天内到期，请及时续费以免影响正常使用。", t.Name),
+				Type:     1,
+				Status:   1,
+				Sort:     0,
+			}).Insert()
 			return err
 		})
 		if err != nil {

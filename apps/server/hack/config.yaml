@@ -8,7 +8,13 @@ gfcli:
     packDst: "internal/packed/build_pack_data.go"
   gen:
     dao:
-      - link: "pgsql:host=127.0.0.1 port=5432 user=vogo password=vogo_password dbname=vogo sslmode=disable"
+      - link: "pgsql:postgres:123456@tcp(127.0.0.1:5432)/vogo?sslmode=disable"
+        tables: ""
+        descriptionTag: true
+        noModelComment: true
+        jsonCase: "camelCase"
+        gJsonSupport: true
+      - group: "default"
         tables: ""
         descriptionTag: true
         noModelComment: true

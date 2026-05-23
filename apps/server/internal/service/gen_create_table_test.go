@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/devtool"
 
 	"github.com/gogf/gf/v2/test/gtest"
 )

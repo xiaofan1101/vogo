@@ -59,7 +59,7 @@ func runGenApi() error {
 		return err
 	}
 	data := generator.BuildTplData(buildConfig(tableInfo))
-	outputPath := filepath.Join("api", "admin", "v1", flagTable+".go")
+	outputPath := filepath.Join("api", "admin", flagModule, flagTable+".go")
 	tplPath := filepath.Join("hack", "cli", "tpl", "go", "api.tpl")
 	fmt.Printf("生成 API: %s\n", outputPath)
 	return generator.RenderTemplate(tplPath, outputPath, data)
@@ -80,7 +80,7 @@ func runGenService() error {
 		return err
 	}
 	data := generator.BuildTplData(buildConfig(tableInfo))
-	outputPath := filepath.Join("internal", "service", flagTable+".go")
+	outputPath := filepath.Join("internal", "service", flagModule, flagTable+".go")
 	tplPath := filepath.Join("hack", "cli", "tpl", "go", "service.tpl")
 	fmt.Printf("生成 Service: %s\n", outputPath)
 	return generator.RenderTemplate(tplPath, outputPath, data)

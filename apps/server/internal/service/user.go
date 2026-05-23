@@ -2,16 +2,17 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -35,21 +36,23 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 		MustChangePassword bool   `json:"must_change_password"`
 	}
 
-	err = g.DB().Ctx(ctx).Raw(
-		"SELECT id, username, real_name, avatar, must_change_password FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-		userId, tenantId,
-	).Scan(&user)
+	err = dao.AdminUser.Ctx(ctx).
+		Fields("id, username, real_name, avatar, must_change_password").
+		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+		Scan(&user)
 	if err != nil || user.Id == 0 {
 		return nil, authSessionExpiredError()
 	}
 
 	// 查询用户角色编码
-	roleCodeVals, err := g.DB().Ctx(ctx).Raw(
-		`SELECT r.code FROM admin_role r
-		INNER JOIN admin_user_role ur ON ur.role_id = r.id
-		WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
-		userId, tenantId,
-	).Array()
+	roleCodeVals, err := dao.AdminRole.Ctx(ctx).
+		As("r").
+		InnerJoin("admin_user_role ur", "ur.role_id = r.id").
+		Fields("r.code").
+		Where("ur.user_id", userId).
+		Where("ur.tenant_id", tenantId).
+		Where("r.status", 1).
+		Array()
 	if err != nil {
 		return nil, err
 	}
@@ -74,64 +77,41 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "u.tenant_id = $1 AND u.deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Username != "" {
-		where += fmt.Sprintf(" AND u.username ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Username+"%")
-		argIdx++
-	}
-	if req.RealName != "" {
-		where += fmt.Sprintf(" AND u.real_name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.RealName+"%")
-		argIdx++
-	}
-	if req.DeptId > 0 {
-		where += fmt.Sprintf(" AND u.dept_id = $%d", argIdx)
-		args = append(args, req.DeptId)
-		argIdx++
-	}
-	if req.Status > 0 {
-		where += fmt.Sprintf(" AND u.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
-	dataScopeWhere, dataScopeArgs, nextArgIdx := buildDataScopeConditionWithColumns(dataScopeColumns{
-		Alias:        "u",
-		UserIdColumn: "id",
-		DeptIdColumn: "dept_id",
-	}, dataScope, argIdx)
-	where += dataScopeWhere
-	args = append(args, dataScopeArgs...)
-	argIdx = nextArgIdx
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM admin_user u WHERE "+where, countArgs...).Value()
+	buildModel := func() *gdb.Model {
+		model := dao.AdminUser.Ctx(ctx).
+			As("u").
+			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.deleted_at IS NULL").
+			Where("u.tenant_id", tenantId)
+		if req.Username != "" {
+			model = model.Where("u.username ILIKE ?", "%"+req.Username+"%")
+		}
+		if req.RealName != "" {
+			model = model.Where("u.real_name ILIKE ?", "%"+req.RealName+"%")
+		}
+		if req.DeptId > 0 {
+			model = model.Where("u.dept_id", req.DeptId)
+		}
+		if req.Status > 0 {
+			model = model.Where("u.status", req.Status)
+		}
+		return applyDataScopeModelCondition(model, dataScopeColumns{
+			Alias:        "u",
+			UserIdColumn: "id",
+			DeptIdColumn: "dept_id",
+		}, dataScope)
+	}
+
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(
-		`SELECT u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name
-		FROM admin_user u
-		LEFT JOIN admin_dept d ON d.id = u.dept_id AND d.deleted_at IS NULL
-		WHERE %s ORDER BY u.sort ASC, u.id ASC LIMIT $%d OFFSET $%d`,
-		where, argIdx, argIdx+1,
-	)
-	args = append(args, req.PageSize, offset)
-
-	// 使用命名类型避免 GoFrame Scan 匿名结构体限制
 	type userRow struct {
 		Id        int64  `json:"id"`
 		Username  string `json:"username"`
@@ -149,18 +129,21 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		CreatedAt string `json:"created_at"`
 	}
 	var items []userRow
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items)
-	if err != nil {
+	if err := buildModel().
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name").
+		Order("u.sort ASC, u.id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 
 	result := make([]v1.UserItem, 0, len(items))
 	for _, item := range items {
 		// 查询用户角色ID
-		roleIdVals, _ := g.DB().Ctx(ctx).Raw(
-			"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-			item.Id, tenantId,
-		).Array()
+		roleIdVals, _ := dao.AdminUserRole.Ctx(ctx).
+			Fields("role_id").
+			Where(do.AdminUserRole{UserId: item.Id, TenantId: tenantId}).
+			Array()
 		roleIds := make([]int64, 0, len(roleIdVals))
 		for _, v := range roleIdVals {
 			roleIds = append(roleIds, v.Int64())
@@ -198,7 +181,6 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	var (
 		targetUserId int64
@@ -210,11 +192,23 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			return err
 		}
 		targetUserId = req.Id
-		// 更新用户基本信息
-		updateSQL := `UPDATE admin_user SET username=$1, real_name=$2, avatar=$3, email=$4, phone=$5, gender=$6, dept_id=$7, post_ids=$8, status=$9, sort=$10, remark=$11, updated_by=$12, updated_at=$13 WHERE id=$14 AND tenant_id=$15 AND deleted_at IS NULL`
-		_, err := g.DB().Ctx(ctx).Exec(ctx, updateSQL,
-			req.Username, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.AdminUser.Ctx(ctx).
+			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminUser{
+				Username:  req.Username,
+				RealName:  req.RealName,
+				Avatar:    req.Avatar,
+				Email:     req.Email,
+				Phone:     req.Phone,
+				Gender:    req.Gender,
+				DeptId:    req.DeptId,
+				PostIds:   req.PostIds,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: userId,
+			}).
+			Update()
 		if err != nil {
 			return err
 		}
@@ -226,10 +220,10 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 				return err
 			}
 			mustChangePassword := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
-			_, err = g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE admin_user SET password=$1, must_change_password=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-				hash, mustChangePassword, now, req.Id, tenantId,
-			)
+			_, err = dao.AdminUser.Ctx(ctx).
+				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+				Data(do.AdminUser{Password: hash, MustChangePassword: mustChangePassword}).
+				Update()
 			if err != nil {
 				return err
 			}
@@ -244,14 +238,13 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		}
 
 		// 检查用户名是否重复
-		countVal, err := g.DB().Ctx(ctx).Raw(
-			"SELECT COUNT(*) FROM admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-			req.Username, tenantId,
-		).Value()
+		count, err := dao.AdminUser.Ctx(ctx).
+			Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).
+			Count()
 		if err != nil {
 			return err
 		}
-		if countVal.Int() > 0 {
+		if count > 0 {
 			return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
 		}
 		if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_users", 1); err != nil {
@@ -265,10 +258,24 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 
 		targetUserId = utility.GenID()
 		mustChangePassword := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
-		_, err = g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, must_change_password, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
-			targetUserId, tenantId, req.Username, hash, req.RealName, req.Avatar, req.Email, req.Phone, req.Gender, req.DeptId, req.PostIds, req.Status, req.Sort, req.Remark, mustChangePassword, userId, now,
-		)
+		_, err = dao.AdminUser.Ctx(ctx).Data(do.AdminUser{
+			Id:                 targetUserId,
+			TenantId:           tenantId,
+			Username:           req.Username,
+			Password:           hash,
+			RealName:           req.RealName,
+			Avatar:             req.Avatar,
+			Email:              req.Email,
+			Phone:              req.Phone,
+			Gender:             req.Gender,
+			DeptId:             req.DeptId,
+			PostIds:            req.PostIds,
+			Status:             req.Status,
+			Sort:               req.Sort,
+			Remark:             req.Remark,
+			MustChangePassword: mustChangePassword,
+			CreatedBy:          userId,
+		}).Insert()
 		if err != nil {
 			return err
 		}
@@ -286,22 +293,20 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 
 	// 更新用户角色关联
 	if req.RoleIds != nil {
-		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
-			targetUserId, tenantId,
-		)
+		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{UserId: targetUserId, TenantId: tenantId}).Delete()
 		for _, roleId := range req.RoleIds {
-			_, err := g.DB().Ctx(ctx).Exec(ctx,
-				`INSERT INTO admin_user_role (id, tenant_id, user_id, role_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
-				utility.GenID(), tenantId, targetUserId, roleId, now,
-			)
-			if err != nil {
+			if _, err := dao.AdminUserRole.Ctx(ctx).Data(do.AdminUserRole{
+				Id:       utility.GenID(),
+				TenantId: tenantId,
+				UserId:   targetUserId,
+				RoleId:   roleId,
+			}).Insert(); err != nil {
 				return err
 			}
 		}
 	}
 	if req.DeptScopeIds != nil {
-		if err := replaceUserDeptScopeIds(ctx, tenantId, targetUserId, req.DeptScopeIds, userId, now); err != nil {
+		if err := replaceUserDeptScopeIds(ctx, tenantId, targetUserId, req.DeptScopeIds, userId); err != nil {
 			return err
 		}
 	}
@@ -320,28 +325,24 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
 		if err := checkUserDataScopeAccess(ctx, id); err != nil {
 			return err
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_user SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.AdminUser.Ctx(ctx).
+			Where(do.AdminUser{Id: id, TenantId: tenantId}).
+			Data(do.AdminUser{DeletedBy: userId}).
+			Update(); err != nil {
 			return err
 		}
-		// 删除用户角色关联
-		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2`,
-			id, tenantId,
-		)
-		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_user_data_scope WHERE user_id = $1 AND tenant_id = $2`,
-			id, tenantId,
-		)
+		if _, err := dao.AdminUser.Ctx(ctx).
+			Where(do.AdminUser{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
+			return err
+		}
+		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{UserId: id, TenantId: tenantId}).Delete()
+		_, _ = dao.AdminUserDataScope.Ctx(ctx).Where(do.AdminUserDataScope{UserId: id, TenantId: tenantId}).Delete()
 		if err := Online().RemoveSession(ctx, tenantId, id); err != nil {
 			g.Log().Warningf(ctx, "删除用户会话失败: %v", err)
 		}
@@ -354,15 +355,14 @@ func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 	if err := checkUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE admin_user SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		status, userId, now, id, tenantId,
-	)
+	_, err := dao.AdminUser.Ctx(ctx).
+		Where(do.AdminUser{Id: id, TenantId: tenantId}).
+		Data(do.AdminUser{Status: status, UpdatedBy: userId}).
+		Update()
 	if err == nil && status != consts.StatusEnabled {
 		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
 			g.Log().Warningf(ctx, "禁用用户会话失败: %v", removeErr)
@@ -376,7 +376,6 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 	if err := checkUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
@@ -386,10 +385,14 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 		return err
 	}
 
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE admin_user SET password=$1, must_change_password=$2, updated_by=$3, updated_at=$4 WHERE id=$5 AND tenant_id=$6 AND deleted_at IS NULL`,
-		hash, Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true), userId, now, id, tenantId,
-	)
+	_, err = dao.AdminUser.Ctx(ctx).
+		Where(do.AdminUser{Id: id, TenantId: tenantId}).
+		Data(do.AdminUser{
+			Password:           hash,
+			MustChangePassword: Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true),
+			UpdatedBy:          userId,
+		}).
+		Update()
 	if err == nil {
 		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
 			g.Log().Warningf(ctx, "重置密码会话失败: %v", removeErr)
@@ -403,16 +406,15 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	var user struct {
 		Id       int64  `json:"id"`
 		Password string `json:"password"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, password FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-		userId, tenantId,
-	).Scan(&user); err != nil {
+	if err := dao.AdminUser.Ctx(ctx).
+		Fields("id, password").
+		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+		Scan(&user); err != nil {
 		return err
 	}
 	if user.Id == 0 {
@@ -425,10 +427,10 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	if err != nil {
 		return err
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE admin_user SET password=$1, must_change_password=FALSE, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		hash, userId, now, userId, tenantId,
-	)
+	_, err = dao.AdminUser.Ctx(ctx).
+		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+		Data(do.AdminUser{Password: hash, MustChangePassword: false, UpdatedBy: userId}).
+		Update()
 	if err == nil {
 		if removeErr := Online().RemoveSession(ctx, tenantId, userId); removeErr != nil {
 			g.Log().Warningf(ctx, "修改密码会话失效失败: %v", removeErr)

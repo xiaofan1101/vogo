@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -86,23 +87,15 @@ func TestSecurityRuleInputIncludesClassifierContext(t *testing.T) {
 	})
 }
 
-func TestActiveIpBlockQueryDoesNotEmbedLimit(t *testing.T) {
+func TestActiveSecurityLookupsUseOrmInsteadOfRawHelpers(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		query := strings.ToLower(activeIpBlockQuery())
+		content, err := os.ReadFile("security.go")
+		t.AssertNil(err)
 
-		t.Assert(strings.Contains(query, "limit"), false)
-	})
-}
+		source := strings.ToLower(string(content))
 
-func TestActiveAccountLockQueryUsesSequentialPlaceholders(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		query := strings.ToLower(activeAccountLockQuery())
-
-		t.Assert(strings.Contains(query, "limit"), false)
-		t.Assert(strings.Count(query, "$2"), 1)
-		t.Assert(strings.Count(query, "$3"), 1)
-		t.Assert(strings.Count(query, "$4"), 1)
-		t.Assert(strings.Count(query, "$5"), 1)
+		t.Assert(strings.Contains(source, "activeipblockquery"), false)
+		t.Assert(strings.Contains(source, "activeaccountlockquery"), false)
 	})
 }
 

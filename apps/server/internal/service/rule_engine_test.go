@@ -15,7 +15,7 @@ import (
 	"github.com/IBM/sarama"
 	"github.com/gogf/gf/v2/test/gtest"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/strategy"
 )
 
 func TestRuleConditionCELDecisionVariables(t *testing.T) {

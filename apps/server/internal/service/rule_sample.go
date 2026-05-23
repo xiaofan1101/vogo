@@ -13,7 +13,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/strategy"
 	"vogo/internal/consts"
 )
 

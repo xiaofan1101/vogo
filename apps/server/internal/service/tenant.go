@@ -20,7 +20,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/grand"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/tenant"
 	"vogo/internal/consts"
 	"vogo/utility"
 )

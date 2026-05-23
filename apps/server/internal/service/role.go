@@ -2,14 +2,15 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -25,38 +26,29 @@ func Role() *sRole {
 func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	where := "tenant_id = $1 AND deleted_at IS NULL"
-	args := []interface{}{tenantId}
-	argIdx := 2
-
-	if req.Name != "" {
-		where += fmt.Sprintf(" AND name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Name+"%")
-		argIdx++
-	}
-	if req.Status > 0 {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.AdminRole.Ctx(ctx).Where(do.AdminRole{TenantId: tenantId})
+		if req.Name != "" {
+			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+		}
+		if req.Status > 0 {
+			model = model.Where("status", req.Status)
+		}
+		return model
 	}
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM admin_role WHERE "+where, countArgs...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf("SELECT id, name, code, data_scope, status, sort, remark, created_at FROM admin_role WHERE %s ORDER BY sort ASC, id ASC LIMIT $%d OFFSET $%d", where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
 	var result []v1.RoleItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	if err := buildModel().
+		Fields("id, name, code, data_scope, status, sort, remark, created_at").
+		Order("sort ASC, id ASC").
+		Limit(offset, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
@@ -78,7 +70,6 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	var roleId int64
 
@@ -98,19 +89,34 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 
 	if req.Id > 0 {
 		roleId = req.Id
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_role SET name=$1, code=$2, data_scope=$3, status=$4, sort=$5, remark=$6, updated_by=$7, updated_at=$8 WHERE id=$9 AND tenant_id=$10 AND deleted_at IS NULL`,
-			req.Name, req.Code, req.DataScope, req.Status, req.Sort, req.Remark, userId, now, req.Id, tenantId,
-		)
+		_, err := dao.AdminRole.Ctx(ctx).
+			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
+			Data(do.AdminRole{
+				Name:      req.Name,
+				Code:      req.Code,
+				DataScope: req.DataScope,
+				Status:    req.Status,
+				Sort:      req.Sort,
+				Remark:    req.Remark,
+				UpdatedBy: userId,
+			}).
+			Update()
 		if err != nil {
 			return err
 		}
 	} else {
 		roleId = utility.GenID()
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			roleId, tenantId, req.Name, req.Code, req.DataScope, req.Status, req.Sort, req.Remark, userId, now,
-		)
+		_, err := dao.AdminRole.Ctx(ctx).Data(do.AdminRole{
+			Id:        roleId,
+			TenantId:  tenantId,
+			Name:      req.Name,
+			Code:      req.Code,
+			DataScope: req.DataScope,
+			Status:    req.Status,
+			Sort:      req.Sort,
+			Remark:    req.Remark,
+			CreatedBy: userId,
+		}).Insert()
 		if err != nil {
 			return err
 		}
@@ -118,28 +124,25 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 
 	// 更新角色菜单关联
 	if req.MenuIds != nil {
-		// 删除旧关联
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_role_menu WHERE role_id = $1 AND tenant_id = $2`,
-			roleId, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).
+			Where(do.AdminRoleMenu{RoleId: roleId, TenantId: tenantId}).
+			Delete(); err != nil {
 			return err
 		}
 
-		// 插入新关联
 		for _, menuId := range req.MenuIds {
-			_, err := g.DB().Ctx(ctx).Exec(ctx,
-				`INSERT INTO admin_role_menu (id, tenant_id, role_id, menu_id, created_at) VALUES ($1, $2, $3, $4, $5)`,
-				utility.GenID(), tenantId, roleId, menuId, now,
-			)
-			if err != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).Data(do.AdminRoleMenu{
+				Id:       utility.GenID(),
+				TenantId: tenantId,
+				RoleId:   roleId,
+				MenuId:   menuId,
+			}).Insert(); err != nil {
 				return err
 			}
 		}
 	}
 	if req.DeptIds != nil {
-		if err := replaceRoleDeptIds(ctx, tenantId, roleId, req.DeptIds, userId, now); err != nil {
+		if err := replaceRoleDeptIds(ctx, tenantId, roleId, req.DeptIds, userId); err != nil {
 			return err
 		}
 	}
@@ -152,30 +155,22 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	for _, id := range ids {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE admin_role SET deleted_by=$1, deleted_at=$2 WHERE id=$3 AND tenant_id=$4 AND deleted_at IS NULL`,
-			userId, now, id, tenantId,
-		)
-		if err != nil {
+		if _, err := dao.AdminRole.Ctx(ctx).
+			Where(do.AdminRole{Id: id, TenantId: tenantId}).
+			Data(do.AdminRole{DeletedBy: userId}).
+			Update(); err != nil {
 			return err
 		}
-		// 删除角色菜单关联
-		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_role_menu WHERE role_id = $1 AND tenant_id = $2`,
-			id, tenantId,
-		)
-		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_role_dept WHERE role_id = $1 AND tenant_id = $2`,
-			id, tenantId,
-		)
-		// 删除用户角色关联
-		_, _ = g.DB().Ctx(ctx).Exec(ctx,
-			`DELETE FROM admin_user_role WHERE role_id = $1 AND tenant_id = $2`,
-			id, tenantId,
-		)
+		if _, err := dao.AdminRole.Ctx(ctx).
+			Where(do.AdminRole{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
+			return err
+		}
+		_, _ = dao.AdminRoleMenu.Ctx(ctx).Where(do.AdminRoleMenu{RoleId: id, TenantId: tenantId}).Delete()
+		_, _ = dao.AdminRoleDept.Ctx(ctx).Where(do.AdminRoleDept{RoleId: id, TenantId: tenantId}).Delete()
+		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{RoleId: id, TenantId: tenantId}).Delete()
 	}
 	return nil
 }
@@ -185,12 +180,11 @@ func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE admin_role SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL`,
-		status, userId, now, id, tenantId,
-	)
+	_, err := dao.AdminRole.Ctx(ctx).
+		Where(do.AdminRole{Id: id, TenantId: tenantId}).
+		Data(do.AdminRole{Status: status, UpdatedBy: userId}).
+		Update()
 	return err
 }
 
@@ -198,10 +192,10 @@ func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
 func (s *sRole) GetMenuIds(ctx context.Context, roleId int64) ([]int64, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
-	menuVals, err := g.DB().Ctx(ctx).Raw(
-		"SELECT menu_id FROM admin_role_menu WHERE role_id = $1 AND tenant_id = $2",
-		roleId, tenantId,
-	).Array()
+	menuVals, err := dao.AdminRoleMenu.Ctx(ctx).
+		Fields("menu_id").
+		Where(do.AdminRoleMenu{RoleId: roleId, TenantId: tenantId}).
+		Array()
 	if err != nil {
 		return nil, err
 	}

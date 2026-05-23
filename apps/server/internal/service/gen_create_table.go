@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/devtool"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"

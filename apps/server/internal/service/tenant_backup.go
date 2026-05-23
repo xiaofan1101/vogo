@@ -18,8 +18,10 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gfile"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/tenant"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -183,48 +185,39 @@ func tenantBackupStorageConfig(ctx context.Context, driver, key, fallback string
 }
 
 func (s *sTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (*v1.TenantBackupListRes, error) {
-	where := "1=1"
-	args := []interface{}{}
-	argIdx := 1
-	if req.TenantId != "" {
-		where += fmt.Sprintf(" AND tenant_id = $%d", argIdx)
-		args = append(args, req.TenantId)
-		argIdx++
-	}
-	if req.Status != "" {
-		where += fmt.Sprintf(" AND status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	if req.Type != "" {
-		where += fmt.Sprintf(" AND type = $%d", argIdx)
-		args = append(args, req.Type)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.TenantBackupRecord.Ctx(ctx)
+		if req.TenantId != "" {
+			model = model.Where("tenant_id", req.TenantId)
+		}
+		if req.Status != "" {
+			model = model.Where("status", req.Status)
+		}
+		if req.Type != "" {
+			model = model.Where("type", req.Type)
+		}
+		return model
 	}
 
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_backup_record WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT id, tenant_id, type, status, driver, path, url, size, error, remark, created_by,
-		       COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_backup_record
-		 WHERE %s
-		 ORDER BY created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
 
 	var items []v1.TenantBackupItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err = buildModel().
+		Fields(`id, tenant_id, type, status, driver, path, url, size, error, remark, created_by,
+		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		Order("created_at DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.TenantBackupItem{}
 	}
-	return &v1.TenantBackupListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.TenantBackupListRes{Items: items, Total: total}, nil
 }
 
 func (s *sTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportReq) (*v1.TenantBackupExportRes, error) {
@@ -239,11 +232,16 @@ func (s *sTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportRe
 	}
 	id := fmt.Sprintf("%d", utility.GenID())
 	driver := tenantBackupStorageDriver(ctx)
-	if _, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO public.tenant_backup_record
-			(id, tenant_id, type, status, driver, path, remark, created_by, created_at, updated_at)
-		VALUES ($1, $2, 'manual', 'queued', $3, $4, $5, $6, $7, $7)
-	`, id, req.TenantId, driver, path, req.Remark, ctxUserId(ctx), now); err != nil {
+	if _, err = dao.TenantBackupRecord.Ctx(ctx).Data(do.TenantBackupRecord{
+		Id:        id,
+		TenantId:  req.TenantId,
+		Type:      "manual",
+		Status:    "queued",
+		Driver:    driver,
+		Path:      path,
+		Remark:    req.Remark,
+		CreatedBy: ctxUserId(ctx),
+	}).Insert(); err != nil {
 		return nil, err
 	}
 
@@ -253,11 +251,10 @@ func (s *sTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportRe
 }
 
 func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path string) {
-	_, _ = g.DB().Ctx(ctx).Exec(ctx, `
-		UPDATE public.tenant_backup_record
-		   SET status = 'running', updated_at = NOW()
-		 WHERE id = $1
-	`, id)
+	_, _ = dao.TenantBackupRecord.Ctx(ctx).
+		Where(do.TenantBackupRecord{Id: id}).
+		Data(do.TenantBackupRecord{Status: "running"}).
+		Update()
 
 	size, exportErr := s.exportToPath(ctx, tenantId, path, time.Now().UTC())
 	storage := tenantBackupStorageResult{Driver: tenantBackupStorageDriver(ctx), ObjectKey: path}
@@ -271,17 +268,17 @@ func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path str
 		status = "failed"
 		errText = exportErr.Error()
 	}
-	_, _ = g.DB().Ctx(ctx).Exec(ctx, `
-		UPDATE public.tenant_backup_record
-		   SET status = $1,
-		       driver = $2,
-		       object_key = $3,
-		       url = $4,
-		       size = $5,
-		       error = $6,
-		       updated_at = NOW()
-		 WHERE id = $7
-	`, status, storage.Driver, storage.ObjectKey, storage.Url, size, errText, id)
+	_, _ = dao.TenantBackupRecord.Ctx(ctx).
+		Where(do.TenantBackupRecord{Id: id}).
+		Data(do.TenantBackupRecord{
+			Status:    status,
+			Driver:    storage.Driver,
+			ObjectKey: storage.ObjectKey,
+			Url:       storage.Url,
+			Size:      size,
+			Error:     errText,
+		}).
+		Update()
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestoreReq) (*v1.TenantBackupRestoreRes, error) {
@@ -290,10 +287,10 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestore
 		Path     string `json:"path"`
 		Status   string `json:"status"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(
-		`SELECT tenant_id, path, status FROM public.tenant_backup_record WHERE id = $1`,
-		req.Id,
-	).Scan(&record); err != nil {
+	if err := dao.TenantBackupRecord.Ctx(ctx).
+		Fields("tenant_id, path, status").
+		Where(do.TenantBackupRecord{Id: req.Id}).
+		Scan(&record); err != nil {
 		return nil, err
 	}
 	if record.Path == "" || record.Status != "success" {
@@ -321,11 +318,10 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (tenantBackupDo
 		Path     string `json:"path"`
 		Url      string `json:"url"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT tenant_id, status, driver, path, url
-		  FROM public.tenant_backup_record
-		 WHERE id = $1
-	`, id).Scan(&record); err != nil {
+	if err := dao.TenantBackupRecord.Ctx(ctx).
+		Fields("tenant_id, status, driver, path, url").
+		Where(do.TenantBackupRecord{Id: id}).
+		Scan(&record); err != nil {
 		return tenantBackupDownloadFile{}, err
 	}
 	if record.Path == "" {

@@ -11,8 +11,10 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 	"golang.org/x/crypto/bcrypt"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/common"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -68,10 +70,10 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	}
 
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		err = g.DB().Ctx(ctx).Raw(
-			"SELECT id, username, password, real_name, avatar, status, tenant_id, must_change_password FROM admin_user WHERE username = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-			req.Username, tenantId,
-		).Scan(&user)
+		err = dao.AdminUser.Ctx(ctx).
+			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password").
+			Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).
+			Scan(&user)
 		if err != nil || user.Id == 0 {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
@@ -96,10 +98,10 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		}
 
 		// 查询用户角色ID
-		roleIdVals, _ := g.DB().Ctx(ctx).Raw(
-			"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-			user.Id, user.TenantId,
-		).Array()
+		roleIdVals, _ := dao.AdminUserRole.Ctx(ctx).
+			Fields("role_id").
+			Where(do.AdminUserRole{UserId: user.Id, TenantId: user.TenantId}).
+			Array()
 		roleIds := make([]int64, 0, len(roleIdVals))
 		for _, v := range roleIdVals {
 			roleIds = append(roleIds, v.Int64())
@@ -112,12 +114,14 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		}
 
 		// 查询用户角色编码
-		roleCodeVals, _ := g.DB().Ctx(ctx).Raw(
-			`SELECT r.code FROM admin_role r
-			INNER JOIN admin_user_role ur ON ur.role_id = r.id
-			WHERE ur.user_id = $1 AND ur.tenant_id = $2 AND r.status = 1 AND r.deleted_at IS NULL`,
-			user.Id, user.TenantId,
-		).Array()
+		roleCodeVals, _ := dao.AdminRole.Ctx(ctx).
+			As("r").
+			InnerJoin("admin_user_role ur", "ur.role_id = r.id").
+			Fields("r.code").
+			Where("ur.user_id", user.Id).
+			Where("ur.tenant_id", user.TenantId).
+			Where("r.status", 1).
+			Array()
 		roleCodes := make([]string, 0, len(roleCodeVals))
 		for _, v := range roleCodeVals {
 			roleCodes = append(roleCodes, v.String())
@@ -182,10 +186,10 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 
 	var token string
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		err = g.DB().Ctx(ctx).Raw(
-			"SELECT id, username, status FROM admin_user WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
-			userId, tenantId,
-		).Scan(&user)
+		err = dao.AdminUser.Ctx(ctx).
+			Fields("id, username, status").
+			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+			Scan(&user)
 		if err != nil || user.Id == 0 {
 			return authSessionExpiredError()
 		}
@@ -198,10 +202,10 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		}
 
 		// 查询用户角色ID
-		refreshRoleVals, _ := g.DB().Ctx(ctx).Raw(
-			"SELECT role_id FROM admin_user_role WHERE user_id = $1 AND tenant_id = $2",
-			user.Id, tenantId,
-		).Array()
+		refreshRoleVals, _ := dao.AdminUserRole.Ctx(ctx).
+			Fields("role_id").
+			Where(do.AdminUserRole{UserId: user.Id, TenantId: tenantId}).
+			Array()
 		refreshRoleIds := make([]int64, 0, len(refreshRoleVals))
 		for _, v := range refreshRoleVals {
 			refreshRoleIds = append(refreshRoleIds, v.Int64())

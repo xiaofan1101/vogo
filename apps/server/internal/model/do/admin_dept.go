@@ -1,0 +1,33 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package do
+
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// AdminDept is the golang structure of table admin_dept for DAO operations like Where/Data.
+type AdminDept struct {
+	g.Meta    `orm:"table:admin_dept, do:true"`
+	Id        any         //
+	TenantId  any         //
+	Pid       any         // 父级ID
+	Level     any         // 层级深度
+	TreePath  any         // 关系路径
+	Name      any         // 部门名称
+	Leader    any         // 负责人
+	Phone     any         // 联系电话
+	Email     any         // 邮箱
+	Status    any         //
+	Sort      any         //
+	Remark    any         //
+	CreatedBy any         //
+	UpdatedBy any         //
+	DeletedBy any         //
+	CreatedAt *gtime.Time //
+	UpdatedAt *gtime.Time //
+	DeletedAt *gtime.Time //
+}

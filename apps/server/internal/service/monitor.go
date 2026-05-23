@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"time"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/monitor"
 )
 
 type sMonitor struct {

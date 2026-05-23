@@ -3,16 +3,20 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/v1"
+	v1 "vogo/api/admin/platform"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -72,82 +76,66 @@ func (s *sAudit) RecordPlatform(ctx context.Context, module, action, targetId st
 		actorName = r.GetCtxVar(consts.CtxKeyUsername).String()
 		traceId = r.GetCtxVar(consts.CtxKeyTraceId).String()
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO public.platform_audit_log
-			(id, module, action, target_id, actor_id, actor_name, trace_id, before_data, after_data, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10)`,
-		fmt.Sprintf("%d", utility.GenID()), module, action, targetId, actorId, actorName, traceId,
-		auditPayloadJSON(beforeData), auditPayloadJSON(afterData), time.Now(),
-	)
+	_, err := dao.PlatformAuditLog.Ctx(ctx).Data(do.PlatformAuditLog{
+		Id:         strconv.FormatInt(utility.GenID(), 10),
+		Module:     module,
+		Action:     action,
+		TargetId:   targetId,
+		ActorId:    actorId,
+		ActorName:  actorName,
+		TraceId:    traceId,
+		BeforeData: gjson.New(auditPayloadJSON(beforeData)),
+		AfterData:  gjson.New(auditPayloadJSON(afterData)),
+		CreatedAt:  gtime.Now(),
+	}).Insert()
 	return err
 }
 
 func (s *sAudit) List(ctx context.Context, req *v1.PlatformAuditListReq) (*v1.PlatformAuditListRes, error) {
-	where := "1=1"
-	args := []interface{}{}
-	argIdx := 1
-
-	if req.Module != "" {
-		where += fmt.Sprintf(" AND module = $%d", argIdx)
-		args = append(args, req.Module)
-		argIdx++
-	}
-	if req.Action != "" {
-		where += fmt.Sprintf(" AND action = $%d", argIdx)
-		args = append(args, req.Action)
-		argIdx++
-	}
-	if req.TargetId != "" {
-		where += fmt.Sprintf(" AND target_id ILIKE $%d", argIdx)
-		args = append(args, "%"+req.TargetId+"%")
-		argIdx++
-	}
-	if req.TraceId != "" {
-		where += fmt.Sprintf(" AND trace_id = $%d", argIdx)
-		args = append(args, req.TraceId)
-		argIdx++
-	}
-	if req.BeginTime != "" {
-		where += fmt.Sprintf(" AND created_at >= $%d", argIdx)
-		args = append(args, req.BeginTime)
-		argIdx++
-	}
-	if req.EndTime != "" {
-		where += fmt.Sprintf(" AND created_at <= $%d", argIdx)
-		args = append(args, req.EndTime)
-		argIdx++
+	buildModel := func() *gdb.Model {
+		model := dao.PlatformAuditLog.Ctx(ctx)
+		if req.Module != "" {
+			model = model.Where("module", req.Module)
+		}
+		if req.Action != "" {
+			model = model.Where("action", req.Action)
+		}
+		if req.TargetId != "" {
+			model = model.Where("target_id ILIKE ?", "%"+req.TargetId+"%")
+		}
+		if req.TraceId != "" {
+			model = model.Where("trace_id", req.TraceId)
+		}
+		if req.BeginTime != "" {
+			model = model.Where("created_at >= ?", req.BeginTime)
+		}
+		if req.EndTime != "" {
+			model = model.Where("created_at <= ?", req.EndTime)
+		}
+		return model
 	}
 
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.platform_audit_log WHERE "+where, args...).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT id, module, action, target_id, actor_id, actor_name, trace_id,
-		       before_data::text AS before_data, after_data::text AS after_data, created_at
-		  FROM public.platform_audit_log
-		 WHERE %s
-		 ORDER BY created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
 	var items []v1.PlatformAuditItem
-	if err := g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	if err := buildModel().
+		Fields("id, module, action, target_id, actor_id, actor_name, trace_id, before_data::text AS before_data, after_data::text AS after_data, created_at").
+		Order("created_at DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
 		items = []v1.PlatformAuditItem{}
 	}
-	return &v1.PlatformAuditListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.PlatformAuditListRes{Items: items, Total: total}, nil
 }
 
 func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`DELETE FROM public.platform_audit_log WHERE created_at < $1`,
-		before,
-	)
+	_, err := dao.PlatformAuditLog.Ctx(ctx).Where("created_at < ?", before).Delete()
 	return err
 }

@@ -10,7 +10,7 @@ import (
 
 func TestMemberRegisterInfoIsReturnedAndCaptured(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		apiSource, err := os.ReadFile("../../api/admin/v1/member.go")
+		apiSource, err := os.ReadFile("../../api/admin/member/member.go")
 		t.AssertNil(err)
 		serviceSource, err := os.ReadFile("member.go")
 		t.AssertNil(err)

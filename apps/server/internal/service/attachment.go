@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -39,6 +40,18 @@ type s3AttachmentStorage struct {
 	driver string
 }
 type ossAttachmentStorage struct{}
+
+type s3Credentials struct {
+	AccessKey    string
+	SecretKey    string
+	SessionToken string
+}
+
+type awsCredentialResponse struct {
+	AccessKeyID     string `json:"AccessKeyId"`
+	SecretAccessKey string `json:"SecretAccessKey"`
+	Token           string `json:"Token"`
+}
 
 var attachmentService = &sAttachment{}
 
@@ -278,9 +291,15 @@ func signAttachmentObjectURL(ctx context.Context, driver, path, rawURL string, e
 		endpoint := uploadConfigString(ctx, driver, "endpoint", "")
 		bucket := uploadConfigString(ctx, driver, "bucket", "")
 		region := uploadConfigString(ctx, driver, "region", "us-east-1")
-		accessKey := g.Cfg().MustGet(ctx, "upload."+driver+".accessKey", "").String()
-		secretKey := g.Cfg().MustGet(ctx, "upload."+driver+".secretKey", "").String()
-		return buildS3PresignedGetURL(endpoint, bucket, path, region, accessKey, secretKey, expires, now)
+		creds, err := resolveS3Credentials(ctx, driver)
+		if err != nil {
+			publicURL := objectStoragePublicURL(uploadConfigString(ctx, driver, "publicBaseUrl", ""), path)
+			if publicURL != path {
+				return publicURL, nil
+			}
+			return "", err
+		}
+		return buildS3PresignedGetURLWithToken(endpoint, bucket, path, region, creds.AccessKey, creds.SecretKey, creds.SessionToken, expires, now)
 	case "oss":
 		endpoint := uploadConfigString(ctx, "oss", "endpoint", "")
 		bucket := uploadConfigString(ctx, "oss", "bucket", "")
@@ -357,9 +376,11 @@ func (s s3AttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.
 	endpoint := strings.TrimRight(uploadConfigString(ctx, s.driver, "endpoint", ""), "/")
 	bucket := strings.TrimSpace(uploadConfigString(ctx, s.driver, "bucket", ""))
 	region := strings.TrimSpace(uploadConfigString(ctx, s.driver, "region", "us-east-1"))
-	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".accessKey", "").String())
-	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+s.driver+".secretKey", "").String())
-	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+	creds, err := resolveS3Credentials(ctx, s.driver)
+	if err != nil {
+		return nil, err
+	}
+	if endpoint == "" || bucket == "" {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储配置不完整")
 	}
 
@@ -370,7 +391,7 @@ func (s s3AttachmentStorage) Save(ctx context.Context, tenantId string, req *v1.
 	}
 	httpReq.Header.Set("Content-Type", object.MimeType)
 	httpReq.Header.Set("Content-Length", fmt.Sprintf("%d", len(object.Body)))
-	signS3Request(httpReq, object.Body, region, accessKey, secretKey, time.Now().UTC())
+	signS3RequestWithToken(httpReq, object.Body, region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now().UTC())
 	resp, err := http.DefaultClient.Do(httpReq)
 	if err != nil {
 		return nil, err
@@ -512,11 +533,16 @@ func normalizeAttachmentSignExpires(expires int64) int64 {
 }
 
 func buildS3PresignedGetURL(endpoint, bucket, key, region, accessKey, secretKey string, expires int64, now time.Time) (string, error) {
+	return buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, secretKey, "", expires, now)
+}
+
+func buildS3PresignedGetURLWithToken(endpoint, bucket, key, region, accessKey, secretKey, sessionToken string, expires int64, now time.Time) (string, error) {
 	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
 	bucket = strings.TrimSpace(bucket)
 	region = strings.TrimSpace(region)
 	accessKey = strings.TrimSpace(accessKey)
 	secretKey = strings.TrimSpace(secretKey)
+	sessionToken = strings.TrimSpace(sessionToken)
 	key = strings.TrimLeft(strings.TrimSpace(key), "/")
 	if endpoint == "" || bucket == "" || key == "" || region == "" || accessKey == "" || secretKey == "" {
 		return "", gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "对象存储签名配置不完整")
@@ -536,6 +562,9 @@ func buildS3PresignedGetURL(endpoint, bucket, key, region, accessKey, secretKey 
 	query.Set("X-Amz-Date", amzDate)
 	query.Set("X-Amz-Expires", fmt.Sprintf("%d", expires))
 	query.Set("X-Amz-SignedHeaders", "host")
+	if sessionToken != "" {
+		query.Set("X-Amz-Security-Token", sessionToken)
+	}
 	parsed.RawQuery = query.Encode()
 
 	canonicalHeaders := fmt.Sprintf("host:%s\n", parsed.Host)
@@ -687,9 +716,11 @@ func deleteS3Object(ctx context.Context, driver, key string) error {
 	endpoint := strings.TrimRight(uploadConfigString(ctx, driver, "endpoint", ""), "/")
 	bucket := strings.TrimSpace(uploadConfigString(ctx, driver, "bucket", ""))
 	region := strings.TrimSpace(uploadConfigString(ctx, driver, "region", "us-east-1"))
-	accessKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".accessKey", "").String())
-	secretKey := strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+".secretKey", "").String())
-	if endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" || key == "" {
+	if endpoint == "" || bucket == "" || key == "" {
+		return nil
+	}
+	creds, err := resolveS3Credentials(ctx, driver)
+	if err != nil {
 		return nil
 	}
 	targetURL := fmt.Sprintf("%s/%s/%s", endpoint, bucket, escapeObjectKey(key))
@@ -697,7 +728,7 @@ func deleteS3Object(ctx context.Context, driver, key string) error {
 	if err != nil {
 		return err
 	}
-	signS3Request(httpReq, nil, region, accessKey, secretKey, time.Now().UTC())
+	signS3RequestWithToken(httpReq, nil, region, creds.AccessKey, creds.SecretKey, creds.SessionToken, time.Now().UTC())
 	resp, err := http.DefaultClient.Do(httpReq)
 	if err != nil {
 		return err
@@ -708,6 +739,128 @@ func deleteS3Object(ctx context.Context, driver, key string) error {
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 	return fmt.Errorf("对象存储删除失败: %s %s", resp.Status, string(raw))
+}
+
+func resolveS3Credentials(ctx context.Context, driver string) (s3Credentials, error) {
+	creds := s3Credentials{
+		AccessKey:    strings.TrimSpace(uploadConfigString(ctx, driver, "accessKey", "")),
+		SecretKey:    strings.TrimSpace(uploadConfigString(ctx, driver, "secretKey", "")),
+		SessionToken: strings.TrimSpace(uploadConfigString(ctx, driver, "sessionToken", "")),
+	}
+	if creds.AccessKey != "" && creds.SecretKey != "" {
+		return creds, nil
+	}
+	if creds = s3CredentialsFromEnv(); creds.AccessKey != "" && creds.SecretKey != "" {
+		return creds, nil
+	}
+	if creds, err := s3CredentialsFromContainer(ctx); err == nil && creds.AccessKey != "" && creds.SecretKey != "" {
+		return creds, nil
+	}
+	if creds, err := s3CredentialsFromIMDS(ctx); err == nil && creds.AccessKey != "" && creds.SecretKey != "" {
+		return creds, nil
+	}
+	return s3Credentials{}, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "S3 凭证不存在，请配置 AK/SK 或使用云上 Role")
+}
+
+func s3CredentialsFromEnv() s3Credentials {
+	return s3Credentials{
+		AccessKey:    strings.TrimSpace(os.Getenv("AWS_ACCESS_KEY_ID")),
+		SecretKey:    strings.TrimSpace(os.Getenv("AWS_SECRET_ACCESS_KEY")),
+		SessionToken: strings.TrimSpace(os.Getenv("AWS_SESSION_TOKEN")),
+	}
+}
+
+func s3CredentialsFromContainer(ctx context.Context) (s3Credentials, error) {
+	uri := strings.TrimSpace(os.Getenv("AWS_CONTAINER_CREDENTIALS_FULL_URI"))
+	if uri == "" {
+		relative := strings.TrimSpace(os.Getenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"))
+		if relative == "" {
+			return s3Credentials{}, gerror.New("container credential uri empty")
+		}
+		uri = "http://169.254.170.2" + relative
+	}
+	return fetchS3CredentialJSON(ctx, uri, map[string]string{
+		"Authorization": strings.TrimSpace(os.Getenv("AWS_CONTAINER_AUTHORIZATION_TOKEN")),
+	})
+}
+
+func s3CredentialsFromIMDS(ctx context.Context) (s3Credentials, error) {
+	requestCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	tokenReq, err := http.NewRequestWithContext(requestCtx, http.MethodPut, "http://169.254.169.254/latest/api/token", nil)
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	tokenReq.Header.Set("X-aws-ec2-metadata-token-ttl-seconds", "21600")
+	tokenResp, err := http.DefaultClient.Do(tokenReq)
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	defer tokenResp.Body.Close()
+	if tokenResp.StatusCode < 200 || tokenResp.StatusCode >= 300 {
+		return s3Credentials{}, fmt.Errorf("IMDS token 获取失败: %s", tokenResp.Status)
+	}
+	tokenBytes, err := io.ReadAll(io.LimitReader(tokenResp.Body, 2048))
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	token := strings.TrimSpace(string(tokenBytes))
+
+	roleReq, err := http.NewRequestWithContext(requestCtx, http.MethodGet, "http://169.254.169.254/latest/meta-data/iam/security-credentials/", nil)
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	roleReq.Header.Set("X-aws-ec2-metadata-token", token)
+	roleResp, err := http.DefaultClient.Do(roleReq)
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	defer roleResp.Body.Close()
+	if roleResp.StatusCode < 200 || roleResp.StatusCode >= 300 {
+		return s3Credentials{}, fmt.Errorf("IMDS role 获取失败: %s", roleResp.Status)
+	}
+	roleBytes, err := io.ReadAll(io.LimitReader(roleResp.Body, 2048))
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	roleName := strings.TrimSpace(strings.Split(string(roleBytes), "\n")[0])
+	if roleName == "" {
+		return s3Credentials{}, gerror.New("IMDS role 为空")
+	}
+	return fetchS3CredentialJSON(requestCtx, "http://169.254.169.254/latest/meta-data/iam/security-credentials/"+url.PathEscape(roleName), map[string]string{
+		"X-aws-ec2-metadata-token": token,
+	})
+}
+
+func fetchS3CredentialJSON(ctx context.Context, uri string, headers map[string]string) (s3Credentials, error) {
+	requestCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, uri, nil)
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	for key, value := range headers {
+		if strings.TrimSpace(value) != "" {
+			req.Header.Set(key, value)
+		}
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return s3Credentials{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return s3Credentials{}, fmt.Errorf("S3 临时凭证获取失败: %s", resp.Status)
+	}
+	var body awsCredentialResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&body); err != nil {
+		return s3Credentials{}, err
+	}
+	return s3Credentials{
+		AccessKey:    strings.TrimSpace(body.AccessKeyID),
+		SecretKey:    strings.TrimSpace(body.SecretAccessKey),
+		SessionToken: strings.TrimSpace(body.Token),
+	}, nil
 }
 
 func deleteOssObject(ctx context.Context, key string) error {

@@ -19,6 +19,99 @@ CREATE TABLE public.cron_distributed_lock (
     updated_at timestamp with time zone DEFAULT now(),
     CONSTRAINT cron_distributed_lock_pkey PRIMARY KEY (lock_key)
 );
+-- public.server_node_lease
+CREATE TABLE public.server_node_lease (
+    node_id smallint NOT NULL,
+    instance_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    hostname character varying(255) DEFAULT ''::character varying NOT NULL,
+    pod_name character varying(255) DEFAULT ''::character varying NOT NULL,
+    pod_uid character varying(128) DEFAULT ''::character varying NOT NULL,
+    ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    lease_until timestamp with time zone NOT NULL,
+    last_renew_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT server_node_lease_pkey PRIMARY KEY (node_id),
+    CONSTRAINT server_node_lease_node_id_check CHECK (node_id >= 0 AND node_id <= 1023)
+);
+-- public.sys_compute_agent
+CREATE TABLE public.sys_compute_agent (
+    agent_id character varying(128) NOT NULL,
+    hostname character varying(255) DEFAULT ''::character varying NOT NULL,
+    version character varying(64) DEFAULT ''::character varying NOT NULL,
+    capabilities jsonb DEFAULT '[]'::jsonb NOT NULL,
+    certificate_fingerprint character varying(128) DEFAULT ''::character varying NOT NULL,
+    certificate_pem text DEFAULT ''::text NOT NULL,
+    allowed_ip_cidrs jsonb DEFAULT '[]'::jsonb NOT NULL,
+    register_status character varying(16) DEFAULT 'registered'::character varying NOT NULL,
+    dispatch_status character varying(16) DEFAULT 'disabled'::character varying NOT NULL,
+    online_status character varying(16) DEFAULT 'offline'::character varying NOT NULL,
+    total_slots integer DEFAULT 0 NOT NULL,
+    available_slots integer DEFAULT 0 NOT NULL,
+    last_seen_at timestamp with time zone,
+    registered_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    approved_by bigint,
+    approved_at timestamp with time zone,
+    disabled_at timestamp with time zone,
+    remark text DEFAULT ''::text NOT NULL,
+    CONSTRAINT sys_compute_agent_pkey PRIMARY KEY (agent_id)
+);
+-- public.sys_compute_agent_heartbeat
+CREATE TABLE public.sys_compute_agent_heartbeat (
+    agent_id character varying(128) NOT NULL,
+    total_slots integer DEFAULT 0 NOT NULL,
+    available_slots integer DEFAULT 0 NOT NULL,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    reported_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_compute_agent_heartbeat_pkey PRIMARY KEY (agent_id)
+);
+-- public.sys_compute_agent_task_status
+CREATE TABLE public.sys_compute_agent_task_status (
+    tenant_id character varying(32) NOT NULL,
+    agent_id character varying(128) NOT NULL,
+    task_id bigint NOT NULL,
+    task_code character varying(100) DEFAULT ''::character varying NOT NULL,
+    source_type character varying(32) DEFAULT ''::character varying NOT NULL,
+    status character varying(32) DEFAULT ''::character varying NOT NULL,
+    shard_count integer DEFAULT 0 NOT NULL,
+    config_version bigint DEFAULT 0 NOT NULL,
+    read_tps numeric(18,4) DEFAULT 0 NOT NULL,
+    clean_tps numeric(18,4) DEFAULT 0 NOT NULL,
+    output_tps numeric(18,4) DEFAULT 0 NOT NULL,
+    last_seen_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_compute_agent_task_status_pkey PRIMARY KEY (tenant_id, agent_id, task_id)
+);
+-- public.sys_compute_agent_shard_status
+CREATE TABLE public.sys_compute_agent_shard_status (
+    tenant_id character varying(32) NOT NULL,
+    task_id bigint NOT NULL,
+    shard_key character varying(200) NOT NULL,
+    agent_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    status character varying(32) DEFAULT ''::character varying NOT NULL,
+    config_version bigint DEFAULT 0 NOT NULL,
+    checkpoint text DEFAULT ''::text NOT NULL,
+    last_seen_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_compute_agent_shard_status_pkey PRIMARY KEY (tenant_id, task_id, shard_key)
+);
+-- public.sys_compute_agent_field_profile
+CREATE TABLE public.sys_compute_agent_field_profile (
+    tenant_id character varying(32) NOT NULL,
+    task_id bigint NOT NULL,
+    field_path character varying(512) NOT NULL,
+    field_type character varying(32) DEFAULT ''::character varying NOT NULL,
+    type_stats jsonb DEFAULT '{}'::jsonb NOT NULL,
+    sample_values jsonb DEFAULT '[]'::jsonb NOT NULL,
+    count bigint DEFAULT 0 NOT NULL,
+    null_count bigint DEFAULT 0 NOT NULL,
+    agent_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sys_compute_agent_field_profile_pkey PRIMARY KEY (tenant_id, task_id, field_path)
+);
 -- public.platform_audit_log
 CREATE TABLE public.platform_audit_log (
     id character varying(32) NOT NULL,
@@ -291,6 +384,19 @@ CREATE INDEX idx_platform_audit_created ON public.platform_audit_log USING btree
 CREATE INDEX idx_platform_audit_module ON public.platform_audit_log USING btree (module, action);
 CREATE INDEX idx_platform_audit_target ON public.platform_audit_log USING btree (target_id);
 CREATE INDEX idx_platform_audit_trace ON public.platform_audit_log USING btree (trace_id);
+-- public.server_node_lease indexes
+CREATE INDEX idx_server_node_lease_until ON public.server_node_lease USING btree (lease_until);
+-- public.sys_compute_agent indexes
+CREATE INDEX idx_sys_compute_agent_dispatch ON public.sys_compute_agent USING btree (dispatch_status);
+CREATE INDEX idx_sys_compute_agent_last_seen ON public.sys_compute_agent USING btree (last_seen_at);
+-- public.sys_compute_agent_task_status indexes
+CREATE INDEX idx_sys_compute_agent_task_agent ON public.sys_compute_agent_task_status USING btree (agent_id);
+CREATE INDEX idx_sys_compute_agent_task_tenant ON public.sys_compute_agent_task_status USING btree (tenant_id, task_id);
+-- public.sys_compute_agent_shard_status indexes
+CREATE INDEX idx_sys_compute_agent_shard_agent ON public.sys_compute_agent_shard_status USING btree (agent_id);
+CREATE INDEX idx_sys_compute_agent_shard_task ON public.sys_compute_agent_shard_status USING btree (tenant_id, task_id);
+-- public.sys_compute_agent_field_profile indexes
+CREATE INDEX idx_sys_compute_agent_field_task ON public.sys_compute_agent_field_profile USING btree (tenant_id, task_id);
 -- public.tenant indexes
 CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
 CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
@@ -333,6 +439,12 @@ CREATE INDEX idx_tenant_subscription_expire ON public.tenant_subscription USING 
 CREATE INDEX idx_tenant_subscription_package ON public.tenant_subscription USING btree (package_id);
 CREATE UNIQUE INDEX uk_tenant_subscription_active ON public.tenant_subscription USING btree (tenant_id) WHERE (deleted_at IS NULL);
 COMMENT ON TABLE public.cron_distributed_lock IS '定时任务跨实例锁';
+COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
+COMMENT ON TABLE public.sys_compute_agent IS '计算 Agent 节点注册和在线状态表';
+COMMENT ON TABLE public.sys_compute_agent_heartbeat IS '计算 Agent 最新心跳表';
+COMMENT ON TABLE public.sys_compute_agent_task_status IS '计算 Agent 任务运行状态表';
+COMMENT ON TABLE public.sys_compute_agent_shard_status IS '计算 Agent 任务分片状态表';
+COMMENT ON TABLE public.sys_compute_agent_field_profile IS '计算 Agent 字段画像表';
 COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';
 COMMENT ON COLUMN public.tenant.package_id IS '关联套餐ID';
@@ -394,7 +506,6 @@ COMMENT ON TABLE public.tenant_subscription IS '租户订阅表';
 -- seed: public.tenant
 INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, remark, created_at, updated_at, package_id, contact_name, contact_phone, contact_email, domain, logo, theme, expire_at, grace_days, sort, created_by, updated_by, deleted_by, deleted_at, archive_status, archived_at, purge_after, system_name)
 VALUES
-  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL, '')
-ON CONFLICT DO NOTHING;
+  ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL, '');
 
 COMMIT;

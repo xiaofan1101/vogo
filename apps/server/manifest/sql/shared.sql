@@ -1226,8 +1226,7 @@ INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, leade
 VALUES
   (1, 'default', 0, 1, '0/', '总部', '', '', '', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2, 'default', 1, 2, '0/1/', '技术部', '', '', '', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', 1, 2, '0/1/', '市场部', '', '', '', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (3, 'default', 1, 2, '0/1/', '市场部', '', '', '', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_config
 INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1265,8 +1264,7 @@ VALUES
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120064, 'default', 'audit', '安全事件保留天数', 'audit.securityEvent.retentionDays', '365', 'number', 1, 4, '安全检测事件默认保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 5, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 5, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_menu
 INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1513,22 +1511,19 @@ VALUES
   (7033, 'default', 703, 3, '0/700/703/', 'CmsBlockDelete', '删除页面区块', '', '', '', 3, 'cms:block:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8020, 'default', 802, 3, '0/200/802/', 'SystemCronLogList', '查看任务日志', '', '', '', 3, 'system:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'system:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (1, 'default', '总经理', 'ceo', 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2, 'default', '技术总监', 'cto', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', '开发工程师', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (3, 'default', '开发工程师', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role
 INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (1, 'default', '超级管理员', 'super', 1, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2, 'default', '管理员', 'admin', 1, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', '普通用户', 'user', 4, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (3, 'default', '普通用户', 'user', 4, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 VALUES
@@ -1776,27 +1771,23 @@ VALUES
   (15004, 'default', 1, 12012, NOW()),
   (15005, 'default', 1, 12013, NOW()),
   (14001, 'default', 1, 900, NOW()),
-  (14002, 'default', 2, 900, NOW())
-ON CONFLICT DO NOTHING;
+  (14002, 'default', 2, 900, NOW());
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
   (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE),
-  (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE)
-ON CONFLICT DO NOTHING;
+  (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
   (1, 'default', 1, 1, NOW()),
-  (2, 'default', 2, 2, NOW())
-ON CONFLICT DO NOTHING;
+  (2, 'default', 2, 2, NOW());
 -- seed: shared.sys_rule_set
 INSERT INTO shared.sys_rule_set (id, tenant_id, scope, name, code, scene, status, sort, remark, created_by, created_at)
 VALUES
   (100001, 'default', 'platform', '安全攻击检测', 'security_attack_detection', 'security', 1, 1, '内置安全攻击检测策略集', 1, NOW()),
   (100002, 'default', 'platform', '登录风控', 'login_risk_control', 'risk', 1, 2, '账号登录和暴力破解风控策略集', 1, NOW()),
-  (100003, 'default', 'platform', '会员营销自动化', 'member_marketing', 'marketing', 1, 3, '会员积分、等级和营销自动化策略集', 1, NOW())
-ON CONFLICT DO NOTHING;
+  (100003, 'default', 'platform', '会员营销自动化', 'member_marketing', 'marketing', 1, 3, '会员积分、等级和营销自动化策略集', 1, NOW());
 -- seed: shared.sys_data_integration_field_template
 INSERT INTO shared.sys_data_integration_field_template (id, tenant_id, scope, event_type, title, fields, examples, status, remark, created_by, created_at)
 VALUES
@@ -1827,8 +1818,7 @@ VALUES
   (101007, 'default', 'platform', 'cron.task.finished', '定时任务完成',
    '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"taskName","type":"string","title":"任务名称"},{"name":"invokeTarget","type":"string","title":"调用目标"},{"name":"status","type":"string","title":"状态"},{"name":"duration","type":"int","title":"耗时毫秒"},{"name":"error","type":"string","title":"错误信息"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
    '[{"tenantId":"default","taskName":"策略事件队列处理","invokeTarget":"strategy_event_queue","status":"failed","error":"timeout"}]'::jsonb,
-   1, '任务日志接入和异常检测事件模型', 1, NOW())
-ON CONFLICT DO NOTHING;
+   1, '任务日志接入和异常检测事件模型', 1, NOW());
 -- seed: shared.sys_rule_action_definition
 INSERT INTO shared.sys_rule_action_definition (id, tenant_id, scope, action_type, executor_type, action_group, title, description, async_only, param_schema, config_schema, status, remark, created_by, created_at)
 VALUES
@@ -1852,18 +1842,15 @@ VALUES
   (102018, 'default', 'platform', 'security.kick_session', 'security.kick_session', 'security', '踢出在线会话', '', FALSE, '{"userId":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102019, 'default', 'platform', 'security.force_password_change', 'security.force_password_change', 'security', '强制改密', '', FALSE, '{"username":"string","userId":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
   (102020, 'default', 'platform', 'security.raise_risk', 'security.raise_risk', 'security', '提升风险等级', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102021, 'default', 'platform', 'risk.mark_risk', 'risk.mark_risk', 'risk', '标记风险', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW())
-ON CONFLICT DO NOTHING;
+  (102021, 'default', 'platform', 'risk.mark_risk', 'risk.mark_risk', 'risk', '标记风险', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW());
 -- seed: shared.sys_data_integration_sink
 INSERT INTO shared.sys_data_integration_sink (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
 VALUES
-  (105001, 'default', '默认日志输出目标', 'strategy-log', 'log', '{"level":"warning"}'::jsonb, 1, '策略引擎默认内置输出目标', 1, NOW())
-ON CONFLICT DO NOTHING;
+  (105001, 'default', '默认日志输出目标', 'strategy-log', 'log', '{"level":"warning"}'::jsonb, 1, '策略引擎默认内置输出目标', 1, NOW());
 -- seed: shared.sys_data_integration_source
 INSERT INTO shared.sys_data_integration_source (id, tenant_id, name, code, source_type, config, status, remark, created_by, created_at)
 VALUES
-  (104001, 'default', 'HTTP 通用数据源', 'risk-http', 'http', '{"token":""}'::jsonb, 1, '外部系统可通过 /api/v1/data-integration/ingest 推送事件，事件模型由请求 eventType 或 payload.eventType 决定', 1, NOW())
-ON CONFLICT DO NOTHING;
+  (104001, 'default', 'HTTP 通用数据源', 'risk-http', 'http', '{"token":""}'::jsonb, 1, '外部系统可通过 /api/v1/data-integration/ingest 推送事件，事件模型由请求 eventType 或 payload.eventType 决定', 1, NOW());
 -- seed: shared.sys_rule
 INSERT INTO shared.sys_rule (id, tenant_id, set_id, scope, name, code, event_type, decision_type, decision, condition_expression, condition_json, priority, stop_on_match, status, remark, created_by, created_at)
 VALUES
@@ -1871,8 +1858,7 @@ VALUES
   (103002, 'default', 100002, 'platform', '登录失败次数过多锁定账号', 'auth_login_failed_lock', 'auth.login.failed', 'event', 'challenge', 'count >= 5', '{}'::jsonb, 90, TRUE, 1, '5 分钟内登录失败达到阈值后锁定账号', 1, NOW()),
   (103003, 'default', 100001, 'platform', '权限拒绝频繁探测', 'permission_denied_probe_review', 'permission.denied', 'event', 'review', 'count >= 5 || riskScore >= 60', '{}'::jsonb, 80, TRUE, 1, '越权探测和权限拒绝聚合告警', 1, NOW()),
   (103004, 'default', 100001, 'platform', '外部接入高风险事件', 'data_ingest_high_risk_review', 'data.ingest', 'event', 'review', 'riskScore >= 80', '{}'::jsonb, 70, TRUE, 1, '外部 HTTP/Kafka/S3 接入数据的通用高风险告警策略', 1, NOW()),
-  (103005, 'default', 100001, 'platform', '定时任务失败告警', 'cron_task_failed_alert', 'cron.task.finished', 'event', 'review', 'status == "failed" || error != ""', '{}'::jsonb, 60, TRUE, 1, '任务日志异常接入后的默认告警策略', 1, NOW())
-ON CONFLICT DO NOTHING;
+  (103005, 'default', 100001, 'platform', '定时任务失败告警', 'cron_task_failed_alert', 'cron.task.finished', 'event', 'review', 'status == "failed" || error != ""', '{}'::jsonb, 60, TRUE, 1, '任务日志异常接入后的默认告警策略', 1, NOW());
 -- seed: shared.sys_rule_action
 INSERT INTO shared.sys_rule_action (id, tenant_id, rule_id, action_type, action_params, sort, status, created_by, created_at)
 VALUES
@@ -1880,20 +1866,17 @@ VALUES
   (103102, 'default', 103002, 'security.lock_account', '{"reason":"登录失败次数过多","expiresMinutes":30}'::jsonb, 0, 1, 1, NOW()),
   (103103, 'default', 103003, 'output.send', '{"sinkCode":"strategy-log","message":"权限拒绝频繁探测"}'::jsonb, 0, 1, 1, NOW()),
   (103104, 'default', 103004, 'output.send', '{"sinkCode":"strategy-log","message":"外部接入高风险事件"}'::jsonb, 0, 1, 1, NOW()),
-  (103105, 'default', 103005, 'output.send', '{"sinkCode":"strategy-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW())
-ON CONFLICT DO NOTHING;
+  (103105, 'default', 103005, 'output.send', '{"sinkCode":"strategy-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW());
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (720001, 'default', 'home', 'hero', 'Vogo SaaS 管理平台', '一套可租户化授权的后台、官网和会员系统', '用统一租户模型管理后台、官网内容、会员和运维能力。', '', '/auth/login', '{}', 1, 1, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (720002, 'default', 'home', 'features', '核心能力', '租户、权限、支付、CMS、会员、运维一体化', '适合快速搭建可商业化交付的 SaaS 后台。', '', '', '{}', 1, 2, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (720003, 'default', 'home', 'pricing', '灵活套餐', '按应用能力和资源配额授权给租户', '平台管理能力保留给平台租户，业务能力可授权给普通租户。', '', '', '{}', 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (720003, 'default', 'home', 'pricing', '灵活套餐', '按应用能力和资源配额授权给租户', '平台管理能力保留给平台租户，业务能力可授权给普通租户。', '', '', '{}', 1, 3, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.cms_page
 INSERT INTO shared.cms_page (id, tenant_id, title, slug, status, seo_title, seo_keywords, seo_description, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (710001, 'default', '首页', 'home', 1, 'Vogo SaaS 平台', '', 'Vogo SaaS 多租户后台管理系统', NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (710001, 'default', '首页', 'home', 1, 'Vogo SaaS 平台', '', 'Vogo SaaS 多租户后台管理系统', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.sys_cron
 INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cron_expression, misfire_policy, concurrent, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1901,12 +1884,10 @@ VALUES
   (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (804, 'default', '策略事件队列处理', 'strategy', 'strategy_event_queue', '0 */1 * * * *', 0, FALSE, 1, 0, '处理异步策略事件队列', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (805, 'default', '数据集成数据源拉取', 'data-integration', 'data_integration_source_poll', '0 */5 * * * *', 0, FALSE, 1, 1, '轮询 S3/日志等非流式数据清洗，Kafka 由输入 Runner 常驻消费', NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (805, 'default', '数据集成数据源拉取', 'data-integration', 'data_integration_source_poll', '0 */5 * * * *', 0, FALSE, 1, 1, '轮询 S3/日志等非流式数据清洗，Kafka 由输入 Runner 常驻消费', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL)
-ON CONFLICT DO NOTHING;
+  (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL);
 
 COMMIT;

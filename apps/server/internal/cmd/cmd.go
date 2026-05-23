@@ -14,6 +14,7 @@ import (
 	admin "vogo/internal/controller/admin"
 	"vogo/internal/middleware"
 	"vogo/internal/service"
+	"vogo/utility"
 )
 
 var (
@@ -22,6 +23,12 @@ var (
 		Usage: "main",
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
+			if nodeID, err := utility.InitSnowflakeWithDBLease(ctx); err != nil {
+				return err
+			} else {
+				g.Log().Infof(ctx, "Snowflake nodeId 租约已获取: %d", nodeID)
+			}
+
 			s := g.Server()
 			s.SetDumpRouterMap(false)
 			if err := service.DataIntegrationAgent().ConfigureServerTLS(ctx, s); err != nil {

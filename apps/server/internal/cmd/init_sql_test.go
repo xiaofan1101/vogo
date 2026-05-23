@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -298,6 +299,207 @@ func readInitSQL(t *gtest.T, path string) string {
 	raw, err := os.ReadFile(path)
 	t.AssertNil(err)
 	return string(raw)
+}
+
+func TestInitSQLDoesNotIgnoreOrOverwriteConflicts(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		for _, path := range []string{
+			"../../manifest/sql/public.sql",
+			"../../manifest/sql/shared.sql",
+		} {
+			sql := strings.ToUpper(readInitSQL(t, path))
+
+			t.Assert(strings.Contains(sql, "ON CONFLICT"), false)
+			t.Assert(strings.Contains(sql, "DO UPDATE"), false)
+			t.Assert(strings.Contains(sql, "DO NOTHING"), false)
+		}
+	})
+}
+
+func TestInitSQLSeedValuesDoNotContainDuplicateUniqueKeys(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		uniqueKeys := map[string][][]string{
+			"public.tenant":                              {{"id"}, {"domain"}},
+			"shared.admin_dept":                          {{"id"}},
+			"shared.sys_config":                          {{"id"}, {"tenant_id", "key"}},
+			"shared.admin_menu":                          {{"id"}},
+			"shared.admin_post":                          {{"id"}, {"tenant_id", "code"}},
+			"shared.admin_role":                          {{"id"}, {"tenant_id", "code"}},
+			"shared.admin_role_menu":                     {{"id"}, {"tenant_id", "role_id", "menu_id"}},
+			"shared.admin_user":                          {{"id"}, {"tenant_id", "username"}},
+			"shared.admin_user_role":                     {{"id"}, {"tenant_id", "user_id", "role_id"}},
+			"shared.sys_rule_set":                        {{"id"}, {"tenant_id", "code"}},
+			"shared.sys_data_integration_field_template": {{"id"}, {"tenant_id", "event_type"}},
+			"shared.sys_rule_action_definition":          {{"id"}, {"tenant_id", "action_type"}},
+			"shared.sys_data_integration_sink":           {{"id"}, {"tenant_id", "code"}},
+			"shared.sys_data_integration_source":         {{"id"}, {"tenant_id", "code"}},
+			"shared.sys_rule":                            {{"id"}, {"tenant_id", "code"}},
+			"shared.sys_rule_action":                     {{"id"}},
+			"shared.cms_block":                           {{"id"}, {"tenant_id", "page_slug", "code"}},
+			"shared.cms_page":                            {{"id"}, {"tenant_id", "slug"}},
+			"shared.sys_cron":                            {{"id"}},
+			"shared.tenant_member_level":                 {{"id"}, {"tenant_id", "code"}},
+		}
+
+		for _, path := range []string{
+			"../../manifest/sql/public.sql",
+			"../../manifest/sql/shared.sql",
+		} {
+			for _, block := range parseInitInsertBlocks(readInitSQL(t, path)) {
+				keys, ok := uniqueKeys[block.table]
+				if !ok {
+					continue
+				}
+				for _, keyColumns := range keys {
+					assertNoDuplicateSeedKey(t, block, keyColumns)
+				}
+			}
+		}
+	})
+}
+
+type initInsertBlock struct {
+	table   string
+	columns []string
+	rows    [][]string
+}
+
+func parseInitInsertBlocks(sql string) []initInsertBlock {
+	re := regexp.MustCompile(`(?is)INSERT\s+INTO\s+([a-z_]+\.[a-z_]+)\s*\((.*?)\)\s*VALUES\s*(.*?);`)
+	matches := re.FindAllStringSubmatch(sql, -1)
+	blocks := make([]initInsertBlock, 0, len(matches))
+	for _, match := range matches {
+		block := initInsertBlock{
+			table:   strings.ToLower(strings.TrimSpace(match[1])),
+			columns: parseSQLColumns(match[2]),
+		}
+		for _, tuple := range parseSQLTuples(match[3]) {
+			block.rows = append(block.rows, splitSQLTopLevel(tuple, ','))
+		}
+		blocks = append(blocks, block)
+	}
+	return blocks
+}
+
+func parseSQLColumns(raw string) []string {
+	parts := strings.Split(raw, ",")
+	columns := make([]string, 0, len(parts))
+	for _, part := range parts {
+		columns = append(columns, strings.ToLower(strings.TrimSpace(part)))
+	}
+	return columns
+}
+
+func parseSQLTuples(raw string) []string {
+	var (
+		tuples   []string
+		start    int
+		depth    int
+		inString bool
+	)
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if inString {
+			if ch == '\'' {
+				if i+1 < len(raw) && raw[i+1] == '\'' {
+					i++
+					continue
+				}
+				inString = false
+			}
+			continue
+		}
+		switch ch {
+		case '\'':
+			inString = true
+		case '(':
+			if depth == 0 {
+				start = i + 1
+			}
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				tuples = append(tuples, raw[start:i])
+			}
+		}
+	}
+	return tuples
+}
+
+func splitSQLTopLevel(raw string, sep byte) []string {
+	var (
+		parts    []string
+		start    int
+		depth    int
+		inString bool
+	)
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if inString {
+			if ch == '\'' {
+				if i+1 < len(raw) && raw[i+1] == '\'' {
+					i++
+					continue
+				}
+				inString = false
+			}
+			continue
+		}
+		switch ch {
+		case '\'':
+			inString = true
+		case '(':
+			depth++
+		case ')':
+			depth--
+		default:
+			if ch == sep && depth == 0 {
+				parts = append(parts, normalizeSQLSeedValue(raw[start:i]))
+				start = i + 1
+			}
+		}
+	}
+	parts = append(parts, normalizeSQLSeedValue(raw[start:]))
+	return parts
+}
+
+func normalizeSQLSeedValue(raw string) string {
+	value := strings.TrimSpace(raw)
+	if idx := strings.Index(value, "::"); idx > 0 {
+		value = strings.TrimSpace(value[:idx])
+	}
+	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
+		value = strings.ReplaceAll(value[1:len(value)-1], "''", "'")
+	}
+	return strings.ToLower(strings.TrimSpace(value))
+}
+
+func assertNoDuplicateSeedKey(t *gtest.T, block initInsertBlock, keyColumns []string) {
+	indexes := make([]int, 0, len(keyColumns))
+	for _, keyColumn := range keyColumns {
+		index := -1
+		for i, column := range block.columns {
+			if column == keyColumn {
+				index = i
+				break
+			}
+		}
+		t.AssertNE(index, -1)
+		indexes = append(indexes, index)
+	}
+
+	seen := map[string]bool{}
+	for _, row := range block.rows {
+		parts := make([]string, 0, len(indexes))
+		for _, index := range indexes {
+			t.AssertLT(index, len(row))
+			parts = append(parts, row[index])
+		}
+		key := strings.Join(parts, "\x00")
+		t.Assert(seen[key], false)
+		seen[key] = true
+	}
 }
 
 func TestOnlyCurrentInitSQLIsKeptForDevelopment(t *testing.T) {

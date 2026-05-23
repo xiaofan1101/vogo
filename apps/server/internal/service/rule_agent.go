@@ -845,6 +845,9 @@ func (s *sDataIntegrationAgent) PushActiveTasks(ctx context.Context) {
 			continue
 		}
 		s.runtime.RecordShardLeases(leases)
+		if err := persistComputeAgentShardLeases(ctx, leases); err != nil {
+			g.Log().Warningf(ctx, "持久化 agent 任务租约失败 [%s/%d]: %v", task.TenantId, task.TaskId, err)
+		}
 		leasesByAgent := make(map[string][]DataIntegrationAgentShardLease)
 		for _, lease := range leases {
 			leasesByAgent[lease.AgentId] = append(leasesByAgent[lease.AgentId], lease)
@@ -1160,7 +1163,14 @@ func (s *sRule) loadAgentStrategySinks(ctx context.Context, tenantId string, rul
 
 func (s *sRule) AgentEnroll(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq) (*v1.DataIntegrationAgentEnrollRes, error) {
 	config := loadDataIntegrationAgentAccessConfig(ctx)
-	return enrollDataIntegrationAgent(ctx, req, config, time.Now())
+	res, err := enrollDataIntegrationAgent(ctx, req, config, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := persistComputeAgentRegistration(ctx, req, res); err != nil {
+		g.Log().Warningf(ctx, "持久化 agent 注册信息失败: %v", err)
+	}
+	return res, nil
 }
 
 func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq, config dataIntegrationAgentAccessConfig, now time.Time) (*v1.DataIntegrationAgentEnrollRes, error) {
@@ -1341,6 +1351,11 @@ func dataIntegrationAgentSerialNumber() *big.Int {
 }
 
 func (s *sRule) AgentList(ctx context.Context, req *v1.DataIntegrationAgentListReq) (*v1.DataIntegrationAgentListRes, error) {
+	if items, err := listPersistedComputeAgents(ctx); err == nil {
+		return &v1.DataIntegrationAgentListRes{Items: items, Total: len(items)}, nil
+	} else {
+		g.Log().Warningf(ctx, "读取持久化 agent 列表失败，回退内存状态: %v", err)
+	}
 	statuses := DataIntegrationAgent().runtime.AgentStatuses()
 	items := make([]v1.DataIntegrationAgentItem, 0, len(statuses))
 	seen := map[string]struct{}{}
@@ -1378,6 +1393,11 @@ func (s *sRule) AgentList(ctx context.Context, req *v1.DataIntegrationAgentListR
 
 func (s *sRule) AgentFieldList(ctx context.Context, req *v1.DataIntegrationAgentFieldListReq) (*v1.DataIntegrationAgentFieldListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
+	if items, err := listPersistedComputeAgentFields(ctx, tenantId, req.TaskId); err == nil {
+		return &v1.DataIntegrationAgentFieldListRes{Items: items, Total: len(items)}, nil
+	} else {
+		g.Log().Warningf(ctx, "读取持久化 agent 字段失败，回退内存状态: %v", err)
+	}
 	profiles := DataIntegrationAgent().runtime.FieldProfiles(tenantId, req.TaskId)
 	items := make([]v1.DataIntegrationAgentFieldItem, 0, len(profiles))
 	for _, profile := range profiles {
@@ -1399,6 +1419,11 @@ func (s *sRule) AgentFieldList(ctx context.Context, req *v1.DataIntegrationAgent
 
 func (s *sRule) AgentTaskList(ctx context.Context, req *v1.DataIntegrationAgentTaskListReq) (*v1.DataIntegrationAgentTaskListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
+	if items, err := listPersistedComputeAgentTasks(ctx, tenantId, req.AgentId, req.TaskId); err == nil {
+		return &v1.DataIntegrationAgentTaskListRes{Items: items, Total: len(items)}, nil
+	} else {
+		g.Log().Warningf(ctx, "读取持久化 agent 任务失败，回退内存状态: %v", err)
+	}
 	statuses := DataIntegrationAgent().runtime.TaskStatuses(tenantId, req.AgentId, req.TaskId)
 	items := make([]v1.DataIntegrationAgentTaskItem, 0, len(statuses))
 	for _, status := range statuses {
@@ -1422,6 +1447,11 @@ func (s *sRule) AgentTaskList(ctx context.Context, req *v1.DataIntegrationAgentT
 
 func (s *sRule) AgentShardList(ctx context.Context, req *v1.DataIntegrationAgentShardListReq) (*v1.DataIntegrationAgentShardListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
+	if items, err := listPersistedComputeAgentShards(ctx, tenantId, req.AgentId, req.TaskId); err == nil {
+		return &v1.DataIntegrationAgentShardListRes{Items: items, Total: len(items)}, nil
+	} else {
+		g.Log().Warningf(ctx, "读取持久化 agent 分片失败，回退内存状态: %v", err)
+	}
 	statuses := DataIntegrationAgent().runtime.ShardStatuses(tenantId, req.AgentId, req.TaskId)
 	items := make([]v1.DataIntegrationAgentShardItem, 0, len(statuses))
 	for _, status := range statuses {
@@ -1437,6 +1467,501 @@ func (s *sRule) AgentShardList(ctx context.Context, req *v1.DataIntegrationAgent
 		})
 	}
 	return &v1.DataIntegrationAgentShardListRes{Items: items, Total: len(items)}, nil
+}
+
+func buildComputeAgentUpsertSQL() string {
+	return `
+		INSERT INTO public.sys_compute_agent
+			(agent_id, hostname, version, capabilities, dispatch_status, online_status, total_slots, available_slots, last_seen_at, registered_at, updated_at)
+		VALUES
+			($1, $2, $3, CAST($4 AS jsonb), $5, 'online', $6, $7, $8, COALESCE((SELECT registered_at FROM public.sys_compute_agent WHERE agent_id=$1), $8), $8)
+		ON CONFLICT (agent_id)
+		DO UPDATE SET hostname = EXCLUDED.hostname,
+		              version = EXCLUDED.version,
+		              capabilities = EXCLUDED.capabilities,
+		              dispatch_status = EXCLUDED.dispatch_status,
+		              online_status = 'online',
+		              total_slots = EXCLUDED.total_slots,
+		              available_slots = EXCLUDED.available_slots,
+		              last_seen_at = EXCLUDED.last_seen_at,
+		              updated_at = EXCLUDED.updated_at`
+}
+
+func buildComputeAgentHeartbeatUpsertSQL() string {
+	return `
+		INSERT INTO public.sys_compute_agent_heartbeat
+			(agent_id, total_slots, available_slots, payload, reported_at)
+		VALUES
+			($1, $2, $3, CAST($4 AS jsonb), $5)
+		ON CONFLICT (agent_id)
+		DO UPDATE SET total_slots = EXCLUDED.total_slots,
+		              available_slots = EXCLUDED.available_slots,
+		              payload = EXCLUDED.payload,
+		              reported_at = EXCLUDED.reported_at`
+}
+
+func buildComputeAgentHeartbeatTouchSQL() string {
+	return `
+		UPDATE public.sys_compute_agent
+		   SET total_slots = $2,
+		       available_slots = $3,
+		       online_status = 'online',
+		       last_seen_at = $4,
+		       updated_at = $4
+		 WHERE agent_id = $1`
+}
+
+func buildComputeAgentRegistrationUpsertSQL() string {
+	return `
+		INSERT INTO public.sys_compute_agent
+			(agent_id, hostname, capabilities, certificate_fingerprint, certificate_pem, dispatch_status, online_status, registered_at, updated_at)
+		VALUES
+			($1, $2, CAST($3 AS jsonb), $4, $5, $6, 'offline', $7, $7)
+		ON CONFLICT (agent_id)
+		DO UPDATE SET hostname = EXCLUDED.hostname,
+		              capabilities = EXCLUDED.capabilities,
+		              certificate_fingerprint = EXCLUDED.certificate_fingerprint,
+		              certificate_pem = EXCLUDED.certificate_pem,
+		              dispatch_status = EXCLUDED.dispatch_status,
+		              updated_at = EXCLUDED.updated_at`
+}
+
+func buildComputeAgentTaskStatusUpsertSQL() string {
+	return `
+		INSERT INTO public.sys_compute_agent_task_status
+			(tenant_id, agent_id, task_id, task_code, source_type, status, shard_count, config_version, read_tps, clean_tps, output_tps, last_seen_at, updated_at)
+		VALUES
+			($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+		ON CONFLICT (tenant_id, agent_id, task_id)
+		DO UPDATE SET task_code = EXCLUDED.task_code,
+		              source_type = EXCLUDED.source_type,
+		              status = EXCLUDED.status,
+		              shard_count = EXCLUDED.shard_count,
+		              config_version = EXCLUDED.config_version,
+		              read_tps = EXCLUDED.read_tps,
+		              clean_tps = EXCLUDED.clean_tps,
+		              output_tps = EXCLUDED.output_tps,
+		              last_seen_at = EXCLUDED.last_seen_at,
+		              updated_at = EXCLUDED.updated_at`
+}
+
+func buildComputeAgentShardStatusUpsertSQL() string {
+	return `
+		INSERT INTO public.sys_compute_agent_shard_status
+			(tenant_id, task_id, shard_key, agent_id, status, config_version, checkpoint, last_seen_at, updated_at)
+		VALUES
+			($1, $2, $3, $4, $5, $6, $7, $8, $8)
+		ON CONFLICT (tenant_id, task_id, shard_key)
+		DO UPDATE SET agent_id = EXCLUDED.agent_id,
+		              status = EXCLUDED.status,
+		              config_version = EXCLUDED.config_version,
+		              checkpoint = EXCLUDED.checkpoint,
+		              last_seen_at = EXCLUDED.last_seen_at,
+		              updated_at = EXCLUDED.updated_at`
+}
+
+func buildComputeAgentFieldProfileUpsertSQL() string {
+	return `
+		INSERT INTO public.sys_compute_agent_field_profile
+			(tenant_id, task_id, field_path, field_type, type_stats, sample_values, count, null_count, agent_ids, first_seen_at, last_seen_at, updated_at)
+		VALUES
+			($1, $2, $3, $4, CAST($5 AS jsonb), CAST($6 AS jsonb), $7, $8, CAST($9 AS jsonb), $10, $11, $11)
+		ON CONFLICT (tenant_id, task_id, field_path)
+		DO UPDATE SET field_type = EXCLUDED.field_type,
+		              type_stats = EXCLUDED.type_stats,
+		              sample_values = EXCLUDED.sample_values,
+		              count = EXCLUDED.count,
+		              null_count = EXCLUDED.null_count,
+		              agent_ids = EXCLUDED.agent_ids,
+		              last_seen_at = EXCLUDED.last_seen_at,
+		              updated_at = EXCLUDED.updated_at`
+}
+
+func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentHelloPayload, dispatchAllowed bool) error {
+	now := time.Now()
+	dispatchStatus := "disabled"
+	if dispatchAllowed {
+		dispatchStatus = "enabled"
+	}
+	capabilitiesJSON := encodeRuleAny(normalizeDataIntegrationAgentStrings(payload.Capabilities))
+	if _, err := g.DB().Ctx(ctx).Exec(ctx,
+		buildComputeAgentUpsertSQL(),
+		payload.AgentId,
+		payload.Hostname,
+		payload.Version,
+		capabilitiesJSON,
+		dispatchStatus,
+		payload.Slots.Total,
+		payload.Slots.Available,
+		now,
+	); err != nil {
+		return err
+	}
+	cacheComputeAgentStatus(ctx, v1.DataIntegrationAgentItem{
+		AgentId:         payload.AgentId,
+		Hostname:        payload.Hostname,
+		Version:         payload.Version,
+		Capabilities:    normalizeDataIntegrationAgentStrings(payload.Capabilities),
+		DispatchAllowed: dispatchAllowed,
+		Online:          true,
+		TotalSlots:      payload.Slots.Total,
+		AvailableSlots:  payload.Slots.Available,
+		LastSeenAt:      now.Format(time.RFC3339),
+	})
+	return nil
+}
+
+func persistComputeAgentHeartbeat(ctx context.Context, payload dataIntegrationAgentHeartbeatPayload) error {
+	now := time.Now()
+	rawPayload := encodeRuleAny(payload)
+	if _, err := g.DB().Ctx(ctx).Exec(ctx,
+		buildComputeAgentHeartbeatUpsertSQL(),
+		payload.AgentId,
+		payload.Slots.Total,
+		payload.Slots.Available,
+		rawPayload,
+		now,
+	); err != nil {
+		return err
+	}
+	_, err := g.DB().Ctx(ctx).Exec(ctx, buildComputeAgentHeartbeatTouchSQL(), payload.AgentId, payload.Slots.Total, payload.Slots.Available, now)
+	return err
+}
+
+func persistComputeAgentRegistration(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq, res *v1.DataIntegrationAgentEnrollRes) error {
+	now := time.Now()
+	dispatchStatus := "disabled"
+	if res.DispatchAllowed {
+		dispatchStatus = "enabled"
+	}
+	_, err := g.DB().Ctx(ctx).Exec(ctx,
+		buildComputeAgentRegistrationUpsertSQL(),
+		res.AgentId,
+		req.Hostname,
+		encodeRuleAny(normalizeDataIntegrationAgentStrings(req.Capabilities)),
+		res.Fingerprint,
+		res.CertificatePem,
+		dispatchStatus,
+		now,
+	)
+	return err
+}
+
+func persistComputeAgentShardLeases(ctx context.Context, leases []DataIntegrationAgentShardLease) error {
+	now := time.Now()
+	for _, lease := range leases {
+		if lease.TenantId == "" || lease.AgentId == "" || lease.TaskId == 0 || lease.ShardKey == "" {
+			continue
+		}
+		if _, err := g.DB().Ctx(ctx).Exec(ctx,
+			buildComputeAgentShardStatusUpsertSQL(),
+			lease.TenantId,
+			lease.TaskId,
+			lease.ShardKey,
+			lease.AgentId,
+			"assigned",
+			lease.ConfigVersion,
+			"",
+			now,
+		); err != nil {
+			return err
+		}
+		if _, err := g.DB().Ctx(ctx).Exec(ctx,
+			buildComputeAgentTaskStatusUpsertSQL(),
+			lease.TenantId,
+			lease.AgentId,
+			lease.TaskId,
+			"",
+			"",
+			"assigned",
+			0,
+			lease.ConfigVersion,
+			0,
+			0,
+			0,
+			now,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func persistComputeAgentMetricsReport(ctx context.Context, report DataIntegrationAgentMetricsReport) error {
+	now := time.Now()
+	for _, metric := range report.Tasks {
+		if metric.TenantId == "" || metric.TaskId == 0 {
+			continue
+		}
+		if _, err := g.DB().Ctx(ctx).Exec(ctx,
+			buildComputeAgentTaskStatusUpsertSQL(),
+			metric.TenantId,
+			report.AgentId,
+			metric.TaskId,
+			metric.TaskCode,
+			metric.SourceType,
+			normalizeDataIntegrationAgentStatus(metric.Status, "running"),
+			0,
+			metric.ConfigVersion,
+			metric.ReadTps,
+			metric.CleanTps,
+			metric.OutputTps,
+			now,
+		); err != nil {
+			return err
+		}
+	}
+	for _, metric := range report.Shards {
+		if metric.TenantId == "" || metric.TaskId == 0 || metric.ShardKey == "" {
+			continue
+		}
+		if _, err := g.DB().Ctx(ctx).Exec(ctx,
+			buildComputeAgentShardStatusUpsertSQL(),
+			metric.TenantId,
+			metric.TaskId,
+			metric.ShardKey,
+			report.AgentId,
+			normalizeDataIntegrationAgentStatus(metric.Status, "running"),
+			metric.ConfigVersion,
+			metric.Checkpoint,
+			now,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func persistComputeAgentFieldProfiles(ctx context.Context, profiles []DataIntegrationAgentFieldProfile) error {
+	now := time.Now()
+	for _, profile := range profiles {
+		if profile.TenantId == "" || profile.TaskId == 0 || profile.FieldPath == "" {
+			continue
+		}
+		firstSeenAt := profile.FirstSeenAt
+		if firstSeenAt.IsZero() {
+			firstSeenAt = now
+		}
+		lastSeenAt := profile.LastSeenAt
+		if lastSeenAt.IsZero() {
+			lastSeenAt = now
+		}
+		if _, err := g.DB().Ctx(ctx).Exec(ctx,
+			buildComputeAgentFieldProfileUpsertSQL(),
+			profile.TenantId,
+			profile.TaskId,
+			profile.FieldPath,
+			profile.FieldType,
+			encodeRuleAny(profile.TypeStats),
+			encodeRuleAny(profile.SampleValues),
+			profile.Count,
+			profile.NullCount,
+			encodeRuleAny(profile.AgentIds),
+			firstSeenAt,
+			lastSeenAt,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func listPersistedComputeAgents(ctx context.Context) ([]v1.DataIntegrationAgentItem, error) {
+	type agentRow struct {
+		AgentId         string    `json:"agent_id"`
+		Hostname        string    `json:"hostname"`
+		Version         string    `json:"version"`
+		Capabilities    string    `json:"capabilities"`
+		DispatchAllowed bool      `json:"dispatch_allowed"`
+		Online          bool      `json:"online"`
+		TotalSlots      int       `json:"total_slots"`
+		AvailableSlots  int       `json:"available_slots"`
+		LastSeenAt      time.Time `json:"last_seen_at"`
+	}
+	var rows []agentRow
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT agent_id, hostname, version, capabilities::text AS capabilities,
+		       dispatch_status = 'enabled' AS dispatch_allowed,
+		       online_status = 'online' AND last_seen_at >= NOW() - INTERVAL '2 minutes' AS online,
+		       total_slots, available_slots, last_seen_at
+		  FROM public.sys_compute_agent
+		 ORDER BY agent_id ASC
+	`).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]v1.DataIntegrationAgentItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, v1.DataIntegrationAgentItem{
+			AgentId:         row.AgentId,
+			Hostname:        row.Hostname,
+			Version:         row.Version,
+			Capabilities:    parseJSONStrings(row.Capabilities),
+			DispatchAllowed: row.DispatchAllowed,
+			Online:          row.Online,
+			TotalSlots:      row.TotalSlots,
+			AvailableSlots:  row.AvailableSlots,
+			LastSeenAt:      formatDataIntegrationAgentTime(row.LastSeenAt),
+		})
+	}
+	return items, nil
+}
+
+func listPersistedComputeAgentFields(ctx context.Context, tenantId string, taskId int64) ([]v1.DataIntegrationAgentFieldItem, error) {
+	type fieldRow struct {
+		TaskId       int64     `json:"task_id"`
+		FieldPath    string    `json:"field_path"`
+		FieldType    string    `json:"field_type"`
+		TypeStats    string    `json:"type_stats"`
+		SampleValues string    `json:"sample_values"`
+		Count        int64     `json:"count"`
+		NullCount    int64     `json:"null_count"`
+		AgentIds     string    `json:"agent_ids"`
+		FirstSeenAt  time.Time `json:"first_seen_at"`
+		LastSeenAt   time.Time `json:"last_seen_at"`
+	}
+	var rows []fieldRow
+	if err := g.DB().Ctx(ctx).Raw(`
+		SELECT task_id, field_path, field_type, type_stats::text AS type_stats,
+		       sample_values::text AS sample_values, count, null_count,
+		       agent_ids::text AS agent_ids, first_seen_at, last_seen_at
+		  FROM public.sys_compute_agent_field_profile
+		 WHERE tenant_id = $1 AND task_id = $2
+		 ORDER BY field_path ASC
+	`, tenantId, taskId).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]v1.DataIntegrationAgentFieldItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, v1.DataIntegrationAgentFieldItem{
+			TaskId:       row.TaskId,
+			FieldPath:    row.FieldPath,
+			FieldType:    row.FieldType,
+			TypeStats:    parseJSONInt64Map(row.TypeStats),
+			SampleValues: parseJSONStrings(row.SampleValues),
+			Count:        row.Count,
+			NullCount:    row.NullCount,
+			AgentIds:     parseJSONStrings(row.AgentIds),
+			FirstSeenAt:  formatDataIntegrationAgentTime(row.FirstSeenAt),
+			LastSeenAt:   formatDataIntegrationAgentTime(row.LastSeenAt),
+		})
+	}
+	return items, nil
+}
+
+func listPersistedComputeAgentTasks(ctx context.Context, tenantId, agentId string, taskId int64) ([]v1.DataIntegrationAgentTaskItem, error) {
+	where := "tenant_id = $1"
+	args := []any{tenantId}
+	argIdx := 2
+	if agentId != "" {
+		where += fmt.Sprintf(" AND agent_id = $%d", argIdx)
+		args = append(args, agentId)
+		argIdx++
+	}
+	if taskId > 0 {
+		where += fmt.Sprintf(" AND task_id = $%d", argIdx)
+		args = append(args, taskId)
+	}
+	var rows []DataIntegrationAgentTaskStatus
+	if err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
+		SELECT tenant_id, agent_id, task_id, task_code, source_type, status, shard_count,
+		       config_version, read_tps, clean_tps, output_tps, last_seen_at
+		  FROM public.sys_compute_agent_task_status
+		 WHERE %s
+		 ORDER BY agent_id ASC, task_id ASC
+	`, where), args...).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]v1.DataIntegrationAgentTaskItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, v1.DataIntegrationAgentTaskItem{
+			TenantId:      row.TenantId,
+			AgentId:       row.AgentId,
+			TaskId:        row.TaskId,
+			TaskCode:      row.TaskCode,
+			SourceType:    row.SourceType,
+			Status:        row.Status,
+			ShardCount:    row.ShardCount,
+			ConfigVersion: row.ConfigVersion,
+			ReadTps:       row.ReadTps,
+			CleanTps:      row.CleanTps,
+			OutputTps:     row.OutputTps,
+			LastSeenAt:    formatDataIntegrationAgentTime(row.LastSeenAt),
+		})
+	}
+	return items, nil
+}
+
+func listPersistedComputeAgentShards(ctx context.Context, tenantId, agentId string, taskId int64) ([]v1.DataIntegrationAgentShardItem, error) {
+	where := "tenant_id = $1"
+	args := []any{tenantId}
+	argIdx := 2
+	if agentId != "" {
+		where += fmt.Sprintf(" AND agent_id = $%d", argIdx)
+		args = append(args, agentId)
+		argIdx++
+	}
+	if taskId > 0 {
+		where += fmt.Sprintf(" AND task_id = $%d", argIdx)
+		args = append(args, taskId)
+	}
+	var rows []DataIntegrationAgentShardStatus
+	if err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
+		SELECT tenant_id, agent_id, task_id, shard_key, status, config_version, checkpoint, last_seen_at
+		  FROM public.sys_compute_agent_shard_status
+		 WHERE %s
+		 ORDER BY task_id ASC, shard_key ASC
+	`, where), args...).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]v1.DataIntegrationAgentShardItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, v1.DataIntegrationAgentShardItem{
+			TenantId:      row.TenantId,
+			AgentId:       row.AgentId,
+			TaskId:        row.TaskId,
+			ShardKey:      row.ShardKey,
+			Status:        row.Status,
+			ConfigVersion: row.ConfigVersion,
+			Checkpoint:    row.Checkpoint,
+			LastSeenAt:    formatDataIntegrationAgentTime(row.LastSeenAt),
+		})
+	}
+	return items, nil
+}
+
+func cacheComputeAgentStatus(ctx context.Context, item v1.DataIntegrationAgentItem) {
+	data, err := json.Marshal(item)
+	if err != nil {
+		return
+	}
+	key := "compute:agent:status:" + item.AgentId
+	if _, err := g.Redis().Set(ctx, key, string(data)); err != nil {
+		g.Log().Debugf(ctx, "写入 agent Redis 缓存失败: %v", err)
+		return
+	}
+	_, _ = g.Redis().Expire(ctx, key, 180)
+}
+
+func parseJSONStrings(raw string) []string {
+	var result []string
+	if err := json.Unmarshal([]byte(raw), &result); err != nil {
+		return []string{}
+	}
+	if result == nil {
+		return []string{}
+	}
+	return result
+}
+
+func parseJSONInt64Map(raw string) map[string]int64 {
+	var result map[string]int64
+	if err := json.Unmarshal([]byte(raw), &result); err != nil {
+		return map[string]int64{}
+	}
+	if result == nil {
+		return map[string]int64{}
+	}
+	return result
 }
 
 func loadDataIntegrationAgentAccessConfig(ctx context.Context) dataIntegrationAgentAccessConfig {
@@ -1821,6 +2346,9 @@ func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dat
 			return dataIntegrationAgentEnvelope{}, err
 		}
 		s.runtime.RecordAuthorizedAgentHello(accepted, dispatchAllowed)
+		if err := persistComputeAgentHello(ctx, accepted, dispatchAllowed); err != nil {
+			return dataIntegrationAgentEnvelope{}, err
+		}
 		return dataIntegrationAgentEnvelope{
 			Type:      dataIntegrationAgentMessageHelloAck,
 			RequestId: envelope.RequestId,
@@ -1838,6 +2366,9 @@ func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dat
 			return dataIntegrationAgentEnvelope{}, err
 		}
 		s.runtime.RecordHeartbeat(payload)
+		if err := persistComputeAgentHeartbeat(ctx, payload); err != nil {
+			return dataIntegrationAgentEnvelope{}, err
+		}
 		return dataIntegrationAgentEnvelope{Type: dataIntegrationAgentMessageHeartbeatAck, RequestId: envelope.RequestId, SentAt: time.Now()}, nil
 	case dataIntegrationAgentMessageFieldsReport:
 		var payload DataIntegrationAgentFieldReport
@@ -1845,6 +2376,9 @@ func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dat
 			return dataIntegrationAgentEnvelope{}, err
 		}
 		s.runtime.RecordFieldReport(payload)
+		if err := persistComputeAgentFieldProfiles(ctx, s.runtime.FieldProfiles(payload.TenantId, payload.TaskId)); err != nil {
+			return dataIntegrationAgentEnvelope{}, err
+		}
 		return dataIntegrationAgentEnvelope{
 			Type:      "server.fields_ack",
 			RequestId: envelope.RequestId,
@@ -1864,6 +2398,9 @@ func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dat
 			return dataIntegrationAgentEnvelope{}, err
 		}
 		s.runtime.RecordMetricsReport(payload)
+		if err := persistComputeAgentMetricsReport(ctx, payload); err != nil {
+			return dataIntegrationAgentEnvelope{}, err
+		}
 		return dataIntegrationAgentEnvelope{Type: "server.ack", RequestId: envelope.RequestId, SentAt: time.Now()}, nil
 	case dataIntegrationAgentMessageLogsReport, dataIntegrationAgentMessageCheckpoint:
 		return dataIntegrationAgentEnvelope{Type: "server.ack", RequestId: envelope.RequestId, SentAt: time.Now()}, nil

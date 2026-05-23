@@ -82,6 +82,7 @@ upload:
     region: "us-east-1"
     accessKey: ""
     secretKey: ""
+    sessionToken: ""
     publicBaseUrl: ""
   minio:
     endpoint: ""
@@ -89,6 +90,7 @@ upload:
     region: "us-east-1"
     accessKey: ""
     secretKey: ""
+    sessionToken: ""
     publicBaseUrl: ""
   oss:
     endpoint: ""

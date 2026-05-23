@@ -2921,7 +2921,18 @@ func (s *sRule) executeMemberPointsAction(ctx context.Context, tenantId, actionT
 	}
 	var balance int64
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		value, err := tx.Ctx(ctx).Raw(`UPDATE tenant_member SET points=points+$1, updated_at=NOW() WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL RETURNING points`, points, memberId, tenantId).Value()
+		result, err := tx.ExecContext(ctx, ruleMemberPointsUpdateSQL(), points, memberId, tenantId)
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return fmt.Errorf("会员不存在")
+		}
+		value, err := tx.Ctx(ctx).Raw(memberPointsSelectSQL(), memberId, tenantId).Value()
 		if err != nil {
 			return err
 		}
@@ -2934,6 +2945,15 @@ func (s *sRule) executeMemberPointsAction(ctx context.Context, tenantId, actionT
 		return err
 	})
 	return err
+}
+
+func ruleMemberPointsUpdateSQL() string {
+	return `UPDATE tenant_member
+	   SET points = points + $1,
+	       updated_at = NOW()
+	 WHERE id = $2
+	   AND tenant_id = $3
+	   AND deleted_at IS NULL`
 }
 
 func (s *sRule) writeRuleSystemLog(ctx context.Context, tenantId, title, content string, params map[string]any) error {

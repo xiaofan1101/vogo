@@ -35,6 +35,17 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(sink.Request, "DataIntegrationSinkListReq")
 		t.Assert(sink.Permission, "data-integration:sink:list")
 
+		agent := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/agent/list")
+		t.Assert(agent.Request, "AgentListReq")
+		t.Assert(agent.Permission, "agent:list")
+
+		agentApprove := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/agent/approve")
+		t.Assert(agentApprove.Request, "AgentApproveReq")
+		t.Assert(agentApprove.Permission, "agent:approve")
+
+		oldAgent := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/execution/agent/list")
+		t.Assert(oldAgent.Request, "")
+
 		ingest := findEndpoint(spec.Endpoints, "POST", "/api/v1/data-integration/ingest")
 		t.Assert(ingest.Request, "DataIntegrationIngestReq")
 		t.Assert(ingest.Permission, "public")

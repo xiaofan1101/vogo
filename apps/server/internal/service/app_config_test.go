@@ -72,9 +72,10 @@ func TestInitialSqlSeparatesSystemConfigAndAppConfigMenu(t *testing.T) {
 		t.Assert(strings.Contains(sql, "'config-center:config:list'"), false)
 		t.Assert(strings.Contains(sql, "'DataIntegrationConfig', '数据集成配置', '/data-integration/config'"), true)
 		t.Assert(strings.Contains(sql, "'StrategyConfig', '策略配置', '/strategy/config'"), true)
-		t.Assert(strings.Contains(sql, "'ExecutionCenter', '执行中心', '/execution'"), true)
-		t.Assert(strings.Contains(sql, "'ExecutionAgent', '执行节点', '/execution/agent'"), true)
-		t.Assert(strings.Contains(sql, "'execution:agent:list'"), true)
+		t.Assert(strings.Contains(sql, "'AgentManagement', 'Agent 管理', '/agent'"), true)
+		t.Assert(strings.Contains(sql, "'AgentWorkbench', '工作台', '/agent/workbench'"), true)
+		t.Assert(strings.Contains(sql, "'agent:list'"), true)
+		t.Assert(strings.Contains(sql, "'execution:agent:list'"), false)
 		t.Assert(strings.Contains(sql, "'DataIntegrationAgent', '执行节点', '/data-integration/agent'"), false)
 	})
 }

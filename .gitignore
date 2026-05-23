@@ -60,5 +60,14 @@ vite.config.ts.*
 .codex
 skills-lock.json
 
+# Keep official project-level GoFrame Skills available for Codex.
+!.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/goframe-v2/
+!.agents/skills/goframe-v2/**
+!skills-lock.json
+
 /apps/docker/*/data
 /apps/docker/kafka/*/data

@@ -67,7 +67,7 @@ func InitSnowflakeWithDBLease(ctx context.Context) (int64, error) {
 	metadata := newSnowflakeNodeLeaseMetadata()
 	ttl := snowflakeLeaseTTL(ctx)
 	for nodeID := int64(0); nodeID <= snowflakeMaxNodeID; nodeID++ {
-		val, err := g.DB().Ctx(ctx).Raw(
+		result, err := g.DB().Ctx(ctx).Exec(ctx,
 			buildAcquireSnowflakeNodeLeaseSQL(),
 			nodeID,
 			metadata.InstanceID,
@@ -76,11 +76,15 @@ func InitSnowflakeWithDBLease(ctx context.Context) (int64, error) {
 			metadata.PodUID,
 			metadata.IP,
 			int(ttl.Seconds()),
-		).Value()
+		)
 		if err != nil {
 			return 0, err
 		}
-		if val.IsEmpty() || val.Int64() != nodeID {
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		if affected == 0 {
 			continue
 		}
 		if err := InitSnowflakeWithNodeID(nodeID); err != nil {
@@ -154,16 +158,20 @@ func startSnowflakeLeaseRenewal(ctx context.Context, nodeID int64, instanceID st
 }
 
 func renewSnowflakeNodeLease(ctx context.Context, nodeID int64, instanceID string, ttl time.Duration) (bool, error) {
-	val, err := g.DB().Ctx(ctx).Raw(
+	result, err := g.DB().Ctx(ctx).Exec(ctx,
 		buildRenewSnowflakeNodeLeaseSQL(),
 		nodeID,
 		instanceID,
 		int(ttl.Seconds()),
-	).Value()
+	)
 	if err != nil {
 		return false, err
 	}
-	return !val.IsEmpty() && val.Int64() == nodeID, nil
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return affected > 0, nil
 }
 
 func newSnowflakeNodeLeaseMetadata() snowflakeNodeLeaseMetadata {
@@ -225,7 +233,7 @@ func buildAcquireSnowflakeNodeLeaseSQL() string {
 		              updated_at = NOW()
 		 WHERE public.server_node_lease.lease_until < NOW()
 		    OR public.server_node_lease.instance_id = EXCLUDED.instance_id
-		RETURNING node_id`
+	`
 }
 
 func buildRenewSnowflakeNodeLeaseSQL() string {
@@ -236,5 +244,5 @@ func buildRenewSnowflakeNodeLeaseSQL() string {
 		       updated_at = NOW()
 		 WHERE node_id = $1
 		   AND instance_id = $2
-		RETURNING node_id`
+	`
 }

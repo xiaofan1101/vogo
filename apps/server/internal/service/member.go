@@ -294,20 +294,25 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAd
 		return err
 	}
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		val, err := g.DB().Ctx(ctx).Raw(
-			`UPDATE tenant_member
-			    SET points = points + $1, updated_by=$2, updated_at=$3
-			  WHERE id=$4 AND tenant_id=$5 AND deleted_at IS NULL AND points + $1 >= 0
-			  RETURNING points`,
-			req.Points, userId, nowString(), req.MemberId, tenantId,
-		).Value()
+		result, err := tx.ExecContext(ctx, memberAdjustPointsUpdateSQL(), req.Points, userId, nowString(), req.MemberId, tenantId)
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "积分余额不足或会员不存在")
+		}
+		val, err := tx.Ctx(ctx).Raw(memberPointsSelectSQL(), req.MemberId, tenantId).Value()
 		if err != nil {
 			return err
 		}
 		if val.IsNil() {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "积分余额不足或会员不存在")
 		}
-		_, err = g.DB().Ctx(ctx).Exec(ctx,
+		_, err = tx.ExecContext(ctx,
 			`INSERT INTO tenant_member_points_log
 			    (id, tenant_id, member_id, change_type, points, balance, reason, created_by, created_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -315,6 +320,23 @@ func (s *sMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAd
 		)
 		return err
 	})
+}
+
+func memberAdjustPointsUpdateSQL() string {
+	return `UPDATE tenant_member
+	   SET points = points + $1, updated_by = $2, updated_at = $3
+	 WHERE id = $4
+	   AND tenant_id = $5
+	   AND deleted_at IS NULL
+	   AND points + $1 >= 0`
+}
+
+func memberPointsSelectSQL() string {
+	return `SELECT points
+	  FROM tenant_member
+	 WHERE id = $1
+	   AND tenant_id = $2
+	   AND deleted_at IS NULL`
 }
 
 func (s *sMember) PointsLogList(ctx context.Context, req *v1.TenantMemberPointsLogListReq) (*v1.TenantMemberPointsLogListRes, error) {

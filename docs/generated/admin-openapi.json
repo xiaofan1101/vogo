@@ -5,6 +5,111 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/admin/agent/approve": {
+      "post": {
+        "operationId": "AgentApprove",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "批准 Agent 注册并允许调度",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:approve"
+      }
+    },
+    "/api/v1/admin/agent/dispatch": {
+      "post": {
+        "operationId": "AgentDispatch",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "设置 Agent 调度状态",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:dispatch"
+      }
+    },
+    "/api/v1/admin/agent/field/list": {
+      "get": {
+        "operationId": "AgentFieldList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取 Agent 采集字段列表",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:field:list"
+      }
+    },
+    "/api/v1/admin/agent/list": {
+      "get": {
+        "operationId": "AgentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取 Agent 节点列表",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:list"
+      }
+    },
+    "/api/v1/admin/agent/reject": {
+      "post": {
+        "operationId": "AgentReject",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "拒绝或吊销 Agent",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:reject"
+      }
+    },
+    "/api/v1/admin/agent/shard/list": {
+      "get": {
+        "operationId": "AgentShardList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取 Agent 执行分片列表",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:shard:list"
+      }
+    },
+    "/api/v1/admin/agent/task/list": {
+      "get": {
+        "operationId": "AgentTaskList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取 Agent 运行任务列表",
+        "tags": [
+          "Agent管理"
+        ],
+        "x-permission": "agent:task:list"
+      }
+    },
     "/api/v1/admin/app-config/delete": {
       "post": {
         "operationId": "AppConfigDelete",
@@ -1008,66 +1113,6 @@
           "字典类型管理"
         ],
         "x-permission": "system:dict-type:status"
-      }
-    },
-    "/api/v1/admin/execution/agent-field/list": {
-      "get": {
-        "operationId": "ExecutionAgentFieldList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点采集字段列表",
-        "tags": [
-          "执行中心"
-        ],
-        "x-permission": "execution:agent:list"
-      }
-    },
-    "/api/v1/admin/execution/agent-shard/list": {
-      "get": {
-        "operationId": "ExecutionAgentShardList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点执行分片列表",
-        "tags": [
-          "执行中心"
-        ],
-        "x-permission": "execution:agent:list"
-      }
-    },
-    "/api/v1/admin/execution/agent-task/list": {
-      "get": {
-        "operationId": "ExecutionAgentTaskList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点运行任务列表",
-        "tags": [
-          "执行中心"
-        ],
-        "x-permission": "execution:agent:list"
-      }
-    },
-    "/api/v1/admin/execution/agent/list": {
-      "get": {
-        "operationId": "ExecutionAgentList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取执行节点列表",
-        "tags": [
-          "执行中心"
-        ],
-        "x-permission": "execution:agent:list"
       }
     },
     "/api/v1/admin/gen/column/list": {
@@ -3448,7 +3493,7 @@
             "description": "ok"
           }
         },
-        "summary": "执行节点注册",
+        "summary": "Agent注册",
         "tags": [
           "数据集成"
         ],

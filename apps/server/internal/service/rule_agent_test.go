@@ -171,17 +171,17 @@ func TestDataIntegrationAgentRuntimeMergesWindowStatsWithoutPayload(t *testing.T
 func TestDataIntegrationAgentAdminApiTypesExposeRuntimeLists(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, target := range []any{
-			v1.ExecutionAgentListReq{},
-			v1.ExecutionAgentFieldListReq{},
+			v1.AgentListReq{},
+			v1.AgentFieldListReq{},
 			v1.DataIntegrationCleanTaskSampleReq{},
-			v1.ExecutionAgentTaskListReq{},
-			v1.ExecutionAgentShardListReq{},
+			v1.AgentTaskListReq{},
+			v1.AgentShardListReq{},
 		} {
 			meta, ok := reflect.TypeOf(target).FieldByName("Meta")
 			t.Assert(ok, true)
 			t.AssertNE(meta.Tag.Get("path"), "")
 		}
-		_, ok := reflect.TypeOf(v1.ExecutionAgentFieldListReq{}).FieldByName("TaskId")
+		_, ok := reflect.TypeOf(v1.AgentFieldListReq{}).FieldByName("TaskId")
 		t.Assert(ok, true)
 	})
 }

@@ -1,19 +1,6 @@
-# AGENTS.md - Vogo 项目指南
-
-# 开发流程
-
-本项目严格遵循 TDD（测试驱动开发）流程：1. **先写测试，再写实现**— 不允许出现 `todo!` 占位的实现2. **测试必须先跑失败**— 确认测试在检验真实行为3. **最小实现让测试通过**— 不要过度设计4. **重构时测试必须全绿**— 改完代码第一件事跑 `cargo test`
+# AGENTS.md - Vogo 项目约束
 
 # 四个原则
-
-四个原则，集中在一个文件中，直接解决这些问题：
-
-| 原则             | 解决什么问题                   |
-| ---------------- | ------------------------------ |
-| **编码前思考**   | 错误假设、隐藏困惑、缺少权衡   |
-| **简洁优先**     | 过度复杂、臃肿抽象             |
-| **精准修改**     | 无关编辑、触碰不应碰的代码     |
-| **目标驱动执行** | 通过测试优先、可验证的成功标准 |
 
 ## 四个原则详解
 
@@ -80,777 +67,175 @@
 
 ## 角色
 
-你是一个精通 Go 和 Vue 的程序员系统架构师。遵循第一性原理，编码遵循 DRY、KISS、SOLID 原则，追求高内聚低耦合。回答问题使用中文。
+你是精通 Go、GoFrame、Vue、Vben Admin 的程序员系统架构师。回答使用中文。开发时遵循 DRY、KISS、SOLID，优先保持系统高内聚、低耦合、可验证。
 
-## 项目概述
+## 项目概览
 
-基于 **Vben Admin 5.7** (前端) + **GoFrame** (后端) 的后台管理系统。
+- 项目名称：`vogo`
+- 后端：GoFrame，根目录 `apps/server/`
+- 前端：Vben Admin 5.7，主要应用 `apps/web-antd-vogo/`
+- 依赖中间件配置：`apps/docker/`
+- 初始化 SQL：`apps/server/manifest/sql/`
+- GoFrame 官方 Skills：`.agents/skills/goframe-v2/`
 
-- 前端：Vue 3 + TypeScript + Vite 的 monorepo 架构，使用 Turbo + pnpm 管理
-- 后端：GoFrame 框架，代码位于 `apps/server/`
-- 项目名称：vogo
+## 工作原则
 
-## 目录结构
+1. 先理解再编码：先读相关代码、SQL、配置和测试，不凭猜测改。
+2. 精准修改：只改与需求直接相关的文件，不顺手重构无关代码。
+3. 简洁优先：不要为了“以后可能需要”增加复杂抽象。
 
-```
-├── apps/
-│   ├── web-antd/            # Ant Design Vue 前端应用
-│   ├── web-antd-vogo/       # Ant Design Vue 前端应用（主要使用）
-│   ├── web-ele/             # Element Plus 变体
-│   ├── web-naive/           # Naive UI 变体
-│   ├── web-tdesign/         # TDesign 变体
-│   ├── web-antdv-next/      # Ant Design Vue Next 变体
-│   ├── backend-mock/        # Nitro mock 服务
-│   ├── docker/              # docker 配置文件
-│   └── server/              # GoFrame 后端服务
-├── packages/                # 前端共享包
-│   ├── @core/               # 核心包（design, icons, shared, typings, ui-kit）
-│   ├── effects/             # 功能包（access, common-ui, hooks, layouts, plugins, request）
-│   ├── constants/           # 常量
-│   ├── locales/             # 国际化
-│   ├── stores/              # Pinia 状态管理
-│   ├── types/               # 类型定义
-│   └── utils/               # 工具函数
-├── internal/                # 内部工具和配置
-│   ├── lint-configs/        # Lint 配置
-│   ├── tsconfig/            # TypeScript 配置
-│   └── vite-config/         # Vite 配置
-└── scripts/                 # 构建脚本
-```
-
-## 前端技术栈
-
-- **框架**: Vue 3.5 + TypeScript 5.9
-- **构建**: Vite 8 + Turbo 2.8
-- **包管理**: pnpm 10 (monorepo workspace)
-- **UI 库**: Ant Design Vue 4.2 / Element Plus / Naive UI / TDesign
-- **样式**: Tailwind CSS 4.2 + Sass
-- **状态管理**: Pinia 3 + pinia-plugin-persistedstate
-- **路由**: Vue Router 5
-- **请求**: Axios
-- **表单**: vee-validate + zod
-- **表格**: vxe-table
-- **图表**: ECharts 6
-- **国际化**: vue-i18n
-
-## 后端技术栈
-
-- **框架**: GoFrame (Go)
-- **代码位置**: `apps/server/`
+4. 测试驱动：bug 修复先写复现测试，新功能先写关键行为测试。
+5. 验证闭环：完成前必须运行能证明结果的命令。
+6. 保护用户改动：不得回滚、覆盖、删除非本轮自己产生的改动。
 
 ## 常用命令
-
-### 前端
-
-```bash
-# 安装依赖
-pnpm install
-
-# 开发
-pnpm dev:vogo          # 启动 vogo 版本
-pnpm dev:antd          # 启动 Ant Design 版本
-pnpm dev:ele           # 启动 Element Plus 版本
-pnpm dev:naive         # 启动 Naive UI 版本
-
-# 构建
-pnpm build:vogo        # 构建 vogo 版本
-
-# 代码质量
-pnpm lint              # 运行 lint
-pnpm format            # 格式化代码
-pnpm check:type        # TypeScript 类型检查
-
-# 测试
-pnpm test:unit         # 单元测试 (vitest)
-pnpm test:e2e          # E2E 测试 (playwright)
-```
 
 ### 后端
 
 ```bash
 cd apps/server
-
-# 开发
-gf run main.go         # 启动开发服务
-
-# 构建
-gf build               # 构建
-
-# 代码生成
-gf gen dao             # 生成 DAO
-gf gen ctrl            # 生成控制器代码
-```
-
----
-
----
-
-### 前端开发规范 (Vben5)
-
-#### 代码质量工具
-
-- ESLint + Oxlint 双重检查
-- Oxfmt 格式化（Rust 实现，替代 Prettier）
-- StyleLint CSS 规范
-- Pre-commit hooks 通过 Lefthook 自动执行 lint 和格式化
-
-#### 文件与目录命名
-
-| 类型             | 规范                            | 示例                                                 |
-| ---------------- | ------------------------------- | ---------------------------------------------------- |
-| Vue 组件文件     | kebab-case                      | `base-setting.vue`, `code-login.vue`                 |
-| 组件目录         | kebab-case                      | `icon-picker/`, `json-viewer/`                       |
-| 视图目录         | 按功能分层嵌套                  | `views/dashboard/analytics/`, `views/_core/profile/` |
-| TypeScript 文件  | kebab-case                      | `use-watermark.ts`, `mock-data.ts`                   |
-| 类型/接口        | PascalCase                      | `UserInfo`, `LoginParams`, `BasicUserInfo`           |
-| API 类型命名空间 | PascalCase + `Api` 后缀         | `AuthApi`, `MenuApi`                                 |
-| API 函数         | camelCase + `Api` 后缀          | `loginApi()`, `getUserInfoApi()`                     |
-| 组合式函数       | `use` 前缀 + camelCase          | `useWatermark()`, `useTabs()`                        |
-| Store 名称       | kebab-case，核心用 `core-` 前缀 | `'core-user'`, `'core-access'`, `'auth'`             |
-| 常量             | UPPER_SNAKE_CASE                | `DEFAULT_NAMESPACE`, `LOGIN_PATH`                    |
-| i18n 键          | 点分隔 + kebab-case             | `page.dashboard.title`                               |
-| 环境变量         | `VITE_` 前缀 + UPPER_SNAKE_CASE | `VITE_ROUTER_HISTORY`                                |
-
-#### 路径别名
-
-- `#/` → 当前 app 根目录（如 `#/api`, `#/store`, `#/views`, `#/locales`）
-- `@vben/` → packages 包（如 `@vben/stores`, `@vben/types`, `@vben/hooks`）
-- `@vben-core/` → core 核心包（如 `@vben-core/typings`）
-
-#### Vue 组件编写规范
-
-```vue
-<script lang="ts" setup>
-// 1. 导入
-import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
-import { useUserStore } from "#/store";
-
-// 2. 使用 defineOptions 声明组件名
-defineOptions({ name: "UserProfile" });
-
-// 3. Props 使用 interface + withDefaults
-interface Props {
-  userId: string;
-  showAvatar?: boolean;
-}
-const props = withDefaults(defineProps<Props>(), {
-  showAvatar: true,
-});
-
-// 4. Emits
-const emit = defineEmits<{ update: [value: string] }>();
-
-// 5. 组合式函数调用
-const router = useRouter();
-const userStore = useUserStore();
-
-// 6. 响应式状态
-const loading = ref(false);
-
-// 7. 计算属性
-const displayName = computed(() => userStore.userInfo?.realName);
-
-// 8. 方法
-async function handleSubmit() {
-  // ...
-}
-</script>
-
-<template>
-  <!-- 模板 -->
-</template>
-```
-
-要点：
-
-- **必须使用** `<script setup lang="ts">`，不使用 Options API
-- **必须使用** `defineOptions({ name: 'ComponentName' })` 声明组件名
-- Props 使用 TypeScript interface 定义，配合 `withDefaults`
-- 路由懒加载：`() => import('#/views/xxx/index.vue')`
-
-#### API 层编写规范
-
-```typescript
-// 文件: apps/web-antd/src/api/core/auth.ts
-import { requestClient } from "#/api/request";
-
-// 类型定义与 API 函数同文件，使用 namespace 组织
-export namespace AuthApi {
-  export interface LoginParams {
-    password?: string;
-    username?: string;
-  }
-  export interface LoginResult {
-    accessToken: string;
-  }
-}
-
-// 函数命名: 动词 + 名词 + Api
-export async function loginApi(data: AuthApi.LoginParams) {
-  return requestClient.post<AuthApi.LoginResult>("/auth/login", data);
-}
-
-export async function getUserInfoApi() {
-  return requestClient.get<UserInfo>("/user/info");
-}
-```
-
-#### Pinia Store 编写规范
-
-```typescript
-// 简单 store: Options 风格
-export const useUserStore = defineStore("core-user", {
-  state: (): UserState => ({
-    userInfo: null,
-    userRoles: [],
-  }),
-  actions: {
-    setUserInfo(userInfo: BasicUserInfo | null) {
-      this.userInfo = userInfo;
-    },
-  },
-  persist: {
-    pick: ["userInfo"], // 可选：持久化字段
-  },
-});
-
-// 复杂 store: Setup 风格
-export const useAuthStore = defineStore("auth", () => {
-  const loading = ref(false);
-
-  async function login(params: LoginParams) {
-    /* ... */
-  }
-  function $reset() {
-    loading.value = false;
-  }
-
-  return { $reset, loading, login };
-});
-
-// HMR 支持（必须添加）
-const hot = import.meta.hot;
-if (hot) {
-  hot.accept(acceptHMRUpdate(useUserStore, hot));
-}
-```
-
-#### 路由定义规范
-
-```typescript
-// 文件: apps/web-antd/src/router/routes/modules/dashboard.ts
-import type { RouteRecordRaw } from "vue-router";
-import { $t } from "#/locales";
-
-const routes: RouteRecordRaw[] = [
-  {
-    name: "Dashboard",
-    path: "/dashboard",
-    meta: {
-      icon: "lucide:layout-dashboard",
-      order: -1, // 菜单排序
-      title: $t("page.dashboard.title"), // 使用 i18n
-    },
-    children: [
-      {
-        name: "Analytics",
-        path: "/analytics",
-        component: () => import("#/views/dashboard/analytics/index.vue"),
-        meta: {
-          affixTab: true, // 固定标签页
-          icon: "lucide:area-chart",
-          title: $t("page.dashboard.analytics"),
-        },
-      },
-    ],
-  },
-];
-export default routes;
-```
-
-#### 前后端统一响应格式
-
-```typescript
-// 标准响应
-{ code: 0, data: T, message: "ok", error: null }
-
-// 分页响应
-{ code: 0, data: { items: T[], total: number }, message: "ok" }
-
-// 错误响应
-{ code: -1, data: null, message: "错误类型", error: "错误描述" }
-```
-
-#### 前端测试规范
-
-**工具链：** Vitest（单元测试） + Playwright（E2E 测试）
-
-**运行命令：**
-
-```bash
-pnpm test:unit         # 运行所有单元测试
-pnpm test:e2e          # 运行所有 E2E 测试
-```
-
-**测试文件命名与位置：**
-
-- 单元测试文件与源文件同目录，命名 `xxx.test.ts`
-- E2E 测试放在各 app 的 `tests/` 目录下
-
-**单元测试示例 - Store 测试：**
-
-```typescript
-// 文件: packages/stores/src/modules/user.test.ts
-import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
-import { useUserStore } from "./user";
-
-describe("useUserStore", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
-
-  it("should set user info correctly", () => {
-    const store = useUserStore();
-    const userInfo = {
-      userId: "1",
-      username: "admin",
-      realName: "管理员",
-      avatar: "",
-      roles: ["admin"],
-    };
-    store.setUserInfo(userInfo as any);
-    expect(store.userInfo).toEqual(userInfo);
-    expect(store.userRoles).toEqual(["admin"]);
-  });
-
-  it("should clear state when setting null", () => {
-    const store = useUserStore();
-    store.setUserInfo({ roles: ["user"] } as any);
-    store.setUserInfo(null as any);
-    expect(store.userInfo).toBeNull();
-    expect(store.userRoles).toEqual([]);
-  });
-});
-```
-
-**单元测试示例 - 工具函数测试：**
-
-```typescript
-// 文件: packages/utils/src/helpers/tree.test.ts
-import { describe, expect, it } from "vitest";
-import { listToTree } from "./tree";
-
-describe("listToTree", () => {
-  it("should convert flat list to tree structure", () => {
-    const list = [
-      { id: 1, parentId: 0, name: "root" },
-      { id: 2, parentId: 1, name: "child" },
-    ];
-    const tree = listToTree(list);
-    expect(tree).toHaveLength(1);
-    expect(tree[0].children).toHaveLength(1);
-  });
-});
-```
-
-**单元测试示例 - 组件测试：**
-
-```typescript
-// 文件: packages/effects/common-ui/src/components/loading/loading.test.ts
-import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
-import Loading from "./loading.vue";
-
-describe("Loading", () => {
-  it("should render spinner when loading is true", () => {
-    const wrapper = mount(Loading, {
-      props: { loading: true },
-    });
-    expect(wrapper.find(".spinner").exists()).toBe(true);
-  });
-
-  it("should hide spinner when loading is false", () => {
-    const wrapper = mount(Loading, {
-      props: { loading: false },
-    });
-    expect(wrapper.find(".spinner").exists()).toBe(false);
-  });
-});
-```
-
-**测试编写原则：**
-
-- Store 测试：每个 `beforeEach` 必须调用 `setActivePinia(createPinia())` 重置状态
-- 组件测试：使用 `@vue/test-utils` 的 `mount`/`shallowMount`，DOM 环境用 `happy-dom`
-- 工具函数测试：纯输入输出验证，无需 mock
-- API 测试：使用 `axios-mock-adapter` mock HTTP 请求
-- 测试描述使用英文，保持 `describe` → `it` 结构清晰
-
----
-
-### 后端开发规范 (GoFrame)
-
-#### 目录结构
-
-```
-apps/server/
-├── api/                  # API 接口定义（入参/出参结构体）
-│   └── v1/
-│       ├── auth.go       # 认证接口
-│       ├── user.go       # 用户接口
-│       └── system/       # 系统管理模块
-│           ├── dept.go
-│           ├── menu.go
-│           └── role.go
-├── internal/
-│   ├── cmd/              # 启动命令
-│   ├── controller/       # 控制器（参数校验、调用 dao）
-│   ├── dao/              # 数据访问对象（gf gen dao 生成，禁止手动修改）
-│   ├── model/            # 数据模型
-│   │   ├── do/           # Domain Object（gf gen dao 生成）
-│   │   └── entity/       # 数据实体（gf gen dao 生成）
-│   ├── middleware/       # 中间件
-│   ├── consts/           # 常量定义
-│   ├── service/          # 业务实现，业务逻辑的具体实现和封装，如service/user用户模块、service/order订单模块等。
-│   └── packed/           # 打包资源
-├── manifest/
-│   ├── config/           # 配置文件 (config.yaml)
-│   └── docker/           # Docker 配置
-├── resource/             # 静态资源
-├── hack/                 # 开发工具和脚本
-│   └── config.yaml       # gf 工具配置
-├── main.go
-├── go.mod
-└── go.sum
-```
-
-#### 文件与命名规范
-
-| 类型       | 规范                                  | 示例                                        |
-| ---------- | ------------------------------------- | ------------------------------------------- |
-| Go 文件名  | snake_case                            | `user_login.go`, `sys_dept.go`              |
-| 包名       | 全小写单词                            | `controller`, `dao`, `middleware`           |
-| 结构体     | PascalCase                            | `UserLoginReq`, `DeptCreateReq`             |
-| 接口       | `I` 前缀 + PascalCase                 | `IUser`, `IDept`                            |
-| 方法/函数  | PascalCase（导出）/ camelCase（私有） | `GetList()`, `checkPermission()`            |
-| 常量       | PascalCase 或分组                     | `CodeSuccess = 0`, `CodeUnauthorized = 401` |
-| 变量       | camelCase                             | `userInfo`, `pageSize`                      |
-| URL 路径   | kebab-case 或全小写                   | `/api/v1/user/info`, `/api/v1/system/dept`  |
-| 数据库表名 | snake_case                            | `sys_user`, `sys_dept`, `sys_role`          |
-| 数据库字段 | snake_case                            | `user_id`, `created_at`, `is_deleted`       |
-
-#### API 接口定义规范
-
-```go
-// 文件: api/v1/auth.go
-package v1
-
-import "github.com/gogf/gf/v2/frame/g"
-
-// LoginReq 登录请求
-type LoginReq struct {
-  g.Meta   `path:"/auth/login" method:"post" tags:"认证" summary:"用户登录"`
-  Username string `json:"username" v:"required#用户名不能为空"`
-  Password string `json:"password" v:"required#密码不能为空"`
-}
-
-// LoginRes 登录响应
-type LoginRes struct {
-  AccessToken string `json:"accessToken"`
-}
-
-// GetUserInfoReq 获取用户信息
-type GetUserInfoReq struct {
-  g.Meta `path:"/user/info" method:"get" tags:"用户" summary:"获取用户信息"`
-}
-
-// GetUserInfoRes 用户信息响应
-type GetUserInfoRes struct {
-  UserId   string   `json:"userId"`
-  Username string   `json:"username"`
-  RealName string   `json:"realName"`
-  Avatar   string   `json:"avatar"`
-  Roles    []string `json:"roles"`
-  HomePath string   `json:"homePath"`
-  Desc     string   `json:"desc"`
-}
-```
-
-命名规则：
-
-- 请求结构体: `XxxReq`（如 `LoginReq`, `DeptCreateReq`）
-- 响应结构体: `XxxRes`（如 `LoginRes`, `DeptListRes`）
-- 分页请求嵌入 `PageReq`，分页响应嵌入 `PageRes`
-
-#### 分页约定
-
-```go
-// 通用分页请求
-type PageReq struct {
-Page     int `json:"page" d:"1" v:"min:1"`
-PageSize int `json:"pageSize" d:"10" v:"min:1|max:100"`
-}
-
-// 通用分页响应
-type PageRes[T any] struct {
-Items []T `json:"items"`
-Total int `json:"total"`
-}
-```
-
-#### Controller 编写规范
-
-```go
-// 文件: internal/controller/auth.go
-package controller
-
-import (
-  "context"
-  v1 "vogo/api/v1"
-)
-
-var Auth = cAuth{}
-
-type cAuth struct{}
-
-// Login 用户登录
-func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-  // 业务逻辑
-  return
-}
-```
-
-要点：
-
-- Controller 负责参数接收和业务处理
-- 使用包级变量暴露 controller 实例（如 `var Auth = cAuth{}`）
-- 错误通过 `err` 返回，由框架统一处理
-
-#### 中间件规范
-
-```go
-// 文件: internal/middleware/auth.go
-package middleware
-
-import "github.com/gogf/gf/v2/net/ghttp"
-
-func Auth(r *ghttp.Request) {
-  // 校验 token
-  token := r.GetHeader("Authorization")
-  // ...
-  r.Middleware.Next()
-}
-
-// 统一响应中间件
-func Response(r *ghttp.Request) {
-  r.Middleware.Next()
-  // 统一包装响应: { code, data, message, error }
-}
-```
-
-#### 代码生成（自动生成的文件禁止手动修改）
-
-```bash
-# 生成 dao/do/entity（基于数据库表结构）
+gf run main.go
 gf gen dao
-
-# 生成 controller（基于 api 定义）
 gf gen ctrl
+go test ./...
 ```
 
-自动生成的目录（禁止手动修改）:
+### 前端
 
-- `internal/dao/` - 数据访问对象
-- `internal/model/do/` - Domain Object
-- `internal/model/entity/` - 数据实体
+```bash
+pnpm dev:vogo
+pnpm build:vogo
+pnpm check:type
+pnpm test:unit
+```
 
-手动编写的目录:
+## GoFrame 后端硬约束
 
-- `api/` - 接口定义
-- `internal/controller/` - 控制器
-- `internal/model/`（不含 do/ entity/）- 自定义模型
-- `internal/middleware/` - 中间件
+### 必须使用 GoFrame 官方 Skill
 
-#### 后端测试规范
+修改 `apps/server/` 下的 GoFrame 后端代码前，必须先阅读并遵守：
 
-**运行命令：**
+- `.agents/skills/goframe-v2/SKILL.md`
+- `.agents/skills/goframe-v2/references/框架设计/工程开发设计/工程目录设计.md`
+- `.agents/skills/goframe-v2/references/框架设计/工程开发设计/代码分层设计.md`
+- `.agents/skills/goframe-v2/references/项目脚手架/接口开发/`
+
+本文件只写项目级硬约束，不复制 GoFrame 官方目录、API 示例和脚手架文档。官方规范以 skill 文档为准。
+
+### 分层规则
+
+- 使用 GoFrame 最新设计：`api -> controller -> service -> dao`。
+- 禁止新增 `internal/logic` 分层。
+- `api` 只定义对外 `Req/Res`、`g.Meta`、参数校验和接口说明。
+- `controller` 负责接收 `Req`、入口校验、调用 `service` 或 `dao`、组装 `Res`。
+- 简单且不可复用的逻辑可以在 `controller` 中直接用 `dao + do`。
+- 复杂逻辑、事务、多表写入、状态流转、权限风控、跨模块复用必须沉淀到 `service`。
+- `service` 不允许直接使用 `api/admin/v1` 的 `Req/Res` 作为入参或返回值。
+- `model` 只放内部公共 `Input/Output`、业务模型和复用结构。
+- `dao/do/entity` 必须由 `gf gen dao` 生成，禁止手动修改。
+
+### 数据库访问规则
+
+- 标准 CRUD 优先使用 GoFrame ORM、`dao`、`do`。
+- 数据写入优先使用 `do` 对象，禁止常规写入使用 `g.Map` 或 `map[string]interface{}`。
+- 事务内必须统一使用传入的 `tx`，禁止混用 `g.DB()` 导致事务失效。
+- 数据唯一性必须由数据库唯一约束兜底，前端和后端检查只能作为体验优化。
+- 新增或修改表结构时，必须同步当前初始化 SQL、索引、唯一约束、公共字段和测试。
+- 生成 DAO 前，先保证本地数据库结构与初始化 SQL 当前态一致。
+
+### Raw SQL 使用边界
+
+默认不用 Raw SQL。只有以下场景允许手写 SQL：
+
+- PostgreSQL 专有能力：`jsonb`、`ON CONFLICT`、CTE、窗口函数等。
+- 多租户能力：`set_config`、`search_path`、schema 切换、RLS、跨 schema 操作。
+- 分布式锁、租约、节点调度、动态建表、备份恢复、批量迁移。
+- ORM 难以表达的复杂聚合报表、复杂权限过滤。
+
+Raw SQL 必须满足：
+
+- 封装成小函数或集中方法，不在业务流程中散落长 SQL。
+- 使用参数绑定，不拼接用户输入。
+- 配套测试覆盖关键 SQL 结构和边界条件。
+- PostgreSQL 下禁止使用 `Raw(...).Value()` 执行 `INSERT/UPDATE/DELETE ... RETURNING`。需要返回值时用 `Scan` 或 `Query`，不需要返回值时用 `Exec + RowsAffected`。
+
+### 后端开发步骤
+
+1. 阅读同模块现有 `api/controller/service/dao/model/manifest/sql`。
+2. 如涉及表结构，先更新初始化 SQL 和约束。
+3. 执行或准备执行 `gf gen dao`，生成 `dao/do/entity`。
+4. 定义或调整 `api/admin/v1` 的接口契约。
+5. 执行或补齐 `gf gen ctrl` 生成的 controller。
+6. 按分层规则实现 controller/service。
+7. 同步菜单、权限码、OpenAPI、API 合约和前端 API。
+8. 写测试并先确认失败，再实现通过。
+9. 运行 `go test ./...` 和 `git diff --check`。
+
+## 前端约束
+
+- 主要开发应用是 `apps/web-antd-vogo/`。
+- 使用 Vue 3、TypeScript、Vben Admin、Ant Design Vue 现有模式。
+- Vue 文件使用 `<script setup lang="ts">`。
+- 组件必须声明 `defineOptions({ name: 'Xxx' })`。
+- API 函数放在 `src/api/`，命名使用 `xxxApi`，类型与函数放在同文件或同模块。
+- 路由放在 `src/router/routes/modules/`，路径和菜单命名要与后端菜单、权限一致。
+- 不做只存在 UI、后端无实现的假功能。
+- UI 调整后需要用浏览器或截图验证关键页面。
+- 涉及接口变更时，前端 API、类型、页面调用必须同步。
+
+## SaaS 和权限约束
+
+- 普通租户之间数据必须隔离，不能水平越权。
+- 平台租户能力必须通过明确的租户上下文和权限控制实现，不能靠前端隐藏。
+- token、tenantId、域名解析出的租户上下文必须一致。
+- 租户内需要遵守部门数据范围，默认只能访问授权范围内数据。
+- 跨租户、跨部门、平台管理能力必须有明确权限码和后端校验。
+- 菜单、角色、权限、套餐授权、初始化 SQL 必须保持一致。
+
+## 安全和敏感信息
+
+- 禁止日志打印密码、Token、密钥、AK/SK、支付密钥、Kafka 密码等敏感信息。
+- 敏感配置必须加密存储；配置文件中只能保留启动强依赖项。
+- 接口错误不能把数据库连接串、密钥、完整 SQL 参数等敏感信息直接暴露给前端。
+- 认证、授权、支付、租户隔离、数据权限相关改动必须有测试。
+
+## 测试和验证
+
+### 后端
 
 ```bash
 cd apps/server
-go test ./...                    # 运行所有测试
-go test ./internal/controller/... # 运行指定包测试
-go test -v -run TestLogin ./...  # 运行指定测试函数
-go test -cover ./...             # 带覆盖率报告
+go test ./...
+git diff --check
 ```
 
-**测试文件命名与位置：**
+### 前端
 
-- 测试文件与源文件同目录，命名 `xxx_test.go`
-- 测试函数命名 `TestXxx`（功能测试）、`BenchmarkXxx`（性能测试）
+按影响范围运行：
 
-**Controller 测试示例：**
-
-```go
-// 文件: internal/controller/auth_test.go
-package controller_test
-
-import (
-  "testing"
-
-  "github.com/gogf/gf/v2/frame/g"
-  "github.com/gogf/gf/v2/net/ghttp"
-  "github.com/gogf/gf/v2/test/gtest"
-  "github.com/gogf/gf/v2/util/guid"
-)
-
-func TestLogin(t *testing.T) {
-  gtest.C(t, func(t *gtest.T) {
-    // 使用 ghttp.Client 发起请求测试
-    client := g.Client()
-    client.SetPrefix("http://127.0.0.1:8000")
-
-    // 测试正常登录
-    resp := client.PostContent(ctx, "/api/v1/auth/login", g.Map{
-      "username": "admin",
-      "password": "123456",
-    })
-    t.AssertNE(resp, "")
-    t.Assert(gjson.New(resp).Get("code").Int(), 0)
-  })
-}
-
-func TestLoginWithEmptyParams(t *testing.T) {
-  gtest.C(t, func(t *gtest.T) {
-    client := g.Client()
-    client.SetPrefix("http://127.0.0.1:8000")
-
-    // 测试空参数
-    resp := client.PostContent(ctx, "/api/v1/auth/login", g.Map{})
-    t.Assert(gjson.New(resp).Get("code").Int(), -1)
-  })
-}
+```bash
+pnpm check:type
+pnpm test:unit
+pnpm build:vogo
 ```
 
-**工具函数/业务逻辑测试示例：**
+### 必须说明
 
-```go
-// 文件: internal/controller/utils_test.go
-package controller
+最终回复必须说明：
 
-import (
-  "testing"
+- 改了哪些关键文件。
+- 跑了哪些验证命令。
+- 哪些验证没有跑以及原因。
+- 是否还有未完成风险。
 
-  "github.com/gogf/gf/v2/test/gtest"
-)
+## Git 规则
 
-func TestHashPassword(t *testing.T) {
-  gtest.C(t, func(t *gtest.T) {
-    hash, err := hashPassword("admin123")
-    t.AssertNil(err)
-    t.AssertNE(hash, "")
-    t.AssertNE(hash, "admin123") // 确保已加密
-
-    // 验证密码匹配
-    t.Assert(verifyPassword(hash, "admin123"), true)
-    t.Assert(verifyPassword(hash, "wrong"), false)
-  })
-}
-
-func TestBuildTree(t *testing.T) {
-  gtest.C(t, func(t *gtest.T) {
-    list := []Dept{
-      {Id: 1, ParentId: 0, Name: "总部"},
-      {Id: 2, ParentId: 1, Name: "技术部"},
-      {Id: 3, ParentId: 1, Name: "市场部"},
-    }
-    tree := buildTree(list, 0)
-    t.Assert(len(tree), 1)
-    t.Assert(len(tree[0].Children), 2)
-  })
-}
-```
-
-**表级测试示例（数据库相关）：**
-
-```go
-// 文件: internal/controller/user_test.go
-package controller_test
-
-import (
-  "testing"
-
-  "github.com/gogf/gf/v2/frame/g"
-  "github.com/gogf/gf/v2/os/gctx"
-  "github.com/gogf/gf/v2/test/gtest"
-)
-
-func TestGetUserList(t *testing.T) {
-  gtest.C(t, func(t *gtest.T) {
-    ctx := gctx.New()
-    // 使用事务保证测试数据隔离
-    err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-      // 插入测试数据
-      _, err := tx.Model("sys_user").Ctx(ctx).Insert(g.Map{
-        "username":  "test_" + guid.S(),
-        "real_name": "测试用户",
-        "status":    1,
-      })
-      t.AssertNil(err)
-
-      // 测试查询
-      list, total, err := getUserList(ctx, &PageReq{Page: 1, PageSize: 10})
-      t.AssertNil(err)
-      t.AssertGT(total, 0)
-      t.AssertGT(len(list), 0)
-
-      // 事务回滚，不污染数据库
-      return fmt.Errorf("rollback")
-    })
-    // 预期事务回滚错误
-    t.AssertNE(err, nil)
-  })
-}
-```
-
-**测试编写原则：**
-
-- 使用 GoFrame 的 `gtest` 包进行断言，保持风格统一
-- 数据库测试使用事务 + 回滚保证数据隔离，不污染开发/测试库
-- 测试包名使用 `xxx_test`（黑盒测试）或 `xxx`（白盒测试，可访问私有函数）
-- API 接口测试通过 `g.Client()` 发起 HTTP 请求，测试完整链路
-- 每个测试函数只测一个场景，命名体现测试意图（如 `TestLoginWithEmptyParams`）
-- 测试数据使用 `guid.S()` 生成唯一标识，避免冲突
-
----
-
-## 开发注意事项
-
-- Node.js 版本要求：^20.19.0 || ^22.13.0 || ^24.0.0
-- 必须使用 pnpm 作为包管理器
-- 前端新增包应添加到 pnpm-workspace.yaml 的 catalog 中统一管理版本
-- 前端修改共享包后需要运行构建，应用才能获取最新代码
-- 后端 API 变更需同步更新前端的请求接口定义（在各 app 的 `src/api/` 中）
-- 后端 `gf gen dao` 生成的文件禁止手动修改，会被覆盖
-- 前后端使用统一的响应结构：`{ code, data, message, error }`
-
-## 语言偏好
-
-- 代码注释使用中文
-- Git commit message 可使用中文
-- 变量和函数命名使用英文
+- 不得使用 `git reset --hard` 或 `git checkout --` 回滚用户改动，除非用户明确要求。
+- 提交前先看 `git status --short`，区分本轮改动和历史脏文件。
+- 用户要求“提交工作区”时，先确认是否包含所有脏文件，再按用户意图提交。
 
 ## 日志规范
 
-- 禁止直接用 `println!` 或 `console.log` 输出日志
-- **严禁**在日志中打印私钥、助记词、密码、Token 等敏感数据
-- 关键业务链路（交易、认证）加入 trace_id 便于跨模块追踪
-- 独立模块需要打印日志都可以在~/cosmos/logs/目录创建属于自己的日志目录，每个模块目录下按级别分文件：`debug.log`、`info.log`、`warning.log`、`error.log`。
-
-### 日志目录
-
-```
-./logs/server.log
-./logs/error.log
-```
+- 使用项目现有日志组件，不使用 `println` 或 `console.log` 输出业务日志。
+- 关键链路需要带 trace_id。
+- 后端日志路径遵循当前项目配置和 `apps/server/logs/` 约定。

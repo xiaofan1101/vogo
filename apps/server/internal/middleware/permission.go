@@ -117,10 +117,14 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/data-integration/field-template/edit":   {createCode: "data-integration:field-template:add", updateCode: "data-integration:field-template:edit"},
 	"POST /admin/data-integration/field-template/delete": {codes: []string{"data-integration:field-template:delete"}},
 	"POST /admin/data-integration/field-template/status": {codes: []string{"data-integration:field-template:status"}},
-	"GET /admin/execution/agent/list":                    {codes: []string{"execution:agent:list"}},
-	"GET /admin/execution/agent-field/list":              {codes: []string{"execution:agent:list"}},
-	"GET /admin/execution/agent-task/list":               {codes: []string{"execution:agent:list"}},
-	"GET /admin/execution/agent-shard/list":              {codes: []string{"execution:agent:list"}},
+
+	"GET /admin/agent/list":       {codes: []string{"agent:list"}},
+	"POST /admin/agent/approve":   {codes: []string{"agent:approve"}},
+	"POST /admin/agent/dispatch":  {codes: []string{"agent:dispatch"}},
+	"POST /admin/agent/reject":    {codes: []string{"agent:reject"}},
+	"GET /admin/agent/field/list": {codes: []string{"agent:field:list"}},
+	"GET /admin/agent/task/list":  {codes: []string{"agent:task:list"}},
+	"GET /admin/agent/shard/list": {codes: []string{"agent:shard:list"}},
 
 	"GET /admin/strategy/list":                 {codes: []string{"strategy:policy:list"}},
 	"POST /admin/strategy/edit":                {createCode: "strategy:policy:add", updateCode: "strategy:policy:edit"},

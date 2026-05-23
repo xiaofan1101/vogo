@@ -281,7 +281,7 @@ type DataIntegrationIngestRes struct {
 }
 
 type DataIntegrationAgentEnrollReq struct {
-	g.Meta       `path:"/agent/enroll" method:"post" tags:"数据集成" summary:"执行节点注册"`
+	g.Meta       `path:"/agent/enroll" method:"post" tags:"数据集成" summary:"Agent注册"`
 	AgentId      string   `json:"agentId" v:"required#Agent ID不能为空"`
 	Hostname     string   `json:"hostname"`
 	Capabilities []string `json:"capabilities"`
@@ -290,11 +290,13 @@ type DataIntegrationAgentEnrollReq struct {
 }
 
 type DataIntegrationAgentEnrollRes struct {
-	AgentId          string `json:"agentId"`
-	CertificatePem   string `json:"certificatePem"`
-	CaCertificatePem string `json:"caCertificatePem"`
-	Fingerprint      string `json:"fingerprint"`
-	DispatchAllowed  bool   `json:"dispatchAllowed"`
+	AgentId          string   `json:"agentId"`
+	CertificatePem   string   `json:"certificatePem"`
+	CaCertificatePem string   `json:"caCertificatePem"`
+	Fingerprint      string   `json:"fingerprint"`
+	DispatchAllowed  bool     `json:"dispatchAllowed"`
+	Capabilities     []string `json:"capabilities"`
+	AllowedIpCidrs   []string `json:"allowedIpCidrs"`
 }
 
 type StrategySetListReq struct {
@@ -745,35 +747,23 @@ type StrategyRuntimeStatsRes struct {
 	FailedOutputs int `json:"failedOutputs"`
 }
 
-type DataIntegrationAgentListReq struct {
-	g.Meta `path:"/agent/list" method:"get" tags:"数据集成" summary:"获取执行节点列表"`
-}
-
-type DataIntegrationAgentListRes struct {
-	Items []DataIntegrationAgentItem `json:"items"`
-	Total int                        `json:"total"`
-}
-
 type DataIntegrationAgentItem struct {
-	AgentId         string   `json:"agentId"`
-	Hostname        string   `json:"hostname"`
-	Version         string   `json:"version"`
-	Capabilities    []string `json:"capabilities"`
-	DispatchAllowed bool     `json:"dispatchAllowed"`
-	Online          bool     `json:"online"`
-	TotalSlots      int      `json:"totalSlots"`
-	AvailableSlots  int      `json:"availableSlots"`
-	LastSeenAt      string   `json:"lastSeenAt"`
-}
-
-type DataIntegrationAgentFieldListReq struct {
-	g.Meta `path:"/agent-field/list" method:"get" tags:"数据集成" summary:"获取执行节点采集字段列表"`
-	TaskId int64 `json:"taskId" v:"required#数据清洗任务ID不能为空"`
-}
-
-type DataIntegrationAgentFieldListRes struct {
-	Items []DataIntegrationAgentFieldItem `json:"items"`
-	Total int                             `json:"total"`
+	AgentId                string   `json:"agentId"`
+	Hostname               string   `json:"hostname"`
+	Version                string   `json:"version"`
+	Capabilities           []string `json:"capabilities"`
+	CertificateFingerprint string   `json:"certificateFingerprint"`
+	RegisterStatus         string   `json:"registerStatus"`
+	DispatchStatus         string   `json:"dispatchStatus"`
+	DispatchAllowed        bool     `json:"dispatchAllowed"`
+	OnlineStatus           string   `json:"onlineStatus"`
+	Online                 bool     `json:"online"`
+	TotalSlots             int      `json:"totalSlots"`
+	AvailableSlots         int      `json:"availableSlots"`
+	LastSeenAt             string   `json:"lastSeenAt"`
+	RegisteredAt           string   `json:"registeredAt"`
+	ApprovedAt             string   `json:"approvedAt"`
+	Remark                 string   `json:"remark"`
 }
 
 type DataIntegrationAgentFieldItem struct {
@@ -789,17 +779,6 @@ type DataIntegrationAgentFieldItem struct {
 	LastSeenAt   string           `json:"lastSeenAt"`
 }
 
-type DataIntegrationAgentTaskListReq struct {
-	g.Meta  `path:"/agent-task/list" method:"get" tags:"数据集成" summary:"获取执行节点运行任务列表"`
-	AgentId string `json:"agentId"`
-	TaskId  int64  `json:"taskId"`
-}
-
-type DataIntegrationAgentTaskListRes struct {
-	Items []DataIntegrationAgentTaskItem `json:"items"`
-	Total int                            `json:"total"`
-}
-
 type DataIntegrationAgentTaskItem struct {
 	TenantId      string  `json:"tenantId"`
 	AgentId       string  `json:"agentId"`
@@ -813,17 +792,6 @@ type DataIntegrationAgentTaskItem struct {
 	CleanTps      float64 `json:"cleanTps"`
 	OutputTps     float64 `json:"outputTps"`
 	LastSeenAt    string  `json:"lastSeenAt"`
-}
-
-type DataIntegrationAgentShardListReq struct {
-	g.Meta  `path:"/agent-shard/list" method:"get" tags:"数据集成" summary:"获取执行节点执行分片列表"`
-	AgentId string `json:"agentId"`
-	TaskId  int64  `json:"taskId"`
-}
-
-type DataIntegrationAgentShardListRes struct {
-	Items []DataIntegrationAgentShardItem `json:"items"`
-	Total int                             `json:"total"`
 }
 
 type DataIntegrationAgentShardItem struct {

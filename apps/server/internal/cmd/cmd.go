@@ -233,12 +233,15 @@ var (
 							group.Bind(admin.DataIntegration.FieldTemplateDelete)
 							group.Bind(admin.DataIntegration.FieldTemplateStatus)
 						})
-						// 执行中心
-						group.Group("/execution", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Execution.AgentList)
-							group.Bind(admin.Execution.AgentFieldList)
-							group.Bind(admin.Execution.AgentTaskList)
-							group.Bind(admin.Execution.AgentShardList)
+						// Agent 管理
+						group.Group("/agent", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.Agent.List)
+							group.Bind(admin.Agent.Approve)
+							group.Bind(admin.Agent.Dispatch)
+							group.Bind(admin.Agent.Reject)
+							group.Bind(admin.Agent.FieldList)
+							group.Bind(admin.Agent.TaskList)
+							group.Bind(admin.Agent.ShardList)
 						})
 						// 策略引擎
 						group.Group("/strategy", func(group *ghttp.RouterGroup) {

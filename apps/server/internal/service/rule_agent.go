@@ -1245,6 +1245,8 @@ func enrollDataIntegrationAgent(ctx context.Context, req *v1.DataIntegrationAgen
 		CaCertificatePem: string(caCertPEM),
 		Fingerprint:      fingerprint,
 		DispatchAllowed:  token.AutoApprove,
+		Capabilities:     capabilities,
+		AllowedIpCidrs:   normalizeDataIntegrationAgentStrings(token.AllowedIpCidrs),
 	}, nil
 }
 
@@ -1350,125 +1352,6 @@ func dataIntegrationAgentSerialNumber() *big.Int {
 	return serial
 }
 
-func (s *sRule) AgentList(ctx context.Context, req *v1.DataIntegrationAgentListReq) (*v1.DataIntegrationAgentListRes, error) {
-	if items, err := listPersistedComputeAgents(ctx); err == nil {
-		return &v1.DataIntegrationAgentListRes{Items: items, Total: len(items)}, nil
-	} else {
-		g.Log().Warningf(ctx, "读取持久化 agent 列表失败，回退内存状态: %v", err)
-	}
-	statuses := DataIntegrationAgent().runtime.AgentStatuses()
-	items := make([]v1.DataIntegrationAgentItem, 0, len(statuses))
-	seen := map[string]struct{}{}
-	for _, status := range statuses {
-		seen[status.AgentId] = struct{}{}
-		items = append(items, v1.DataIntegrationAgentItem{
-			AgentId:         status.AgentId,
-			Hostname:        status.Hostname,
-			Version:         status.Version,
-			Capabilities:    status.Capabilities,
-			DispatchAllowed: status.DispatchAllowed,
-			Online:          true,
-			TotalSlots:      status.TotalSlots,
-			AvailableSlots:  status.AvailableSlots,
-			LastSeenAt:      status.LastSeenAt.Format(time.RFC3339),
-		})
-	}
-	config := loadDataIntegrationAgentAccessConfig(ctx)
-	if registry, err := loadDataIntegrationAgentRegistry(config.RegistryPath); err == nil {
-		for _, entry := range registry.Agents {
-			if _, ok := seen[entry.AgentId]; ok {
-				continue
-			}
-			items = append(items, v1.DataIntegrationAgentItem{
-				AgentId:         entry.AgentId,
-				Hostname:        entry.Hostname,
-				Capabilities:    entry.Capabilities,
-				DispatchAllowed: entry.AllowDispatch && !entry.Disabled,
-				Online:          false,
-			})
-		}
-	}
-	return &v1.DataIntegrationAgentListRes{Items: items, Total: len(items)}, nil
-}
-
-func (s *sRule) AgentFieldList(ctx context.Context, req *v1.DataIntegrationAgentFieldListReq) (*v1.DataIntegrationAgentFieldListRes, error) {
-	tenantId := tenantIdFromContext(ctx)
-	if items, err := listPersistedComputeAgentFields(ctx, tenantId, req.TaskId); err == nil {
-		return &v1.DataIntegrationAgentFieldListRes{Items: items, Total: len(items)}, nil
-	} else {
-		g.Log().Warningf(ctx, "读取持久化 agent 字段失败，回退内存状态: %v", err)
-	}
-	profiles := DataIntegrationAgent().runtime.FieldProfiles(tenantId, req.TaskId)
-	items := make([]v1.DataIntegrationAgentFieldItem, 0, len(profiles))
-	for _, profile := range profiles {
-		items = append(items, v1.DataIntegrationAgentFieldItem{
-			TaskId:       profile.TaskId,
-			FieldPath:    profile.FieldPath,
-			FieldType:    profile.FieldType,
-			TypeStats:    profile.TypeStats,
-			SampleValues: profile.SampleValues,
-			Count:        profile.Count,
-			NullCount:    profile.NullCount,
-			AgentIds:     profile.AgentIds,
-			FirstSeenAt:  profile.FirstSeenAt.Format(time.RFC3339),
-			LastSeenAt:   profile.LastSeenAt.Format(time.RFC3339),
-		})
-	}
-	return &v1.DataIntegrationAgentFieldListRes{Items: items, Total: len(items)}, nil
-}
-
-func (s *sRule) AgentTaskList(ctx context.Context, req *v1.DataIntegrationAgentTaskListReq) (*v1.DataIntegrationAgentTaskListRes, error) {
-	tenantId := tenantIdFromContext(ctx)
-	if items, err := listPersistedComputeAgentTasks(ctx, tenantId, req.AgentId, req.TaskId); err == nil {
-		return &v1.DataIntegrationAgentTaskListRes{Items: items, Total: len(items)}, nil
-	} else {
-		g.Log().Warningf(ctx, "读取持久化 agent 任务失败，回退内存状态: %v", err)
-	}
-	statuses := DataIntegrationAgent().runtime.TaskStatuses(tenantId, req.AgentId, req.TaskId)
-	items := make([]v1.DataIntegrationAgentTaskItem, 0, len(statuses))
-	for _, status := range statuses {
-		items = append(items, v1.DataIntegrationAgentTaskItem{
-			TenantId:      status.TenantId,
-			AgentId:       status.AgentId,
-			TaskId:        status.TaskId,
-			TaskCode:      status.TaskCode,
-			SourceType:    status.SourceType,
-			Status:        status.Status,
-			ShardCount:    status.ShardCount,
-			ConfigVersion: status.ConfigVersion,
-			ReadTps:       status.ReadTps,
-			CleanTps:      status.CleanTps,
-			OutputTps:     status.OutputTps,
-			LastSeenAt:    formatDataIntegrationAgentTime(status.LastSeenAt),
-		})
-	}
-	return &v1.DataIntegrationAgentTaskListRes{Items: items, Total: len(items)}, nil
-}
-
-func (s *sRule) AgentShardList(ctx context.Context, req *v1.DataIntegrationAgentShardListReq) (*v1.DataIntegrationAgentShardListRes, error) {
-	tenantId := tenantIdFromContext(ctx)
-	if items, err := listPersistedComputeAgentShards(ctx, tenantId, req.AgentId, req.TaskId); err == nil {
-		return &v1.DataIntegrationAgentShardListRes{Items: items, Total: len(items)}, nil
-	} else {
-		g.Log().Warningf(ctx, "读取持久化 agent 分片失败，回退内存状态: %v", err)
-	}
-	statuses := DataIntegrationAgent().runtime.ShardStatuses(tenantId, req.AgentId, req.TaskId)
-	items := make([]v1.DataIntegrationAgentShardItem, 0, len(statuses))
-	for _, status := range statuses {
-		items = append(items, v1.DataIntegrationAgentShardItem{
-			TenantId:      status.TenantId,
-			AgentId:       status.AgentId,
-			TaskId:        status.TaskId,
-			ShardKey:      status.ShardKey,
-			Status:        status.Status,
-			ConfigVersion: status.ConfigVersion,
-			Checkpoint:    status.Checkpoint,
-			LastSeenAt:    formatDataIntegrationAgentTime(status.LastSeenAt),
-		})
-	}
-	return &v1.DataIntegrationAgentShardListRes{Items: items, Total: len(items)}, nil
-}
-
 func buildComputeAgentUpsertSQL() string {
 	return `
 		INSERT INTO public.sys_compute_agent
@@ -1514,14 +1397,16 @@ func buildComputeAgentHeartbeatTouchSQL() string {
 func buildComputeAgentRegistrationUpsertSQL() string {
 	return `
 		INSERT INTO public.sys_compute_agent
-			(agent_id, hostname, capabilities, certificate_fingerprint, certificate_pem, dispatch_status, online_status, registered_at, updated_at)
+			(agent_id, hostname, capabilities, certificate_fingerprint, certificate_pem, allowed_ip_cidrs, register_status, dispatch_status, online_status, registered_at, updated_at)
 		VALUES
-			($1, $2, CAST($3 AS jsonb), $4, $5, $6, 'offline', $7, $7)
+			($1, $2, CAST($3 AS jsonb), $4, $5, CAST($6 AS jsonb), $7, $8, 'offline', $9, $9)
 		ON CONFLICT (agent_id)
 		DO UPDATE SET hostname = EXCLUDED.hostname,
 		              capabilities = EXCLUDED.capabilities,
 		              certificate_fingerprint = EXCLUDED.certificate_fingerprint,
 		              certificate_pem = EXCLUDED.certificate_pem,
+		              allowed_ip_cidrs = EXCLUDED.allowed_ip_cidrs,
+		              register_status = EXCLUDED.register_status,
 		              dispatch_status = EXCLUDED.dispatch_status,
 		              updated_at = EXCLUDED.updated_at`
 }
@@ -1630,17 +1515,21 @@ func persistComputeAgentHeartbeat(ctx context.Context, payload dataIntegrationAg
 
 func persistComputeAgentRegistration(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq, res *v1.DataIntegrationAgentEnrollRes) error {
 	now := time.Now()
+	registerStatus := "pending"
 	dispatchStatus := "disabled"
 	if res.DispatchAllowed {
+		registerStatus = "approved"
 		dispatchStatus = "enabled"
 	}
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
 		buildComputeAgentRegistrationUpsertSQL(),
 		res.AgentId,
 		req.Hostname,
-		encodeRuleAny(normalizeDataIntegrationAgentStrings(req.Capabilities)),
+		encodeRuleAny(normalizeDataIntegrationAgentStrings(res.Capabilities)),
 		res.Fingerprint,
 		res.CertificatePem,
+		encodeRuleAny(normalizeDataIntegrationAgentStrings(res.AllowedIpCidrs)),
+		registerStatus,
 		dispatchStatus,
 		now,
 	)
@@ -2113,6 +2002,9 @@ func dataIntegrationAgentGrantFromRegistryEntry(entry dataIntegrationAgentRegist
 }
 
 func dataIntegrationAgentRegistryEntryByAgent(path, agentId string) (dataIntegrationAgentRegistryEntry, error) {
+	if entry, ok := computeAgentRegistryEntryByAgent(agentId); ok {
+		return entry, nil
+	}
 	registry, err := loadDataIntegrationAgentRegistry(path)
 	if err != nil {
 		return dataIntegrationAgentRegistryEntry{}, err
@@ -2122,6 +2014,52 @@ func dataIntegrationAgentRegistryEntryByAgent(path, agentId string) (dataIntegra
 		return dataIntegrationAgentRegistryEntry{}, fmt.Errorf("agent 不在白名单中或已停用")
 	}
 	return entry, nil
+}
+
+func computeAgentRegistryEntryByAgent(agentId string) (entry dataIntegrationAgentRegistryEntry, ok bool) {
+	defer func() {
+		if recover() != nil {
+			entry = dataIntegrationAgentRegistryEntry{}
+			ok = false
+		}
+	}()
+	type row struct {
+		AgentId                string `json:"agent_id"`
+		Hostname               string `json:"hostname"`
+		CertificateFingerprint string `json:"certificate_fingerprint"`
+		CertificatePem         string `json:"certificate_pem"`
+		Capabilities           string `json:"capabilities"`
+		AllowedIpCidrs         string `json:"allowed_ip_cidrs"`
+		RegisterStatus         string `json:"register_status"`
+		DispatchStatus         string `json:"dispatch_status"`
+		RegisteredAt           string `json:"registered_at"`
+		UpdatedAt              string `json:"updated_at"`
+	}
+	var data row
+	if err := g.DB().Ctx(context.Background()).Raw(`
+		SELECT agent_id, hostname, certificate_fingerprint, certificate_pem,
+		       capabilities::text AS capabilities, allowed_ip_cidrs::text AS allowed_ip_cidrs,
+		       register_status, dispatch_status,
+		       COALESCE(registered_at::text, '') AS registered_at,
+		       COALESCE(updated_at::text, '') AS updated_at
+		  FROM public.sys_compute_agent
+		 WHERE agent_id = $1
+		 LIMIT 1
+	`, agentId).Scan(&data); err != nil || data.AgentId == "" {
+		return dataIntegrationAgentRegistryEntry{}, false
+	}
+	return dataIntegrationAgentRegistryEntry{
+		AgentId:                data.AgentId,
+		Hostname:               data.Hostname,
+		CertificateFingerprint: data.CertificateFingerprint,
+		CertificatePem:         data.CertificatePem,
+		AllowDispatch:          data.RegisterStatus == "approved" && data.DispatchStatus == "enabled",
+		Disabled:               data.RegisterStatus == "rejected" || data.RegisterStatus == "revoked",
+		Capabilities:           parseJSONStrings(data.Capabilities),
+		AllowedIpCidrs:         parseJSONStrings(data.AllowedIpCidrs),
+		RegisteredAt:           data.RegisteredAt,
+		UpdatedAt:              data.UpdatedAt,
+	}, true
 }
 
 func loadDataIntegrationAgentRegistry(path string) (dataIntegrationAgentRegistry, error) {

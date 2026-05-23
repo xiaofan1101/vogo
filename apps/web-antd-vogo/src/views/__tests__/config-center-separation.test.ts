@@ -12,7 +12,7 @@ function readSource(relativePath: string) {
 }
 
 describe("config menu separation", () => {
-  it("keeps system config separate and exposes app config plus shared execution menus", () => {
+  it("keeps system config separate and exposes app config plus shared agent menus", () => {
     const systemRoute = readSource("../../router/routes/modules/system.ts");
     const dataIntegrationRoute = readSource("../../router/routes/modules/data-integration.ts");
     const strategyRoute = readSource("../../router/routes/modules/strategy.ts");
@@ -50,17 +50,18 @@ describe("config menu separation", () => {
     expect(systemConfigPage).not.toContain("upload.scan.clamav");
 
     expect(existsSync(routePath("../../router/routes/modules/config-center.ts"))).toBe(false);
-    expect(existsSync(routePath("../../router/routes/modules/execution.ts"))).toBe(true);
+    expect(existsSync(routePath("../../router/routes/modules/agent.ts"))).toBe(true);
+    expect(existsSync(routePath("../../router/routes/modules/execution.ts"))).toBe(false);
     expect(existsSync(routePath("../../api/system/app-config.ts"))).toBe(true);
-    expect(existsSync(routePath("../../api/execution/agent.ts"))).toBe(true);
+    expect(existsSync(routePath("../../api/agent/agent.ts"))).toBe(true);
     expect(existsSync(routePath("../system/app-config/index.vue"))).toBe(true);
     expect(existsSync(routePath("../data-integration/config/index.vue"))).toBe(true);
     expect(existsSync(routePath("../strategy/config/index.vue"))).toBe(true);
-    expect(existsSync(routePath("../execution/agent/index.vue"))).toBe(true);
+    expect(existsSync(routePath("../agent/workbench/index.vue"))).toBe(true);
 
-    const executionRoute = readSource("../../router/routes/modules/execution.ts");
+    const agentRoute = readSource("../../router/routes/modules/agent.ts");
     const appConfigApi = readSource("../../api/system/app-config.ts");
-    const executionApi = readSource("../../api/execution/agent.ts");
+    const agentApi = readSource("../../api/agent/agent.ts");
     const appConfigPage = readSource("../system/app-config/index.vue");
     const appConfigTable = readSource("../system/app-config/components/app-config-table.vue");
     const dataIntegrationConfigPage = readSource("../data-integration/config/index.vue");
@@ -69,8 +70,8 @@ describe("config menu separation", () => {
 
     expect(systemRoute).toContain('title: "应用配置"');
     expect(systemRoute).toContain('path: "/system/app-config"');
-    expect(executionRoute).toContain('title: "执行中心"');
-    expect(executionRoute).toContain('path: "/execution/agent"');
+    expect(agentRoute).toContain('title: "Agent 管理"');
+    expect(agentRoute).toContain('path: "/agent/workbench"');
     expect(dataIntegrationRoute).toContain('path: "/data-integration/config"');
     expect(dataIntegrationRoute).not.toContain('path: "/data-integration/agent"');
     expect(strategyRoute).toContain('path: "/strategy/config"');
@@ -81,7 +82,9 @@ describe("config menu separation", () => {
     expect(appConfigApi).not.toContain("namespace:");
     expect(appConfigApi).not.toContain("namespace?:");
     expect(appConfigApi).not.toContain("name:");
-    expect(executionApi).toContain('"/admin/execution/agent/list"');
+    expect(agentApi).toContain('"/admin/agent/list"');
+    expect(agentApi).toContain('"/admin/agent/approve"');
+    expect(agentApi).toContain('"/admin/agent/dispatch"');
     expect(appConfigPage).toContain("<AppConfigTable");
     expect(appConfigTable).not.toContain("应用编码");
     expect(appConfigTable).not.toContain("命名空间");
@@ -100,7 +103,11 @@ describe("config menu separation", () => {
     expect(sharedSql).not.toContain("idx_config_center_tenant_id");
     expect(sharedSql).not.toContain("tenant_isolation_config_center");
     expect(sharedSql).toContain("'AppConfigManagement', '应用配置', '/system/app-config'");
+    expect(sharedSql).toContain("'AgentManagement', 'Agent 管理', '/agent'");
+    expect(sharedSql).toContain("'AgentWorkbench', '工作台', '/agent/workbench'");
     expect(sharedSql).toContain("'system:app-config:list'");
+    expect(sharedSql).toContain("'agent:list'");
+    expect(sharedSql).toContain("'agent:approve'");
     expect(sharedSql).not.toContain("'ConfigCenter', '配置中心', '/config-center'");
     expect(sharedSql).not.toContain("'/config-center/config'");
     expect(sharedSql).not.toContain("'config-center:config:list'");

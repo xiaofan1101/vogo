@@ -219,22 +219,6 @@ func (c *cStrategy) RuntimeStats(ctx context.Context, req *v1.StrategyRuntimeSta
 	return service.Rule().RuntimeStats(ctx, req)
 }
 
-func (c *cDataIntegration) AgentList(ctx context.Context, req *v1.DataIntegrationAgentListReq) (res *v1.DataIntegrationAgentListRes, err error) {
-	return service.DataIntegration().AgentList(ctx, req)
-}
-
-func (c *cDataIntegration) AgentFieldList(ctx context.Context, req *v1.DataIntegrationAgentFieldListReq) (res *v1.DataIntegrationAgentFieldListRes, err error) {
-	return service.DataIntegration().AgentFieldList(ctx, req)
-}
-
 func (c *cDataIntegration) CleanTaskSample(ctx context.Context, req *v1.DataIntegrationCleanTaskSampleReq) (res *v1.DataIntegrationCleanTaskSampleRes, err error) {
 	return service.DataIntegration().CleanTaskSample(ctx, req)
-}
-
-func (c *cDataIntegration) AgentTaskList(ctx context.Context, req *v1.DataIntegrationAgentTaskListReq) (res *v1.DataIntegrationAgentTaskListRes, err error) {
-	return service.DataIntegration().AgentTaskList(ctx, req)
-}
-
-func (c *cDataIntegration) AgentShardList(ctx context.Context, req *v1.DataIntegrationAgentShardListReq) (res *v1.DataIntegrationAgentShardListRes, err error) {
-	return service.DataIntegration().AgentShardList(ctx, req)
 }

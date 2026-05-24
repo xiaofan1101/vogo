@@ -23,7 +23,9 @@ const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
 
 export function resolveResponseErrorMessage(msg: string, error: any) {
   const status = error?.response?.status;
-  const responseData = error?.response?.data ?? {};
+  const responseData =
+    error?.response?.data ??
+    (error?.code !== undefined || typeof error?.message === "string" ? error : {});
   const bodyMessage = responseData?.error ?? responseData?.message ?? "";
 
   if (status === 404 || status === 405) {

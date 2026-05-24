@@ -20,3 +20,12 @@ func TestUnhandledHttpStatusUsesErrorResponse(t *testing.T) {
 		t.Assert(ok, false)
 	})
 }
+
+func TestHttpStatusForBusinessErrorCode(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(httpStatusForErrorCode(consts.CodePasswordWrong), http.StatusBadRequest)
+		t.Assert(httpStatusForErrorCode(consts.CodeUserNotFound), http.StatusBadRequest)
+		t.Assert(httpStatusForErrorCode(consts.CodeNoPermission), http.StatusForbidden)
+		t.Assert(httpStatusForErrorCode(consts.CodeDbError), http.StatusInternalServerError)
+	})
+}

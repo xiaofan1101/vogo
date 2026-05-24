@@ -33,6 +33,14 @@ func TestBuiltInCronFuncsIncludeStrategyEngineTasks(t *testing.T) {
 	})
 }
 
+func TestCronRuleStatusText(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(cronRuleStatusText(1), "success")
+		t.Assert(cronRuleStatusText(2), "failed")
+		t.Assert(cronRuleStatusText(0), "unknown")
+	})
+}
+
 func TestCronLockKey(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(cronLockKey("tenant_a", "cleanExpiredLogs"), "tenant_a:cleanExpiredLogs")

@@ -432,6 +432,23 @@ func TestRuleConditionCELSupportsJsonPathEventFields(t *testing.T) {
 	})
 }
 
+func TestRuleConditionCELUsesEventFieldTypeOverBaseField(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		fields := []v1.DataIntegrationFieldItem{
+			{Name: "status", Type: "string", Title: "状态"},
+			{Name: "error", Type: "string", Title: "错误信息"},
+		}
+
+		matched, err := evaluateRuleExpressionWithFields(`status == "failed" || error != ""`, map[string]any{
+			"error":  "",
+			"status": "failed",
+		}, fields)
+
+		t.AssertNil(err)
+		t.Assert(matched, true)
+	})
+}
+
 func TestRuleBaseFieldsUseEventModelNaming(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		for _, field := range baseRuleFields {

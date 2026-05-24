@@ -221,7 +221,7 @@ func ruleIpInCidr(ipValue, cidrValue string) bool {
 func mergeRuleFields(fields []v1.DataIntegrationFieldItem) []v1.DataIntegrationFieldItem {
 	seen := map[string]struct{}{}
 	merged := make([]v1.DataIntegrationFieldItem, 0, len(baseRuleFields)+len(fields))
-	for _, field := range append(baseRuleFields, fields...) {
+	for _, field := range append(fields, baseRuleFields...) {
 		name := strings.TrimSpace(field.Name)
 		if name == "" {
 			continue

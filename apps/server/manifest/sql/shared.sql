@@ -1824,8 +1824,8 @@ VALUES
    '[{"tenantId":"default","path":"/api/v1/admin/tenant/list","method":"GET","sourceIp":"127.0.0.1","count":5,"riskScore":60}]'::jsonb,
    1, '越权探测和权限拒绝聚合事件模型', 1, NOW()),
   (101007, 'default', 'platform', 'cron.task.finished', '定时任务完成',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"taskName","type":"string","title":"任务名称"},{"name":"invokeTarget","type":"string","title":"调用目标"},{"name":"status","type":"string","title":"状态"},{"name":"duration","type":"int","title":"耗时毫秒"},{"name":"error","type":"string","title":"错误信息"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","taskName":"策略事件队列处理","invokeTarget":"strategy_event_queue","status":"failed","error":"timeout"}]'::jsonb,
+   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"taskName","type":"string","title":"任务名称"},{"name":"invokeTarget","type":"string","title":"调用目标"},{"name":"status","type":"string","title":"状态"},{"name":"statusCode","type":"int","title":"状态码"},{"name":"duration","type":"int","title":"耗时毫秒"},{"name":"error","type":"string","title":"错误信息"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
+   '[{"tenantId":"default","taskName":"策略事件队列处理","invokeTarget":"strategy_event_queue","status":"failed","statusCode":2,"error":"timeout"}]'::jsonb,
    1, '任务日志接入和异常检测事件模型', 1, NOW());
 -- seed: shared.sys_rule_action_definition
 INSERT INTO shared.sys_rule_action_definition (id, tenant_id, scope, action_type, executor_type, action_group, title, description, async_only, param_schema, config_schema, status, remark, created_by, created_at)

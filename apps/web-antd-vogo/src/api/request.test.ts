@@ -33,4 +33,14 @@ describe("resolveResponseErrorMessage", () => {
 
     expect(message).toBe("密码错误");
   });
+
+  it("keeps message from plain backend error body", () => {
+    const message = resolveResponseErrorMessage("内部服务器错误，请稍后再试。", {
+      code: 10_002,
+      data: null,
+      message: "Token 已过期或无效",
+    });
+
+    expect(message).toBe("Token 已过期或无效");
+  });
 });

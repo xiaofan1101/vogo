@@ -50,18 +50,7 @@ func ResponseHandler(r *ghttp.Request) {
 		msg = err.Error()
 		data = nil
 
-		httpStatus := http.StatusInternalServerError
-		switch {
-		case code >= 10001 && code <= 10002:
-			httpStatus = http.StatusUnauthorized
-		case code == 10003:
-			httpStatus = http.StatusForbidden
-		case code == 10004:
-			httpStatus = http.StatusUnauthorized
-		case code >= 20001 && code <= 20099:
-			httpStatus = http.StatusBadRequest
-		}
-		r.Response.Status = httpStatus
+		r.Response.Status = httpStatusForErrorCode(code)
 	} else if statusCode, statusMsg, ok := responseForUnhandledHttpStatus(r.Response.Status); ok {
 		code = statusCode
 		msg = statusMsg
@@ -81,6 +70,23 @@ func ResponseHandler(r *ghttp.Request) {
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})
+}
+
+func httpStatusForErrorCode(code int) int {
+	switch {
+	case code >= 10001 && code <= 10002:
+		return http.StatusUnauthorized
+	case code == 10003:
+		return http.StatusForbidden
+	case code == 10004:
+		return http.StatusUnauthorized
+	case code >= 20001 && code <= 20099:
+		return http.StatusBadRequest
+	case code >= 30001 && code <= 30099:
+		return http.StatusBadRequest
+	default:
+		return http.StatusInternalServerError
+	}
 }
 
 func isWebSocketUpgrade(r *ghttp.Request) bool {

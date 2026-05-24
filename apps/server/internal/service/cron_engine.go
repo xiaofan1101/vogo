@@ -221,7 +221,8 @@ func (s *sCronEngine) emitCronRuleEvent(ctx context.Context, tenantId, name, inv
 			"tenantId":     normalizeTenantId(tenantId),
 			"taskName":     name,
 			"invokeTarget": invokeTarget,
-			"status":       status,
+			"status":       cronRuleStatusText(status),
+			"statusCode":   status,
 			"success":      status == 1,
 			"duration":     int64(duration.Milliseconds()),
 			"error":        errText,
@@ -233,6 +234,17 @@ func (s *sCronEngine) emitCronRuleEvent(ctx context.Context, tenantId, name, inv
 		})
 		return err
 	})
+}
+
+func cronRuleStatusText(status int) string {
+	switch status {
+	case 1:
+		return "success"
+	case 2:
+		return "failed"
+	default:
+		return "unknown"
+	}
 }
 
 // AddTask 添加一个调度任务

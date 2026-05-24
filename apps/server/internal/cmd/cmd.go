@@ -243,8 +243,6 @@ var (
 							group.Bind(agentController.Agent.Dispatch)
 							group.Bind(agentController.Agent.Reject)
 							group.Bind(agentController.Agent.FieldList)
-							group.Bind(agentController.Agent.TaskList)
-							group.Bind(agentController.Agent.ShardList)
 						})
 						// 策略引擎
 						group.Group("/strategy", func(group *ghttp.RouterGroup) {

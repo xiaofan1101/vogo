@@ -16,6 +16,8 @@ defineOptions({ name: "AgentNode" });
 const loading = ref(false);
 const actionLoading = ref(false);
 const agents = ref<AgentApi.AgentItem[]>([]);
+const detailOpen = ref(false);
+const selectedAgent = ref<AgentApi.AgentItem>();
 
 const filters = reactive<AgentApi.AgentListParams>({
   agentId: "",
@@ -35,7 +37,7 @@ const columns = [
   { dataIndex: "availableSlots", title: "Slot", width: 110 },
   { dataIndex: "version", title: "版本", width: 100 },
   { dataIndex: "lastSeenAt", title: "最近心跳", width: 180 },
-  { dataIndex: "action", fixed: "right", title: "操作", width: 260 },
+  { dataIndex: "action", fixed: "right", title: "操作", width: 320 },
 ];
 
 function registerStatusColor(status?: string) {
@@ -54,6 +56,15 @@ function registerStatusColor(status?: string) {
       return "default";
     }
   }
+}
+
+function showAgentDetail(record: AgentApi.AgentItem) {
+  selectedAgent.value = record;
+  detailOpen.value = true;
+}
+
+function emptyText(value?: string) {
+  return value || "-";
 }
 
 async function loadData() {
@@ -204,6 +215,7 @@ onMounted(loadData);
           </template>
           <template v-else-if="column.dataIndex === 'action'">
             <a-space>
+              <a-button size="small" @click="showAgentDetail(record)">详情</a-button>
               <a-button
                 v-if="record.registerStatus !== 'approved'"
                 size="small"
@@ -243,6 +255,63 @@ onMounted(loadData);
         </template>
       </a-table>
     </a-card>
+
+    <a-modal v-model:open="detailOpen" title="节点详情" :footer="null" width="760px">
+      <a-descriptions v-if="selectedAgent" bordered :column="2" size="small">
+        <a-descriptions-item label="Agent ID" :span="2">
+          {{ selectedAgent.agentId }}
+        </a-descriptions-item>
+        <a-descriptions-item label="主机名">
+          {{ emptyText(selectedAgent.hostname) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="版本">
+          {{ emptyText(selectedAgent.version) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="在线状态">
+          <a-tag :color="selectedAgent.online ? 'green' : 'default'">
+            {{ selectedAgent.online ? "在线" : "离线" }}
+          </a-tag>
+        </a-descriptions-item>
+        <a-descriptions-item label="注册状态">
+          <a-tag :color="registerStatusColor(selectedAgent.registerStatus)">
+            {{ selectedAgent.registerStatus || "unknown" }}
+          </a-tag>
+        </a-descriptions-item>
+        <a-descriptions-item label="调度状态">
+          <a-tag :color="selectedAgent.dispatchAllowed ? 'green' : 'orange'">
+            {{ selectedAgent.dispatchAllowed ? "可调度" : "不可调度" }}
+          </a-tag>
+        </a-descriptions-item>
+        <a-descriptions-item label="Slot">
+          {{ selectedAgent.availableSlots }} / {{ selectedAgent.totalSlots }}
+        </a-descriptions-item>
+        <a-descriptions-item label="最近心跳">
+          {{ emptyText(selectedAgent.lastSeenAt) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="注册时间">
+          {{ emptyText(selectedAgent.registeredAt) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="批准时间">
+          {{ emptyText(selectedAgent.approvedAt) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="证书指纹" :span="2">
+          <span class="agent-node-fingerprint">
+            {{ emptyText(selectedAgent.certificateFingerprint) }}
+          </span>
+        </a-descriptions-item>
+        <a-descriptions-item label="节点能力" :span="2">
+          <a-space v-if="selectedAgent.capabilities.length > 0" wrap>
+            <a-tag v-for="item in selectedAgent.capabilities" :key="item" color="blue">
+              {{ item }}
+            </a-tag>
+          </a-space>
+          <span v-else>-</span>
+        </a-descriptions-item>
+        <a-descriptions-item label="备注" :span="2">
+          {{ emptyText(selectedAgent.remark) }}
+        </a-descriptions-item>
+      </a-descriptions>
+    </a-modal>
   </div>
 </template>
 
@@ -257,6 +326,10 @@ onMounted(loadData);
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+.agent-node-fingerprint {
+  word-break: break-all;
 }
 
 @media (max-width: 1280px) {

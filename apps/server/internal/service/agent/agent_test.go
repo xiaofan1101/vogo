@@ -14,8 +14,7 @@ func TestComputeAgentManagementUsesGoFrameOrm(t *testing.T) {
 	source := string(raw)
 	for _, want := range []string{
 		"dao.SysComputeAgent.Ctx(ctx)",
-		"dao.SysComputeAgentTaskStatus.Ctx(ctx)",
-		"dao.SysComputeAgentShardStatus.Ctx(ctx)",
+		"dao.SysComputeAgentFieldProfile.Ctx(ctx)",
 	} {
 		if !strings.Contains(source, want) {
 			t.Fatalf("agent service should contain %q", want)

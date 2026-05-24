@@ -265,6 +265,13 @@ export async function sampleDataIntegrationCleanTaskApi(
   );
 }
 
+export async function getDataIntegrationCleanTaskFieldListApi(params: { taskId: number | string }) {
+  return requestClient.get<{ items: DataIntegrationApi.AgentFieldItem[]; total: number }>(
+    "/admin/agent/field/list",
+    { params },
+  );
+}
+
 export async function getDataIntegrationSinkListApi(params: {
   keyword?: string;
   page?: number;

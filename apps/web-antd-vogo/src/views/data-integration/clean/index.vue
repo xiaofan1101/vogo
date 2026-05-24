@@ -3,11 +3,11 @@ import { computed, onMounted, reactive, ref } from "vue";
 
 import { message, Modal } from "ant-design-vue";
 
-import { getAgentFieldListApi } from "#/api/agent/agent";
 import {
   type DataIntegrationApi,
   deleteDataIntegrationCleanTaskApi,
   editDataIntegrationCleanTaskApi,
+  getDataIntegrationCleanTaskFieldListApi,
   getDataIntegrationCleanTaskListApi,
   getDataIntegrationFieldTemplateListApi,
   getDataIntegrationSinkListApi,
@@ -246,6 +246,9 @@ const configForm = reactive({
 const cleanErrorPolicy = ref("skip");
 const cleanExtraSteps = ref<Record<string, any>[]>([]);
 const fieldCleanRows = ref<CleanFieldForm[]>([]);
+const agentFieldSyncing = ref(false);
+const agentFieldTotal = ref(0);
+const agentFieldLastSyncedAt = ref("");
 const parseDepth = ref<number | undefined>();
 const filterEnabled = ref(false);
 const filterLogic = ref<"and" | "or">("and");
@@ -294,6 +297,13 @@ const cleanFieldOptions = computed(() =>
       value: field.name,
     })),
 );
+const fieldSourceSummary = computed(() => {
+  const total = fieldCleanRows.value.length;
+  if (agentFieldTotal.value > 0) {
+    return `当前展示 ${total} 个合并字段，包含 Agent 已采集字段 ${agentFieldTotal.value} 个`;
+  }
+  return `当前展示 ${total} 个字段`;
+});
 
 const selectedSourceType = computed(
   () => sources.value.find((item) => item.id === form.sourceId)?.sourceType ?? "kafka",
@@ -725,18 +735,31 @@ function applyFieldTemplate() {
   );
 }
 
-async function loadAgentFields() {
+async function loadAgentFields(options: { silent?: boolean } = {}) {
   if (!form.id) {
-    message.warning("请先保存数据清洗任务，Agent 采集到字段后才能刷新");
+    if (!options.silent) {
+      message.warning("请先保存数据清洗任务，Agent 采集到字段后才能刷新");
+    }
     return;
   }
-  const data = await getAgentFieldListApi({ taskId: form.id });
-  mergeSampleFields(data.items);
-  if (data.items.length === 0) {
-    message.info("暂未采集到字段");
-    return;
+  agentFieldSyncing.value = true;
+  try {
+    const data = await getDataIntegrationCleanTaskFieldListApi({ taskId: form.id });
+    agentFieldTotal.value = data.items.length;
+    agentFieldLastSyncedAt.value = new Date().toLocaleString();
+    mergeSampleFields(data.items);
+    if (data.items.length === 0) {
+      if (!options.silent) {
+        message.info("当前任务暂未采集到字段");
+      }
+      return;
+    }
+    if (!options.silent) {
+      message.success(`已刷新 ${data.items.length} 个 Agent 采集字段`);
+    }
+  } finally {
+    agentFieldSyncing.value = false;
   }
-  message.success(`已同步 ${data.items.length} 个已采集字段`);
 }
 
 function mergeSampleFields(items: DataIntegrationApi.AgentFieldItem[]) {
@@ -1009,6 +1032,8 @@ function resetForm() {
   cleanErrorPolicy.value = "skip";
   cleanExtraSteps.value = [];
   fieldCleanRows.value = defaultCleanFields();
+  agentFieldTotal.value = 0;
+  agentFieldLastSyncedAt.value = "";
   parseDepth.value = undefined;
   normalizeFilterConfig();
   normalizeDispatchConfig();
@@ -1028,6 +1053,7 @@ function handleEdit(record: DataIntegrationApi.CleanTaskItem) {
   normalizeDispatchConfig(record.dispatchConfig ?? {});
   currentEditorStep.value = 0;
   editOpen.value = true;
+  void loadAgentFields({ silent: true });
 }
 
 function handleEditorNext() {
@@ -1463,7 +1489,7 @@ onMounted(async () => {
             <a-form-item label="启用过滤">
               <a-switch v-model:checked="filterEnabled" />
               <div class="rule-clean-form-help">
-                过滤字段来自采样字段；请先采样或同步已采集字段，再按字段配置 AND / OR 条件。
+                过滤字段来自当前任务的合并字段；请先采样或刷新采集字段，再按字段配置 AND / OR 条件。
               </div>
             </a-form-item>
             <div v-if="filterEnabled" class="rule-clean-filter-panel">
@@ -1542,6 +1568,12 @@ onMounted(async () => {
               </div>
             </div>
             <a-divider orientation="left">字段清洗</a-divider>
+            <a-alert class="mb-4" :message="fieldSourceSummary" show-icon type="info">
+              <template #description>
+                字段来源为手动采样和 Agent 上报的字段画像，系统会按字段路径合并后展示在这里。
+                <span v-if="agentFieldLastSyncedAt">最近刷新：{{ agentFieldLastSyncedAt }}</span>
+              </template>
+            </a-alert>
             <div class="rule-clean-field-toolbar">
               <a-select
                 v-model:value="selectedFieldTemplate"
@@ -1557,14 +1589,16 @@ onMounted(async () => {
               <a-button :loading="samplingFields" type="primary" @click="sampleFields">
                 采样字段
               </a-button>
-              <a-button @click="loadAgentFields">同步已采集字段</a-button>
+              <a-button :loading="agentFieldSyncing" @click="() => loadAgentFields()">
+                刷新采集字段
+              </a-button>
               <a-button @click="loadNestedJsonExample">导入嵌套 JSON 示例</a-button>
               <a-button type="primary" ghost @click="addCleanField">添加字段</a-button>
             </div>
             <a-empty
               v-if="fieldCleanRows.length === 0"
               class="rule-clean-empty-fields"
-              description="还没有原始字段，请先采样一小批历史数据。"
+              description="还没有原始字段，请先采样历史数据，或等待 Agent 上报字段后刷新。"
             >
               <a-button :loading="samplingFields" type="primary" @click="sampleFields">
                 采样字段

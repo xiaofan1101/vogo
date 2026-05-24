@@ -60,28 +60,6 @@ func (c *cAgent) FieldList(ctx context.Context, req *v1.AgentFieldListReq) (res 
 	return &v1.AgentFieldListRes{Items: toApiAgentFieldItems(data.Items), Total: data.Total}, nil
 }
 
-func (c *cAgent) TaskList(ctx context.Context, req *v1.AgentTaskListReq) (res *v1.AgentTaskListRes, err error) {
-	data, err := agentService.Agent().TaskList(ctx, model.AgentTaskListInput{
-		AgentId: req.AgentId,
-		TaskId:  req.TaskId,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.AgentTaskListRes{Items: toApiAgentTaskItems(data.Items), Total: data.Total}, nil
-}
-
-func (c *cAgent) ShardList(ctx context.Context, req *v1.AgentShardListReq) (res *v1.AgentShardListRes, err error) {
-	data, err := agentService.Agent().ShardList(ctx, model.AgentShardListInput{
-		AgentId: req.AgentId,
-		TaskId:  req.TaskId,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.AgentShardListRes{Items: toApiAgentShardItems(data.Items), Total: data.Total}, nil
-}
-
 func toApiAgentItems(items []model.AgentItem) []v1.DataIntegrationAgentItem {
 	result := make([]v1.DataIntegrationAgentItem, 0, len(items))
 	for _, item := range items {
@@ -121,44 +99,6 @@ func toApiAgentFieldItems(items []model.AgentFieldItem) []v1.DataIntegrationAgen
 			AgentIds:     item.AgentIds,
 			FirstSeenAt:  item.FirstSeenAt,
 			LastSeenAt:   item.LastSeenAt,
-		})
-	}
-	return result
-}
-
-func toApiAgentTaskItems(items []model.AgentTaskItem) []v1.DataIntegrationAgentTaskItem {
-	result := make([]v1.DataIntegrationAgentTaskItem, 0, len(items))
-	for _, item := range items {
-		result = append(result, v1.DataIntegrationAgentTaskItem{
-			TenantId:      item.TenantId,
-			AgentId:       item.AgentId,
-			TaskId:        item.TaskId,
-			TaskCode:      item.TaskCode,
-			SourceType:    item.SourceType,
-			Status:        item.Status,
-			ShardCount:    item.ShardCount,
-			ConfigVersion: item.ConfigVersion,
-			ReadTps:       item.ReadTps,
-			CleanTps:      item.CleanTps,
-			OutputTps:     item.OutputTps,
-			LastSeenAt:    item.LastSeenAt,
-		})
-	}
-	return result
-}
-
-func toApiAgentShardItems(items []model.AgentShardItem) []v1.DataIntegrationAgentShardItem {
-	result := make([]v1.DataIntegrationAgentShardItem, 0, len(items))
-	for _, item := range items {
-		result = append(result, v1.DataIntegrationAgentShardItem{
-			TenantId:      item.TenantId,
-			AgentId:       item.AgentId,
-			TaskId:        item.TaskId,
-			ShardKey:      item.ShardKey,
-			Status:        item.Status,
-			ConfigVersion: item.ConfigVersion,
-			Checkpoint:    item.Checkpoint,
-			LastSeenAt:    item.LastSeenAt,
 		})
 	}
 	return result

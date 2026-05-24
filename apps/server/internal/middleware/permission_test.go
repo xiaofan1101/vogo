@@ -174,13 +174,11 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"agent:field:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/agent/task/list", false)
-		t.Assert(ok, true)
-		t.Assert(codes, []string{"agent:task:list"})
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/agent/task/list", false)
+		t.Assert(ok, false)
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/agent/shard/list", false)
-		t.Assert(ok, true)
-		t.Assert(codes, []string{"agent:shard:list"})
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/agent/shard/list", false)
+		t.Assert(ok, false)
 
 		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/execution/agent/list", false)
 		t.Assert(ok, false)

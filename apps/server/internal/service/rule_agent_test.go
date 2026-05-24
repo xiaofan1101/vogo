@@ -176,8 +176,6 @@ func TestDataIntegrationAgentAdminApiTypesExposeRuntimeLists(t *testing.T) {
 			agentv1.AgentListReq{},
 			agentv1.AgentFieldListReq{},
 			v1.DataIntegrationCleanTaskSampleReq{},
-			agentv1.AgentTaskListReq{},
-			agentv1.AgentShardListReq{},
 		} {
 			meta, ok := reflect.TypeOf(target).FieldByName("Meta")
 			t.Assert(ok, true)

@@ -92,24 +92,6 @@ func (s *sAgent) FieldList(ctx context.Context, in model.AgentFieldListInput) (*
 	return &model.AgentFieldListOutput{Items: items, Total: len(items)}, nil
 }
 
-func (s *sAgent) TaskList(ctx context.Context, in model.AgentTaskListInput) (*model.AgentTaskListOutput, error) {
-	tenantId := tenantIdFromContext(ctx)
-	items, err := listPersistedComputeAgentTasks(ctx, tenantId, in.AgentId, in.TaskId)
-	if err != nil {
-		return nil, err
-	}
-	return &model.AgentTaskListOutput{Items: items, Total: len(items)}, nil
-}
-
-func (s *sAgent) ShardList(ctx context.Context, in model.AgentShardListInput) (*model.AgentShardListOutput, error) {
-	tenantId := tenantIdFromContext(ctx)
-	items, err := listPersistedComputeAgentShards(ctx, tenantId, in.AgentId, in.TaskId)
-	if err != nil {
-		return nil, err
-	}
-	return &model.AgentShardListOutput{Items: items, Total: len(items)}, nil
-}
-
 func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.AgentItem, error) {
 	type agentRow struct {
 		AgentId                string    `json:"agent_id"`
@@ -219,102 +201,6 @@ func listPersistedComputeAgentFields(ctx context.Context, tenantId string, taskI
 			AgentIds:     parseJSONStrings(row.AgentIds),
 			FirstSeenAt:  formatDataIntegrationAgentTime(row.FirstSeenAt),
 			LastSeenAt:   formatDataIntegrationAgentTime(row.LastSeenAt),
-		})
-	}
-	return items, nil
-}
-
-func listPersistedComputeAgentTasks(ctx context.Context, tenantId, agentId string, taskId int64) ([]model.AgentTaskItem, error) {
-	type taskRow struct {
-		TenantId      string    `json:"tenant_id"`
-		AgentId       string    `json:"agent_id"`
-		TaskId        int64     `json:"task_id"`
-		TaskCode      string    `json:"task_code"`
-		SourceType    string    `json:"source_type"`
-		Status        string    `json:"status"`
-		ShardCount    int       `json:"shard_count"`
-		ConfigVersion int64     `json:"config_version"`
-		ReadTps       float64   `json:"read_tps"`
-		CleanTps      float64   `json:"clean_tps"`
-		OutputTps     float64   `json:"output_tps"`
-		LastSeenAt    time.Time `json:"last_seen_at"`
-	}
-
-	dbModel := dao.SysComputeAgentTaskStatus.Ctx(ctx).Where(do.SysComputeAgentTaskStatus{TenantId: tenantId})
-	if agentId != "" {
-		dbModel = dbModel.Where("agent_id", agentId)
-	}
-	if taskId > 0 {
-		dbModel = dbModel.Where("task_id", taskId)
-	}
-
-	var rows []taskRow
-	if err := dbModel.
-		Fields("tenant_id, agent_id, task_id, task_code, source_type, status, shard_count, config_version, read_tps, clean_tps, output_tps, last_seen_at").
-		Order("agent_id ASC, task_id ASC").
-		Scan(&rows); err != nil {
-		return nil, err
-	}
-
-	items := make([]model.AgentTaskItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, model.AgentTaskItem{
-			TenantId:      row.TenantId,
-			AgentId:       row.AgentId,
-			TaskId:        row.TaskId,
-			TaskCode:      row.TaskCode,
-			SourceType:    row.SourceType,
-			Status:        row.Status,
-			ShardCount:    row.ShardCount,
-			ConfigVersion: row.ConfigVersion,
-			ReadTps:       row.ReadTps,
-			CleanTps:      row.CleanTps,
-			OutputTps:     row.OutputTps,
-			LastSeenAt:    formatDataIntegrationAgentTime(row.LastSeenAt),
-		})
-	}
-	return items, nil
-}
-
-func listPersistedComputeAgentShards(ctx context.Context, tenantId, agentId string, taskId int64) ([]model.AgentShardItem, error) {
-	type shardRow struct {
-		TenantId      string    `json:"tenant_id"`
-		AgentId       string    `json:"agent_id"`
-		TaskId        int64     `json:"task_id"`
-		ShardKey      string    `json:"shard_key"`
-		Status        string    `json:"status"`
-		ConfigVersion int64     `json:"config_version"`
-		Checkpoint    string    `json:"checkpoint"`
-		LastSeenAt    time.Time `json:"last_seen_at"`
-	}
-
-	dbModel := dao.SysComputeAgentShardStatus.Ctx(ctx).Where(do.SysComputeAgentShardStatus{TenantId: tenantId})
-	if agentId != "" {
-		dbModel = dbModel.Where("agent_id", agentId)
-	}
-	if taskId > 0 {
-		dbModel = dbModel.Where("task_id", taskId)
-	}
-
-	var rows []shardRow
-	if err := dbModel.
-		Fields("tenant_id, agent_id, task_id, shard_key, status, config_version, checkpoint, last_seen_at").
-		Order("task_id ASC, shard_key ASC").
-		Scan(&rows); err != nil {
-		return nil, err
-	}
-
-	items := make([]model.AgentShardItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, model.AgentShardItem{
-			TenantId:      row.TenantId,
-			AgentId:       row.AgentId,
-			TaskId:        row.TaskId,
-			ShardKey:      row.ShardKey,
-			Status:        row.Status,
-			ConfigVersion: row.ConfigVersion,
-			Checkpoint:    row.Checkpoint,
-			LastSeenAt:    formatDataIntegrationAgentTime(row.LastSeenAt),
 		})
 	}
 	return items, nil

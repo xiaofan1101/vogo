@@ -778,29 +778,3 @@ type DataIntegrationAgentFieldItem struct {
 	FirstSeenAt  string           `json:"firstSeenAt"`
 	LastSeenAt   string           `json:"lastSeenAt"`
 }
-
-type DataIntegrationAgentTaskItem struct {
-	TenantId      string  `json:"tenantId"`
-	AgentId       string  `json:"agentId"`
-	TaskId        int64   `json:"taskId,string"`
-	TaskCode      string  `json:"taskCode"`
-	SourceType    string  `json:"sourceType"`
-	Status        string  `json:"status"`
-	ShardCount    int     `json:"shardCount"`
-	ConfigVersion int64   `json:"configVersion"`
-	ReadTps       float64 `json:"readTps"`
-	CleanTps      float64 `json:"cleanTps"`
-	OutputTps     float64 `json:"outputTps"`
-	LastSeenAt    string  `json:"lastSeenAt"`
-}
-
-type DataIntegrationAgentShardItem struct {
-	TenantId      string `json:"tenantId"`
-	AgentId       string `json:"agentId"`
-	TaskId        int64  `json:"taskId,string"`
-	ShardKey      string `json:"shardKey"`
-	Status        string `json:"status"`
-	ConfigVersion int64  `json:"configVersion"`
-	Checkpoint    string `json:"checkpoint"`
-	LastSeenAt    string `json:"lastSeenAt"`
-}

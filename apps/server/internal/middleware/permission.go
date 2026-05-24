@@ -124,8 +124,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/agent/dispatch":  {codes: []string{"agent:dispatch"}},
 	"POST /admin/agent/reject":    {codes: []string{"agent:reject"}},
 	"GET /admin/agent/field/list": {codes: []string{"agent:field:list"}},
-	"GET /admin/agent/task/list":  {codes: []string{"agent:task:list"}},
-	"GET /admin/agent/shard/list": {codes: []string{"agent:shard:list"}},
 
 	"GET /admin/strategy/list":                 {codes: []string{"strategy:policy:list"}},
 	"POST /admin/strategy/edit":                {createCode: "strategy:policy:add", updateCode: "strategy:policy:edit"},

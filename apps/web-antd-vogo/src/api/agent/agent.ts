@@ -40,32 +40,6 @@ export namespace AgentApi {
     taskId: string;
     typeStats: Record<string, number>;
   }
-
-  export interface AgentTaskItem {
-    agentId: string;
-    cleanTps: number;
-    configVersion: number;
-    lastSeenAt: string;
-    outputTps: number;
-    readTps: number;
-    shardCount: number;
-    sourceType: string;
-    status: string;
-    taskCode: string;
-    taskId: string;
-    tenantId: string;
-  }
-
-  export interface AgentShardItem {
-    agentId: string;
-    checkpoint: string;
-    configVersion: number;
-    lastSeenAt: string;
-    shardKey: string;
-    status: string;
-    taskId: string;
-    tenantId: string;
-  }
 }
 
 export async function getAgentListApi(params?: AgentApi.AgentListParams) {
@@ -88,23 +62,6 @@ export async function rejectAgentApi(
   remark = "",
 ) {
   return requestClient.post("/admin/agent/reject", { agentId, registerStatus, remark });
-}
-
-export async function getAgentTaskListApi(params?: { agentId?: string; taskId?: number | string }) {
-  return requestClient.get<{ items: AgentApi.AgentTaskItem[]; total: number }>(
-    "/admin/agent/task/list",
-    { params },
-  );
-}
-
-export async function getAgentShardListApi(params?: {
-  agentId?: string;
-  taskId?: number | string;
-}) {
-  return requestClient.get<{ items: AgentApi.AgentShardItem[]; total: number }>(
-    "/admin/agent/shard/list",
-    { params },
-  );
 }
 
 export async function getAgentFieldListApi(params: { taskId: number | string }) {

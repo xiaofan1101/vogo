@@ -80,36 +80,6 @@
         "x-permission": "agent:reject"
       }
     },
-    "/api/v1/admin/agent/shard/list": {
-      "get": {
-        "operationId": "AgentShardList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取 Agent 执行分片列表",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:shard:list"
-      }
-    },
-    "/api/v1/admin/agent/task/list": {
-      "get": {
-        "operationId": "AgentTaskList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取 Agent 运行任务列表",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:task:list"
-      }
-    },
     "/api/v1/admin/app-config/delete": {
       "post": {
         "operationId": "AppConfigDelete",

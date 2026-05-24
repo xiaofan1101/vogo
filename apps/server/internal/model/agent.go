@@ -39,26 +39,6 @@ type AgentFieldListOutput struct {
 	Total int
 }
 
-type AgentTaskListInput struct {
-	AgentId string
-	TaskId  int64
-}
-
-type AgentTaskListOutput struct {
-	Items []AgentTaskItem
-	Total int
-}
-
-type AgentShardListInput struct {
-	AgentId string
-	TaskId  int64
-}
-
-type AgentShardListOutput struct {
-	Items []AgentShardItem
-	Total int
-}
-
 type AgentItem struct {
 	AgentId                string
 	Hostname               string
@@ -89,32 +69,6 @@ type AgentFieldItem struct {
 	AgentIds     []string
 	FirstSeenAt  string
 	LastSeenAt   string
-}
-
-type AgentTaskItem struct {
-	TenantId      string
-	AgentId       string
-	TaskId        int64
-	TaskCode      string
-	SourceType    string
-	Status        string
-	ShardCount    int
-	ConfigVersion int64
-	ReadTps       float64
-	CleanTps      float64
-	OutputTps     float64
-	LastSeenAt    string
-}
-
-type AgentShardItem struct {
-	TenantId      string
-	AgentId       string
-	TaskId        int64
-	ShardKey      string
-	Status        string
-	ConfigVersion int64
-	Checkpoint    string
-	LastSeenAt    string
 }
 
 type AgentEnrollInput struct {

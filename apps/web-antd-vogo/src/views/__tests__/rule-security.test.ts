@@ -32,7 +32,7 @@ describe("strategy engine and security detection pages", () => {
     const ingestLogPage = readSource("../../views/strategy/ingest-log/index.vue");
     const outputLogPage = readSource("../../views/strategy/output-log/index.vue");
     const eventQueuePage = readSource("../../views/strategy/event-queue/index.vue");
-    const agentPage = readSource("../../views/agent/workbench/index.vue");
+    const agentPage = readSource("../../views/agent/node/index.vue");
 
     expect(systemRoute).not.toContain('path: "/system/strategy"');
     expect(systemRoute).not.toContain('path: "/system/security"');
@@ -96,21 +96,21 @@ describe("strategy engine and security detection pages", () => {
     expect(agentRoute).toContain('name: "AgentManagement"');
     expect(agentRoute).toContain('path: "/agent"');
     expect(agentRoute).toContain('title: "Agent 管理"');
-    expect(agentRoute).toContain('name: "AgentWorkbench"');
-    expect(agentRoute).toContain('path: "/agent/workbench"');
-    expect(agentRoute).toContain('title: "工作台"');
+    expect(agentRoute).toContain('redirect: "/agent/node"');
+    expect(agentRoute).not.toContain('name: "AgentWorkbench"');
+    expect(agentRoute).not.toContain('path: "/agent/workbench"');
     expect(agentRoute).toContain('name: "AgentNode"');
     expect(agentRoute).toContain('path: "/agent/node"');
     expect(agentRoute).toContain('title: "节点管理"');
-    expect(agentRoute).toContain('name: "AgentTask"');
-    expect(agentRoute).toContain('path: "/agent/task"');
-    expect(agentRoute).toContain('title: "运行任务"');
-    expect(agentRoute).toContain('name: "AgentShard"');
-    expect(agentRoute).toContain('path: "/agent/shard"');
-    expect(agentRoute).toContain('title: "执行分片"');
-    expect(agentRoute).toContain('name: "AgentField"');
-    expect(agentRoute).toContain('path: "/agent/field"');
-    expect(agentRoute).toContain('title: "采集字段"');
+    expect(agentRoute).not.toContain('name: "AgentTask"');
+    expect(agentRoute).not.toContain('path: "/agent/task"');
+    expect(agentRoute).not.toContain('title: "运行任务"');
+    expect(agentRoute).not.toContain('name: "AgentShard"');
+    expect(agentRoute).not.toContain('path: "/agent/shard"');
+    expect(agentRoute).not.toContain('title: "执行分片"');
+    expect(agentRoute).not.toContain('name: "AgentField"');
+    expect(agentRoute).not.toContain('path: "/agent/field"');
+    expect(agentRoute).not.toContain('title: "采集字段"');
 
     expect(ruleApi).toContain('"/admin/strategy/set/list"');
     expect(ruleApi).toContain('"/admin/strategy/list"');
@@ -149,8 +149,8 @@ describe("strategy engine and security detection pages", () => {
     expect(agentApi).toContain('"/admin/agent/approve"');
     expect(agentApi).toContain('"/admin/agent/dispatch"');
     expect(agentApi).toContain('"/admin/agent/reject"');
-    expect(agentApi).toContain('"/admin/agent/task/list"');
-    expect(agentApi).toContain('"/admin/agent/shard/list"');
+    expect(agentApi).not.toContain('"/admin/agent/task/list"');
+    expect(agentApi).not.toContain('"/admin/agent/shard/list"');
     expect(dataIntegrationApi).toContain('"/admin/data-integration/clean/sample"');
     expect(ruleApi).not.toContain('"/admin/strategy/data-source/');
     expect(ruleApi).not.toContain('"/admin/strategy/data-clean/');
@@ -266,7 +266,7 @@ describe("strategy engine and security detection pages", () => {
     expect(ingestTaskPage).toContain("sampleRatio");
     expect(ingestTaskPage).toContain("rule-clean-parse-depth");
     expect(ingestTaskPage).toContain("保留原始数据会输出原始数据到下游");
-    expect(ingestTaskPage).toContain("过滤字段来自采样字段");
+    expect(ingestTaskPage).toContain("过滤字段来自当前任务的合并字段");
     expect(ingestTaskPage).toContain("导入嵌套 JSON 示例");
     expect(ingestTaskPage).toContain("payload.user.profile.email");
     expect(ingestTaskPage).toContain("输入配置");
@@ -296,9 +296,10 @@ describe("strategy engine and security detection pages", () => {
     expect(ingestTaskPage).toContain("AND");
     expect(ingestTaskPage).toContain("OR");
     expect(ingestTaskPage).toContain("fieldCleanRows");
-    expect(ingestTaskPage).toContain("getAgentFieldListApi");
-    expect(ingestTaskPage).toContain("同步已采集字段");
+    expect(ingestTaskPage).toContain("getDataIntegrationCleanTaskFieldListApi");
+    expect(ingestTaskPage).toContain("刷新采集字段");
     expect(ingestTaskPage).toContain("loadAgentFields");
+    expect(ingestTaskPage).toContain("fieldSourceSummary");
     expect(ingestTaskPage).toContain("buildFieldCleanSteps");
     expect(ingestTaskPage).toContain("原始字段");
     expect(ingestTaskPage).toContain("字段名称");
@@ -390,22 +391,15 @@ describe("strategy engine and security detection pages", () => {
     expect(outputLogPage).toContain("getStrategyOutputLogListApi");
     expect(eventQueuePage).toContain('defineOptions({ name: "StrategyEventQueue" })');
     expect(eventQueuePage).toContain("retryStrategyEventQueueApi");
-    expect(agentPage).toContain('defineOptions({ name: "AgentWorkbench" })');
+    expect(agentPage).toContain('defineOptions({ name: "AgentNode" })');
     expect(agentPage).toContain("getAgentListApi");
     expect(agentPage).toContain("approveAgentApi");
     expect(agentPage).toContain("setAgentDispatchApi");
     expect(agentPage).toContain("rejectAgentApi");
-    expect(agentPage).toContain("在线 Agent");
-    expect(agentPage).toContain("运行任务");
-    expect(agentPage).toContain("执行分片");
-    expect(readSource("../agent/node/index.vue")).toContain('defineOptions({ name: "AgentNode" })');
-    expect(readSource("../agent/task/index.vue")).toContain('defineOptions({ name: "AgentTask" })');
-    expect(readSource("../agent/shard/index.vue")).toContain(
-      'defineOptions({ name: "AgentShard" })',
-    );
-    expect(readSource("../agent/field/index.vue")).toContain(
-      'defineOptions({ name: "AgentField" })',
-    );
+    expect(agentPage).toContain("节点管理");
+    expect(agentPage).toContain("节点详情");
+    expect(agentPage).toContain("证书指纹");
+    expect(agentPage).toContain("showAgentDetail");
     expect(eventSchemaPage).toContain("handleEdit");
     expect(eventSchemaPage).toContain('defineOptions({ name: "DataIntegrationFieldTemplate" })');
     expect(eventSchemaPage).toContain("字段模板");

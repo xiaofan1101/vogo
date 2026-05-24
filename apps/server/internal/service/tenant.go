@@ -22,6 +22,8 @@ import (
 
 	v1 "vogo/api/admin/tenant"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -165,9 +167,11 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 		MaxApps    int64 `json:"maxApps"`
 	}
 	if packageId != "" {
-		_ = g.DB().Ctx(ctx).Raw(
-			`SELECT max_users, max_storage, max_apps FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`, packageId,
-		).Scan(&pkg)
+		pkgCols := dao.TenantPackage.Columns()
+		_ = dao.TenantPackage.Ctx(ctx).
+			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage, pkgCols.MaxApps).
+			Where(do.TenantPackage{Id: packageId}).
+			Scan(&pkg)
 	}
 
 	// 查询覆盖值
@@ -176,9 +180,11 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 		QuotaValue int64  `json:"quotaValue"`
 	}
 	var overrides []quotaRow
-	_ = g.DB().Ctx(ctx).Raw(
-		`SELECT quota_key, quota_value FROM public.tenant_quota WHERE tenant_id = $1 AND deleted_at IS NULL`, tenantId,
-	).Scan(&overrides)
+	quotaCols := dao.TenantQuota.Columns()
+	_ = dao.TenantQuota.Ctx(ctx).
+		Fields(quotaCols.QuotaKey, quotaCols.QuotaValue).
+		Where(do.TenantQuota{TenantId: tenantId}).
+		Scan(&overrides)
 
 	overrideMap := make(map[string]int64)
 	for _, o := range overrides {
@@ -313,10 +319,9 @@ func (s *sTenant) getEffectiveQuotaLimit(ctx context.Context, tenantId, key stri
 		return 0, err
 	}
 
-	overrideVal, err := g.DB().Ctx(ctx).Raw(
-		`SELECT quota_value FROM public.tenant_quota WHERE tenant_id = $1 AND quota_key = $2 AND deleted_at IS NULL`,
-		tenantId, key,
-	).Value()
+	overrideVal, err := dao.TenantQuota.Ctx(ctx).
+		Where(do.TenantQuota{TenantId: tenantId, QuotaKey: key}).
+		Value(dao.TenantQuota.Columns().QuotaValue)
 	if err != nil {
 		return 0, err
 	}
@@ -506,25 +511,22 @@ func (s *sTenant) NotifyQuotaThreshold(ctx context.Context, tenantId, key string
 	}
 
 	remark := fmt.Sprintf("quota:%s:%s", key, level)
-	countVal, err := g.DB().Ctx(ctx).Raw(
-		`SELECT COUNT(*) FROM admin_notice WHERE tenant_id = $1 AND remark = $2 AND deleted_at IS NULL`,
-		tenantId, remark,
-	).Value()
+	count, err := dao.AdminNotice.Ctx(ctx).
+		Where(do.AdminNotice{TenantId: tenantId, Remark: remark}).
+		Count()
 	if err != nil {
 		return err
 	}
-	if countVal.Int() > 0 {
+	if count > 0 {
 		return nil
 	}
 
 	title := fmt.Sprintf("配额使用已达到 %s%%", level)
 	content := fmt.Sprintf("租户 %s 的 %s 配额使用量已达到 %s%%（%d/%d），请及时处理。", tenantId, quotaDisplayName(key), level, usage, limit)
-	_, err = g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO admin_notice
-			(id, tenant_id, title, content, type, status, sort, remark, created_at)
-		 VALUES ($1, $2, $3, $4, 2, 1, 0, $5, $6)`,
-		utility.GenID(), tenantId, title, content, remark, time.Now(),
-	)
+	_, err = dao.AdminNotice.Ctx(ctx).Data(do.AdminNotice{
+		Id: utility.GenID(), TenantId: tenantId, Title: title, Content: content,
+		Type: 2, Status: 1, Sort: 0, Remark: remark,
+	}).Insert()
 	return err
 }
 
@@ -552,10 +554,8 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	// 判断是创建还是更新：查询数据库看 Id 是否已存在
 	isUpdate := false
 	if req.Id != "" {
-		existVal, _ := g.DB().Ctx(ctx).Raw(
-			`SELECT COUNT(*) FROM public.tenant WHERE id = $1 AND deleted_at IS NULL`, req.Id,
-		).Value()
-		isUpdate = existVal.Int() > 0
+		existCount, _ := dao.Tenant.Ctx(ctx).Where(do.Tenant{Id: req.Id}).Count()
+		isUpdate = existCount > 0
 	}
 
 	if isUpdate {
@@ -854,12 +854,11 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 	}
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
 
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`UPDATE public.tenant SET status=$1, updated_by=$2, updated_at=$3 WHERE id=$4 AND deleted_at IS NULL`,
-		status, userId, now, id,
-	)
+	_, err := dao.Tenant.Ctx(ctx).
+		Where(do.Tenant{Id: id}).
+		Data(do.Tenant{Status: status, UpdatedBy: userId}).
+		Update()
 	if err == nil {
 		_ = Audit().RecordPlatform(ctx, "tenant", "status", id, nil, map[string]interface{}{"status": status})
 	}
@@ -942,16 +941,14 @@ func (s *sTenant) Renew(ctx context.Context, req *v1.TenantRenewReq) (*v1.Tenant
 
 // RenewRecords 获取租户续费记录。
 func (s *sTenant) RenewRecords(ctx context.Context, req *v1.TenantRenewRecordListReq) (*v1.TenantRenewRecordListRes, error) {
-	where := "tenant_id = $1"
-	args := []interface{}{req.TenantId}
-
-	totalVal, err := g.DB().Ctx(ctx).Raw(
-		"SELECT COUNT(*) FROM public.tenant_renewal_record WHERE "+where,
-		args...,
-	).Value()
+	total, err := dao.TenantRenewalRecord.Ctx(ctx).
+		Where(do.TenantRenewalRecord{TenantId: req.TenantId}).
+		Count()
 	if err != nil {
 		return nil, err
 	}
+
+	args := []interface{}{req.TenantId}
 
 	offset := (req.Page - 1) * req.PageSize
 	args = append(args, req.PageSize, offset)
@@ -973,7 +970,7 @@ func (s *sTenant) RenewRecords(ctx context.Context, req *v1.TenantRenewRecordLis
 	if items == nil {
 		items = []v1.TenantRenewRecordItem{}
 	}
-	return &v1.TenantRenewRecordListRes{Items: items, Total: totalVal.Int()}, nil
+	return &v1.TenantRenewRecordListRes{Items: items, Total: total}, nil
 }
 
 // QuotaEdit 更新租户配额覆盖
@@ -995,22 +992,19 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *v1.TenantQuotaEditReq) err
 			}
 		} else {
 			// 尝试更新，如果不存在则插入
-			result, err := g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE public.tenant_quota SET quota_value=$1, updated_by=$2, updated_at=$3
-				 WHERE tenant_id=$4 AND quota_key=$5 AND deleted_at IS NULL`,
-				*q.Value, userId, now, req.TenantId, q.Key,
-			)
+			result, err := dao.TenantQuota.Ctx(ctx).
+				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key}).
+				Data(do.TenantQuota{QuotaValue: *q.Value, UpdatedBy: userId}).
+				Update()
 			if err != nil {
 				return err
 			}
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
 				id := fmt.Sprintf("%d", utility.GenID())
-				_, err = g.DB().Ctx(ctx).Exec(ctx,
-					`INSERT INTO public.tenant_quota (id, tenant_id, quota_key, quota_value, created_by, created_at)
-					 VALUES ($1, $2, $3, $4, $5, $6)`,
-					id, req.TenantId, q.Key, *q.Value, userId, now,
-				)
+				_, err = dao.TenantQuota.Ctx(ctx).Data(do.TenantQuota{
+					Id: id, TenantId: req.TenantId, QuotaKey: q.Key, QuotaValue: *q.Value, CreatedBy: userId,
+				}).Insert()
 				if err != nil {
 					return err
 				}

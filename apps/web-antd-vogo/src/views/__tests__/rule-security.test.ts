@@ -99,6 +99,18 @@ describe("strategy engine and security detection pages", () => {
     expect(agentRoute).toContain('name: "AgentWorkbench"');
     expect(agentRoute).toContain('path: "/agent/workbench"');
     expect(agentRoute).toContain('title: "工作台"');
+    expect(agentRoute).toContain('name: "AgentNode"');
+    expect(agentRoute).toContain('path: "/agent/node"');
+    expect(agentRoute).toContain('title: "节点管理"');
+    expect(agentRoute).toContain('name: "AgentTask"');
+    expect(agentRoute).toContain('path: "/agent/task"');
+    expect(agentRoute).toContain('title: "运行任务"');
+    expect(agentRoute).toContain('name: "AgentShard"');
+    expect(agentRoute).toContain('path: "/agent/shard"');
+    expect(agentRoute).toContain('title: "执行分片"');
+    expect(agentRoute).toContain('name: "AgentField"');
+    expect(agentRoute).toContain('path: "/agent/field"');
+    expect(agentRoute).toContain('title: "采集字段"');
 
     expect(ruleApi).toContain('"/admin/strategy/set/list"');
     expect(ruleApi).toContain('"/admin/strategy/list"');
@@ -386,6 +398,14 @@ describe("strategy engine and security detection pages", () => {
     expect(agentPage).toContain("在线 Agent");
     expect(agentPage).toContain("运行任务");
     expect(agentPage).toContain("执行分片");
+    expect(readSource("../agent/node/index.vue")).toContain('defineOptions({ name: "AgentNode" })');
+    expect(readSource("../agent/task/index.vue")).toContain('defineOptions({ name: "AgentTask" })');
+    expect(readSource("../agent/shard/index.vue")).toContain(
+      'defineOptions({ name: "AgentShard" })',
+    );
+    expect(readSource("../agent/field/index.vue")).toContain(
+      'defineOptions({ name: "AgentField" })',
+    );
     expect(eventSchemaPage).toContain("handleEdit");
     expect(eventSchemaPage).toContain('defineOptions({ name: "DataIntegrationFieldTemplate" })');
     expect(eventSchemaPage).toContain("字段模板");

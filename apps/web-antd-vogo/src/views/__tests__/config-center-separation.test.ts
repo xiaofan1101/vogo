@@ -72,6 +72,10 @@ describe("config menu separation", () => {
     expect(systemRoute).toContain('path: "/system/app-config"');
     expect(agentRoute).toContain('title: "Agent 管理"');
     expect(agentRoute).toContain('path: "/agent/workbench"');
+    expect(agentRoute).toContain('path: "/agent/node"');
+    expect(agentRoute).toContain('path: "/agent/task"');
+    expect(agentRoute).toContain('path: "/agent/shard"');
+    expect(agentRoute).toContain('path: "/agent/field"');
     expect(dataIntegrationRoute).toContain('path: "/data-integration/config"');
     expect(dataIntegrationRoute).not.toContain('path: "/data-integration/agent"');
     expect(strategyRoute).toContain('path: "/strategy/config"');
@@ -105,6 +109,10 @@ describe("config menu separation", () => {
     expect(sharedSql).toContain("'AppConfigManagement', '应用配置', '/system/app-config'");
     expect(sharedSql).toContain("'AgentManagement', 'Agent 管理', '/agent'");
     expect(sharedSql).toContain("'AgentWorkbench', '工作台', '/agent/workbench'");
+    expect(sharedSql).toContain("'AgentNode', '节点管理', '/agent/node'");
+    expect(sharedSql).toContain("'AgentTask', '运行任务', '/agent/task'");
+    expect(sharedSql).toContain("'AgentShard', '执行分片', '/agent/shard'");
+    expect(sharedSql).toContain("'AgentField', '采集字段', '/agent/field'");
     expect(sharedSql).toContain("'system:app-config:list'");
     expect(sharedSql).toContain("'agent:list'");
     expect(sharedSql).toContain("'agent:approve'");

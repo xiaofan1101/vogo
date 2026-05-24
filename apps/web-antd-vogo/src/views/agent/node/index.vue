@@ -125,7 +125,7 @@ function handleReject(record: AgentApi.AgentItem, status: "rejected" | "revoked"
     content:
       status === "rejected"
         ? `拒绝 ${record.agentId} 后，该节点不能被调度。`
-        : `吊销 ${record.agentId} 后，该节点证书不再允许接入。`,
+        : `吊销 ${record.agentId} 后，该节点不能再接收调度任务。`,
     okButtonProps: { danger: true },
     title: status === "rejected" ? "拒绝 Agent" : "吊销 Agent",
     onOk: () =>
@@ -294,11 +294,6 @@ onMounted(loadData);
         <a-descriptions-item label="批准时间">
           {{ emptyText(selectedAgent.approvedAt) }}
         </a-descriptions-item>
-        <a-descriptions-item label="证书指纹" :span="2">
-          <span class="agent-node-fingerprint">
-            {{ emptyText(selectedAgent.certificateFingerprint) }}
-          </span>
-        </a-descriptions-item>
         <a-descriptions-item label="节点能力" :span="2">
           <a-space v-if="selectedAgent.capabilities.length > 0" wrap>
             <a-tag v-for="item in selectedAgent.capabilities" :key="item" color="blue">
@@ -326,10 +321,6 @@ onMounted(loadData);
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-}
-
-.agent-node-fingerprint {
-  word-break: break-all;
 }
 
 @media (max-width: 1280px) {

@@ -398,7 +398,7 @@ describe("strategy engine and security detection pages", () => {
     expect(agentPage).toContain("rejectAgentApi");
     expect(agentPage).toContain("节点管理");
     expect(agentPage).toContain("节点详情");
-    expect(agentPage).toContain("证书指纹");
+    expect(agentPage).not.toContain("证书指纹");
     expect(agentPage).toContain("showAgentDetail");
     expect(eventSchemaPage).toContain("handleEdit");
     expect(eventSchemaPage).toContain('defineOptions({ name: "DataIntegrationFieldTemplate" })');

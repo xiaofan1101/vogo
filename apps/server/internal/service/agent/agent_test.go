@@ -20,6 +20,15 @@ func TestComputeAgentManagementUsesGoFrameOrm(t *testing.T) {
 			t.Fatalf("agent service should contain %q", want)
 		}
 	}
+	for _, want := range []string{
+		"agent.auth.clockSkewSeconds",
+		"agent.auth.requireMtls",
+		"agent.auth.enrollTokens",
+	} {
+		if strings.Contains(source, want) {
+			t.Fatalf("agent service should not depend on removed auth config key %q", want)
+		}
+	}
 	if strings.Contains(source, "g.DB()") {
 		t.Fatal("agent service should use generated dao/do instead of g.DB()")
 	}

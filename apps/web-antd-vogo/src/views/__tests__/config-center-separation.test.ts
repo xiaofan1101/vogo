@@ -58,6 +58,7 @@ describe("config menu separation", () => {
     expect(existsSync(routePath("../data-integration/config/index.vue"))).toBe(true);
     expect(existsSync(routePath("../strategy/config/index.vue"))).toBe(true);
     expect(existsSync(routePath("../agent/node/index.vue"))).toBe(true);
+    expect(existsSync(routePath("../agent/config/index.vue"))).toBe(false);
     expect(existsSync(routePath("../agent/workbench/index.vue"))).toBe(false);
     expect(existsSync(routePath("../agent/task/index.vue"))).toBe(false);
     expect(existsSync(routePath("../agent/shard/index.vue"))).toBe(false);
@@ -75,6 +76,7 @@ describe("config menu separation", () => {
     expect(systemRoute).toContain('path: "/system/app-config"');
     expect(agentRoute).toContain('title: "Agent 管理"');
     expect(agentRoute).toContain('path: "/agent/node"');
+    expect(agentRoute).not.toContain('path: "/agent/config"');
     expect(agentRoute).not.toContain('path: "/agent/workbench"');
     expect(agentRoute).not.toContain('path: "/agent/task"');
     expect(agentRoute).not.toContain('path: "/agent/shard"');
@@ -92,6 +94,7 @@ describe("config menu separation", () => {
     expect(agentApi).toContain('"/admin/agent/list"');
     expect(agentApi).toContain('"/admin/agent/approve"');
     expect(agentApi).toContain('"/admin/agent/dispatch"');
+    expect(agentApi).not.toContain('"/admin/agent/config"');
     expect(appConfigPage).toContain("<AppConfigTable");
     expect(appConfigTable).not.toContain("应用编码");
     expect(appConfigTable).not.toContain("命名空间");
@@ -112,6 +115,7 @@ describe("config menu separation", () => {
     expect(sharedSql).toContain("'AppConfigManagement', '应用配置', '/system/app-config'");
     expect(sharedSql).toContain("'AgentManagement', 'Agent 管理', '/agent'");
     expect(sharedSql).toContain("'AgentNode', '节点管理', '/agent/node'");
+    expect(sharedSql).not.toContain("'AgentConfig', '接入配置', '/agent/config'");
     expect(sharedSql).not.toContain("'AgentWorkbench', '工作台', '/agent/workbench'");
     expect(sharedSql).not.toContain("'AgentTask', '运行任务', '/agent/task'");
     expect(sharedSql).not.toContain("'AgentShard', '执行分片', '/agent/shard'");
@@ -120,6 +124,9 @@ describe("config menu separation", () => {
     expect(sharedSql).toContain("'system:app-config:list'");
     expect(sharedSql).toContain("'agent:list'");
     expect(sharedSql).toContain("'agent:approve'");
+    expect(sharedSql).not.toContain("'agent:config:view'");
+    expect(sharedSql).not.toContain("'agent:config:edit'");
+    expect(sharedSql).not.toContain("'agent.auth.enrollTokens'");
     expect(sharedSql).not.toContain("'ConfigCenter', '配置中心', '/config-center'");
     expect(sharedSql).not.toContain("'/config-center/config'");
     expect(sharedSql).not.toContain("'config-center:config:list'");

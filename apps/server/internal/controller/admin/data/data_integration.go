@@ -4,7 +4,6 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/data"
-	"vogo/internal/model"
 	"vogo/internal/service"
 )
 
@@ -102,26 +101,4 @@ func (c *cDataIntegration) FieldTemplateStatus(ctx context.Context, req *v1.Data
 
 func (c *cDataIntegration) Ingest(ctx context.Context, req *v1.DataIntegrationIngestReq) (res *v1.DataIntegrationIngestRes, err error) {
 	return service.DataIntegration().Ingest(ctx, req)
-}
-
-func (c *cDataIntegration) AgentEnroll(ctx context.Context, req *v1.DataIntegrationAgentEnrollReq) (res *v1.DataIntegrationAgentEnrollRes, err error) {
-	data, err := service.DataIntegration().AgentEnroll(ctx, model.AgentEnrollInput{
-		AgentId:      req.AgentId,
-		Hostname:     req.Hostname,
-		Capabilities: req.Capabilities,
-		EnrollToken:  req.EnrollToken,
-		CsrPem:       req.CsrPem,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.DataIntegrationAgentEnrollRes{
-		AgentId:          data.AgentId,
-		CertificatePem:   data.CertificatePem,
-		CaCertificatePem: data.CaCertificatePem,
-		Fingerprint:      data.Fingerprint,
-		DispatchAllowed:  data.DispatchAllowed,
-		Capabilities:     data.Capabilities,
-		AllowedIpCidrs:   data.AllowedIpCidrs,
-	}, nil
 }

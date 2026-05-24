@@ -6,7 +6,6 @@ export namespace AgentApi {
     approvedAt: string;
     availableSlots: number;
     capabilities: string[];
-    certificateFingerprint: string;
     dispatchAllowed: boolean;
     dispatchStatus: string;
     hostname: string;
@@ -41,7 +40,6 @@ export namespace AgentApi {
     typeStats: Record<string, number>;
   }
 }
-
 export async function getAgentListApi(params?: AgentApi.AgentListParams) {
   return requestClient.get<{ items: AgentApi.AgentItem[]; total: number }>("/admin/agent/list", {
     params,

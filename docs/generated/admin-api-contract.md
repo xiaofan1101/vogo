@@ -234,7 +234,6 @@
 | `GET`  | `/api/v1/cms/article/detail`                           | `PortalArticleDetailReq`                | `public`                                                                                  | 获取官网文章详情          |
 | `GET`  | `/api/v1/cms/articles`                                 | `PortalArticleListReq`                  | `public`                                                                                  | 获取官网文章列表          |
 | `GET`  | `/api/v1/cms/home`                                     | `PortalHomeReq`                         | `public`                                                                                  | 获取官网首页内容          |
-| `POST` | `/api/v1/data-integration/agent/enroll`                | `DataIntegrationAgentEnrollReq`         | `public`                                                                                  | Agent注册                 |
 | `POST` | `/api/v1/data-integration/ingest`                      | `DataIntegrationIngestReq`              | `public`                                                                                  | HTTP 数据输入事件         |
 | `POST` | `/api/v1/member/login`                                 | `PortalMemberLoginReq`                  | `public`                                                                                  | 官网会员登录              |
 | `GET`  | `/api/v1/member/profile`                               | `PortalMemberProfileReq`                | `public`                                                                                  | 获取官网会员资料          |

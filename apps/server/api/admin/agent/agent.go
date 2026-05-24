@@ -17,22 +17,21 @@ type AgentListRes struct {
 }
 
 type DataIntegrationAgentItem struct {
-	AgentId                string   `json:"agentId"`
-	Hostname               string   `json:"hostname"`
-	Version                string   `json:"version"`
-	Capabilities           []string `json:"capabilities"`
-	CertificateFingerprint string   `json:"certificateFingerprint"`
-	RegisterStatus         string   `json:"registerStatus"`
-	DispatchStatus         string   `json:"dispatchStatus"`
-	DispatchAllowed        bool     `json:"dispatchAllowed"`
-	OnlineStatus           string   `json:"onlineStatus"`
-	Online                 bool     `json:"online"`
-	TotalSlots             int      `json:"totalSlots"`
-	AvailableSlots         int      `json:"availableSlots"`
-	LastSeenAt             string   `json:"lastSeenAt"`
-	RegisteredAt           string   `json:"registeredAt"`
-	ApprovedAt             string   `json:"approvedAt"`
-	Remark                 string   `json:"remark"`
+	AgentId         string   `json:"agentId"`
+	Hostname        string   `json:"hostname"`
+	Version         string   `json:"version"`
+	Capabilities    []string `json:"capabilities"`
+	RegisterStatus  string   `json:"registerStatus"`
+	DispatchStatus  string   `json:"dispatchStatus"`
+	DispatchAllowed bool     `json:"dispatchAllowed"`
+	OnlineStatus    string   `json:"onlineStatus"`
+	Online          bool     `json:"online"`
+	TotalSlots      int      `json:"totalSlots"`
+	AvailableSlots  int      `json:"availableSlots"`
+	LastSeenAt      string   `json:"lastSeenAt"`
+	RegisteredAt    string   `json:"registeredAt"`
+	ApprovedAt      string   `json:"approvedAt"`
+	Remark          string   `json:"remark"`
 }
 
 type AgentApproveReq struct {

@@ -64,22 +64,21 @@ func toApiAgentItems(items []model.AgentItem) []v1.DataIntegrationAgentItem {
 	result := make([]v1.DataIntegrationAgentItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.DataIntegrationAgentItem{
-			AgentId:                item.AgentId,
-			Hostname:               item.Hostname,
-			Version:                item.Version,
-			Capabilities:           item.Capabilities,
-			CertificateFingerprint: item.CertificateFingerprint,
-			RegisterStatus:         item.RegisterStatus,
-			DispatchStatus:         item.DispatchStatus,
-			DispatchAllowed:        item.DispatchAllowed,
-			OnlineStatus:           item.OnlineStatus,
-			Online:                 item.Online,
-			TotalSlots:             item.TotalSlots,
-			AvailableSlots:         item.AvailableSlots,
-			LastSeenAt:             item.LastSeenAt,
-			RegisteredAt:           item.RegisteredAt,
-			ApprovedAt:             item.ApprovedAt,
-			Remark:                 item.Remark,
+			AgentId:         item.AgentId,
+			Hostname:        item.Hostname,
+			Version:         item.Version,
+			Capabilities:    item.Capabilities,
+			RegisterStatus:  item.RegisterStatus,
+			DispatchStatus:  item.DispatchStatus,
+			DispatchAllowed: item.DispatchAllowed,
+			OnlineStatus:    item.OnlineStatus,
+			Online:          item.Online,
+			TotalSlots:      item.TotalSlots,
+			AvailableSlots:  item.AvailableSlots,
+			LastSeenAt:      item.LastSeenAt,
+			RegisteredAt:    item.RegisteredAt,
+			ApprovedAt:      item.ApprovedAt,
+			Remark:          item.Remark,
 		})
 	}
 	return result

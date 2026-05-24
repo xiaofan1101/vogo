@@ -71,3 +71,9 @@ skills-lock.json
 
 /apps/docker/*/data
 /apps/docker/kafka/*/data
+
+# Agent runtime credentials generated during local debugging.
+/apps/agent/manifest/config/credentials/
+/apps/server/manifest/config/agent_ca.crt
+/apps/server/manifest/config/agent_ca.key
+/apps/server/manifest/config/agent_registry.json

@@ -94,21 +94,20 @@ func (s *sAgent) FieldList(ctx context.Context, in model.AgentFieldListInput) (*
 
 func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.AgentItem, error) {
 	type agentRow struct {
-		AgentId                string    `json:"agent_id"`
-		Hostname               string    `json:"hostname"`
-		Version                string    `json:"version"`
-		Capabilities           string    `json:"capabilities"`
-		CertificateFingerprint string    `json:"certificate_fingerprint"`
-		RegisterStatus         string    `json:"register_status"`
-		DispatchStatus         string    `json:"dispatch_status"`
-		OnlineStatus           string    `json:"online_status"`
-		Online                 bool      `json:"online"`
-		TotalSlots             int       `json:"total_slots"`
-		AvailableSlots         int       `json:"available_slots"`
-		LastSeenAt             time.Time `json:"last_seen_at"`
-		RegisteredAt           time.Time `json:"registered_at"`
-		ApprovedAt             time.Time `json:"approved_at"`
-		Remark                 string    `json:"remark"`
+		AgentId        string    `json:"agent_id"`
+		Hostname       string    `json:"hostname"`
+		Version        string    `json:"version"`
+		Capabilities   string    `json:"capabilities"`
+		RegisterStatus string    `json:"register_status"`
+		DispatchStatus string    `json:"dispatch_status"`
+		OnlineStatus   string    `json:"online_status"`
+		Online         bool      `json:"online"`
+		TotalSlots     int       `json:"total_slots"`
+		AvailableSlots int       `json:"available_slots"`
+		LastSeenAt     time.Time `json:"last_seen_at"`
+		RegisteredAt   time.Time `json:"registered_at"`
+		ApprovedAt     time.Time `json:"approved_at"`
+		Remark         string    `json:"remark"`
 	}
 
 	dbModel := dao.SysComputeAgent.Ctx(ctx)
@@ -132,7 +131,7 @@ func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.Ag
 	var rows []agentRow
 	if err := dbModel.
 		Fields(`agent_id, hostname, version, capabilities::text AS capabilities,
-			certificate_fingerprint, register_status, dispatch_status,
+			register_status, dispatch_status,
 			CASE WHEN last_seen_at >= NOW() - INTERVAL '2 minutes' THEN 'online' ELSE 'offline' END AS online_status,
 			last_seen_at >= NOW() - INTERVAL '2 minutes' AS online,
 			total_slots, available_slots, last_seen_at, registered_at, approved_at, remark`).
@@ -144,22 +143,21 @@ func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.Ag
 	items := make([]model.AgentItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, model.AgentItem{
-			AgentId:                row.AgentId,
-			Hostname:               row.Hostname,
-			Version:                row.Version,
-			Capabilities:           parseJSONStrings(row.Capabilities),
-			CertificateFingerprint: row.CertificateFingerprint,
-			RegisterStatus:         row.RegisterStatus,
-			DispatchStatus:         row.DispatchStatus,
-			DispatchAllowed:        row.RegisterStatus == "approved" && row.DispatchStatus == "enabled",
-			OnlineStatus:           row.OnlineStatus,
-			Online:                 row.Online,
-			TotalSlots:             row.TotalSlots,
-			AvailableSlots:         row.AvailableSlots,
-			LastSeenAt:             formatDataIntegrationAgentTime(row.LastSeenAt),
-			RegisteredAt:           formatDataIntegrationAgentTime(row.RegisteredAt),
-			ApprovedAt:             formatDataIntegrationAgentTime(row.ApprovedAt),
-			Remark:                 row.Remark,
+			AgentId:         row.AgentId,
+			Hostname:        row.Hostname,
+			Version:         row.Version,
+			Capabilities:    parseJSONStrings(row.Capabilities),
+			RegisterStatus:  row.RegisterStatus,
+			DispatchStatus:  row.DispatchStatus,
+			DispatchAllowed: row.RegisterStatus == "approved" && row.DispatchStatus == "enabled",
+			OnlineStatus:    row.OnlineStatus,
+			Online:          row.Online,
+			TotalSlots:      row.TotalSlots,
+			AvailableSlots:  row.AvailableSlots,
+			LastSeenAt:      formatDataIntegrationAgentTime(row.LastSeenAt),
+			RegisteredAt:    formatDataIntegrationAgentTime(row.RegisteredAt),
+			ApprovedAt:      formatDataIntegrationAgentTime(row.ApprovedAt),
+			Remark:          row.Remark,
 		})
 	}
 	return items, nil
@@ -213,6 +211,13 @@ func tenantIdFromContext(ctx context.Context) string {
 		}
 	}
 	return "default"
+}
+
+func userIdFromContext(ctx context.Context) int64 {
+	if r := ghttp.RequestFromCtx(ctx); r != nil {
+		return r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	}
+	return 0
 }
 
 func parseJSONStrings(raw string) []string {

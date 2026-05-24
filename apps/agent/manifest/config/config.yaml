@@ -1,12 +1,6 @@
 agent:
-  # Agent 单独部署时使用自己的配置文件，不依赖 server 应用目录。
   id: "agent-local-1"
   serverUrl: "ws://127.0.0.1:8000/api/v1/data-integration/agent/ws"
-  # 首次启动使用注册令牌向 server 自动注册并换取客户端证书，后续复用本地证书。
-  enrollUrl: "http://127.0.0.1:8000/api/v1/data-integration/agent/enroll"
-  enrollToken: "dev-agent-enroll-token"
-  credentialDir: "./manifest/config/credentials"
-  tlsSkipVerify: false
   hostname: ""
   capabilities:
     - kafka

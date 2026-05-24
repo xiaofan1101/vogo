@@ -170,6 +170,9 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"agent:reject"})
 
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/agent/config", false)
+		t.Assert(ok, false)
+
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/agent/field/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"agent:field:list"})

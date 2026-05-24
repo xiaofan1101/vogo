@@ -34,9 +34,6 @@ var (
 
 			s := g.Server()
 			s.SetDumpRouterMap(false)
-			if err := service.DataIntegrationAgent().ConfigureServerTLS(ctx, s); err != nil {
-				g.Log().Warningf(ctx, "配置 agent mTLS 失败: %v", err)
-			}
 			s.SetServerRoot("resource/public/portal")
 			s.AddStaticPath("/admin", "resource/public/admin")
 			s.SetIndexFolder(false)
@@ -80,7 +77,6 @@ var (
 				group.Bind(admin.Portal.MemberProfile)
 				group.Group("/data-integration", func(group *ghttp.RouterGroup) {
 					group.Bind(dataIntegrationController.DataIntegration.Ingest)
-					group.Bind(dataIntegrationController.DataIntegration.AgentEnroll)
 				})
 				group.GET("/data-integration/agent/ws", service.DataIntegrationAgent().ServeWebSocket)
 

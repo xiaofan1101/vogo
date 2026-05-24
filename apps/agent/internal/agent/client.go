@@ -2,8 +2,6 @@ package agent
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"fmt"
 	"sync"
 	"time"
@@ -46,22 +44,7 @@ func NewClientWithRunner(config Config, runner TaskConfigRunner) *Client {
 }
 
 func (c *Client) Run(ctx context.Context) error {
-	credential, err := NewCredentialManager(c.config, nil).LoadOrEnroll(ctx)
-	if err != nil {
-		return err
-	}
-	if err := c.configureTLS(credential); err != nil {
-		return err
-	}
-	nonce, err := newAgentNonce()
-	if err != nil {
-		return err
-	}
-	header, err := BuildAuthHeaders(c.config, credential, time.Now(), nonce)
-	if err != nil {
-		return err
-	}
-	conn, _, err := c.dialer.DialContext(ctx, c.config.ServerURL, header)
+	conn, _, err := c.dialer.DialContext(ctx, c.config.ServerURL, nil)
 	if err != nil {
 		return fmt.Errorf("连接 rule server 失败: %w", err)
 	}
@@ -151,27 +134,6 @@ func (c *Client) handleEnvelope(ctx context.Context, envelope protocol.Envelope)
 		if err := c.runner.StopTask(ctx, payload.TaskId); err != nil {
 			return fmt.Errorf("停止任务失败: %w", err)
 		}
-	}
-	return nil
-}
-
-func (c *Client) configureTLS(credential *Credential) error {
-	if credential == nil {
-		return nil
-	}
-	cert, err := tls.X509KeyPair(credential.CertificatePEM, credential.PrivateKeyPEM)
-	if err != nil {
-		return fmt.Errorf("加载 agent TLS 客户端证书失败: %w", err)
-	}
-	rootCAs := x509.NewCertPool()
-	if len(credential.CACertPEM) > 0 && !rootCAs.AppendCertsFromPEM(credential.CACertPEM) {
-		return fmt.Errorf("加载 agent CA 证书失败")
-	}
-	c.dialer.TLSClientConfig = &tls.Config{
-		Certificates:       []tls.Certificate{cert},
-		RootCAs:            rootCAs,
-		InsecureSkipVerify: c.config.TLSSkipVerify,
-		MinVersion:         tls.VersionTLS12,
 	}
 	return nil
 }

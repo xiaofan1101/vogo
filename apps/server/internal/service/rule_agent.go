@@ -2,25 +2,11 @@ package service
 
 import (
 	"context"
-	"crypto"
-	"crypto/rand"
-	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
-	"math/big"
-	"net"
-	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +14,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/dao"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 )
 
 const (
@@ -302,11 +290,10 @@ type dataIntegrationAgentHeartbeatPayload struct {
 }
 
 type sDataIntegrationAgent struct {
-	runtime    *DataIntegrationAgentRuntime
-	mu         sync.Mutex
-	conns      map[string]*dataIntegrationAgentConn
-	assigned   map[string]map[int64]int64
-	authNonces map[string]time.Time
+	runtime  *DataIntegrationAgentRuntime
+	mu       sync.Mutex
+	conns    map[string]*dataIntegrationAgentConn
+	assigned map[string]map[int64]int64
 }
 
 type dataIntegrationAgentConn struct {
@@ -315,107 +302,14 @@ type dataIntegrationAgentConn struct {
 	mu      sync.Mutex
 }
 
-type dataIntegrationAgentAccessConfig struct {
-	ClockSkewSeconds int                               `json:"clockSkewSeconds"`
-	RegistryPath     string                            `json:"registryPath"`
-	RequireMTLS      bool                              `json:"requireMtls"`
-	CA               dataIntegrationAgentCAConfig      `json:"ca"`
-	EnrollTokens     []dataIntegrationAgentEnrollToken `json:"enrollTokens"`
-	Agents           []dataIntegrationAgentAccessItem  `json:"agents"`
-}
-
-type dataIntegrationAgentCAConfig struct {
-	CertPath     string `json:"certPath"`
-	KeyPath      string `json:"keyPath"`
-	AutoGenerate bool   `json:"autoGenerate"`
-	CommonName   string `json:"commonName"`
-}
-
-type dataIntegrationAgentEnrollToken struct {
-	Name           string   `json:"name"`
-	Token          string   `json:"token"`
-	Disabled       bool     `json:"disabled"`
-	AutoApprove    bool     `json:"autoApprove"`
-	Capabilities   []string `json:"capabilities"`
-	AllowedIpCidrs []string `json:"allowedIpCidrs"`
-	CertTTLHours   int      `json:"certTtlHours"`
-}
-
-type dataIntegrationAgentAccessItem struct {
-	AgentId                string   `json:"agentId"`
-	Secret                 string   `json:"secret"`
-	PreviousSecrets        []string `json:"previousSecrets"`
-	CertificateFingerprint string   `json:"certificateFingerprint"`
-	CertificatePem         string   `json:"certificatePem"`
-	Disabled               bool     `json:"disabled"`
-	AllowDispatch          bool     `json:"allowDispatch"`
-	Capabilities           []string `json:"capabilities"`
-	AllowedIpCidrs         []string `json:"allowedIpCidrs"`
-	EnabledHeartbeat       bool     `json:"enabledHeartbeat"`
-}
-
-type dataIntegrationAgentAccessGrant struct {
-	AgentId       string
-	AllowDispatch bool
-	Capabilities  []string
-}
-
-type dataIntegrationAgentAuthRequest struct {
-	AgentId                string
-	Timestamp              string
-	Nonce                  string
-	Path                   string
-	Signature              string
-	CertificateFingerprint string
-	ClientIp               string
-	PeerCertificates       []*x509.Certificate
-}
-
-type dataIntegrationAgentRegistry struct {
-	Agents []dataIntegrationAgentRegistryEntry `json:"agents"`
-}
-
-type dataIntegrationAgentRegistryEntry struct {
-	AgentId                string   `json:"agentId"`
-	Hostname               string   `json:"hostname"`
-	CertificateFingerprint string   `json:"certificateFingerprint"`
-	CertificatePem         string   `json:"certificatePem"`
-	AllowDispatch          bool     `json:"allowDispatch"`
-	Disabled               bool     `json:"disabled"`
-	Capabilities           []string `json:"capabilities"`
-	AllowedIpCidrs         []string `json:"allowedIpCidrs"`
-	RegisteredAt           string   `json:"registeredAt"`
-	UpdatedAt              string   `json:"updatedAt"`
-}
-
 var dataIntegrationAgentService = &sDataIntegrationAgent{
-	runtime:    NewDataIntegrationAgentRuntime(),
-	conns:      make(map[string]*dataIntegrationAgentConn),
-	assigned:   make(map[string]map[int64]int64),
-	authNonces: make(map[string]time.Time),
+	runtime:  NewDataIntegrationAgentRuntime(),
+	conns:    make(map[string]*dataIntegrationAgentConn),
+	assigned: make(map[string]map[int64]int64),
 }
 
 func DataIntegrationAgent() *sDataIntegrationAgent {
 	return dataIntegrationAgentService
-}
-
-func (s *sDataIntegrationAgent) ConfigureServerTLS(ctx context.Context, server *ghttp.Server) error {
-	config := loadDataIntegrationAgentAccessConfig(ctx)
-	if !config.RequireMTLS {
-		return nil
-	}
-	caCert, _, _, err := loadOrCreateDataIntegrationAgentCA(config.CA, time.Now())
-	if err != nil {
-		return err
-	}
-	clientCAs := x509.NewCertPool()
-	clientCAs.AddCert(caCert)
-	server.SetTLSConfig(&tls.Config{
-		ClientAuth: tls.VerifyClientCertIfGiven,
-		ClientCAs:  clientCAs,
-		MinVersion: tls.VersionTLS12,
-	})
-	return nil
 }
 
 func NewDataIntegrationAgentRuntime() *DataIntegrationAgentRuntime {
@@ -492,6 +386,19 @@ func (r *DataIntegrationAgentRuntime) RecordHeartbeat(payload dataIntegrationAge
 	status.AvailableSlots = payload.Slots.Available
 	status.LastSeenAt = time.Now()
 	r.agents[payload.AgentId] = status
+}
+
+func (r *DataIntegrationAgentRuntime) RecordAgentDispatch(agentId string, dispatchAllowed bool) {
+	if agentId == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	status := r.agents[agentId]
+	status.AgentId = agentId
+	status.DispatchAllowed = dispatchAllowed
+	status.LastSeenAt = time.Now()
+	r.agents[agentId] = status
 }
 
 func (r *DataIntegrationAgentRuntime) RecordShardLeases(leases []DataIntegrationAgentShardLease) {
@@ -794,22 +701,6 @@ func (s *sDataIntegrationAgent) unregisterConn(agentId string) {
 	delete(s.assigned, agentId)
 }
 
-func (s *sDataIntegrationAgent) consumeAuthNonce(key string, expiresAt time.Time) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := time.Now()
-	for nonceKey, expires := range s.authNonces {
-		if !expires.After(now) {
-			delete(s.authNonces, nonceKey)
-		}
-	}
-	if _, ok := s.authNonces[key]; ok {
-		return false
-	}
-	s.authNonces[key] = expiresAt
-	return true
-}
-
 func (s *sDataIntegrationAgent) HasConnections() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -928,6 +819,9 @@ func (c *dataIntegrationAgentConn) writeJSON(payload any) error {
 func dataIntegrationAgentCapacities(statuses []DataIntegrationAgentStatus) []DataIntegrationAgentCapacity {
 	capacities := make([]DataIntegrationAgentCapacity, 0, len(statuses))
 	for _, status := range statuses {
+		if !status.DispatchAllowed {
+			continue
+		}
 		capacities = append(capacities, DataIntegrationAgentCapacity{
 			AgentId:        status.AgentId,
 			AvailableSlots: status.AvailableSlots,
@@ -1161,208 +1055,16 @@ func (s *sRule) loadAgentStrategySinks(ctx context.Context, tenantId string, rul
 	return result, nil
 }
 
-func (s *sRule) AgentEnroll(ctx context.Context, in model.AgentEnrollInput) (*model.AgentEnrollOutput, error) {
-	config := loadDataIntegrationAgentAccessConfig(ctx)
-	res, err := enrollDataIntegrationAgent(ctx, in, config, time.Now())
-	if err != nil {
-		return nil, err
-	}
-	if err := persistComputeAgentRegistration(ctx, in, res); err != nil {
-		g.Log().Warningf(ctx, "持久化 agent 注册信息失败: %v", err)
-	}
-	return res, nil
-}
-
-func enrollDataIntegrationAgent(ctx context.Context, in model.AgentEnrollInput, config dataIntegrationAgentAccessConfig, now time.Time) (*model.AgentEnrollOutput, error) {
-	token, ok := findDataIntegrationAgentEnrollToken(config, in.EnrollToken)
-	if !ok {
-		return nil, fmt.Errorf("agent 注册令牌无效")
-	}
-	csr, err := parseDataIntegrationAgentCSR(in.CsrPem)
-	if err != nil {
-		return nil, err
-	}
-	if err := csr.CheckSignature(); err != nil {
-		return nil, fmt.Errorf("agent CSR 签名无效: %w", err)
-	}
-	if csr.Subject.CommonName != "" && csr.Subject.CommonName != in.AgentId {
-		return nil, fmt.Errorf("agent CSR 身份与请求不一致")
-	}
-	caCert, caKey, caCertPEM, err := loadOrCreateDataIntegrationAgentCA(config.CA, now)
-	if err != nil {
-		return nil, err
-	}
-	ttlHours := token.CertTTLHours
-	if ttlHours <= 0 {
-		ttlHours = 24 * 365
-	}
-	template := &x509.Certificate{
-		SerialNumber:          dataIntegrationAgentSerialNumber(),
-		Subject:               pkix.Name{CommonName: in.AgentId},
-		NotBefore:             now.Add(-time.Minute),
-		NotAfter:              now.Add(time.Duration(ttlHours) * time.Hour),
-		KeyUsage:              x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-		BasicConstraintsValid: true,
-	}
-	certDER, err := x509.CreateCertificate(rand.Reader, template, caCert, csr.PublicKey, caKey)
-	if err != nil {
-		return nil, fmt.Errorf("签发 agent 证书失败: %w", err)
-	}
-	cert, err := x509.ParseCertificate(certDER)
-	if err != nil {
-		return nil, err
-	}
-	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
-	fingerprint := dataIntegrationAgentCertificateFingerprint(cert)
-	capabilities := intersectDataIntegrationAgentStrings(in.Capabilities, token.Capabilities)
-	if len(capabilities) == 0 {
-		capabilities = normalizeDataIntegrationAgentStrings(token.Capabilities)
-	}
-	registry, err := loadDataIntegrationAgentRegistry(config.RegistryPath)
-	if err != nil {
-		return nil, err
-	}
-	timestamp := now.Format(time.RFC3339)
-	registry.Upsert(dataIntegrationAgentRegistryEntry{
-		AgentId:                in.AgentId,
-		Hostname:               in.Hostname,
-		CertificateFingerprint: fingerprint,
-		CertificatePem:         certPEM,
-		AllowDispatch:          token.AutoApprove,
-		Disabled:               false,
-		Capabilities:           capabilities,
-		AllowedIpCidrs:         normalizeDataIntegrationAgentStrings(token.AllowedIpCidrs),
-		RegisteredAt:           timestamp,
-		UpdatedAt:              timestamp,
-	})
-	if err := saveDataIntegrationAgentRegistry(config.RegistryPath, registry); err != nil {
-		return nil, err
-	}
-	return &model.AgentEnrollOutput{
-		AgentId:          in.AgentId,
-		CertificatePem:   certPEM,
-		CaCertificatePem: string(caCertPEM),
-		Fingerprint:      fingerprint,
-		DispatchAllowed:  token.AutoApprove,
-		Capabilities:     capabilities,
-		AllowedIpCidrs:   normalizeDataIntegrationAgentStrings(token.AllowedIpCidrs),
-	}, nil
-}
-
-func findDataIntegrationAgentEnrollToken(config dataIntegrationAgentAccessConfig, token string) (dataIntegrationAgentEnrollToken, bool) {
-	for _, item := range config.EnrollTokens {
-		if !item.Disabled && strings.TrimSpace(item.Token) != "" && strings.TrimSpace(item.Token) == token {
-			item.Capabilities = normalizeDataIntegrationAgentStrings(item.Capabilities)
-			item.AllowedIpCidrs = normalizeDataIntegrationAgentStrings(item.AllowedIpCidrs)
-			return item, true
-		}
-	}
-	return dataIntegrationAgentEnrollToken{}, false
-}
-
-func parseDataIntegrationAgentCSR(csrPEM string) (*x509.CertificateRequest, error) {
-	block, _ := pem.Decode([]byte(csrPEM))
-	if block == nil {
-		return nil, fmt.Errorf("agent CSR PEM 无效")
-	}
-	return x509.ParseCertificateRequest(block.Bytes)
-}
-
-func loadOrCreateDataIntegrationAgentCA(config dataIntegrationAgentCAConfig, now time.Time) (*x509.Certificate, *rsa.PrivateKey, []byte, error) {
-	if config.CertPath != "" && config.KeyPath != "" {
-		if cert, key, certPEM, err := loadDataIntegrationAgentCA(config.CertPath, config.KeyPath); err == nil {
-			return cert, key, certPEM, nil
-		} else if !config.AutoGenerate {
-			return nil, nil, nil, err
-		}
-	}
-	if !config.AutoGenerate {
-		return nil, nil, nil, fmt.Errorf("agent CA 不存在且未启用自动生成")
-	}
-	if config.CommonName == "" {
-		config.CommonName = "vogo-agent-ca"
-	}
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	template := &x509.Certificate{
-		SerialNumber:          dataIntegrationAgentSerialNumber(),
-		Subject:               pkix.Name{CommonName: config.CommonName},
-		NotBefore:             now.Add(-time.Minute),
-		NotAfter:              now.AddDate(10, 0, 0),
-		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
-		IsCA:                  true,
-		BasicConstraintsValid: true,
-	}
-	certDER, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	cert, err := x509.ParseCertificate(certDER)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER})
-	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
-	if config.CertPath != "" && config.KeyPath != "" {
-		if err := os.MkdirAll(filepath.Dir(config.CertPath), 0o700); err != nil {
-			return nil, nil, nil, err
-		}
-		if err := os.WriteFile(config.CertPath, certPEM, 0o644); err != nil {
-			return nil, nil, nil, err
-		}
-		if err := os.WriteFile(config.KeyPath, keyPEM, 0o600); err != nil {
-			return nil, nil, nil, err
-		}
-	}
-	return cert, key, certPEM, nil
-}
-
-func loadDataIntegrationAgentCA(certPath, keyPath string) (*x509.Certificate, *rsa.PrivateKey, []byte, error) {
-	certPEM, err := os.ReadFile(certPath)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	keyPEM, err := os.ReadFile(keyPath)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	cert, err := parseDataIntegrationAgentCertificatePEM(string(certPEM))
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	keyBlock, _ := pem.Decode(keyPEM)
-	if keyBlock == nil {
-		return nil, nil, nil, fmt.Errorf("agent CA 私钥 PEM 无效")
-	}
-	key, err := x509.ParsePKCS1PrivateKey(keyBlock.Bytes)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	return cert, key, certPEM, nil
-}
-
-func dataIntegrationAgentSerialNumber() *big.Int {
-	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
-	if err != nil {
-		return big.NewInt(time.Now().UnixNano())
-	}
-	return serial
-}
-
 func buildComputeAgentUpsertSQL() string {
 	return `
 		INSERT INTO public.sys_compute_agent
-			(agent_id, hostname, version, capabilities, dispatch_status, online_status, total_slots, available_slots, last_seen_at, registered_at, updated_at)
+			(agent_id, hostname, version, capabilities, register_status, dispatch_status, online_status, total_slots, available_slots, last_seen_at, registered_at, updated_at)
 		VALUES
-			($1, $2, $3, CAST($4 AS jsonb), $5, 'online', $6, $7, $8, COALESCE((SELECT registered_at FROM public.sys_compute_agent WHERE agent_id=$1), $8), $8)
+			($1, $2, $3, CAST($4 AS jsonb), 'pending', 'disabled', 'online', $5, $6, $7, COALESCE((SELECT registered_at FROM public.sys_compute_agent WHERE agent_id=$1), $7), $7)
 		ON CONFLICT (agent_id)
 		DO UPDATE SET hostname = EXCLUDED.hostname,
 		              version = EXCLUDED.version,
 		              capabilities = EXCLUDED.capabilities,
-		              dispatch_status = EXCLUDED.dispatch_status,
 		              online_status = 'online',
 		              total_slots = EXCLUDED.total_slots,
 		              available_slots = EXCLUDED.available_slots,
@@ -1392,23 +1094,6 @@ func buildComputeAgentHeartbeatTouchSQL() string {
 		       last_seen_at = $4,
 		       updated_at = $4
 		 WHERE agent_id = $1`
-}
-
-func buildComputeAgentRegistrationUpsertSQL() string {
-	return `
-		INSERT INTO public.sys_compute_agent
-			(agent_id, hostname, capabilities, certificate_fingerprint, certificate_pem, allowed_ip_cidrs, register_status, dispatch_status, online_status, registered_at, updated_at)
-		VALUES
-			($1, $2, CAST($3 AS jsonb), $4, $5, CAST($6 AS jsonb), $7, $8, 'offline', $9, $9)
-		ON CONFLICT (agent_id)
-		DO UPDATE SET hostname = EXCLUDED.hostname,
-		              capabilities = EXCLUDED.capabilities,
-		              certificate_fingerprint = EXCLUDED.certificate_fingerprint,
-		              certificate_pem = EXCLUDED.certificate_pem,
-		              allowed_ip_cidrs = EXCLUDED.allowed_ip_cidrs,
-		              register_status = EXCLUDED.register_status,
-		              dispatch_status = EXCLUDED.dispatch_status,
-		              updated_at = EXCLUDED.updated_at`
 }
 
 func buildComputeAgentTaskStatusUpsertSQL() string {
@@ -1464,10 +1149,6 @@ func buildComputeAgentFieldProfileUpsertSQL() string {
 
 func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentHelloPayload, dispatchAllowed bool) error {
 	now := time.Now()
-	dispatchStatus := "disabled"
-	if dispatchAllowed {
-		dispatchStatus = "enabled"
-	}
 	capabilitiesJSON := encodeRuleAny(normalizeDataIntegrationAgentStrings(payload.Capabilities))
 	if _, err := g.DB().Ctx(ctx).Exec(ctx,
 		buildComputeAgentUpsertSQL(),
@@ -1475,7 +1156,6 @@ func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentH
 		payload.Hostname,
 		payload.Version,
 		capabilitiesJSON,
-		dispatchStatus,
 		payload.Slots.Total,
 		payload.Slots.Available,
 		now,
@@ -1513,27 +1193,19 @@ func persistComputeAgentHeartbeat(ctx context.Context, payload dataIntegrationAg
 	return err
 }
 
-func persistComputeAgentRegistration(ctx context.Context, in model.AgentEnrollInput, out *model.AgentEnrollOutput) error {
-	now := time.Now()
-	registerStatus := "pending"
-	dispatchStatus := "disabled"
-	if out.DispatchAllowed {
-		registerStatus = "approved"
-		dispatchStatus = "enabled"
+func loadComputeAgentDispatchAllowed(ctx context.Context, agentId string) (bool, error) {
+	var row struct {
+		AgentId        string `json:"agent_id"`
+		RegisterStatus string `json:"register_status"`
+		DispatchStatus string `json:"dispatch_status"`
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		buildComputeAgentRegistrationUpsertSQL(),
-		out.AgentId,
-		in.Hostname,
-		encodeRuleAny(normalizeDataIntegrationAgentStrings(out.Capabilities)),
-		out.Fingerprint,
-		out.CertificatePem,
-		encodeRuleAny(normalizeDataIntegrationAgentStrings(out.AllowedIpCidrs)),
-		registerStatus,
-		dispatchStatus,
-		now,
-	)
-	return err
+	if err := dao.SysComputeAgent.Ctx(ctx).
+		Fields("agent_id, register_status, dispatch_status").
+		Where(do.SysComputeAgent{AgentId: strings.TrimSpace(agentId)}).
+		Scan(&row); err != nil {
+		return false, err
+	}
+	return row.AgentId != "" && row.RegisterStatus == "approved" && row.DispatchStatus == "enabled", nil
 }
 
 func persistComputeAgentShardLeases(ctx context.Context, leases []DataIntegrationAgentShardLease) error {
@@ -1772,336 +1444,20 @@ func parseJSONInt64Map(raw string) map[string]int64 {
 	return result
 }
 
-func loadDataIntegrationAgentAccessConfig(ctx context.Context) dataIntegrationAgentAccessConfig {
-	config := dataIntegrationAgentAccessConfig{ClockSkewSeconds: 300}
-	if err := g.Cfg().MustGet(ctx, "rule.agentAuth").Scan(&config); err != nil {
-		g.Log().Warningf(ctx, "读取 agent 认证配置失败: %v", err)
-	}
-	if config.ClockSkewSeconds <= 0 {
-		config.ClockSkewSeconds = 300
-	}
-	if config.RegistryPath == "" {
-		config.RegistryPath = "./manifest/config/agent_registry.json"
-	}
-	if config.CA.CertPath == "" {
-		config.CA.CertPath = "./manifest/config/agent_ca.crt"
-	}
-	if config.CA.KeyPath == "" {
-		config.CA.KeyPath = "./manifest/config/agent_ca.key"
-	}
-	if config.CA.CommonName == "" {
-		config.CA.CommonName = "vogo-agent-ca"
-	}
-	return config
-}
-
-func verifyDataIntegrationAgentAuth(req dataIntegrationAgentAuthRequest, config dataIntegrationAgentAccessConfig, now time.Time, consumeNonce func(key string, expiresAt time.Time) bool) (dataIntegrationAgentAccessGrant, error) {
-	if strings.TrimSpace(req.AgentId) == "" {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent id 不能为空")
-	}
-	if len(req.PeerCertificates) > 0 {
-		return verifyDataIntegrationAgentCertificate(req, config, req.PeerCertificates[0], now)
-	}
-	if config.RequireMTLS {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 必须使用 mTLS 客户端证书")
-	}
-	if strings.TrimSpace(req.Timestamp) == "" || strings.TrimSpace(req.Nonce) == "" || strings.TrimSpace(req.Signature) == "" || strings.TrimSpace(req.CertificateFingerprint) == "" {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 证书签名参数不完整")
-	}
-	entry, err := dataIntegrationAgentRegistryEntryByAgent(config.RegistryPath, req.AgentId)
-	if err != nil {
-		return dataIntegrationAgentAccessGrant{}, err
-	}
-	if entry.Disabled || !strings.EqualFold(entry.CertificateFingerprint, req.CertificateFingerprint) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 不在白名单中或已停用")
-	}
-	if !dataIntegrationAgentIpAllowed(req.ClientIp, entry.AllowedIpCidrs) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 来源 IP 不在白名单中")
-	}
-	timestamp, err := strconv.ParseInt(req.Timestamp, 10, 64)
-	if err != nil {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 时间戳无效")
-	}
-	skewSeconds := config.ClockSkewSeconds
-	if skewSeconds <= 0 {
-		skewSeconds = 300
-	}
-	delta := now.Unix() - timestamp
-	if delta < 0 {
-		delta = -delta
-	}
-	if delta > int64(skewSeconds) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 签名已过期")
-	}
-	cert, err := parseDataIntegrationAgentCertificatePEM(entry.CertificatePem)
-	if err != nil {
-		return dataIntegrationAgentAccessGrant{}, err
-	}
-	if err := verifyDataIntegrationAgentCertificateSignature(cert, req); err != nil {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 签名不匹配")
-	}
-	nonceKey := req.AgentId + ":" + req.Nonce
-	if consumeNonce != nil && !consumeNonce(nonceKey, now.Add(time.Duration(skewSeconds)*time.Second)) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent nonce 已使用")
-	}
-	return dataIntegrationAgentGrantFromRegistryEntry(entry), nil
-}
-
-func findDataIntegrationAgentAccessItem(config dataIntegrationAgentAccessConfig, agentId string) (dataIntegrationAgentAccessItem, bool) {
-	for _, item := range config.Agents {
-		if strings.TrimSpace(item.AgentId) == agentId {
-			item.AgentId = strings.TrimSpace(item.AgentId)
-			item.Secret = strings.TrimSpace(item.Secret)
-			item.PreviousSecrets = normalizeDataIntegrationAgentStrings(item.PreviousSecrets)
-			item.Capabilities = normalizeDataIntegrationAgentStrings(item.Capabilities)
-			item.AllowedIpCidrs = normalizeDataIntegrationAgentStrings(item.AllowedIpCidrs)
-			return item, true
-		}
-	}
-	return dataIntegrationAgentAccessItem{}, false
-}
-
-func verifyDataIntegrationAgentCertificate(req dataIntegrationAgentAuthRequest, config dataIntegrationAgentAccessConfig, cert *x509.Certificate, now time.Time) (dataIntegrationAgentAccessGrant, error) {
-	entry, err := dataIntegrationAgentRegistryEntryByAgent(config.RegistryPath, req.AgentId)
-	if err != nil {
-		return dataIntegrationAgentAccessGrant{}, err
-	}
-	if entry.Disabled {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 已停用")
-	}
-	if cert.Subject.CommonName != req.AgentId {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 证书身份不匹配")
-	}
-	if !strings.EqualFold(entry.CertificateFingerprint, dataIntegrationAgentCertificateFingerprint(cert)) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 证书未注册")
-	}
-	if now.After(cert.NotAfter) || now.Before(cert.NotBefore) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 证书不在有效期")
-	}
-	if !dataIntegrationAgentIpAllowed(req.ClientIp, entry.AllowedIpCidrs) {
-		return dataIntegrationAgentAccessGrant{}, fmt.Errorf("agent 来源 IP 不在白名单中")
-	}
-	return dataIntegrationAgentGrantFromRegistryEntry(entry), nil
-}
-
-func verifyDataIntegrationAgentCertificateSignature(cert *x509.Certificate, req dataIntegrationAgentAuthRequest) error {
-	signature := strings.TrimPrefix(req.Signature, "rsa-sha256=")
-	rawSignature, err := base64.StdEncoding.DecodeString(signature)
-	if err != nil {
-		return err
-	}
-	publicKey, ok := cert.PublicKey.(*rsa.PublicKey)
-	if !ok {
-		return fmt.Errorf("agent 证书不是 RSA 公钥")
-	}
-	digest := dataIntegrationAgentCanonicalDigest(req.AgentId, req.Timestamp, req.Nonce, req.Path)
-	return rsa.VerifyPKCS1v15(publicKey, crypto.SHA256, digest[:], rawSignature)
-}
-
-func signDataIntegrationAgentCertificateRequest(privateKey *rsa.PrivateKey, agentId, timestamp, nonce, path string) string {
-	digest := dataIntegrationAgentCanonicalDigest(agentId, timestamp, nonce, path)
-	signature, err := rsa.SignPKCS1v15(rand.Reader, privateKey, crypto.SHA256, digest[:])
-	if err != nil {
-		return ""
-	}
-	return "rsa-sha256=" + base64.StdEncoding.EncodeToString(signature)
-}
-
-func dataIntegrationAgentCanonicalDigest(agentId, timestamp, nonce, path string) [sha256.Size]byte {
-	canonical := strings.Join([]string{agentId, timestamp, nonce, path}, "\n")
-	return sha256.Sum256([]byte(canonical))
-}
-
-func dataIntegrationAgentGrantFromRegistryEntry(entry dataIntegrationAgentRegistryEntry) dataIntegrationAgentAccessGrant {
-	return dataIntegrationAgentAccessGrant{
-		AgentId:       entry.AgentId,
-		AllowDispatch: entry.AllowDispatch && !entry.Disabled,
-		Capabilities:  normalizeDataIntegrationAgentStrings(entry.Capabilities),
-	}
-}
-
-func dataIntegrationAgentRegistryEntryByAgent(path, agentId string) (dataIntegrationAgentRegistryEntry, error) {
-	if entry, ok := computeAgentRegistryEntryByAgent(agentId); ok {
-		return entry, nil
-	}
-	registry, err := loadDataIntegrationAgentRegistry(path)
-	if err != nil {
-		return dataIntegrationAgentRegistryEntry{}, err
-	}
-	entry, ok := registry.Find(agentId)
-	if !ok {
-		return dataIntegrationAgentRegistryEntry{}, fmt.Errorf("agent 不在白名单中或已停用")
-	}
-	return entry, nil
-}
-
-func computeAgentRegistryEntryByAgent(agentId string) (entry dataIntegrationAgentRegistryEntry, ok bool) {
-	defer func() {
-		if recover() != nil {
-			entry = dataIntegrationAgentRegistryEntry{}
-			ok = false
-		}
-	}()
-	type row struct {
-		AgentId                string `json:"agent_id"`
-		Hostname               string `json:"hostname"`
-		CertificateFingerprint string `json:"certificate_fingerprint"`
-		CertificatePem         string `json:"certificate_pem"`
-		Capabilities           string `json:"capabilities"`
-		AllowedIpCidrs         string `json:"allowed_ip_cidrs"`
-		RegisterStatus         string `json:"register_status"`
-		DispatchStatus         string `json:"dispatch_status"`
-		RegisteredAt           string `json:"registered_at"`
-		UpdatedAt              string `json:"updated_at"`
-	}
-	var data row
-	if err := g.DB().Ctx(context.Background()).Raw(`
-		SELECT agent_id, hostname, certificate_fingerprint, certificate_pem,
-		       capabilities::text AS capabilities, allowed_ip_cidrs::text AS allowed_ip_cidrs,
-		       register_status, dispatch_status,
-		       COALESCE(registered_at::text, '') AS registered_at,
-		       COALESCE(updated_at::text, '') AS updated_at
-		  FROM public.sys_compute_agent
-		 WHERE agent_id = $1
-		 LIMIT 1
-	`, agentId).Scan(&data); err != nil || data.AgentId == "" {
-		return dataIntegrationAgentRegistryEntry{}, false
-	}
-	return dataIntegrationAgentRegistryEntry{
-		AgentId:                data.AgentId,
-		Hostname:               data.Hostname,
-		CertificateFingerprint: data.CertificateFingerprint,
-		CertificatePem:         data.CertificatePem,
-		AllowDispatch:          data.RegisterStatus == "approved" && data.DispatchStatus == "enabled",
-		Disabled:               data.RegisterStatus == "rejected" || data.RegisterStatus == "revoked",
-		Capabilities:           parseJSONStrings(data.Capabilities),
-		AllowedIpCidrs:         parseJSONStrings(data.AllowedIpCidrs),
-		RegisteredAt:           data.RegisteredAt,
-		UpdatedAt:              data.UpdatedAt,
-	}, true
-}
-
-func loadDataIntegrationAgentRegistry(path string) (dataIntegrationAgentRegistry, error) {
-	var registry dataIntegrationAgentRegistry
-	if strings.TrimSpace(path) == "" {
-		return registry, nil
-	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return registry, nil
-		}
-		return registry, err
-	}
-	if len(strings.TrimSpace(string(content))) == 0 {
-		return registry, nil
-	}
-	if err := json.Unmarshal(content, &registry); err != nil {
-		return registry, err
-	}
-	return registry, nil
-}
-
-func saveDataIntegrationAgentRegistry(path string, registry dataIntegrationAgentRegistry) error {
-	if strings.TrimSpace(path) == "" {
-		return fmt.Errorf("agent registryPath 不能为空")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	content, err := json.MarshalIndent(registry, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, content, 0o600)
-}
-
-func (r *dataIntegrationAgentRegistry) Upsert(entry dataIntegrationAgentRegistryEntry) {
-	for index := range r.Agents {
-		if r.Agents[index].AgentId == entry.AgentId {
-			r.Agents[index] = entry
-			return
-		}
-	}
-	r.Agents = append(r.Agents, entry)
-}
-
-func (r dataIntegrationAgentRegistry) Find(agentId string) (dataIntegrationAgentRegistryEntry, bool) {
-	for _, entry := range r.Agents {
-		if entry.AgentId == agentId {
-			return entry, true
-		}
-	}
-	return dataIntegrationAgentRegistryEntry{}, false
-}
-
-func parseDataIntegrationAgentCertificatePEM(content string) (*x509.Certificate, error) {
-	block, _ := pem.Decode([]byte(content))
-	if block == nil {
-		return nil, fmt.Errorf("agent 证书 PEM 无效")
-	}
-	return x509.ParseCertificate(block.Bytes)
-}
-
-func dataIntegrationAgentCertificateFingerprint(cert *x509.Certificate) string {
-	sum := sha256.Sum256(cert.Raw)
-	return strings.ToUpper(hex.EncodeToString(sum[:]))
-}
-
-func dataIntegrationAgentIpAllowed(clientIp string, allowedCidrs []string) bool {
-	allowedCidrs = normalizeDataIntegrationAgentStrings(allowedCidrs)
-	if len(allowedCidrs) == 0 {
-		return true
-	}
-	ip := net.ParseIP(strings.TrimSpace(clientIp))
-	if ip == nil {
-		return false
-	}
-	for _, item := range allowedCidrs {
-		if strings.Contains(item, "/") {
-			_, network, err := net.ParseCIDR(item)
-			if err == nil && network.Contains(ip) {
-				return true
-			}
-			continue
-		}
-		if allowedIp := net.ParseIP(item); allowedIp != nil && allowedIp.Equal(ip) {
-			return true
-		}
-	}
-	return false
-}
-
-func authorizeDataIntegrationAgentHello(payload dataIntegrationAgentHelloPayload, grant dataIntegrationAgentAccessGrant) (dataIntegrationAgentHelloPayload, bool, error) {
+func authorizeDataIntegrationAgentHello(ctx context.Context, payload dataIntegrationAgentHelloPayload) (dataIntegrationAgentHelloPayload, bool, error) {
 	if payload.AgentId == "" {
 		return dataIntegrationAgentHelloPayload{}, false, fmt.Errorf("agent hello 缺少 agentId")
 	}
-	if payload.AgentId != grant.AgentId {
-		return dataIntegrationAgentHelloPayload{}, false, fmt.Errorf("agent hello 与认证身份不一致")
+	payload.AgentId = strings.TrimSpace(payload.AgentId)
+	payload.Hostname = strings.TrimSpace(payload.Hostname)
+	payload.Version = strings.TrimSpace(payload.Version)
+	payload.Capabilities = normalizeDataIntegrationAgentStrings(payload.Capabilities)
+	dispatchAllowed, err := loadComputeAgentDispatchAllowed(ctx, payload.AgentId)
+	if err != nil {
+		return dataIntegrationAgentHelloPayload{}, false, err
 	}
-	payload.Capabilities = intersectDataIntegrationAgentStrings(payload.Capabilities, grant.Capabilities)
-	dispatchAllowed := grant.AllowDispatch && len(payload.Capabilities) > 0 && payload.Slots.Available > 0
+	dispatchAllowed = dispatchAllowed && len(payload.Capabilities) > 0 && payload.Slots.Available > 0
 	return payload, dispatchAllowed, nil
-}
-
-func intersectDataIntegrationAgentStrings(left, right []string) []string {
-	allowed := make(map[string]struct{}, len(right))
-	for _, item := range normalizeDataIntegrationAgentStrings(right) {
-		allowed[item] = struct{}{}
-	}
-	result := make([]string, 0, len(left))
-	seen := map[string]struct{}{}
-	for _, item := range normalizeDataIntegrationAgentStrings(left) {
-		if _, ok := allowed[item]; !ok {
-			continue
-		}
-		if _, ok := seen[item]; ok {
-			continue
-		}
-		seen[item] = struct{}{}
-		result = append(result, item)
-	}
-	return result
 }
 
 func normalizeDataIntegrationAgentStrings(items []string) []string {
@@ -2115,31 +1471,8 @@ func normalizeDataIntegrationAgentStrings(items []string) []string {
 	return result
 }
 
-func dataIntegrationAgentPeerCertificates(r *ghttp.Request) []*x509.Certificate {
-	if r != nil && r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
-		return r.TLS.PeerCertificates
-	}
-	return nil
-}
-
 func (s *sDataIntegrationAgent) ServeWebSocket(r *ghttp.Request) {
 	ctx := r.Context()
-	accessConfig := loadDataIntegrationAgentAccessConfig(ctx)
-	grant, err := verifyDataIntegrationAgentAuth(dataIntegrationAgentAuthRequest{
-		AgentId:                strings.TrimSpace(r.GetHeader("X-Agent-Id")),
-		Timestamp:              strings.TrimSpace(r.GetHeader("X-Agent-Timestamp")),
-		Nonce:                  strings.TrimSpace(r.GetHeader("X-Agent-Nonce")),
-		Path:                   r.URL.Path,
-		Signature:              strings.TrimSpace(r.GetHeader("X-Agent-Signature")),
-		CertificateFingerprint: strings.TrimSpace(r.GetHeader("X-Agent-Certificate-Fingerprint")),
-		ClientIp:               r.GetClientIp(),
-		PeerCertificates:       dataIntegrationAgentPeerCertificates(r),
-	}, accessConfig, time.Now(), s.consumeAuthNonce)
-	if err != nil {
-		g.Log().Warningf(ctx, "agent websocket 认证失败: %v", err)
-		r.Response.WriteStatus(http.StatusUnauthorized)
-		return
-	}
 	ws, err := r.WebSocket()
 	if err != nil {
 		g.Log().Warningf(ctx, "agent websocket upgrade 失败: %v", err)
@@ -2147,10 +1480,10 @@ func (s *sDataIntegrationAgent) ServeWebSocket(r *ghttp.Request) {
 		return
 	}
 	defer ws.Close()
-	s.serveConn(ctx, ws, grant)
+	s.serveConn(ctx, ws)
 }
 
-func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSocket, grant dataIntegrationAgentAccessGrant) {
+func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSocket) {
 	agentId := ""
 	defer func() {
 		if agentId != "" {
@@ -2162,7 +1495,7 @@ func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSock
 		if err := ws.ReadJSON(&envelope); err != nil {
 			return
 		}
-		response, err := s.handleEnvelope(ctx, envelope, grant)
+		response, err := s.handleEnvelope(ctx, envelope)
 		if err != nil {
 			response = dataIntegrationAgentEnvelope{
 				Type:      dataIntegrationAgentMessageError,
@@ -2182,8 +1515,8 @@ func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSock
 			var payload dataIntegrationAgentHelloPayload
 			if err := json.Unmarshal(envelope.Payload, &payload); err == nil && payload.AgentId != "" {
 				agentId = payload.AgentId
-				if _, dispatchAllowed, err := authorizeDataIntegrationAgentHello(payload, grant); err == nil && dispatchAllowed {
-					s.registerConn(payload.AgentId, ws)
+				s.registerConn(payload.AgentId, ws)
+				if _, dispatchAllowed, err := authorizeDataIntegrationAgentHello(ctx, payload); err == nil && dispatchAllowed {
 					s.PushActiveTasks(ctx)
 				}
 			}
@@ -2191,14 +1524,14 @@ func (s *sDataIntegrationAgent) serveConn(ctx context.Context, ws *ghttp.WebSock
 	}
 }
 
-func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dataIntegrationAgentEnvelope, grant dataIntegrationAgentAccessGrant) (dataIntegrationAgentEnvelope, error) {
+func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dataIntegrationAgentEnvelope) (dataIntegrationAgentEnvelope, error) {
 	switch envelope.Type {
 	case dataIntegrationAgentMessageHello:
 		var payload dataIntegrationAgentHelloPayload
 		if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
 			return dataIntegrationAgentEnvelope{}, err
 		}
-		accepted, dispatchAllowed, err := authorizeDataIntegrationAgentHello(payload, grant)
+		accepted, dispatchAllowed, err := authorizeDataIntegrationAgentHello(ctx, payload)
 		if err != nil {
 			return dataIntegrationAgentEnvelope{}, err
 		}
@@ -2223,6 +1556,13 @@ func (s *sDataIntegrationAgent) handleEnvelope(ctx context.Context, envelope dat
 			return dataIntegrationAgentEnvelope{}, err
 		}
 		s.runtime.RecordHeartbeat(payload)
+		if dispatchAllowed, err := loadComputeAgentDispatchAllowed(ctx, payload.AgentId); err == nil {
+			dispatchAllowed = dispatchAllowed && payload.Slots.Available > 0
+			s.runtime.RecordAgentDispatch(payload.AgentId, dispatchAllowed)
+			if dispatchAllowed {
+				go s.PushActiveTasks(context.Background())
+			}
+		}
 		if err := persistComputeAgentHeartbeat(ctx, payload); err != nil {
 			return dataIntegrationAgentEnvelope{}, err
 		}

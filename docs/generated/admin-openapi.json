@@ -3455,21 +3455,6 @@
         "x-permission": "public"
       }
     },
-    "/api/v1/data-integration/agent/enroll": {
-      "post": {
-        "operationId": "DataIntegrationAgentEnroll",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "Agent注册",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "public"
-      }
-    },
     "/api/v1/data-integration/ingest": {
       "post": {
         "operationId": "DataIntegrationIngest",

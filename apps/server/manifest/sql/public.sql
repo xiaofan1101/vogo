@@ -43,7 +43,7 @@ CREATE TABLE public.sys_compute_agent (
     certificate_fingerprint character varying(128) DEFAULT ''::character varying NOT NULL,
     certificate_pem text DEFAULT ''::text NOT NULL,
     allowed_ip_cidrs jsonb DEFAULT '[]'::jsonb NOT NULL,
-    register_status character varying(16) DEFAULT 'registered'::character varying NOT NULL,
+    register_status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
     dispatch_status character varying(16) DEFAULT 'disabled'::character varying NOT NULL,
     online_status character varying(16) DEFAULT 'offline'::character varying NOT NULL,
     total_slots integer DEFAULT 0 NOT NULL,

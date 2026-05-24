@@ -40,22 +40,21 @@ type AgentFieldListOutput struct {
 }
 
 type AgentItem struct {
-	AgentId                string
-	Hostname               string
-	Version                string
-	Capabilities           []string
-	CertificateFingerprint string
-	RegisterStatus         string
-	DispatchStatus         string
-	DispatchAllowed        bool
-	OnlineStatus           string
-	Online                 bool
-	TotalSlots             int
-	AvailableSlots         int
-	LastSeenAt             string
-	RegisteredAt           string
-	ApprovedAt             string
-	Remark                 string
+	AgentId         string
+	Hostname        string
+	Version         string
+	Capabilities    []string
+	RegisterStatus  string
+	DispatchStatus  string
+	DispatchAllowed bool
+	OnlineStatus    string
+	Online          bool
+	TotalSlots      int
+	AvailableSlots  int
+	LastSeenAt      string
+	RegisteredAt    string
+	ApprovedAt      string
+	Remark          string
 }
 
 type AgentFieldItem struct {
@@ -69,22 +68,4 @@ type AgentFieldItem struct {
 	AgentIds     []string
 	FirstSeenAt  string
 	LastSeenAt   string
-}
-
-type AgentEnrollInput struct {
-	AgentId      string
-	Hostname     string
-	Capabilities []string
-	EnrollToken  string
-	CsrPem       string
-}
-
-type AgentEnrollOutput struct {
-	AgentId          string
-	CertificatePem   string
-	CaCertificatePem string
-	Fingerprint      string
-	DispatchAllowed  bool
-	Capabilities     []string
-	AllowedIpCidrs   []string
 }

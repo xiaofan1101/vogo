@@ -68,6 +68,7 @@ func toApiAgentItems(items []model.AgentItem) []v1.DataIntegrationAgentItem {
 			Hostname:        item.Hostname,
 			Version:         item.Version,
 			Capabilities:    item.Capabilities,
+			AgentIp:         item.AgentIp,
 			RegisterStatus:  item.RegisterStatus,
 			DispatchStatus:  item.DispatchStatus,
 			DispatchAllowed: item.DispatchAllowed,

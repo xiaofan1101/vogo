@@ -40,6 +40,7 @@ type SysComputeAgentColumns struct {
 	ApprovedAt             string //
 	DisabledAt             string //
 	Remark                 string //
+	AgentIp                string //
 }
 
 // sysComputeAgentColumns holds the columns for the table sys_compute_agent.
@@ -63,6 +64,7 @@ var sysComputeAgentColumns = SysComputeAgentColumns{
 	ApprovedAt:             "approved_at",
 	DisabledAt:             "disabled_at",
 	Remark:                 "remark",
+	AgentIp:                "agent_ip",
 }
 
 // NewSysComputeAgentDao creates and returns a new DAO object for table data access.

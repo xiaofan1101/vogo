@@ -30,4 +30,5 @@ type SysComputeAgent struct {
 	ApprovedAt             *gtime.Time `json:"approved_at"             orm:"approved_at"             description:""`
 	DisabledAt             *gtime.Time `json:"disabled_at"             orm:"disabled_at"             description:""`
 	Remark                 string      `json:"remark"                  orm:"remark"                  description:""`
+	AgentIp                *gjson.Json `json:"agent_ip"                orm:"agent_ip"                description:""`
 }

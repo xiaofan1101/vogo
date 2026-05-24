@@ -14,7 +14,7 @@ func TestComputeAgentPersistenceSQLUsesPublicTables(t *testing.T) {
 		{
 			name: "agent",
 			sql:  buildComputeAgentUpsertSQL(),
-			want: []string{"public.sys_compute_agent", "ON CONFLICT (agent_id)", "last_seen_at"},
+			want: []string{"public.sys_compute_agent", "agent_ip", "ON CONFLICT (agent_id)", "last_seen_at"},
 		},
 		{
 			name: "task",

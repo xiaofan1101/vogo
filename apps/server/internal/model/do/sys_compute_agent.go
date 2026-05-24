@@ -32,4 +32,5 @@ type SysComputeAgent struct {
 	ApprovedAt             *gtime.Time //
 	DisabledAt             *gtime.Time //
 	Remark                 any         //
+	AgentIp                *gjson.Json //
 }

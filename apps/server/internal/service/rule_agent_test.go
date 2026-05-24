@@ -1,13 +1,17 @@
 package service
 
 import (
+	"context"
+	"encoding/json"
 	"reflect"
 	"testing"
 
+	_ "github.com/gogf/gf/contrib/nosql/redis/v2"
 	"github.com/gogf/gf/v2/test/gtest"
 
 	agentv1 "vogo/api/admin/agent"
 	v1 "vogo/api/admin/strategy"
+	"vogo/internal/dao"
 )
 
 func TestDataIntegrationAgentShardPlannerUsesAgentSlots(t *testing.T) {
@@ -185,6 +189,67 @@ func TestDataIntegrationAgentCapacitiesSkipAgentsWithoutDispatch(t *testing.T) {
 
 		t.Assert(len(capacities), 1)
 		t.Assert(capacities[0].AgentId, "agent-b")
+	})
+}
+
+func TestLoadComputeAgentDispatchAllowedReturnsFalseForNewAgent(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		ctx := context.Background()
+		agentId := "test-new-agent-dispatch"
+		_, err := dao.SysComputeAgent.Ctx(ctx).Where("agent_id", agentId).Delete()
+		t.AssertNil(err)
+
+		allowed, err := loadComputeAgentDispatchAllowed(ctx, agentId)
+
+		t.AssertNil(err)
+		t.Assert(allowed, false)
+	})
+}
+
+func TestDataIntegrationAgentHelloPersistsPendingAgent(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		ctx := context.Background()
+		agentId := "test-agent-hello-pending"
+		_, err := dao.SysComputeAgent.Ctx(ctx).Where("agent_id", agentId).Delete()
+		t.AssertNil(err)
+		t.Cleanup(func() {
+			_, _ = dao.SysComputeAgent.Ctx(ctx).Where("agent_id", agentId).Delete()
+		})
+
+		payload := dataIntegrationAgentHelloPayload{
+			AgentId:      agentId,
+			Hostname:     "test-host",
+			Version:      "0.1.0-test",
+			Capabilities: []string{"kafka"},
+			AgentIp:      []string{"10.0.0.5"},
+		}
+		payload.Slots.Total = 4
+		payload.Slots.Available = 4
+		rawPayload, err := json.Marshal(payload)
+		t.AssertNil(err)
+
+		response, err := DataIntegrationAgent().handleEnvelope(ctx, dataIntegrationAgentEnvelope{
+			Type:    dataIntegrationAgentMessageHello,
+			Payload: rawPayload,
+		})
+		t.AssertNil(err)
+		t.Assert(response.Type, dataIntegrationAgentMessageHelloAck)
+
+		var row struct {
+			AgentId        string `json:"agent_id"`
+			AgentIp        string `json:"agent_ip"`
+			RegisterStatus string `json:"register_status"`
+			DispatchStatus string `json:"dispatch_status"`
+		}
+		err = dao.SysComputeAgent.Ctx(ctx).
+			Fields("agent_id, agent_ip::text AS agent_ip, register_status, dispatch_status").
+			Where("agent_id", agentId).
+			Scan(&row)
+		t.AssertNil(err)
+		t.Assert(row.AgentId, agentId)
+		t.Assert(row.AgentIp, `["10.0.0.5"]`)
+		t.Assert(row.RegisterStatus, "pending")
+		t.Assert(row.DispatchStatus, "disabled")
 	})
 }
 

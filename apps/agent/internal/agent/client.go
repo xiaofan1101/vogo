@@ -66,6 +66,7 @@ func (c *Client) Run(ctx context.Context) error {
 		c.config.AgentId,
 		c.config.Hostname,
 		c.config.Capabilities,
+		localAgentIPs(),
 		slots,
 		Version,
 	)); err != nil {
@@ -108,6 +109,7 @@ func (c *Client) Run(ctx context.Context) error {
 				c.config.AgentId,
 				slots,
 				c.runner.Metrics(),
+				localAgentIPs(),
 				time.Now(),
 			)); err != nil {
 				return fmt.Errorf("发送 agent heartbeat 失败: %w", err)

@@ -30,6 +30,7 @@ const filters = reactive<AgentApi.AgentListParams>({
 const columns = [
   { dataIndex: "agentId", fixed: "left", title: "Agent ID", width: 220 },
   { dataIndex: "hostname", title: "主机名", width: 160 },
+  { dataIndex: "agentIp", title: "Agent IP", width: 180 },
   { dataIndex: "online", title: "在线", width: 90 },
   { dataIndex: "registerStatus", title: "注册状态", width: 110 },
   { dataIndex: "dispatchStatus", title: "调度状态", width: 110 },
@@ -65,6 +66,10 @@ function showAgentDetail(record: AgentApi.AgentItem) {
 
 function emptyText(value?: string) {
   return value || "-";
+}
+
+function formatAgentIp(items?: string[]) {
+  return items && items.length > 0 ? items.join(", ") : "-";
 }
 
 async function loadData() {
@@ -184,7 +189,7 @@ onMounted(loadData);
         :data-source="agents"
         :loading="loading || actionLoading"
         :pagination="{ pageSize: 10 }"
-        :scroll="{ x: 1500 }"
+        :scroll="{ x: 1680 }"
         row-key="agentId"
       >
         <template #bodyCell="{ column, record }">
@@ -199,6 +204,11 @@ onMounted(loadData);
             <a-tag :color="record.online ? 'green' : 'default'">
               {{ record.online ? "在线" : "离线" }}
             </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'agentIp'">
+            <a-tooltip :title="formatAgentIp(record.agentIp)">
+              <span class="agent-ip-text">{{ formatAgentIp(record.agentIp) }}</span>
+            </a-tooltip>
           </template>
           <template v-else-if="column.dataIndex === 'registerStatus'">
             <a-tag :color="registerStatusColor(record.registerStatus)">
@@ -267,6 +277,9 @@ onMounted(loadData);
         <a-descriptions-item label="版本">
           {{ emptyText(selectedAgent.version) }}
         </a-descriptions-item>
+        <a-descriptions-item label="Agent IP" :span="2">
+          {{ formatAgentIp(selectedAgent.agentIp) }}
+        </a-descriptions-item>
         <a-descriptions-item label="在线状态">
           <a-tag :color="selectedAgent.online ? 'green' : 'default'">
             {{ selectedAgent.online ? "在线" : "离线" }}
@@ -327,5 +340,14 @@ onMounted(loadData);
   .agent-node-filters {
     grid-template-columns: repeat(3, minmax(150px, 1fr));
   }
+}
+
+.agent-ip-text {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 </style>

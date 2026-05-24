@@ -49,6 +49,9 @@ func LoadConfigFromFile(path string) (Config, error) {
 	}
 	agentId := strings.TrimSpace(raw.Agent.Id)
 	if agentId == "" {
+		agentId = deriveStableAgentId(readStableMachineId(), readPhysicalMacAddresses())
+	}
+	if agentId == "" {
 		agentId = hostname
 	}
 	config := Config{

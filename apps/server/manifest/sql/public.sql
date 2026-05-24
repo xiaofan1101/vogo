@@ -40,6 +40,7 @@ CREATE TABLE public.sys_compute_agent (
     hostname character varying(255) DEFAULT ''::character varying NOT NULL,
     version character varying(64) DEFAULT ''::character varying NOT NULL,
     capabilities jsonb DEFAULT '[]'::jsonb NOT NULL,
+    agent_ip jsonb DEFAULT '[]'::jsonb NOT NULL,
     certificate_fingerprint character varying(128) DEFAULT ''::character varying NOT NULL,
     certificate_pem text DEFAULT ''::text NOT NULL,
     allowed_ip_cidrs jsonb DEFAULT '[]'::jsonb NOT NULL,

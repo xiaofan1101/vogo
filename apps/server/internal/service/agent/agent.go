@@ -98,6 +98,7 @@ func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.Ag
 		Hostname       string    `json:"hostname"`
 		Version        string    `json:"version"`
 		Capabilities   string    `json:"capabilities"`
+		AgentIp        string    `json:"agent_ip"`
 		RegisterStatus string    `json:"register_status"`
 		DispatchStatus string    `json:"dispatch_status"`
 		OnlineStatus   string    `json:"online_status"`
@@ -130,7 +131,7 @@ func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.Ag
 
 	var rows []agentRow
 	if err := dbModel.
-		Fields(`agent_id, hostname, version, capabilities::text AS capabilities,
+		Fields(`agent_id, hostname, version, capabilities::text AS capabilities, agent_ip::text AS agent_ip,
 			register_status, dispatch_status,
 			CASE WHEN last_seen_at >= NOW() - INTERVAL '2 minutes' THEN 'online' ELSE 'offline' END AS online_status,
 			last_seen_at >= NOW() - INTERVAL '2 minutes' AS online,
@@ -147,6 +148,7 @@ func listComputeAgents(ctx context.Context, in model.AgentListInput) ([]model.Ag
 			Hostname:        row.Hostname,
 			Version:         row.Version,
 			Capabilities:    parseJSONStrings(row.Capabilities),
+			AgentIp:         parseJSONStrings(row.AgentIp),
 			RegisterStatus:  row.RegisterStatus,
 			DispatchStatus:  row.DispatchStatus,
 			DispatchAllowed: row.RegisterStatus == "approved" && row.DispatchStatus == "enabled",

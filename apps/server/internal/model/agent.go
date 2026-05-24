@@ -44,6 +44,7 @@ type AgentItem struct {
 	Hostname        string
 	Version         string
 	Capabilities    []string
+	AgentIp         []string
 	RegisterStatus  string
 	DispatchStatus  string
 	DispatchAllowed bool

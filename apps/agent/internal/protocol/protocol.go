@@ -41,12 +41,14 @@ type HelloPayload struct {
 	AgentId      string     `json:"agentId"`
 	Hostname     string     `json:"hostname"`
 	Capabilities []string   `json:"capabilities"`
+	AgentIp      []string   `json:"agentIp"`
 	Slots        SlotStatus `json:"slots"`
 	Version      string     `json:"version"`
 }
 
 type HeartbeatPayload struct {
 	AgentId string         `json:"agentId"`
+	AgentIp []string       `json:"agentIp"`
 	Slots   SlotStatus     `json:"slots"`
 	Metrics RuntimeMetrics `json:"metrics"`
 	Time    time.Time      `json:"time"`
@@ -150,7 +152,7 @@ func FieldHash(path, fieldType string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func NewHelloEnvelope(agentId, hostname string, capabilities []string, slots SlotStatus, version string) Envelope {
+func NewHelloEnvelope(agentId, hostname string, capabilities []string, agentIp []string, slots SlotStatus, version string) Envelope {
 	return Envelope{
 		Type:   MessageAgentHello,
 		SentAt: time.Now(),
@@ -158,18 +160,20 @@ func NewHelloEnvelope(agentId, hostname string, capabilities []string, slots Slo
 			AgentId:      agentId,
 			Hostname:     hostname,
 			Capabilities: append([]string{}, capabilities...),
+			AgentIp:      append([]string{}, agentIp...),
 			Slots:        slots,
 			Version:      version,
 		}),
 	}
 }
 
-func NewHeartbeatEnvelope(agentId string, slots SlotStatus, metrics RuntimeMetrics, now time.Time) Envelope {
+func NewHeartbeatEnvelope(agentId string, slots SlotStatus, metrics RuntimeMetrics, agentIp []string, now time.Time) Envelope {
 	return Envelope{
 		Type:   MessageAgentHeartbeat,
 		SentAt: now,
 		Payload: mustPayload(HeartbeatPayload{
 			AgentId: agentId,
+			AgentIp: append([]string{}, agentIp...),
 			Slots:   slots,
 			Metrics: metrics,
 			Time:    now,

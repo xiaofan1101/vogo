@@ -21,6 +21,7 @@ type DataIntegrationAgentItem struct {
 	Hostname        string   `json:"hostname"`
 	Version         string   `json:"version"`
 	Capabilities    []string `json:"capabilities"`
+	AgentIp         []string `json:"agentIp"`
 	RegisterStatus  string   `json:"registerStatus"`
 	DispatchStatus  string   `json:"dispatchStatus"`
 	DispatchAllowed bool     `json:"dispatchAllowed"`

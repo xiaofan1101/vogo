@@ -1,5 +1,6 @@
 agent:
-  id: "agent-local-1"
+  # 留空时会根据本机 machine-id/硬件 MAC 自动计算稳定 Agent ID。
+  id: ""
   serverUrl: "ws://127.0.0.1:8000/api/v1/data-integration/agent/ws"
   hostname: ""
   capabilities:

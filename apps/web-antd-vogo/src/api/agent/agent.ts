@@ -3,6 +3,7 @@ import { requestClient } from "#/api/request";
 export namespace AgentApi {
   export interface AgentItem {
     agentId: string;
+    agentIp: string[];
     approvedAt: string;
     availableSlots: number;
     capabilities: string[];

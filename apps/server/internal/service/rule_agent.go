@@ -16,7 +16,6 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/model"
-	"vogo/internal/model/do"
 )
 
 const (
@@ -257,6 +256,7 @@ type DataIntegrationAgentStatus struct {
 	Hostname        string    `json:"hostname"`
 	Version         string    `json:"version"`
 	Capabilities    []string  `json:"capabilities"`
+	AgentIp         []string  `json:"agentIp"`
 	DispatchAllowed bool      `json:"dispatchAllowed"`
 	TotalSlots      int       `json:"totalSlots"`
 	AvailableSlots  int       `json:"availableSlots"`
@@ -275,6 +275,7 @@ type dataIntegrationAgentHelloPayload struct {
 	Hostname     string   `json:"hostname"`
 	Version      string   `json:"version"`
 	Capabilities []string `json:"capabilities"`
+	AgentIp      []string `json:"agentIp"`
 	Slots        struct {
 		Total     int `json:"total"`
 		Available int `json:"available"`
@@ -282,7 +283,8 @@ type dataIntegrationAgentHelloPayload struct {
 }
 
 type dataIntegrationAgentHeartbeatPayload struct {
-	AgentId string `json:"agentId"`
+	AgentId string   `json:"agentId"`
+	AgentIp []string `json:"agentIp"`
 	Slots   struct {
 		Total     int `json:"total"`
 		Available int `json:"available"`
@@ -367,6 +369,7 @@ func (r *DataIntegrationAgentRuntime) RecordAuthorizedAgentHello(payload dataInt
 		Hostname:        payload.Hostname,
 		Version:         payload.Version,
 		Capabilities:    append([]string{}, payload.Capabilities...),
+		AgentIp:         normalizeDataIntegrationAgentStrings(payload.AgentIp),
 		DispatchAllowed: dispatchAllowed,
 		TotalSlots:      payload.Slots.Total,
 		AvailableSlots:  payload.Slots.Available,
@@ -382,6 +385,9 @@ func (r *DataIntegrationAgentRuntime) RecordHeartbeat(payload dataIntegrationAge
 	defer r.mu.Unlock()
 	status := r.agents[payload.AgentId]
 	status.AgentId = payload.AgentId
+	if len(payload.AgentIp) > 0 {
+		status.AgentIp = normalizeDataIntegrationAgentStrings(payload.AgentIp)
+	}
 	status.TotalSlots = payload.Slots.Total
 	status.AvailableSlots = payload.Slots.Available
 	status.LastSeenAt = time.Now()
@@ -1058,13 +1064,14 @@ func (s *sRule) loadAgentStrategySinks(ctx context.Context, tenantId string, rul
 func buildComputeAgentUpsertSQL() string {
 	return `
 		INSERT INTO public.sys_compute_agent
-			(agent_id, hostname, version, capabilities, register_status, dispatch_status, online_status, total_slots, available_slots, last_seen_at, registered_at, updated_at)
+			(agent_id, hostname, version, capabilities, agent_ip, register_status, dispatch_status, online_status, total_slots, available_slots, last_seen_at, registered_at, updated_at)
 		VALUES
-			($1, $2, $3, CAST($4 AS jsonb), 'pending', 'disabled', 'online', $5, $6, $7, COALESCE((SELECT registered_at FROM public.sys_compute_agent WHERE agent_id=$1), $7), $7)
+			($1, $2, $3, CAST($4 AS jsonb), CAST($5 AS jsonb), 'pending', 'disabled', 'online', $6, $7, $8, $8, $8)
 		ON CONFLICT (agent_id)
 		DO UPDATE SET hostname = EXCLUDED.hostname,
 		              version = EXCLUDED.version,
 		              capabilities = EXCLUDED.capabilities,
+		              agent_ip = EXCLUDED.agent_ip,
 		              online_status = 'online',
 		              total_slots = EXCLUDED.total_slots,
 		              available_slots = EXCLUDED.available_slots,
@@ -1090,9 +1097,10 @@ func buildComputeAgentHeartbeatTouchSQL() string {
 		UPDATE public.sys_compute_agent
 		   SET total_slots = $2,
 		       available_slots = $3,
+		       agent_ip = CAST($4 AS jsonb),
 		       online_status = 'online',
-		       last_seen_at = $4,
-		       updated_at = $4
+		       last_seen_at = $5,
+		       updated_at = $5
 		 WHERE agent_id = $1`
 }
 
@@ -1150,12 +1158,15 @@ func buildComputeAgentFieldProfileUpsertSQL() string {
 func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentHelloPayload, dispatchAllowed bool) error {
 	now := time.Now()
 	capabilitiesJSON := encodeRuleAny(normalizeDataIntegrationAgentStrings(payload.Capabilities))
+	agentIp := normalizeDataIntegrationAgentStrings(payload.AgentIp)
+	agentIpJSON := encodeRuleAny(agentIp)
 	if _, err := g.DB().Ctx(ctx).Exec(ctx,
 		buildComputeAgentUpsertSQL(),
 		payload.AgentId,
 		payload.Hostname,
 		payload.Version,
 		capabilitiesJSON,
+		agentIpJSON,
 		payload.Slots.Total,
 		payload.Slots.Available,
 		now,
@@ -1167,6 +1178,7 @@ func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentH
 		Hostname:        payload.Hostname,
 		Version:         payload.Version,
 		Capabilities:    normalizeDataIntegrationAgentStrings(payload.Capabilities),
+		AgentIp:         agentIp,
 		DispatchAllowed: dispatchAllowed,
 		Online:          true,
 		TotalSlots:      payload.Slots.Total,
@@ -1179,6 +1191,7 @@ func persistComputeAgentHello(ctx context.Context, payload dataIntegrationAgentH
 func persistComputeAgentHeartbeat(ctx context.Context, payload dataIntegrationAgentHeartbeatPayload) error {
 	now := time.Now()
 	rawPayload := encodeRuleAny(payload)
+	agentIpJSON := encodeRuleAny(normalizeDataIntegrationAgentStrings(payload.AgentIp))
 	if _, err := g.DB().Ctx(ctx).Exec(ctx,
 		buildComputeAgentHeartbeatUpsertSQL(),
 		payload.AgentId,
@@ -1189,23 +1202,21 @@ func persistComputeAgentHeartbeat(ctx context.Context, payload dataIntegrationAg
 	); err != nil {
 		return err
 	}
-	_, err := g.DB().Ctx(ctx).Exec(ctx, buildComputeAgentHeartbeatTouchSQL(), payload.AgentId, payload.Slots.Total, payload.Slots.Available, now)
+	_, err := g.DB().Ctx(ctx).Exec(ctx, buildComputeAgentHeartbeatTouchSQL(), payload.AgentId, payload.Slots.Total, payload.Slots.Available, agentIpJSON, now)
 	return err
 }
 
 func loadComputeAgentDispatchAllowed(ctx context.Context, agentId string) (bool, error) {
-	var row struct {
-		AgentId        string `json:"agent_id"`
-		RegisterStatus string `json:"register_status"`
-		DispatchStatus string `json:"dispatch_status"`
-	}
-	if err := dao.SysComputeAgent.Ctx(ctx).
-		Fields("agent_id, register_status, dispatch_status").
-		Where(do.SysComputeAgent{AgentId: strings.TrimSpace(agentId)}).
-		Scan(&row); err != nil {
+	cols := dao.SysComputeAgent.Columns()
+	count, err := dao.SysComputeAgent.Ctx(ctx).
+		Where(cols.AgentId, strings.TrimSpace(agentId)).
+		Where(cols.RegisterStatus, "approved").
+		Where(cols.DispatchStatus, "enabled").
+		Count()
+	if err != nil {
 		return false, err
 	}
-	return row.AgentId != "" && row.RegisterStatus == "approved" && row.DispatchStatus == "enabled", nil
+	return count > 0, nil
 }
 
 func persistComputeAgentShardLeases(ctx context.Context, leases []DataIntegrationAgentShardLease) error {
@@ -1333,6 +1344,7 @@ func listPersistedComputeAgents(ctx context.Context) ([]model.AgentItem, error) 
 		Hostname        string    `json:"hostname"`
 		Version         string    `json:"version"`
 		Capabilities    string    `json:"capabilities"`
+		AgentIp         string    `json:"agent_ip"`
 		DispatchAllowed bool      `json:"dispatch_allowed"`
 		Online          bool      `json:"online"`
 		TotalSlots      int       `json:"total_slots"`
@@ -1341,7 +1353,7 @@ func listPersistedComputeAgents(ctx context.Context) ([]model.AgentItem, error) 
 	}
 	var rows []agentRow
 	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT agent_id, hostname, version, capabilities::text AS capabilities,
+		SELECT agent_id, hostname, version, capabilities::text AS capabilities, agent_ip::text AS agent_ip,
 		       dispatch_status = 'enabled' AS dispatch_allowed,
 		       online_status = 'online' AND last_seen_at >= NOW() - INTERVAL '2 minutes' AS online,
 		       total_slots, available_slots, last_seen_at
@@ -1357,6 +1369,7 @@ func listPersistedComputeAgents(ctx context.Context) ([]model.AgentItem, error) 
 			Hostname:        row.Hostname,
 			Version:         row.Version,
 			Capabilities:    parseJSONStrings(row.Capabilities),
+			AgentIp:         parseJSONStrings(row.AgentIp),
 			DispatchAllowed: row.DispatchAllowed,
 			Online:          row.Online,
 			TotalSlots:      row.TotalSlots,

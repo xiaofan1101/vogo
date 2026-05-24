@@ -7,7 +7,7 @@ import (
 )
 
 func TestHelloEnvelopeCarriesCapabilitiesAndSlots(t *testing.T) {
-	msg := NewHelloEnvelope("agent-a", "node-a", []string{"kafka", "s3"}, SlotStatus{
+	msg := NewHelloEnvelope("agent-a", "node-a", []string{"kafka", "s3"}, []string{"10.0.0.5"}, SlotStatus{
 		Total:     16,
 		Available: 12,
 	}, "1.0.0")
@@ -27,6 +27,9 @@ func TestHelloEnvelopeCarriesCapabilitiesAndSlots(t *testing.T) {
 	}
 	if len(payload.Capabilities) != 2 {
 		t.Fatalf("unexpected capabilities: %+v", payload.Capabilities)
+	}
+	if len(payload.AgentIp) != 1 || payload.AgentIp[0] != "10.0.0.5" {
+		t.Fatalf("unexpected agent ip: %+v", payload.AgentIp)
 	}
 }
 
@@ -76,7 +79,7 @@ func TestHeartbeatEnvelopeUsesCurrentSlotStatus(t *testing.T) {
 		ReadTps:       120,
 		CleanTps:      118,
 		OutputTps:     115,
-	}, now)
+	}, []string{"10.0.0.5"}, now)
 
 	var payload HeartbeatPayload
 	if err := DecodePayload(msg, &payload); err != nil {
@@ -87,5 +90,8 @@ func TestHeartbeatEnvelopeUsesCurrentSlotStatus(t *testing.T) {
 	}
 	if payload.Metrics.RunningShards != 3 || !payload.Time.Equal(now) {
 		t.Fatalf("unexpected heartbeat metrics: %+v", payload)
+	}
+	if len(payload.AgentIp) != 1 || payload.AgentIp[0] != "10.0.0.5" {
+		t.Fatalf("unexpected agent ip: %+v", payload.AgentIp)
 	}
 }

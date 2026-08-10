@@ -16,6 +16,7 @@ const rulesCoveredByOxlint = new Set([
   'no-const-assign',
   'no-constant-binary-expression',
   'no-constant-condition',
+  'no-control-regex',
   'no-debugger',
   'no-delete-var',
   'no-dupe-args',
@@ -48,6 +49,8 @@ const rulesCoveredByOxlint = new Set([
   'no-shadow-restricted-names',
   'no-sparse-arrays',
   'no-this-before-super',
+  'no-unassigned-vars',
+  'no-unexpected-multiline',
   'no-unreachable',
   'no-unsafe-finally',
   'no-unsafe-negation',
@@ -59,6 +62,7 @@ const rulesCoveredByOxlint = new Set([
   'no-useless-catch',
   'no-useless-escape',
   'no-with',
+  'preserve-caught-error',
   'require-yield',
   'use-isnan',
   'valid-typeof',
@@ -102,13 +106,13 @@ export async function javascript(): Promise<Linter.Config[]> {
         ...recommendedRules,
         'dot-notation': ['error', { allowKeywords: true }],
         'keyword-spacing': 'off',
-        'no-control-regex': 'error',
         'no-empty-function': 'off',
+        'no-octal': 'error',
+        'no-octal-escape': 'error',
         'no-restricted-properties': [
           'error',
           {
-            message:
-              'Use `Object.getPrototypeOf` or `Object.setPrototypeOf` instead.',
+            message: 'Use `Object.getPrototypeOf` or `Object.setPrototypeOf` instead.',
             property: '__proto__',
           },
           {
@@ -136,8 +140,32 @@ export async function javascript(): Promise<Linter.Config[]> {
           'TSEnumDeclaration[const=true]',
           'TSExportAssignment',
         ],
+        'no-undef-init': 'error',
         'no-undef': 'off',
         'no-unreachable-loop': 'error',
+        'object-shorthand': [
+          'error',
+          'always',
+          {
+            avoidQuotes: true,
+            ignoreConstructors: false,
+          },
+        ],
+        'one-var': ['error', { initialized: 'never' }],
+        'prefer-arrow-callback': [
+          'error',
+          {
+            allowNamedFunctions: false,
+            allowUnboundThis: true,
+          },
+        ],
+        'prefer-regex-literals': [
+          'error',
+          {
+            disallowRedundantWrapping: true,
+          },
+        ],
+        'spaced-comment': 'error',
         'space-before-function-paren': 'off',
 
         'unused-imports/no-unused-imports': 'error',

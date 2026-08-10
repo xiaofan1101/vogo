@@ -27,21 +27,13 @@ const emit = defineEmits<{
 const { b, e, is } = useNamespace('normal-menu');
 
 function menuIcon(menu: MenuRecordRaw) {
-  return props.activePath === menu.path
-    ? menu.activeIcon || menu.icon
-    : menu.icon;
+  return props.activePath === menu.path ? menu.activeIcon || menu.icon : menu.icon;
 }
 </script>
 
 <template>
   <ul
-    :class="[
-      theme,
-      b(),
-      is('collapse', collapse),
-      is(theme, true),
-      is('rounded', rounded),
-    ]"
+    :class="[theme, b(), is('collapse', collapse), is(theme, true), is('rounded', rounded)]"
     class="relative"
   >
     <template v-for="menu in menus" :key="menu.path">
@@ -58,7 +50,7 @@ function menuIcon(menu: MenuRecordRaw) {
   </ul>
 </template>
 <style scoped>
-@reference "@vben-core/design/theme";
+@reference "@vben/tailwind-config/theme";
 
 .vben-normal-menu {
   --menu-item-margin-y: 4px;
@@ -83,12 +75,8 @@ function menuIcon(menu: MenuRecordRaw) {
   @apply text-foreground;
 }
 
-.vben-normal-menu.is-dark
-  .vben-normal-menu__item.is-active
-  .vben-normal-menu__name,
-.vben-normal-menu.is-dark
-  .vben-normal-menu__item.is-active
-  .vben-normal-menu__icon {
+.vben-normal-menu.is-dark .vben-normal-menu__item.is-active .vben-normal-menu__name,
+.vben-normal-menu.is-dark .vben-normal-menu__item.is-active .vben-normal-menu__icon {
   @apply text-foreground;
 }
 

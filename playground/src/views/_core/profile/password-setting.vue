@@ -5,7 +5,7 @@ import { computed } from 'vue';
 
 import { ProfilePasswordSetting, z } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { message } from 'antdv-next';
 
 const formSchema = computed((): VbenFormSchema[] => {
   return [
@@ -38,7 +38,7 @@ const formSchema = computed((): VbenFormSchema[] => {
         rules(values) {
           const { newPassword } = values;
           return z
-            .string({ required_error: '请再次输入新密码' })
+            .string({ error: '请再次输入新密码' })
             .min(1, { message: '请再次输入新密码' })
             .refine((value) => value === newPassword, {
               message: '两次输入的密码不一致',
@@ -55,9 +55,5 @@ function handleSubmit() {
 }
 </script>
 <template>
-  <ProfilePasswordSetting
-    class="w-1/3"
-    :form-schema="formSchema"
-    @submit="handleSubmit"
-  />
+  <ProfilePasswordSetting class="w-1/3" :form-schema="formSchema" @submit="handleSubmit" />
 </template>

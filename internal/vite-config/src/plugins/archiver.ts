@@ -6,11 +6,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { join } from 'node:path';
 
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 
-export const viteArchiverPlugin = (
-  options: ArchiverPluginOptions = {},
-): PluginOption => {
+export const viteArchiverPlugin = (options: ArchiverPluginOptions = {}): PluginOption => {
   return {
     apply: 'build',
     closeBundle: {
@@ -43,20 +41,16 @@ export const viteArchiverPlugin = (
   };
 };
 
-async function zipFolder(
-  folderPath: string,
-  outputPath: string,
-): Promise<void> {
+async function zipFolder(folderPath: string, outputPath: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const output = fs.createWriteStream(outputPath);
-    const archive = archiver('zip', {
+
+    const archive = new ZipArchive({
       zlib: { level: 9 }, // 设置压缩级别为 9 以实现最高压缩率
     });
 
     output.on('close', () => {
-      console.log(
-        `ZIP file created: ${outputPath} (${archive.pointer()} total bytes)`,
-      );
+      console.log(`ZIP file created: ${outputPath} (${archive.pointer()} total bytes)`);
       resolve();
     });
 

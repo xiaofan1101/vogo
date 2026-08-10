@@ -7,7 +7,7 @@ const props = defineProps<{
 }>();
 
 // 控制箭头展开/收起状态
-const collapsed = defineModel({ default: false });
+const collapsed = defineModel<boolean>({ default: false });
 </script>
 
 <template>
@@ -19,10 +19,7 @@ const collapsed = defineModel({ default: false });
       {{ collapsed }}
       <!-- <span>{{ isExpanded ? '收起' : '展开' }}</span> -->
     </slot>
-    <div
-      :class="{ 'rotate-180': !collapsed }"
-      class="transition-transform duration-300"
-    >
+    <div :class="{ 'rotate-180': !collapsed }" class="transition-transform duration-300">
       <slot name="icon">
         <ChevronDown class="size-4" />
       </slot>

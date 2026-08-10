@@ -99,12 +99,7 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
         @click="active = tab.key"
         @mousedown="onMouseDown($event, tab)"
       >
-        <VbenContextMenu
-          :handler-data="tab"
-          :menus="contextMenus"
-          :modal="false"
-          item-class="pr-6"
-        >
+        <VbenContextMenu :handler-data="tab" :menus="contextMenus" :modal="false" item-class="pr-6">
           <div class="relative size-full px-1">
             <!-- divider -->
             <div
@@ -173,15 +168,13 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
 </template>
 
 <style scoped>
-@reference "@vben-core/design/theme";
+@reference "@vben/tailwind-config/theme";
 
 .tabs-chrome__item:not(.dragging) {
   @apply cursor-pointer;
 }
 
-.tabs-chrome__item:not(.dragging):hover:not(.is-active)
-  + .tabs-chrome__item
-  .tabs-chrome__divider {
+.tabs-chrome__item:not(.dragging):hover:not(.is-active) + .tabs-chrome__item .tabs-chrome__divider {
   @apply opacity-0;
 }
 
@@ -189,13 +182,11 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
   @apply opacity-0;
 }
 
-.tabs-chrome__item:not(.dragging):hover:not(.is-active)
-  .tabs-chrome__background {
+.tabs-chrome__item:not(.dragging):hover:not(.is-active) .tabs-chrome__background {
   @apply pb-0.5;
 }
 
-.tabs-chrome__item:not(.dragging):hover:not(.is-active)
-  .tabs-chrome__background-content {
+.tabs-chrome__item:not(.dragging):hover:not(.is-active) .tabs-chrome__background-content {
   @apply bg-accent mx-0.5 rounded-md;
 }
 
@@ -203,9 +194,7 @@ function onMouseDown(e: MouseEvent, tab: TabConfig) {
   @apply z-[2];
 }
 
-.tabs-chrome__item:not(.dragging).is-active
-  + .tabs-chrome__item
-  .tabs-chrome__divider {
+.tabs-chrome__item:not(.dragging).is-active + .tabs-chrome__item .tabs-chrome__divider {
   @apply opacity-0!;
 }
 </style>

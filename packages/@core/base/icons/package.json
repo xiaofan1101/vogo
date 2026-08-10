@@ -3,19 +3,16 @@
   "version": "5.7.0",
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
     "directory": "packages/@vben-core/base/icons"
   },
-  "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "build": "pnpm exec tsdown"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "exports": {
@@ -34,9 +31,12 @@
       }
     }
   },
+  "scripts": {
+    "build": "pnpm exec tsdown"
+  },
   "dependencies": {
     "@iconify/vue": "catalog:",
-    "lucide-vue-next": "catalog:",
+    "@lucide/vue": "catalog:",
     "vue": "catalog:"
   }
 }

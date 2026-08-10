@@ -14,7 +14,7 @@ import {
 import { useAccessStore } from '@vben/stores';
 import { cloneDeep } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
+import { message } from 'antdv-next';
 import JSONBigInt from 'json-bigint';
 
 import { useAuthStore } from '#/store';
@@ -33,9 +33,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
         header.getContentType()?.toString().includes('application/json') &&
         typeof data === 'string'
       ) {
-        return cloneDeep(
-          JSONBigInt({ storeAsString: true, strict: true }).parse(data),
-        );
+        return cloneDeep(JSONBigInt({ storeAsString: true, strict: true }).parse(data));
       }
       return data;
     },
@@ -49,10 +47,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     const accessStore = useAccessStore();
     const authStore = useAuthStore();
     accessStore.setAccessToken(null);
-    if (
-      preferences.app.loginExpiredMode === 'modal' &&
-      accessStore.isAccessChecked
-    ) {
+    if (preferences.app.loginExpiredMode === 'modal' && accessStore.isAccessChecked) {
       accessStore.setLoginExpired(true);
     } else {
       await authStore.logout();

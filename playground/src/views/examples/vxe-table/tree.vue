@@ -3,7 +3,7 @@ import type { VxeGridProps } from '#/adapter/vxe-table';
 
 import { Page } from '@vben/common-ui';
 
-import { Button } from 'ant-design-vue';
+import { Button } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
@@ -52,9 +52,7 @@ const collapseAll = () => {
   <Page>
     <Grid table-title="数据列表" table-title-help="提示">
       <template #toolbar-tools>
-        <Button class="mr-2" type="primary" @click="expandAll">
-          展开全部
-        </Button>
+        <Button class="mr-2" type="primary" @click="expandAll"> 展开全部 </Button>
         <Button type="primary" @click="collapseAll"> 折叠全部 </Button>
       </template>
     </Grid>

@@ -5,14 +5,8 @@ import { computed, ref, useSlots } from 'vue';
 
 import { VbenTooltip } from '@vben-core/shadcn-ui';
 
-import { Code } from 'lucide-vue-next';
-import {
-  TabsContent,
-  TabsIndicator,
-  TabsList,
-  TabsRoot,
-  TabsTrigger,
-} from 'reka-ui';
+import { Code } from '@lucide/vue';
+import { TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 
 defineOptions({
   inheritAttrs: false,

@@ -2,6 +2,7 @@
   "compilerOptions": {
     "baseUrl": ".",
     "composite": true,
+    "ignoreDeprecations": "6.0",
     "jsx": "preserve",
     "lib": ["ESNext", "DOM"],
     "module": "ESNext",

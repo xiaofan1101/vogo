@@ -19,9 +19,7 @@ export function useMenuScroll(
     const isEnabled = typeof enable === 'boolean' ? enable : enable.value;
     if (!isEnabled) return;
 
-    const activeElement = document.querySelector(
-      `aside li[role=menuitem].is-active`,
-    );
+    const activeElement = document.querySelector(`aside a[role=menuitem].is-active`);
     if (activeElement) {
       activeElement.scrollIntoView({
         behavior: 'smooth',

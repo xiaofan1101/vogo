@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import type { WorkbenchTodoItem } from '../typing';
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  VbenCheckbox,
-} from '@vben-core/shadcn-ui';
+import { Card, CardContent, CardHeader, CardTitle, VbenCheckbox } from '@vben-core/shadcn-ui';
 
 interface Props {
   items?: WorkbenchTodoItem[];
@@ -25,7 +19,7 @@ withDefaults(defineProps<Props>(), {
 
 <template>
   <Card>
-    <CardHeader class="py-4">
+    <CardHeader>
       <CardTitle class="text-lg">{{ title }}</CardTitle>
     </CardHeader>
     <CardContent class="flex flex-wrap p-5 pt-0">

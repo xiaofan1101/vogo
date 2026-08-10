@@ -1,3 +1,5 @@
+import { ELEMENT_ID_LAYOUT_SCROLL } from '../constants/globals';
+
 export interface VisibleDomRect {
   bottom: number;
   height: number;
@@ -11,9 +13,7 @@ export interface VisibleDomRect {
  * 获取元素可见信息
  * @param element
  */
-export function getElementVisibleRect(
-  element?: HTMLElement | null | undefined,
-): VisibleDomRect {
+export function getElementVisibleRect(element?: HTMLElement | null): VisibleDomRect {
   if (!element) {
     return {
       bottom: 0,
@@ -25,18 +25,12 @@ export function getElementVisibleRect(
     };
   }
   const rect = element.getBoundingClientRect();
-  const viewHeight = Math.max(
-    document.documentElement.clientHeight,
-    window.innerHeight,
-  );
+  const viewHeight = Math.max(document.documentElement.clientHeight, window.innerHeight);
 
   const top = Math.max(rect.top, 0);
   const bottom = Math.min(rect.bottom, viewHeight);
 
-  const viewWidth = Math.max(
-    document.documentElement.clientWidth,
-    window.innerWidth,
-  );
+  const viewWidth = Math.max(document.documentElement.clientWidth, window.innerWidth);
 
   const left = Math.max(rect.left, 0);
   const right = Math.min(rect.right, viewWidth);
@@ -82,7 +76,24 @@ export function getScrollbarWidth() {
   return scrollbarWidth;
 }
 
-export function needsScrollbar() {
+export function getLayoutScrollElement() {
+  return document.querySelector<HTMLElement>(`#${ELEMENT_ID_LAYOUT_SCROLL}`);
+}
+
+function elementNeedsScrollbar(element: HTMLElement) {
+  const overflowY = window.getComputedStyle(element).overflowY;
+  if (overflowY === 'hidden' || overflowY === 'clip') {
+    return false;
+  }
+
+  return element.scrollHeight > element.clientHeight;
+}
+
+export function needsScrollbar(target?: HTMLElement | null) {
+  if (target) {
+    return elementNeedsScrollbar(target);
+  }
+
   const doc = document.documentElement;
   const body = document.body;
 

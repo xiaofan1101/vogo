@@ -1,18 +1,26 @@
 import { computed } from 'vue';
 
-import { diff } from '@vben-core/shared/utils';
+import { diff, diffStrict } from '@vben-core/shared/utils';
 
 import { preferencesManager } from './preferences';
 import { isDarkTheme } from './update-css-variables';
 
 function usePreferences() {
   const preferences = preferencesManager.getPreferences();
+  const customPreferences = preferencesManager.getCustomPreferences();
   const initialPreferences = preferencesManager.getInitialPreferences();
+  const initialCustomPreferences = preferencesManager.getInitialCustomPreferences();
+  const preferencesExtension = computed(() => preferencesManager.getPreferencesExtension());
   /**
    * @zh_CN 计算偏好设置的变化
+   * @zh_CN 使用 diffStrict：图标排序等数组字段需顺序敏感比较
    */
   const diffPreference = computed(() => {
-    return diff(initialPreferences, preferences);
+    return diffStrict(initialPreferences, preferences);
+  });
+
+  const diffCustomPreference = computed(() => {
+    return diff(initialCustomPreferences, customPreferences);
   });
 
   const appPreferences = computed(() => preferences.app);
@@ -29,7 +37,7 @@ function usePreferences() {
   });
 
   const locale = computed(() => {
-    return preferences.app.locale;
+    return appPreferences.value.locale;
   });
 
   const isMobile = computed(() => {
@@ -43,9 +51,7 @@ function usePreferences() {
   /**
    * @zh_CN 布局方式
    */
-  const layout = computed(() =>
-    isMobile.value ? 'sidebar-nav' : appPreferences.value.layout,
-  );
+  const layout = computed(() => (isMobile.value ? 'sidebar-nav' : appPreferences.value.layout));
 
   /**
    * @zh_CN 是否显示顶栏
@@ -57,51 +63,37 @@ function usePreferences() {
   /**
    * @zh_CN 是否全屏显示content，不需要侧边、底部、顶部、tab区域
    */
-  const isFullContent = computed(
-    () => appPreferences.value.layout === 'full-content',
-  );
+  const isFullContent = computed(() => appPreferences.value.layout === 'full-content');
 
   /**
    * @zh_CN 是否侧边导航模式
    */
-  const isSideNav = computed(
-    () => appPreferences.value.layout === 'sidebar-nav',
-  );
+  const isSideNav = computed(() => appPreferences.value.layout === 'sidebar-nav');
 
   /**
    * @zh_CN 是否侧边混合模式
    */
-  const isSideMixedNav = computed(
-    () => appPreferences.value.layout === 'sidebar-mixed-nav',
-  );
+  const isSideMixedNav = computed(() => appPreferences.value.layout === 'sidebar-mixed-nav');
 
   /**
    * @zh_CN 是否为头部导航模式
    */
-  const isHeaderNav = computed(
-    () => appPreferences.value.layout === 'header-nav',
-  );
+  const isHeaderNav = computed(() => appPreferences.value.layout === 'header-nav');
 
   /**
    * @zh_CN 是否为头部混合导航模式
    */
-  const isHeaderMixedNav = computed(
-    () => appPreferences.value.layout === 'header-mixed-nav',
-  );
+  const isHeaderMixedNav = computed(() => appPreferences.value.layout === 'header-mixed-nav');
 
   /**
    * @zh_CN 是否为顶部通栏+侧边导航模式
    */
-  const isHeaderSidebarNav = computed(
-    () => appPreferences.value.layout === 'header-sidebar-nav',
-  );
+  const isHeaderSidebarNav = computed(() => appPreferences.value.layout === 'header-sidebar-nav');
 
   /**
    * @zh_CN 是否为混合导航模式
    */
-  const isMixedNav = computed(
-    () => appPreferences.value.layout === 'mixed-nav',
-  );
+  const isMixedNav = computed(() => appPreferences.value.layout === 'mixed-nav');
 
   /**
    * @zh_CN 是否包含侧边导航模式
@@ -124,9 +116,7 @@ function usePreferences() {
    * @zh_CN 是否开启keep-alive
    * 在tabs可见以及开启keep-alive的情况下才开启
    */
-  const keepAlive = computed(
-    () => preferences.tabbar.enable && preferences.tabbar.keepAlive,
-  );
+  const keepAlive = computed(() => preferences.tabbar.enable && preferences.tabbar.keepAlive);
 
   /**
    * @zh_CN 登录注册页面布局是否为左侧
@@ -175,6 +165,14 @@ function usePreferences() {
     return enable && globalLogout;
   });
 
+  /**
+   * @zh_CN 是否启用全局注销快捷键
+   */
+  const globalEscapeShortcutKey = computed(() => {
+    const { enable, globalEscape } = shortcutKeysPreferences.value;
+    return enable && globalEscape;
+  });
+
   const globalLockScreenShortcutKey = computed(() => {
     const { enable, globalLockScreen } = shortcutKeysPreferences.value;
     return enable && globalLockScreen;
@@ -185,12 +183,12 @@ function usePreferences() {
    */
   const preferencesButtonPosition = computed(() => {
     const { enablePreferences, preferencesButtonPosition } = preferences.app;
-
     // 如果没有启用偏好设置按钮
     if (!enablePreferences) {
       return {
         fixed: false,
         header: false,
+        userDropdown: false,
       };
     }
 
@@ -201,25 +199,25 @@ function usePreferences() {
     const contentIsMaximize = headerHidden && sidebarHidden;
 
     const isHeaderPosition = preferencesButtonPosition === 'header';
+    const isUserDropdownPosition = preferencesButtonPosition === 'user-dropdown';
 
     // 如果设置了固定位置
     if (preferencesButtonPosition !== 'auto') {
       return {
         fixed: preferencesButtonPosition === 'fixed',
         header: isHeaderPosition,
+        userDropdown: isUserDropdownPosition,
       };
     }
 
     // 如果是全屏模式或者没有固定在顶部，
     const fixed =
-      contentIsMaximize ||
-      isFullContent.value ||
-      isMobile.value ||
-      !isShowHeaderNav.value;
+      contentIsMaximize || isFullContent.value || isMobile.value || !isShowHeaderNav.value;
 
     return {
       fixed,
       header: !fixed,
+      userDropdown: !fixed && isUserDropdownPosition,
     };
   });
 
@@ -228,9 +226,12 @@ function usePreferences() {
     authPanelLeft,
     authPanelRight,
     contentIsMaximize,
+    customPreferences,
     diffPreference,
+    diffCustomPreference,
     globalLockScreenShortcutKey,
     globalLogoutShortcutKey,
+    globalEscapeShortcutKey,
     globalSearchShortcutKey,
     isDark,
     isFullContent,
@@ -245,9 +246,11 @@ function usePreferences() {
     keepAlive,
     layout,
     locale,
+    preferencesExtension,
     preferencesButtonPosition,
     sidebarCollapsed,
     theme,
+    app: appPreferences.value,
   };
 }
 

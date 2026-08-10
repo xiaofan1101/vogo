@@ -1,32 +1,6 @@
-import { acceptHMRUpdate, defineStore } from "pinia";
+import type { BasicUserInfo } from '@vben-core/typings';
 
-interface BasicUserInfo {
-  [key: string]: any;
-  /**
-   * 头像
-   */
-  avatar: string;
-  /**
-   * 是否必须先修改初始密码
-   */
-  mustChangePassword?: boolean;
-  /**
-   * 用户昵称
-   */
-  realName: string;
-  /**
-   * 用户角色
-   */
-  roles?: string[];
-  /**
-   * 用户id
-   */
-  userId: string;
-  /**
-   * 用户名
-   */
-  username: string;
-}
+import { acceptHMRUpdate, defineStore } from 'pinia';
 
 interface AccessState {
   /**
@@ -42,7 +16,7 @@ interface AccessState {
 /**
  * @zh_CN 用户信息相关
  */
-export const useUserStore = defineStore("core-user", {
+export const useUserStore = defineStore('core-user', {
   actions: {
     setUserInfo(userInfo: BasicUserInfo | null) {
       // 设置用户信息

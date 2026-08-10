@@ -7,7 +7,7 @@ import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 import { resetAllStores, useUserStore } from '@vben/stores';
 
-import { Button, Card } from 'ant-design-vue';
+import { Button, Card } from 'antdv-next';
 
 import { useAuthStore } from '#/store';
 
@@ -83,11 +83,7 @@ async function handleToggleAccessMode() {
         切换为 Super 账号
       </Button>
 
-      <Button
-        :type="roleButtonType('admin')"
-        class="mx-4"
-        @click="changeAccount('admin')"
-      >
+      <Button :type="roleButtonType('admin')" class="mx-4" @click="changeAccount('admin')">
         切换为 Admin 账号
       </Button>
       <Button :type="roleButtonType('user')" @click="changeAccount('user')">

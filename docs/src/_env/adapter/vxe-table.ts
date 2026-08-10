@@ -2,7 +2,7 @@ import { h } from 'vue';
 
 import { setupVbenVxeTable, useVbenVxeGrid } from '@vben/plugins/vxe-table';
 
-import { Button, Image } from 'ant-design-vue';
+import { Button, Image } from 'antdv-next';
 
 import { useVbenForm } from './form';
 
@@ -51,11 +51,7 @@ if (!import.meta.env.SSR) {
       vxeUI.renderer.add('CellLink', {
         renderTableDefault(renderOpts) {
           const { props } = renderOpts;
-          return h(
-            Button,
-            { size: 'small', type: 'link' },
-            { default: () => props?.text },
-          );
+          return h(Button, { size: 'small', type: 'link' }, { default: () => props?.text });
         },
       });
 

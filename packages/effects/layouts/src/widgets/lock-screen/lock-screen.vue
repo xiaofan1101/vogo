@@ -37,7 +37,7 @@ const date = useDateFormat(now, 'YYYY-MM-DD dddd', { locales: locale.value });
 const showUnlockForm = ref(false);
 const { lockScreenPassword } = storeToRefs(accessStore);
 
-const [Form, { form, validate, getFieldComponentRef }] = useVbenForm(
+const [Form, { getFieldComponentRef, getRawValues, setFieldError, validate }] = useVbenForm(
   reactive({
     commonConfig: {
       hideLabel: true,
@@ -58,17 +58,14 @@ const [Form, { form, validate, getFieldComponentRef }] = useVbenForm(
   }),
 );
 
-const validPass = computed(
-  () => lockScreenPassword?.value === form?.values?.password,
-);
-
 async function handleSubmit() {
   const { valid } = await validate();
   if (valid) {
-    if (validPass.value) {
+    const { password } = await getRawValues();
+    if (lockScreenPassword?.value === password) {
       accessStore.unlockScreen();
     } else {
-      form.setFieldError('password', $t('authentication.passwordErrorTip'));
+      await setFieldError('password', $t('authentication.passwordErrorTip'));
     }
   }
 }
@@ -77,9 +74,7 @@ function toggleUnlockForm() {
   showUnlockForm.value = !showUnlockForm.value;
   if (showUnlockForm.value) {
     requestAnimationFrame(() => {
-      getFieldComponentRef('password')
-        ?.$el?.querySelector('[name="password"]')
-        ?.focus();
+      getFieldComponentRef('password')?.$el?.querySelector('[name="password"]')?.focus();
     });
   }
 }
@@ -95,9 +90,7 @@ useScrollLock();
           class="group fixed top-6 left-1/2 z-2001 flex-col-center -translate-x-1/2 cursor-pointer text-xl font-semibold text-foreground/80 hover:text-foreground"
           @click="toggleUnlockForm"
         >
-          <LockKeyhole
-            class="size-5 transition-all duration-300 group-hover:scale-125"
-          />
+          <LockKeyhole class="size-5 transition-all duration-300 group-hover:scale-125" />
           <span>{{ $t('ui.widgets.lockScreen.unlock') }}</span>
         </div>
         <div class="flex-center size-full">
@@ -105,9 +98,7 @@ useScrollLock();
             <div
               class="relative flex-center h-35 w-35 rounded-xl bg-accent text-[36px] sm:h-40 sm:w-40 sm:text-[42px] md:h-50 md:w-50 md:text-[72px]"
             >
-              <span
-                class="absolute top-3 left-3 text-xs font-semibold sm:text-sm md:text-xl"
-              >
+              <span class="absolute top-3 left-3 text-xs font-semibold sm:text-sm md:text-xl">
                 {{ meridiem }}
               </span>
               {{ hour }}
@@ -136,18 +127,10 @@ useScrollLock();
           <VbenButton class="enter-x w-full" @click="handleSubmit">
             {{ $t('ui.widgets.lockScreen.entry') }}
           </VbenButton>
-          <VbenButton
-            class="enter-x my-2 w-full"
-            variant="ghost"
-            @click="$emit('toLogin')"
-          >
+          <VbenButton class="enter-x my-2 w-full" variant="ghost" @click="$emit('toLogin')">
             {{ $t('ui.widgets.lockScreen.backToLogin') }}
           </VbenButton>
-          <VbenButton
-            class="enter-x mr-2 w-full"
-            variant="ghost"
-            @click="toggleUnlockForm"
-          >
+          <VbenButton class="enter-x mr-2 w-full" variant="ghost" @click="toggleUnlockForm">
             {{ $t('common.back') }}
           </VbenButton>
         </div>

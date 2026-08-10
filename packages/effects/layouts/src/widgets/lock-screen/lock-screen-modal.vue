@@ -27,30 +27,27 @@ const emit = defineEmits<{
   submit: [Recordable<any>];
 }>();
 
-const [Form, { resetForm, validate, getValues, getFieldComponentRef }] =
-  useVbenForm(
-    reactive({
-      commonConfig: {
-        hideLabel: true,
-        hideRequiredMark: true,
-      },
-      schema: computed(() => [
-        {
-          component: 'VbenInputPassword' as const,
-          componentProps: {
-            placeholder: $t('ui.widgets.lockScreen.placeholder'),
-          },
-          fieldName: 'lockScreenPassword',
-          formFieldProps: { validateOnBlur: false },
-          label: $t('authentication.password'),
-          rules: z
-            .string()
-            .min(1, { message: $t('ui.widgets.lockScreen.placeholder') }),
+const [Form, { resetForm, validate, getValues, getFieldComponentRef }] = useVbenForm(
+  reactive({
+    commonConfig: {
+      hideLabel: true,
+      hideRequiredMark: true,
+    },
+    schema: computed(() => [
+      {
+        component: 'VbenInputPassword' as const,
+        componentProps: {
+          placeholder: $t('ui.widgets.lockScreen.placeholder'),
         },
-      ]),
-      showDefaultActions: false,
-    }),
-  );
+        fieldName: 'lockScreenPassword',
+        formFieldProps: { validateOn: ['change'] as const },
+        label: $t('authentication.password'),
+        rules: z.string().min(1, { message: $t('ui.widgets.lockScreen.placeholder') }),
+      },
+    ]),
+    showDefaultActions: false,
+  }),
+);
 
 const [Modal] = useVbenModal({
   onConfirm() {
@@ -80,11 +77,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <Modal
-    :footer="false"
-    :fullscreen-button="false"
-    :title="$t('ui.widgets.lockScreen.title')"
-  >
+  <Modal :footer="false" :fullscreen-button="false" :title="$t('ui.widgets.lockScreen.title')">
     <div
       class="mb-10 flex w-full flex-col items-center px-10"
       @keydown.enter.prevent="handleSubmit"

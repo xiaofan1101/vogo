@@ -3,17 +3,17 @@
   "version": "5.7.0",
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
     "directory": "packages/@vben-core/uikit/shadcn-ui"
   },
-  "license": "MIT",
-  "type": "module",
   "files": [
     "components.json",
     "src"
   ],
+  "type": "module",
   "sideEffects": [
     "**/*.css"
   ],
@@ -37,6 +37,7 @@
     }
   },
   "dependencies": {
+    "@lucide/vue": "catalog:",
     "@vben-core/composables": "workspace:*",
     "@vben-core/design": "workspace:*",
     "@vben-core/icons": "workspace:*",
@@ -44,9 +45,7 @@
     "@vben-core/typings": "workspace:*",
     "@vueuse/core": "catalog:",
     "class-variance-authority": "catalog:",
-    "lucide-vue-next": "catalog:",
     "reka-ui": "catalog:",
-    "vee-validate": "catalog:",
     "vue": "catalog:"
   }
 }

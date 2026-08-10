@@ -24,7 +24,8 @@ yarn.lock
 package-lock.json
 .VSCodeCounter
 **/backend-mock/data
-
+.omx
+.pnpm-store
 # local env files
 .env.local
 .env.*.local
@@ -77,3 +78,6 @@ skills-lock.json
 /apps/server/manifest/config/agent_ca.crt
 /apps/server/manifest/config/agent_ca.key
 /apps/server/manifest/config/agent_registry.json
+.atomcode
+datalog
+.playwright-mcp

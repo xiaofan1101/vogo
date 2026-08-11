@@ -19,7 +19,6 @@ type TenantPublicConfigRes struct {
 	Theme                  map[string]interface{} `json:"theme"`
 	AdminEntryEnabled      bool                   `json:"adminEntryEnabled"`
 	DefaultHomePath        string                 `json:"defaultHomePath"`
-	LoginCaptchaEnabled    bool                   `json:"loginCaptchaEnabled"`
 	RememberAccountEnabled bool                   `json:"rememberAccountEnabled"`
 	MaintenanceEnabled     bool                   `json:"maintenanceEnabled"`
 	MaintenanceMessage     string                 `json:"maintenanceMessage"`

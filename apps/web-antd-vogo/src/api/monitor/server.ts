@@ -1,4 +1,4 @@
-import { requestClient } from "#/api/request";
+import { requestClient } from '#/api/request';
 
 export namespace ServerApi {
   export interface OsInfo {
@@ -18,14 +18,69 @@ export namespace ServerApi {
     sys: number;
     numGC: number;
   }
+  export interface CpuInfo {
+    available: boolean;
+    usagePercent: number;
+    userSeconds: number;
+    systemSeconds: number;
+  }
+  export interface DiskInfo {
+    available: boolean;
+    total: number;
+    used: number;
+    free: number;
+    message: string;
+  }
+  export interface NetworkInfo {
+    available: boolean;
+    receivedBytes: number;
+    sentBytes: number;
+    message: string;
+  }
+  export interface DatabaseInfo {
+    available: boolean;
+    openConnections: number;
+    inUse: number;
+    idle: number;
+    waitCount: number;
+    waitDurationMs: number;
+    maxOpen: number;
+    message: string;
+  }
+  export interface RedisInfo {
+    available: boolean;
+    latencyMs: number;
+    message: string;
+  }
+  export interface SlowRequestItem {
+    method: string;
+    url: string;
+    status: number;
+    duration: number;
+    username: string;
+    createdAt: string;
+  }
+  export interface SlowRequestInfo {
+    available: boolean;
+    thresholdMs: number;
+    count: number;
+    items: SlowRequestItem[];
+    message: string;
+  }
   export interface ServerInfo {
     os: OsInfo;
     runtime: RuntimeInfo;
     memory: MemoryInfo;
+    cpu: CpuInfo;
+    disk: DiskInfo;
+    network: NetworkInfo;
+    database: DatabaseInfo;
+    redis: RedisInfo;
+    slowRequests: SlowRequestInfo;
   }
 }
 
 /** 获取服务器监控信息 */
 export async function getServerInfoApi() {
-  return requestClient.get<ServerApi.ServerInfo>("/admin/monitor/info");
+  return requestClient.get<ServerApi.ServerInfo>('/admin/monitor/info');
 }

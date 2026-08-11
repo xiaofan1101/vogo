@@ -1,13 +1,13 @@
 <script lang="ts" setup>
-import type { TreeSelectProps } from "ant-design-vue";
+import type { TreeSelectProps } from 'ant-design-vue';
 
-import { computed, onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
-import { IconPicker } from "@vben/common-ui";
-import { IconifyIcon } from "@vben/icons";
+import { IconPicker } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
 import {
   editGenCodesApi,
@@ -17,11 +17,11 @@ import {
   getGenSelectsApi,
   getGenTableListApi,
   previewGenCodeApi,
-} from "#/api/dev/gen";
-import { getMenuListApi, type MenuApi } from "#/api/system/menu";
+} from '#/api/dev/gen';
+import { getMenuListApi, type MenuApi } from '#/api/system/menu';
 
-import CreateTableDesigner from "./modules/create-table-designer.vue";
-import FieldConfigTable from "./modules/field-config-table.vue";
+import CreateTableDesigner from './modules/create-table-designer.vue';
+import FieldConfigTable from './modules/field-config-table.vue';
 import {
   defaultFormProps,
   defaultTableProps,
@@ -31,85 +31,66 @@ import {
   snakeToCamel,
   snakeToPascal,
   type VisualField,
-} from "./modules/field-library";
-import HistoryList from "./modules/history-list.vue";
-import PreviewPanel from "./modules/preview-panel.vue";
+} from './modules/field-library';
+import HistoryList from './modules/history-list.vue';
+import PreviewPanel from './modules/preview-panel.vue';
 
-defineOptions({ name: "VisualCodeGenerator" });
+defineOptions({ name: 'VisualCodeGenerator' });
 
-type SourceMode = "create" | "existing" | "history";
+type SourceMode = 'create' | 'existing' | 'history';
 
 const router = useRouter();
 
 const sourceOptions = [
   {
-    color: "primary",
-    desc: "从数据库中选择表自动导入字段",
-    icon: "lucide:database",
-    title: "选择已有表",
-    value: "existing",
+    color: 'primary',
+    desc: '从数据库中选择表自动导入字段',
+    icon: 'lucide:database',
+    title: '选择已有表',
+    value: 'existing',
   },
   {
-    color: "success",
-    desc: "可视化设计表结构并创建",
-    icon: "lucide:circle-plus",
-    title: "从零建表",
-    value: "create",
+    color: 'success',
+    desc: '可视化设计表结构并创建',
+    icon: 'lucide:circle-plus',
+    title: '从零建表',
+    value: 'create',
   },
   {
-    color: "warning",
-    desc: "查看并继续配置历史生成记录",
-    icon: "lucide:history",
-    title: "历史记录",
-    value: "history",
+    color: 'warning',
+    desc: '查看并继续配置历史生成记录',
+    icon: 'lucide:history',
+    title: '历史记录',
+    value: 'history',
   },
 ] as const;
 
 const stepItems = [
-  { description: "选择或创建数据表", title: "数据源" },
-  { description: "生成类型与菜单", title: "基础配置" },
-  { description: "字段属性与组件", title: "字段配置" },
-  { description: "预览代码并生成", title: "预览生成" },
-];
-
-const headOpsOptions = [
-  { label: "新增表单按钮", value: "add" },
-  { label: "批量删除按钮", value: "batchDel" },
-  { label: "导出按钮", value: "export" },
-];
-
-const columnOpsOptions = [
-  { label: "编辑", value: "edit" },
-  { label: "状态修改", value: "status" },
-  { label: "删除", value: "del" },
-  { label: "详情页", value: "detail" },
-  { label: "开启勾选列", value: "check" },
-  { label: "不过滤权限", value: "skipAuth" },
+  { description: '选择或创建数据表', title: '数据源' },
+  { description: '生成类型与菜单', title: '基础配置' },
+  { description: '字段属性与组件', title: '字段配置' },
+  { description: '预览代码并生成', title: '预览生成' },
 ];
 
 const autoOpsOptions = [
-  { label: "生成菜单权限", value: "genMenuPermissions" },
-  { label: "生成前运行 gf gen dao", value: "runDao" },
-  { label: "生成后运行 gf gen service", value: "runService" },
-  { label: "生成字典选项", value: "genFuncDict" },
-  { label: "强制覆盖", value: "forcedCover" },
+  { label: '生成前运行 gf gen dao', value: 'runDao' },
+  { label: '强制覆盖', value: 'forcedCover' },
 ];
 
 const gridColsOptions = [
-  { label: "一行一列", value: 1 },
-  { label: "一行两列", value: 2 },
-  { label: "一行三列", value: 3 },
-  { label: "一行四列", value: 4 },
+  { label: '一行一列', value: 1 },
+  { label: '一行两列', value: 2 },
+  { label: '一行三列', value: 3 },
+  { label: '一行四列', value: 4 },
 ];
 
 const currentStep = ref(0);
-const sourceMode = ref<SourceMode>("existing");
+const sourceMode = ref<SourceMode>('existing');
 const loading = ref(false);
 const previewLoading = ref(false);
 const executeLoading = ref(false);
-const showAdvanced = ref(false);
 const tableOptions = ref<GenApi.TableItem[]>([]);
-const menuTree = ref<TreeSelectProps["treeData"]>([]);
+const menuTree = ref<TreeSelectProps['treeData']>([]);
 const previewFiles = ref<GenApi.PreviewFile[]>([]);
 const fields = ref<VisualField[]>([]);
 
@@ -123,33 +104,25 @@ const selects = ref<GenApi.SelectsData>({
 });
 
 const sourceForm = reactive({
-  tableName: "",
+  tableName: '',
 });
 
 const formData = reactive({
-  businessName: "",
+  businessName: '',
   genType: 10,
   id: undefined as string | undefined,
-  moduleName: "",
-  schemaName: "shared",
-  tableComment: "",
-  tableName: "",
-  varName: "",
+  moduleName: '',
+  schemaName: 'shared',
+  tableComment: '',
+  tableName: '',
+  varName: '',
 });
 
 const options = reactive({
-  autoOps: ["genMenuPermissions", "runDao"] as string[],
-  columnOps: ["edit", "del", "view", "status", "check"] as string[],
-  genPaths: {
-    api: "",
-    controller: "",
-    service: "",
-    view: "",
-  },
-  headOps: ["add", "batchDel", "export"] as string[],
+  autoOps: ['runDao'] as string[],
   menu: {
-    icon: "lucide:file-list",
-    name: "",
+    icon: 'lucide:file-list',
+    name: '',
     pid: undefined as string | undefined,
     sort: 100,
   },
@@ -157,14 +130,14 @@ const options = reactive({
     formGridCols: 2,
   },
   tree: {
-    pidColumn: "parent_id",
-    titleColumn: "name",
+    pidColumn: 'parent_id',
+    titleColumn: 'name',
   },
 });
 
 const tableSelectOptions = computed(() =>
   tableOptions.value.map((item) => ({
-    label: `${item.tableName} (${item.tableComment || "未设置表说明"})`,
+    label: `${item.tableName} (${item.tableComment || '未设置表说明'})`,
     value: item.tableName,
   })),
 );
@@ -178,11 +151,11 @@ const fieldNameOptions = computed(() =>
 
 const hasRemoteFieldsWithoutConfig = computed(() =>
   fields.value.some((field) => {
-    if (!["remoteSelect", "remoteSelects"].includes(field.designType)) return false;
+    if (!['remoteSelect', 'remoteSelects'].includes(field.designType)) return false;
     return (
-      !field._formProps?.["remote-table"] ||
-      !field._formProps?.["remote-label"] ||
-      !field._formProps?.["remote-value"]
+      !field._formProps?.['remote-table'] ||
+      !field._formProps?.['remote-label'] ||
+      !field._formProps?.['remote-value']
     );
   }),
 );
@@ -205,7 +178,7 @@ async function loadInitialData() {
   }
 }
 
-function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps["treeData"] {
+function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
   return list
     .filter((item) => item.type !== 2)
     .map((item) => ({
@@ -227,12 +200,12 @@ function findFirstMenuId(list: MenuApi.Item[]): string | undefined {
 
 async function handleExistingTableChange(tableName: string) {
   const table = tableOptions.value.find((item) => item.tableName === tableName);
-  await importTable(tableName, "shared", table?.tableComment || "");
+  await importTable(tableName, 'shared', table?.tableComment || '');
 }
 
 async function handleTableCreated(tableName: string, schemaName: string) {
-  await importTable(tableName, schemaName, "");
-  sourceMode.value = "existing";
+  await importTable(tableName, schemaName, '');
+  sourceMode.value = 'existing';
   sourceForm.tableName = tableName;
   tableOptions.value = await getGenTableListApi();
   currentStep.value = 1;
@@ -240,7 +213,7 @@ async function handleTableCreated(tableName: string, schemaName: string) {
 
 async function importTable(tableName: string, schemaName: string, tableComment: string) {
   formData.id = undefined;
-  formData.schemaName = schemaName || "shared";
+  formData.schemaName = schemaName || 'shared';
   formData.tableName = tableName;
   formData.tableComment = tableComment;
   fillNameFromTable(tableName, tableComment);
@@ -256,12 +229,10 @@ function handleHistorySelect(detail: GenApi.CodesDetail) {
   formData.tableComment = detail.tableComment;
   formData.moduleName = detail.moduleName;
   formData.businessName = detail.businessName;
-  formData.schemaName = detail.schemaName || "shared";
+  formData.schemaName = detail.schemaName || 'shared';
   formData.varName = detail.varName;
   sourceForm.tableName = detail.tableName;
 
-  options.headOps = normalizedOptions.headOps || options.headOps;
-  options.columnOps = normalizedOptions.columnOps || options.columnOps;
   options.autoOps = normalizedOptions.autoOps || options.autoOps;
   options.menu.icon = normalizedOptions.menu?.icon || options.menu.icon;
   options.menu.name = normalizedOptions.menu?.name || detail.businessName;
@@ -277,8 +248,8 @@ function handleHistorySelect(detail: GenApi.CodesDetail) {
   currentStep.value = 1;
 }
 
-function fillNameFromTable(tableName: string, tableComment = "") {
-  const pureName = tableName.replace(/^(sys|cms|member|admin|gen)_/, "");
+function fillNameFromTable(tableName: string, tableComment = '') {
+  const pureName = tableName.replace(/^(sys|cms|member|admin|gen)_/, '');
   formData.moduleName = inferModuleName(tableName);
   formData.businessName = tableComment || pureName || tableName;
   formData.varName = snakeToPascal(tableName);
@@ -286,15 +257,15 @@ function fillNameFromTable(tableName: string, tableComment = "") {
 }
 
 function inferModuleName(tableName: string) {
-  const prefix = tableName.split("_")[0] || "";
+  const prefix = tableName.split('_')[0] || '';
   const prefixMap: Record<string, string> = {
-    admin: "system",
-    cms: "cms",
-    gen: "dev",
-    member: "member",
-    sys: "system",
+    admin: 'system',
+    cms: 'cms',
+    gen: 'dev',
+    member: 'member',
+    sys: 'system',
   };
-  return prefixMap[prefix] || prefix || "system";
+  return prefixMap[prefix] || prefix || 'system';
 }
 
 function tableColumnToField(column: GenApi.ColumnItem): VisualField {
@@ -305,12 +276,12 @@ function tableColumnToField(column: GenApi.ColumnItem): VisualField {
   return {
     comment: column.comment || column.name,
     dbType: column.sqlType,
-    defaultValue: "",
+    defaultValue: '',
     designType,
     goType: column.goType || config.defaultGoType,
     index: column.index,
-    isEdit: column.isPrimary || column.name === "tenant_id" ? 0 : 1,
-    isList: column.name === "deleted_at" || column.name === "updated_at" ? 0 : 1,
+    isEdit: column.isPrimary || column.name === 'tenant_id' ? 0 : 1,
+    isList: column.name === 'deleted_at' || column.name === 'updated_at' ? 0 : 1,
     isPk: column.isPrimary ? 1 : 0,
     isQuery: column.isPrimary ? 0 : 1,
     isRequired: column.isNullable ? 0 : 1,
@@ -332,18 +303,18 @@ function masterColumnToField(column: GenApi.MasterColumn): VisualField {
   return {
     comment: column.dc || column.name,
     dbType: column.sqlType,
-    defaultValue: column.defaultValue ? String(column.defaultValue) : "",
+    defaultValue: column.defaultValue ? String(column.defaultValue) : '',
     designType,
     goType: column.goType || config.defaultGoType,
     index: column.index,
     isEdit: column.isEdit ? 1 : 0,
     isList: column.isList ? 1 : 0,
-    isPk: column.name === "id" || column.index === "PRI" ? 1 : 0,
+    isPk: column.name === 'id' || column.index === 'PRI' ? 1 : 0,
     isQuery: column.isQuery ? 1 : 0,
     isRequired: column.required ? 1 : 0,
     length: column.length,
     name: column.name,
-    nullable: column.isAllowNull === "YES",
+    nullable: column.isAllowNull === 'YES',
     queryType: queryWhereToQueryType(column.queryWhere),
     tsType: column.tsType || config.defaultTsType,
     _formProps: defaultFormProps(designType),
@@ -356,20 +327,20 @@ function fieldToMasterColumn(field: VisualField, index: number): GenApi.MasterCo
   const tableProps = field._tableProps || {};
   const columnLength = field.length ?? 0;
   return {
-    align: String(tableProps.align || "left"),
-    dataType: field.dbType.split("(")[0] || field.dbType,
+    align: String(tableProps.align || 'left'),
+    dataType: field.dbType.split('(')[0] || field.dbType,
     dc: field.comment || field.name,
     defaultValue: field.defaultValue || null,
     dictType: 0,
-    extra: field.extra || "",
+    extra: field.extra || '',
     formGridSpan: Number(field._formProps?.span || 1),
     formMode: designTypeToFormMode(field.designType),
-    formRole: "none",
+    formRole: 'none',
     goName,
     goType: field.goType,
     id: index + 1,
-    index: field.isPk ? "PRI" : field.index || "",
-    isAllowNull: field.nullable === false || field.isRequired ? "NO" : "YES",
+    index: field.isPk ? 'PRI' : field.index || '',
+    isAllowNull: field.nullable === false || field.isRequired ? 'NO' : 'YES',
     isEdit: field.isEdit === 1,
     isExport: field.isList === 1,
     isList: field.isList === 1,
@@ -389,67 +360,67 @@ function fieldToMasterColumn(field: VisualField, index: number): GenApi.MasterCo
 
 function formModeToDesignType(formMode: string, dbType: string, columnName: string) {
   const map: Record<string, string> = {
-    Checkbox: "checkbox",
-    Input: "string",
-    InputEditor: "editor",
-    InputNumber: "number",
-    InputTextarea: "textarea",
-    Radio: "radio",
-    Select: "select",
-    SelectMultiple: "selects",
-    Switch: "switch",
-    Time: dbType === "date" ? "date" : "datetime",
-    UploadFile: "file",
-    UploadFiles: "files",
-    UploadImage: "image",
-    UploadImages: "images",
+    Checkbox: 'checkbox',
+    Input: 'string',
+    InputEditor: 'editor',
+    InputNumber: 'number',
+    InputTextarea: 'textarea',
+    Radio: 'radio',
+    Select: 'select',
+    SelectMultiple: 'selects',
+    Switch: 'switch',
+    Time: dbType === 'date' ? 'date' : 'datetime',
+    UploadFile: 'file',
+    UploadFiles: 'files',
+    UploadImage: 'image',
+    UploadImages: 'images',
   };
   return map[formMode] || guessDesignType(dbType, columnName);
 }
 
 function designTypeToFormMode(designType: string) {
   const map: Record<string, string> = {
-    checkbox: "Checkbox",
-    color: "Input",
-    date: "Time",
-    datetime: "Time",
-    editor: "InputEditor",
-    file: "UploadFile",
-    files: "UploadFiles",
-    icon: "Input",
-    image: "UploadImage",
-    images: "UploadImages",
-    number: "InputNumber",
-    radio: "Radio",
-    remoteSelect: "Select",
-    remoteSelects: "SelectMultiple",
-    select: "Select",
-    selects: "SelectMultiple",
-    string: "Input",
-    switch: "Switch",
-    textarea: "InputTextarea",
+    checkbox: 'Checkbox',
+    color: 'Input',
+    date: 'Time',
+    datetime: 'Time',
+    editor: 'InputEditor',
+    file: 'UploadFile',
+    files: 'UploadFiles',
+    icon: 'Input',
+    image: 'UploadImage',
+    images: 'UploadImages',
+    number: 'InputNumber',
+    radio: 'Radio',
+    remoteSelect: 'Select',
+    remoteSelects: 'SelectMultiple',
+    select: 'Select',
+    selects: 'SelectMultiple',
+    string: 'Input',
+    switch: 'Switch',
+    textarea: 'InputTextarea',
   };
-  return map[designType] || "Input";
+  return map[designType] || 'Input';
 }
 
 function queryTypeToQueryWhere(type: string) {
   const map: Record<string, string> = {
-    between: "BETWEEN",
-    eq: "=",
-    gt: ">",
-    like: "LIKE %...%",
-    lt: "<",
+    between: 'BETWEEN',
+    eq: '=',
+    gt: '>',
+    like: 'LIKE %...%',
+    lt: '<',
   };
-  return map[type] || "=";
+  return map[type] || '=';
 }
 
 function queryWhereToQueryType(type: string) {
-  if (!type) return "eq";
-  if (type.includes("LIKE")) return "like";
-  if (type.includes("BETWEEN")) return "between";
-  if (type === ">") return "gt";
-  if (type === "<") return "lt";
-  return "eq";
+  if (!type) return 'eq';
+  if (type.includes('LIKE')) return 'like';
+  if (type.includes('BETWEEN')) return 'between';
+  if (type === '>') return 'gt';
+  if (type === '<') return 'lt';
+  return 'eq';
 }
 
 function parseSqlLength(sqlType: string) {
@@ -458,16 +429,16 @@ function parseSqlLength(sqlType: string) {
 }
 
 function validateSourceStep() {
-  if (sourceMode.value === "existing" && !formData.tableName) {
-    message.warning("请选择已有表");
+  if (sourceMode.value === 'existing' && !formData.tableName) {
+    message.warning('请选择已有表');
     return false;
   }
-  if (sourceMode.value === "create" && !formData.tableName) {
-    message.warning("请先创建并导入新表");
+  if (sourceMode.value === 'create' && !formData.tableName) {
+    message.warning('请先创建并导入新表');
     return false;
   }
-  if (sourceMode.value === "history" && !formData.id) {
-    message.warning("请选择历史记录");
+  if (sourceMode.value === 'history' && !formData.id) {
+    message.warning('请选择历史记录');
     return false;
   }
   return true;
@@ -481,7 +452,7 @@ function validateBasicStep() {
     !formData.businessName ||
     !formData.varName
   ) {
-    message.warning("请补齐基础配置");
+    message.warning('请补齐基础配置');
     return false;
   }
   return true;
@@ -489,13 +460,13 @@ function validateBasicStep() {
 
 function validateFields() {
   if (fields.value.length === 0) {
-    message.warning("请至少配置一个字段");
+    message.warning('请至少配置一个字段');
     return false;
   }
   const names = new Set<string>();
   for (const field of fields.value) {
     if (!field.name || !field.dbType) {
-      message.warning("字段名和数据库类型不能为空");
+      message.warning('字段名和数据库类型不能为空');
       return false;
     }
     if (names.has(field.name)) {
@@ -516,8 +487,6 @@ function handleNext() {
 function buildOptions(): GenApi.GenOptions {
   return {
     autoOps: options.autoOps,
-    columnOps: options.columnOps,
-    headOps: options.headOps,
     menu: {
       icon: options.menu.icon,
       name: options.menu.name || formData.businessName,
@@ -534,7 +503,7 @@ function buildOptions(): GenApi.GenOptions {
 }
 
 async function saveConfig() {
-  if (!validateSourceStep() || !validateBasicStep() || !validateFields()) return "";
+  if (!validateSourceStep() || !validateBasicStep() || !validateFields()) return '';
   const result = await editGenCodesApi({
     businessName: formData.businessName,
     genType: formData.genType,
@@ -545,8 +514,7 @@ async function saveConfig() {
     moduleName: formData.moduleName,
     options: JSON.stringify({
       ...buildOptions(),
-      generatorMode: "xygo-visual",
-      genPaths: options.genPaths,
+      generatorMode: 'xygo-visual',
       visualFields: fields.value,
     }),
     schemaName: formData.schemaName,
@@ -577,27 +545,27 @@ async function handleExecute() {
     const id = await saveConfig();
     if (!id) return;
     await executeGenCodeApi(id);
-    message.success("代码生成成功");
+    message.success('代码生成成功');
   } finally {
     executeLoading.value = false;
   }
 }
 
 function normalizeOptions(value: unknown): GenApi.GenOptions {
-  if (typeof value === "string" && value) {
+  if (typeof value === 'string' && value) {
     try {
       return JSON.parse(value) as GenApi.GenOptions;
     } catch {
       return {};
     }
   }
-  if (value && typeof value === "object") return value as GenApi.GenOptions;
+  if (value && typeof value === 'object') return value as GenApi.GenOptions;
   return {};
 }
 
 function normalizeJsonArray<T>(value: unknown): T[] {
   if (Array.isArray(value)) return value as T[];
-  if (typeof value === "string" && value) {
+  if (typeof value === 'string' && value) {
     try {
       const parsed = JSON.parse(value);
       return Array.isArray(parsed) ? (parsed as T[]) : [];
@@ -706,12 +674,6 @@ onMounted(() => {
               </a-form-item>
             </div>
 
-            <a-divider orientation="left">表格头部按钮组</a-divider>
-            <a-checkbox-group v-model:value="options.headOps" :options="headOpsOptions" />
-
-            <a-divider orientation="left">表格列操作</a-divider>
-            <a-checkbox-group v-model:value="options.columnOps" :options="columnOpsOptions" />
-
             <a-divider orientation="left">高级设置</a-divider>
             <a-checkbox-group v-model:value="options.autoOps" :options="autoOpsOptions" />
 
@@ -761,30 +723,6 @@ onMounted(() => {
                   allow-clear
                   show-search
                 />
-              </a-form-item>
-            </div>
-
-            <a-button size="small" type="link" @click="showAdvanced = !showAdvanced">
-              {{ showAdvanced ? "收起路径配置" : "展开路径配置" }}
-            </a-button>
-            <div v-show="showAdvanced" class="mt-3 grid grid-cols-1 gap-x-6 md:grid-cols-2">
-              <a-form-item label="API路径">
-                <a-input v-model:value="options.genPaths.api" placeholder="默认使用后端模板路径" />
-              </a-form-item>
-              <a-form-item label="Controller路径">
-                <a-input
-                  v-model:value="options.genPaths.controller"
-                  placeholder="默认使用后端模板路径"
-                />
-              </a-form-item>
-              <a-form-item label="Service路径">
-                <a-input
-                  v-model:value="options.genPaths.service"
-                  placeholder="默认使用后端模板路径"
-                />
-              </a-form-item>
-              <a-form-item label="前端路径">
-                <a-input v-model:value="options.genPaths.view" placeholder="默认使用前端模板路径" />
               </a-form-item>
             </div>
           </a-form>
@@ -965,15 +903,15 @@ onMounted(() => {
   border-radius: 8px;
 }
 
-.source-card__icon[data-color="primary"] {
+.source-card__icon[data-color='primary'] {
   background: #1677ff;
 }
 
-.source-card__icon[data-color="success"] {
+.source-card__icon[data-color='success'] {
   background: #52c41a;
 }
 
-.source-card__icon[data-color="warning"] {
+.source-card__icon[data-color='warning'] {
   background: #faad14;
 }
 

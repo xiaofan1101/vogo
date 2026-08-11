@@ -68,9 +68,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"(802, 'default', 200, 2, '0/200/', 'SystemCronLog', '任务日志', '/system/cron-log'",
 			"(803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration'",
 			"(804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage'",
-			"(900, 'default', 0, 1, '0/', 'About', '关于', '/about', '#/views/_core/about/index.vue'",
-			"(14001, 'default', 1, 900, NOW())",
-			"(14002, 'default', 2, 900, NOW())",
 			"#/views/dev/gen/visual.vue",
 			"#/views/system/cron-log/index.vue",
 			"#/views/system/migration/index.vue",
@@ -85,6 +82,8 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 
 		forbidden := []string{
 			"'vben'",
+			"'About', '关于'",
+			"#/views/_core/about/index.vue",
 			"CREATE TABLE shared.sys_oper_log",
 			"API测试",
 			"invoke_target', 'test'",

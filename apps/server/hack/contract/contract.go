@@ -50,6 +50,7 @@ var (
 	codesPattern      = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
 	createPattern     = regexp.MustCompile(`createCode:\s+"([^"]+)"`)
 	updatePattern     = regexp.MustCompile(`updateCode:\s+"([^"]+)"`)
+	exemptKeyPattern  = regexp.MustCompile(`"([A-Z]+ /admin/[^"]+)"`)
 )
 
 func Generate(serverRoot string) (Spec, error) {
@@ -65,7 +66,12 @@ func Generate(serverRoot string) (Spec, error) {
 	if err != nil {
 		return Spec{}, err
 	}
-	permissions, err := parsePermissionRules(filepath.Join(serverRoot, "internal", "middleware", "permission.go"))
+	permissionFile := filepath.Join(serverRoot, "internal", "middleware", "permission.go")
+	permissions, err := parsePermissionRules(permissionFile)
+	if err != nil {
+		return Spec{}, err
+	}
+	exemptRoutes, err := parsePermissionExemptRoutes(permissionFile)
 	if err != nil {
 		return Spec{}, err
 	}
@@ -86,7 +92,7 @@ func Generate(serverRoot string) (Spec, error) {
 			Summary:     meta.Summary,
 			Tag:         meta.Tag,
 			OperationId: strings.TrimSuffix(reqName, "Req"),
-			Permission:  permissionFor(permissions, method, fullPath),
+			Permission:  permissionFor(permissions, exemptRoutes, method, fullPath),
 		})
 	}
 
@@ -375,7 +381,7 @@ func parsePermissionBody(body string) string {
 	return strings.Join(parts, "; ")
 }
 
-func permissionFor(rules map[string]string, method, routePath string) string {
+func permissionFor(rules map[string]string, exemptRoutes map[string]struct{}, method, routePath string) string {
 	permissionPath := stripApiPrefix(normalizeRoutePath(routePath))
 	if !strings.HasPrefix(permissionPath, "/admin/") {
 		return "public"
@@ -387,7 +393,7 @@ func permissionFor(rules map[string]string, method, routePath string) string {
 	if permission := rules[key]; permission != "" {
 		return permission
 	}
-	if isExemptRoute(key) {
+	if _, ok := exemptRoutes[key]; ok {
 		return "exempt"
 	}
 	return "missing"
@@ -413,17 +419,28 @@ func isPublicRoute(key string) bool {
 	}
 }
 
-func isExemptRoute(key string) bool {
-	switch key {
-	case "POST /admin/auth/logout",
-		"GET /admin/auth/codes",
-		"GET /admin/user/info",
-		"POST /admin/user/change-password",
-		"GET /admin/menu/all":
-		return true
-	default:
-		return false
-	}
+func parsePermissionExemptRoutes(file string) (map[string]struct{}, error) {
+	result := map[string]struct{}{}
+	inFunction := false
+	braceDepth := 0
+	err := scanLines(file, func(line string) {
+		trimmed := strings.TrimSpace(line)
+		if !inFunction {
+			if strings.HasPrefix(trimmed, "func isPermissionExemptRoute(") {
+				inFunction = true
+				braceDepth = strings.Count(line, "{") - strings.Count(line, "}")
+			}
+			return
+		}
+		for _, match := range exemptKeyPattern.FindAllStringSubmatch(line, -1) {
+			result[match[1]] = struct{}{}
+		}
+		braceDepth += strings.Count(line, "{") - strings.Count(line, "}")
+		if braceDepth <= 0 {
+			inFunction = false
+		}
+	})
+	return result, err
 }
 
 func scanLines(file string, visit func(line string)) error {

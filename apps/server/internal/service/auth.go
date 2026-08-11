@@ -97,14 +97,9 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
 
-		// 查询用户角色ID
-		roleIdVals, _ := dao.AdminUserRole.Ctx(ctx).
-			Fields("role_id").
-			Where(do.AdminUserRole{UserId: user.Id, TenantId: user.TenantId}).
-			Array()
-		roleIds := make([]int64, 0, len(roleIdVals))
-		for _, v := range roleIdVals {
-			roleIds = append(roleIds, v.Int64())
+		roleIds, err := roleIdsForUser(ctx, user.TenantId, user.Id)
+		if err != nil {
+			return err
 		}
 
 		sessionId := fmt.Sprintf("%d", utility.GenID())
@@ -113,18 +108,9 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 			return gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
 		}
 
-		// 查询用户角色编码
-		roleCodeVals, _ := dao.AdminRole.Ctx(ctx).
-			As("r").
-			InnerJoin("admin_user_role ur", "ur.role_id = r.id").
-			Fields("r.code").
-			Where("ur.user_id", user.Id).
-			Where("ur.tenant_id", user.TenantId).
-			Where("r.status", 1).
-			Array()
-		roleCodes := make([]string, 0, len(roleCodeVals))
-		for _, v := range roleCodeVals {
-			roleCodes = append(roleCodes, v.String())
+		roleCodes, err := roleCodesForIds(ctx, user.TenantId, roleIds)
+		if err != nil {
+			return err
 		}
 
 		// 保存在线会话到 Redis
@@ -201,14 +187,9 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			return authSessionExpiredError()
 		}
 
-		// 查询用户角色ID
-		refreshRoleVals, _ := dao.AdminUserRole.Ctx(ctx).
-			Fields("role_id").
-			Where(do.AdminUserRole{UserId: user.Id, TenantId: tenantId}).
-			Array()
-		refreshRoleIds := make([]int64, 0, len(refreshRoleVals))
-		for _, v := range refreshRoleVals {
-			refreshRoleIds = append(refreshRoleIds, v.Int64())
+		refreshRoleIds, roleErr := roleIdsForUser(ctx, tenantId, user.Id)
+		if roleErr != nil {
+			return roleErr
 		}
 
 		token, err = s.generateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId)

@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"sync"
+
 	commerceController "vogo/internal/controller/admin/commerce"
 	commonController "vogo/internal/controller/admin/common"
 	contentController "vogo/internal/controller/admin/content"
@@ -13,8 +15,33 @@ import (
 	tenantController "vogo/internal/controller/admin/tenant"
 )
 
+type GeneratedRoute struct {
+	Prefix   string
+	Handlers []any
+}
+
+var (
+	generatedRoutesMu sync.RWMutex
+	generatedRoutes   []GeneratedRoute
+)
+
+func RegisterGeneratedRoute(prefix string, handlers ...any) {
+	generatedRoutesMu.Lock()
+	defer generatedRoutesMu.Unlock()
+	generatedRoutes = append(generatedRoutes, GeneratedRoute{Prefix: prefix, Handlers: handlers})
+}
+
+func GeneratedRoutes() []GeneratedRoute {
+	generatedRoutesMu.RLock()
+	defer generatedRoutesMu.RUnlock()
+	result := make([]GeneratedRoute, len(generatedRoutes))
+	copy(result, generatedRoutes)
+	return result
+}
+
 var (
 	App           = platformController.App
+	AccountLock   = systemController.AccountLock
 	AppConfig     = systemController.AppConfig
 	Attachment    = commonController.Attachment
 	Auth          = commonController.Auth

@@ -1,13 +1,19 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from 'vue';
 
-import { type CronApi, deleteCronApi, getCronListApi, setCronStatusApi } from "#/api/system/cron";
+import { message, Modal } from 'ant-design-vue';
 
-import { Modal, message } from "ant-design-vue";
+import {
+  type CronApi,
+  deleteCronApi,
+  getCronListApi,
+  runCronApi,
+  setCronStatusApi,
+} from '#/api/system/cron';
 
-import CronEdit from "./edit.vue";
+import CronEdit from './edit.vue';
 
-defineOptions({ name: "CronManagement" });
+defineOptions({ name: 'CronManagement' });
 
 const loading = ref(false);
 const dataSource = ref<CronApi.Item[]>([]);
@@ -19,19 +25,19 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  name: "",
-  groupName: "",
+  name: '',
+  groupName: '',
   status: undefined as number | undefined,
 });
 
 const columns = [
-  { dataIndex: "name", title: "任务名称" },
-  { dataIndex: "groupName", title: "任务分组", width: 120 },
-  { dataIndex: "invokeTarget", title: "调用目标", ellipsis: true },
-  { dataIndex: "cronExpression", title: "Cron表达式", width: 140 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
+  { dataIndex: 'name', title: '任务名称' },
+  { dataIndex: 'groupName', title: '任务分组', width: 120 },
+  { dataIndex: 'invokeTarget', title: '调用目标', ellipsis: true },
+  { dataIndex: 'cronExpression', title: 'Cron表达式', width: 140 },
+  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
+  { fixed: 'right' as const, key: 'action', title: '操作', width: 220 },
 ];
 
 async function loadData() {
@@ -63,8 +69,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.name = "";
-  searchForm.groupName = "";
+  searchForm.name = '';
+  searchForm.groupName = '';
   searchForm.status = undefined;
   pagination.current = 1;
   loadData();
@@ -83,24 +89,35 @@ function handleEdit(record: CronApi.Item) {
 function handleDelete(record: CronApi.Item) {
   Modal.confirm({
     content: `确定要删除任务"${record.name}"吗？`,
-    title: "确认删除",
+    title: '确认删除',
     async onOk() {
       await deleteCronApi([record.id]);
-      message.success("操作成功");
+      message.success('操作成功');
       await loadData();
     },
   });
 }
 
 async function handleStatusChange(record: CronApi.Item, checked: boolean) {
-  const status = checked ? 1 : 0;
+  const status = checked ? 1 : 2;
   try {
     await setCronStatusApi(record.id, status);
     record.status = status;
-    message.success("操作成功");
+    message.success('操作成功');
   } catch {
     // 恢复原状态
   }
+}
+
+function handleRun(record: CronApi.Item) {
+  Modal.confirm({
+    content: `确定立即执行任务“${record.name}”吗？`,
+    title: '立即执行',
+    async onOk() {
+      await runCronApi(record.id);
+      message.success('任务执行完成');
+    },
+  });
 }
 
 function handleSuccess() {
@@ -130,7 +147,7 @@ onMounted(() => {
             placeholder="请选择"
           >
             <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="0">停用</a-select-option>
+            <a-select-option :value="2">停用</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
@@ -170,6 +187,7 @@ onMounted(() => {
             />
           </template>
           <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleRun(record)">执行</a-button>
             <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
               删除

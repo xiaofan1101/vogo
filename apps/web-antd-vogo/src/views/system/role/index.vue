@@ -1,13 +1,13 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
-import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from "#/api/system/role";
+import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from '#/api/system/role';
 
-import RoleEdit from "./edit.vue";
+import RoleEdit from './edit.vue';
 
-defineOptions({ name: "RoleManagement" });
+defineOptions({ name: 'RoleManagement' });
 
 const loading = ref(false);
 const dataSource = ref<RoleApi.Item[]>([]);
@@ -19,28 +19,28 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  name: "",
+  name: '',
   status: undefined as number | undefined,
 });
 
 const columns = [
-  { dataIndex: "name", title: "角色名称" },
-  { dataIndex: "code", title: "角色编码" },
-  { dataIndex: "dataScope", title: "数据范围", width: 150 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
+  { dataIndex: 'name', title: '角色名称' },
+  { dataIndex: 'code', title: '角色编码' },
+  { dataIndex: 'dataScope', title: '数据范围', width: 150 },
+  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'sort', title: '排序', width: 80 },
+  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
+  { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
 ];
 
 function dataScopeLabel(scope: number) {
   const labels: Record<number, string> = {
-    1: "全部数据",
-    2: "本部门",
-    3: "本部门及子部门",
-    4: "仅本人",
+    1: '全部数据',
+    2: '本部门',
+    3: '本部门及子部门',
+    4: '仅本人',
   };
-  return labels[scope] || "未知";
+  return labels[scope] || '未知';
 }
 
 async function loadData() {
@@ -71,7 +71,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.name = "";
+  searchForm.name = '';
   searchForm.status = undefined;
   pagination.current = 1;
   loadData();
@@ -90,21 +90,21 @@ function handleEdit(record: RoleApi.Item) {
 function handleDelete(record: RoleApi.Item) {
   Modal.confirm({
     content: `确定要删除角色"${record.name}"吗？`,
-    title: "确认删除",
+    title: '确认删除',
     async onOk() {
       await deleteRoleApi([record.id]);
-      message.success("操作成功");
+      message.success('操作成功');
       await loadData();
     },
   });
 }
 
 async function handleStatusChange(record: RoleApi.Item, checked: boolean) {
-  const status = checked ? 1 : 0;
+  const status = checked ? 1 : 2;
   try {
     await setRoleStatusApi(record.id, status);
     record.status = status;
-    message.success("操作成功");
+    message.success('操作成功');
   } catch {
     // 恢复原状态
   }
@@ -134,7 +134,7 @@ onMounted(() => {
             placeholder="请选择"
           >
             <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="0">停用</a-select-option>
+            <a-select-option :value="2">停用</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>

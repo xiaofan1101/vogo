@@ -1,6 +1,9 @@
 package member
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
+)
 
 // TenantMemberListReq 会员列表请求。
 type TenantMemberListReq struct {
@@ -68,7 +71,7 @@ type TenantMemberDeleteRes struct{}
 type TenantMemberStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"会员管理" summary:"修改会员状态"`
 	Id     int64 `json:"id" v:"required#会员ID不能为空"`
-	Status int   `json:"status" v:"required|in:0,1#状态不能为空|状态值无效"`
+	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 type TenantMemberStatusRes struct{}
@@ -81,6 +84,26 @@ type TenantMemberResetPasswordReq struct {
 }
 
 type TenantMemberResetPasswordRes struct{}
+
+type TenantMemberCSVExportReq struct {
+	g.Meta  `path:"/export" method:"get" tags:"会员管理" summary:"导出会员 CSV"`
+	Keyword string `json:"keyword"`
+	Status  int    `json:"status" d:"-1"`
+	LevelId int64  `json:"levelId"`
+}
+
+type TenantMemberCSVExportRes struct{}
+
+type TenantMemberCSVImportReq struct {
+	g.Meta `path:"/import" method:"post" tags:"会员管理" summary:"导入会员 CSV" mime:"multipart/form-data"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`
+}
+
+type TenantMemberCSVImportRes struct {
+	Imported int      `json:"imported"`
+	Failed   int      `json:"failed"`
+	Errors   []string `json:"errors"`
+}
 
 // TenantMemberLevelListReq 会员等级列表请求。
 type TenantMemberLevelListReq struct {

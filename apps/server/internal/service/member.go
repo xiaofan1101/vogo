@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +21,7 @@ import (
 	tenantpublicv1 "vogo/api/admin/tenant"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -112,10 +115,86 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 	return &v1.TenantMemberListRes{Items: items, Total: total}, nil
 }
 
+func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) ([]byte, error) {
+	rows := [][]string{{
+		"username", "password", "phone", "email", "nickname", "gender", "level_id",
+		"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
+	}}
+	for page := 1; ; page++ {
+		result, err := s.List(ctx, &v1.TenantMemberListReq{
+			Page: page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range result.Items {
+			rows = append(rows, []string{
+				item.Username, "", item.Phone, item.Email, item.Nickname, strconv.Itoa(item.Gender),
+				strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
+				strconv.Itoa(item.Status), item.RegisterAt, item.RegisterIp, item.Remark, item.CreatedAt,
+			})
+		}
+		if page*100 >= result.Total {
+			break
+		}
+	}
+	return encodeCSVForDownload(rows)
+}
+
+func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+	records, err := decodeCSVImport(reader, []string{"username", "password"}, 2000)
+	if err != nil {
+		return model.CSVImportResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), err.Error())
+	}
+	result := model.CSVImportResult{Errors: []string{}}
+	seen := make(map[string]struct{}, len(records))
+	for index, record := range records {
+		line := index + 2
+		username := strings.TrimSpace(record["username"])
+		password := record["password"]
+		if username == "" || password == "" {
+			appendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
+			continue
+		}
+		normalizedUsername := normalizeMemberIdentity(username)
+		if _, exists := seen[normalizedUsername]; exists {
+			appendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
+			continue
+		}
+		seen[normalizedUsername] = struct{}{}
+
+		gender, genderErr := parseCSVInt(record["gender"], 0)
+		if genderErr == nil && (gender < 0 || gender > 2) {
+			genderErr = fmt.Errorf("gender 只能是 0、1 或 2")
+		}
+		levelId, levelErr := parseCSVInt64(record["level_id"], 0)
+		status, statusErr := parseCSVStatus(record["status"], consts.StatusEnabled)
+		if genderErr != nil || levelErr != nil || statusErr != nil {
+			appendCSVImportFailure(&result, line, firstCSVImportError(genderErr, levelErr, statusErr))
+			continue
+		}
+
+		err = s.Edit(ctx, &v1.TenantMemberEditReq{
+			Username: username, Password: password, Phone: record["phone"], Email: record["email"],
+			Nickname: record["nickname"], Avatar: record["avatar"], Gender: gender, LevelId: levelId,
+			Status: status, Remark: record["remark"],
+		})
+		if err != nil {
+			appendCSVImportFailure(&result, line, safeCSVWriteError(err))
+			continue
+		}
+		result.Imported++
+	}
+	return result, nil
+}
+
 // Edit 创建或更新租户会员。
 func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	if !isValidMemberIdentity(req.Username) {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员账号不能为空")
+	}
+	if err := validateOptionalPhone(req.Phone); err != nil {
+		return err
 	}
 
 	tenantId := tenantIdFromContext(ctx)
@@ -141,6 +220,9 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 			UpdatedBy: userId,
 		}
 		if req.Password != "" {
+			if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
+				return err
+			}
 			hash, err := Auth().HashPassword(req.Password)
 			if err != nil {
 				return err
@@ -156,7 +238,10 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 
 	password := req.Password
 	if password == "" {
-		password = "123456"
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建会员时密码不能为空")
+	}
+	if err := Auth().ValidatePassword(ctx, password); err != nil {
+		return err
 	}
 	hash, err := Auth().HashPassword(password)
 	if err != nil {
@@ -224,6 +309,9 @@ func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
 
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
 	if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+		return err
+	}
+	if err := Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
 	hash, err := Auth().HashPassword(password)
@@ -445,6 +533,9 @@ func (s *sMember) PortalRegister(ctx context.Context, req *portalv1.PortalMember
 	username := normalizeMemberIdentity(req.Username)
 	if !isValidMemberIdentity(username) {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "账号不能为空")
+	}
+	if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
+		return err
 	}
 	hash, err := Auth().HashPassword(req.Password)
 	if err != nil {

@@ -1,6 +1,9 @@
 package system
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
 
 // RoleListReq 角色列表请求
 type RoleListReq struct {
@@ -19,29 +22,35 @@ type RoleListRes struct {
 
 // RoleItem 角色项
 type RoleItem struct {
-	Id        int64    `json:"id,string"`
-	Name      string   `json:"name"`
-	Code      string   `json:"code"`
-	DataScope int      `json:"dataScope"`
-	DeptIds   []string `json:"deptIds"`
-	Status    int      `json:"status"`
-	Sort      int      `json:"sort"`
-	Remark    string   `json:"remark"`
-	CreatedAt string   `json:"createdAt"`
+	Id               int64       `json:"id,string"`
+	Name             string      `json:"name"`
+	Code             string      `json:"code"`
+	DataScope        int         `json:"dataScope"`
+	DeptIds          []string    `json:"deptIds"`
+	FieldPermissions []string    `json:"fieldPermissions"`
+	ValidFrom        *gtime.Time `json:"validFrom"`
+	ValidUntil       *gtime.Time `json:"validUntil"`
+	Status           int         `json:"status"`
+	Sort             int         `json:"sort"`
+	Remark           string      `json:"remark"`
+	CreatedAt        string      `json:"createdAt"`
 }
 
 // RoleEditReq 角色编辑请求（创建/更新）
 type RoleEditReq struct {
-	g.Meta    `path:"/edit" method:"post" tags:"角色管理" summary:"创建或更新角色"`
-	Id        int64   `json:"id"`
-	Name      string  `json:"name" v:"required#角色名称不能为空"`
-	Code      string  `json:"code" v:"required#角色编码不能为空"`
-	DataScope int     `json:"dataScope" d:"3"`
-	DeptIds   []int64 `json:"deptIds"`
-	Status    int     `json:"status" d:"1"`
-	Sort      int     `json:"sort" d:"0"`
-	Remark    string  `json:"remark"`
-	MenuIds   []int64 `json:"menuIds"`
+	g.Meta           `path:"/edit" method:"post" tags:"角色管理" summary:"创建或更新角色"`
+	Id               int64       `json:"id"`
+	Name             string      `json:"name" v:"required#角色名称不能为空"`
+	Code             string      `json:"code" v:"required#角色编码不能为空"`
+	DataScope        int         `json:"dataScope" d:"3"`
+	DeptIds          []int64     `json:"deptIds"`
+	FieldPermissions []string    `json:"fieldPermissions"`
+	ValidFrom        *gtime.Time `json:"validFrom"`
+	ValidUntil       *gtime.Time `json:"validUntil"`
+	Status           int         `json:"status" d:"1"`
+	Sort             int         `json:"sort" d:"0"`
+	Remark           string      `json:"remark"`
+	MenuIds          []int64     `json:"menuIds"`
 }
 
 // RoleEditRes 角色编辑响应

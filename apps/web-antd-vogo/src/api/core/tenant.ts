@@ -1,4 +1,4 @@
-import { requestClient } from "#/api/request";
+import { requestClient } from '#/api/request';
 
 export namespace TenantPublicApi {
   export interface Config {
@@ -8,7 +8,6 @@ export namespace TenantPublicApi {
     name: string;
     systemName: string;
     domain: string;
-    loginCaptchaEnabled: boolean;
     logo: string;
     maintenanceEnabled: boolean;
     maintenanceMessage: string;
@@ -18,5 +17,5 @@ export namespace TenantPublicApi {
 }
 
 export async function getTenantPublicConfigApi(params: { host?: string; tenantId?: string }) {
-  return requestClient.get<TenantPublicApi.Config>("/tenant/config", { params });
+  return requestClient.get<TenantPublicApi.Config>('/tenant/config', { params });
 }

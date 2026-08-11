@@ -1,13 +1,18 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from 'vue';
 
-import { deleteNoticeApi, getNoticeListApi, type NoticeApi, setNoticeStatusApi } from "#/api/system/notice";
+import { message, Modal } from 'ant-design-vue';
 
-import { Modal, message } from "ant-design-vue";
+import {
+  deleteNoticeApi,
+  getNoticeListApi,
+  type NoticeApi,
+  setNoticeStatusApi,
+} from '#/api/system/notice';
 
-import NoticeEdit from "./edit.vue";
+import NoticeEdit from './edit.vue';
 
-defineOptions({ name: "NoticeManagement" });
+defineOptions({ name: 'NoticeManagement' });
 
 const loading = ref(false);
 const dataSource = ref<NoticeApi.Item[]>([]);
@@ -19,23 +24,23 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  title: "",
+  title: '',
   type: undefined as number | undefined,
   status: undefined as number | undefined,
 });
 
 const typeMap: Record<number, { color: string; label: string }> = {
-  1: { color: "blue", label: "通知" },
-  2: { color: "green", label: "公告" },
+  1: { color: 'blue', label: '通知' },
+  2: { color: 'green', label: '公告' },
 };
 
 const columns = [
-  { dataIndex: "title", title: "标题" },
-  { dataIndex: "type", title: "类型", width: 100 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
+  { dataIndex: 'title', title: '标题' },
+  { dataIndex: 'type', title: '类型', width: 100 },
+  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'sort', title: '排序', width: 80 },
+  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
+  { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
 ];
 
 async function loadData() {
@@ -67,7 +72,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.title = "";
+  searchForm.title = '';
   searchForm.type = undefined;
   searchForm.status = undefined;
   pagination.current = 1;
@@ -87,21 +92,21 @@ function handleEdit(record: NoticeApi.Item) {
 function handleDelete(record: NoticeApi.Item) {
   Modal.confirm({
     content: `确定要删除"${record.title}"吗？`,
-    title: "确认删除",
+    title: '确认删除',
     async onOk() {
       await deleteNoticeApi([record.id]);
-      message.success("操作成功");
+      message.success('操作成功');
       await loadData();
     },
   });
 }
 
 async function handleStatusChange(record: NoticeApi.Item, checked: boolean) {
-  const status = checked ? 1 : 0;
+  const status = checked ? 1 : 2;
   try {
     await setNoticeStatusApi(record.id, status);
     record.status = status;
-    message.success("操作成功");
+    message.success('操作成功');
   } catch {
     // 恢复原状态
   }
@@ -142,7 +147,7 @@ onMounted(() => {
             placeholder="请选择"
           >
             <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="0">停用</a-select-option>
+            <a-select-option :value="2">停用</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>

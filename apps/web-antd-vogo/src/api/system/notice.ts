@@ -1,4 +1,7 @@
-import { requestClient } from "#/api/request";
+import { preferences } from '@vben/preferences';
+import { useAccessStore } from '@vben/stores';
+
+import { apiBaseURL, requestClient } from '#/api/request';
 
 export namespace NoticeApi {
   export interface Item {
@@ -6,6 +9,8 @@ export namespace NoticeApi {
     title: string;
     content: string;
     type: number;
+    targetType: 'all' | 'users';
+    targetIds: string[];
     status: number;
     sort: number;
     remark: string;
@@ -16,13 +21,26 @@ export namespace NoticeApi {
     pageSize?: number;
     title?: string;
     type?: number;
+    targetType?: 'all' | 'users';
+    targetIds?: string[];
     status?: number;
+  }
+  export interface InboxItem {
+    id: string;
+    noticeId: string;
+    title: string;
+    content: string;
+    type: number;
+    isRead: boolean;
+    createdAt: string;
   }
   export interface EditParams {
     id?: string;
     title: string;
     content: string;
     type?: number;
+    targetType: 'all' | 'users';
+    targetIds: string[];
     status?: number;
     sort?: number;
     remark?: string;
@@ -31,22 +49,81 @@ export namespace NoticeApi {
 
 /** 获取通知公告列表 */
 export async function getNoticeListApi(params: NoticeApi.ListParams) {
-  return requestClient.get<{ items: NoticeApi.Item[]; total: number }>("/admin/notice/list", {
+  return requestClient.get<{ items: NoticeApi.Item[]; total: number }>('/admin/notice/list', {
     params,
   });
 }
 
 /** 编辑通知公告 */
 export async function editNoticeApi(data: NoticeApi.EditParams) {
-  return requestClient.post("/admin/notice/edit", data);
+  return requestClient.post('/admin/notice/edit', data);
 }
 
 /** 删除通知公告 */
 export async function deleteNoticeApi(ids: string[]) {
-  return requestClient.post("/admin/notice/delete", { ids });
+  return requestClient.post('/admin/notice/delete', { ids });
 }
 
 /** 设置通知公告状态 */
 export async function setNoticeStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/notice/status", { id, status });
+  return requestClient.post('/admin/notice/status', { id, status });
+}
+
+export async function getInboxApi(
+  params: {
+    page?: number;
+    pageSize?: number;
+    unreadOnly?: boolean;
+  } = {},
+) {
+  return requestClient.get<{
+    items: NoticeApi.InboxItem[];
+    total: number;
+    unreadCount: number;
+  }>('/admin/notice/inbox', { params });
+}
+
+export async function markInboxReadApi(id: string) {
+  return requestClient.post('/admin/notice/inbox/read', { id });
+}
+
+export async function markAllInboxReadApi() {
+  return requestClient.post('/admin/notice/inbox/read-all');
+}
+
+export async function dismissInboxItemApi(id: string) {
+  return requestClient.post('/admin/notice/inbox/dismiss', { id });
+}
+
+export async function clearInboxApi() {
+  return requestClient.post('/admin/notice/inbox/clear');
+}
+
+export async function subscribeInboxApi(onMessage: () => void, signal: AbortSignal) {
+  const accessStore = useAccessStore();
+  const response = await fetch(`${apiBaseURL}/admin/notice/inbox/stream`, {
+    headers: {
+      Accept: 'text/event-stream',
+      'Accept-Language': preferences.app.locale,
+      Authorization: `Bearer ${accessStore.accessToken || ''}`,
+    },
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    throw new Error(`Inbox stream failed with status ${response.status}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (!signal.aborted) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split('\n\n');
+    buffer = events.pop() || '';
+    for (const event of events) {
+      if (event.includes('event: inbox')) onMessage();
+    }
+  }
 }

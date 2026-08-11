@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
@@ -18,6 +20,24 @@ var cronService = &sCron{}
 
 func Cron() *sCron {
 	return cronService
+}
+
+func (s *sCron) RunNow(ctx context.Context, id int64) error {
+	var task struct {
+		Id           int64  `json:"id"`
+		Name         string `json:"name"`
+		InvokeTarget string `json:"invoke_target"`
+	}
+	if err := dao.SysCron.Ctx(ctx).
+		Fields("id, name, invoke_target").
+		Where(do.SysCron{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Scan(&task); err != nil {
+		return err
+	}
+	if task.Id == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务不存在")
+	}
+	return CronEngine().RunTaskNow(ctx, tenantIdFromContext(ctx), task.Name, task.InvokeTarget, 0)
 }
 
 // List 获取定时任务分页列表

@@ -1,37 +1,38 @@
 /**
  * 该文件可自行根据业务逻辑进行调整
  */
-import type { RequestClientOptions } from "@vben/request";
+import type { RequestClientOptions } from '@vben/request';
 
-import { useAppConfig } from "@vben/hooks";
-import { preferences } from "@vben/preferences";
+import { useAppConfig } from '@vben/hooks';
+import { preferences } from '@vben/preferences';
 import {
   authenticateResponseInterceptor,
   defaultResponseInterceptor,
   errorMessageResponseInterceptor,
   RequestClient,
-} from "@vben/request";
-import { useAccessStore } from "@vben/stores";
+} from '@vben/request';
+import { useAccessStore } from '@vben/stores';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
-import { useAuthStore } from "#/store";
+import { useAuthStore } from '#/store';
 
-import { refreshTokenApi } from "./core";
+import { refreshTokenApi } from './core';
 
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
+export const apiBaseURL = apiURL;
 
 export function resolveResponseErrorMessage(msg: string, error: any) {
   const status = error?.response?.status;
   const responseData =
     error?.response?.data ??
-    (error?.code !== undefined || typeof error?.message === "string" ? error : {});
-  const bodyMessage = responseData?.error ?? responseData?.message ?? "";
+    (error?.code !== undefined || typeof error?.message === 'string' ? error : {});
+  const bodyMessage = responseData?.error ?? responseData?.message ?? '';
 
   if (status === 404 || status === 405) {
-    return "接口不存在或请求方法错误";
+    return '接口不存在或请求方法错误';
   }
-  if (status >= 400 && bodyMessage === "success") {
+  if (status >= 400 && bodyMessage === 'success') {
     return error?.response?.statusText || msg;
   }
   return bodyMessage || msg;
@@ -47,11 +48,11 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
    * 重新认证逻辑
    */
   async function doReAuthenticate() {
-    console.warn("Access token or refresh token is invalid or expired. ");
+    console.warn('Access token or refresh token is invalid or expired. ');
     const accessStore = useAccessStore();
     const authStore = useAuthStore();
     accessStore.setAccessToken(null);
-    if (preferences.app.loginExpiredMode === "modal" && accessStore.isAccessChecked) {
+    if (preferences.app.loginExpiredMode === 'modal' && accessStore.isAccessChecked) {
       accessStore.setLoginExpired(true);
     } else {
       await authStore.logout();
@@ -79,7 +80,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       const accessStore = useAccessStore();
 
       config.headers.Authorization = formatToken(accessStore.accessToken);
-      config.headers["Accept-Language"] = preferences.app.locale;
+      config.headers['Accept-Language'] = preferences.app.locale;
       return config;
     },
   });
@@ -87,8 +88,8 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   // 处理返回的响应数据格式
   client.addResponseInterceptor(
     defaultResponseInterceptor({
-      codeField: "code",
-      dataField: "data",
+      codeField: 'code',
+      dataField: 'data',
       successCode: 0,
     }),
   );
@@ -115,7 +116,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
 }
 
 export const requestClient = createRequestClient(apiURL, {
-  responseReturn: "data",
+  responseReturn: 'data',
 });
 
 export const baseRequestClient = new RequestClient({ baseURL: apiURL });

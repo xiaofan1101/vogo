@@ -6,7 +6,7 @@ type SystemCronLogListReq struct {
 	g.Meta   `path:"/cron-log/list" method:"get" tags:"系统管理" summary:"获取定时任务日志"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Status   int    `json:"status"`
+	Status   int    `json:"status" d:"-1"`
 	TaskName string `json:"taskName"`
 }
 
@@ -25,7 +25,31 @@ type SystemCronLogItem struct {
 	Duration     int    `json:"duration"`
 	StartedAt    string `json:"startedAt"`
 	FinishedAt   string `json:"finishedAt"`
+	RetryOf      int64  `json:"retryOf,string"`
 }
+
+type SystemCronLogDetailReq struct {
+	g.Meta `path:"/cron-log/detail" method:"get" tags:"系统管理" summary:"获取定时任务日志详情"`
+	Id     int64 `json:"id" v:"required#日志ID不能为空"`
+}
+
+type SystemCronLogDetailRes struct {
+	Item SystemCronLogItem `json:"item"`
+}
+
+type SystemCronLogRetryReq struct {
+	g.Meta `path:"/cron-log/retry" method:"post" tags:"系统管理" summary:"重试失败的定时任务"`
+	Id     int64 `json:"id" v:"required#日志ID不能为空"`
+}
+
+type SystemCronLogRetryRes struct{}
+
+type SystemCronLogClearReq struct {
+	g.Meta `path:"/cron-log/clear" method:"post" tags:"系统管理" summary:"清理定时任务日志"`
+	Ids    []int64 `json:"ids"`
+}
+
+type SystemCronLogClearRes struct{}
 
 type SystemMigrationListReq struct {
 	g.Meta   `path:"/migration/list" method:"get" tags:"系统管理" summary:"获取租户迁移状态"`

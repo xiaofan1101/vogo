@@ -2,8 +2,12 @@ package system
 
 import (
 	"context"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
 
 	v1 "vogo/api/admin/system"
+	"vogo/internal/model"
 	"vogo/internal/service"
 )
 
@@ -32,4 +36,72 @@ func (c *cNotice) Delete(ctx context.Context, req *v1.NoticeDeleteReq) (res *v1.
 func (c *cNotice) SetStatus(ctx context.Context, req *v1.NoticeStatusReq) (res *v1.NoticeStatusRes, err error) {
 	err = service.Notice().SetStatus(ctx, req.Id, req.Status)
 	return &v1.NoticeStatusRes{}, err
+}
+
+func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v1.NoticeInboxListRes, error) {
+	output, err := service.Notice().InboxList(ctx, model.NoticeInboxListInput{
+		Page:       req.Page,
+		PageSize:   req.PageSize,
+		UnreadOnly: req.UnreadOnly,
+	})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.NoticeInboxItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.NoticeInboxItem{
+			Id:        item.Id,
+			NoticeId:  item.NoticeId,
+			Title:     item.Title,
+			Content:   item.Content,
+			Type:      item.Type,
+			IsRead:    item.IsRead,
+			CreatedAt: item.CreatedAt,
+		})
+	}
+	return &v1.NoticeInboxListRes{Items: items, Total: output.Total, UnreadCount: output.UnreadCount}, nil
+}
+
+func (c *cNotice) MarkRead(ctx context.Context, req *v1.NoticeInboxReadReq) (*v1.NoticeInboxReadRes, error) {
+	return &v1.NoticeInboxReadRes{}, service.Notice().MarkInboxRead(ctx, req.Id)
+}
+
+func (c *cNotice) MarkAllRead(ctx context.Context, req *v1.NoticeInboxReadAllReq) (*v1.NoticeInboxReadAllRes, error) {
+	return &v1.NoticeInboxReadAllRes{}, service.Notice().MarkAllInboxRead(ctx)
+}
+
+func (c *cNotice) Dismiss(ctx context.Context, req *v1.NoticeInboxDismissReq) (*v1.NoticeInboxDismissRes, error) {
+	return &v1.NoticeInboxDismissRes{}, service.Notice().DismissInboxItem(ctx, req.Id)
+}
+
+func (c *cNotice) Clear(ctx context.Context, req *v1.NoticeInboxClearReq) (*v1.NoticeInboxClearRes, error) {
+	return &v1.NoticeInboxClearRes{}, service.Notice().ClearInbox(ctx)
+}
+
+func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1.NoticeInboxStreamRes, error) {
+	r := g.RequestFromCtx(ctx)
+	r.Response.Header().Set("Content-Type", "text/event-stream")
+	r.Response.Header().Set("Cache-Control", "no-cache")
+	r.Response.Header().Set("Connection", "keep-alive")
+	r.Response.Header().Set("X-Accel-Buffering", "no")
+
+	events, unsubscribe := service.Notice().SubscribeInbox(ctx)
+	defer unsubscribe()
+	heartbeat := time.NewTicker(25 * time.Second)
+	defer heartbeat.Stop()
+	r.Response.Write("event: ready\ndata: {}\n\n")
+	r.Response.Flush()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return &v1.NoticeInboxStreamRes{}, nil
+		case <-events:
+			r.Response.Write("event: inbox\ndata: {}\n\n")
+			r.Response.Flush()
+		case <-heartbeat.C:
+			r.Response.Write(": heartbeat\n\n")
+			r.Response.Flush()
+		}
+	}
 }

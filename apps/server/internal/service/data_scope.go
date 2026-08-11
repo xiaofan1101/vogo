@@ -67,11 +67,14 @@ func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) 
 	}
 	if err := dao.AdminRole.Ctx(ctx).
 		As("r").
-		InnerJoin("admin_user_role ur", "ur.role_id = r.id").
+		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
 		Fields("r.id AS role_id, r.data_scope").
 		Where("ur.user_id", userId).
 		Where("ur.tenant_id", tenantId).
+		Where("r.tenant_id", tenantId).
 		Where("r.status", 1).
+		Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
+		Where("(r.valid_until IS NULL OR r.valid_until >= NOW())").
 		Scan(&roleRows); err != nil {
 		return scope, err
 	}

@@ -467,7 +467,6 @@ func (s *sTenant) applyPublicSystemConfig(ctx context.Context, result *v1.Tenant
 		}
 		result.AdminEntryEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "site.adminEntryEnabled", "", true)
 		result.DefaultHomePath = Config().RuntimeStringForTenant(ctx, result.TenantId, "tenant.defaultHomePath", "", "/analytics")
-		result.LoginCaptchaEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "auth.loginCaptchaEnabled", "", true)
 		result.RememberAccountEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "auth.rememberAccountEnabled", "", true)
 		result.MaintenanceEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "system.maintenance.enabled", "", false)
 		result.MaintenanceMessage = Config().RuntimeStringForTenant(ctx, result.TenantId, "system.maintenance.message", "", "系统维护中，请稍后再试")

@@ -21,52 +21,54 @@ type AdminUserDao struct {
 
 // AdminUserColumns defines and stores column names for the table admin_user.
 type AdminUserColumns struct {
-	Id                 string //
-	TenantId           string //
-	Username           string // 用户名
-	Password           string // 密码
-	RealName           string // 真实姓名
-	Avatar             string // 头像
-	Email              string // 邮箱
-	Phone              string // 手机号
-	Gender             string // 性别(0未知 1男 2女)
-	DeptId             string // 部门ID
-	PostIds            string // 岗位ID列表(逗号分隔)
-	Status             string //
-	Sort               string //
-	Remark             string //
-	CreatedBy          string //
-	UpdatedBy          string //
-	DeletedBy          string //
-	CreatedAt          string //
-	UpdatedAt          string //
-	DeletedAt          string //
-	MustChangePassword string // 是否要求用户下次登录后先修改密码
+	Id                      string //
+	TenantId                string //
+	Username                string // 用户名
+	Password                string // 密码
+	RealName                string // 真实姓名
+	Avatar                  string // 头像
+	Email                   string // 邮箱
+	Phone                   string // 手机号
+	Gender                  string // 性别(0未知 1男 2女)
+	DeptId                  string // 部门ID
+	PostIds                 string // 岗位ID列表(逗号分隔)
+	Status                  string //
+	Sort                    string //
+	Remark                  string //
+	CreatedBy               string //
+	UpdatedBy               string //
+	DeletedBy               string //
+	CreatedAt               string //
+	UpdatedAt               string //
+	DeletedAt               string //
+	MustChangePassword      string // 是否要求用户下次登录后先修改密码
+	NotificationPreferences string // 站内消息推送偏好
 }
 
 // adminUserColumns holds the columns for the table admin_user.
 var adminUserColumns = AdminUserColumns{
-	Id:                 "id",
-	TenantId:           "tenant_id",
-	Username:           "username",
-	Password:           "password",
-	RealName:           "real_name",
-	Avatar:             "avatar",
-	Email:              "email",
-	Phone:              "phone",
-	Gender:             "gender",
-	DeptId:             "dept_id",
-	PostIds:            "post_ids",
-	Status:             "status",
-	Sort:               "sort",
-	Remark:             "remark",
-	CreatedBy:          "created_by",
-	UpdatedBy:          "updated_by",
-	DeletedBy:          "deleted_by",
-	CreatedAt:          "created_at",
-	UpdatedAt:          "updated_at",
-	DeletedAt:          "deleted_at",
-	MustChangePassword: "must_change_password",
+	Id:                      "id",
+	TenantId:                "tenant_id",
+	Username:                "username",
+	Password:                "password",
+	RealName:                "real_name",
+	Avatar:                  "avatar",
+	Email:                   "email",
+	Phone:                   "phone",
+	Gender:                  "gender",
+	DeptId:                  "dept_id",
+	PostIds:                 "post_ids",
+	Status:                  "status",
+	Sort:                    "sort",
+	Remark:                  "remark",
+	CreatedBy:               "created_by",
+	UpdatedBy:               "updated_by",
+	DeletedBy:               "deleted_by",
+	CreatedAt:               "created_at",
+	UpdatedAt:               "updated_at",
+	DeletedAt:               "deleted_at",
+	MustChangePassword:      "must_change_password",
+	NotificationPreferences: "notification_preferences",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

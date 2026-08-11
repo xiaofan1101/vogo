@@ -21,4 +21,5 @@ type SysCronLog struct {
 	Duration     any         //
 	StartedAt    *gtime.Time //
 	FinishedAt   *gtime.Time //
+	RetryOf      any         //
 }

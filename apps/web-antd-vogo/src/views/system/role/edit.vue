@@ -1,13 +1,13 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { nextTick, ref, watch } from 'vue';
 
-import { message, type TreeSelectProps } from "ant-design-vue";
+import { message, type TreeSelectProps } from 'ant-design-vue';
 
-import { type DeptApi, getDeptListApi } from "#/api/system/dept";
-import { getMenuListApi, type MenuApi } from "#/api/system/menu";
-import { editRoleApi, getRoleMenuIdsApi, type RoleApi } from "#/api/system/role";
+import { type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { editRoleApi, getRoleMenuIdsApi, type RoleApi } from '#/api/system/role';
 
-defineOptions({ name: "RoleEdit" });
+defineOptions({ name: 'RoleEdit' });
 
 const props = defineProps<{
   record?: RoleApi.Item;
@@ -17,26 +17,27 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
 const menuTreeData = ref<any[]>([]);
-const deptTreeData = ref<TreeSelectProps["treeData"]>([]);
+const deptTreeData = ref<TreeSelectProps['treeData']>([]);
 const checkedKeys = ref<string[]>([]);
 const formState = ref<RoleApi.EditParams>({
-  code: "",
+  code: '',
   dataScope: 3,
   deptIds: [],
-  name: "",
+  fieldPermissions: [],
+  name: '',
   sort: 0,
   status: 1,
-  remark: "",
+  remark: '',
 });
 
 const rules = {
-  code: [{ message: "请输入角色编码", required: true, trigger: "blur" }],
-  name: [{ message: "请输入角色名称", required: true, trigger: "blur" }],
+  code: [{ message: '请输入角色编码', required: true, trigger: 'blur' }],
+  name: [{ message: '请输入角色名称', required: true, trigger: 'blur' }],
 };
 
 /** 构建树形数据 */
@@ -48,7 +49,7 @@ function buildTreeData(list: MenuApi.Item[]): any[] {
   }));
 }
 
-function buildDeptTreeData(list: DeptApi.Item[]): TreeSelectProps["treeData"] {
+function buildDeptTreeData(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   return list.map((item) => ({
     children: item.children?.length ? buildDeptTreeData(item.children) : undefined,
     title: item.name,
@@ -93,11 +94,14 @@ watch(open, async (val) => {
         code: props.record.code,
         dataScope: props.record.dataScope,
         deptIds: props.record.deptIds || [],
+        fieldPermissions: props.record.fieldPermissions || [],
         id: props.record.id,
         name: props.record.name,
         remark: props.record.remark,
         sort: props.record.sort,
         status: props.record.status,
+        validFrom: props.record.validFrom,
+        validUntil: props.record.validUntil,
       };
       // 加载角色已有菜单权限
       const menuIds = await getRoleMenuIdsApi(props.record.id);
@@ -105,11 +109,12 @@ watch(open, async (val) => {
       checkedKeys.value = getLeafKeys(allMenuList, menuIds);
     } else {
       formState.value = {
-        code: "",
+        code: '',
         dataScope: 3,
         deptIds: [],
-        name: "",
-        remark: "",
+        fieldPermissions: [],
+        name: '',
+        remark: '',
         sort: 0,
         status: 1,
       };
@@ -143,9 +148,9 @@ async function handleOk() {
       ...formState.value,
       menuIds: getAllCheckedKeys(checkedKeys.value, halfCheckedKeys.value),
     });
-    message.success("操作成功");
+    message.success('操作成功');
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -178,7 +183,7 @@ async function handleOk() {
       <a-form-item label="状态" name="status">
         <a-select v-model:value="formState.status" placeholder="请选择状态">
           <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+          <a-select-option :value="2">停用</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item label="数据范围" name="dataScope">
@@ -199,6 +204,29 @@ async function handleOk() {
           tree-checkable
           tree-default-expand-all
         />
+      </a-form-item>
+      <a-form-item label="有效期">
+        <a-space class="w-full">
+          <a-date-picker
+            v-model:value="formState.validFrom"
+            show-time
+            value-format="YYYY-MM-DD HH:mm:ss"
+            placeholder="生效时间"
+          />
+          <span>至</span>
+          <a-date-picker
+            v-model:value="formState.validUntil"
+            show-time
+            value-format="YYYY-MM-DD HH:mm:ss"
+            placeholder="失效时间"
+          />
+        </a-space>
+      </a-form-item>
+      <a-form-item label="字段权限" name="fieldPermissions">
+        <a-checkbox-group v-model:value="formState.fieldPermissions">
+          <a-checkbox value="system:user:email">用户邮箱</a-checkbox>
+          <a-checkbox value="system:user:phone">用户手机号</a-checkbox>
+        </a-checkbox-group>
       </a-form-item>
       <a-form-item label="备注" name="remark">
         <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />

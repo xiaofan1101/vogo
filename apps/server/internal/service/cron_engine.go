@@ -153,16 +153,20 @@ func (s *sCronEngine) addTaskInternal(ctx context.Context, tenantId string, task
 }
 
 func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTarget string, fn CronFunc, concurrent bool) {
+	if err := s.executeRegisteredTask(ctx, tenantId, name, invokeTarget, fn, 0); err != nil {
+		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败: %v", name, err)
+	}
+}
+
+func (s *sCronEngine) executeRegisteredTask(ctx context.Context, tenantId, name, invokeTarget string, fn CronFunc, retryOf int64) (runErr error) {
 	start := time.Now()
 	lockKey := cronLockKey(tenantId, invokeTarget)
 	lockOwner, acquired, err := tryAcquireCronLock(ctx, lockKey, 30*time.Minute)
 	if err != nil {
-		g.Log().Errorf(ctx, "定时任务 [%s] 获取分布式锁失败: %v", name, err)
-		return
+		return fmt.Errorf("获取分布式锁失败: %w", err)
 	}
 	if !acquired {
-		g.Log().Infof(ctx, "定时任务 [%s] 已由其他实例执行，跳过本次调度", name)
-		return
+		return fmt.Errorf("任务正在其他实例执行")
 	}
 	defer func() {
 		if err := releaseCronLock(ctx, lockKey, lockOwner); err != nil {
@@ -170,7 +174,7 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 		}
 	}()
 
-	logId, logErr := recordCronStart(ctx, tenantId, name, invokeTarget, start)
+	logId, logErr := recordCronStart(ctx, tenantId, name, invokeTarget, start, retryOf)
 	if logErr != nil {
 		g.Log().Warningf(ctx, "定时任务 [%s] 写入开始日志失败: %v", name, logErr)
 	}
@@ -178,17 +182,18 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 	// recover panic
 	defer func() {
 		if r := recover(); r != nil {
+			runErr = fmt.Errorf("panic: %v", r)
 			if logId > 0 {
-				_ = recordCronFinish(ctx, tenantId, logId, 2, fmt.Sprintf("panic: %v", r), time.Since(start))
+				_ = recordCronFinish(ctx, tenantId, logId, 2, runErr.Error(), time.Since(start))
 			}
 			g.Log().Errorf(ctx, "定时任务 [%s] panic: %v", name, r)
 		}
 	}()
 
 	if isGlobalCronFunc(invokeTarget) {
-		err = fn(ctx)
+		runErr = fn(ctx)
 	} else {
-		err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		runErr = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 			return fn(ctx)
 		})
 	}
@@ -196,10 +201,10 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 	status := 1
 	errText := ""
 
-	if err != nil {
+	if runErr != nil {
 		status = 2
-		errText = err.Error()
-		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败，耗时 %v: %v", name, duration, err)
+		errText = runErr.Error()
+		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败，耗时 %v: %v", name, duration, runErr)
 	} else {
 		g.Log().Infof(ctx, "定时任务 [%s] 执行成功，耗时 %v", name, duration)
 	}
@@ -208,6 +213,7 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 			g.Log().Warningf(ctx, "定时任务 [%s] 写入结束日志失败: %v", name, err)
 		}
 	}
+	return runErr
 }
 
 // AddTask 添加一个调度任务
@@ -249,6 +255,23 @@ func (s *sCronEngine) RunInvokeTarget(ctx context.Context, tenantId, invokeTarge
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 		return fn(ctx)
 	})
+}
+
+func (s *sCronEngine) RunTaskNow(ctx context.Context, tenantId, name, invokeTarget string, retryOf int64) error {
+	invokeTarget = strings.TrimSpace(invokeTarget)
+	if invokeTarget == "" {
+		return fmt.Errorf("定时任务执行目标不能为空")
+	}
+	s.mu.RLock()
+	fn, ok := s.registry[invokeTarget]
+	s.mu.RUnlock()
+	if !ok {
+		fn, ok = builtInCronFuncs()[invokeTarget]
+	}
+	if !ok {
+		return fmt.Errorf("未注册的任务函数: %s", invokeTarget)
+	}
+	return s.executeRegisteredTask(ctx, tenantId, name, invokeTarget, fn, retryOf)
 }
 
 func cronTaskKey(tenantId string, taskId int64) string {
@@ -294,13 +317,13 @@ func releaseCronLock(ctx context.Context, lockKey, owner string) error {
 	return err
 }
 
-func recordCronStart(ctx context.Context, tenantId, name, invokeTarget string, startedAt time.Time) (int64, error) {
+func recordCronStart(ctx context.Context, tenantId, name, invokeTarget string, startedAt time.Time, retryOf int64) (int64, error) {
 	id := utility.GenID()
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`INSERT INTO sys_cron_log (id, tenant_id, task_name, invoke_target, status, started_at)
-			 VALUES ($1, $2, $3, $4, 0, $5)`,
-			id, normalizeTenantId(tenantId), name, invokeTarget, startedAt,
+			`INSERT INTO sys_cron_log (id, tenant_id, task_name, invoke_target, status, started_at, retry_of)
+			 VALUES ($1, $2, $3, $4, 0, $5, $6)`,
+			id, normalizeTenantId(tenantId), name, invokeTarget, startedAt, retryOf,
 		)
 		return err
 	})

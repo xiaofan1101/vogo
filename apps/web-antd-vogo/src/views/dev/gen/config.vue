@@ -1,10 +1,10 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
-import { IconPicker } from "@vben/common-ui";
+import { IconPicker } from '@vben/common-ui';
 
-import { message, Modal, type TreeSelectProps } from "ant-design-vue";
+import { message, Modal, type TreeSelectProps } from 'ant-design-vue';
 
 import {
   editGenCodesApi,
@@ -14,40 +14,40 @@ import {
   getGenSelectsApi,
   previewGenCodeApi,
   syncGenColumnsApi,
-} from "#/api/dev/gen";
-import { getMenuListApi, type MenuApi } from "#/api/system/menu";
+} from '#/api/dev/gen';
+import { getMenuListApi, type MenuApi } from '#/api/system/menu';
 
-defineOptions({ name: "GenConfig" });
+defineOptions({ name: 'GenConfig' });
 
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
-const activeTab = ref("basic");
-const menuTree = ref<TreeSelectProps["treeData"]>([]);
+const activeTab = ref('basic');
+const menuTree = ref<TreeSelectProps['treeData']>([]);
 
 // 表单数据
 const formData = ref<GenApi.CodesDetail>({
-  id: "",
+  id: '',
   genType: 0,
   genTemplate: 0,
-  varName: "",
+  varName: '',
   options: {
-    tree: { titleColumn: "", styleType: 1 },
+    tree: { titleColumn: '', styleType: 1 },
     headOps: [],
     columnOps: [],
     autoOps: [],
-    menu: { pid: "0", icon: "", name: "", sort: 0 },
+    menu: { pid: '0', icon: '', name: '', sort: 0 },
     presetStep: { formGridCols: 2 },
   },
-  dbName: "",
-  tableName: "",
-  tableComment: "",
-  moduleName: "",
-  businessName: "",
-  schemaName: "",
+  dbName: '',
+  tableName: '',
+  tableComment: '',
+  moduleName: '',
+  businessName: '',
+  schemaName: '',
   masterColumns: [],
   genStatus: 0,
-  createdAt: "",
+  createdAt: '',
 });
 
 // 选项数据
@@ -74,66 +74,46 @@ const columnNameOptions = computed(() =>
 // 预览
 const previewOpen = ref(false);
 const previewFiles = ref<GenApi.PreviewFile[]>([]);
-const previewActiveKey = ref("");
+const previewActiveKey = ref('');
 
 // 主表字段列定义
 const masterColumns = [
-  { dataIndex: "name", title: "字段列名", width: 120, fixed: "left" as const },
-  { dataIndex: "dc", title: "字段描述", width: 100 },
-  { dataIndex: "isEdit", title: "编辑", width: 50 },
-  { dataIndex: "required", title: "必填", width: 50 },
-  { dataIndex: "unique", title: "唯一", width: 50 },
-  { dataIndex: "formMode", title: "表单组件", width: 140 },
-  { dataIndex: "dictType", title: "绑定字典", width: 120 },
-  { dataIndex: "formRole", title: "验证规则", width: 100 },
-  { dataIndex: "formGridSpan", key: "formGridSpan", width: 100 },
-  { dataIndex: "isList", title: "列表", width: 50 },
-  { dataIndex: "isExport", title: "导出", width: 50 },
-  { dataIndex: "isSort", title: "排序", width: 50 },
-  { dataIndex: "isQuery", title: "查询", width: 50 },
-  { dataIndex: "queryWhere", title: "查询条件", width: 120 },
-  { dataIndex: "align", title: "排列方式", width: 80 },
-  { dataIndex: "width", title: "列宽", width: 80 },
-];
-
-// 表格头部按钮选项
-const headOpsOptions = [
-  { label: "新增表单按钮", value: "add" },
-  { label: "批量删除按钮", value: "batchDel" },
-  { label: "导出按钮", value: "export" },
-];
-
-// 表格列操作选项
-const columnOpsOptions = [
-  { label: "编辑", value: "edit" },
-  { label: "状态修改", value: "status" },
-  { label: "删除", value: "del" },
-  { label: "详情页", value: "detail" },
-  { label: "开启勾选列", value: "check" },
-  { label: "不过滤权限", value: "skipAuth" },
+  { dataIndex: 'name', title: '字段列名', width: 120, fixed: 'left' as const },
+  { dataIndex: 'dc', title: '字段描述', width: 100 },
+  { dataIndex: 'isEdit', title: '编辑', width: 50 },
+  { dataIndex: 'required', title: '必填', width: 50 },
+  { dataIndex: 'unique', title: '唯一', width: 50 },
+  { dataIndex: 'formMode', title: '表单组件', width: 140 },
+  { dataIndex: 'dictType', title: '绑定字典', width: 120 },
+  { dataIndex: 'formRole', title: '验证规则', width: 100 },
+  { dataIndex: 'formGridSpan', key: 'formGridSpan', width: 100 },
+  { dataIndex: 'isList', title: '列表', width: 50 },
+  { dataIndex: 'isExport', title: '导出', width: 50 },
+  { dataIndex: 'isSort', title: '排序', width: 50 },
+  { dataIndex: 'isQuery', title: '查询', width: 50 },
+  { dataIndex: 'queryWhere', title: '查询条件', width: 120 },
+  { dataIndex: 'align', title: '排列方式', width: 80 },
+  { dataIndex: 'width', title: '列宽', width: 80 },
 ];
 
 // 高级设置选项
 const autoOpsOptions = [
-  { label: "生成菜单权限", value: "genMenuPermissions" },
-  { label: "生成前运行 gf gen dao", value: "runDao" },
-  { label: "生成后运行 gf gen service", value: "runService" },
-  { label: "生成字典选项", value: "genFuncDict" },
-  { label: "强制覆盖", value: "forcedCover" },
+  { label: '生成前运行 gf gen dao', value: 'runDao' },
+  { label: '强制覆盖', value: 'forcedCover' },
 ];
 
 // 栅格列数选项
 const gridColsOptions = [
-  { value: 1, label: "一行一列" },
-  { value: 2, label: "一行两列" },
-  { value: 3, label: "一行三列" },
-  { value: 4, label: "一行四列" },
+  { value: 1, label: '一行一列' },
+  { value: 2, label: '一行两列' },
+  { value: 3, label: '一行三列' },
+  { value: 4, label: '一行四列' },
 ];
 
 // 字段栅格选项（动态，根据全局列数生成）
 const formGridSpanOptions = computed(() => {
   const cols = formData.value.options?.presetStep?.formGridCols || 2;
-  const labels = ["占一列位置", "占两列位置", "占三列位置", "占四列位置"];
+  const labels = ['占一列位置', '占两列位置', '占三列位置', '占四列位置'];
   return Array.from({ length: cols }, (_, i) => ({
     value: i + 1,
     label: labels[i] || `占${i + 1}列位置`,
@@ -141,7 +121,7 @@ const formGridSpanOptions = computed(() => {
 });
 
 /** 构建菜单下拉树 */
-function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps["treeData"] {
+function buildMenuTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
   return list.map((item) => ({
     children: item.children ? buildMenuTreeData(item.children) : [],
     title: item.title || item.name,
@@ -154,13 +134,13 @@ function findFirstMenuId(list: MenuApi.Item[]) {
 }
 
 function handleParentMenuChange(value?: string) {
-  formData.value.options.menu!.pid = value ?? "0";
+  formData.value.options.menu!.pid = value ?? '0';
 }
 
 /** 加载数据 */
 async function loadData() {
   const id = String(route.params.id);
-  if (!id || id === "undefined") return;
+  if (!id || id === 'undefined') return;
   loading.value = true;
   try {
     const [detail, selectsData, menus] = await Promise.all([
@@ -173,7 +153,7 @@ async function loadData() {
       detail.options = {};
     }
     if (!detail.options.tree) {
-      detail.options.tree = { titleColumn: "", styleType: 1 };
+      detail.options.tree = { titleColumn: '', styleType: 1 };
     }
     if (!detail.options.headOps) {
       detail.options.headOps = [];
@@ -185,7 +165,7 @@ async function loadData() {
       detail.options.autoOps = [];
     }
     if (!detail.options.menu) {
-      detail.options.menu = { pid: "0", icon: "", name: "", sort: 0 };
+      detail.options.menu = { pid: '0', icon: '', name: '', sort: 0 };
     }
     if (!detail.options.presetStep) {
       detail.options.presetStep = { formGridCols: 1 };
@@ -220,7 +200,7 @@ async function handleSave() {
       options: JSON.stringify(formData.value.options),
       masterColumns: JSON.stringify(formData.value.masterColumns),
     });
-    message.success("保存成功");
+    message.success('保存成功');
   } finally {
     loading.value = false;
   }
@@ -231,20 +211,20 @@ async function handlePreview() {
   await handleSave();
   const data = await previewGenCodeApi(formData.value.id);
   previewFiles.value = data.files;
-  previewActiveKey.value = data.files[0]?.name || "";
+  previewActiveKey.value = data.files[0]?.name || '';
   previewOpen.value = true;
 }
 
 /** 提交生成 */
 function handleExecute() {
   Modal.confirm({
-    title: "确认生成",
-    content: "确定要生成代码吗？",
+    title: '确认生成',
+    content: '确定要生成代码吗？',
     async onOk() {
       await handleSave();
       const data = await executeGenCodeApi(formData.value.id);
       Modal.success({
-        title: "生成成功",
+        title: '生成成功',
         content: `已生成 ${data.files.length} 个文件`,
         width: 520,
       });
@@ -257,18 +237,18 @@ function handleExecute() {
 function handleSync(reset: boolean) {
   if (reset) {
     Modal.confirm({
-      title: "确认重置",
-      content: "重置将丢失所有自定义配置，确定吗？",
+      title: '确认重置',
+      content: '重置将丢失所有自定义配置，确定吗？',
       async onOk() {
         await syncGenColumnsApi(formData.value.id, true);
         await loadData();
-        message.success("重置成功");
+        message.success('重置成功');
       },
     });
   } else {
     syncGenColumnsApi(formData.value.id, false).then(async () => {
       await loadData();
-      message.success("同步成功");
+      message.success('同步成功');
     });
   }
 }
@@ -345,20 +325,6 @@ onMounted(loadData);
                   </a-col>
                 </a-row>
               </template>
-
-              <!-- 表格头部按钮组 -->
-              <a-divider orientation="left">表格头部按钮组</a-divider>
-              <a-checkbox-group
-                v-model:value="formData.options.headOps"
-                :options="headOpsOptions"
-              />
-
-              <!-- 表格列操作 -->
-              <a-divider orientation="left">表格列操作</a-divider>
-              <a-checkbox-group
-                v-model:value="formData.options.columnOps"
-                :options="columnOpsOptions"
-              />
 
               <!-- 高级设置 -->
               <a-divider orientation="left">高级设置</a-divider>

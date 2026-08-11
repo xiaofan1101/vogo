@@ -1,14 +1,14 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { nextTick, ref, watch } from 'vue';
 
-import { message, type TreeSelectProps } from "ant-design-vue";
+import { message, type TreeSelectProps } from 'ant-design-vue';
 
-import { type DeptApi, getDeptListApi } from "#/api/system/dept";
-import { getPostListApi, type PostApi } from "#/api/system/post";
-import { getRoleListApi, type RoleApi } from "#/api/system/role";
-import { editUserApi, type UserApi } from "#/api/system/user";
+import { type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { getPostListApi, type PostApi } from '#/api/system/post';
+import { getRoleListApi, type RoleApi } from '#/api/system/role';
+import { editUserApi, type UserApi } from '#/api/system/user';
 
-defineOptions({ name: "UserEdit" });
+defineOptions({ name: 'UserEdit' });
 
 const props = defineProps<{
   record?: UserApi.Item;
@@ -18,36 +18,36 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
-const deptTree = ref<TreeSelectProps["treeData"]>([]);
+const deptTree = ref<TreeSelectProps['treeData']>([]);
 const roleList = ref<RoleApi.Item[]>([]);
 const postList = ref<PostApi.Item[]>([]);
 const formRef = ref();
 const formState = ref<UserApi.EditParams>({
-  avatar: "",
+  avatar: '',
   deptId: undefined,
   deptScopeIds: [],
-  email: "",
+  email: '',
   gender: 1,
-  password: "",
-  phone: "",
-  postIds: "",
-  realName: "",
-  remark: "",
+  password: '',
+  phone: '',
+  postIds: '',
+  realName: '',
+  remark: '',
   roleIds: [],
   sort: 0,
   status: 1,
-  username: "",
+  username: '',
 });
 
 const rules = {
-  username: [{ message: "请输入用户名", required: true, trigger: "blur" }],
+  username: [{ message: '请输入用户名', required: true, trigger: 'blur' }],
 };
 
 /** 构建部门树 */
-function buildDeptTree(list: DeptApi.Item[]): TreeSelectProps["treeData"] {
+function buildDeptTree(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   return list.map((item) => ({
     children: item.children ? buildDeptTree(item.children) : [],
     title: item.name,
@@ -89,20 +89,20 @@ watch(open, async (val) => {
           username: props.record.username,
         }
       : {
-          avatar: "",
+          avatar: '',
           deptId: undefined,
           deptScopeIds: [],
-          email: "",
+          email: '',
           gender: 1,
-          password: "",
-          phone: "",
-          postIds: "",
-          realName: "",
-          remark: "",
+          password: '',
+          phone: '',
+          postIds: '',
+          realName: '',
+          remark: '',
           roleIds: [],
           sort: 0,
           status: 1,
-          username: "",
+          username: '',
         };
   }
 });
@@ -112,9 +112,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editUserApi(formState.value);
-    message.success("操作成功");
+    message.success('操作成功');
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -200,7 +200,7 @@ async function handleOk() {
       <a-form-item label="状态" name="status">
         <a-select v-model:value="formState.status" placeholder="请选择状态">
           <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+          <a-select-option :value="2">停用</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item label="备注" name="remark">

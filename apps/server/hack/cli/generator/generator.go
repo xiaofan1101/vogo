@@ -61,6 +61,8 @@ type TplDataV2 struct {
 	QueryColumns []GenColumn // isQuery=true
 	SortColumns  []GenColumn // isSort=true
 	HasStatus    bool        // 是否有 status 字段
+	HasGTime     bool
+	HasGJSON     bool
 }
 
 // BuildTplDataV2 构建 V2 模板数据（基于 masterColumns JSON）
@@ -91,9 +93,17 @@ func BuildTplDataV2(tableName, moduleName, comment, schemaName string, genType i
 	// 按条件过滤列
 	var editColumns, listColumns, queryColumns, sortColumns []GenColumn
 	hasStatus := false
+	hasGTime := false
+	hasGJSON := false
 	for _, col := range allColumns {
 		if col.Name == "status" {
 			hasStatus = true
+		}
+		if strings.Contains(col.GoType, "gtime.Time") {
+			hasGTime = true
+		}
+		if strings.Contains(col.GoType, "gjson.Json") {
+			hasGJSON = true
 		}
 		if col.IsEdit {
 			editColumns = append(editColumns, col)
@@ -126,6 +136,8 @@ func BuildTplDataV2(tableName, moduleName, comment, schemaName string, genType i
 		QueryColumns: queryColumns,
 		SortColumns:  sortColumns,
 		HasStatus:    hasStatus,
+		HasGTime:     hasGTime,
+		HasGJSON:     hasGJSON,
 	}, nil
 }
 

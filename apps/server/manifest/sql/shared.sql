@@ -68,6 +68,9 @@ CREATE TABLE shared.admin_notice (
     content text DEFAULT ''::text,
     type smallint DEFAULT 1,
     status smallint DEFAULT 1,
+    target_type character varying(16) DEFAULT 'all'::character varying NOT NULL,
+    target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    published_at timestamp with time zone,
     sort integer DEFAULT 0,
     remark text,
     created_by bigint,
@@ -77,6 +80,20 @@ CREATE TABLE shared.admin_notice (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT admin_notice_pkey PRIMARY KEY (id)
+);
+-- shared.admin_notice_recipient
+CREATE TABLE shared.admin_notice_recipient (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    notice_id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    is_read boolean DEFAULT false NOT NULL,
+    read_at timestamp with time zone,
+    dismissed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT admin_notice_recipient_pkey PRIMARY KEY (id)
 );
 -- shared.admin_post
 CREATE TABLE shared.admin_post (
@@ -102,6 +119,9 @@ CREATE TABLE shared.admin_role (
     name character varying(64) NOT NULL,
     code character varying(64) NOT NULL,
     data_scope smallint DEFAULT 3,
+    field_permissions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    valid_from timestamp with time zone,
+    valid_until timestamp with time zone,
     status smallint DEFAULT 1,
     sort integer DEFAULT 0,
     remark text,
@@ -142,6 +162,7 @@ CREATE TABLE shared.admin_user (
     avatar character varying(255) DEFAULT ''::character varying,
     email character varying(128) DEFAULT ''::character varying,
     phone character varying(20) DEFAULT ''::character varying,
+    notification_preferences jsonb DEFAULT '{"systemMessage": true, "announcement": true}'::jsonb NOT NULL,
     gender smallint DEFAULT 0,
     dept_id bigint DEFAULT 0,
     post_ids character varying(255) DEFAULT ''::character varying,
@@ -411,6 +432,7 @@ CREATE TABLE shared.sys_cron_log (
     duration integer DEFAULT 0 NOT NULL,
     started_at timestamp with time zone NOT NULL,
     finished_at timestamp with time zone,
+    retry_of bigint,
     CONSTRAINT sys_cron_log_pkey PRIMARY KEY (id)
 );
 -- shared.sys_dict_data
@@ -583,6 +605,10 @@ CREATE INDEX idx_admin_menu_tenant_id ON shared.admin_menu USING btree (tenant_i
 -- shared.admin_notice indexes
 CREATE INDEX idx_admin_notice_status ON shared.admin_notice USING btree (status);
 CREATE INDEX idx_admin_notice_tenant_id ON shared.admin_notice USING btree (tenant_id);
+-- shared.admin_notice_recipient indexes
+CREATE INDEX idx_admin_notice_recipient_user ON shared.admin_notice_recipient USING btree (tenant_id, user_id, is_read);
+CREATE INDEX idx_admin_notice_recipient_notice ON shared.admin_notice_recipient USING btree (tenant_id, notice_id);
+CREATE UNIQUE INDEX uk_admin_notice_recipient ON shared.admin_notice_recipient USING btree (tenant_id, notice_id, user_id) WHERE (deleted_at IS NULL);
 -- shared.admin_post indexes
 CREATE INDEX idx_admin_post_status ON shared.admin_post USING btree (status);
 CREATE INDEX idx_admin_post_tenant_id ON shared.admin_post USING btree (tenant_id);
@@ -653,6 +679,7 @@ CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
 -- shared.sys_cron_log indexes
 CREATE INDEX idx_sys_cron_log_started ON shared.sys_cron_log USING btree (started_at);
 CREATE INDEX idx_sys_cron_log_tenant ON shared.sys_cron_log USING btree (tenant_id);
+CREATE INDEX idx_sys_cron_log_retry_of ON shared.sys_cron_log USING btree (retry_of);
 -- shared.sys_dict_data indexes
 CREATE INDEX idx_sys_dict_data_dict_type ON shared.sys_dict_data USING btree (dict_type);
 CREATE INDEX idx_sys_dict_data_tenant_id ON shared.sys_dict_data USING btree (tenant_id);
@@ -694,6 +721,9 @@ ALTER TABLE shared.admin_menu FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_notice ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_notice ON shared.admin_notice USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_notice FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.admin_notice_recipient ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_admin_notice_recipient ON shared.admin_notice_recipient USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.admin_notice_recipient FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_post ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_post ON shared.admin_post USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_post FORCE ROW LEVEL SECURITY;
@@ -798,6 +828,9 @@ COMMENT ON COLUMN shared.admin_menu.hide_in_menu IS '是否隐藏菜单';
 COMMENT ON COLUMN shared.admin_menu.affix_tab IS '是否固定标签页';
 COMMENT ON TABLE shared.admin_notice IS '通知公告表';
 COMMENT ON COLUMN shared.admin_notice.type IS '类型(1通知 2公告)';
+COMMENT ON COLUMN shared.admin_notice.target_type IS '接收范围(all全部 users指定用户)';
+COMMENT ON COLUMN shared.admin_notice.target_ids IS '指定接收用户ID数组';
+COMMENT ON TABLE shared.admin_notice_recipient IS '用户通知收件箱';
 COMMENT ON TABLE shared.admin_post IS '岗位表';
 COMMENT ON COLUMN shared.admin_post.name IS '岗位名称';
 COMMENT ON COLUMN shared.admin_post.code IS '岗位编码';
@@ -805,6 +838,9 @@ COMMENT ON TABLE shared.admin_role IS '角色表';
 COMMENT ON COLUMN shared.admin_role.name IS '角色名称';
 COMMENT ON COLUMN shared.admin_role.code IS '角色编码';
 COMMENT ON COLUMN shared.admin_role.data_scope IS '数据范围(1全部 2本部门 3部门及下级 4仅本人)';
+COMMENT ON COLUMN shared.admin_role.field_permissions IS '字段权限码数组';
+COMMENT ON COLUMN shared.admin_role.valid_from IS '角色生效时间';
+COMMENT ON COLUMN shared.admin_role.valid_until IS '角色失效时间';
 COMMENT ON TABLE shared.admin_role_menu IS '角色菜单关联表';
 COMMENT ON TABLE shared.admin_role_dept IS '角色可见部门数据权限表';
 COMMENT ON TABLE shared.admin_user IS '用户表';
@@ -814,6 +850,7 @@ COMMENT ON COLUMN shared.admin_user.real_name IS '真实姓名';
 COMMENT ON COLUMN shared.admin_user.avatar IS '头像';
 COMMENT ON COLUMN shared.admin_user.email IS '邮箱';
 COMMENT ON COLUMN shared.admin_user.phone IS '手机号';
+COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推送偏好';
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
 COMMENT ON COLUMN shared.admin_user.dept_id IS '部门ID';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
@@ -866,18 +903,23 @@ INSERT INTO shared.sys_config (id, tenant_id, group_name, name, key, value, type
 VALUES
   (120001, 'default', 'basic', '平台名称', 'site.name', 'Vogo SaaS 平台', 'string', 1, 1, '用于后台标题和默认展示', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120002, 'default', 'basic', '显示后台入口', 'site.adminEntryEnabled', 'true', 'boolean', 1, 2, '官网是否展示后台入口', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120003, 'default', 'basic', '默认首页路径', 'tenant.defaultHomePath', '/dashboard/analytics', 'string', 1, 3, '后台登录后的默认首页', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120003, 'default', 'basic', '默认首页路径', 'tenant.defaultHomePath', '/analytics', 'string', 1, 3, '后台登录后的默认首页', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120004, 'default', 'basic', '维护模式', 'system.maintenance.enabled', 'false', 'boolean', 1, 4, '是否进入系统维护状态', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120005, 'default', 'basic', '维护提示文案', 'system.maintenance.message', '系统维护中，请稍后再试', 'textarea', 1, 5, '维护模式对用户展示的提示', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120006, 'default', 'basic', '系统时区', 'system.timezone', 'Asia/Shanghai', 'string', 1, 6, '系统默认时区', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120021, 'default', 'auth', '访问令牌有效分钟数', 'auth.accessTokenExpireMinutes', '120', 'number', 1, 1, '后台访问令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120022, 'default', 'auth', '刷新令牌有效天数', 'auth.refreshTokenExpireDays', '7', 'number', 1, 2, '后台刷新令牌有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120023, 'default', 'auth', '单账号仅保留一个会话', 'auth.singleSessionOnly', 'false', 'boolean', 1, 3, '启用后同一账号新登录会挤下旧会话', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120024, 'default', 'auth', '启用登录滑块验证', 'auth.loginCaptchaEnabled', 'true', 'boolean', 1, 4, '后台登录是否启用滑块验证', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120025, 'default', 'auth', '允许记住账号', 'auth.rememberAccountEnabled', 'true', 'boolean', 1, 5, '后台登录页是否允许记住账号', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120025, 'default', 'auth', '允许记住账号', 'auth.rememberAccountEnabled', 'true', 'boolean', 1, 4, '后台登录页是否允许记住账号，永不保存密码', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120011, 'default', 'security', '登录失败锁定次数', 'security.login.maxFailedAttempts', '5', 'number', 1, 1, '同一账号连续失败达到该次数后进入锁定流程', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120012, 'default', 'security', '账号锁定分钟数', 'security.login.lockMinutes', '30', 'number', 1, 2, '登录失败触发锁定后的默认锁定时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120014, 'default', 'security', '重置后强制改密', 'security.password.forceChangeOnReset', 'true', 'boolean', 1, 3, '管理员重置密码后要求用户首次登录修改密码', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120015, 'default', 'security', '密码最小长度', 'security.password.minLength', '10', 'number', 1, 4, '后台用户和会员密码最少字符数，最低为8', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120016, 'default', 'security', '密码包含大写字母', 'security.password.requireUppercase', 'true', 'boolean', 1, 5, '密码必须包含至少一个大写字母', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120017, 'default', 'security', '密码包含小写字母', 'security.password.requireLowercase', 'true', 'boolean', 1, 6, '密码必须包含至少一个小写字母', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120018, 'default', 'security', '密码包含数字', 'security.password.requireNumber', 'true', 'boolean', 1, 7, '密码必须包含至少一个数字', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120019, 'default', 'security', '密码包含特殊字符', 'security.password.requireSpecial', 'true', 'boolean', 1, 8, '密码必须包含至少一个特殊字符', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120031, 'default', 'monitor', '慢请求阈值毫秒', 'monitor.slowRequestThresholdMs', '1000', 'number', 1, 1, '服务监控中判定慢请求的耗时阈值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120051, 'default', 'upload', '默认存储驱动', 'upload.driver', 'local', 'select', 1, 1, '附件上传默认存储驱动', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -900,7 +942,6 @@ INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title
 VALUES
   (100, 'default', 0, 1, '0/', 'Dashboard', 'Dashboard', '/dashboard', '', 'lucide:layout-dashboard', 1, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (101, 'default', 100, 2, '0/100/', 'Analytics', '分析页', '/analytics', '#/views/dashboard/analytics/index.vue', 'lucide:area-chart', 2, '', '', FALSE, TRUE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (102, 'default', 100, 2, '0/100/', 'Workspace', '工作台', '/workspace', '#/views/dashboard/workspace/index.vue', 'carbon:workspace', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (200, 'default', 0, 1, '0/', 'System', '系统管理', '/system', '', 'lucide:settings', 1, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (201, 'default', 200, 2, '0/200/', 'UserManagement', '用户管理', '/system/user', '#/views/system/user/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (202, 'default', 200, 2, '0/200/', 'RoleManagement', '角色管理', '/system/role', '#/views/system/role/index.vue', 'lucide:shield', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -911,8 +952,10 @@ VALUES
   (207, 'default', 200, 2, '0/200/', 'ConfigManagement', '系统配置', '/system/config', '#/views/system/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1201, 'default', 200, 2, '0/200/', 'AppConfigManagement', '应用配置', '/system/app-config', '#/views/system/app-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', '文件管理', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (211, 'default', 200, 2, '0/200/', 'AppManagement', '应用管理', '/system/app', '#/views/system/app/index.vue', 'lucide:app-window', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (212, 'default', 200, 2, '0/200/', 'AccountLockManagement', '账号锁定', '/system/account-lock', '#/views/system/account-lock/index.vue', 'lucide:lock-keyhole', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -924,7 +967,8 @@ VALUES
   (403, 'default', 400, 2, '0/400/', 'TenantDetail', '租户详情', '/tenant/detail/:id', '#/views/tenant/detail/index.vue', '', 2, '', '', TRUE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (404, 'default', 400, 2, '0/400/', 'PlatformAudit', '平台审计', '/tenant/audit', '#/views/tenant/audit/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (405, 'default', 400, 2, '0/400/', 'TenantCommerce', '订阅订单', '/tenant/commerce', '#/views/tenant/commerce/index.vue', 'lucide:credit-card', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (406, 'default', 400, 2, '0/400/', 'TenantBackup', '备份恢复', '/tenant/backup', '#/views/tenant/backup/index.vue', 'lucide:archive-restore', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (407, 'default', 400, 2, '0/400/', 'TenantPaymentConfig', '支付配置', '/tenant/payment-config', '#/views/tenant/payment-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (406, 'default', 400, 2, '0/400/', 'TenantBackup', '备份恢复', '/tenant/backup', '#/views/tenant/backup/index.vue', 'lucide:archive-restore', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (500, 'default', 0, 1, '0/', 'DevTools', '开发工具', '/dev', '', 'lucide:code', 1, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (501, 'default', 500, 2, '0/500/', 'CodeGenerator', '代码生成', '/dev/gen', '#/views/dev/gen/index.vue', 'lucide:file-code', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (502, 'default', 500, 2, '0/500/', 'GenConfig', '生成配置', '/dev/gen/config/:id', '#/views/dev/gen/config.vue', '', 2, '', '', TRUE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -938,17 +982,17 @@ VALUES
   (701, 'default', 700, 2, '0/700/', 'CmsCategory', '内容分类', '/cms/category', '#/views/cms/category/index.vue', 'lucide:folder-tree', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (702, 'default', 700, 2, '0/700/', 'CmsArticle', '文章管理', '/cms/article', '#/views/cms/article/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (703, 'default', 700, 2, '0/700/', 'CmsBlock', '页面区块', '/cms/block', '#/views/cms/block/index.vue', 'lucide:layout-template', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (802, 'default', 200, 2, '0/200/', 'SystemCronLog', '任务日志', '/system/cron-log', '#/views/system/cron-log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration', '#/views/system/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (900, 'default', 0, 1, '0/', 'About', '关于', '/about', '#/views/_core/about/index.vue', 'lucide:copyright', 2, '', '', FALSE, FALSE, 1, 9999, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-
+  (802, 'default', 200, 2, '0/200/', 'SystemCronLog', '任务日志', '/system/cron-log', '#/views/system/cron-log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration', '#/views/system/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 16, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', '查看分析统计', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2010, 'default', 201, 3, '0/200/201/', 'UserList', '查看用户', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2011, 'default', 201, 3, '0/200/201/', 'UserAdd', '新增用户', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2012, 'default', 201, 3, '0/200/201/', 'UserEdit', '编辑用户', '', '', '', 3, 'system:user:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2013, 'default', 201, 3, '0/200/201/', 'UserDelete', '删除用户', '', '', '', 3, 'system:user:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2014, 'default', 201, 3, '0/200/201/', 'UserResetPwd', '重置密码', '', '', '', 3, 'system:user:resetPwd', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2015, 'default', 201, 3, '0/200/201/', 'UserImport', '导入用户', '', '', '', 3, 'system:user:import', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2016, 'default', 201, 3, '0/200/201/', 'UserExport', '导出用户', '', '', '', 3, 'system:user:export', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2020, 'default', 202, 3, '0/200/202/', 'RoleList', '查看角色', '', '', '', 3, 'system:role:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2021, 'default', 202, 3, '0/200/202/', 'RoleAdd', '新增角色', '', '', '', 3, 'system:role:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2022, 'default', 202, 3, '0/200/202/', 'RoleEdit', '编辑角色', '', '', '', 3, 'system:role:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -986,11 +1030,19 @@ VALUES
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2082, 'default', 208, 3, '0/200/208/', 'AttachmentDelete', '删除文件', '', '', '', 3, 'system:attachment:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2110, 'default', 211, 3, '0/200/211/', 'AppList', '查看应用', '', '', '', 3, 'system:app:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2111, 'default', 211, 3, '0/200/211/', 'AppAdd', '新增应用', '', '', '', 3, 'system:app:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2112, 'default', 211, 3, '0/200/211/', 'AppEdit', '编辑应用', '', '', '', 3, 'system:app:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2113, 'default', 211, 3, '0/200/211/', 'AppDelete', '删除应用', '', '', '', 3, 'system:app:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2114, 'default', 211, 3, '0/200/211/', 'AppStatus', '启停应用', '', '', '', 3, 'system:app:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2120, 'default', 212, 3, '0/200/212/', 'AccountLockList', '查看账号锁定', '', '', '', 3, 'system:account-lock:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2121, 'default', 212, 3, '0/200/212/', 'AccountLockUnlock', '解除账号锁定', '', '', '', 3, 'system:account-lock:unlock', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2090, 'default', 209, 3, '0/200/209/', 'CronList', '查看定时任务', '', '', '', 3, 'system:cron:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2091, 'default', 209, 3, '0/200/209/', 'CronAdd', '新增定时任务', '', '', '', 3, 'system:cron:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2092, 'default', 209, 3, '0/200/209/', 'CronEdit', '编辑定时任务', '', '', '', 3, 'system:cron:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2093, 'default', 209, 3, '0/200/209/', 'CronDelete', '删除定时任务', '', '', '', 3, 'system:cron:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2094, 'default', 209, 3, '0/200/209/', 'CronStatus', '启停定时任务', '', '', '', 3, 'system:cron:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2095, 'default', 209, 3, '0/200/209/', 'CronRun', '立即执行任务', '', '', '', 3, 'system:cron:run', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2100, 'default', 210, 3, '0/200/210/', 'NoticeList', '查看通知公告', '', '', '', 3, 'system:notice:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2101, 'default', 210, 3, '0/200/210/', 'NoticeAdd', '新增通知公告', '', '', '', 3, 'system:notice:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2102, 'default', 210, 3, '0/200/210/', 'NoticeEdit', '编辑通知公告', '', '', '', 3, 'system:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1026,7 +1078,7 @@ VALUES
   (4053, 'default', 405, 3, '0/400/405/', 'TenantCommercePay', '确认支付', '', '', '', 3, 'tenant:commerce:pay', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4054, 'default', 405, 3, '0/400/405/', 'TenantCommerceInvoice', '发票管理', '', '', '', 3, 'tenant:commerce:invoice', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4055, 'default', 405, 3, '0/400/405/', 'TenantCommerceContract', '合同管理', '', '', '', 3, 'tenant:commerce:contract', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (4056, 'default', 405, 3, '0/400/405/', 'TenantCommerceConfig', '支付配置', '', '', '', 3, 'tenant:commerce:config', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (4056, 'default', 407, 3, '0/400/407/', 'TenantCommerceConfig', '支付配置', '', '', '', 3, 'tenant:commerce:config', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4061, 'default', 406, 3, '0/400/406/', 'TenantBackupList', '查看备份', '', '', '', 3, 'tenant:backup:list', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4062, 'default', 406, 3, '0/400/406/', 'TenantBackupExport', '导出备份', '', '', '', 3, 'tenant:backup:export', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (4063, 'default', 406, 3, '0/400/406/', 'TenantBackupRestore', '恢复备份', '', '', '', 3, 'tenant:backup:restore', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1045,6 +1097,8 @@ VALUES
   (6014, 'default', 601, 3, '0/600/601/', 'TenantMemberStatus', '启停会员', '', '', '', 3, 'member:tenant-member:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6015, 'default', 601, 3, '0/600/601/', 'TenantMemberResetPassword', '重置会员密码', '', '', '', 3, 'member:tenant-member:reset-password', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6016, 'default', 601, 3, '0/600/601/', 'TenantMemberPointsAdjust', '调整积分', '', '', '', 3, 'member:tenant-member:points', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6017, 'default', 601, 3, '0/600/601/', 'TenantMemberImport', '导入会员', '', '', '', 3, 'member:tenant-member:import', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6018, 'default', 601, 3, '0/600/601/', 'TenantMemberExport', '导出会员', '', '', '', 3, 'member:tenant-member:export', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6020, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelList', '查看会员等级', '', '', '', 3, 'member:level:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6021, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelAdd', '新增会员等级', '', '', '', 3, 'member:level:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (6022, 'default', 602, 3, '0/600/602/', 'TenantMemberLevelEdit', '编辑会员等级', '', '', '', 3, 'member:level:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1064,6 +1118,8 @@ VALUES
   (7032, 'default', 703, 3, '0/700/703/', 'CmsBlockEdit', '编辑页面区块', '', '', '', 3, 'cms:block:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7033, 'default', 703, 3, '0/700/703/', 'CmsBlockDelete', '删除页面区块', '', '', '', 3, 'cms:block:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8020, 'default', 802, 3, '0/200/802/', 'SystemCronLogList', '查看任务日志', '', '', '', 3, 'system:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (8021, 'default', 802, 3, '0/200/802/', 'SystemCronLogRetry', '重试失败任务', '', '', '', 3, 'system:cron-log:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (8022, 'default', 802, 3, '0/200/802/', 'SystemCronLogClear', '清理任务日志', '', '', '', 3, 'system:cron-log:clear', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'system:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
@@ -1073,23 +1129,24 @@ VALUES
   (2, 'default', '技术总监', 'cto', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '开发工程师', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role
-INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', '超级管理员', 'super', 1, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', '管理员', 'admin', 1, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', '普通用户', 'user', 4, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1, 'default', '超级管理员', 'super', 1, '["system:user:email", "system:user:phone"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', '管理员', 'admin', 1, '["system:user:email"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3, 'default', '普通用户', 'user', 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 VALUES
   (10001, 'default', 1, 100, NOW()),
   (10002, 'default', 1, 101, NOW()),
-  (10003, 'default', 1, 102, NOW()),
   (10004, 'default', 1, 200, NOW()),
   (10005, 'default', 1, 201, NOW()),
   (10006, 'default', 1, 2011, NOW()),
   (10007, 'default', 1, 2012, NOW()),
   (10008, 'default', 1, 2013, NOW()),
   (10009, 'default', 1, 2014, NOW()),
+  (10055, 'default', 1, 2015, NOW()),
+  (10056, 'default', 1, 2016, NOW()),
   (10010, 'default', 1, 202, NOW()),
   (10011, 'default', 1, 2021, NOW()),
   (10012, 'default', 1, 2022, NOW()),
@@ -1133,11 +1190,14 @@ VALUES
   (10602, 'default', 1, 4062, NOW()),
   (10603, 'default', 1, 4063, NOW()),
   (10604, 'default', 1, 4064, NOW()),
+  (10605, 'default', 1, 407, NOW()),
   (11001, 'default', 1, 206, NOW()),
   (11002, 'default', 1, 207, NOW()),
   (11003, 'default', 1, 208, NOW()),
   (11004, 'default', 1, 209, NOW()),
   (11005, 'default', 1, 210, NOW()),
+  (11045, 'default', 1, 211, NOW()),
+  (11046, 'default', 1, 212, NOW()),
   (11006, 'default', 1, 300, NOW()),
   (11007, 'default', 1, 301, NOW()),
   (11008, 'default', 1, 302, NOW()),
@@ -1164,10 +1224,18 @@ VALUES
   (11028, 'default', 1, 2092, NOW()),
   (11029, 'default', 1, 2093, NOW()),
   (11030, 'default', 1, 2094, NOW()),
+  (11054, 'default', 1, 2095, NOW()),
   (11031, 'default', 1, 2101, NOW()),
   (11032, 'default', 1, 2102, NOW()),
   (11033, 'default', 1, 2103, NOW()),
   (11034, 'default', 1, 2104, NOW()),
+  (11047, 'default', 1, 2110, NOW()),
+  (11048, 'default', 1, 2111, NOW()),
+  (11049, 'default', 1, 2112, NOW()),
+  (11050, 'default', 1, 2113, NOW()),
+  (11051, 'default', 1, 2114, NOW()),
+  (11052, 'default', 1, 2120, NOW()),
+  (11053, 'default', 1, 2121, NOW()),
   (11035, 'default', 1, 3011, NOW()),
   (11036, 'default', 1, 3031, NOW()),
   (11037, 'default', 1, 3032, NOW()),
@@ -1220,6 +1288,8 @@ VALUES
   (13018, 'default', 1, 6014, NOW()),
   (13019, 'default', 1, 6015, NOW()),
   (13020, 'default', 1, 6016, NOW()),
+  (13045, 'default', 1, 6017, NOW()),
+  (13046, 'default', 1, 6018, NOW()),
   (13021, 'default', 1, 6020, NOW()),
   (13022, 'default', 1, 6021, NOW()),
   (13023, 'default', 1, 6022, NOW()),
@@ -1239,20 +1309,20 @@ VALUES
   (13037, 'default', 1, 7032, NOW()),
   (13038, 'default', 1, 7033, NOW()),
   (13040, 'default', 1, 8020, NOW()),
+  (13043, 'default', 1, 8021, NOW()),
+  (13044, 'default', 1, 8022, NOW()),
   (13041, 'default', 1, 8030, NOW()),
   (13042, 'default', 1, 8040, NOW()),
   (15001, 'default', 1, 1201, NOW()),
   (15002, 'default', 1, 12010, NOW()),
   (15003, 'default', 1, 12011, NOW()),
   (15004, 'default', 1, 12012, NOW()),
-  (15005, 'default', 1, 12013, NOW()),
-  (14001, 'default', 1, 900, NOW()),
-  (14002, 'default', 2, 900, NOW());
+  (15005, 'default', 1, 12013, NOW());
 -- seed: shared.admin_user
-INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
+INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
-  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE),
-  (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', '', '', '', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
+  (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE),
+  (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES

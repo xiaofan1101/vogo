@@ -11,10 +11,10 @@ import (
 
 func TestSystemConfigRuntimeKeysCoverVisibleConfigPage(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("../../../../apps/web-antd-vogo/src/views/system/config/index.vue")
+		source, err := os.ReadFile("../../../web-antd-vogo/src/views/system/config/index.vue")
 		t.AssertNil(err)
 
-		re := regexp.MustCompile(`key:\s*"([^"]+)"`)
+		re := regexp.MustCompile(`key:\s*['"]([^'"]+)['"]`)
 		matches := re.FindAllStringSubmatch(string(source), -1)
 		t.AssertGT(len(matches), 0)
 

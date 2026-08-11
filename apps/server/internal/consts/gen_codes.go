@@ -9,7 +9,6 @@ const (
 // 生成类型名称映射
 var GenTypeNameMap = map[int]string{
 	GenTypeCrud: "增删改查列表",
-	GenTypeTree: "关系树列表",
 }
 
 // 生成模板

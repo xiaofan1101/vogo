@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
@@ -45,7 +48,7 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	offset := (req.Page - 1) * req.PageSize
 	var result []v1.RoleItem
 	if err := buildModel().
-		Fields("id, name, code, data_scope, status, sort, remark, created_at").
+		Fields("id, name, code, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -70,6 +73,18 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	var validFrom, validUntil *time.Time
+	if req.ValidFrom != nil {
+		value := req.ValidFrom.Time
+		validFrom = &value
+	}
+	if req.ValidUntil != nil {
+		value := req.ValidUntil.Time
+		validUntil = &value
+	}
+	if err := validateRoleValidityWindow(validFrom, validUntil); err != nil {
+		return err
+	}
 
 	var roleId int64
 
@@ -92,30 +107,43 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 		_, err := dao.AdminRole.Ctx(ctx).
 			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
 			Data(do.AdminRole{
-				Name:      req.Name,
-				Code:      req.Code,
-				DataScope: req.DataScope,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: userId,
+				Name:             req.Name,
+				Code:             req.Code,
+				DataScope:        req.DataScope,
+				FieldPermissions: gjson.New(req.FieldPermissions),
+				Status:           req.Status,
+				Sort:             req.Sort,
+				Remark:           req.Remark,
+				UpdatedBy:        userId,
 			}).
 			Update()
 		if err != nil {
 			return err
 		}
+		if _, err := dao.AdminRole.Ctx(ctx).
+			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
+			Data(struct {
+				ValidFrom  any `orm:"valid_from"`
+				ValidUntil any `orm:"valid_until"`
+			}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
+			Update(); err != nil {
+			return err
+		}
 	} else {
 		roleId = utility.GenID()
 		_, err := dao.AdminRole.Ctx(ctx).Data(do.AdminRole{
-			Id:        roleId,
-			TenantId:  tenantId,
-			Name:      req.Name,
-			Code:      req.Code,
-			DataScope: req.DataScope,
-			Status:    req.Status,
-			Sort:      req.Sort,
-			Remark:    req.Remark,
-			CreatedBy: userId,
+			Id:               roleId,
+			TenantId:         tenantId,
+			Name:             req.Name,
+			Code:             req.Code,
+			DataScope:        req.DataScope,
+			FieldPermissions: gjson.New(req.FieldPermissions),
+			ValidFrom:        req.ValidFrom,
+			ValidUntil:       req.ValidUntil,
+			Status:           req.Status,
+			Sort:             req.Sort,
+			Remark:           req.Remark,
+			CreatedBy:        userId,
 		}).Insert()
 		if err != nil {
 			return err
@@ -148,6 +176,41 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 	}
 
 	return nil
+}
+
+// CurrentFieldPermissions returns the sensitive user fields visible to the current operator.
+func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet, error) {
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
+	if err != nil || len(roleIds) == 0 {
+		return fieldPermissionSet{}, err
+	}
+	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
+	if err != nil {
+		return nil, err
+	}
+	if hasSuperRoleCode(roleCodes) {
+		return newFieldPermissionSet([]string{"*"}), nil
+	}
+
+	values, err := dao.AdminRole.Ctx(ctx).
+		Fields("field_permissions").
+		Where(do.AdminRole{TenantId: tenantId, Status: 1}).
+		WhereIn("id", roleIds).
+		Array()
+	if err != nil {
+		return nil, err
+	}
+	permissions := make([]string, 0)
+	for _, value := range values {
+		for _, item := range gjson.New(value.String()).Array() {
+			if permission := gconv.String(item); permission != "" {
+				permissions = append(permissions, permission)
+			}
+		}
+	}
+	return newFieldPermissionSet(permissions), nil
 }
 
 // Delete 删除角色

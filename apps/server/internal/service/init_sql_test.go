@@ -31,6 +31,59 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 	})
 }
 
+func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		roleColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_role")
+		for _, field := range []string{"field_permissions", "valid_from", "valid_until"} {
+			t.Assert(roleColumns[field], true)
+		}
+
+		userColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_user")
+		t.Assert(userColumns["notification_preferences"], true)
+
+		noticeColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_notice")
+		for _, field := range []string{"target_type", "target_ids", "published_at"} {
+			t.Assert(noticeColumns[field], true)
+		}
+
+		recipientColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_notice_recipient")
+		for _, field := range []string{"notice_id", "user_id", "is_read", "read_at", "dismissed_at"} {
+			t.Assert(recipientColumns[field], true)
+		}
+	})
+}
+
+func TestSharedInitSQLRemovesDemoMenuAndAddsMissingManagementEntries(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		content, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		source := string(content)
+
+		t.Assert(strings.Contains(source, "'Workspace', '工作台'"), false)
+		t.Assert(strings.Contains(source, "'About', '关于'"), false)
+		t.Assert(strings.Contains(source, "'AppManagement', '应用管理'"), true)
+		t.Assert(strings.Contains(source, "'TenantPaymentConfig', '支付配置'"), true)
+		t.Assert(strings.Contains(source, "'AccountLockManagement', '账号锁定'"), true)
+		for _, permission := range []string{
+			"system:user:import", "system:user:export",
+			"member:tenant-member:import", "member:tenant-member:export",
+		} {
+			t.Assert(strings.Contains(source, permission), true)
+		}
+	})
+}
+
+func TestSharedInitSQLDefaultHomePathMatchesAnalyticsRoute(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		content, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		source := string(content)
+
+		t.Assert(strings.Contains(source, "'tenant.defaultHomePath', '/analytics'"), true)
+		t.Assert(strings.Contains(source, "'tenant.defaultHomePath', '/dashboard/analytics'"), false)
+	})
+}
+
 func initSQLTableColumns(t *gtest.T, path string, table string) map[string]bool {
 	content, err := os.ReadFile(path)
 	t.AssertNil(err)

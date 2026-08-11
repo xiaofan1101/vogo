@@ -2,11 +2,13 @@ package system
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
+	"vogo/internal/model"
 	"vogo/internal/service"
 )
 
@@ -50,8 +52,89 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 	return &v1.UserResetPasswordRes{}, err
 }
 
+func (c *cUser) ExportCSV(ctx context.Context, req *v1.UserCSVExportReq) (*v1.UserCSVExportRes, error) {
+	content, err := service.User().ExportCSV(ctx, model.UserCSVExportInput{
+		Username: req.Username,
+		RealName: req.RealName,
+		DeptId:   req.DeptId,
+		Status:   req.Status,
+	})
+	if err != nil {
+		return nil, err
+	}
+	r := ghttp.RequestFromCtx(ctx)
+	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	r.Response.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
+	r.Response.Write(content)
+	return nil, nil
+}
+
+func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.UserCSVImportRes, error) {
+	if req.File == nil {
+		return nil, fmt.Errorf("请选择 CSV 文件")
+	}
+	file, err := req.File.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	result, err := service.User().ImportCSV(ctx, file)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.UserCSVImportRes{Imported: result.Imported, Failed: result.Failed, Errors: result.Errors}, nil
+}
+
 // ChangePassword 修改当前用户密码
 func (c *cUser) ChangePassword(ctx context.Context, req *v1.UserChangePasswordReq) (res *v1.UserChangePasswordRes, err error) {
 	err = service.User().ChangePassword(ctx, req.OldPassword, req.NewPassword)
 	return &v1.UserChangePasswordRes{}, err
+}
+
+func (c *cUser) GetProfile(ctx context.Context, req *v1.UserProfileReq) (*v1.UserProfileRes, error) {
+	profile, err := service.User().GetCurrentProfile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.UserProfileRes{
+		UserId:   profile.UserId,
+		Username: profile.Username,
+		RealName: profile.RealName,
+		Avatar:   profile.Avatar,
+		Email:    profile.Email,
+		Phone:    profile.Phone,
+		Gender:   profile.Gender,
+	}, nil
+}
+
+func (c *cUser) UpdateProfile(ctx context.Context, req *v1.UserProfileUpdateReq) (*v1.UserProfileUpdateRes, error) {
+	err := service.User().UpdateCurrentProfile(ctx, model.UpdateCurrentUserProfileInput{
+		RealName: req.RealName,
+		Avatar:   req.Avatar,
+		Email:    req.Email,
+		Phone:    req.Phone,
+		Gender:   req.Gender,
+	})
+	return &v1.UserProfileUpdateRes{}, err
+}
+
+func (c *cUser) GetNotificationPreferences(ctx context.Context, req *v1.NotificationPreferencesReq) (*v1.NotificationPreferencesRes, error) {
+	preferences, err := service.User().GetNotificationPreferences(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.NotificationPreferencesRes{
+		AccountSecurity: preferences.AccountSecurity,
+		SystemMessage:   preferences.SystemMessage,
+		TodoTask:        preferences.TodoTask,
+	}, nil
+}
+
+func (c *cUser) UpdateNotificationPreferences(ctx context.Context, req *v1.NotificationPreferencesUpdateReq) (*v1.NotificationPreferencesUpdateRes, error) {
+	err := service.User().UpdateNotificationPreferences(ctx, model.NotificationPreferences{
+		AccountSecurity: req.AccountSecurity,
+		SystemMessage:   req.SystemMessage,
+		TodoTask:        req.TodoTask,
+	})
+	return &v1.NotificationPreferencesUpdateRes{}, err
 }

@@ -21,38 +21,44 @@ type AdminRoleDao struct {
 
 // AdminRoleColumns defines and stores column names for the table admin_role.
 type AdminRoleColumns struct {
-	Id        string //
-	TenantId  string //
-	Name      string // 角色名称
-	Code      string // 角色编码
-	DataScope string // 数据范围(1全部 2本部门 3部门及下级 4仅本人)
-	Status    string //
-	Sort      string //
-	Remark    string //
-	CreatedBy string //
-	UpdatedBy string //
-	DeletedBy string //
-	CreatedAt string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id               string //
+	TenantId         string //
+	Name             string // 角色名称
+	Code             string // 角色编码
+	DataScope        string // 数据范围(1全部 2本部门 3部门及下级 4仅本人)
+	Status           string //
+	Sort             string //
+	Remark           string //
+	CreatedBy        string //
+	UpdatedBy        string //
+	DeletedBy        string //
+	CreatedAt        string //
+	UpdatedAt        string //
+	DeletedAt        string //
+	FieldPermissions string // 字段权限码数组
+	ValidFrom        string // 角色生效时间
+	ValidUntil       string // 角色失效时间
 }
 
 // adminRoleColumns holds the columns for the table admin_role.
 var adminRoleColumns = AdminRoleColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	Name:      "name",
-	Code:      "code",
-	DataScope: "data_scope",
-	Status:    "status",
-	Sort:      "sort",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:               "id",
+	TenantId:         "tenant_id",
+	Name:             "name",
+	Code:             "code",
+	DataScope:        "data_scope",
+	Status:           "status",
+	Sort:             "sort",
+	Remark:           "remark",
+	CreatedBy:        "created_by",
+	UpdatedBy:        "updated_by",
+	DeletedBy:        "deleted_by",
+	CreatedAt:        "created_at",
+	UpdatedAt:        "updated_at",
+	DeletedAt:        "deleted_at",
+	FieldPermissions: "field_permissions",
+	ValidFrom:        "valid_from",
+	ValidUntil:       "valid_until",
 }
 
 // NewAdminRoleDao creates and returns a new DAO object for table data access.

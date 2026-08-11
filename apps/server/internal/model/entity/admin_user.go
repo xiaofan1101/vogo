@@ -5,30 +5,32 @@
 package entity
 
 import (
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/os/gtime"
 )
 
 // AdminUser is the golang structure for table admin_user.
 type AdminUser struct {
-	Id                 int64       `json:"id"                   orm:"id"                   description:""`
-	TenantId           string      `json:"tenant_id"            orm:"tenant_id"            description:""`
-	Username           string      `json:"username"             orm:"username"             description:"用户名"`
-	Password           string      `json:"password"             orm:"password"             description:"密码"`
-	RealName           string      `json:"real_name"            orm:"real_name"            description:"真实姓名"`
-	Avatar             string      `json:"avatar"               orm:"avatar"               description:"头像"`
-	Email              string      `json:"email"                orm:"email"                description:"邮箱"`
-	Phone              string      `json:"phone"                orm:"phone"                description:"手机号"`
-	Gender             int         `json:"gender"               orm:"gender"               description:"性别(0未知 1男 2女)"`
-	DeptId             int64       `json:"dept_id"              orm:"dept_id"              description:"部门ID"`
-	PostIds            string      `json:"post_ids"             orm:"post_ids"             description:"岗位ID列表(逗号分隔)"`
-	Status             int         `json:"status"               orm:"status"               description:""`
-	Sort               int         `json:"sort"                 orm:"sort"                 description:""`
-	Remark             string      `json:"remark"               orm:"remark"               description:""`
-	CreatedBy          int64       `json:"created_by"           orm:"created_by"           description:""`
-	UpdatedBy          int64       `json:"updated_by"           orm:"updated_by"           description:""`
-	DeletedBy          int64       `json:"deleted_by"           orm:"deleted_by"           description:""`
-	CreatedAt          *gtime.Time `json:"created_at"           orm:"created_at"           description:""`
-	UpdatedAt          *gtime.Time `json:"updated_at"           orm:"updated_at"           description:""`
-	DeletedAt          *gtime.Time `json:"deleted_at"           orm:"deleted_at"           description:""`
-	MustChangePassword bool        `json:"must_change_password" orm:"must_change_password" description:"是否要求用户下次登录后先修改密码"`
+	Id                      int64       `json:"id"                       orm:"id"                       description:""`
+	TenantId                string      `json:"tenant_id"                orm:"tenant_id"                description:""`
+	Username                string      `json:"username"                 orm:"username"                 description:"用户名"`
+	Password                string      `json:"password"                 orm:"password"                 description:"密码"`
+	RealName                string      `json:"real_name"                orm:"real_name"                description:"真实姓名"`
+	Avatar                  string      `json:"avatar"                   orm:"avatar"                   description:"头像"`
+	Email                   string      `json:"email"                    orm:"email"                    description:"邮箱"`
+	Phone                   string      `json:"phone"                    orm:"phone"                    description:"手机号"`
+	Gender                  int         `json:"gender"                   orm:"gender"                   description:"性别(0未知 1男 2女)"`
+	DeptId                  int64       `json:"dept_id"                  orm:"dept_id"                  description:"部门ID"`
+	PostIds                 string      `json:"post_ids"                 orm:"post_ids"                 description:"岗位ID列表(逗号分隔)"`
+	Status                  int         `json:"status"                   orm:"status"                   description:""`
+	Sort                    int         `json:"sort"                     orm:"sort"                     description:""`
+	Remark                  string      `json:"remark"                   orm:"remark"                   description:""`
+	CreatedBy               int64       `json:"created_by"               orm:"created_by"               description:""`
+	UpdatedBy               int64       `json:"updated_by"               orm:"updated_by"               description:""`
+	DeletedBy               int64       `json:"deleted_by"               orm:"deleted_by"               description:""`
+	CreatedAt               *gtime.Time `json:"created_at"               orm:"created_at"               description:""`
+	UpdatedAt               *gtime.Time `json:"updated_at"               orm:"updated_at"               description:""`
+	DeletedAt               *gtime.Time `json:"deleted_at"               orm:"deleted_at"               description:""`
+	MustChangePassword      bool        `json:"must_change_password"     orm:"must_change_password"     description:"是否要求用户下次登录后先修改密码"`
+	NotificationPreferences *gjson.Json `json:"notification_preferences" orm:"notification_preferences" description:"站内消息推送偏好"`
 }

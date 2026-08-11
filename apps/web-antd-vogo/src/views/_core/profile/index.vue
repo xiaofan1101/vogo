@@ -1,44 +1,39 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
-import { Profile } from "@vben/common-ui";
-import { useUserStore } from "@vben/stores";
+import { Profile } from '@vben/common-ui';
+import { useUserStore } from '@vben/stores';
 
-import ProfileBase from "./base-setting.vue";
-import ProfileNotificationSetting from "./notification-setting.vue";
-import ProfilePasswordSetting from "./password-setting.vue";
-import ProfileSecuritySetting from "./security-setting.vue";
+import ProfileBase from './base-setting.vue';
+import ProfileNotificationSetting from './notification-setting.vue';
+import ProfilePasswordSetting from './password-setting.vue';
 
 const userStore = useUserStore();
 const route = useRoute();
 
-const tabsValue = ref<string>(route.query.tab === "password" ? "password" : "basic");
+const tabsValue = ref<string>(route.query.tab === 'password' ? 'password' : 'basic');
 
 const tabs = ref([
   {
-    label: "基本设置",
-    value: "basic",
+    label: '基本设置',
+    value: 'basic',
   },
   {
-    label: "安全设置",
-    value: "security",
+    label: '修改密码',
+    value: 'password',
   },
   {
-    label: "修改密码",
-    value: "password",
-  },
-  {
-    label: "新消息提醒",
-    value: "notice",
+    label: '新消息提醒',
+    value: 'notice',
   },
 ]);
 
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab === "password") {
-      tabsValue.value = "password";
+    if (tab === 'password') {
+      tabsValue.value = 'password';
     }
   },
 );
@@ -52,7 +47,6 @@ watch(
   >
     <template #content>
       <ProfileBase v-if="tabsValue === 'basic'" />
-      <ProfileSecuritySetting v-if="tabsValue === 'security'" />
       <ProfilePasswordSetting v-if="tabsValue === 'password'" />
       <ProfileNotificationSetting v-if="tabsValue === 'notice'" />
     </template>

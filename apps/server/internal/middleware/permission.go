@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -29,12 +30,17 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/delete":         {codes: []string{"system:user:delete"}},
 	"POST /admin/user/status":         {codes: []string{"system:user:edit"}},
 	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
+	"GET /admin/user/export":          {codes: []string{"system:user:export"}},
+	"POST /admin/user/import":         {codes: []string{"system:user:import"}},
 
 	"GET /admin/role/list":     {codes: []string{"system:role:list"}},
 	"GET /admin/role/menu-ids": {codes: []string{"system:role:list"}},
 	"POST /admin/role/edit":    {createCode: "system:role:add", updateCode: "system:role:edit"},
 	"POST /admin/role/delete":  {codes: []string{"system:role:delete"}},
 	"POST /admin/role/status":  {codes: []string{"system:role:edit"}},
+
+	"GET /admin/account-lock/list":    {codes: []string{"system:account-lock:list"}},
+	"POST /admin/account-lock/unlock": {codes: []string{"system:account-lock:unlock"}},
 
 	"GET /admin/menu/list":    {codes: []string{"system:menu:list"}},
 	"POST /admin/menu/edit":   {createCode: "system:menu:add", updateCode: "system:menu:edit"},
@@ -84,6 +90,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},
 	"POST /admin/cron/delete": {codes: []string{"system:cron:delete"}},
 	"POST /admin/cron/status": {codes: []string{"system:cron:status"}},
+	"POST /admin/cron/run":    {codes: []string{"system:cron:run"}},
 
 	"GET /admin/notice/list":    {codes: []string{"system:notice:list"}},
 	"POST /admin/notice/edit":   {createCode: "system:notice:add", updateCode: "system:notice:edit"},
@@ -95,6 +102,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/member/delete":         {codes: []string{"member:tenant-member:delete"}},
 	"POST /admin/member/status":         {codes: []string{"member:tenant-member:status"}},
 	"POST /admin/member/reset-password": {codes: []string{"member:tenant-member:reset-password"}},
+	"GET /admin/member/export":          {codes: []string{"member:tenant-member:export"}},
+	"POST /admin/member/import":         {codes: []string{"member:tenant-member:import"}},
 	"POST /admin/member/points/adjust":  {codes: []string{"member:tenant-member:points"}},
 	"GET /admin/member/level/list":      {codes: []string{"member:level:list"}},
 	"POST /admin/member/level/edit":     {createCode: "member:level:add", updateCode: "member:level:edit"},
@@ -113,9 +122,12 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/cms/block/edit":      {createCode: "cms:block:add", updateCode: "cms:block:edit"},
 	"POST /admin/cms/block/delete":    {codes: []string{"cms:block:delete"}},
 
-	"GET /admin/system/cron-log/list":  {codes: []string{"system:cron-log:list"}},
-	"GET /admin/system/migration/list": {codes: []string{"system:migration:list"}},
-	"GET /admin/system/storage":        {codes: []string{"system:storage:list"}},
+	"GET /admin/system/cron-log/list":   {codes: []string{"system:cron-log:list"}},
+	"GET /admin/system/cron-log/detail": {codes: []string{"system:cron-log:list"}},
+	"POST /admin/system/cron-log/retry": {codes: []string{"system:cron-log:retry"}},
+	"POST /admin/system/cron-log/clear": {codes: []string{"system:cron-log:clear"}},
+	"GET /admin/system/migration/list":  {codes: []string{"system:migration:list"}},
+	"GET /admin/system/storage":         {codes: []string{"system:storage:list"}},
 
 	"GET /admin/oper-log/list":     {codes: []string{"monitor:oper-log:list"}},
 	"POST /admin/oper-log/delete":  {codes: []string{"monitor:oper-log:delete"}},
@@ -215,6 +227,23 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/platform/backup/download": {codes: []string{"tenant:backup:download"}},
 }
 
+var permissionRulesMu sync.RWMutex
+
+func registerPermissionRule(method, path string, rule permissionRule) {
+	permissionRulesMu.Lock()
+	defer permissionRulesMu.Unlock()
+	permissionRules[strings.ToUpper(method)+" "+normalizePermissionPath(path)] = rule
+}
+
+// RegisterPermissionRule allows generated controllers to register their route permissions.
+func RegisterPermissionRule(method, path string, codes []string, createCode, updateCode string) {
+	registerPermissionRule(method, path, permissionRule{
+		codes:      append([]string(nil), codes...),
+		createCode: createCode,
+		updateCode: updateCode,
+	})
+}
+
 // Permission 按菜单按钮权限码拦截后台写操作。
 func Permission(r *ghttp.Request) {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
@@ -254,7 +283,17 @@ func isPermissionExemptRoute(method, path string) bool {
 	case "POST /admin/auth/logout",
 		"GET /admin/auth/codes",
 		"GET /admin/user/info",
+		"GET /admin/user/profile",
+		"POST /admin/user/profile",
+		"GET /admin/user/notification-preferences",
+		"POST /admin/user/notification-preferences",
 		"POST /admin/user/change-password",
+		"GET /admin/notice/inbox",
+		"POST /admin/notice/inbox/read",
+		"POST /admin/notice/inbox/read-all",
+		"POST /admin/notice/inbox/dismiss",
+		"POST /admin/notice/inbox/clear",
+		"GET /admin/notice/inbox/stream",
 		"GET /admin/menu/all":
 		return true
 	default:
@@ -315,7 +354,9 @@ func requiresPermissionRule(method, path string) bool {
 
 func permissionCodesForRoute(method, path string, isUpdate bool) ([]string, bool) {
 	key := strings.ToUpper(method) + " " + normalizePermissionPath(path)
+	permissionRulesMu.RLock()
 	rule, ok := permissionRules[key]
+	permissionRulesMu.RUnlock()
 	if !ok {
 		return nil, false
 	}

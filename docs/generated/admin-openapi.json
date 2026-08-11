@@ -5,6 +5,32 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/admin/account-lock/list": {
+      "get": {
+        "operationId": "AccountLockList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取账号锁定列表",
+        "tags": ["账号锁定"],
+        "x-permission": "system:account-lock:list"
+      }
+    },
+    "/api/v1/admin/account-lock/unlock": {
+      "post": {
+        "operationId": "AccountLockUnlock",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "解除账号锁定",
+        "tags": ["账号锁定"],
+        "x-permission": "system:account-lock:unlock"
+      }
+    },
     "/api/v1/admin/app-config/delete": {
       "post": {
         "operationId": "AppConfigDelete",
@@ -434,6 +460,19 @@
         "x-permission": "system:cron:list"
       }
     },
+    "/api/v1/admin/cron/run": {
+      "post": {
+        "operationId": "CronRun",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "立即执行定时任务",
+        "tags": ["定时任务管理"],
+        "x-permission": "system:cron:run"
+      }
+    },
     "/api/v1/admin/cron/status": {
       "post": {
         "operationId": "CronStatus",
@@ -837,6 +876,32 @@
         "x-permission": "create=member:tenant-member:add; update=member:tenant-member:edit"
       }
     },
+    "/api/v1/admin/member/export": {
+      "get": {
+        "operationId": "TenantMemberCSVExport",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "导出会员 CSV",
+        "tags": ["会员管理"],
+        "x-permission": "member:tenant-member:export"
+      }
+    },
+    "/api/v1/admin/member/import": {
+      "post": {
+        "operationId": "TenantMemberCSVImport",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "导入会员 CSV",
+        "tags": ["会员管理"],
+        "x-permission": "member:tenant-member:import"
+      }
+    },
     "/api/v1/admin/member/level/delete": {
       "post": {
         "operationId": "TenantMemberLevelDelete",
@@ -1043,6 +1108,84 @@
         "summary": "创建或更新通知公告",
         "tags": ["通知公告管理"],
         "x-permission": "create=system:notice:add; update=system:notice:edit"
+      }
+    },
+    "/api/v1/admin/notice/inbox": {
+      "get": {
+        "operationId": "NoticeInboxList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取当前用户收件箱",
+        "tags": ["消息中心"],
+        "x-permission": "exempt"
+      }
+    },
+    "/api/v1/admin/notice/inbox/clear": {
+      "post": {
+        "operationId": "NoticeInboxClear",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "清空收件箱",
+        "tags": ["消息中心"],
+        "x-permission": "exempt"
+      }
+    },
+    "/api/v1/admin/notice/inbox/dismiss": {
+      "post": {
+        "operationId": "NoticeInboxDismiss",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "移除收件箱消息",
+        "tags": ["消息中心"],
+        "x-permission": "exempt"
+      }
+    },
+    "/api/v1/admin/notice/inbox/read": {
+      "post": {
+        "operationId": "NoticeInboxRead",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "标记消息已读",
+        "tags": ["消息中心"],
+        "x-permission": "exempt"
+      }
+    },
+    "/api/v1/admin/notice/inbox/read-all": {
+      "post": {
+        "operationId": "NoticeInboxReadAll",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "全部标记已读",
+        "tags": ["消息中心"],
+        "x-permission": "exempt"
+      }
+    },
+    "/api/v1/admin/notice/inbox/stream": {
+      "get": {
+        "operationId": "NoticeInboxStream",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "订阅收件箱消息",
+        "tags": ["消息中心"],
+        "x-permission": "exempt"
       }
     },
     "/api/v1/admin/notice/list": {
@@ -1903,6 +2046,32 @@
         "x-permission": "system:role:edit"
       }
     },
+    "/api/v1/admin/system/cron-log/clear": {
+      "post": {
+        "operationId": "SystemCronLogClear",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "清理定时任务日志",
+        "tags": ["系统管理"],
+        "x-permission": "system:cron-log:clear"
+      }
+    },
+    "/api/v1/admin/system/cron-log/detail": {
+      "get": {
+        "operationId": "SystemCronLogDetail",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取定时任务日志详情",
+        "tags": ["系统管理"],
+        "x-permission": "system:cron-log:list"
+      }
+    },
     "/api/v1/admin/system/cron-log/list": {
       "get": {
         "operationId": "SystemCronLogList",
@@ -1914,6 +2083,19 @@
         "summary": "获取定时任务日志",
         "tags": ["系统管理"],
         "x-permission": "system:cron-log:list"
+      }
+    },
+    "/api/v1/admin/system/cron-log/retry": {
+      "post": {
+        "operationId": "SystemCronLogRetry",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "重试失败的定时任务",
+        "tags": ["系统管理"],
+        "x-permission": "system:cron-log:retry"
       }
     },
     "/api/v1/admin/system/migration/list": {
@@ -2189,6 +2371,32 @@
         "x-permission": "create=system:user:add; update=system:user:edit"
       }
     },
+    "/api/v1/admin/user/export": {
+      "get": {
+        "operationId": "UserCSVExport",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "导出用户 CSV",
+        "tags": ["用户管理"],
+        "x-permission": "system:user:export"
+      }
+    },
+    "/api/v1/admin/user/import": {
+      "post": {
+        "operationId": "UserCSVImport",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "导入用户 CSV",
+        "tags": ["用户管理"],
+        "x-permission": "system:user:import"
+      }
+    },
     "/api/v1/admin/user/info": {
       "get": {
         "operationId": "GetUserInfo",
@@ -2213,6 +2421,54 @@
         "summary": "获取用户列表",
         "tags": ["用户管理"],
         "x-permission": "system:user:list"
+      }
+    },
+    "/api/v1/admin/user/notification-preferences": {
+      "get": {
+        "operationId": "NotificationPreferences",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取通知偏好",
+        "tags": ["用户"],
+        "x-permission": "exempt"
+      },
+      "post": {
+        "operationId": "NotificationPreferencesUpdate",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "更新通知偏好",
+        "tags": ["用户"],
+        "x-permission": "exempt"
+      }
+    },
+    "/api/v1/admin/user/profile": {
+      "get": {
+        "operationId": "UserProfile",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "获取当前用户资料",
+        "tags": ["用户"],
+        "x-permission": "exempt"
+      },
+      "post": {
+        "operationId": "UserProfileUpdate",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "更新当前用户资料",
+        "tags": ["用户"],
+        "x-permission": "exempt"
       }
     },
     "/api/v1/admin/user/reset-password": {

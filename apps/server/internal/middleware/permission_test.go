@@ -31,6 +31,23 @@ func TestPermissionCodesForRoute(t *testing.T) {
 	})
 }
 
+func TestGeneratedPermissionRuleCanBeRegistered(t *testing.T) {
+	key := "GET /admin/generated/example/list"
+	delete(permissionRules, key)
+	t.Cleanup(func() { delete(permissionRules, key) })
+
+	registerPermissionRule(http.MethodGet, "/admin/generated/example/list", permissionRule{
+		codes: []string{"generated:example:list"},
+	})
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/generated/example/list", false)
+	if !ok {
+		t.Fatal("generated route permission rule was not registered")
+	}
+	if len(codes) != 1 || codes[0] != "generated:example:list" {
+		t.Fatalf("unexpected permission codes: %#v", codes)
+	}
+}
+
 func TestPermissionPathsSupportApiV1AdminPrefix(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		codes, ok := permissionCodesForRoute(http.MethodGet, "/api/v1/admin/user/list", false)

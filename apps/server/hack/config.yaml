@@ -23,3 +23,14 @@ gfcli:
   docker:
     build: "-a -installsuffix cgo"
     tagName: "vogo"
+
+database:
+  default:
+    type: "pgsql"
+    host: "127.0.0.1"
+    port: "5432"
+    user: "postgres"
+    pass: "123456"
+    name: "vogo"
+    namespace: "shared"
+    extra: "sslmode=disable"

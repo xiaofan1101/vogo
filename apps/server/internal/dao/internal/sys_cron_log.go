@@ -30,6 +30,7 @@ type SysCronLogColumns struct {
 	Duration     string //
 	StartedAt    string //
 	FinishedAt   string //
+	RetryOf      string //
 }
 
 // sysCronLogColumns holds the columns for the table sys_cron_log.
@@ -43,6 +44,7 @@ var sysCronLogColumns = SysCronLogColumns{
 	Duration:     "duration",
 	StartedAt:    "started_at",
 	FinishedAt:   "finished_at",
+	RetryOf:      "retry_of",
 }
 
 // NewSysCronLogDao creates and returns a new DAO object for table data access.

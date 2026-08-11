@@ -53,3 +53,12 @@ func TestResolveRequestTenantIdPrivateModeUsesDefaultTenant(t *testing.T) {
 		t.Assert(tenantId, "default")
 	})
 }
+
+func TestShouldUseTenantTransactionSkipsLongLivedInboxStream(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/notice/inbox/stream"), false)
+		t.Assert(shouldUseTenantTransaction("GET", "/admin/notice/inbox/stream"), false)
+		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/notice/inbox"), true)
+		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/notice/inbox/read"), true)
+	})
+}

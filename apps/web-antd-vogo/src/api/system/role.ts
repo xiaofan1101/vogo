@@ -1,4 +1,4 @@
-import { requestClient } from "#/api/request";
+import { requestClient } from '#/api/request';
 
 export namespace RoleApi {
   export interface Item {
@@ -7,6 +7,9 @@ export namespace RoleApi {
     code: string;
     dataScope: number;
     deptIds?: string[];
+    fieldPermissions: string[];
+    validFrom?: string;
+    validUntil?: string;
     status: number;
     sort: number;
     remark: string;
@@ -24,6 +27,9 @@ export namespace RoleApi {
     code: string;
     dataScope?: number;
     deptIds?: string[];
+    fieldPermissions?: string[];
+    validFrom?: string;
+    validUntil?: string;
     menuIds?: string[];
     status?: number;
     sort?: number;
@@ -33,29 +39,29 @@ export namespace RoleApi {
 
 /** 获取角色列表 */
 export async function getRoleListApi(params: RoleApi.ListParams) {
-  return requestClient.get<{ items: RoleApi.Item[]; total: number }>("/admin/role/list", {
+  return requestClient.get<{ items: RoleApi.Item[]; total: number }>('/admin/role/list', {
     params,
   });
 }
 
 /** 编辑角色 */
 export async function editRoleApi(data: RoleApi.EditParams) {
-  return requestClient.post("/admin/role/edit", data);
+  return requestClient.post('/admin/role/edit', data);
 }
 
 /** 删除角色 */
 export async function deleteRoleApi(ids: string[]) {
-  return requestClient.post("/admin/role/delete", { ids });
+  return requestClient.post('/admin/role/delete', { ids });
 }
 
 /** 设置角色状态 */
 export async function setRoleStatusApi(id: string, status: number) {
-  return requestClient.post("/admin/role/status", { id, status });
+  return requestClient.post('/admin/role/status', { id, status });
 }
 
 /** 获取角色菜单ID列表 */
 export async function getRoleMenuIdsApi(roleId: string) {
-  return requestClient.get<string[]>("/admin/role/menu-ids", {
+  return requestClient.get<string[]>('/admin/role/menu-ids', {
     params: { roleId },
   });
 }

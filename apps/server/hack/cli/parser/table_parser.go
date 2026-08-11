@@ -130,8 +130,10 @@ func pgTypeToGoType(pgType string) string {
 
 func pgTypeToTsType(pgType string) string {
 	switch strings.ToLower(pgType) {
-	case "bigint", "integer", "int", "int4", "int8", "smallint", "int2",
-		"numeric", "decimal", "real", "double precision", "float4", "float8":
+	case "bigint", "int8":
+		return "string"
+	case "integer", "int", "int4", "smallint", "int2", "numeric", "decimal",
+		"real", "double precision", "float4", "float8":
 		return "number"
 	case "boolean", "bool":
 		return "boolean"

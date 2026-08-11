@@ -19,4 +19,5 @@ type SysCronLog struct {
 	Duration     int         `json:"duration"      orm:"duration"      description:""`
 	StartedAt    *gtime.Time `json:"started_at"    orm:"started_at"    description:""`
 	FinishedAt   *gtime.Time `json:"finished_at"   orm:"finished_at"   description:""`
+	RetryOf      int64       `json:"retry_of"      orm:"retry_of"      description:""`
 }

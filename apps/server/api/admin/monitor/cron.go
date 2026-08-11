@@ -69,3 +69,10 @@ type CronStatusReq struct {
 
 // CronStatusRes 定时任务状态修改响应
 type CronStatusRes struct{}
+
+type CronRunReq struct {
+	g.Meta `path:"/run" method:"post" tags:"定时任务管理" summary:"立即执行定时任务"`
+	Id     int64 `json:"id" v:"required#任务ID不能为空"`
+}
+
+type CronRunRes struct{}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -87,6 +88,11 @@ func TenantResolver(r *ghttp.Request) {
 		r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "无效的租户 schema"))
 		return
 	}
+	if !shouldUseTenantTransaction(r.Method, r.URL.Path) {
+		// SSE 订阅不访问数据库，不能用长事务占住连接直到客户端断开。
+		r.Middleware.Next()
+		return
+	}
 
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := applyTenantIsolation(ctx, tx, tenantId, tenant); err != nil {
@@ -103,6 +109,10 @@ func TenantResolver(r *ghttp.Request) {
 		}
 		return
 	}
+}
+
+func shouldUseTenantTransaction(method, path string) bool {
+	return strings.ToUpper(method) != "GET" || normalizePermissionPath(path) != "/admin/notice/inbox/stream"
 }
 
 func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenant tenantIsolationInfo) error {

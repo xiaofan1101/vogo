@@ -4,16 +4,6 @@ import { $t } from '#/locales';
 
 const routes: RouteRecordRaw[] = [
   {
-    name: 'About',
-    path: '/about',
-    component: () => import('#/views/_core/about/index.vue'),
-    meta: {
-      icon: 'lucide:copyright',
-      title: $t('demos.vben.about'),
-      order: 9999,
-    },
-  },
-  {
     name: 'Profile',
     path: '/profile',
     component: () => import('#/views/_core/profile/index.vue'),
@@ -21,6 +11,16 @@ const routes: RouteRecordRaw[] = [
       icon: 'lucide:user',
       hideInMenu: true,
       title: $t('page.auth.profile'),
+    },
+  },
+  {
+    name: 'Inbox',
+    path: '/inbox',
+    component: () => import('#/views/_core/inbox/index.vue'),
+    meta: {
+      icon: 'lucide:inbox',
+      hideInMenu: true,
+      title: '消息中心',
     },
   },
 ];

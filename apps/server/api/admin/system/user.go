@@ -1,6 +1,9 @@
 package system
 
-import "github.com/gogf/gf/v2/frame/g"
+import (
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
+)
 
 // GetUserInfoReq 获取用户信息请求
 type GetUserInfoReq struct {
@@ -108,12 +111,77 @@ type UserResetPasswordReq struct {
 // UserResetPasswordRes 重置密码响应
 type UserResetPasswordRes struct{}
 
+type UserCSVExportReq struct {
+	g.Meta   `path:"/export" method:"get" tags:"用户管理" summary:"导出用户 CSV"`
+	Username string `json:"username"`
+	RealName string `json:"realName"`
+	DeptId   int64  `json:"deptId"`
+	Status   int    `json:"status"`
+}
+
+type UserCSVExportRes struct{}
+
+type UserCSVImportReq struct {
+	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`
+}
+
+type UserCSVImportRes struct {
+	Imported int      `json:"imported"`
+	Failed   int      `json:"failed"`
+	Errors   []string `json:"errors"`
+}
+
 // UserChangePasswordReq 修改当前用户密码请求
 type UserChangePasswordReq struct {
 	g.Meta      `path:"/change-password" method:"post" tags:"用户" summary:"修改当前用户密码"`
 	OldPassword string `json:"oldPassword" v:"required#旧密码不能为空"`
-	NewPassword string `json:"newPassword" v:"required|length:6,64#新密码不能为空|新密码长度必须为6到64位"`
+	NewPassword string `json:"newPassword" v:"required|length:8,64#新密码不能为空|新密码长度必须为8到64位"`
 }
 
 // UserChangePasswordRes 修改当前用户密码响应
 type UserChangePasswordRes struct{}
+
+type UserProfileReq struct {
+	g.Meta `path:"/profile" method:"get" tags:"用户" summary:"获取当前用户资料"`
+}
+
+type UserProfileRes struct {
+	UserId   int64  `json:"userId,string"`
+	Username string `json:"username"`
+	RealName string `json:"realName"`
+	Avatar   string `json:"avatar"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
+	Gender   int    `json:"gender"`
+}
+
+type UserProfileUpdateReq struct {
+	g.Meta   `path:"/profile" method:"post" tags:"用户" summary:"更新当前用户资料"`
+	RealName string `json:"realName" v:"length:0,100#姓名不能超过100个字符"`
+	Avatar   string `json:"avatar" v:"length:0,500#头像地址不能超过500个字符"`
+	Email    string `json:"email" v:"email#邮箱格式不正确"`
+	Phone    string `json:"phone" v:"regex:^[0-9+() -]*$#手机号格式不正确"`
+	Gender   int    `json:"gender" v:"in:0,1,2#性别值无效"`
+}
+
+type UserProfileUpdateRes struct{}
+
+type NotificationPreferencesReq struct {
+	g.Meta `path:"/notification-preferences" method:"get" tags:"用户" summary:"获取通知偏好"`
+}
+
+type NotificationPreferencesRes struct {
+	AccountSecurity bool `json:"accountSecurity"`
+	SystemMessage   bool `json:"systemMessage"`
+	TodoTask        bool `json:"todoTask"`
+}
+
+type NotificationPreferencesUpdateReq struct {
+	g.Meta          `path:"/notification-preferences" method:"post" tags:"用户" summary:"更新通知偏好"`
+	AccountSecurity bool `json:"accountSecurity"`
+	SystemMessage   bool `json:"systemMessage"`
+	TodoTask        bool `json:"todoTask"`
+}
+
+type NotificationPreferencesUpdateRes struct{}

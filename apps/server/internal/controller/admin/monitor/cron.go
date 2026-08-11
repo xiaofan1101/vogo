@@ -33,3 +33,7 @@ func (c *cCron) SetStatus(ctx context.Context, req *v1.CronStatusReq) (res *v1.C
 	err = service.Cron().SetStatus(ctx, req.Id, req.Status)
 	return &v1.CronStatusRes{}, err
 }
+
+func (c *cCron) RunNow(ctx context.Context, req *v1.CronRunReq) (*v1.CronRunRes, error) {
+	return &v1.CronRunRes{}, service.Cron().RunNow(ctx, req.Id)
+}

@@ -9,9 +9,15 @@ type ServerInfoReq struct {
 
 // ServerInfoRes 服务器信息响应
 type ServerInfoRes struct {
-	Os      OsInfo      `json:"os"`
-	Runtime RuntimeInfo `json:"runtime"`
-	Memory  MemoryInfo  `json:"memory"`
+	Os           OsInfo          `json:"os"`
+	Runtime      RuntimeInfo     `json:"runtime"`
+	Memory       MemoryInfo      `json:"memory"`
+	Cpu          CpuInfo         `json:"cpu"`
+	Disk         DiskInfo        `json:"disk"`
+	Network      NetworkInfo     `json:"network"`
+	Database     DatabaseInfo    `json:"database"`
+	Redis        RedisInfo       `json:"redis"`
+	SlowRequests SlowRequestInfo `json:"slowRequests"`
 }
 
 // OsInfo 操作系统信息
@@ -35,4 +41,60 @@ type MemoryInfo struct {
 	TotalAlloc uint64 `json:"totalAlloc"`
 	Sys        uint64 `json:"sys"`
 	NumGC      uint32 `json:"numGC"`
+}
+
+type CpuInfo struct {
+	Available     bool    `json:"available"`
+	UsagePercent  float64 `json:"usagePercent"`
+	UserSeconds   float64 `json:"userSeconds"`
+	SystemSeconds float64 `json:"systemSeconds"`
+}
+
+type DiskInfo struct {
+	Available bool   `json:"available"`
+	Total     uint64 `json:"total"`
+	Used      uint64 `json:"used"`
+	Free      uint64 `json:"free"`
+	Message   string `json:"message"`
+}
+
+type NetworkInfo struct {
+	Available     bool   `json:"available"`
+	ReceivedBytes uint64 `json:"receivedBytes"`
+	SentBytes     uint64 `json:"sentBytes"`
+	Message       string `json:"message"`
+}
+
+type DatabaseInfo struct {
+	Available       bool   `json:"available"`
+	OpenConnections int    `json:"openConnections"`
+	InUse           int    `json:"inUse"`
+	Idle            int    `json:"idle"`
+	WaitCount       int64  `json:"waitCount"`
+	WaitDurationMs  int64  `json:"waitDurationMs"`
+	MaxOpen         int    `json:"maxOpen"`
+	Message         string `json:"message"`
+}
+
+type RedisInfo struct {
+	Available bool   `json:"available"`
+	LatencyMs int64  `json:"latencyMs"`
+	Message   string `json:"message"`
+}
+
+type SlowRequestInfo struct {
+	Available   bool              `json:"available"`
+	ThresholdMs int               `json:"thresholdMs"`
+	Count       int               `json:"count"`
+	Items       []SlowRequestItem `json:"items"`
+	Message     string            `json:"message"`
+}
+
+type SlowRequestItem struct {
+	Method    string `json:"method"`
+	Url       string `json:"url"`
+	Status    int    `json:"status"`
+	Duration  int    `json:"duration"`
+	Username  string `json:"username"`
+	CreatedAt string `json:"createdAt"`
 }

@@ -5,8 +5,11 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	v1 "vogo/api/admin/monitor"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 )
@@ -24,7 +27,7 @@ func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogLi
 
 	buildModel := func() *gdb.Model {
 		model := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId})
-		if req.Status > 0 {
+		if req.Status >= 0 {
 			model = model.Where("status", req.Status)
 		}
 		if req.TaskName != "" {
@@ -40,7 +43,7 @@ func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogLi
 	offset := (req.Page - 1) * req.PageSize
 	var items []v1.SystemCronLogItem
 	if err := buildModel().
-		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at").
+		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
 		Order("started_at DESC, id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -50,6 +53,40 @@ func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogLi
 		items = []v1.SystemCronLogItem{}
 	}
 	return &v1.SystemCronLogListRes{Items: items, Total: total}, nil
+}
+
+func (s *sSystemStatus) CronLogDetail(ctx context.Context, id int64) (*v1.SystemCronLogItem, error) {
+	item := &v1.SystemCronLogItem{}
+	if err := dao.SysCronLog.Ctx(ctx).
+		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
+		Where(do.SysCronLog{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Scan(item); err != nil {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
+	}
+	return item, nil
+}
+
+func (s *sSystemStatus) RetryCronLog(ctx context.Context, id int64) error {
+	item, err := s.CronLogDetail(ctx, id)
+	if err != nil {
+		return err
+	}
+	if item.Status != 2 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能重试失败任务")
+	}
+	return CronEngine().RunTaskNow(ctx, tenantIdFromContext(ctx), item.TaskName, item.InvokeTarget, item.Id)
+}
+
+func (s *sSystemStatus) ClearCronLogs(ctx context.Context, ids []int64) error {
+	query := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantIdFromContext(ctx)})
+	if len(ids) > 0 {
+		query = query.WhereIn("id", uniqueInt64s(ids))
+	}
+	_, err := query.Delete()
+	return err
 }
 
 func (s *sSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrationListReq) (*v1.SystemMigrationListRes, error) {

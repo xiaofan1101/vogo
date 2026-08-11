@@ -2,8 +2,12 @@ package member
 
 import (
 	"context"
+	"fmt"
+
+	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/member"
+	"vogo/internal/model"
 	"vogo/internal/service"
 )
 
@@ -33,6 +37,38 @@ func (c *cMember) SetStatus(ctx context.Context, req *v1.TenantMemberStatusReq) 
 func (c *cMember) ResetPassword(ctx context.Context, req *v1.TenantMemberResetPasswordReq) (res *v1.TenantMemberResetPasswordRes, err error) {
 	err = service.Member().ResetPassword(ctx, req.Id, req.Password)
 	return &v1.TenantMemberResetPasswordRes{}, err
+}
+
+func (c *cMember) ExportCSV(ctx context.Context, req *v1.TenantMemberCSVExportReq) (*v1.TenantMemberCSVExportRes, error) {
+	content, err := service.Member().ExportCSV(ctx, model.MemberCSVExportInput{
+		Keyword: req.Keyword,
+		Status:  req.Status,
+		LevelId: req.LevelId,
+	})
+	if err != nil {
+		return nil, err
+	}
+	r := ghttp.RequestFromCtx(ctx)
+	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	r.Response.Header().Set("Content-Disposition", `attachment; filename="members.csv"`)
+	r.Response.Write(content)
+	return nil, nil
+}
+
+func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportReq) (*v1.TenantMemberCSVImportRes, error) {
+	if req.File == nil {
+		return nil, fmt.Errorf("请选择 CSV 文件")
+	}
+	file, err := req.File.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	result, err := service.Member().ImportCSV(ctx, file)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantMemberCSVImportRes{Imported: result.Imported, Failed: result.Failed, Errors: result.Errors}, nil
 }
 
 func (c *cMember) LevelList(ctx context.Context, req *v1.TenantMemberLevelListReq) (res *v1.TenantMemberLevelListRes, err error) {

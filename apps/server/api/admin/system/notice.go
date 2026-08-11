@@ -20,26 +20,30 @@ type NoticeListRes struct {
 
 // NoticeItem 通知公告项
 type NoticeItem struct {
-	Id        int64  `json:"id,string"`
-	Title     string `json:"title"`
-	Content   string `json:"content"`
-	Type      int    `json:"type"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
+	Id         int64    `json:"id,string"`
+	Title      string   `json:"title"`
+	Content    string   `json:"content"`
+	Type       int      `json:"type"`
+	TargetType string   `json:"targetType"`
+	TargetIds  []string `json:"targetIds"`
+	Status     int      `json:"status"`
+	Sort       int      `json:"sort"`
+	Remark     string   `json:"remark"`
+	CreatedAt  string   `json:"createdAt"`
 }
 
 // NoticeEditReq 通知公告编辑请求（创建/更新）
 type NoticeEditReq struct {
-	g.Meta  `path:"/edit" method:"post" tags:"通知公告管理" summary:"创建或更新通知公告"`
-	Id      int64  `json:"id"`
-	Title   string `json:"title" v:"required#标题不能为空"`
-	Content string `json:"content"`
-	Type    int    `json:"type" d:"1"`
-	Status  int    `json:"status" d:"1"`
-	Sort    int    `json:"sort" d:"0"`
-	Remark  string `json:"remark"`
+	g.Meta     `path:"/edit" method:"post" tags:"通知公告管理" summary:"创建或更新通知公告"`
+	Id         int64   `json:"id"`
+	Title      string  `json:"title" v:"required#标题不能为空"`
+	Content    string  `json:"content" v:"required#内容不能为空"`
+	Type       int     `json:"type" d:"1" v:"in:1,2#类型值无效"`
+	TargetType string  `json:"targetType" d:"all" v:"in:all,users#接收范围无效"`
+	TargetIds  []int64 `json:"targetIds"`
+	Status     int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Sort       int     `json:"sort" d:"0"`
+	Remark     string  `json:"remark"`
 }
 
 // NoticeEditRes 通知公告编辑响应
@@ -63,3 +67,58 @@ type NoticeStatusReq struct {
 
 // NoticeStatusRes 通知公告状态修改响应
 type NoticeStatusRes struct{}
+
+type NoticeInboxListReq struct {
+	g.Meta     `path:"/inbox" method:"get" tags:"消息中心" summary:"获取当前用户收件箱"`
+	Page       int  `json:"page" d:"1" v:"min:1"`
+	PageSize   int  `json:"pageSize" d:"20" v:"min:1|max:100"`
+	UnreadOnly bool `json:"unreadOnly"`
+}
+
+type NoticeInboxListRes struct {
+	Items       []NoticeInboxItem `json:"items"`
+	Total       int               `json:"total"`
+	UnreadCount int               `json:"unreadCount"`
+}
+
+type NoticeInboxItem struct {
+	Id        int64  `json:"id,string"`
+	NoticeId  int64  `json:"noticeId,string"`
+	Title     string `json:"title"`
+	Content   string `json:"content"`
+	Type      int    `json:"type"`
+	IsRead    bool   `json:"isRead"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type NoticeInboxReadReq struct {
+	g.Meta `path:"/inbox/read" method:"post" tags:"消息中心" summary:"标记消息已读"`
+	Id     int64 `json:"id" v:"required#消息ID不能为空"`
+}
+
+type NoticeInboxReadRes struct{}
+
+type NoticeInboxReadAllReq struct {
+	g.Meta `path:"/inbox/read-all" method:"post" tags:"消息中心" summary:"全部标记已读"`
+}
+
+type NoticeInboxReadAllRes struct{}
+
+type NoticeInboxDismissReq struct {
+	g.Meta `path:"/inbox/dismiss" method:"post" tags:"消息中心" summary:"移除收件箱消息"`
+	Id     int64 `json:"id" v:"required#消息ID不能为空"`
+}
+
+type NoticeInboxDismissRes struct{}
+
+type NoticeInboxClearReq struct {
+	g.Meta `path:"/inbox/clear" method:"post" tags:"消息中心" summary:"清空收件箱"`
+}
+
+type NoticeInboxClearRes struct{}
+
+type NoticeInboxStreamReq struct {
+	g.Meta `path:"/inbox/stream" method:"get" tags:"消息中心" summary:"订阅收件箱消息"`
+}
+
+type NoticeInboxStreamRes struct{}

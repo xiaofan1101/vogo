@@ -101,7 +101,13 @@ var (
 							group.Bind(admin.User.Delete)
 							group.Bind(admin.User.SetStatus)
 							group.Bind(admin.User.ResetPassword)
+							group.Bind(admin.User.ExportCSV)
+							group.Bind(admin.User.ImportCSV)
 							group.Bind(admin.User.ChangePassword)
+							group.Bind(admin.User.GetProfile)
+							group.Bind(admin.User.UpdateProfile)
+							group.Bind(admin.User.GetNotificationPreferences)
+							group.Bind(admin.User.UpdateNotificationPreferences)
 						})
 
 						group.Group("/menu", func(group *ghttp.RouterGroup) {
@@ -130,6 +136,10 @@ var (
 							group.Bind(admin.Role.Delete)
 							group.Bind(admin.Role.SetStatus)
 							group.Bind(admin.Role.GetMenuIds)
+						})
+						group.Group("/account-lock", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.AccountLock.List)
+							group.Bind(admin.AccountLock.Unlock)
 						})
 
 						// 字典管理
@@ -192,6 +202,7 @@ var (
 							group.Bind(admin.Cron.Edit)
 							group.Bind(admin.Cron.Delete)
 							group.Bind(admin.Cron.SetStatus)
+							group.Bind(admin.Cron.RunNow)
 						})
 						// 通知公告
 						group.Group("/notice", func(group *ghttp.RouterGroup) {
@@ -199,6 +210,12 @@ var (
 							group.Bind(admin.Notice.Edit)
 							group.Bind(admin.Notice.Delete)
 							group.Bind(admin.Notice.SetStatus)
+							group.Bind(admin.Notice.InboxList)
+							group.Bind(admin.Notice.MarkRead)
+							group.Bind(admin.Notice.MarkAllRead)
+							group.Bind(admin.Notice.Dismiss)
+							group.Bind(admin.Notice.Clear)
+							group.Bind(admin.Notice.Stream)
 						})
 						// 会员管理
 						group.Group("/member", func(group *ghttp.RouterGroup) {
@@ -207,6 +224,8 @@ var (
 							group.Bind(admin.Member.Delete)
 							group.Bind(admin.Member.SetStatus)
 							group.Bind(admin.Member.ResetPassword)
+							group.Bind(admin.Member.ExportCSV)
+							group.Bind(admin.Member.ImportCSV)
 							group.Bind(admin.Member.LevelList)
 							group.Bind(admin.Member.LevelEdit)
 							group.Bind(admin.Member.LevelDelete)
@@ -234,6 +253,9 @@ var (
 						// 系统管理扩展状态页
 						group.Group("/system", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.SystemStatus.CronLogList)
+							group.Bind(admin.SystemStatus.CronLogDetail)
+							group.Bind(admin.SystemStatus.CronLogRetry)
+							group.Bind(admin.SystemStatus.CronLogClear)
 							group.Bind(admin.SystemStatus.MigrationList)
 							group.Bind(admin.SystemStatus.Storage)
 						})
@@ -252,6 +274,14 @@ var (
 							group.Bind(admin.Gen.Execute)
 							group.Bind(admin.Gen.Selects)
 						})
+						for _, route := range admin.GeneratedRoutes() {
+							route := route
+							group.Group(route.Prefix, func(group *ghttp.RouterGroup) {
+								for _, handler := range route.Handlers {
+									group.Bind(handler)
+								}
+							})
+						}
 						// 平台控制面新路径（旧 /tenant 和 /gen 暂保留兼容）
 						group.Group("/platform", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)

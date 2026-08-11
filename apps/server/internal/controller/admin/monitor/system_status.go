@@ -15,6 +15,22 @@ func (c *cSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogLi
 	return service.SystemStatus().CronLogList(ctx, req)
 }
 
+func (c *cSystemStatus) CronLogDetail(ctx context.Context, req *v1.SystemCronLogDetailReq) (*v1.SystemCronLogDetailRes, error) {
+	item, err := service.SystemStatus().CronLogDetail(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.SystemCronLogDetailRes{Item: *item}, nil
+}
+
+func (c *cSystemStatus) CronLogRetry(ctx context.Context, req *v1.SystemCronLogRetryReq) (*v1.SystemCronLogRetryRes, error) {
+	return &v1.SystemCronLogRetryRes{}, service.SystemStatus().RetryCronLog(ctx, req.Id)
+}
+
+func (c *cSystemStatus) CronLogClear(ctx context.Context, req *v1.SystemCronLogClearReq) (*v1.SystemCronLogClearRes, error) {
+	return &v1.SystemCronLogClearRes{}, service.SystemStatus().ClearCronLogs(ctx, req.Ids)
+}
+
 func (c *cSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrationListReq) (res *v1.SystemMigrationListRes, err error) {
 	return service.SystemStatus().MigrationList(ctx, req)
 }

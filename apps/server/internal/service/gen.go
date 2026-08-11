@@ -4,12 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/format"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/devtool"
 	"vogo/hack/cli/generator"
@@ -366,187 +372,349 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 	return err
 }
 
-// Preview 预览生成代码
-func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPreviewRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+type genConfigRow struct {
+	TableName     string      `json:"table_name"`
+	TableComment  string      `json:"table_comment"`
+	ModuleName    string      `json:"module_name"`
+	BusinessName  string      `json:"business_name"`
+	SchemaName    string      `json:"schema_name"`
+	GenType       int         `json:"gen_type"`
+	Options       *gjson.Json `json:"options"`
+	MasterColumns *gjson.Json `json:"master_columns"`
+}
 
-	// 从配置中获取表信息
-	type genConfig struct {
-		TableName    string `json:"table_name"`
-		TableComment string `json:"table_comment"`
-		ModuleName   string `json:"module_name"`
-		SchemaName   string `json:"schema_name"`
-	}
-	var cfg genConfig
+type generationArtifact struct {
+	Name        string
+	Template    string
+	DisplayPath string
+	OutputPath  string
+}
+
+type renderedGenerationArtifact struct {
+	spec    generationArtifact
+	content []byte
+}
+
+func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplDataV2, error) {
+	var cfg genConfigRow
 	err := dao.GenCodes.Ctx(ctx).
-		Fields("table_name, table_comment, module_name, schema_name").
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Fields("table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
+		Where(do.GenCodes{Id: id, TenantId: tenantIdFromContext(ctx)}).
 		Scan(&cfg)
 	if err != nil {
-		return nil, err
+		return cfg, generator.TplDataV2{}, err
 	}
+	if cfg.TableName == "" {
+		return cfg, generator.TplDataV2{}, fmt.Errorf("生成配置不存在")
+	}
+	if err := validateGenerationType(cfg.GenType); err != nil {
+		return cfg, generator.TplDataV2{}, err
+	}
+	options := "{}"
+	if cfg.Options != nil {
+		options = cfg.Options.String()
+	}
+	columns := "[]"
+	if cfg.MasterColumns != nil {
+		columns = cfg.MasterColumns.String()
+	}
+	data, err := generator.BuildTplDataV2(
+		cfg.TableName,
+		cfg.ModuleName,
+		cfg.TableComment,
+		cfg.SchemaName,
+		cfg.GenType,
+		options,
+		columns,
+	)
+	return cfg, data, err
+}
 
-	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, cfg.SchemaName, cfg.TableName)
+func validateGenerationType(genType int) error {
+	if genType != consts.GenTypeCrud {
+		return fmt.Errorf("当前仅支持增删改查列表代码生成")
+	}
+	return nil
+}
+
+func generationArtifacts(data generator.TplDataV2) []generationArtifact {
+	serverRoot := generatorServerRoot()
+	tplBase := filepath.Join(serverRoot, "hack", "cli", "tpl")
+	frontendBase := filepath.Join(serverRoot, "..", "web-antd-vogo", "src")
+	frontendDisplay := filepath.Join("apps", "web-antd-vogo", "src")
+	return []generationArtifact{
+		{Name: "api.go", Template: filepath.Join(tplBase, "go", "api.tpl"), DisplayPath: filepath.Join("apps", "server", "api", "admin", data.ModulePath, data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "api", "admin", data.ModulePath, data.ShortTable+".go")},
+		{Name: "model.go", Template: filepath.Join(tplBase, "go", "model.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "model", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
+		{Name: "service.go", Template: filepath.Join(tplBase, "go", "service.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "service", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "service", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
+		{Name: "controller.go", Template: filepath.Join(tplBase, "go", "controller.tpl"), DisplayPath: filepath.Join("apps", "server", "internal", "controller", "admin", "generated_"+data.ModulePath+"_"+data.ShortTable+".go"), OutputPath: filepath.Join(serverRoot, "internal", "controller", "admin", "generated_"+data.ModulePath+"_"+data.ShortTable+".go")},
+		{Name: "api.ts", Template: filepath.Join(tplBase, "frontend", "antd", "api.ts.tpl"), DisplayPath: filepath.Join(frontendDisplay, "api", data.ModulePath, data.ShortTable+".ts"), OutputPath: filepath.Join(frontendBase, "api", data.ModulePath, data.ShortTable+".ts")},
+		{Name: "index.vue", Template: filepath.Join(tplBase, "frontend", "antd", "index.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "index.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "index.vue")},
+		{Name: "edit.vue", Template: filepath.Join(tplBase, "frontend", "antd", "edit.vue.tpl"), DisplayPath: filepath.Join(frontendDisplay, "views", data.ModulePath, data.ShortTable, "edit.vue"), OutputPath: filepath.Join(frontendBase, "views", data.ModulePath, data.ShortTable, "edit.vue")},
+	}
+}
+
+func generatorServerRoot() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+}
+
+func renderGenerationArtifacts(data generator.TplDataV2) ([]renderedGenerationArtifact, error) {
+	specs := generationArtifacts(data)
+	result := make([]renderedGenerationArtifact, 0, len(specs))
+	for _, spec := range specs {
+		content, err := generator.RenderTemplateToString(spec.Template, data)
+		if err != nil {
+			return nil, err
+		}
+		bytes := []byte(content)
+		if filepath.Ext(spec.OutputPath) == ".go" {
+			bytes, err = format.Source(bytes)
+			if err != nil {
+				return nil, fmt.Errorf("格式化生成文件 %s 失败: %w", spec.DisplayPath, err)
+			}
+		}
+		result = append(result, renderedGenerationArtifact{spec: spec, content: bytes})
+	}
+	return result, nil
+}
+
+func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPreviewRes, error) {
+	_, data, err := s.loadGenerationData(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-
-	if cfg.TableComment == "" {
-		cfg.TableComment = tableInfo.Comment
+	artifacts, err := renderGenerationArtifacts(data)
+	if err != nil {
+		return nil, err
 	}
-
-	genCfg := generator.Config{
-		Table:     cfg.TableName,
-		Module:    cfg.ModuleName,
-		Comment:   cfg.TableComment,
-		Schema:    cfg.SchemaName,
-		TableInfo: tableInfo,
-	}
-	data := generator.BuildTplData(genCfg)
-	tplBase := filepath.Join("hack", "cli", "tpl")
-
-	// 定义所有模板及其输出路径
-	templates := []struct {
-		name    string
-		tplPath string
-		outPath string
-	}{
-		{
-			name:    "api.go",
-			tplPath: filepath.Join(tplBase, "go", "api.tpl"),
-			outPath: filepath.Join("api", "admin", "v1", cfg.TableName+".go"),
-		},
-		{
-			name:    "service.go",
-			tplPath: filepath.Join(tplBase, "go", "service.tpl"),
-			outPath: filepath.Join("internal", "service", cfg.TableName+".go"),
-		},
-		{
-			name:    "api.ts",
-			tplPath: filepath.Join(tplBase, "frontend", "antd", "api.ts.tpl"),
-			outPath: filepath.Join("apps", "web-antd", "src", "api", cfg.ModuleName, data.ShortTable+".ts"),
-		},
-		{
-			name:    "index.vue",
-			tplPath: filepath.Join(tplBase, "frontend", "antd", "index.vue.tpl"),
-			outPath: filepath.Join("apps", "web-antd", "src", "views", cfg.ModuleName, data.ShortTable, "index.vue"),
-		},
-		{
-			name:    "edit.vue",
-			tplPath: filepath.Join(tplBase, "frontend", "antd", "edit.vue.tpl"),
-			outPath: filepath.Join("apps", "web-antd", "src", "views", cfg.ModuleName, data.ShortTable, "edit.vue"),
-		},
-	}
-
-	var files []v1.GenPreviewFile
-	for _, t := range templates {
-		content, err := generator.RenderTemplateToString(t.tplPath, data)
-		if err != nil {
-			// 跳过读取失败的模板
-			continue
-		}
+	files := make([]v1.GenPreviewFile, 0, len(artifacts))
+	for _, artifact := range artifacts {
 		files = append(files, v1.GenPreviewFile{
-			Name:    t.name,
-			Path:    t.outPath,
-			Content: content,
+			Name:    artifact.spec.Name,
+			Path:    artifact.spec.DisplayPath,
+			Content: string(artifact.content),
 		})
 	}
-
 	return &v1.GenPreviewRes{Files: files}, nil
 }
 
-// Execute 执行代码生成（写入文件）
 func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecuteRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
-
-	// 从配置中获取表信息
-	type genConfig struct {
-		TableName    string `json:"table_name"`
-		TableComment string `json:"table_comment"`
-		ModuleName   string `json:"module_name"`
-		SchemaName   string `json:"schema_name"`
-	}
-	var cfg genConfig
-	err := dao.GenCodes.Ctx(ctx).
-		Fields("table_name, table_comment, module_name, schema_name").
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
-		Scan(&cfg)
+	cfg, data, err := s.loadGenerationData(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-
-	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, cfg.SchemaName, cfg.TableName)
+	artifacts, err := renderGenerationArtifacts(data)
 	if err != nil {
 		return nil, err
 	}
-
-	if cfg.TableComment == "" {
-		cfg.TableComment = tableInfo.Comment
-	}
-
-	genCfg := generator.Config{
-		Table:     cfg.TableName,
-		Module:    cfg.ModuleName,
-		Comment:   cfg.TableComment,
-		Schema:    cfg.SchemaName,
-		TableInfo: tableInfo,
-	}
-	data := generator.BuildTplData(genCfg)
-	tplBase := filepath.Join("hack", "cli", "tpl")
-
-	// 后端模板
-	templates := []struct {
-		tplPath string
-		outPath string
-	}{
-		{
-			tplPath: filepath.Join(tplBase, "go", "api.tpl"),
-			outPath: filepath.Join("api", "admin", "v1", cfg.TableName+".go"),
-		},
-		{
-			tplPath: filepath.Join(tplBase, "go", "service.tpl"),
-			outPath: filepath.Join("internal", "service", cfg.TableName+".go"),
-		},
-	}
-
-	// 前端模板（4 个变体）
-	variants := []string{"antd", "ele", "naive", "tdesign"}
-	for _, variant := range variants {
-		appDir := filepath.Join("..", "..", "apps", "web-"+variant, "src")
-		templates = append(templates,
-			struct{ tplPath, outPath string }{
-				tplPath: filepath.Join(tplBase, "frontend", variant, "api.ts.tpl"),
-				outPath: filepath.Join(appDir, "api", cfg.ModuleName, data.ShortTable+".ts"),
-			},
-			struct{ tplPath, outPath string }{
-				tplPath: filepath.Join(tplBase, "frontend", variant, "index.vue.tpl"),
-				outPath: filepath.Join(appDir, "views", cfg.ModuleName, data.ShortTable, "index.vue"),
-			},
-			struct{ tplPath, outPath string }{
-				tplPath: filepath.Join(tplBase, "frontend", variant, "edit.vue.tpl"),
-				outPath: filepath.Join(appDir, "views", cfg.ModuleName, data.ShortTable, "edit.vue"),
-			},
-		)
-	}
-
-	var generatedFiles []string
-	for _, t := range templates {
-		if err := generator.RenderTemplate(t.tplPath, t.outPath, data); err != nil {
-			// 跳过渲染失败的模板（模板文件可能不存在）
-			continue
+	forcedCover := generationOptionEnabled(data.Options, "forcedCover")
+	for _, artifact := range artifacts {
+		if _, err := os.Stat(artifact.spec.OutputPath); err == nil && !forcedCover {
+			return nil, fmt.Errorf("目标文件已存在: %s；勾选强制覆盖后重试", artifact.spec.DisplayPath)
+		} else if err != nil && !os.IsNotExist(err) {
+			return nil, err
 		}
-		generatedFiles = append(generatedFiles, t.outPath)
 	}
 
-	// 更新生成状态
-	_, _ = dao.GenCodes.Ctx(ctx).
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
-		Data(do.GenCodes{GenStatus: 1}).
-		Update()
+	if generationOptionEnabled(data.Options, "runDao") {
+		cmd := exec.CommandContext(ctx, "gf", "gen", "dao")
+		cmd.Dir = generatorServerRoot()
+		if err := cmd.Run(); err != nil {
+			return nil, fmt.Errorf("执行 gf gen dao 失败: %w", err)
+		}
+	}
+	daoPath := filepath.Join(generatorServerRoot(), "internal", "dao", cfg.TableName+".go")
+	if _, err := os.Stat(daoPath); err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("缺少生成 DAO %s，请勾选“生成前运行 gf gen dao”或手动执行 gf gen dao", daoPath)
+		}
+		return nil, err
+	}
 
+	generatedFiles := make([]string, 0, len(artifacts))
+	for _, artifact := range artifacts {
+		if err := os.MkdirAll(filepath.Dir(artifact.spec.OutputPath), 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(artifact.spec.OutputPath, artifact.content, 0o644); err != nil {
+			return nil, err
+		}
+		generatedFiles = append(generatedFiles, artifact.spec.DisplayPath)
+	}
+	if err := ensureGeneratedMenu(ctx, data); err != nil {
+		return nil, err
+	}
+	if _, err := dao.GenCodes.Ctx(ctx).
+		Where(do.GenCodes{Id: req.Id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.GenCodes{GenStatus: 1}).
+		Update(); err != nil {
+		return nil, err
+	}
 	return &v1.GenExecuteRes{Files: generatedFiles}, nil
+}
+
+func generationOptionEnabled(options map[string]interface{}, name string) bool {
+	values, ok := options["autoOps"].([]interface{})
+	if !ok {
+		if typed, typedOK := options["autoOps"].([]string); typedOK {
+			for _, value := range typed {
+				if value == name {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, value := range values {
+		if gconv.String(value) == name {
+			return true
+		}
+	}
+	return false
+}
+
+func ensureGeneratedMenu(ctx context.Context, data generator.TplDataV2) error {
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	menuOptions, _ := data.Options["menu"].(map[string]interface{})
+	pid := gconv.Int64(menuOptions["pid"])
+	title := strings.TrimSpace(gconv.String(menuOptions["name"]))
+	if title == "" {
+		title = data.Comment
+	}
+	if title == "" {
+		title = data.EntityName
+	}
+	icon := strings.TrimSpace(gconv.String(menuOptions["icon"]))
+	sort := gconv.Int(menuOptions["sort"])
+	name := data.EntityName + "Management"
+	path := "/" + data.ModulePath + "/" + data.ShortTable
+	component := "#/views/" + data.ModulePath + "/" + data.ShortTable + "/index.vue"
+
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		level := 1
+		treePath := "0/"
+		if pid > 0 {
+			var parent struct {
+				Id       int64  `json:"id"`
+				Level    int    `json:"level"`
+				TreePath string `json:"tree_path"`
+			}
+			if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Fields("id, level, tree_path").
+				Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
+				Scan(&parent); err != nil {
+				return err
+			}
+			if parent.Id == 0 {
+				return fmt.Errorf("生成菜单的上级菜单不存在")
+			}
+			level = parent.Level + 1
+			treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
+		}
+
+		var menuId int64
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields("id").
+			Where(do.AdminMenu{TenantId: tenantId}).
+			Where("name = ? OR path = ?", name, path).
+			Scan(&menuId); err != nil {
+			return err
+		}
+		menuData := do.AdminMenu{
+			Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
+			Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
+		}
+		if menuId == 0 {
+			menuId = utility.GenID()
+			menuData.Id = menuId
+			menuData.TenantId = tenantId
+			menuData.CreatedBy = userId
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menuData).Insert(); err != nil {
+				return err
+			}
+		} else {
+			menuData.UpdatedBy = userId
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).
+				Data(menuData).
+				Update(); err != nil {
+				return err
+			}
+		}
+
+		buttonTreePath := fmt.Sprintf("%s%d/", treePath, menuId)
+		permissions := []struct {
+			Name  string
+			Title string
+			Code  string
+			Sort  int
+		}{
+			{Name: data.EntityName + "List", Title: "查看" + title, Code: data.ModulePath + ":" + data.ShortTable + ":list", Sort: 0},
+			{Name: data.EntityName + "Add", Title: "新增" + title, Code: data.ModulePath + ":" + data.ShortTable + ":add", Sort: 1},
+			{Name: data.EntityName + "Edit", Title: "编辑" + title, Code: data.ModulePath + ":" + data.ShortTable + ":edit", Sort: 2},
+			{Name: data.EntityName + "Delete", Title: "删除" + title, Code: data.ModulePath + ":" + data.ShortTable + ":delete", Sort: 3},
+		}
+		if data.HasStatus {
+			permissions = append(permissions, struct {
+				Name  string
+				Title string
+				Code  string
+				Sort  int
+			}{Name: data.EntityName + "Status", Title: "修改" + title + "状态", Code: data.ModulePath + ":" + data.ShortTable + ":status", Sort: 4})
+		}
+		menuIds := []int64{menuId}
+		for _, permission := range permissions {
+			var buttonId int64
+			if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Fields("id").
+				Where(do.AdminMenu{TenantId: tenantId}).
+				Where("auth_code", permission.Code).
+				Scan(&buttonId); err != nil {
+				return err
+			}
+			buttonData := do.AdminMenu{
+				Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
+				Title: permission.Title, Type: 3, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
+			}
+			if buttonId == 0 {
+				buttonId = utility.GenID()
+				buttonData.Id = buttonId
+				buttonData.TenantId = tenantId
+				buttonData.CreatedBy = userId
+				if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(buttonData).Insert(); err != nil {
+					return err
+				}
+			} else {
+				buttonData.UpdatedBy = userId
+				if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+					Where(do.AdminMenu{Id: buttonId, TenantId: tenantId}).
+					Data(buttonData).
+					Update(); err != nil {
+					return err
+				}
+			}
+			menuIds = append(menuIds, buttonId)
+		}
+
+		roleValues, err := dao.AdminRole.Ctx(ctx).TX(tx).
+			Fields("id").
+			Where(do.AdminRole{TenantId: tenantId, Code: "super"}).
+			Array()
+		if err != nil {
+			return err
+		}
+		for _, roleValue := range roleValues {
+			for _, id := range menuIds {
+				if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+					Id: utility.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
+				}).InsertIgnore(); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // Selects 获取选项数据

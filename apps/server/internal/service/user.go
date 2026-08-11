@@ -2,8 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
@@ -12,6 +17,7 @@ import (
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -22,6 +28,72 @@ var userService = &sUser{}
 
 func User() *sUser {
 	return userService
+}
+
+func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfile, error) {
+	profile := &model.CurrentUserProfile{}
+	if err := dao.AdminUser.Ctx(ctx).
+		Fields("id AS user_id, username, real_name, avatar, email, phone, gender").
+		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
+		Scan(profile); err != nil {
+		return nil, err
+	}
+	if profile.UserId == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+	}
+	return profile, nil
+}
+
+func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurrentUserProfileInput) error {
+	if err := validateOptionalPhone(input.Phone); err != nil {
+		return err
+	}
+	_, err := dao.AdminUser.Ctx(ctx).
+		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
+		Data(do.AdminUser{
+			RealName:  strings.TrimSpace(input.RealName),
+			Avatar:    strings.TrimSpace(input.Avatar),
+			Email:     strings.TrimSpace(input.Email),
+			Phone:     strings.TrimSpace(input.Phone),
+			Gender:    input.Gender,
+			UpdatedBy: userIdFromContext(ctx),
+		}).
+		Update()
+	return err
+}
+
+func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.NotificationPreferences, error) {
+	preferences := model.NotificationPreferences{
+		AccountSecurity: true,
+		SystemMessage:   true,
+		TodoTask:        true,
+	}
+	var row struct {
+		Preferences *gjson.Json `json:"notification_preferences"`
+	}
+	if err := dao.AdminUser.Ctx(ctx).
+		Fields("notification_preferences").
+		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
+		Scan(&row); err != nil {
+		return preferences, err
+	}
+	if row.Preferences != nil {
+		if err := row.Preferences.Scan(&preferences); err != nil {
+			return preferences, err
+		}
+	}
+	return preferences, nil
+}
+
+func (s *sUser) UpdateNotificationPreferences(ctx context.Context, preferences model.NotificationPreferences) error {
+	_, err := dao.AdminUser.Ctx(ctx).
+		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
+		Data(do.AdminUser{
+			NotificationPreferences: gjson.New(preferences),
+			UpdatedBy:               userIdFromContext(ctx),
+		}).
+		Update()
+	return err
 }
 
 // GetUserInfo 获取当前用户信息
@@ -44,21 +116,23 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 		return nil, authSessionExpiredError()
 	}
 
-	// 查询用户角色编码
-	roleCodeVals, err := dao.AdminRole.Ctx(ctx).
-		As("r").
-		InnerJoin("admin_user_role ur", "ur.role_id = r.id").
-		Fields("r.code").
-		Where("ur.user_id", userId).
-		Where("ur.tenant_id", tenantId).
-		Where("r.status", 1).
-		Array()
+	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
 	if err != nil {
 		return nil, err
 	}
-	roleCodes := make([]string, 0, len(roleCodeVals))
-	for _, v := range roleCodeVals {
-		roleCodes = append(roleCodes, v.String())
+	roleCodes := make([]string, 0, len(roleIds))
+	if len(roleIds) > 0 {
+		roleCodeVals, roleErr := dao.AdminRole.Ctx(ctx).
+			Fields("code").
+			Where(do.AdminRole{TenantId: tenantId}).
+			WhereIn("id", roleIds).
+			Array()
+		if roleErr != nil {
+			return nil, roleErr
+		}
+		for _, value := range roleCodeVals {
+			roleCodes = append(roleCodes, value.String())
+		}
 	}
 
 	return &v1.GetUserInfoRes{
@@ -136,9 +210,19 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		Scan(&items); err != nil {
 		return nil, err
 	}
+	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	result := make([]v1.UserItem, 0, len(items))
 	for _, item := range items {
+		if !fieldPermissions.Allows("system:user:email") {
+			item.Email = ""
+		}
+		if !fieldPermissions.Allows("system:user:phone") {
+			item.Phone = ""
+		}
 		// 查询用户角色ID
 		roleIdVals, _ := dao.AdminUserRole.Ctx(ctx).
 			Fields("role_id").
@@ -176,11 +260,105 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	return &v1.UserListRes{Items: result, Total: total}, nil
 }
 
+func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) ([]byte, error) {
+	rows := [][]string{{
+		"username", "password", "real_name", "email", "phone", "gender", "dept_id",
+		"post_ids", "role_ids", "status", "sort", "remark", "created_at",
+	}}
+	for page := 1; ; page++ {
+		result, err := s.List(ctx, &v1.UserListReq{
+			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
+			DeptId: input.DeptId, Status: input.Status,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range result.Items {
+			rows = append(rows, []string{
+				item.Username, "", item.RealName, item.Email, item.Phone,
+				strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
+				strings.Join(item.RoleIds, ","), strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
+				item.Remark, item.CreatedAt,
+			})
+		}
+		if page*100 >= result.Total {
+			break
+		}
+	}
+	return encodeCSVForDownload(rows)
+}
+
+func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
+	records, err := decodeCSVImport(reader, []string{"username", "password"}, 2000)
+	if err != nil {
+		return model.CSVImportResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), err.Error())
+	}
+	result := model.CSVImportResult{Errors: []string{}}
+	seen := make(map[string]struct{}, len(records))
+	for index, record := range records {
+		line := index + 2
+		username := strings.TrimSpace(record["username"])
+		password := record["password"]
+		if username == "" || password == "" {
+			appendCSVImportFailure(&result, line, fmt.Errorf("username 和 password 不能为空"))
+			continue
+		}
+		normalizedUsername := strings.ToLower(username)
+		if _, exists := seen[normalizedUsername]; exists {
+			appendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
+			continue
+		}
+		seen[normalizedUsername] = struct{}{}
+
+		gender, parseErr := parseCSVInt(record["gender"], 0)
+		if parseErr == nil && (gender < 0 || gender > 2) {
+			parseErr = fmt.Errorf("gender 只能是 0、1 或 2")
+		}
+		deptId, deptErr := parseCSVInt64(record["dept_id"], 0)
+		roleIds, roleErr := parseCSVInt64List(record["role_ids"])
+		status, statusErr := parseCSVStatus(record["status"], consts.StatusEnabled)
+		sort, sortErr := parseCSVInt(record["sort"], 0)
+		if parseErr != nil || deptErr != nil || roleErr != nil || statusErr != nil || sortErr != nil {
+			appendCSVImportFailure(&result, line, firstCSVImportError(parseErr, deptErr, roleErr, statusErr, sortErr))
+			continue
+		}
+
+		err = s.Edit(ctx, &v1.UserEditReq{
+			Username: username, Password: password, RealName: record["real_name"],
+			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
+			PostIds: record["post_ids"], RoleIds: roleIds, Status: status, Sort: sort,
+			Remark: record["remark"],
+		})
+		if err != nil {
+			appendCSVImportFailure(&result, line, safeCSVWriteError(err))
+			continue
+		}
+		result.Imported++
+	}
+	return result, nil
+}
+
 // Edit 创建或更新用户
 func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	r := ghttp.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	if err := validateOptionalPhone(req.Phone); err != nil {
+		return err
+	}
+	if req.RoleIds != nil {
+		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
+			return err
+		}
+	}
+	if req.DeptScopeIds != nil {
+		if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
+			return err
+		}
+		if err := ensureDeptScopeGrantAssignable(ctx, req.DeptScopeIds); err != nil {
+			return err
+		}
+	}
 
 	var (
 		targetUserId int64
@@ -215,6 +393,9 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 
 		// 如果密码不为空则更新密码
 		if req.Password != "" {
+			if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
+				return err
+			}
 			hash, err := Auth().HashPassword(req.Password)
 			if err != nil {
 				return err
@@ -235,6 +416,9 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		// 创建用户 - 密码必填
 		if req.Password == "" {
 			return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建用户时密码不能为空")
+		}
+		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
+			return err
 		}
 
 		// 检查用户名是否重复
@@ -282,15 +466,6 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		createdUser = true
 	}
 
-	if req.DeptScopeIds != nil {
-		if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
-			return err
-		}
-		if err := ensureDeptScopeGrantAssignable(ctx, req.DeptScopeIds); err != nil {
-			return err
-		}
-	}
-
 	// 更新用户角色关联
 	if req.RoleIds != nil {
 		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{UserId: targetUserId, TenantId: tenantId}).Delete()
@@ -317,6 +492,28 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 		}
 	}
 
+	return nil
+}
+
+func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds []int64) error {
+	if len(roleIds) == 0 {
+		return nil
+	}
+	values, err := dao.AdminRole.Ctx(ctx).
+		Fields("id").
+		Where(do.AdminRole{TenantId: tenantId}).
+		WhereIn("id", roleIds).
+		Array()
+	if err != nil {
+		return err
+	}
+	allowed := make([]int64, 0, len(values))
+	for _, value := range values {
+		allowed = append(allowed, value.Int64())
+	}
+	if !requestedIDsAllowed(roleIds, allowed) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "存在不可分配的角色")
+	}
 	return nil
 }
 
@@ -379,6 +576,9 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	if err := checkUserDataScopeAccess(ctx, id); err != nil {
 		return err
 	}
+	if err := Auth().ValidatePassword(ctx, password); err != nil {
+		return err
+	}
 
 	hash, err := Auth().HashPassword(password)
 	if err != nil {
@@ -421,6 +621,12 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
 	}
 	if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
+		return err
+	}
+	if oldPassword == newPassword {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "新密码不能与旧密码相同")
+	}
+	if err := Auth().ValidatePassword(ctx, newPassword); err != nil {
 		return err
 	}
 	hash, err := Auth().HashPassword(newPassword)

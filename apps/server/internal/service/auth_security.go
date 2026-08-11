@@ -1,0 +1,138 @@
+package service
+
+import (
+	"context"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/consts"
+)
+
+type passwordPolicy struct {
+	MinLength        int
+	RequireUppercase bool
+	RequireLowercase bool
+	RequireNumber    bool
+	RequireSpecial   bool
+}
+
+func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
+	return passwordPolicy{
+		MinLength:        Config().RuntimeInt(ctx, "security.password.minLength", "", 10),
+		RequireUppercase: Config().RuntimeBool(ctx, "security.password.requireUppercase", "", true),
+		RequireLowercase: Config().RuntimeBool(ctx, "security.password.requireLowercase", "", true),
+		RequireNumber:    Config().RuntimeBool(ctx, "security.password.requireNumber", "", true),
+		RequireSpecial:   Config().RuntimeBool(ctx, "security.password.requireSpecial", "", true),
+	}
+}
+
+func validatePasswordPolicy(password string, policy passwordPolicy) error {
+	if policy.MinLength < 8 {
+		policy.MinLength = 8
+	}
+	if len([]rune(password)) < policy.MinLength {
+		return passwordPolicyError("密码长度不能少于 %d 位", policy.MinLength)
+	}
+
+	var hasUpper, hasLower, hasNumber, hasSpecial bool
+	for _, r := range password {
+		switch {
+		case unicode.IsUpper(r):
+			hasUpper = true
+		case unicode.IsLower(r):
+			hasLower = true
+		case unicode.IsDigit(r):
+			hasNumber = true
+		case unicode.IsPunct(r) || unicode.IsSymbol(r):
+			hasSpecial = true
+		}
+	}
+	if policy.RequireUppercase && !hasUpper {
+		return passwordPolicyError("密码必须包含大写字母")
+	}
+	if policy.RequireLowercase && !hasLower {
+		return passwordPolicyError("密码必须包含小写字母")
+	}
+	if policy.RequireNumber && !hasNumber {
+		return passwordPolicyError("密码必须包含数字")
+	}
+	if policy.RequireSpecial && !hasSpecial {
+		return passwordPolicyError("密码必须包含特殊字符")
+	}
+	return nil
+}
+
+func passwordPolicyError(format string, args ...interface{}) error {
+	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
+}
+
+func (s *sAuth) ValidatePassword(ctx context.Context, password string) error {
+	return validatePasswordPolicy(password, passwordPolicyFromContext(ctx))
+}
+
+func roleValidAt(now time.Time, validFrom, validUntil *time.Time) bool {
+	return (validFrom == nil || !now.Before(*validFrom)) &&
+		(validUntil == nil || !now.After(*validUntil))
+}
+
+func validateRoleValidityWindow(validFrom, validUntil *time.Time) error {
+	if validFrom != nil && validUntil != nil && validUntil.Before(*validFrom) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "角色失效时间不能早于生效时间")
+	}
+	return nil
+}
+
+type fieldPermissionSet map[string]struct{}
+
+func newFieldPermissionSet(values []string) fieldPermissionSet {
+	set := make(fieldPermissionSet, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value != "" {
+			set[value] = struct{}{}
+		}
+	}
+	return set
+}
+
+func (s fieldPermissionSet) Allows(code string) bool {
+	if _, ok := s["*"]; ok {
+		return true
+	}
+	_, ok := s[code]
+	return ok
+}
+
+func requestedIDsAllowed(requested, allowed []int64) bool {
+	allowedSet := make(map[int64]struct{}, len(allowed))
+	for _, id := range allowed {
+		allowedSet[id] = struct{}{}
+	}
+	for _, id := range requested {
+		if _, ok := allowedSet[id]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func validateOptionalPhone(phone string) error {
+	phone = strings.TrimSpace(phone)
+	if phone == "" {
+		return nil
+	}
+	runes := []rune(phone)
+	if len(runes) < 6 || len(runes) > 32 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "手机号长度必须为6到32位")
+	}
+	for _, value := range runes {
+		if !unicode.IsDigit(value) && !strings.ContainsRune("+() -", value) {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "手机号格式不正确")
+		}
+	}
+	return nil
+}

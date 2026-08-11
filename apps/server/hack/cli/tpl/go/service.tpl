@@ -1,13 +1,13 @@
-package {{.ModulePath}}
+package service
 
 import (
 	"context"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/database/gdb"
 
-	v1 "vogo/api/admin/{{.ModulePath}}"
-	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
 	"vogo/utility"
 )
 
@@ -19,82 +19,92 @@ func {{.EntityName}}() *s{{.EntityName}} {
 	return {{.VarName}}Service
 }
 
-// List {{.Comment}}列表
-func (s *s{{.EntityName}}) List(ctx context.Context, req *v1.{{.EntityName}}ListReq) (res *v1.{{.EntityName}}ListRes, err error) {
-	res = &v1.{{.EntityName}}ListRes{}
-	query := g.DB().Ctx(ctx).Model("{{.Schema}}.{{.Table}}")
-	query = query.Where("deleted_at IS NULL")
-{{range .QueryColumns}}{{if eq .QueryWhere "="}}	if req.{{.GoName}} != {{if eq .GoType "string"}}""{{else if eq .GoType "int64"}}0{{else if eq .GoType "int"}}0{{else if eq .GoType "float64"}}0{{else}}nil{{end}} {
-		query = query.Where("{{.Name}}", req.{{.GoName}})
+func (s *s{{.EntityName}}) List(ctx context.Context, input model.{{.EntityName}}ListInput) (*model.{{.EntityName}}ListOutput, error) {
+	buildQuery := func() *gdb.Model {
+		query := dao.{{.EntityName}}.Ctx(ctx).Where(do.{{.EntityName}}{TenantId: tenantIdFromContext(ctx)})
+{{range .QueryColumns}}{{if eq .QueryWhere "LIKE %...%"}}		if input.{{.GoName}} != "" {
+			query = query.Where("{{.Name}} ILIKE ?", "%"+input.{{.GoName}}+"%")
+		}
+{{else if eq .QueryWhere "LIKE"}}		if input.{{.GoName}} != "" {
+			query = query.Where("{{.Name}} ILIKE ?", input.{{.GoName}}+"%")
+		}
+{{else if eq .QueryWhere "!="}}		if input.{{.GoName}} != {{if eq .GoType "string"}}""{{else}}0{{end}} {
+			query = query.Where("{{.Name}} != ?", input.{{.GoName}})
+		}
+{{else if eq .QueryWhere ">"}}		if input.{{.GoName}} != 0 {
+			query = query.Where("{{.Name}} > ?", input.{{.GoName}})
+		}
+{{else if eq .QueryWhere ">="}}		if input.{{.GoName}} != 0 {
+			query = query.Where("{{.Name}} >= ?", input.{{.GoName}})
+		}
+{{else if eq .QueryWhere "<"}}		if input.{{.GoName}} != 0 {
+			query = query.Where("{{.Name}} < ?", input.{{.GoName}})
+		}
+{{else if eq .QueryWhere "<="}}		if input.{{.GoName}} != 0 {
+			query = query.Where("{{.Name}} <= ?", input.{{.GoName}})
+		}
+{{else if eq .GoType "string"}}		if input.{{.GoName}} != "" {
+			query = query.Where("{{.Name}}", input.{{.GoName}})
+		}
+{{else if or (eq .GoType "int") (eq .GoType "int64") (eq .GoType "float64")}}		if input.{{.GoName}} != 0 {
+			query = query.Where("{{.Name}}", input.{{.GoName}})
+		}
+{{end}}{{end}}		return query
 	}
-{{else if eq .QueryWhere "LIKE %...%"}}	if req.{{.GoName}} != "" {
-		query = query.WhereLike("{{.Name}}", "%"+req.{{.GoName}}+"%")
-	}
-{{else if eq .QueryWhere "LIKE"}}	if req.{{.GoName}} != "" {
-		query = query.WhereLike("{{.Name}}", req.{{.GoName}}+"%")
-	}
-{{else if eq .QueryWhere "BETWEEN"}}	// {{.Dc}} 范围查询由前端传入起止时间参数处理
-{{else if eq .QueryWhere "!="}}	if req.{{.GoName}} != {{if eq .GoType "string"}}""{{else}}0{{end}} {
-		query = query.WhereNot("{{.Name}}", req.{{.GoName}})
-	}
-{{else if eq .QueryWhere ">"}}	if req.{{.GoName}} != 0 {
-		query = query.WhereGT("{{.Name}}", req.{{.GoName}})
-	}
-{{else if eq .QueryWhere ">="}}	if req.{{.GoName}} != 0 {
-		query = query.WhereGTE("{{.Name}}", req.{{.GoName}})
-	}
-{{else if eq .QueryWhere "<"}}	if req.{{.GoName}} != 0 {
-		query = query.WhereLT("{{.Name}}", req.{{.GoName}})
-	}
-{{else if eq .QueryWhere "<="}}	if req.{{.GoName}} != 0 {
-		query = query.WhereLTE("{{.Name}}", req.{{.GoName}})
-	}
-{{else if eq .QueryWhere "IN"}}	// {{.Dc}} IN 查询
-{{else if eq .QueryWhere "NOT IN"}}	// {{.Dc}} NOT IN 查询
-{{else}}	if req.{{.GoName}} != {{if eq .GoType "string"}}""{{else}}0{{end}} {
-		query = query.Where("{{.Name}}", req.{{.GoName}})
-	}
-{{end}}{{end}}	res.Total, err = query.Count()
+
+	total, err := buildQuery().Count()
 	if err != nil {
 		return nil, err
 	}
-{{if .SortColumns}}	query = query{{range .SortColumns}}.OrderAsc("{{.Name}}"){{end}}
-{{else}}	query = query.OrderDesc("id")
-{{end}}	err = query.Page(req.Page, req.PageSize).Scan(&res.Items)
-	return
+	items := make([]model.{{.EntityName}}Item, 0)
+	query := buildQuery(){{range .SortColumns}}.OrderAsc("{{.Name}}"){{end}}{{if not .SortColumns}}.OrderDesc("id"){{end}}
+	if err := query.Page(input.Page, input.PageSize).Scan(&items); err != nil {
+		return nil, err
+	}
+	return &model.{{.EntityName}}ListOutput{Items: items, Total: total}, nil
 }
 
-// Edit {{.Comment}}新增/编辑
-func (s *s{{.EntityName}}) Edit(ctx context.Context, req *v1.{{.EntityName}}EditReq) error {
-	data := g.Map{ {{range .EditColumns}}
-		"{{.Name}}": req.{{.GoName}},{{end}}
-	}
-	if req.Id > 0 {
-		data["updated_by"] = g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyUserId).Int64()
-		_, err := g.DB().Ctx(ctx).Model("{{.Schema}}.{{.Table}}").Where("id", req.Id).Data(data).Update()
+func (s *s{{.EntityName}}) Edit(ctx context.Context, input model.{{.EntityName}}EditInput) error {
+	if input.Id > 0 {
+		_, err := dao.{{.EntityName}}.Ctx(ctx).
+			Where(do.{{.EntityName}}{Id: input.Id, TenantId: tenantIdFromContext(ctx)}).
+			Data(do.{{.EntityName}}{ {{range .EditColumns}}
+				{{.GoName}}: input.{{.GoName}},{{end}}
+				UpdatedBy: userIdFromContext(ctx),
+			}).Update()
 		return err
 	}
-	data["id"] = utility.GenID()
-	data["tenant_id"] = g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
-	data["created_by"] = g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyUserId).Int64()
-	_, err := g.DB().Ctx(ctx).Model("{{.Schema}}.{{.Table}}").Data(data).Insert()
+	_, err := dao.{{.EntityName}}.Ctx(ctx).Data(do.{{.EntityName}}{
+		Id: utility.GenID(),
+		TenantId: tenantIdFromContext(ctx),{{range .EditColumns}}
+		{{.GoName}}: input.{{.GoName}},{{end}}
+		CreatedBy: userIdFromContext(ctx),
+	}).Insert()
 	return err
 }
 
-// Delete {{.Comment}}删除
 func (s *s{{.EntityName}}) Delete(ctx context.Context, ids []int64) error {
-	_, err := g.DB().Ctx(ctx).Model("{{.Schema}}.{{.Table}}").
-		WhereIn("id", ids).
-		Data(g.Map{
-			"deleted_at": gtime.Now(),
-			"deleted_by": g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyUserId).Int64(),
-		}).Update()
-	return err
+	for _, id := range ids {
+		if _, err := dao.{{.EntityName}}.Ctx(ctx).
+			Where(do.{{.EntityName}}{Id: id, TenantId: tenantIdFromContext(ctx)}).
+			Data(do.{{.EntityName}}{DeletedBy: userIdFromContext(ctx)}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.{{.EntityName}}.Ctx(ctx).
+			Where(do.{{.EntityName}}{Id: id, TenantId: tenantIdFromContext(ctx)}).
+			Delete(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 {{if .HasStatus}}
-// SetStatus {{.Comment}}状态变更
 func (s *s{{.EntityName}}) SetStatus(ctx context.Context, id int64, status int) error {
-	_, err := g.DB().Ctx(ctx).Model("{{.Schema}}.{{.Table}}").Where("id", id).Data(g.Map{"status": status}).Update()
+	_, err := dao.{{.EntityName}}.Ctx(ctx).
+		Where(do.{{.EntityName}}{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Data(do.{{.EntityName}}{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+		Update()
 	return err
 }
 {{end}}

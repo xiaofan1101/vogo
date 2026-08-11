@@ -49,7 +49,7 @@ function handleEdit(record: {{$.EntityName}}Api.Item) {
   editModalVisible.value = true;
 }
 
-function handleDelete(ids: number[]) {
+function handleDelete(ids: string[]) {
   Modal.confirm({
     title: '确认删除？',
     async onOk() {
@@ -60,7 +60,7 @@ function handleDelete(ids: number[]) {
   });
 }
 {{if .HasStatus}}
-async function handleStatusChange(id: number, status: number) {
+async function handleStatusChange(id: string, status: number) {
   await set{{.EntityName}}StatusApi(id, status);
   message.success('状态变更成功');
   loadData();
@@ -117,19 +117,19 @@ onMounted(loadData);
     </a-card>
     <a-card>
       <div class="mb-4">
-        <a-button type="primary" @click="handleAdd">新增</a-button>
+        <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:add'" type="primary" @click="handleAdd">新增</a-button>
       </div>
       <a-table :data-source="dataSource" :loading="loading" :pagination="{ current: queryParams.page, pageSize: queryParams.pageSize, total, onChange: handlePageChange }" row-key="id">{{range .ListColumns}}{{if eq .Name "status"}}
         <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}}>
           <template #default="{ record }">
-            <a-switch :checked="record.status === 1" @change="handleStatusChange(record.id, record.status === 1 ? 2 : 1)" />
+            <a-switch v-access:code="'{{$.ModulePath}}:{{$.ShortTable}}:status'" :checked="record.status === 1" @change="handleStatusChange(record.id, record.status === 1 ? 2 : 1)" />
           </template>
         </a-table-column>{{else}}
         <a-table-column title="{{.Dc}}" data-index="{{.TsName}}"{{if .Width}} :width="{{.Width}}"{{end}}{{if ne .Align "left"}} align="{{.Align}}"{{end}} />{{end}}{{end}}
         <a-table-column title="操作" width="150">
           <template #default="{ record }">
-            <a-button type="link" size="small" @click="handleEdit(record)">编辑</a-button>
-            <a-button type="link" size="small" danger @click="handleDelete([record.id])">删除</a-button>
+            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:edit'" type="link" size="small" @click="handleEdit(record)">编辑</a-button>
+            <a-button v-access:code="'{{.ModulePath}}:{{.ShortTable}}:delete'" type="link" size="small" danger @click="handleDelete([record.id])">删除</a-button>
           </template>
         </a-table-column>
       </a-table>

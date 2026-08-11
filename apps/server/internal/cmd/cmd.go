@@ -12,9 +12,6 @@ import (
 	"github.com/gogf/gf/v2/os/gres"
 
 	admin "vogo/internal/controller/admin"
-	agentController "vogo/internal/controller/admin/agent"
-	dataIntegrationController "vogo/internal/controller/admin/data"
-	strategyController "vogo/internal/controller/admin/strategy"
 	"vogo/internal/middleware"
 	"vogo/internal/service"
 	"vogo/utility"
@@ -75,11 +72,6 @@ var (
 				group.Bind(admin.Portal.MemberRegister)
 				group.Bind(admin.Portal.MemberLogin)
 				group.Bind(admin.Portal.MemberProfile)
-				group.Group("/data-integration", func(group *ghttp.RouterGroup) {
-					group.Bind(dataIntegrationController.DataIntegration.Ingest)
-				})
-				group.GET("/data-integration/agent/ws", service.DataIntegrationAgent().ServeWebSocket)
-
 				// 后台管理路由
 				group.Group("/admin", func(group *ghttp.RouterGroup) {
 					// 认证路由（无需登录）
@@ -94,7 +86,6 @@ var (
 						group.Middleware(middleware.AdminAuth)
 						group.Middleware(middleware.TenantResolver)
 						group.Middleware(middleware.MaintenanceGuard)
-						group.Middleware(middleware.SecurityGuard)
 						group.Middleware(middleware.ForcePasswordChange)
 						group.Middleware(middleware.Permission)
 						group.Middleware(middleware.OperLog)
@@ -208,73 +199,6 @@ var (
 							group.Bind(admin.Notice.Edit)
 							group.Bind(admin.Notice.Delete)
 							group.Bind(admin.Notice.SetStatus)
-						})
-						// 数据集成
-						group.Group("/data-integration", func(group *ghttp.RouterGroup) {
-							group.Bind(dataIntegrationController.DataIntegration.DataSourceList)
-							group.Bind(dataIntegrationController.DataIntegration.DataSourceEdit)
-							group.Bind(dataIntegrationController.DataIntegration.DataSourceDelete)
-							group.Bind(dataIntegrationController.DataIntegration.DataSourceStatus)
-							group.Bind(dataIntegrationController.DataIntegration.DataSourceTest)
-							group.Bind(dataIntegrationController.DataIntegration.CleanTaskList)
-							group.Bind(dataIntegrationController.DataIntegration.CleanTaskEdit)
-							group.Bind(dataIntegrationController.DataIntegration.CleanTaskDelete)
-							group.Bind(dataIntegrationController.DataIntegration.CleanTaskStatus)
-							group.Bind(dataIntegrationController.DataIntegration.CleanTaskTest)
-							group.Bind(dataIntegrationController.DataIntegration.CleanTaskSample)
-							group.Bind(dataIntegrationController.DataIntegration.SinkList)
-							group.Bind(dataIntegrationController.DataIntegration.SinkEdit)
-							group.Bind(dataIntegrationController.DataIntegration.SinkDelete)
-							group.Bind(dataIntegrationController.DataIntegration.SinkStatus)
-							group.Bind(dataIntegrationController.DataIntegration.SinkTest)
-							group.Bind(dataIntegrationController.DataIntegration.FieldTemplateList)
-							group.Bind(dataIntegrationController.DataIntegration.FieldTemplateEdit)
-							group.Bind(dataIntegrationController.DataIntegration.FieldTemplateDelete)
-							group.Bind(dataIntegrationController.DataIntegration.FieldTemplateStatus)
-						})
-						// Agent 管理
-						group.Group("/agent", func(group *ghttp.RouterGroup) {
-							group.Bind(agentController.Agent.List)
-							group.Bind(agentController.Agent.Approve)
-							group.Bind(agentController.Agent.Dispatch)
-							group.Bind(agentController.Agent.Reject)
-							group.Bind(agentController.Agent.FieldList)
-						})
-						// 策略引擎
-						group.Group("/strategy", func(group *ghttp.RouterGroup) {
-							group.Bind(strategyController.Strategy.SetList)
-							group.Bind(strategyController.Strategy.SetEdit)
-							group.Bind(strategyController.Strategy.SetDelete)
-							group.Bind(strategyController.Strategy.SetStatus)
-							group.Bind(strategyController.Strategy.List)
-							group.Bind(strategyController.Strategy.Edit)
-							group.Bind(strategyController.Strategy.Delete)
-							group.Bind(strategyController.Strategy.Status)
-							group.Bind(strategyController.Strategy.Test)
-							group.Bind(strategyController.Strategy.EventSchemaList)
-							group.Bind(strategyController.Strategy.EventSchemaEdit)
-							group.Bind(strategyController.Strategy.EventSchemaDelete)
-							group.Bind(strategyController.Strategy.EventSchemaStatus)
-							group.Bind(strategyController.Strategy.ActionList)
-							group.Bind(strategyController.Strategy.ActionEdit)
-							group.Bind(strategyController.Strategy.ActionDelete)
-							group.Bind(strategyController.Strategy.ActionStatus)
-							group.Bind(strategyController.Strategy.LogList)
-							group.Bind(strategyController.Strategy.IngestLogList)
-							group.Bind(strategyController.Strategy.OutputLogList)
-							group.Bind(strategyController.Strategy.EventQueueList)
-							group.Bind(strategyController.Strategy.EventQueueRetry)
-							group.Bind(strategyController.Strategy.RuntimeStats)
-						})
-						// 安全检测
-						group.Group("/security", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Security.EventList)
-							group.Bind(admin.Security.EventStatus)
-							group.Bind(admin.Security.BlockIpList)
-							group.Bind(admin.Security.BlockIpEdit)
-							group.Bind(admin.Security.BlockIpDelete)
-							group.Bind(admin.Security.AccountUnlock)
-							group.Bind(admin.Security.Stats)
 						})
 						// 会员管理
 						group.Group("/member", func(group *ghttp.RouterGroup) {
@@ -432,9 +356,6 @@ var (
 			// 启动定时任务引擎
 			if err := service.CronEngine().Start(ctx); err != nil {
 				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
-			}
-			if err := service.DataIntegrationRunner().Start(ctx); err != nil {
-				g.Log().Warningf(ctx, "启动数据集成 Runner 失败: %v", err)
 			}
 
 			s.Run()

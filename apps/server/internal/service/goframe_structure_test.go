@@ -25,9 +25,7 @@ func TestGoFrameStructureDoesNotUseLogicLayer(t *testing.T) {
 func TestRefactoredServicesDoNotDependOnApiContract(t *testing.T) {
 	serviceDir := currentTestDir(t)
 	for _, fileName := range []string{
-		filepath.Join("agent", "agent.go"),
 		filepath.Join("system", "app_config.go"),
-		"rule_agent.go",
 	} {
 		filePath := filepath.Join(serviceDir, fileName)
 		parsed, err := parser.ParseFile(token.NewFileSet(), filePath, nil, parser.ImportsOnly)

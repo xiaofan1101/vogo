@@ -11,7 +11,6 @@ import (
 	"vogo/api/admin/member"
 	"vogo/api/admin/monitor"
 	"vogo/api/admin/platform"
-	"vogo/api/admin/strategy"
 	"vogo/api/admin/system"
 	"vogo/api/admin/tenant"
 )
@@ -76,24 +75,6 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		{content.PortalMemberProfileRes{}, []string{"Id", "LevelId"}},
 		{commerce.CommerceInvoiceItem{}, []string{"AttachmentId"}},
 		{commerce.CommerceContractItem{}, []string{"AttachmentId"}},
-		{strategy.StrategySetItem{}, []string{"Id"}},
-		{strategy.StrategyItem{}, []string{"Id", "SetId"}},
-		{strategy.StrategyActionItem{}, []string{"Id", "RuleId"}},
-		{strategy.StrategyEditRes{}, []string{"Id"}},
-		{strategy.DataIntegrationFieldTemplateItem{}, []string{"Id"}},
-		{strategy.DataIntegrationFieldTemplateEditRes{}, []string{"Id"}},
-		{strategy.StrategyEventSchemaItem{}, []string{"Id"}},
-		{strategy.StrategyEventSchemaEditRes{}, []string{"Id"}},
-		{strategy.StrategyActionDefinition{}, []string{"Id"}},
-		{strategy.StrategyActionEditRes{}, []string{"Id"}},
-		{strategy.StrategyLogItem{}, []string{"Id", "RuleId"}},
-		{strategy.StrategyIngestLogItem{}, []string{"Id", "SourceId"}},
-		{strategy.StrategyOutputLogItem{}, []string{"Id", "SinkId"}},
-		{strategy.StrategyEventQueueItem{}, []string{"Id"}},
-		{strategy.DataIntegrationIngestRes{}, []string{"EventId"}},
-		{strategy.SecurityEventItem{}, []string{"Id", "UserId", "MatchedRuleId", "HandledBy"}},
-		{strategy.SecurityBlockIpItem{}, []string{"Id"}},
-		{strategy.SecurityBlockIpEditRes{}, []string{"Id"}},
 	} {
 		for _, field := range item.fields {
 			assertJSONStringTag(item.target, field)
@@ -107,7 +88,6 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		{system.RoleItem{}, []string{"DeptIds"}},
 		{system.RoleMenuIdsRes{}, []string{"MenuIds"}},
 		{system.UserItem{}, []string{"RoleIds", "DeptScopeIds"}},
-		{strategy.DataIntegrationIngestRes{}, []string{"RuleIds"}},
 	} {
 		for _, field := range item.fields {
 			assertStringSlice(item.target, field)

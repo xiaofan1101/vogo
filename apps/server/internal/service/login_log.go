@@ -67,9 +67,6 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 		}).Insert()
 		return err
 	})
-	if err == nil {
-		Security().RecordLoginSignal(ctx, tenantId, username, success, msg)
-	}
 	return err
 }
 

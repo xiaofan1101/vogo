@@ -130,7 +130,7 @@ func OperLog(r *ghttp.Request) {
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
-	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms,strategy,data-integration")
+	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true

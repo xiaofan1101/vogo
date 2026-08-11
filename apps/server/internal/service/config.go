@@ -39,10 +39,7 @@ func systemRuntimeConfigKeys() map[string]string {
 		"auth.rememberAccountEnabled":          "后台登录页记住账号显示控制",
 		"security.login.maxFailedAttempts":     "登录失败自动锁定阈值",
 		"security.login.lockMinutes":           "登录失败自动锁定时长",
-		"security.request.blockHighRisk":       "高风险安全探测自动阻断",
 		"security.password.forceChangeOnReset": "重置密码后强制改密",
-		"security.ipBlock.defaultMinutes":      "安全封禁默认时长",
-		"security.rateLimit.perMinute":         "后台接口按来源限流阈值",
 		"upload.driver":                        "附件上传存储驱动",
 		"upload.maxSizeMb":                     "附件上传大小上限",
 		"upload.allowedExt":                    "附件上传允许后缀",
@@ -59,7 +56,6 @@ func systemRuntimeConfigKeys() map[string]string {
 		"sys.log.module":                       "操作日志模块过滤",
 		"audit.loginLog.retentionDays":         "登录日志清理保留天数",
 		"audit.operLog.retentionDays":          "操作日志清理保留天数",
-		"audit.securityEvent.retentionDays":    "安全事件清理保留天数",
 		"audit.cronLog.retentionDays":          "任务日志清理保留天数",
 	}
 }

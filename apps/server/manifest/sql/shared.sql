@@ -483,268 +483,7 @@ CREATE TABLE shared.sys_login_log (
     login_time timestamp with time zone DEFAULT now(),
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (id)
 );
--- shared.sys_rule_set
-CREATE TABLE shared.sys_rule_set (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    scope character varying(16) DEFAULT 'tenant'::character varying NOT NULL,
-    name character varying(128) NOT NULL,
-    code character varying(128) NOT NULL,
-    scene character varying(32) DEFAULT 'risk'::character varying NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_rule_set_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule
-CREATE TABLE shared.sys_rule (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    set_id bigint DEFAULT 0 NOT NULL,
-    scope character varying(16) DEFAULT 'tenant'::character varying NOT NULL,
-    name character varying(128) NOT NULL,
-    code character varying(128) DEFAULT ''::character varying NOT NULL,
-    event_type character varying(128) NOT NULL,
-    decision_type character varying(32) DEFAULT 'event'::character varying NOT NULL,
-    decision character varying(16) DEFAULT 'allow'::character varying NOT NULL,
-    condition_expression text DEFAULT 'true'::text NOT NULL,
-    condition_json jsonb DEFAULT '{}'::jsonb NOT NULL,
-    priority integer DEFAULT 0 NOT NULL,
-    stop_on_match boolean DEFAULT false NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_rule_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule_action
-CREATE TABLE shared.sys_rule_action (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    rule_id bigint NOT NULL,
-    action_type character varying(64) NOT NULL,
-    action_params jsonb DEFAULT '{}'::jsonb NOT NULL,
-    sort integer DEFAULT 0 NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_rule_action_pkey PRIMARY KEY (id)
-);
--- shared.sys_data_integration_field_template
-CREATE TABLE shared.sys_data_integration_field_template (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    scope character varying(16) DEFAULT 'tenant'::character varying NOT NULL,
-    event_type character varying(128) NOT NULL,
-    title character varying(128) NOT NULL,
-    fields jsonb DEFAULT '[]'::jsonb NOT NULL,
-    examples jsonb DEFAULT '[]'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_data_integration_field_template_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule_action_definition
-CREATE TABLE shared.sys_rule_action_definition (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    scope character varying(16) DEFAULT 'tenant'::character varying NOT NULL,
-    action_type character varying(128) NOT NULL,
-    executor_type character varying(64) NOT NULL,
-    action_group character varying(64) DEFAULT 'custom'::character varying NOT NULL,
-    title character varying(128) NOT NULL,
-    description text DEFAULT ''::text NOT NULL,
-    async_only boolean DEFAULT false NOT NULL,
-    param_schema jsonb DEFAULT '{}'::jsonb NOT NULL,
-    config_schema jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_rule_action_definition_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule_execution_log
-CREATE TABLE shared.sys_rule_execution_log (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    rule_id bigint,
-    event_type character varying(128) DEFAULT ''::character varying NOT NULL,
-    decision character varying(16) DEFAULT 'allow'::character varying NOT NULL,
-    matched boolean DEFAULT false NOT NULL,
-    input jsonb DEFAULT '{}'::jsonb NOT NULL,
-    output jsonb DEFAULT '{}'::jsonb NOT NULL,
-    action_result jsonb DEFAULT '[]'::jsonb NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    duration integer DEFAULT 0 NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT sys_rule_execution_log_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule_event_queue
-CREATE TABLE shared.sys_rule_event_queue (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    event_type character varying(128) NOT NULL,
-    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
-    retry_count integer DEFAULT 0 NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    scheduled_at timestamp with time zone DEFAULT now(),
-    processed_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT sys_rule_event_queue_pkey PRIMARY KEY (id)
-);
--- shared.sys_data_integration_source
-CREATE TABLE shared.sys_data_integration_source (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    name character varying(128) NOT NULL,
-    code character varying(128) NOT NULL,
-    source_type character varying(32) NOT NULL,
-    config jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_data_integration_source_pkey PRIMARY KEY (id)
-);
--- shared.sys_data_integration_clean_task
-CREATE TABLE shared.sys_data_integration_clean_task (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    source_id bigint NOT NULL,
-    name character varying(128) NOT NULL,
-    code character varying(128) NOT NULL,
-    event_type character varying(128) NOT NULL,
-    config jsonb DEFAULT '{}'::jsonb NOT NULL,
-    clean_enabled boolean DEFAULT false NOT NULL,
-    clean_config jsonb DEFAULT '{}'::jsonb NOT NULL,
-    clean_error_policy character varying(16) DEFAULT 'skip'::character varying NOT NULL,
-    dispatch_config jsonb DEFAULT '{"targets":[{"type":"strategy_engine","enabled":true}],"mode":"parallel","failurePolicy":"continue"}'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_data_integration_clean_task_pkey PRIMARY KEY (id)
-);
--- shared.sys_data_integration_sink
-CREATE TABLE shared.sys_data_integration_sink (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    name character varying(128) NOT NULL,
-    code character varying(128) NOT NULL,
-    sink_type character varying(32) NOT NULL,
-    config jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_data_integration_sink_pkey PRIMARY KEY (id)
-);
--- shared.sys_data_integration_clean_log
-CREATE TABLE shared.sys_data_integration_clean_log (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    source_id bigint DEFAULT 0 NOT NULL,
-    source_code character varying(128) DEFAULT ''::character varying NOT NULL,
-    event_type character varying(128) DEFAULT ''::character varying NOT NULL,
-    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
-    decision character varying(16) DEFAULT ''::character varying NOT NULL,
-    matched_rule_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT sys_data_integration_clean_log_pkey PRIMARY KEY (id)
-);
--- shared.sys_rule_output_log
-CREATE TABLE shared.sys_rule_output_log (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    sink_id bigint DEFAULT 0 NOT NULL,
-    sink_code character varying(128) DEFAULT ''::character varying NOT NULL,
-    sink_type character varying(32) DEFAULT ''::character varying NOT NULL,
-    event_type character varying(128) DEFAULT ''::character varying NOT NULL,
-    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status character varying(16) DEFAULT 'success'::character varying NOT NULL,
-    error text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT sys_rule_output_log_pkey PRIMARY KEY (id)
-);
--- shared.sys_security_event
-CREATE TABLE shared.sys_security_event (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    event_type character varying(128) DEFAULT ''::character varying NOT NULL,
-    attack_type character varying(64) DEFAULT ''::character varying NOT NULL,
-    risk_level character varying(16) DEFAULT 'low'::character varying NOT NULL,
-    risk_score integer DEFAULT 0 NOT NULL,
-    source_ip character varying(64) DEFAULT ''::character varying NOT NULL,
-    username character varying(64) DEFAULT ''::character varying NOT NULL,
-    user_id bigint DEFAULT 0,
-    path character varying(512) DEFAULT ''::character varying NOT NULL,
-    method character varying(16) DEFAULT ''::character varying NOT NULL,
-    user_agent character varying(512) DEFAULT ''::character varying NOT NULL,
-    evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
-    status character varying(16) DEFAULT 'open'::character varying NOT NULL,
-    matched_rule_id bigint DEFAULT 0,
-    handled_by bigint DEFAULT 0,
-    handled_remark text DEFAULT ''::text NOT NULL,
-    handled_at timestamp with time zone,
-    created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT sys_security_event_pkey PRIMARY KEY (id)
-);
--- shared.sys_security_ip_block
-CREATE TABLE shared.sys_security_ip_block (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    ip character varying(64) NOT NULL,
-    reason character varying(255) DEFAULT ''::character varying NOT NULL,
-    source character varying(32) DEFAULT 'manual'::character varying NOT NULL,
-    expires_at timestamp with time zone,
-    status smallint DEFAULT 1 NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_security_ip_block_pkey PRIMARY KEY (id)
-);
+
 -- shared.sys_security_account_lock
 CREATE TABLE shared.sys_security_account_lock (
     id bigint NOT NULL,
@@ -928,51 +667,7 @@ CREATE INDEX idx_sys_log_user_id ON shared.sys_log USING btree (user_id);
 CREATE INDEX idx_sys_login_log_login_time ON shared.sys_login_log USING btree (login_time);
 CREATE INDEX idx_sys_login_log_tenant_id ON shared.sys_login_log USING btree (tenant_id);
 CREATE INDEX idx_sys_login_log_username ON shared.sys_login_log USING btree (username);
--- shared.sys_rule_set indexes
-CREATE INDEX idx_sys_rule_set_tenant_scene ON shared.sys_rule_set USING btree (tenant_id, scene, status);
-CREATE UNIQUE INDEX uk_sys_rule_set_code ON shared.sys_rule_set USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
--- shared.sys_rule indexes
-CREATE INDEX idx_sys_rule_set_id ON shared.sys_rule USING btree (tenant_id, set_id);
-CREATE INDEX idx_sys_rule_tenant_event ON shared.sys_rule USING btree (tenant_id, event_type, status);
-CREATE INDEX idx_sys_rule_priority ON shared.sys_rule USING btree (priority);
-CREATE UNIQUE INDEX uk_sys_rule_code ON shared.sys_rule USING btree (tenant_id, code) WHERE ((deleted_at IS NULL) AND ((code)::text <> ''::text));
--- shared.sys_rule_action indexes
-CREATE INDEX idx_sys_rule_action_rule ON shared.sys_rule_action USING btree (tenant_id, rule_id);
--- shared.sys_data_integration_field_template indexes
-CREATE INDEX idx_sys_data_integration_field_template_type ON shared.sys_data_integration_field_template USING btree (tenant_id, event_type, status);
-CREATE UNIQUE INDEX uk_sys_data_integration_field_template_type ON shared.sys_data_integration_field_template USING btree (tenant_id, event_type) WHERE (deleted_at IS NULL);
--- shared.sys_rule_action_definition indexes
-CREATE INDEX idx_sys_rule_action_definition_group ON shared.sys_rule_action_definition USING btree (tenant_id, action_group, status);
-CREATE UNIQUE INDEX uk_sys_rule_action_definition_type ON shared.sys_rule_action_definition USING btree (tenant_id, action_type) WHERE (deleted_at IS NULL);
--- shared.sys_rule_execution_log indexes
-CREATE INDEX idx_sys_rule_execution_log_created ON shared.sys_rule_execution_log USING btree (tenant_id, created_at);
-CREATE INDEX idx_sys_rule_execution_log_rule ON shared.sys_rule_execution_log USING btree (tenant_id, rule_id);
--- shared.sys_rule_event_queue indexes
-CREATE INDEX idx_sys_rule_event_queue_status ON shared.sys_rule_event_queue USING btree (status, scheduled_at);
-CREATE INDEX idx_sys_rule_event_queue_tenant ON shared.sys_rule_event_queue USING btree (tenant_id);
--- shared.sys_data_integration_source indexes
-CREATE INDEX idx_sys_data_integration_source_type ON shared.sys_data_integration_source USING btree (tenant_id, source_type, status);
-CREATE UNIQUE INDEX uk_sys_data_integration_source_code ON shared.sys_data_integration_source USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
--- shared.sys_data_integration_clean_task indexes
-CREATE INDEX idx_sys_data_integration_clean_task_source ON shared.sys_data_integration_clean_task USING btree (tenant_id, source_id, status);
-CREATE INDEX idx_sys_data_integration_clean_task_event ON shared.sys_data_integration_clean_task USING btree (tenant_id, event_type, status);
-CREATE UNIQUE INDEX uk_sys_data_integration_clean_task_code ON shared.sys_data_integration_clean_task USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
--- shared.sys_data_integration_sink indexes
-CREATE INDEX idx_sys_data_integration_sink_type ON shared.sys_data_integration_sink USING btree (tenant_id, sink_type, status);
-CREATE UNIQUE INDEX uk_sys_data_integration_sink_code ON shared.sys_data_integration_sink USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
--- shared.sys_data_integration_clean_log indexes
-CREATE INDEX idx_sys_data_integration_clean_log_created ON shared.sys_data_integration_clean_log USING btree (tenant_id, created_at);
-CREATE INDEX idx_sys_data_integration_clean_log_source ON shared.sys_data_integration_clean_log USING btree (tenant_id, source_code, event_type);
--- shared.sys_rule_output_log indexes
-CREATE INDEX idx_sys_rule_output_log_created ON shared.sys_rule_output_log USING btree (tenant_id, created_at);
-CREATE INDEX idx_sys_rule_output_log_source ON shared.sys_rule_output_log USING btree (tenant_id, sink_code, status);
--- shared.sys_security_event indexes
-CREATE INDEX idx_sys_security_event_attack ON shared.sys_security_event USING btree (tenant_id, attack_type);
-CREATE INDEX idx_sys_security_event_created ON shared.sys_security_event USING btree (tenant_id, created_at);
-CREATE INDEX idx_sys_security_event_ip ON shared.sys_security_event USING btree (tenant_id, source_ip);
-CREATE INDEX idx_sys_security_event_status ON shared.sys_security_event USING btree (tenant_id, status);
--- shared.sys_security_ip_block indexes
-CREATE UNIQUE INDEX uk_sys_security_ip_block ON shared.sys_security_ip_block USING btree (tenant_id, ip) WHERE (deleted_at IS NULL);
+
 -- shared.sys_security_account_lock indexes
 CREATE INDEX idx_sys_security_account_lock_user ON shared.sys_security_account_lock USING btree (tenant_id, username);
 -- shared.tenant_member indexes
@@ -1064,49 +759,6 @@ ALTER TABLE shared.sys_log FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_login_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_login_log ON shared.sys_login_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_login_log FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE shared.sys_rule_set ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_set ON shared.sys_rule_set USING ((((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text) OR (((scope)::text = 'platform'::text) AND ((tenant_id)::text = 'default'::text))));
-ALTER TABLE shared.sys_rule_set FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule ON shared.sys_rule USING ((((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text) OR (((scope)::text = 'platform'::text) AND ((tenant_id)::text = 'default'::text))));
-ALTER TABLE shared.sys_rule FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule_action ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_action ON shared.sys_rule_action USING ((((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text) OR ((tenant_id)::text = 'default'::text)));
-ALTER TABLE shared.sys_rule_action FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_data_integration_field_template ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_data_integration_field_template ON shared.sys_data_integration_field_template USING ((((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text) OR (((scope)::text = 'platform'::text) AND ((tenant_id)::text = 'default'::text))));
-ALTER TABLE shared.sys_data_integration_field_template FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule_action_definition ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_action_definition ON shared.sys_rule_action_definition USING ((((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text) OR (((scope)::text = 'platform'::text) AND ((tenant_id)::text = 'default'::text))));
-ALTER TABLE shared.sys_rule_action_definition FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule_execution_log ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_execution_log ON shared.sys_rule_execution_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_rule_execution_log FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule_event_queue ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_event_queue ON shared.sys_rule_event_queue USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_rule_event_queue FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_data_integration_source ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_data_integration_source ON shared.sys_data_integration_source USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_data_integration_source FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_data_integration_clean_task ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_data_integration_clean_task ON shared.sys_data_integration_clean_task USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_data_integration_clean_task FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_data_integration_sink ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_data_integration_sink ON shared.sys_data_integration_sink USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_data_integration_sink FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_data_integration_clean_log ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_data_integration_clean_log ON shared.sys_data_integration_clean_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_data_integration_clean_log FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_rule_output_log ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_rule_output_log ON shared.sys_rule_output_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_rule_output_log FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_security_event ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_security_event ON shared.sys_security_event USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_security_event FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_security_ip_block ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_security_ip_block ON shared.sys_security_ip_block USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_security_ip_block FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_security_account_lock ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_security_account_lock ON shared.sys_security_account_lock USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_security_account_lock FORCE ROW LEVEL SECURITY;
@@ -1198,24 +850,6 @@ COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
-COMMENT ON TABLE shared.sys_rule_set IS '策略引擎策略集表';
-COMMENT ON TABLE shared.sys_rule IS '策略引擎策略表';
-COMMENT ON TABLE shared.sys_rule_action IS '策略引擎动作表';
-COMMENT ON TABLE shared.sys_data_integration_field_template IS '数据集成字段模板表';
-COMMENT ON TABLE shared.sys_rule_action_definition IS '策略引擎动作定义表';
-COMMENT ON TABLE shared.sys_rule_execution_log IS '策略执行日志表';
-COMMENT ON TABLE shared.sys_rule_event_queue IS '策略异步事件队列表';
-COMMENT ON TABLE shared.sys_data_integration_source IS '数据集成数据源表';
-COMMENT ON TABLE shared.sys_data_integration_clean_task IS '数据集成数据清洗任务表';
-COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_enabled IS '是否启用数据清洗';
-COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_config IS '数据清洗可视化配置';
-COMMENT ON COLUMN shared.sys_data_integration_clean_task.clean_error_policy IS '清洗失败策略: skip=记录失败并跳过 keep_raw=输出原始数据到下游 stop_task=停止任务';
-COMMENT ON COLUMN shared.sys_data_integration_clean_task.dispatch_config IS '清洗后多下游分发配置';
-COMMENT ON TABLE shared.sys_data_integration_sink IS '数据集成输出目标表';
-COMMENT ON TABLE shared.sys_data_integration_clean_log IS '数据集成清洗日志表';
-COMMENT ON TABLE shared.sys_rule_output_log IS '策略引擎输出日志表';
-COMMENT ON TABLE shared.sys_security_event IS '安全攻击检测事件表';
-COMMENT ON TABLE shared.sys_security_ip_block IS '安全 IP 封禁表';
 COMMENT ON TABLE shared.sys_security_account_lock IS '安全账号锁定表';
 COMMENT ON TABLE shared.tenant_member IS '租户业务会员表';
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
@@ -1243,10 +877,7 @@ VALUES
   (120025, 'default', 'auth', '允许记住账号', 'auth.rememberAccountEnabled', 'true', 'boolean', 1, 5, '后台登录页是否允许记住账号', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120011, 'default', 'security', '登录失败锁定次数', 'security.login.maxFailedAttempts', '5', 'number', 1, 1, '同一账号连续失败达到该次数后进入锁定流程', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120012, 'default', 'security', '账号锁定分钟数', 'security.login.lockMinutes', '30', 'number', 1, 2, '登录失败触发锁定后的默认锁定时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120013, 'default', 'security', '阻断高风险请求', 'security.request.blockHighRisk', 'true', 'boolean', 1, 3, '安全检测命中高风险后是否直接阻断', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120014, 'default', 'security', '重置后强制改密', 'security.password.forceChangeOnReset', 'true', 'boolean', 1, 4, '管理员重置密码后要求用户首次登录修改密码', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120015, 'default', 'security', '默认封禁分钟数', 'security.ipBlock.defaultMinutes', '60', 'number', 1, 5, '安全封禁动作默认封禁时长', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120016, 'default', 'security', '接口限流每分钟请求数', 'security.rateLimit.perMinute', '600', 'number', 1, 6, '单来源默认接口访问限流阈值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120014, 'default', 'security', '重置后强制改密', 'security.password.forceChangeOnReset', 'true', 'boolean', 1, 3, '管理员重置密码后要求用户首次登录修改密码', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120051, 'default', 'upload', '默认存储驱动', 'upload.driver', 'local', 'select', 1, 1, '附件上传默认存储驱动', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1260,11 +891,10 @@ VALUES
   (120075, 'default', 'object-storage', 'OSS Endpoint', 'upload.oss.endpoint', '', 'string', 1, 5, 'OSS Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120076, 'default', 'object-storage', 'OSS Bucket', 'upload.oss.bucket', '', 'string', 1, 6, 'OSS Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120077, 'default', 'object-storage', 'OSS 公开访问域名', 'upload.oss.publicBaseUrl', '', 'string', 1, 7, 'OSS 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms,strategy,data-integration', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120064, 'default', 'audit', '安全事件保留天数', 'audit.securityEvent.retentionDays', '365', 'number', 1, 4, '安全检测事件默认保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 5, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_menu
 INSERT INTO shared.admin_menu (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1312,25 +942,7 @@ VALUES
   (803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration', '#/views/system/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (900, 'default', 0, 1, '0/', 'About', '关于', '/about', '#/views/_core/about/index.vue', 'lucide:copyright', 2, '', '', FALSE, FALSE, 1, 9999, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1100, 'default', 0, 1, '0/', 'DataIntegration', '数据集成', '/data-integration', '', 'lucide:database', 1, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1000, 'default', 0, 1, '0/', 'StrategyEngine', '策略引擎', '/strategy', '', 'lucide:workflow', 1, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1300, 'default', 0, 1, '0/', 'AgentManagement', 'Agent 管理', '/agent', '', 'lucide:server-cog', 1, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1302, 'default', 1300, 2, '0/1300/', 'AgentNode', '节点管理', '/agent/node', '#/views/agent/node/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1001, 'default', 1000, 2, '0/1000/', 'StrategyWorkbench', '工作台', '/strategy/workbench', '#/views/strategy/workbench/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1008, 'default', 1100, 2, '0/1100/', 'DataIntegrationSource', '数据源', '/data-integration/source', '#/views/data-integration/source/index.vue', 'lucide:database', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1014, 'default', 1100, 2, '0/1100/', 'DataIntegrationClean', '数据清洗', '/data-integration/clean', '#/views/data-integration/clean/index.vue', 'lucide:wand-sparkles', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1003, 'default', 1100, 2, '0/1100/', 'DataIntegrationFieldTemplate', '字段模板', '/data-integration/field-template', '#/views/data-integration/field-template/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1015, 'default', 1100, 2, '0/1100/', 'DataIntegrationConfig', '数据集成配置', '/data-integration/config', '#/views/data-integration/config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1002, 'default', 1000, 2, '0/1000/', 'StrategyList', '策略管理', '/strategy/list', '#/views/strategy/list/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1009, 'default', 1000, 2, '0/1000/', 'StrategyEventSchema', '事件模型', '/strategy/event-schema', '#/views/strategy/event-schema/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1004, 'default', 1000, 2, '0/1000/', 'StrategyActionList', '动作定义', '/strategy/action', '#/views/strategy/action/index.vue', 'lucide:shield-check', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1005, 'default', 1000, 2, '0/1000/', 'StrategyTestRunner', '测试运行', '/strategy/test', '#/views/strategy/test/index.vue', 'lucide:play-circle', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1006, 'default', 1000, 2, '0/1000/', 'StrategyExecutionLog', '执行日志', '/strategy/log', '#/views/strategy/log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1007, 'default', 1000, 2, '0/1000/', 'StrategySecurityDetection', '安全检测', '/strategy/security', '#/views/strategy/security/index.vue', 'lucide:shield-alert', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1010, 'default', 1000, 2, '0/1000/', 'StrategyIngestLog', '接入日志', '/strategy/ingest-log', '#/views/strategy/ingest-log/index.vue', 'lucide:inbox', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1012, 'default', 1000, 2, '0/1000/', 'StrategyOutputLog', '输出日志', '/strategy/output-log', '#/views/strategy/output-log/index.vue', 'lucide:logs', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1013, 'default', 1000, 2, '0/1000/', 'StrategyEventQueue', '事件队列', '/strategy/event-queue', '#/views/strategy/event-queue/index.vue', 'lucide:refresh-cw', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1017, 'default', 1000, 2, '0/1000/', 'StrategyConfig', '策略配置', '/strategy/config', '#/views/strategy/config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', '查看分析统计', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2010, 'default', 201, 3, '0/200/201/', 'UserList', '查看用户', '', '', '', 3, 'system:user:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2011, 'default', 201, 3, '0/200/201/', 'UserAdd', '新增用户', '', '', '', 3, 'system:user:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1384,69 +996,7 @@ VALUES
   (2102, 'default', 210, 3, '0/200/210/', 'NoticeEdit', '编辑通知公告', '', '', '', 3, 'system:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2103, 'default', 210, 3, '0/200/210/', 'NoticeDelete', '删除通知公告', '', '', '', 3, 'system:notice:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2104, 'default', 210, 3, '0/200/210/', 'NoticeStatus', '启停通知公告', '', '', '', 3, 'system:notice:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10020, 'default', 1002, 3, '0/1000/1002/', 'StrategySetList', '查看策略集', '', '', '', 3, 'strategy:set:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10021, 'default', 1002, 3, '0/1000/1002/', 'StrategySetAdd', '新增策略集', '', '', '', 3, 'strategy:set:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10022, 'default', 1002, 3, '0/1000/1002/', 'StrategySetEdit', '编辑策略集', '', '', '', 3, 'strategy:set:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10023, 'default', 1002, 3, '0/1000/1002/', 'StrategySetDelete', '删除策略集', '', '', '', 3, 'strategy:set:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10024, 'default', 1002, 3, '0/1000/1002/', 'StrategySetStatus', '启停策略集', '', '', '', 3, 'strategy:set:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10030, 'default', 1002, 3, '0/1000/1002/', 'StrategyListButton', '查看策略', '', '', '', 3, 'strategy:policy:list', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10031, 'default', 1002, 3, '0/1000/1002/', 'StrategyAdd', '新增策略', '', '', '', 3, 'strategy:policy:add', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10032, 'default', 1002, 3, '0/1000/1002/', 'StrategyEdit', '编辑策略', '', '', '', 3, 'strategy:policy:edit', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10033, 'default', 1002, 3, '0/1000/1002/', 'StrategyDelete', '删除策略', '', '', '', 3, 'strategy:policy:delete', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10034, 'default', 1002, 3, '0/1000/1002/', 'StrategyStatus', '启停策略', '', '', '', 3, 'strategy:policy:status', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100900, 'default', 1009, 3, '0/1000/1009/', 'StrategyEventSchemaListButton', '查看事件模型', '', '', '', 3, 'strategy:event-schema:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100901, 'default', 1009, 3, '0/1000/1009/', 'StrategyEventSchemaAddButton', '新增事件模型', '', '', '', 3, 'strategy:event-schema:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100902, 'default', 1009, 3, '0/1000/1009/', 'StrategyEventSchemaEditButton', '编辑事件模型', '', '', '', 3, 'strategy:event-schema:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100903, 'default', 1009, 3, '0/1000/1009/', 'StrategyEventSchemaDeleteButton', '删除事件模型', '', '', '', 3, 'strategy:event-schema:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100904, 'default', 1009, 3, '0/1000/1009/', 'StrategyEventSchemaStatusButton', '启停事件模型', '', '', '', 3, 'strategy:event-schema:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10040, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionListButton', '查看动作定义', '', '', '', 3, 'strategy:action:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10041, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionAddButton', '新增动作定义', '', '', '', 3, 'strategy:action:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10042, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionEditButton', '编辑动作定义', '', '', '', 3, 'strategy:action:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10043, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionDeleteButton', '删除动作定义', '', '', '', 3, 'strategy:action:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10044, 'default', 1004, 3, '0/1000/1004/', 'StrategyActionStatusButton', '启停动作定义', '', '', '', 3, 'strategy:action:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10050, 'default', 1005, 3, '0/1000/1005/', 'StrategyTest', '测试策略', '', '', '', 3, 'strategy:policy:test', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10060, 'default', 1006, 3, '0/1000/1006/', 'StrategyLogList', '查看策略日志', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10070, 'default', 1007, 3, '0/1000/1007/', 'SecurityEventList', '查看安全事件', '', '', '', 3, 'security:event:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10071, 'default', 1007, 3, '0/1000/1007/', 'SecurityEventStatus', '处理安全事件', '', '', '', 3, 'security:event:status', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10072, 'default', 1007, 3, '0/1000/1007/', 'SecurityBlockIpList', '查看IP封禁', '', '', '', 3, 'security:block-ip:list', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10073, 'default', 1007, 3, '0/1000/1007/', 'SecurityBlockIpAdd', '新增IP封禁', '', '', '', 3, 'security:block-ip:add', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10074, 'default', 1007, 3, '0/1000/1007/', 'SecurityBlockIpEdit', '编辑IP封禁', '', '', '', 3, 'security:block-ip:edit', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10075, 'default', 1007, 3, '0/1000/1007/', 'SecurityBlockIpDelete', '删除IP封禁', '', '', '', 3, 'security:block-ip:delete', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10076, 'default', 1007, 3, '0/1000/1007/', 'SecurityAccountUnlock', '解锁账号', '', '', '', 3, 'security:account:unlock', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10077, 'default', 1007, 3, '0/1000/1007/', 'SecurityStats', '查看安全统计', '', '', '', 3, 'security:stats', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10080, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceListButton', '查看数据源', '', '', '', 3, 'data-integration:source:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10081, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceAddButton', '新增数据源', '', '', '', 3, 'data-integration:source:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10082, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceEditButton', '编辑数据源', '', '', '', 3, 'data-integration:source:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10083, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceDeleteButton', '删除数据源', '', '', '', 3, 'data-integration:source:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10084, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceStatusButton', '启停数据源', '', '', '', 3, 'data-integration:source:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10085, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSourceTestButton', '测试数据源', '', '', '', 3, 'data-integration:source:test', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10090, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkListButton', '查看输出目标', '', '', '', 3, 'data-integration:sink:list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10091, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkAddButton', '新增输出目标', '', '', '', 3, 'data-integration:sink:add', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10092, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkEditButton', '编辑输出目标', '', '', '', 3, 'data-integration:sink:edit', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10093, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkDeleteButton', '删除输出目标', '', '', '', 3, 'data-integration:sink:delete', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10094, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkStatusButton', '启停输出目标', '', '', '', 3, 'data-integration:sink:status', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10095, 'default', 1008, 3, '0/1100/1008/', 'DataIntegrationSinkTestButton', '测试输出目标', '', '', '', 3, 'data-integration:sink:test', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10140, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanListButton', '查看数据清洗', '', '', '', 3, 'data-integration:clean:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10141, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanAddButton', '新增数据清洗', '', '', '', 3, 'data-integration:clean:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10142, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanEditButton', '编辑数据清洗', '', '', '', 3, 'data-integration:clean:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10143, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanDeleteButton', '删除数据清洗', '', '', '', 3, 'data-integration:clean:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10144, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanStatusButton', '启停数据清洗', '', '', '', 3, 'data-integration:clean:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10145, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanTestButton', '测试数据清洗', '', '', '', 3, 'data-integration:clean:test', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10146, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanSampleButton', '采样数据清洗字段', '', '', '', 3, 'data-integration:clean:sample', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13014, 'default', 1014, 3, '0/1100/1014/', 'DataIntegrationCleanFieldListButton', '查看采集字段', '', '', '', 3, 'agent:field:list', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13010, 'default', 1302, 3, '0/1300/1302/', 'AgentListButton', '查看Agent', '', '', '', 3, 'agent:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13011, 'default', 1302, 3, '0/1300/1302/', 'AgentApproveButton', '批准Agent', '', '', '', 3, 'agent:approve', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13012, 'default', 1302, 3, '0/1300/1302/', 'AgentDispatchButton', '调度Agent', '', '', '', 3, 'agent:dispatch', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (13013, 'default', 1302, 3, '0/1300/1302/', 'AgentRejectButton', '拒绝Agent', '', '', '', 3, 'agent:reject', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100300, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateListButton', '查看字段模板', '', '', '', 3, 'data-integration:field-template:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100301, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateAddButton', '新增字段模板', '', '', '', 3, 'data-integration:field-template:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100302, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateEditButton', '编辑字段模板', '', '', '', 3, 'data-integration:field-template:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100303, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateDeleteButton', '删除字段模板', '', '', '', 3, 'data-integration:field-template:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (100304, 'default', 1003, 3, '0/1100/1003/', 'DataIntegrationFieldTemplateStatusButton', '启停字段模板', '', '', '', 3, 'data-integration:field-template:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10100, 'default', 1010, 3, '0/1000/1010/', 'StrategyIngestLogList', '查看接入日志', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10120, 'default', 1012, 3, '0/1000/1012/', 'StrategyOutputLogList', '查看输出日志', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10130, 'default', 1013, 3, '0/1000/1013/', 'StrategyEventQueueList', '查看事件队列', '', '', '', 3, 'strategy:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (10131, 'default', 1013, 3, '0/1000/1013/', 'StrategyEventQueueRetry', '重试事件队列', '', '', '', 3, 'strategy:log:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+
   (3010, 'default', 301, 3, '0/300/301/', 'OnlineList', '查看在线用户', '', '', '', 3, 'monitor:online:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3011, 'default', 301, 3, '0/300/301/', 'OnlineKick', '踢出在线用户', '', '', '', 3, 'monitor:online:kick', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3021, 'default', 302, 3, '0/300/302/', 'ServerView', '查看服务监控', '', '', '', 3, 'monitor:server:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1588,15 +1138,6 @@ VALUES
   (11003, 'default', 1, 208, NOW()),
   (11004, 'default', 1, 209, NOW()),
   (11005, 'default', 1, 210, NOW()),
-  (11067, 'default', 1, 1100, NOW()),
-  (11045, 'default', 1, 1000, NOW()),
-  (11046, 'default', 1, 1001, NOW()),
-  (11047, 'default', 1, 1002, NOW()),
-  (11048, 'default', 1, 1003, NOW()),
-  (11049, 'default', 1, 1004, NOW()),
-  (11050, 'default', 1, 1005, NOW()),
-  (11051, 'default', 1, 1006, NOW()),
-  (11052, 'default', 1, 1007, NOW()),
   (11006, 'default', 1, 300, NOW()),
   (11007, 'default', 1, 301, NOW()),
   (11008, 'default', 1, 302, NOW()),
@@ -1627,20 +1168,6 @@ VALUES
   (11032, 'default', 1, 2102, NOW()),
   (11033, 'default', 1, 2103, NOW()),
   (11034, 'default', 1, 2104, NOW()),
-  (11053, 'default', 1, 10021, NOW()),
-  (11054, 'default', 1, 10022, NOW()),
-  (11055, 'default', 1, 10023, NOW()),
-  (11056, 'default', 1, 10024, NOW()),
-  (11057, 'default', 1, 10031, NOW()),
-  (11058, 'default', 1, 10032, NOW()),
-  (11059, 'default', 1, 10033, NOW()),
-  (11060, 'default', 1, 10034, NOW()),
-  (11061, 'default', 1, 10050, NOW()),
-  (11062, 'default', 1, 10071, NOW()),
-  (11063, 'default', 1, 10073, NOW()),
-  (11064, 'default', 1, 10074, NOW()),
-  (11065, 'default', 1, 10075, NOW()),
-  (11066, 'default', 1, 10076, NOW()),
   (11035, 'default', 1, 3011, NOW()),
   (11036, 'default', 1, 3031, NOW()),
   (11037, 'default', 1, 3032, NOW()),
@@ -1662,65 +1189,6 @@ VALUES
   (12010, 'default', 1, 2080, NOW()),
   (12011, 'default', 1, 2090, NOW()),
   (12012, 'default', 1, 2100, NOW()),
-  (12025, 'default', 1, 10020, NOW()),
-  (12026, 'default', 1, 10030, NOW()),
-  (12072, 'default', 1, 1009, NOW()),
-  (12073, 'default', 1, 100900, NOW()),
-  (12074, 'default', 1, 100901, NOW()),
-  (12075, 'default', 1, 100902, NOW()),
-  (12076, 'default', 1, 100903, NOW()),
-  (12077, 'default', 1, 100904, NOW()),
-  (12067, 'default', 1, 10040, NOW()),
-  (12068, 'default', 1, 10041, NOW()),
-  (12069, 'default', 1, 10042, NOW()),
-  (12070, 'default', 1, 10043, NOW()),
-  (12071, 'default', 1, 10044, NOW()),
-  (12027, 'default', 1, 10060, NOW()),
-  (12028, 'default', 1, 10070, NOW()),
-  (12029, 'default', 1, 10072, NOW()),
-  (12030, 'default', 1, 10077, NOW()),
-  (12031, 'default', 1, 1008, NOW()),
-  (12032, 'default', 1, 10080, NOW()),
-  (12033, 'default', 1, 10081, NOW()),
-  (12034, 'default', 1, 10082, NOW()),
-  (12035, 'default', 1, 10083, NOW()),
-  (12036, 'default', 1, 10084, NOW()),
-  (12037, 'default', 1, 10085, NOW()),
-  (12039, 'default', 1, 10090, NOW()),
-  (12040, 'default', 1, 10091, NOW()),
-  (12041, 'default', 1, 10092, NOW()),
-  (12042, 'default', 1, 10093, NOW()),
-  (12043, 'default', 1, 10094, NOW()),
-  (12044, 'default', 1, 10095, NOW()),
-  (12052, 'default', 1, 1014, NOW()),
-  (12059, 'default', 1, 1015, NOW()),
-  (12053, 'default', 1, 10140, NOW()),
-  (12054, 'default', 1, 10141, NOW()),
-  (12055, 'default', 1, 10142, NOW()),
-  (12056, 'default', 1, 10143, NOW()),
-  (12057, 'default', 1, 10144, NOW()),
-  (12058, 'default', 1, 10145, NOW()),
-  (12060, 'default', 1, 10146, NOW()),
-  (12045, 'default', 1, 1010, NOW()),
-  (12046, 'default', 1, 10100, NOW()),
-  (12047, 'default', 1, 1012, NOW()),
-  (12048, 'default', 1, 10120, NOW()),
-  (12049, 'default', 1, 1013, NOW()),
-  (12050, 'default', 1, 10130, NOW()),
-  (12051, 'default', 1, 10131, NOW()),
-  (12061, 'default', 1, 1300, NOW()),
-  (12087, 'default', 1, 1302, NOW()),
-  (12079, 'default', 1, 13010, NOW()),
-  (12081, 'default', 1, 13011, NOW()),
-  (12082, 'default', 1, 13012, NOW()),
-  (12083, 'default', 1, 13013, NOW()),
-  (12084, 'default', 1, 13014, NOW()),
-  (12080, 'default', 1, 1017, NOW()),
-  (12062, 'default', 1, 100300, NOW()),
-  (12063, 'default', 1, 100301, NOW()),
-  (12064, 'default', 1, 100302, NOW()),
-  (12065, 'default', 1, 100303, NOW()),
-  (12066, 'default', 1, 100304, NOW()),
   (12013, 'default', 1, 3010, NOW()),
   (12014, 'default', 1, 3021, NOW()),
   (12015, 'default', 1, 3030, NOW()),
@@ -1790,91 +1258,7 @@ INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES
   (1, 'default', 1, 1, NOW()),
   (2, 'default', 2, 2, NOW());
--- seed: shared.sys_rule_set
-INSERT INTO shared.sys_rule_set (id, tenant_id, scope, name, code, scene, status, sort, remark, created_by, created_at)
-VALUES
-  (100001, 'default', 'platform', '安全攻击检测', 'security_attack_detection', 'security', 1, 1, '内置安全攻击检测策略集', 1, NOW()),
-  (100002, 'default', 'platform', '登录风控', 'login_risk_control', 'risk', 1, 2, '账号登录和暴力破解风控策略集', 1, NOW()),
-  (100003, 'default', 'platform', '会员营销自动化', 'member_marketing', 'marketing', 1, 3, '会员积分、等级和营销自动化策略集', 1, NOW());
--- seed: shared.sys_data_integration_field_template
-INSERT INTO shared.sys_data_integration_field_template (id, tenant_id, scope, event_type, title, fields, examples, status, remark, created_by, created_at)
-VALUES
-  (101001, 'default', 'platform', 'security.request', '后台请求安全检测',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"path","type":"string","title":"请求路径"},{"name":"method","type":"string","title":"请求方法"},{"name":"ip","type":"string","title":"来源IP"},{"name":"sourceIp","type":"string","title":"来源IP"},{"name":"userAgent","type":"string","title":"User-Agent"},{"name":"attackType","type":"string","title":"攻击类型"},{"name":"riskLevel","type":"string","title":"风险等级"},{"name":"riskScore","type":"int","title":"风险分"},{"name":"count","type":"int","title":"窗口计数"}]'::jsonb,
-   '[{"tenantId":"default","path":"/api/v1/admin/member/list","sourceIp":"127.0.0.1","riskScore":90,"attackType":"sql_injection_probe"}]'::jsonb,
-   1, '平台默认安全检测事件模型', 1, NOW()),
-  (101002, 'default', 'platform', 'data.ingest', '通用数据接入',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"sourceCode","type":"string","title":"数据源编码"},{"name":"sourceType","type":"string","title":"数据源类型"},{"name":"payload","type":"object","title":"接入数据"},{"name":"data","type":"object","title":"接入数据别名"}]'::jsonb,
-   '[{"tenantId":"default","sourceCode":"risk-http","sourceType":"http","payload":{"amount":1000,"ip":"127.0.0.1"}}]'::jsonb,
-   1, '外部 HTTP/Kafka/S3 等通用接入事件模型', 1, NOW()),
-  (101003, 'default', 'platform', 'auth.login', '后台登录',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"username","type":"string","title":"账号"},{"name":"ip","type":"string","title":"来源IP"},{"name":"success","type":"bool","title":"是否成功"},{"name":"count","type":"int","title":"窗口计数"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","username":"admin","ip":"127.0.0.1","success":false,"count":6}]'::jsonb,
-   1, '后台登录风控事件模型', 1, NOW()),
-  (101004, 'default', 'platform', 'member.login', '会员登录',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"username","type":"string","title":"会员账号"},{"name":"ip","type":"string","title":"来源IP"},{"name":"success","type":"bool","title":"是否成功"},{"name":"count","type":"int","title":"窗口计数"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","username":"member001","ip":"127.0.0.1","success":true}]'::jsonb,
-   1, '会员登录事件模型', 1, NOW()),
-  (101005, 'default', 'platform', 'auth.login.failed', '后台登录失败',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"username","type":"string","title":"账号"},{"name":"ip","type":"string","title":"来源IP"},{"name":"sourceIp","type":"string","title":"来源IP"},{"name":"userAgent","type":"string","title":"User-Agent"},{"name":"count","type":"int","title":"窗口计数"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","username":"admin","sourceIp":"127.0.0.1","count":6,"riskScore":30}]'::jsonb,
-   1, '登录失败聚合检测事件模型', 1, NOW()),
-  (101006, 'default', 'platform', 'permission.denied', '后台权限拒绝',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"path","type":"string","title":"请求路径"},{"name":"method","type":"string","title":"请求方法"},{"name":"ip","type":"string","title":"来源IP"},{"name":"sourceIp","type":"string","title":"来源IP"},{"name":"username","type":"string","title":"账号"},{"name":"userId","type":"int","title":"用户ID"},{"name":"errorCode","type":"int","title":"错误码"},{"name":"count","type":"int","title":"窗口计数"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","path":"/api/v1/admin/tenant/list","method":"GET","sourceIp":"127.0.0.1","count":5,"riskScore":60}]'::jsonb,
-   1, '越权探测和权限拒绝聚合事件模型', 1, NOW()),
-  (101007, 'default', 'platform', 'cron.task.finished', '定时任务完成',
-   '[{"name":"tenantId","type":"string","title":"租户ID"},{"name":"taskName","type":"string","title":"任务名称"},{"name":"invokeTarget","type":"string","title":"调用目标"},{"name":"status","type":"string","title":"状态"},{"name":"statusCode","type":"int","title":"状态码"},{"name":"duration","type":"int","title":"耗时毫秒"},{"name":"error","type":"string","title":"错误信息"},{"name":"riskScore","type":"int","title":"风险分"}]'::jsonb,
-   '[{"tenantId":"default","taskName":"策略事件队列处理","invokeTarget":"strategy_event_queue","status":"failed","statusCode":2,"error":"timeout"}]'::jsonb,
-   1, '任务日志接入和异常检测事件模型', 1, NOW());
--- seed: shared.sys_rule_action_definition
-INSERT INTO shared.sys_rule_action_definition (id, tenant_id, scope, action_type, executor_type, action_group, title, description, async_only, param_schema, config_schema, status, remark, created_by, created_at)
-VALUES
-  (102001, 'default', 'platform', 'output.send', 'output.send', 'output', '发送到输出目标', '将策略命中的告警发送到 HTTP/Kafka/飞书等输出目标', TRUE, '{"sinkCode":"string","message":"string","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102002, 'default', 'platform', 'webhook.call', 'webhook.call', 'system', '调用 HTTPS Webhook', '只允许异步 HTTPS Webhook', TRUE, '{"url":"string","method":"string","timeoutSeconds":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102003, 'default', 'platform', 'system.write_log', 'system.write_log', 'system', '写系统日志', '', FALSE, '{"title":"string","content":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102004, 'default', 'platform', 'security.block_ip', 'security.block_ip', 'security', '封禁 IP', '按 ip/sourceIp 封禁来源 IP', FALSE, '{"ip":"string","reason":"string","expiresMinutes":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102005, 'default', 'platform', 'security.lock_account', 'security.lock_account', 'security', '锁定账号', '', FALSE, '{"username":"string","userId":"int","reason":"string","expiresMinutes":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102006, 'default', 'platform', 'security.write_event', 'security.write_event', 'security', '写安全事件', '', FALSE, '{"attackType":"string","riskLevel":"string","riskScore":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102007, 'default', 'platform', 'risk.deny', 'risk.deny', 'risk', '拒绝操作', '', FALSE, '{"reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102008, 'default', 'platform', 'risk.review', 'risk.review', 'risk', '要求审核', '', FALSE, '{"reason":"string","queue":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102009, 'default', 'platform', 'risk.challenge', 'risk.challenge', 'risk', '要求二次校验', '', FALSE, '{"challengeType":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102010, 'default', 'platform', 'member.add_points', 'member.add_points', 'member', '增加会员积分', '', FALSE, '{"memberId":"int","points":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102011, 'default', 'platform', 'member.deduct_points', 'member.deduct_points', 'member', '扣减会员积分', '', FALSE, '{"memberId":"int","points":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102012, 'default', 'platform', 'member.adjust_level', 'member.adjust_level', 'member', '调整会员等级', '', FALSE, '{"memberId":"int","levelId":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102013, 'default', 'platform', 'member.disable', 'member.disable', 'member', '停用会员', '', FALSE, '{"memberId":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102014, 'default', 'platform', 'member.record_event', 'member.record_event', 'member', '记录会员事件', '', TRUE, '{"event":"string","memberId":"int","payload":"object"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102015, 'default', 'platform', 'system.notice', 'system.notice', 'system', '发送通知公告', '', TRUE, '{"title":"string","content":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102016, 'default', 'platform', 'system.trigger_cron', 'system.trigger_cron', 'system', '触发定时任务', '', TRUE, '{"invokeTarget":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102017, 'default', 'platform', 'security.alert', 'security.alert', 'security', '发送安全告警', '', TRUE, '{"sinkCode":"string","message":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102018, 'default', 'platform', 'security.kick_session', 'security.kick_session', 'security', '踢出在线会话', '', FALSE, '{"userId":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102019, 'default', 'platform', 'security.force_password_change', 'security.force_password_change', 'security', '强制改密', '', FALSE, '{"username":"string","userId":"int"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102020, 'default', 'platform', 'security.raise_risk', 'security.raise_risk', 'security', '提升风险等级', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW()),
-  (102021, 'default', 'platform', 'risk.mark_risk', 'risk.mark_risk', 'risk', '标记风险', '', FALSE, '{"riskLevel":"string","riskScore":"int","reason":"string"}'::jsonb, '{}'::jsonb, 1, '', 1, NOW());
--- seed: shared.sys_data_integration_sink
-INSERT INTO shared.sys_data_integration_sink (id, tenant_id, name, code, sink_type, config, status, remark, created_by, created_at)
-VALUES
-  (105001, 'default', '默认日志输出目标', 'strategy-log', 'log', '{"level":"warning"}'::jsonb, 1, '策略引擎默认内置输出目标', 1, NOW());
--- seed: shared.sys_data_integration_source
-INSERT INTO shared.sys_data_integration_source (id, tenant_id, name, code, source_type, config, status, remark, created_by, created_at)
-VALUES
-  (104001, 'default', 'HTTP 通用数据源', 'risk-http', 'http', '{"token":""}'::jsonb, 1, '外部系统可通过 /api/v1/data-integration/ingest 推送事件，事件模型由请求 eventType 或 payload.eventType 决定', 1, NOW());
--- seed: shared.sys_rule
-INSERT INTO shared.sys_rule (id, tenant_id, set_id, scope, name, code, event_type, decision_type, decision, condition_expression, condition_json, priority, stop_on_match, status, remark, created_by, created_at)
-VALUES
-  (103001, 'default', 100001, 'platform', '高危安全请求阻断', 'security_request_high_risk_deny', 'security.request', 'sync', 'deny', 'riskScore >= 85', '{}'::jsonb, 100, TRUE, 1, '内置 SQL 注入、路径穿越、SSRF 等高危探测阻断策略', 1, NOW()),
-  (103002, 'default', 100002, 'platform', '登录失败次数过多锁定账号', 'auth_login_failed_lock', 'auth.login.failed', 'event', 'challenge', 'count >= 5', '{}'::jsonb, 90, TRUE, 1, '5 分钟内登录失败达到阈值后锁定账号', 1, NOW()),
-  (103003, 'default', 100001, 'platform', '权限拒绝频繁探测', 'permission_denied_probe_review', 'permission.denied', 'event', 'review', 'count >= 5 || riskScore >= 60', '{}'::jsonb, 80, TRUE, 1, '越权探测和权限拒绝聚合告警', 1, NOW()),
-  (103004, 'default', 100001, 'platform', '外部接入高风险事件', 'data_ingest_high_risk_review', 'data.ingest', 'event', 'review', 'riskScore >= 80', '{}'::jsonb, 70, TRUE, 1, '外部 HTTP/Kafka/S3 接入数据的通用高风险告警策略', 1, NOW()),
-  (103005, 'default', 100001, 'platform', '定时任务失败告警', 'cron_task_failed_alert', 'cron.task.finished', 'event', 'review', 'status == "failed" || error != ""', '{}'::jsonb, 60, TRUE, 1, '任务日志异常接入后的默认告警策略', 1, NOW());
--- seed: shared.sys_rule_action
-INSERT INTO shared.sys_rule_action (id, tenant_id, rule_id, action_type, action_params, sort, status, created_by, created_at)
-VALUES
-  (103101, 'default', 103001, 'output.send', '{"sinkCode":"strategy-log","message":"高危安全请求已阻断"}'::jsonb, 0, 1, 1, NOW()),
-  (103102, 'default', 103002, 'security.lock_account', '{"reason":"登录失败次数过多","expiresMinutes":30}'::jsonb, 0, 1, 1, NOW()),
-  (103103, 'default', 103003, 'output.send', '{"sinkCode":"strategy-log","message":"权限拒绝频繁探测"}'::jsonb, 0, 1, 1, NOW()),
-  (103104, 'default', 103004, 'output.send', '{"sinkCode":"strategy-log","message":"外部接入高风险事件"}'::jsonb, 0, 1, 1, NOW()),
-  (103105, 'default', 103005, 'output.send', '{"sinkCode":"strategy-log","message":"定时任务执行失败"}'::jsonb, 0, 1, 1, NOW());
+
 -- seed: shared.cms_block
 INSERT INTO shared.cms_block (id, tenant_id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1890,9 +1274,7 @@ INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cro
 VALUES
   (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (804, 'default', '策略事件队列处理', 'strategy', 'strategy_event_queue', '0 */1 * * * *', 0, FALSE, 1, 0, '处理异步策略事件队列', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (805, 'default', '数据集成数据源拉取', 'data-integration', 'data_integration_source_poll', '0 */5 * * * *', 0, FALSE, 1, 1, '轮询 S3/日志等非流式数据清洗，Kafka 由输入 Runner 常驻消费', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

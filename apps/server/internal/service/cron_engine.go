@@ -65,13 +65,11 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
-		"cleanExpiredLogs":             cleanExpiredLogs,
-		"refreshConfigCache":           refreshConfigCache,
-		"tenant_expire_check":          TenantCron().CheckExpire,
-		"tenant_expire_notify":         TenantCron().NotifyExpiring,
-		"attachment_delete_queue":      Attachment().ProcessDeleteQueue,
-		"strategy_event_queue":         Rule().ProcessEventQueue,
-		"data_integration_source_poll": Rule().ProcessDataIntegrationSources,
+		"cleanExpiredLogs":        cleanExpiredLogs,
+		"refreshConfigCache":      refreshConfigCache,
+		"tenant_expire_check":     TenantCron().CheckExpire,
+		"tenant_expire_notify":    TenantCron().NotifyExpiring,
+		"attachment_delete_queue": Attachment().ProcessDeleteQueue,
 	}
 }
 
@@ -210,41 +208,6 @@ func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTar
 			g.Log().Warningf(ctx, "定时任务 [%s] 写入结束日志失败: %v", name, err)
 		}
 	}
-	if err := s.emitCronRuleEvent(ctx, tenantId, name, invokeTarget, status, errText, duration); err != nil {
-		g.Log().Warningf(ctx, "定时任务 [%s] 策略引擎事件处理失败: %v", name, err)
-	}
-}
-
-func (s *sCronEngine) emitCronRuleEvent(ctx context.Context, tenantId, name, invokeTarget string, status int, errText string, duration time.Duration) error {
-	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		payload := map[string]any{
-			"tenantId":     normalizeTenantId(tenantId),
-			"taskName":     name,
-			"invokeTarget": invokeTarget,
-			"status":       cronRuleStatusText(status),
-			"statusCode":   status,
-			"success":      status == 1,
-			"duration":     int64(duration.Milliseconds()),
-			"error":        errText,
-		}
-		_, err := Rule().Decide(ctx, RuleInput{
-			TenantId:  normalizeTenantId(tenantId),
-			EventType: "cron.task.finished",
-			Context:   payload,
-		})
-		return err
-	})
-}
-
-func cronRuleStatusText(status int) string {
-	switch status {
-	case 1:
-		return "success"
-	case 2:
-		return "failed"
-	default:
-		return "unknown"
-	}
 }
 
 // AddTask 添加一个调度任务
@@ -367,7 +330,7 @@ func tenantIdFromContext(ctx context.Context) string {
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "strategy_event_queue", "data_integration_source_poll":
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue":
 		return true
 	default:
 		return false
@@ -388,8 +351,6 @@ func cleanExpiredLogs(ctx context.Context) error {
 			operCutoff := retentionCutoff(ctx, "audit.operLog.retentionDays", 180)
 			loginCutoff := retentionCutoff(ctx, "audit.loginLog.retentionDays", 180)
 			cronCutoff := retentionCutoff(ctx, "audit.cronLog.retentionDays", 180)
-			securityCutoff := retentionCutoff(ctx, "audit.securityEvent.retentionDays", 365)
-
 			_, err := dao.SysLog.Ctx(ctx).Where("created_at < ?", operCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理操作日志失败: %w", err)
@@ -402,10 +363,6 @@ func cleanExpiredLogs(ctx context.Context) error {
 			_, err = dao.SysCronLog.Ctx(ctx).Where("started_at < ?", cronCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理定时任务日志失败: %w", err)
-			}
-			_, err = dao.SysSecurityEvent.Ctx(ctx).Where("created_at < ?", securityCutoff).Delete()
-			if err != nil {
-				return fmt.Errorf("清理安全事件失败: %w", err)
 			}
 			return nil
 		}); err != nil {

@@ -27,49 +27,6 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(restore.Request, "TenantBackupRestoreReq")
 		t.Assert(restore.Permission, "tenant:backup:restore")
 
-		dataSource := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data-integration/source/list")
-		t.Assert(dataSource.Request, "DataIntegrationSourceListReq")
-		t.Assert(dataSource.Permission, "data-integration:source:list")
-
-		sink := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data-integration/sink/list")
-		t.Assert(sink.Request, "DataIntegrationSinkListReq")
-		t.Assert(sink.Permission, "data-integration:sink:list")
-
-		agent := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/agent/list")
-		t.Assert(agent.Request, "AgentListReq")
-		t.Assert(agent.Permission, "agent:list")
-
-		agentApprove := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/agent/approve")
-		t.Assert(agentApprove.Request, "AgentApproveReq")
-		t.Assert(agentApprove.Permission, "agent:approve")
-
-		oldAgent := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/execution/agent/list")
-		t.Assert(oldAgent.Request, "")
-
-		ingest := findEndpoint(spec.Endpoints, "POST", "/api/v1/data-integration/ingest")
-		t.Assert(ingest.Request, "DataIntegrationIngestReq")
-		t.Assert(ingest.Permission, "public")
-
-		oldDataSource := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data/source/list")
-		t.Assert(oldDataSource.Request, "")
-
-		oldSink := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/data-integration/output-source/list")
-		t.Assert(oldSink.Request, "")
-
-		strategy := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/strategy/list")
-		t.Assert(strategy.Request, "StrategyListReq")
-		t.Assert(strategy.Permission, "strategy:policy:list")
-
-		eventSchema := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/strategy/event-schema/list")
-		t.Assert(eventSchema.Request, "StrategyEventSchemaListReq")
-		t.Assert(eventSchema.Permission, "strategy:event-schema:list")
-
-		oldRule := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/rule/list")
-		t.Assert(oldRule.Request, "")
-
-		oldRuleIngest := findEndpoint(spec.Endpoints, "POST", "/api/v1/rule/ingest")
-		t.Assert(oldRuleIngest.Request, "")
-
 		userInfo := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/user/info")
 		t.Assert(userInfo.Request, "GetUserInfoReq")
 		t.Assert(userInfo.Permission, "exempt")

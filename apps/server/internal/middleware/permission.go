@@ -90,69 +90,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/notice/delete": {codes: []string{"system:notice:delete"}},
 	"POST /admin/notice/status": {codes: []string{"system:notice:status"}},
 
-	"GET /admin/strategy/set/list":    {codes: []string{"strategy:set:list"}},
-	"POST /admin/strategy/set/edit":   {createCode: "strategy:set:add", updateCode: "strategy:set:edit"},
-	"POST /admin/strategy/set/delete": {codes: []string{"strategy:set:delete"}},
-	"POST /admin/strategy/set/status": {codes: []string{"strategy:set:status"}},
-
-	"GET /admin/data-integration/source/list":    {codes: []string{"data-integration:source:list"}},
-	"POST /admin/data-integration/source/edit":   {createCode: "data-integration:source:add", updateCode: "data-integration:source:edit"},
-	"POST /admin/data-integration/source/delete": {codes: []string{"data-integration:source:delete"}},
-	"POST /admin/data-integration/source/status": {codes: []string{"data-integration:source:status"}},
-	"POST /admin/data-integration/source/test":   {codes: []string{"data-integration:source:test"}},
-
-	"GET /admin/data-integration/clean/list":    {codes: []string{"data-integration:clean:list"}},
-	"POST /admin/data-integration/clean/edit":   {createCode: "data-integration:clean:add", updateCode: "data-integration:clean:edit"},
-	"POST /admin/data-integration/clean/delete": {codes: []string{"data-integration:clean:delete"}},
-	"POST /admin/data-integration/clean/status": {codes: []string{"data-integration:clean:status"}},
-	"POST /admin/data-integration/clean/test":   {codes: []string{"data-integration:clean:test"}},
-	"POST /admin/data-integration/clean/sample": {codes: []string{"data-integration:clean:sample"}},
-
-	"GET /admin/data-integration/sink/list":    {codes: []string{"data-integration:sink:list"}},
-	"POST /admin/data-integration/sink/edit":   {createCode: "data-integration:sink:add", updateCode: "data-integration:sink:edit"},
-	"POST /admin/data-integration/sink/delete": {codes: []string{"data-integration:sink:delete"}},
-	"POST /admin/data-integration/sink/status": {codes: []string{"data-integration:sink:status"}},
-	"POST /admin/data-integration/sink/test":   {codes: []string{"data-integration:sink:test"}},
-
-	"GET /admin/data-integration/field-template/list":    {codes: []string{"data-integration:field-template:list"}},
-	"POST /admin/data-integration/field-template/edit":   {createCode: "data-integration:field-template:add", updateCode: "data-integration:field-template:edit"},
-	"POST /admin/data-integration/field-template/delete": {codes: []string{"data-integration:field-template:delete"}},
-	"POST /admin/data-integration/field-template/status": {codes: []string{"data-integration:field-template:status"}},
-
-	"GET /admin/agent/list":       {codes: []string{"agent:list"}},
-	"POST /admin/agent/approve":   {codes: []string{"agent:approve"}},
-	"POST /admin/agent/dispatch":  {codes: []string{"agent:dispatch"}},
-	"POST /admin/agent/reject":    {codes: []string{"agent:reject"}},
-	"GET /admin/agent/field/list": {codes: []string{"agent:field:list"}},
-
-	"GET /admin/strategy/list":                 {codes: []string{"strategy:policy:list"}},
-	"POST /admin/strategy/edit":                {createCode: "strategy:policy:add", updateCode: "strategy:policy:edit"},
-	"POST /admin/strategy/delete":              {codes: []string{"strategy:policy:delete"}},
-	"POST /admin/strategy/status":              {codes: []string{"strategy:policy:status"}},
-	"POST /admin/strategy/test":                {codes: []string{"strategy:policy:test"}},
-	"GET /admin/strategy/event-schema/list":    {codes: []string{"strategy:event-schema:list"}},
-	"POST /admin/strategy/event-schema/edit":   {createCode: "strategy:event-schema:add", updateCode: "strategy:event-schema:edit"},
-	"POST /admin/strategy/event-schema/delete": {codes: []string{"strategy:event-schema:delete"}},
-	"POST /admin/strategy/event-schema/status": {codes: []string{"strategy:event-schema:status"}},
-	"GET /admin/strategy/action/list":          {codes: []string{"strategy:action:list"}},
-	"POST /admin/strategy/action/edit":         {createCode: "strategy:action:add", updateCode: "strategy:action:edit"},
-	"POST /admin/strategy/action/delete":       {codes: []string{"strategy:action:delete"}},
-	"POST /admin/strategy/action/status":       {codes: []string{"strategy:action:status"}},
-	"GET /admin/strategy/log/list":             {codes: []string{"strategy:log:list"}},
-	"GET /admin/strategy/ingest-log/list":      {codes: []string{"strategy:log:list"}},
-	"GET /admin/strategy/output-log/list":      {codes: []string{"strategy:log:list"}},
-	"GET /admin/strategy/event-queue/list":     {codes: []string{"strategy:log:list"}},
-	"POST /admin/strategy/event-queue/retry":   {codes: []string{"strategy:log:retry"}},
-	"GET /admin/strategy/runtime/stats":        {codes: []string{"strategy:log:list"}},
-
-	"GET /admin/security/event/list":       {codes: []string{"security:event:list"}},
-	"POST /admin/security/event/status":    {codes: []string{"security:event:status"}},
-	"GET /admin/security/block-ip/list":    {codes: []string{"security:block-ip:list"}},
-	"POST /admin/security/block-ip/edit":   {createCode: "security:block-ip:add", updateCode: "security:block-ip:edit"},
-	"POST /admin/security/block-ip/delete": {codes: []string{"security:block-ip:delete"}},
-	"POST /admin/security/account/unlock":  {codes: []string{"security:account:unlock"}},
-	"GET /admin/security/stats":            {codes: []string{"security:stats"}},
-
 	"GET /admin/member/list":            {codes: []string{"member:tenant-member:list"}},
 	"POST /admin/member/edit":           {createCode: "member:tenant-member:add", updateCode: "member:tenant-member:edit"},
 	"POST /admin/member/delete":         {codes: []string{"member:tenant-member:delete"}},
@@ -293,7 +230,6 @@ func Permission(r *ghttp.Request) {
 
 	codes, ok := permissionCodesForRoute(r.Method, r.URL.Path, isUpdatePermissionRequest(r))
 	if !ok {
-		service.Security().RecordPermissionDenied(r.GetCtx(), r.URL.Path, r.Method)
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "接口未配置权限规则"))
 		return
 	}
@@ -305,7 +241,6 @@ func Permission(r *ghttp.Request) {
 		return
 	}
 	if !allowed {
-		service.Security().RecordPermissionDenied(r.GetCtx(), r.URL.Path, r.Method)
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无操作权限"))
 		return
 	}

@@ -81,18 +81,18 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		if user.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
 		}
-		if locked, reason, lockErr := Security().IsAccountLocked(ctx, tenantId, user.Username, user.Id); lockErr != nil {
+		if locked, reason, lockErr := AuthLock().IsLocked(ctx, tenantId, user.Username, user.Id); lockErr != nil {
 			return lockErr
 		} else if locked {
 			if strings.TrimSpace(reason) == "" {
-				reason = "账号已被风控锁定"
+				reason = "账号已锁定"
 			}
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), reason)
 		}
 
 		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
-			if recordErr := Security().RecordLoginFailure(ctx, tenantId, user.Username, user.Id); recordErr != nil {
-				g.Log().Warningf(ctx, "记录登录失败风控失败: %v", recordErr)
+			if recordErr := AuthLock().RecordFailure(ctx, tenantId, user.Username, user.Id); recordErr != nil {
+				g.Log().Warningf(ctx, "记录登录失败锁定失败: %v", recordErr)
 			}
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}

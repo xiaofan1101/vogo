@@ -68,18 +68,6 @@ func TestSystemStatusRoutesUseSystemNaming(t *testing.T) {
 	})
 }
 
-func TestPublicDataIntegrationIngestRouteUsesDataIntegrationNamespace(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
-		t.AssertNil(err)
-		text := string(source)
-
-		t.Assert(strings.Contains(text, `group.Group("/data-integration"`), true)
-		t.Assert(strings.Contains(text, `group.Bind(dataIntegrationController.DataIntegration.Ingest)`), true)
-		t.Assert(strings.Contains(text, `group.Bind(admin.Rule.Ingest)`), false)
-	})
-}
-
 func TestLogoutRouteIsMountedBeforeAdminAuth(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("cmd.go")
@@ -91,36 +79,5 @@ func TestLogoutRouteIsMountedBeforeAdminAuth(t *testing.T) {
 		t.AssertNE(logoutIndex, -1)
 		t.AssertNE(adminAuthIndex, -1)
 		t.AssertLT(logoutIndex, adminAuthIndex)
-	})
-}
-
-func TestDataIntegrationAgentWebSocketRouteIsMountedBeforeAdminAuth(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
-		t.AssertNil(err)
-		text := string(source)
-
-		wsIndex := strings.Index(text, `group.GET("/data-integration/agent/ws", service.DataIntegrationAgent().ServeWebSocket)`)
-		adminAuthIndex := strings.Index(text, `group.Middleware(middleware.AdminAuth)`)
-		t.AssertNE(wsIndex, -1)
-		t.AssertNE(adminAuthIndex, -1)
-		t.AssertLT(wsIndex, adminAuthIndex)
-	})
-}
-
-func TestDataIntegrationRoutesAreSeparatedFromStrategyEngine(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		source, err := os.ReadFile("cmd.go")
-		t.AssertNil(err)
-		text := string(source)
-
-		t.Assert(strings.Contains(text, `group.Group("/data-integration"`), true)
-		t.Assert(strings.Contains(text, `group.Group("/data")`), false)
-		t.Assert(strings.Contains(text, `group.Group("/strategy"`), true)
-		t.Assert(strings.Contains(text, `group.Group("/rule"`), false)
-		t.Assert(strings.Contains(text, `group.Bind(strategyController.Strategy.SetList)`), true)
-		t.Assert(strings.Contains(text, `group.Bind(admin.Rule.`), false)
-		t.Assert(strings.Contains(text, `group.GET("/rule-agent/ws"`), false)
-		t.Assert(strings.Contains(text, `group.GET("/data-agent/ws"`), false)
 	})
 }

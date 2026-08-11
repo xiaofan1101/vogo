@@ -42,17 +42,14 @@ func TestAdminApiModulesHaveControllerDirectories(t *testing.T) {
 	serverRoot := filepath.Clean(filepath.Join(adminDir, "..", "..", ".."))
 	apiAdminDir := filepath.Join(serverRoot, "api", "admin")
 	allowedModules := map[string]bool{
-		"agent":     true,
 		"commerce":  true,
 		"common":    true,
 		"content":   true,
 		"dashboard": true,
-		"data":      true,
 		"devtool":   true,
 		"member":    true,
 		"monitor":   true,
 		"platform":  true,
-		"strategy":  true,
 		"system":    true,
 		"tenant":    true,
 	}
@@ -89,12 +86,6 @@ func TestExtractedServiceDomainsHaveMatchingApiControllerServiceDirectories(t *t
 		controllerFile string
 		serviceFile    string
 	}{
-		{
-			name:           "agent",
-			apiFile:        filepath.Join("api", "admin", "agent", "agent.go"),
-			controllerFile: filepath.Join("internal", "controller", "admin", "agent", "agent.go"),
-			serviceFile:    filepath.Join("internal", "service", "agent", "agent.go"),
-		},
 		{
 			name:           "system",
 			apiFile:        filepath.Join("api", "admin", "system", "app_config.go"),

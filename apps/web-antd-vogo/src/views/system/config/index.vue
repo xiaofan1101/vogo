@@ -1,14 +1,14 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { onBeforeRouteLeave } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
-import { type ConfigApi, editConfigApi, getConfigListApi } from "#/api/system/config";
+import { type ConfigApi, editConfigApi, getConfigListApi } from '#/api/system/config';
 
-defineOptions({ name: "ConfigManagement" });
+defineOptions({ name: 'ConfigManagement' });
 
-type ConfigFieldType = "boolean" | "number" | "select" | "string" | "textarea";
+type ConfigFieldType = 'boolean' | 'number' | 'select' | 'string' | 'textarea';
 
 interface ConfigFieldSchema {
   defaultValue: boolean | number | string;
@@ -27,289 +27,260 @@ interface ConfigGroupSchema {
 
 const configGroups: ConfigGroupSchema[] = [
   {
-    groupName: "basic",
-    title: "基础配置",
+    groupName: 'basic',
+    title: '基础配置',
     fields: [
       {
-        defaultValue: "Vogo SaaS 平台",
-        key: "site.name",
-        label: "平台名称",
+        defaultValue: 'Vogo SaaS 平台',
+        key: 'site.name',
+        label: '平台名称',
         sort: 1,
-        type: "string",
+        type: 'string',
       },
       {
         defaultValue: true,
-        key: "site.adminEntryEnabled",
-        label: "显示后台入口",
+        key: 'site.adminEntryEnabled',
+        label: '显示后台入口',
         sort: 2,
-        type: "boolean",
+        type: 'boolean',
       },
       {
-        defaultValue: "/dashboard/analytics",
-        key: "tenant.defaultHomePath",
-        label: "默认首页路径",
+        defaultValue: '/dashboard/analytics',
+        key: 'tenant.defaultHomePath',
+        label: '默认首页路径',
         sort: 3,
-        type: "string",
+        type: 'string',
       },
       {
         defaultValue: false,
-        key: "system.maintenance.enabled",
-        label: "维护模式",
+        key: 'system.maintenance.enabled',
+        label: '维护模式',
         sort: 4,
-        type: "boolean",
+        type: 'boolean',
       },
       {
-        defaultValue: "系统维护中，请稍后再试",
-        key: "system.maintenance.message",
-        label: "维护提示文案",
+        defaultValue: '系统维护中，请稍后再试',
+        key: 'system.maintenance.message',
+        label: '维护提示文案',
         sort: 5,
-        type: "textarea",
+        type: 'textarea',
       },
       {
-        defaultValue: "Asia/Shanghai",
-        key: "system.timezone",
-        label: "系统时区",
+        defaultValue: 'Asia/Shanghai',
+        key: 'system.timezone',
+        label: '系统时区',
         sort: 6,
-        type: "string",
+        type: 'string',
       },
     ],
   },
   {
-    groupName: "auth",
-    title: "登录授权",
+    groupName: 'auth',
+    title: '登录授权',
     fields: [
       {
         defaultValue: 120,
-        key: "auth.accessTokenExpireMinutes",
-        label: "访问令牌有效分钟数",
+        key: 'auth.accessTokenExpireMinutes',
+        label: '访问令牌有效分钟数',
         sort: 1,
-        type: "number",
+        type: 'number',
       },
       {
         defaultValue: 7,
-        key: "auth.refreshTokenExpireDays",
-        label: "刷新令牌有效天数",
+        key: 'auth.refreshTokenExpireDays',
+        label: '刷新令牌有效天数',
         sort: 2,
-        type: "number",
+        type: 'number',
       },
       {
         defaultValue: false,
-        key: "auth.singleSessionOnly",
-        label: "单账号仅保留一个会话",
+        key: 'auth.singleSessionOnly',
+        label: '单账号仅保留一个会话',
         sort: 3,
-        type: "boolean",
+        type: 'boolean',
       },
       {
         defaultValue: true,
-        key: "auth.loginCaptchaEnabled",
-        label: "启用登录滑块验证",
+        key: 'auth.loginCaptchaEnabled',
+        label: '启用登录滑块验证',
         sort: 4,
-        type: "boolean",
+        type: 'boolean',
       },
       {
         defaultValue: true,
-        key: "auth.rememberAccountEnabled",
-        label: "允许记住账号",
+        key: 'auth.rememberAccountEnabled',
+        label: '允许记住账号',
         sort: 5,
-        type: "boolean",
+        type: 'boolean',
       },
     ],
   },
   {
-    groupName: "security",
-    title: "安全策略",
+    groupName: 'security',
+    title: '安全策略',
     fields: [
       {
         defaultValue: 5,
-        key: "security.login.maxFailedAttempts",
-        label: "登录失败锁定次数",
+        key: 'security.login.maxFailedAttempts',
+        label: '登录失败锁定次数',
         sort: 1,
-        type: "number",
+        type: 'number',
       },
       {
         defaultValue: 30,
-        key: "security.login.lockMinutes",
-        label: "账号锁定分钟数",
+        key: 'security.login.lockMinutes',
+        label: '账号锁定分钟数',
         sort: 2,
-        type: "number",
+        type: 'number',
       },
       {
         defaultValue: true,
-        key: "security.request.blockHighRisk",
-        label: "阻断高风险请求",
+        key: 'security.password.forceChangeOnReset',
+        label: '重置后强制改密',
         sort: 3,
-        type: "boolean",
-      },
-      {
-        defaultValue: true,
-        key: "security.password.forceChangeOnReset",
-        label: "重置后强制改密",
-        sort: 4,
-        type: "boolean",
-      },
-      {
-        defaultValue: 60,
-        key: "security.ipBlock.defaultMinutes",
-        label: "默认封禁分钟数",
-        sort: 5,
-        type: "number",
-      },
-      {
-        defaultValue: 600,
-        key: "security.rateLimit.perMinute",
-        label: "接口限流每分钟请求数",
-        sort: 6,
-        type: "number",
+        type: 'boolean',
       },
     ],
   },
   {
-    groupName: "upload",
-    title: "上传配置",
+    groupName: 'upload',
+    title: '上传配置',
     fields: [
       {
-        defaultValue: "local",
-        key: "upload.driver",
-        label: "默认存储驱动",
+        defaultValue: 'local',
+        key: 'upload.driver',
+        label: '默认存储驱动',
         options: [
-          { label: "本地存储", value: "local" },
-          { label: "S3", value: "s3" },
-          { label: "OSS", value: "oss" },
+          { label: '本地存储', value: 'local' },
+          { label: 'S3', value: 's3' },
+          { label: 'OSS', value: 'oss' },
         ],
         sort: 1,
-        type: "select",
+        type: 'select',
       },
       {
         defaultValue: 100,
-        key: "upload.maxSizeMb",
-        label: "上传大小上限 MB",
+        key: 'upload.maxSizeMb',
+        label: '上传大小上限 MB',
         sort: 2,
-        type: "number",
+        type: 'number',
       },
       {
-        defaultValue: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip",
-        key: "upload.allowedExt",
-        label: "允许文件后缀",
+        defaultValue: '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip',
+        key: 'upload.allowedExt',
+        label: '允许文件后缀',
         sort: 3,
-        type: "textarea",
+        type: 'textarea',
       },
       {
         defaultValue: 300,
-        key: "upload.signUrlExpireSeconds",
-        label: "签名链接有效秒数",
+        key: 'upload.signUrlExpireSeconds',
+        label: '签名链接有效秒数',
         sort: 4,
-        type: "number",
+        type: 'number',
       },
       {
-        defaultValue: "./resource/upload",
-        key: "upload.localPath",
-        label: "本地存储目录",
+        defaultValue: './resource/upload',
+        key: 'upload.localPath',
+        label: '本地存储目录',
         sort: 5,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "/api/v1/upload",
-        key: "upload.publicPrefix",
-        label: "本地访问前缀",
+        defaultValue: '/api/v1/upload',
+        key: 'upload.publicPrefix',
+        label: '本地访问前缀',
         sort: 6,
-        type: "string",
+        type: 'string',
       },
     ],
   },
   {
-    groupName: "object-storage",
-    title: "对象存储",
+    groupName: 'object-storage',
+    title: '对象存储',
     fields: [
       {
-        defaultValue: "",
-        key: "upload.s3.endpoint",
-        label: "S3 Endpoint",
+        defaultValue: '',
+        key: 'upload.s3.endpoint',
+        label: 'S3 Endpoint',
         sort: 1,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "",
-        key: "upload.s3.bucket",
-        label: "S3 Bucket",
+        defaultValue: '',
+        key: 'upload.s3.bucket',
+        label: 'S3 Bucket',
         sort: 2,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "us-east-1",
-        key: "upload.s3.region",
-        label: "S3 Region",
+        defaultValue: 'us-east-1',
+        key: 'upload.s3.region',
+        label: 'S3 Region',
         sort: 3,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "",
-        key: "upload.s3.publicBaseUrl",
-        label: "S3 公开访问域名",
+        defaultValue: '',
+        key: 'upload.s3.publicBaseUrl',
+        label: 'S3 公开访问域名',
         sort: 4,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "",
-        key: "upload.oss.endpoint",
-        label: "OSS Endpoint",
+        defaultValue: '',
+        key: 'upload.oss.endpoint',
+        label: 'OSS Endpoint',
         sort: 5,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "",
-        key: "upload.oss.bucket",
-        label: "OSS Bucket",
+        defaultValue: '',
+        key: 'upload.oss.bucket',
+        label: 'OSS Bucket',
         sort: 6,
-        type: "string",
+        type: 'string',
       },
       {
-        defaultValue: "",
-        key: "upload.oss.publicBaseUrl",
-        label: "OSS 公开访问域名",
+        defaultValue: '',
+        key: 'upload.oss.publicBaseUrl',
+        label: 'OSS 公开访问域名',
         sort: 7,
-        type: "string",
+        type: 'string',
       },
     ],
   },
   {
-    groupName: "audit",
-    title: "审计配置",
+    groupName: 'audit',
+    title: '审计配置',
     fields: [
       {
-        defaultValue:
-          "auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms,strategy,data-integration",
-        key: "sys.log.module",
-        label: "操作日志模块",
+        defaultValue: 'auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms',
+        key: 'sys.log.module',
+        label: '操作日志模块',
         sort: 1,
-        type: "textarea",
+        type: 'textarea',
       },
       {
         defaultValue: 180,
-        key: "audit.loginLog.retentionDays",
-        label: "登录日志保留天数",
+        key: 'audit.loginLog.retentionDays',
+        label: '登录日志保留天数',
         sort: 2,
-        type: "number",
+        type: 'number',
       },
       {
         defaultValue: 180,
-        key: "audit.operLog.retentionDays",
-        label: "操作日志保留天数",
+        key: 'audit.operLog.retentionDays',
+        label: '操作日志保留天数',
         sort: 3,
-        type: "number",
-      },
-      {
-        defaultValue: 365,
-        key: "audit.securityEvent.retentionDays",
-        label: "安全事件保留天数",
-        sort: 4,
-        type: "number",
+        type: 'number',
       },
       {
         defaultValue: 180,
-        key: "audit.cronLog.retentionDays",
-        label: "任务日志保留天数",
-        sort: 5,
-        type: "number",
+        key: 'audit.cronLog.retentionDays',
+        label: '任务日志保留天数',
+        sort: 4,
+        type: 'number',
       },
     ],
   },
@@ -317,7 +288,7 @@ const configGroups: ConfigGroupSchema[] = [
 
 const loading = ref(false);
 const savingAll = ref(false);
-const activeGroupKey = ref(configGroups[0]?.groupName ?? "");
+const activeGroupKey = ref(configGroups[0]?.groupName ?? '');
 const configItems = ref<Record<string, ConfigApi.Item>>({});
 const savedState = ref<Record<string, boolean | number | string>>({});
 const formState = reactive<Record<string, boolean | number | string>>({});
@@ -341,10 +312,10 @@ function fieldValue(field: ConfigFieldSchema) {
 }
 
 function normalizeValue(field: ConfigFieldSchema, value: string) {
-  if (field.type === "boolean") {
-    return value === "true";
+  if (field.type === 'boolean') {
+    return value === 'true';
   }
-  if (field.type === "number") {
+  if (field.type === 'number') {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : field.defaultValue;
   }
@@ -352,10 +323,10 @@ function normalizeValue(field: ConfigFieldSchema, value: string) {
 }
 
 function serializeFieldValue(field: ConfigFieldSchema, value: boolean | number | string) {
-  if (field.type === "boolean") {
-    return value ? "true" : "false";
+  if (field.type === 'boolean') {
+    return value ? 'true' : 'false';
   }
-  return String(value ?? "");
+  return String(value ?? '');
 }
 
 function serializeValue(field: ConfigFieldSchema) {
@@ -425,7 +396,7 @@ async function saveGroup(group: ConfigGroupSchema) {
       id: item?.id,
       key: field.key,
       name: field.label,
-      remark: item?.remark ?? "",
+      remark: item?.remark ?? '',
       sort: field.sort,
       status: item?.status ?? 1,
       type: field.type,
@@ -440,7 +411,7 @@ async function saveAllGroups() {
     for (const group of configGroups) {
       await saveGroup(group);
     }
-    message.success("保存成功");
+    message.success('保存成功');
     await loadData();
   } finally {
     savingAll.value = false;
@@ -453,11 +424,11 @@ function confirmDiscardChanges(onOk: () => void) {
     return;
   }
   Modal.confirm({
-    cancelText: "继续编辑",
-    content: "离开后未保存修改将失效。你可以先保存，或确认离开。",
-    okText: "离开",
+    cancelText: '继续编辑',
+    content: '离开后未保存修改将失效。你可以先保存，或确认离开。',
+    okText: '离开',
     onOk,
-    title: "有未保存的修改",
+    title: '有未保存的修改',
   });
 }
 
@@ -472,16 +443,16 @@ function handleBeforeUnload(event: BeforeUnloadEvent) {
     return;
   }
   event.preventDefault();
-  event.returnValue = "";
+  event.returnValue = '';
 }
 
 onMounted(() => {
   loadData();
-  window.addEventListener("beforeunload", handleBeforeUnload);
+  window.addEventListener('beforeunload', handleBeforeUnload);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener("beforeunload", handleBeforeUnload);
+  window.removeEventListener('beforeunload', handleBeforeUnload);
 });
 
 onBeforeRouteLeave((_to, _from, next) => {
@@ -490,12 +461,12 @@ onBeforeRouteLeave((_to, _from, next) => {
     return;
   }
   Modal.confirm({
-    cancelText: "继续编辑",
-    content: "离开后未保存修改将失效。你可以先保存，或确认离开。",
-    okText: "离开",
+    cancelText: '继续编辑',
+    content: '离开后未保存修改将失效。你可以先保存，或确认离开。',
+    okText: '离开',
     onCancel: () => next(false),
     onOk: () => next(),
-    title: "有未保存的修改",
+    title: '有未保存的修改',
   });
 });
 </script>

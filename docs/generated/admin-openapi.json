@@ -5,81 +5,6 @@
   },
   "openapi": "3.0.3",
   "paths": {
-    "/api/v1/admin/agent/approve": {
-      "post": {
-        "operationId": "AgentApprove",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "批准 Agent 注册并允许调度",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:approve"
-      }
-    },
-    "/api/v1/admin/agent/dispatch": {
-      "post": {
-        "operationId": "AgentDispatch",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "设置 Agent 调度状态",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:dispatch"
-      }
-    },
-    "/api/v1/admin/agent/field/list": {
-      "get": {
-        "operationId": "AgentFieldList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取 Agent 采集字段列表",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:field:list"
-      }
-    },
-    "/api/v1/admin/agent/list": {
-      "get": {
-        "operationId": "AgentList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取 Agent 节点列表",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:list"
-      }
-    },
-    "/api/v1/admin/agent/reject": {
-      "post": {
-        "operationId": "AgentReject",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "拒绝或吊销 Agent",
-        "tags": [
-          "Agent管理"
-        ],
-        "x-permission": "agent:reject"
-      }
-    },
     "/api/v1/admin/app-config/delete": {
       "post": {
         "operationId": "AppConfigDelete",
@@ -89,9 +14,7 @@
           }
         },
         "summary": "删除应用配置项",
-        "tags": [
-          "应用配置"
-        ],
+        "tags": ["应用配置"],
         "x-permission": "system:app-config:delete"
       }
     },
@@ -104,9 +27,7 @@
           }
         },
         "summary": "创建或更新应用配置项",
-        "tags": [
-          "应用配置"
-        ],
+        "tags": ["应用配置"],
         "x-permission": "create=system:app-config:add; update=system:app-config:edit"
       }
     },
@@ -119,9 +40,7 @@
           }
         },
         "summary": "根据键获取应用配置值",
-        "tags": [
-          "应用配置"
-        ],
+        "tags": ["应用配置"],
         "x-permission": "system:app-config:list"
       }
     },
@@ -134,9 +53,7 @@
           }
         },
         "summary": "获取应用配置列表",
-        "tags": [
-          "应用配置"
-        ],
+        "tags": ["应用配置"],
         "x-permission": "system:app-config:list"
       }
     },
@@ -149,9 +66,7 @@
           }
         },
         "summary": "删除应用",
-        "tags": [
-          "应用管理"
-        ],
+        "tags": ["应用管理"],
         "x-permission": "system:app:delete"
       }
     },
@@ -164,9 +79,7 @@
           }
         },
         "summary": "创建或更新应用",
-        "tags": [
-          "应用管理"
-        ],
+        "tags": ["应用管理"],
         "x-permission": "create=system:app:add; update=system:app:edit"
       }
     },
@@ -179,9 +92,7 @@
           }
         },
         "summary": "获取应用列表",
-        "tags": [
-          "应用管理"
-        ],
+        "tags": ["应用管理"],
         "x-permission": "system:app:list"
       }
     },
@@ -194,9 +105,7 @@
           }
         },
         "summary": "修改应用状态",
-        "tags": [
-          "应用管理"
-        ],
+        "tags": ["应用管理"],
         "x-permission": "system:app:status"
       }
     },
@@ -209,9 +118,7 @@
           }
         },
         "summary": "删除附件",
-        "tags": [
-          "文件管理"
-        ],
+        "tags": ["文件管理"],
         "x-permission": "system:attachment:delete"
       }
     },
@@ -224,9 +131,7 @@
           }
         },
         "summary": "获取附件列表",
-        "tags": [
-          "文件管理"
-        ],
+        "tags": ["文件管理"],
         "x-permission": "system:attachment:list"
       }
     },
@@ -239,9 +144,7 @@
           }
         },
         "summary": "获取附件临时访问地址",
-        "tags": [
-          "文件管理"
-        ],
+        "tags": ["文件管理"],
         "x-permission": "system:attachment:list"
       }
     },
@@ -254,9 +157,7 @@
           }
         },
         "summary": "上传附件",
-        "tags": [
-          "文件管理"
-        ],
+        "tags": ["文件管理"],
         "x-permission": "system:attachment:upload"
       }
     },
@@ -269,9 +170,7 @@
           }
         },
         "summary": "获取权限码",
-        "tags": [
-          "认证"
-        ],
+        "tags": ["认证"],
         "x-permission": "exempt"
       }
     },
@@ -284,9 +183,7 @@
           }
         },
         "summary": "用户登录",
-        "tags": [
-          "认证"
-        ],
+        "tags": ["认证"],
         "x-permission": "public"
       }
     },
@@ -299,9 +196,7 @@
           }
         },
         "summary": "退出登录",
-        "tags": [
-          "认证"
-        ],
+        "tags": ["认证"],
         "x-permission": "exempt"
       }
     },
@@ -314,9 +209,7 @@
           }
         },
         "summary": "刷新 Token",
-        "tags": [
-          "认证"
-        ],
+        "tags": ["认证"],
         "x-permission": "public"
       }
     },
@@ -329,9 +222,7 @@
           }
         },
         "summary": "删除文章",
-        "tags": [
-          "文章管理"
-        ],
+        "tags": ["文章管理"],
         "x-permission": "cms:article:delete"
       }
     },
@@ -344,9 +235,7 @@
           }
         },
         "summary": "创建或更新文章",
-        "tags": [
-          "文章管理"
-        ],
+        "tags": ["文章管理"],
         "x-permission": "create=cms:article:add; update=cms:article:edit"
       }
     },
@@ -359,9 +248,7 @@
           }
         },
         "summary": "获取文章列表",
-        "tags": [
-          "文章管理"
-        ],
+        "tags": ["文章管理"],
         "x-permission": "cms:article:list"
       }
     },
@@ -374,9 +261,7 @@
           }
         },
         "summary": "修改文章状态",
-        "tags": [
-          "文章管理"
-        ],
+        "tags": ["文章管理"],
         "x-permission": "cms:article:edit"
       }
     },
@@ -389,9 +274,7 @@
           }
         },
         "summary": "删除页面区块",
-        "tags": [
-          "页面区块"
-        ],
+        "tags": ["页面区块"],
         "x-permission": "cms:block:delete"
       }
     },
@@ -404,9 +287,7 @@
           }
         },
         "summary": "创建或更新页面区块",
-        "tags": [
-          "页面区块"
-        ],
+        "tags": ["页面区块"],
         "x-permission": "create=cms:block:add; update=cms:block:edit"
       }
     },
@@ -419,9 +300,7 @@
           }
         },
         "summary": "获取页面区块列表",
-        "tags": [
-          "页面区块"
-        ],
+        "tags": ["页面区块"],
         "x-permission": "cms:block:list"
       }
     },
@@ -434,9 +313,7 @@
           }
         },
         "summary": "删除内容分类",
-        "tags": [
-          "内容分类"
-        ],
+        "tags": ["内容分类"],
         "x-permission": "cms:category:delete"
       }
     },
@@ -449,9 +326,7 @@
           }
         },
         "summary": "创建或更新内容分类",
-        "tags": [
-          "内容分类"
-        ],
+        "tags": ["内容分类"],
         "x-permission": "create=cms:category:add; update=cms:category:edit"
       }
     },
@@ -464,9 +339,7 @@
           }
         },
         "summary": "获取内容分类列表",
-        "tags": [
-          "内容分类"
-        ],
+        "tags": ["内容分类"],
         "x-permission": "cms:category:list"
       }
     },
@@ -479,9 +352,7 @@
           }
         },
         "summary": "删除系统配置",
-        "tags": [
-          "系统配置管理"
-        ],
+        "tags": ["系统配置管理"],
         "x-permission": "system:config:delete"
       }
     },
@@ -494,9 +365,7 @@
           }
         },
         "summary": "创建或更新系统配置",
-        "tags": [
-          "系统配置管理"
-        ],
+        "tags": ["系统配置管理"],
         "x-permission": "create=system:config:add; update=system:config:edit"
       }
     },
@@ -509,9 +378,7 @@
           }
         },
         "summary": "根据键获取配置值",
-        "tags": [
-          "系统配置管理"
-        ],
+        "tags": ["系统配置管理"],
         "x-permission": "system:config:list"
       }
     },
@@ -524,9 +391,7 @@
           }
         },
         "summary": "获取系统配置列表",
-        "tags": [
-          "系统配置管理"
-        ],
+        "tags": ["系统配置管理"],
         "x-permission": "system:config:list"
       }
     },
@@ -539,9 +404,7 @@
           }
         },
         "summary": "删除定时任务",
-        "tags": [
-          "定时任务管理"
-        ],
+        "tags": ["定时任务管理"],
         "x-permission": "system:cron:delete"
       }
     },
@@ -554,9 +417,7 @@
           }
         },
         "summary": "创建或更新定时任务",
-        "tags": [
-          "定时任务管理"
-        ],
+        "tags": ["定时任务管理"],
         "x-permission": "create=system:cron:add; update=system:cron:edit"
       }
     },
@@ -569,9 +430,7 @@
           }
         },
         "summary": "获取定时任务列表",
-        "tags": [
-          "定时任务管理"
-        ],
+        "tags": ["定时任务管理"],
         "x-permission": "system:cron:list"
       }
     },
@@ -584,9 +443,7 @@
           }
         },
         "summary": "修改定时任务状态",
-        "tags": [
-          "定时任务管理"
-        ],
+        "tags": ["定时任务管理"],
         "x-permission": "system:cron:status"
       }
     },
@@ -599,310 +456,8 @@
           }
         },
         "summary": "获取 Dashboard 统计数据",
-        "tags": [
-          "Dashboard"
-        ],
+        "tags": ["Dashboard"],
         "x-permission": "dashboard:stats:view"
-      }
-    },
-    "/api/v1/admin/data-integration/clean/delete": {
-      "post": {
-        "operationId": "DataIntegrationCleanTaskDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除数据清洗任务",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:clean:delete"
-      }
-    },
-    "/api/v1/admin/data-integration/clean/edit": {
-      "post": {
-        "operationId": "DataIntegrationCleanTaskEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新数据清洗任务",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "create=data-integration:clean:add; update=data-integration:clean:edit"
-      }
-    },
-    "/api/v1/admin/data-integration/clean/list": {
-      "get": {
-        "operationId": "DataIntegrationCleanTaskList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取数据清洗任务列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:clean:list"
-      }
-    },
-    "/api/v1/admin/data-integration/clean/sample": {
-      "post": {
-        "operationId": "DataIntegrationCleanTaskSample",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "采样数据清洗字段",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:clean:sample"
-      }
-    },
-    "/api/v1/admin/data-integration/clean/status": {
-      "post": {
-        "operationId": "DataIntegrationCleanTaskStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停数据清洗任务",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:clean:status"
-      }
-    },
-    "/api/v1/admin/data-integration/clean/test": {
-      "post": {
-        "operationId": "DataIntegrationCleanTaskTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试数据清洗任务配置",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:clean:test"
-      }
-    },
-    "/api/v1/admin/data-integration/field-template/delete": {
-      "post": {
-        "operationId": "DataIntegrationFieldTemplateDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除字段模板",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:field-template:delete"
-      }
-    },
-    "/api/v1/admin/data-integration/field-template/edit": {
-      "post": {
-        "operationId": "DataIntegrationFieldTemplateEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新字段模板",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "create=data-integration:field-template:add; update=data-integration:field-template:edit"
-      }
-    },
-    "/api/v1/admin/data-integration/field-template/list": {
-      "get": {
-        "operationId": "DataIntegrationFieldTemplateList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取字段模板",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:field-template:list"
-      }
-    },
-    "/api/v1/admin/data-integration/field-template/status": {
-      "post": {
-        "operationId": "DataIntegrationFieldTemplateStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停字段模板",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:field-template:status"
-      }
-    },
-    "/api/v1/admin/data-integration/sink/delete": {
-      "post": {
-        "operationId": "DataIntegrationSinkDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除输出目标",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:sink:delete"
-      }
-    },
-    "/api/v1/admin/data-integration/sink/edit": {
-      "post": {
-        "operationId": "DataIntegrationSinkEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新输出目标",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "create=data-integration:sink:add; update=data-integration:sink:edit"
-      }
-    },
-    "/api/v1/admin/data-integration/sink/list": {
-      "get": {
-        "operationId": "DataIntegrationSinkList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取输出目标列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:sink:list"
-      }
-    },
-    "/api/v1/admin/data-integration/sink/status": {
-      "post": {
-        "operationId": "DataIntegrationSinkStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停输出目标",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:sink:status"
-      }
-    },
-    "/api/v1/admin/data-integration/sink/test": {
-      "post": {
-        "operationId": "DataIntegrationSinkTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试输出目标",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:sink:test"
-      }
-    },
-    "/api/v1/admin/data-integration/source/delete": {
-      "post": {
-        "operationId": "DataIntegrationSourceDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除数据输入",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:source:delete"
-      }
-    },
-    "/api/v1/admin/data-integration/source/edit": {
-      "post": {
-        "operationId": "DataIntegrationSourceEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新数据输入",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "create=data-integration:source:add; update=data-integration:source:edit"
-      }
-    },
-    "/api/v1/admin/data-integration/source/list": {
-      "get": {
-        "operationId": "DataIntegrationSourceList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取数据输入列表",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:source:list"
-      }
-    },
-    "/api/v1/admin/data-integration/source/status": {
-      "post": {
-        "operationId": "DataIntegrationSourceStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停数据输入",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:source:status"
-      }
-    },
-    "/api/v1/admin/data-integration/source/test": {
-      "post": {
-        "operationId": "DataIntegrationSourceTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试数据输入配置",
-        "tags": [
-          "数据集成"
-        ],
-        "x-permission": "data-integration:source:test"
       }
     },
     "/api/v1/admin/dept/delete": {
@@ -914,9 +469,7 @@
           }
         },
         "summary": "删除部门",
-        "tags": [
-          "部门管理"
-        ],
+        "tags": ["部门管理"],
         "x-permission": "system:dept:delete"
       }
     },
@@ -929,9 +482,7 @@
           }
         },
         "summary": "创建或更新部门",
-        "tags": [
-          "部门管理"
-        ],
+        "tags": ["部门管理"],
         "x-permission": "create=system:dept:add; update=system:dept:edit"
       }
     },
@@ -944,9 +495,7 @@
           }
         },
         "summary": "获取部门树",
-        "tags": [
-          "部门管理"
-        ],
+        "tags": ["部门管理"],
         "x-permission": "system:dept:list"
       }
     },
@@ -959,9 +508,7 @@
           }
         },
         "summary": "删除字典数据",
-        "tags": [
-          "字典数据管理"
-        ],
+        "tags": ["字典数据管理"],
         "x-permission": "system:dict-data:delete"
       }
     },
@@ -974,9 +521,7 @@
           }
         },
         "summary": "创建或更新字典数据",
-        "tags": [
-          "字典数据管理"
-        ],
+        "tags": ["字典数据管理"],
         "x-permission": "create=system:dict-data:add; update=system:dict-data:edit"
       }
     },
@@ -989,9 +534,7 @@
           }
         },
         "summary": "获取字典数据列表",
-        "tags": [
-          "字典数据管理"
-        ],
+        "tags": ["字典数据管理"],
         "x-permission": "system:dict-data:list"
       }
     },
@@ -1004,9 +547,7 @@
           }
         },
         "summary": "修改字典数据状态",
-        "tags": [
-          "字典数据管理"
-        ],
+        "tags": ["字典数据管理"],
         "x-permission": "system:dict-data:status"
       }
     },
@@ -1019,9 +560,7 @@
           }
         },
         "summary": "根据字典类型获取字典数据",
-        "tags": [
-          "字典数据管理"
-        ],
+        "tags": ["字典数据管理"],
         "x-permission": "system:dict-data:list"
       }
     },
@@ -1034,9 +573,7 @@
           }
         },
         "summary": "删除字典类型",
-        "tags": [
-          "字典类型管理"
-        ],
+        "tags": ["字典类型管理"],
         "x-permission": "system:dict-type:delete"
       }
     },
@@ -1049,9 +586,7 @@
           }
         },
         "summary": "创建或更新字典类型",
-        "tags": [
-          "字典类型管理"
-        ],
+        "tags": ["字典类型管理"],
         "x-permission": "create=system:dict-type:add; update=system:dict-type:edit"
       }
     },
@@ -1064,9 +599,7 @@
           }
         },
         "summary": "获取字典类型列表",
-        "tags": [
-          "字典类型管理"
-        ],
+        "tags": ["字典类型管理"],
         "x-permission": "system:dict-type:list"
       }
     },
@@ -1079,9 +612,7 @@
           }
         },
         "summary": "修改字典类型状态",
-        "tags": [
-          "字典类型管理"
-        ],
+        "tags": ["字典类型管理"],
         "x-permission": "system:dict-type:status"
       }
     },
@@ -1094,9 +625,7 @@
           }
         },
         "summary": "获取表列信息",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -1109,9 +638,7 @@
           }
         },
         "summary": "可视化建表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:edit"
       }
     },
@@ -1124,9 +651,7 @@
           }
         },
         "summary": "删除生成配置",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:delete"
       }
     },
@@ -1139,9 +664,7 @@
           }
         },
         "summary": "获取生成配置详情",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:detail"
       }
     },
@@ -1154,9 +677,7 @@
           }
         },
         "summary": "保存生成配置",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:edit"
       }
     },
@@ -1169,9 +690,7 @@
           }
         },
         "summary": "执行代码生成",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:execute"
       }
     },
@@ -1184,9 +703,7 @@
           }
         },
         "summary": "生成配置列表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -1199,9 +716,7 @@
           }
         },
         "summary": "预览生成代码",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:preview"
       }
     },
@@ -1214,9 +729,7 @@
           }
         },
         "summary": "获取数据库 Schema 列表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -1229,9 +742,7 @@
           }
         },
         "summary": "获取选项数据",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -1244,9 +755,7 @@
           }
         },
         "summary": "同步表字段",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:sync"
       }
     },
@@ -1259,9 +768,7 @@
           }
         },
         "summary": "获取数据库表列表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -1274,9 +781,7 @@
           }
         },
         "summary": "清空登录日志",
-        "tags": [
-          "登录日志管理"
-        ],
+        "tags": ["登录日志管理"],
         "x-permission": "monitor:login-log:clean"
       }
     },
@@ -1289,9 +794,7 @@
           }
         },
         "summary": "删除登录日志",
-        "tags": [
-          "登录日志管理"
-        ],
+        "tags": ["登录日志管理"],
         "x-permission": "monitor:login-log:delete"
       }
     },
@@ -1304,9 +807,7 @@
           }
         },
         "summary": "获取登录日志列表",
-        "tags": [
-          "登录日志管理"
-        ],
+        "tags": ["登录日志管理"],
         "x-permission": "monitor:login-log:list"
       }
     },
@@ -1319,9 +820,7 @@
           }
         },
         "summary": "删除会员",
-        "tags": [
-          "会员管理"
-        ],
+        "tags": ["会员管理"],
         "x-permission": "member:tenant-member:delete"
       }
     },
@@ -1334,9 +833,7 @@
           }
         },
         "summary": "创建或更新会员",
-        "tags": [
-          "会员管理"
-        ],
+        "tags": ["会员管理"],
         "x-permission": "create=member:tenant-member:add; update=member:tenant-member:edit"
       }
     },
@@ -1349,9 +846,7 @@
           }
         },
         "summary": "删除会员等级",
-        "tags": [
-          "会员等级"
-        ],
+        "tags": ["会员等级"],
         "x-permission": "member:level:delete"
       }
     },
@@ -1364,9 +859,7 @@
           }
         },
         "summary": "创建或更新会员等级",
-        "tags": [
-          "会员等级"
-        ],
+        "tags": ["会员等级"],
         "x-permission": "create=member:level:add; update=member:level:edit"
       }
     },
@@ -1379,9 +872,7 @@
           }
         },
         "summary": "获取会员等级列表",
-        "tags": [
-          "会员等级"
-        ],
+        "tags": ["会员等级"],
         "x-permission": "member:level:list"
       }
     },
@@ -1394,9 +885,7 @@
           }
         },
         "summary": "获取会员列表",
-        "tags": [
-          "会员管理"
-        ],
+        "tags": ["会员管理"],
         "x-permission": "member:tenant-member:list"
       }
     },
@@ -1409,9 +898,7 @@
           }
         },
         "summary": "获取会员登录日志",
-        "tags": [
-          "会员登录日志"
-        ],
+        "tags": ["会员登录日志"],
         "x-permission": "member:login-log:list"
       }
     },
@@ -1424,9 +911,7 @@
           }
         },
         "summary": "获取会员积分流水",
-        "tags": [
-          "会员积分"
-        ],
+        "tags": ["会员积分"],
         "x-permission": "member:points-log:list"
       }
     },
@@ -1439,9 +924,7 @@
           }
         },
         "summary": "调整会员积分",
-        "tags": [
-          "会员积分"
-        ],
+        "tags": ["会员积分"],
         "x-permission": "member:tenant-member:points"
       }
     },
@@ -1454,9 +937,7 @@
           }
         },
         "summary": "重置会员密码",
-        "tags": [
-          "会员管理"
-        ],
+        "tags": ["会员管理"],
         "x-permission": "member:tenant-member:reset-password"
       }
     },
@@ -1469,9 +950,7 @@
           }
         },
         "summary": "修改会员状态",
-        "tags": [
-          "会员管理"
-        ],
+        "tags": ["会员管理"],
         "x-permission": "member:tenant-member:status"
       }
     },
@@ -1484,9 +963,7 @@
           }
         },
         "summary": "获取用户菜单树",
-        "tags": [
-          "菜单"
-        ],
+        "tags": ["菜单"],
         "x-permission": "exempt"
       }
     },
@@ -1499,9 +976,7 @@
           }
         },
         "summary": "删除菜单",
-        "tags": [
-          "菜单管理"
-        ],
+        "tags": ["菜单管理"],
         "x-permission": "system:menu:delete"
       }
     },
@@ -1514,9 +989,7 @@
           }
         },
         "summary": "创建或更新菜单",
-        "tags": [
-          "菜单管理"
-        ],
+        "tags": ["菜单管理"],
         "x-permission": "create=system:menu:add; update=system:menu:edit"
       }
     },
@@ -1529,9 +1002,7 @@
           }
         },
         "summary": "获取菜单管理树",
-        "tags": [
-          "菜单管理"
-        ],
+        "tags": ["菜单管理"],
         "x-permission": "system:menu:list"
       }
     },
@@ -1544,9 +1015,7 @@
           }
         },
         "summary": "获取服务器信息",
-        "tags": [
-          "服务监控"
-        ],
+        "tags": ["服务监控"],
         "x-permission": "monitor:server:view"
       }
     },
@@ -1559,9 +1028,7 @@
           }
         },
         "summary": "删除通知公告",
-        "tags": [
-          "通知公告管理"
-        ],
+        "tags": ["通知公告管理"],
         "x-permission": "system:notice:delete"
       }
     },
@@ -1574,9 +1041,7 @@
           }
         },
         "summary": "创建或更新通知公告",
-        "tags": [
-          "通知公告管理"
-        ],
+        "tags": ["通知公告管理"],
         "x-permission": "create=system:notice:add; update=system:notice:edit"
       }
     },
@@ -1589,9 +1054,7 @@
           }
         },
         "summary": "获取通知公告列表",
-        "tags": [
-          "通知公告管理"
-        ],
+        "tags": ["通知公告管理"],
         "x-permission": "system:notice:list"
       }
     },
@@ -1604,9 +1067,7 @@
           }
         },
         "summary": "修改通知公告状态",
-        "tags": [
-          "通知公告管理"
-        ],
+        "tags": ["通知公告管理"],
         "x-permission": "system:notice:status"
       }
     },
@@ -1619,9 +1080,7 @@
           }
         },
         "summary": "踢出在线用户",
-        "tags": [
-          "在线用户"
-        ],
+        "tags": ["在线用户"],
         "x-permission": "monitor:online:kick"
       }
     },
@@ -1634,9 +1093,7 @@
           }
         },
         "summary": "获取在线用户列表",
-        "tags": [
-          "在线用户"
-        ],
+        "tags": ["在线用户"],
         "x-permission": "monitor:online:list"
       }
     },
@@ -1649,9 +1106,7 @@
           }
         },
         "summary": "清空操作日志",
-        "tags": [
-          "操作日志管理"
-        ],
+        "tags": ["操作日志管理"],
         "x-permission": "monitor:oper-log:clean"
       }
     },
@@ -1664,9 +1119,7 @@
           }
         },
         "summary": "删除操作日志",
-        "tags": [
-          "操作日志管理"
-        ],
+        "tags": ["操作日志管理"],
         "x-permission": "monitor:oper-log:delete"
       }
     },
@@ -1679,9 +1132,7 @@
           }
         },
         "summary": "获取操作日志列表",
-        "tags": [
-          "操作日志管理"
-        ],
+        "tags": ["操作日志管理"],
         "x-permission": "monitor:oper-log:list"
       }
     },
@@ -1694,9 +1145,7 @@
           }
         },
         "summary": "获取平台审计日志",
-        "tags": [
-          "平台审计"
-        ],
+        "tags": ["平台审计"],
         "x-permission": "platform:audit:list"
       }
     },
@@ -1709,9 +1158,7 @@
           }
         },
         "summary": "下载租户备份文件",
-        "tags": [
-          "租户备份"
-        ],
+        "tags": ["租户备份"],
         "x-permission": "tenant:backup:download"
       }
     },
@@ -1724,9 +1171,7 @@
           }
         },
         "summary": "导出租户备份",
-        "tags": [
-          "租户备份"
-        ],
+        "tags": ["租户备份"],
         "x-permission": "tenant:backup:export"
       }
     },
@@ -1739,9 +1184,7 @@
           }
         },
         "summary": "获取租户备份列表",
-        "tags": [
-          "租户备份"
-        ],
+        "tags": ["租户备份"],
         "x-permission": "tenant:backup:list"
       }
     },
@@ -1754,9 +1197,7 @@
           }
         },
         "summary": "恢复租户备份",
-        "tags": [
-          "租户备份"
-        ],
+        "tags": ["租户备份"],
         "x-permission": "tenant:backup:restore"
       }
     },
@@ -1769,9 +1210,7 @@
           }
         },
         "summary": "获取合同列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:contract"
       }
     },
@@ -1784,9 +1223,7 @@
           }
         },
         "summary": "保存合同信息",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:contract"
       }
     },
@@ -1799,9 +1236,7 @@
           }
         },
         "summary": "流转合同状态",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:contract"
       }
     },
@@ -1814,9 +1249,7 @@
           }
         },
         "summary": "申请订单发票",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:invoice"
       }
     },
@@ -1829,9 +1262,7 @@
           }
         },
         "summary": "获取发票列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:invoice"
       }
     },
@@ -1844,9 +1275,7 @@
           }
         },
         "summary": "流转发票状态",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:invoice"
       }
     },
@@ -1859,9 +1288,7 @@
           }
         },
         "summary": "创建租户续费订单",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:order"
       }
     },
@@ -1874,9 +1301,7 @@
           }
         },
         "summary": "获取租户订单列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:list"
       }
     },
@@ -1889,9 +1314,7 @@
           }
         },
         "summary": "模拟支付租户订单",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:pay"
       }
     },
@@ -1904,9 +1327,7 @@
           }
         },
         "summary": "获取启用支付渠道列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:pay"
       }
     },
@@ -1919,9 +1340,7 @@
           }
         },
         "summary": "获取支付配置",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:config"
       }
     },
@@ -1934,9 +1353,7 @@
           }
         },
         "summary": "保存支付配置",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:config"
       }
     },
@@ -1949,9 +1366,7 @@
           }
         },
         "summary": "获取支付流水列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:list"
       }
     },
@@ -1964,9 +1379,7 @@
           }
         },
         "summary": "执行支付对账",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:pay"
       }
     },
@@ -1979,9 +1392,7 @@
           }
         },
         "summary": "创建订单退款",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:pay"
       }
     },
@@ -1994,9 +1405,7 @@
           }
         },
         "summary": "获取退款列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:pay"
       }
     },
@@ -2009,9 +1418,7 @@
           }
         },
         "summary": "获取租户订阅列表",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "tenant:commerce:list"
       }
     },
@@ -2024,9 +1431,7 @@
           }
         },
         "summary": "获取表列信息",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -2039,9 +1444,7 @@
           }
         },
         "summary": "可视化建表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:edit"
       }
     },
@@ -2054,9 +1457,7 @@
           }
         },
         "summary": "删除生成配置",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:delete"
       }
     },
@@ -2069,9 +1470,7 @@
           }
         },
         "summary": "获取生成配置详情",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:detail"
       }
     },
@@ -2084,9 +1483,7 @@
           }
         },
         "summary": "保存生成配置",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:edit"
       }
     },
@@ -2099,9 +1496,7 @@
           }
         },
         "summary": "执行代码生成",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:execute"
       }
     },
@@ -2114,9 +1509,7 @@
           }
         },
         "summary": "生成配置列表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -2129,9 +1522,7 @@
           }
         },
         "summary": "预览生成代码",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:preview"
       }
     },
@@ -2144,9 +1535,7 @@
           }
         },
         "summary": "获取数据库 Schema 列表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -2159,9 +1548,7 @@
           }
         },
         "summary": "获取选项数据",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -2174,9 +1561,7 @@
           }
         },
         "summary": "同步表字段",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:sync"
       }
     },
@@ -2189,9 +1574,7 @@
           }
         },
         "summary": "获取数据库表列表",
-        "tags": [
-          "代码生成"
-        ],
+        "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
       }
     },
@@ -2204,9 +1587,7 @@
           }
         },
         "summary": "删除套餐",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:delete"
       }
     },
@@ -2219,9 +1600,7 @@
           }
         },
         "summary": "获取套餐详情",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:detail"
       }
     },
@@ -2234,9 +1613,7 @@
           }
         },
         "summary": "创建或更新套餐",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:edit"
       }
     },
@@ -2249,9 +1626,7 @@
           }
         },
         "summary": "获取套餐列表",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:list"
       }
     },
@@ -2264,9 +1639,7 @@
           }
         },
         "summary": "修改套餐状态",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:status"
       }
     },
@@ -2279,9 +1652,7 @@
           }
         },
         "summary": "同步套餐菜单到关联租户",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:sync"
       }
     },
@@ -2294,9 +1665,7 @@
           }
         },
         "summary": "预览套餐同步影响",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:sync-preview"
       }
     },
@@ -2309,9 +1678,7 @@
           }
         },
         "summary": "删除租户",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:delete"
       }
     },
@@ -2324,9 +1691,7 @@
           }
         },
         "summary": "获取租户详情",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:detail"
       }
     },
@@ -2339,9 +1704,7 @@
           }
         },
         "summary": "创建或更新租户",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:edit"
       }
     },
@@ -2354,9 +1717,7 @@
           }
         },
         "summary": "获取租户列表",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:list"
       }
     },
@@ -2369,9 +1730,7 @@
           }
         },
         "summary": "更新租户配额覆盖",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:quota"
       }
     },
@@ -2384,9 +1743,7 @@
           }
         },
         "summary": "租户续费",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:renew"
       }
     },
@@ -2399,9 +1756,7 @@
           }
         },
         "summary": "获取租户续费记录",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:renew-record:list"
       }
     },
@@ -2414,9 +1769,7 @@
           }
         },
         "summary": "获取租户统计",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:stats"
       }
     },
@@ -2429,9 +1782,7 @@
           }
         },
         "summary": "修改租户状态",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:status"
       }
     },
@@ -2444,9 +1795,7 @@
           }
         },
         "summary": "删除岗位",
-        "tags": [
-          "岗位管理"
-        ],
+        "tags": ["岗位管理"],
         "x-permission": "system:post:delete"
       }
     },
@@ -2459,9 +1808,7 @@
           }
         },
         "summary": "创建或更新岗位",
-        "tags": [
-          "岗位管理"
-        ],
+        "tags": ["岗位管理"],
         "x-permission": "create=system:post:add; update=system:post:edit"
       }
     },
@@ -2474,9 +1821,7 @@
           }
         },
         "summary": "获取岗位列表",
-        "tags": [
-          "岗位管理"
-        ],
+        "tags": ["岗位管理"],
         "x-permission": "system:post:list"
       }
     },
@@ -2489,9 +1834,7 @@
           }
         },
         "summary": "修改岗位状态",
-        "tags": [
-          "岗位管理"
-        ],
+        "tags": ["岗位管理"],
         "x-permission": "system:post:edit"
       }
     },
@@ -2504,9 +1847,7 @@
           }
         },
         "summary": "删除角色",
-        "tags": [
-          "角色管理"
-        ],
+        "tags": ["角色管理"],
         "x-permission": "system:role:delete"
       }
     },
@@ -2519,9 +1860,7 @@
           }
         },
         "summary": "创建或更新角色",
-        "tags": [
-          "角色管理"
-        ],
+        "tags": ["角色管理"],
         "x-permission": "create=system:role:add; update=system:role:edit"
       }
     },
@@ -2534,9 +1873,7 @@
           }
         },
         "summary": "获取角色列表",
-        "tags": [
-          "角色管理"
-        ],
+        "tags": ["角色管理"],
         "x-permission": "system:role:list"
       }
     },
@@ -2549,9 +1886,7 @@
           }
         },
         "summary": "获取角色关联的菜单ID列表",
-        "tags": [
-          "角色管理"
-        ],
+        "tags": ["角色管理"],
         "x-permission": "system:role:list"
       }
     },
@@ -2564,460 +1899,8 @@
           }
         },
         "summary": "修改角色状态",
-        "tags": [
-          "角色管理"
-        ],
+        "tags": ["角色管理"],
         "x-permission": "system:role:edit"
-      }
-    },
-    "/api/v1/admin/security/account/unlock": {
-      "post": {
-        "operationId": "SecurityAccountUnlock",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "解锁账号",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "security:account:unlock"
-      }
-    },
-    "/api/v1/admin/security/block-ip/delete": {
-      "post": {
-        "operationId": "SecurityBlockIpDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除 IP 封禁",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "security:block-ip:delete"
-      }
-    },
-    "/api/v1/admin/security/block-ip/edit": {
-      "post": {
-        "operationId": "SecurityBlockIpEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新 IP 封禁",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "create=security:block-ip:add; update=security:block-ip:edit"
-      }
-    },
-    "/api/v1/admin/security/block-ip/list": {
-      "get": {
-        "operationId": "SecurityBlockIpList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取 IP 封禁列表",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "security:block-ip:list"
-      }
-    },
-    "/api/v1/admin/security/event/list": {
-      "get": {
-        "operationId": "SecurityEventList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取安全事件列表",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "security:event:list"
-      }
-    },
-    "/api/v1/admin/security/event/status": {
-      "post": {
-        "operationId": "SecurityEventStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "处理安全事件",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "security:event:status"
-      }
-    },
-    "/api/v1/admin/security/stats": {
-      "get": {
-        "operationId": "SecurityStats",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取安全统计",
-        "tags": [
-          "安全检测"
-        ],
-        "x-permission": "security:stats"
-      }
-    },
-    "/api/v1/admin/strategy/action/delete": {
-      "post": {
-        "operationId": "StrategyActionDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除动作定义",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:action:delete"
-      }
-    },
-    "/api/v1/admin/strategy/action/edit": {
-      "post": {
-        "operationId": "StrategyActionEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新动作定义",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "create=strategy:action:add; update=strategy:action:edit"
-      }
-    },
-    "/api/v1/admin/strategy/action/list": {
-      "get": {
-        "operationId": "StrategyActionList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取动作定义",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:action:list"
-      }
-    },
-    "/api/v1/admin/strategy/action/status": {
-      "post": {
-        "operationId": "StrategyActionStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停动作定义",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:action:status"
-      }
-    },
-    "/api/v1/admin/strategy/delete": {
-      "post": {
-        "operationId": "StrategyDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除策略",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:policy:delete"
-      }
-    },
-    "/api/v1/admin/strategy/edit": {
-      "post": {
-        "operationId": "StrategyEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新策略",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "create=strategy:policy:add; update=strategy:policy:edit"
-      }
-    },
-    "/api/v1/admin/strategy/event-queue/list": {
-      "get": {
-        "operationId": "StrategyEventQueueList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略事件队列",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:log:list"
-      }
-    },
-    "/api/v1/admin/strategy/event-queue/retry": {
-      "post": {
-        "operationId": "StrategyEventQueueRetry",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "重试策略事件队列",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:log:retry"
-      }
-    },
-    "/api/v1/admin/strategy/event-schema/delete": {
-      "post": {
-        "operationId": "StrategyEventSchemaDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除事件模型",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:event-schema:delete"
-      }
-    },
-    "/api/v1/admin/strategy/event-schema/edit": {
-      "post": {
-        "operationId": "StrategyEventSchemaEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新事件模型",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "create=strategy:event-schema:add; update=strategy:event-schema:edit"
-      }
-    },
-    "/api/v1/admin/strategy/event-schema/list": {
-      "get": {
-        "operationId": "StrategyEventSchemaList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取事件模型",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:event-schema:list"
-      }
-    },
-    "/api/v1/admin/strategy/event-schema/status": {
-      "post": {
-        "operationId": "StrategyEventSchemaStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停事件模型",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:event-schema:status"
-      }
-    },
-    "/api/v1/admin/strategy/ingest-log/list": {
-      "get": {
-        "operationId": "StrategyIngestLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略接入日志",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:log:list"
-      }
-    },
-    "/api/v1/admin/strategy/list": {
-      "get": {
-        "operationId": "StrategyList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略列表",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:policy:list"
-      }
-    },
-    "/api/v1/admin/strategy/log/list": {
-      "get": {
-        "operationId": "StrategyLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略执行日志",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:log:list"
-      }
-    },
-    "/api/v1/admin/strategy/output-log/list": {
-      "get": {
-        "operationId": "StrategyOutputLogList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略输出日志",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:log:list"
-      }
-    },
-    "/api/v1/admin/strategy/runtime/stats": {
-      "get": {
-        "operationId": "StrategyRuntimeStats",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略运行统计",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:log:list"
-      }
-    },
-    "/api/v1/admin/strategy/set/delete": {
-      "post": {
-        "operationId": "StrategySetDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除策略集",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:set:delete"
-      }
-    },
-    "/api/v1/admin/strategy/set/edit": {
-      "post": {
-        "operationId": "StrategySetEdit",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或更新策略集",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "create=strategy:set:add; update=strategy:set:edit"
-      }
-    },
-    "/api/v1/admin/strategy/set/list": {
-      "get": {
-        "operationId": "StrategySetList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "获取策略集列表",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:set:list"
-      }
-    },
-    "/api/v1/admin/strategy/set/status": {
-      "post": {
-        "operationId": "StrategySetStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停策略集",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:set:status"
-      }
-    },
-    "/api/v1/admin/strategy/status": {
-      "post": {
-        "operationId": "StrategyStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停策略",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:policy:status"
-      }
-    },
-    "/api/v1/admin/strategy/test": {
-      "post": {
-        "operationId": "StrategyTest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "测试策略",
-        "tags": [
-          "策略引擎"
-        ],
-        "x-permission": "strategy:policy:test"
       }
     },
     "/api/v1/admin/system/cron-log/list": {
@@ -3029,9 +1912,7 @@
           }
         },
         "summary": "获取定时任务日志",
-        "tags": [
-          "系统管理"
-        ],
+        "tags": ["系统管理"],
         "x-permission": "system:cron-log:list"
       }
     },
@@ -3044,9 +1925,7 @@
           }
         },
         "summary": "获取租户迁移状态",
-        "tags": [
-          "系统管理"
-        ],
+        "tags": ["系统管理"],
         "x-permission": "system:migration:list"
       }
     },
@@ -3059,9 +1938,7 @@
           }
         },
         "summary": "获取存储状态",
-        "tags": [
-          "系统管理"
-        ],
+        "tags": ["系统管理"],
         "x-permission": "system:storage:list"
       }
     },
@@ -3074,9 +1951,7 @@
           }
         },
         "summary": "删除租户",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:delete"
       }
     },
@@ -3089,9 +1964,7 @@
           }
         },
         "summary": "获取租户详情",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:detail"
       }
     },
@@ -3104,9 +1977,7 @@
           }
         },
         "summary": "创建或更新租户",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:edit"
       }
     },
@@ -3119,9 +1990,7 @@
           }
         },
         "summary": "获取租户列表",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:list"
       }
     },
@@ -3134,9 +2003,7 @@
           }
         },
         "summary": "删除套餐",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:delete"
       }
     },
@@ -3149,9 +2016,7 @@
           }
         },
         "summary": "获取套餐详情",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:detail"
       }
     },
@@ -3164,9 +2029,7 @@
           }
         },
         "summary": "创建或更新套餐",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:edit"
       }
     },
@@ -3179,9 +2042,7 @@
           }
         },
         "summary": "获取套餐列表",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:list"
       }
     },
@@ -3194,9 +2055,7 @@
           }
         },
         "summary": "修改套餐状态",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:status"
       }
     },
@@ -3209,9 +2068,7 @@
           }
         },
         "summary": "同步套餐菜单到关联租户",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:sync"
       }
     },
@@ -3224,9 +2081,7 @@
           }
         },
         "summary": "预览套餐同步影响",
-        "tags": [
-          "套餐管理"
-        ],
+        "tags": ["套餐管理"],
         "x-permission": "tenant:package:sync-preview"
       }
     },
@@ -3239,9 +2094,7 @@
           }
         },
         "summary": "更新租户配额覆盖",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:quota"
       }
     },
@@ -3254,9 +2107,7 @@
           }
         },
         "summary": "租户续费",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:renew"
       }
     },
@@ -3269,9 +2120,7 @@
           }
         },
         "summary": "获取租户续费记录",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:renew-record:list"
       }
     },
@@ -3284,9 +2133,7 @@
           }
         },
         "summary": "获取租户统计",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:stats"
       }
     },
@@ -3299,9 +2146,7 @@
           }
         },
         "summary": "修改租户状态",
-        "tags": [
-          "租户管理"
-        ],
+        "tags": ["租户管理"],
         "x-permission": "tenant:status"
       }
     },
@@ -3314,9 +2159,7 @@
           }
         },
         "summary": "修改当前用户密码",
-        "tags": [
-          "用户"
-        ],
+        "tags": ["用户"],
         "x-permission": "exempt"
       }
     },
@@ -3329,9 +2172,7 @@
           }
         },
         "summary": "删除用户",
-        "tags": [
-          "用户管理"
-        ],
+        "tags": ["用户管理"],
         "x-permission": "system:user:delete"
       }
     },
@@ -3344,9 +2185,7 @@
           }
         },
         "summary": "创建或更新用户",
-        "tags": [
-          "用户管理"
-        ],
+        "tags": ["用户管理"],
         "x-permission": "create=system:user:add; update=system:user:edit"
       }
     },
@@ -3359,9 +2198,7 @@
           }
         },
         "summary": "获取当前用户信息",
-        "tags": [
-          "用户"
-        ],
+        "tags": ["用户"],
         "x-permission": "exempt"
       }
     },
@@ -3374,9 +2211,7 @@
           }
         },
         "summary": "获取用户列表",
-        "tags": [
-          "用户管理"
-        ],
+        "tags": ["用户管理"],
         "x-permission": "system:user:list"
       }
     },
@@ -3389,9 +2224,7 @@
           }
         },
         "summary": "重置用户密码",
-        "tags": [
-          "用户管理"
-        ],
+        "tags": ["用户管理"],
         "x-permission": "system:user:resetPwd"
       }
     },
@@ -3404,9 +2237,7 @@
           }
         },
         "summary": "修改用户状态",
-        "tags": [
-          "用户管理"
-        ],
+        "tags": ["用户管理"],
         "x-permission": "system:user:edit"
       }
     },
@@ -3419,9 +2250,7 @@
           }
         },
         "summary": "获取官网文章详情",
-        "tags": [
-          "官网"
-        ],
+        "tags": ["官网"],
         "x-permission": "public"
       }
     },
@@ -3434,9 +2263,7 @@
           }
         },
         "summary": "获取官网文章列表",
-        "tags": [
-          "官网"
-        ],
+        "tags": ["官网"],
         "x-permission": "public"
       }
     },
@@ -3449,24 +2276,7 @@
           }
         },
         "summary": "获取官网首页内容",
-        "tags": [
-          "官网"
-        ],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/data-integration/ingest": {
-      "post": {
-        "operationId": "DataIntegrationIngest",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "HTTP 数据输入事件",
-        "tags": [
-          "数据集成"
-        ],
+        "tags": ["官网"],
         "x-permission": "public"
       }
     },
@@ -3479,9 +2289,7 @@
           }
         },
         "summary": "官网会员登录",
-        "tags": [
-          "官网会员"
-        ],
+        "tags": ["官网会员"],
         "x-permission": "public"
       }
     },
@@ -3494,9 +2302,7 @@
           }
         },
         "summary": "获取官网会员资料",
-        "tags": [
-          "官网会员"
-        ],
+        "tags": ["官网会员"],
         "x-permission": "public"
       }
     },
@@ -3509,9 +2315,7 @@
           }
         },
         "summary": "官网会员注册",
-        "tags": [
-          "官网会员"
-        ],
+        "tags": ["官网会员"],
         "x-permission": "public"
       }
     },
@@ -3524,9 +2328,7 @@
           }
         },
         "summary": "支付宝官方异步通知",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "public"
       }
     },
@@ -3539,9 +2341,7 @@
           }
         },
         "summary": "支付渠道回调",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "public"
       }
     },
@@ -3554,9 +2354,7 @@
           }
         },
         "summary": "微信支付官方异步通知",
-        "tags": [
-          "商业化"
-        ],
+        "tags": ["商业化"],
         "x-permission": "public"
       }
     },
@@ -3569,9 +2367,7 @@
           }
         },
         "summary": "获取官网站点配置",
-        "tags": [
-          "官网"
-        ],
+        "tags": ["官网"],
         "x-permission": "public"
       }
     },
@@ -3584,9 +2380,7 @@
           }
         },
         "summary": "获取租户公开配置",
-        "tags": [
-          "租户公开配置"
-        ],
+        "tags": ["租户公开配置"],
         "x-permission": "public"
       }
     }

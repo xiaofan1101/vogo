@@ -44,6 +44,9 @@ func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 		}
 		content, err := os.ReadFile("../../manifest/sql/shared.sql")
 		t.AssertNil(err)
+		t.Assert(strings.Contains(string(content), "CONSTRAINT chk_admin_role_validity CHECK"), true)
+		t.Assert(strings.Contains(string(content), "CREATE INDEX idx_admin_role_valid_from"), true)
+		t.Assert(strings.Contains(string(content), "CREATE INDEX idx_admin_role_valid_until"), true)
 		t.Assert(strings.Contains(string(content), "CONSTRAINT chk_admin_user_validity CHECK"), true)
 
 		noticeColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_notice")

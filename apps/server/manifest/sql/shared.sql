@@ -131,7 +131,8 @@ CREATE TABLE shared.admin_role (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT admin_role_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_role_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_admin_role_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
 );
 -- shared.admin_role_menu
 CREATE TABLE shared.admin_role_menu (
@@ -619,6 +620,8 @@ CREATE UNIQUE INDEX uk_admin_post_code ON shared.admin_post USING btree (tenant_
 -- shared.admin_role indexes
 CREATE INDEX idx_admin_role_status ON shared.admin_role USING btree (status);
 CREATE INDEX idx_admin_role_tenant_id ON shared.admin_role USING btree (tenant_id);
+CREATE INDEX idx_admin_role_valid_from ON shared.admin_role USING btree (tenant_id, valid_from);
+CREATE INDEX idx_admin_role_valid_until ON shared.admin_role USING btree (tenant_id, valid_until);
 CREATE UNIQUE INDEX uk_admin_role_code ON shared.admin_role USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.admin_role_menu indexes
 CREATE INDEX idx_admin_role_menu_role_id ON shared.admin_role_menu USING btree (role_id);

@@ -95,6 +95,14 @@ func validateRoleValidityWindow(validFrom, validUntil *time.Time) error {
 }
 
 func AccountEffectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.Time) string {
+	return effectiveStatusAt(now, status, validFrom, validUntil)
+}
+
+func RoleEffectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.Time) string {
+	return effectiveStatusAt(now, status, validFrom, validUntil)
+}
+
+func effectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.Time) string {
 	if status != consts.StatusEnabled {
 		return AccountEffectiveStatusDisabled
 	}

@@ -25,19 +25,43 @@ func Role() *sRole {
 	return roleService
 }
 
+func applyRoleEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Model {
+	switch status {
+	case AccountEffectiveStatusActive:
+		return model.
+			Where("r.status", consts.StatusEnabled).
+			Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
+			Where("(r.valid_until IS NULL OR r.valid_until >= NOW())")
+	case AccountEffectiveStatusNotStarted:
+		return model.
+			Where("r.status", consts.StatusEnabled).
+			Where("r.valid_from > NOW()")
+	case AccountEffectiveStatusExpired:
+		return model.
+			Where("r.status", consts.StatusEnabled).
+			Where("r.valid_until < NOW()")
+	case AccountEffectiveStatusDisabled:
+		return model.Where("r.status <> ?", consts.StatusEnabled)
+	default:
+		return model
+	}
+}
+
 // List 获取角色分页列表
 func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
 
 	buildModel := func() *gdb.Model {
-		model := dao.AdminRole.Ctx(ctx).Where(do.AdminRole{TenantId: tenantId})
+		model := dao.AdminRole.Ctx(ctx).
+			As("r").
+			Where("r.tenant_id", tenantId)
 		if req.Name != "" {
-			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where("r.name ILIKE ?", "%"+req.Name+"%")
 		}
 		if req.Status > 0 {
-			model = model.Where("status", req.Status)
+			model = model.Where("r.status", req.Status)
 		}
-		return model
+		return applyRoleEffectiveStatusFilter(model, req.EffectiveStatus)
 	}
 
 	total, err := buildModel().Count()
@@ -48,8 +72,8 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	offset := (req.Page - 1) * req.PageSize
 	var result []v1.RoleItem
 	if err := buildModel().
-		Fields("id, name, code, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_at").
-		Order("sort ASC, id ASC").
+		Fields("r.id, r.name, r.code, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_at").
+		Order("r.sort ASC, r.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
@@ -57,7 +81,14 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	if result == nil {
 		result = []v1.RoleItem{}
 	}
+	now := time.Now()
 	for i := range result {
+		result[i].EffectiveStatus = RoleEffectiveStatusAt(
+			now,
+			result[i].Status,
+			result[i].ValidFrom,
+			result[i].ValidUntil,
+		)
 		deptIds, err := loadRoleDeptIds(ctx, tenantId, result[i].Id)
 		if err != nil {
 			return nil, err

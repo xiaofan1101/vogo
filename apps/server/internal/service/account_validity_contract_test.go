@@ -35,6 +35,29 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	}
 }
 
+func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
+	roleSource := readAccountValiditySource(t, "role.go")
+	menuSource := readAccountValiditySource(t, "menu.go")
+	apiSource := readAccountValiditySource(t, "../../api/admin/system/role.go")
+
+	for _, snippet := range []string{"applyRoleEffectiveStatusFilter", "RoleEffectiveStatusAt("} {
+		if !strings.Contains(roleSource, snippet) {
+			t.Fatalf("role management lifecycle is missing %q", snippet)
+		}
+	}
+	for _, snippet := range []string{
+		"(r.valid_from IS NULL OR r.valid_from <= NOW())",
+		"(r.valid_until IS NULL OR r.valid_until >= NOW())",
+	} {
+		if !strings.Contains(menuSource, snippet) {
+			t.Fatalf("role permission lifecycle is missing %q", snippet)
+		}
+	}
+	if strings.Count(apiSource, `json:"effectiveStatus"`) < 2 {
+		t.Fatal("role list API must expose and accept effective status")
+	}
+}
+
 func readAccountValiditySource(t *testing.T, path string) string {
 	t.Helper()
 	content, err := os.ReadFile(path)

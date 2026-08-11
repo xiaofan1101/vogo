@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { message, type TreeSelectProps } from 'ant-design-vue';
 
@@ -16,6 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   success: [];
 }>();
+type ValidityMode = 'limited' | 'permanent';
+type ValidityRange = [null | string, null | string];
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -24,6 +26,7 @@ const formRef = ref();
 const menuTreeData = ref<any[]>([]);
 const deptTreeData = ref<TreeSelectProps['treeData']>([]);
 const checkedKeys = ref<string[]>([]);
+const validityMode = ref<ValidityMode>('permanent');
 const formState = ref<RoleApi.EditParams>({
   code: '',
   dataScope: 3,
@@ -33,6 +36,16 @@ const formState = ref<RoleApi.EditParams>({
   sort: 0,
   status: 1,
   remark: '',
+  validFrom: undefined,
+  validUntil: undefined,
+});
+
+const validityRange = computed<ValidityRange>({
+  get: (): ValidityRange => [formState.value.validFrom ?? null, formState.value.validUntil ?? null],
+  set: ([validFrom, validUntil]: ValidityRange) => {
+    formState.value.validFrom = validFrom ?? undefined;
+    formState.value.validUntil = validUntil ?? undefined;
+  },
 });
 
 const rules = {
@@ -89,6 +102,8 @@ watch(open, async (val) => {
   if (val) {
     await Promise.all([loadMenuTree(), loadDeptTree()]);
     await nextTick();
+    validityMode.value =
+      props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
     if (props.record) {
       formState.value = {
         code: props.record.code,
@@ -117,6 +132,8 @@ watch(open, async (val) => {
         remark: '',
         sort: 0,
         status: 1,
+        validFrom: undefined,
+        validUntil: undefined,
       };
       checkedKeys.value = [];
     }
@@ -140,9 +157,24 @@ function handleCheck(checked: string[] | { checked: string[]; halfChecked: strin
   }
 }
 
+function handleValidityModeChange(mode: ValidityMode) {
+  if (mode === 'permanent') {
+    formState.value.validFrom = undefined;
+    formState.value.validUntil = undefined;
+  }
+}
+
 async function handleOk() {
   try {
     await formRef.value?.validateFields();
+    if (
+      validityMode.value === 'limited' &&
+      !formState.value.validFrom &&
+      !formState.value.validUntil
+    ) {
+      message.warning('请至少设置生效时间或失效时间');
+      return;
+    }
     confirmLoading.value = true;
     await editRoleApi({
       ...formState.value,
@@ -205,20 +237,24 @@ async function handleOk() {
           tree-default-expand-all
         />
       </a-form-item>
-      <a-form-item label="有效期">
-        <a-space class="w-full">
-          <a-date-picker
-            v-model:value="formState.validFrom"
-            show-time
-            value-format="YYYY-MM-DD HH:mm:ss"
-            placeholder="生效时间"
+      <a-form-item label="角色有效期">
+        <a-space direction="vertical" class="w-full">
+          <a-segmented
+            v-model:value="validityMode"
+            :options="[
+              { label: '永久有效', value: 'permanent' },
+              { label: '指定有效期', value: 'limited' },
+            ]"
+            @change="handleValidityModeChange"
           />
-          <span>至</span>
-          <a-date-picker
-            v-model:value="formState.validUntil"
+          <a-range-picker
+            v-if="validityMode === 'limited'"
+            v-model:value="validityRange"
+            :allow-empty="[true, true]"
+            :placeholder="['生效时间（可留空）', '失效时间（可留空）']"
+            class="w-full"
             show-time
             value-format="YYYY-MM-DD HH:mm:ss"
-            placeholder="失效时间"
           />
         </a-space>
       </a-form-item>

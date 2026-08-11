@@ -1,5 +1,7 @@
 import { requestClient } from '#/api/request';
 
+export type RoleEffectiveStatus = 'active' | 'disabled' | 'expired' | 'notStarted';
+
 export namespace RoleApi {
   export interface Item {
     id: string;
@@ -10,6 +12,7 @@ export namespace RoleApi {
     fieldPermissions: string[];
     validFrom?: string;
     validUntil?: string;
+    effectiveStatus?: RoleEffectiveStatus;
     status: number;
     sort: number;
     remark: string;
@@ -20,6 +23,7 @@ export namespace RoleApi {
     pageSize?: number;
     name?: string;
     status?: number;
+    effectiveStatus?: RoleEffectiveStatus;
   }
   export interface EditParams {
     id?: string;
@@ -61,7 +65,8 @@ export async function setRoleStatusApi(id: string, status: number) {
 
 /** 获取角色菜单ID列表 */
 export async function getRoleMenuIdsApi(roleId: string) {
-  return requestClient.get<string[]>('/admin/role/menu-ids', {
+  const response = await requestClient.get<{ menuIds: string[] }>('/admin/role/menu-ids', {
     params: { roleId },
   });
+  return response.menuIds;
 }

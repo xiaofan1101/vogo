@@ -3,7 +3,13 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from '#/api/system/role';
+import {
+  deleteRoleApi,
+  getRoleListApi,
+  type RoleApi,
+  type RoleEffectiveStatus,
+  setRoleStatusApi,
+} from '#/api/system/role';
 
 import RoleEdit from './edit.vue';
 
@@ -19,6 +25,7 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
+  effectiveStatus: undefined as RoleEffectiveStatus | undefined,
   name: '',
   status: undefined as number | undefined,
 });
@@ -27,11 +34,31 @@ const columns = [
   { dataIndex: 'name', title: '角色名称' },
   { dataIndex: 'code', title: '角色编码' },
   { dataIndex: 'dataScope', title: '数据范围', width: 150 },
-  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'status', title: '启用状态', width: 110 },
+  { dataIndex: 'effectiveStatus', title: '有效状态', width: 110 },
+  { key: 'validity', title: '角色有效期', width: 300 },
   { dataIndex: 'sort', title: '排序', width: 80 },
   { dataIndex: 'createdAt', title: '创建时间', width: 180 },
   { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
 ];
+
+const effectiveStatusMeta: Record<RoleEffectiveStatus, { color: string; text: string }> = {
+  active: { color: 'success', text: '有效中' },
+  disabled: { color: 'default', text: '已停用' },
+  expired: { color: 'error', text: '已过期' },
+  notStarted: { color: 'processing', text: '尚未生效' },
+};
+
+function getEffectiveStatusMeta(status?: RoleEffectiveStatus) {
+  return status ? effectiveStatusMeta[status] : { color: 'default', text: '未知' };
+}
+
+function formatValidity(record: RoleApi.Item) {
+  if (!record.validFrom && !record.validUntil) {
+    return '永久有效';
+  }
+  return `${record.validFrom || '不限'} 至 ${record.validUntil || '不限'}`;
+}
 
 function dataScopeLabel(scope: number) {
   const labels: Record<number, string> = {
@@ -47,6 +74,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getRoleListApi({
+      effectiveStatus: searchForm.effectiveStatus,
       name: searchForm.name || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -73,6 +101,7 @@ function handleSearch() {
 function handleReset() {
   searchForm.name = '';
   searchForm.status = undefined;
+  searchForm.effectiveStatus = undefined;
   pagination.current = 1;
   loadData();
 }
@@ -103,8 +132,8 @@ async function handleStatusChange(record: RoleApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
     await setRoleStatusApi(record.id, status);
-    record.status = status;
     message.success('操作成功');
+    await loadData();
   } catch {
     // 恢复原状态
   }
@@ -126,7 +155,7 @@ onMounted(() => {
         <a-form-item label="角色名称">
           <a-input v-model:value="searchForm.name" allow-clear placeholder="请输入角色名称" />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item label="启用状态">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
@@ -135,6 +164,19 @@ onMounted(() => {
           >
             <a-select-option :value="1">正常</a-select-option>
             <a-select-option :value="2">停用</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="有效状态">
+          <a-select
+            v-model:value="searchForm.effectiveStatus"
+            :style="{ width: '130px' }"
+            allow-clear
+            placeholder="请选择"
+          >
+            <a-select-option value="active">有效中</a-select-option>
+            <a-select-option value="notStarted">尚未生效</a-select-option>
+            <a-select-option value="expired">已过期</a-select-option>
+            <a-select-option value="disabled">已停用</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
@@ -175,6 +217,14 @@ onMounted(() => {
           </template>
           <template v-if="column.dataIndex === 'dataScope'">
             <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
+          </template>
+          <template v-if="column.dataIndex === 'effectiveStatus'">
+            <a-tag :color="getEffectiveStatusMeta(record.effectiveStatus).color">
+              {{ getEffectiveStatusMeta(record.effectiveStatus).text }}
+            </a-tag>
+          </template>
+          <template v-if="column.key === 'validity'">
+            <span>{{ formatValidity(record) }}</span>
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>

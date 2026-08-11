@@ -91,6 +91,35 @@ func TestAccountEffectiveStatusAt(t *testing.T) {
 	}
 }
 
+func TestRoleEffectiveStatusAt(t *testing.T) {
+	now := time.Date(2026, 8, 12, 12, 0, 0, 0, time.UTC)
+	future := gtime.NewFromTime(now.Add(time.Hour))
+	past := gtime.NewFromTime(now.Add(-time.Hour))
+
+	tests := []struct {
+		name       string
+		status     int
+		validFrom  *gtime.Time
+		validUntil *gtime.Time
+		want       string
+	}{
+		{name: "permanent", status: consts.StatusEnabled, want: AccountEffectiveStatusActive},
+		{name: "not started", status: consts.StatusEnabled, validFrom: future, want: AccountEffectiveStatusNotStarted},
+		{name: "expired", status: consts.StatusEnabled, validUntil: past, want: AccountEffectiveStatusExpired},
+		{name: "disabled", status: 2, want: AccountEffectiveStatusDisabled},
+		{name: "valid from boundary", status: consts.StatusEnabled, validFrom: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
+		{name: "valid until boundary", status: consts.StatusEnabled, validUntil: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := RoleEffectiveStatusAt(now, test.status, test.validFrom, test.validUntil); got != test.want {
+				t.Fatalf("got status %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestValidateAccountValidityWindow(t *testing.T) {
 	from := gtime.NewFromTime(time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
 	until := from.Add(-time.Minute)

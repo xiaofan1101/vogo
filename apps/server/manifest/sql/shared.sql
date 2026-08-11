@@ -166,6 +166,8 @@ CREATE TABLE shared.admin_user (
     gender smallint DEFAULT 0,
     dept_id bigint DEFAULT 0,
     post_ids character varying(255) DEFAULT ''::character varying,
+    valid_from timestamp with time zone,
+    valid_until timestamp with time zone,
     status smallint DEFAULT 1,
     sort integer DEFAULT 0,
     remark text,
@@ -176,7 +178,8 @@ CREATE TABLE shared.admin_user (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     must_change_password boolean DEFAULT false NOT NULL,
-    CONSTRAINT admin_user_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_user_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
 );
 -- shared.admin_user_role
 CREATE TABLE shared.admin_user_role (
@@ -630,6 +633,8 @@ CREATE UNIQUE INDEX uk_admin_role_dept ON shared.admin_role_dept USING btree (te
 CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (dept_id);
 CREATE INDEX idx_admin_user_status ON shared.admin_user USING btree (status);
 CREATE INDEX idx_admin_user_tenant_id ON shared.admin_user USING btree (tenant_id);
+CREATE INDEX idx_admin_user_valid_from ON shared.admin_user USING btree (tenant_id, valid_from);
+CREATE INDEX idx_admin_user_valid_until ON shared.admin_user USING btree (tenant_id, valid_until);
 CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (tenant_id, username) WHERE (deleted_at IS NULL);
 -- shared.admin_user_role indexes
 CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (role_id);
@@ -854,6 +859,8 @@ COMMENT ON COLUMN shared.admin_user.notification_preferences IS '站内消息推
 COMMENT ON COLUMN shared.admin_user.gender IS '性别(0未知 1男 2女)';
 COMMENT ON COLUMN shared.admin_user.dept_id IS '部门ID';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
+COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
+COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 COMMENT ON TABLE shared.admin_user_role IS '用户角色关联表';
 COMMENT ON TABLE shared.admin_user_data_scope IS '用户可见部门数据权限表';

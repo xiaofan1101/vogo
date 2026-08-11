@@ -31,3 +31,16 @@ func TestOnlineSessionValuesFallBackToCurrentSessionWhenLegacySessionIsStale(t *
 		t.Assert(onlineSessionValuesMatch(string(legacy), "", "new-session"), false)
 	})
 }
+
+func TestParseOnlineScanPageSupportsRedisStringSlices(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		cursor, keys, ok := parseOnlineScanPage([]interface{}{
+			"17",
+			[]string{"online:default:1:session-a", "online:default:1:session-b"},
+		})
+
+		t.Assert(ok, true)
+		t.Assert(cursor, uint64(17))
+		t.Assert(keys, []string{"online:default:1:session-a", "online:default:1:session-b"})
+	})
+}

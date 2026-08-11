@@ -3,6 +3,7 @@ package system
 import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 )
 
 // GetUserInfoReq 获取用户信息请求
@@ -24,13 +25,14 @@ type GetUserInfoRes struct {
 
 // UserListReq 用户列表请求
 type UserListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Username string `json:"username"`
-	RealName string `json:"realName"`
-	DeptId   int64  `json:"deptId"`
-	Status   int    `json:"status"`
+	g.Meta          `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
+	Page            int    `json:"page" d:"1" v:"min:1"`
+	PageSize        int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Username        string `json:"username"`
+	RealName        string `json:"realName"`
+	DeptId          int64  `json:"deptId"`
+	Status          int    `json:"status"`
+	EffectiveStatus string `json:"effectiveStatus" v:"in:active,notStarted,expired,disabled#账号有效状态无效"`
 }
 
 // UserListRes 用户列表响应
@@ -41,42 +43,47 @@ type UserListRes struct {
 
 // UserItem 用户项
 type UserItem struct {
-	Id           int64    `json:"id,string"`
-	Username     string   `json:"username"`
-	RealName     string   `json:"realName"`
-	Avatar       string   `json:"avatar"`
-	Email        string   `json:"email"`
-	Phone        string   `json:"phone"`
-	Gender       int      `json:"gender"`
-	DeptId       int64    `json:"deptId,string"`
-	DeptName     string   `json:"deptName"`
-	PostIds      string   `json:"postIds"`
-	RoleIds      []string `json:"roleIds"`
-	DeptScopeIds []string `json:"deptScopeIds"`
-	Status       int      `json:"status"`
-	Sort         int      `json:"sort"`
-	Remark       string   `json:"remark"`
-	CreatedAt    string   `json:"createdAt"`
+	Id              int64       `json:"id,string"`
+	Username        string      `json:"username"`
+	RealName        string      `json:"realName"`
+	Avatar          string      `json:"avatar"`
+	Email           string      `json:"email"`
+	Phone           string      `json:"phone"`
+	Gender          int         `json:"gender"`
+	DeptId          int64       `json:"deptId,string"`
+	DeptName        string      `json:"deptName"`
+	PostIds         string      `json:"postIds"`
+	RoleIds         []string    `json:"roleIds"`
+	DeptScopeIds    []string    `json:"deptScopeIds"`
+	ValidFrom       *gtime.Time `json:"validFrom"`
+	ValidUntil      *gtime.Time `json:"validUntil"`
+	EffectiveStatus string      `json:"effectiveStatus"`
+	Status          int         `json:"status"`
+	Sort            int         `json:"sort"`
+	Remark          string      `json:"remark"`
+	CreatedAt       string      `json:"createdAt"`
 }
 
 // UserEditReq 用户编辑请求（创建/更新）
 type UserEditReq struct {
 	g.Meta       `path:"/edit" method:"post" tags:"用户管理" summary:"创建或更新用户"`
-	Id           int64   `json:"id"`
-	Username     string  `json:"username" v:"required#用户名不能为空"`
-	Password     string  `json:"password"`
-	RealName     string  `json:"realName"`
-	Avatar       string  `json:"avatar"`
-	Email        string  `json:"email"`
-	Phone        string  `json:"phone"`
-	Gender       int     `json:"gender" d:"0"`
-	DeptId       int64   `json:"deptId"`
-	PostIds      string  `json:"postIds"`
-	RoleIds      []int64 `json:"roleIds"`
-	DeptScopeIds []int64 `json:"deptScopeIds"`
-	Status       int     `json:"status" d:"1"`
-	Sort         int     `json:"sort" d:"0"`
-	Remark       string  `json:"remark"`
+	Id           int64       `json:"id"`
+	Username     string      `json:"username" v:"required#用户名不能为空"`
+	Password     string      `json:"password"`
+	RealName     string      `json:"realName"`
+	Avatar       string      `json:"avatar"`
+	Email        string      `json:"email"`
+	Phone        string      `json:"phone"`
+	Gender       int         `json:"gender" d:"0"`
+	DeptId       int64       `json:"deptId"`
+	PostIds      string      `json:"postIds"`
+	RoleIds      []int64     `json:"roleIds"`
+	DeptScopeIds []int64     `json:"deptScopeIds"`
+	ValidFrom    *gtime.Time `json:"validFrom"`
+	ValidUntil   *gtime.Time `json:"validUntil"`
+	Status       int         `json:"status" d:"1"`
+	Sort         int         `json:"sort" d:"0"`
+	Remark       string      `json:"remark"`
 }
 
 // UserEditRes 用户编辑响应
@@ -112,11 +119,12 @@ type UserResetPasswordReq struct {
 type UserResetPasswordRes struct{}
 
 type UserCSVExportReq struct {
-	g.Meta   `path:"/export" method:"get" tags:"用户管理" summary:"导出用户 CSV"`
-	Username string `json:"username"`
-	RealName string `json:"realName"`
-	DeptId   int64  `json:"deptId"`
-	Status   int    `json:"status"`
+	g.Meta          `path:"/export" method:"get" tags:"用户管理" summary:"导出用户 CSV"`
+	Username        string `json:"username"`
+	RealName        string `json:"realName"`
+	DeptId          int64  `json:"deptId"`
+	Status          int    `json:"status"`
+	EffectiveStatus string `json:"effectiveStatus" v:"in:active,notStarted,expired,disabled#账号有效状态无效"`
 }
 
 type UserCSVExportRes struct{}

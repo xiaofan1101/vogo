@@ -7,6 +7,7 @@ import { downloadFileFromBlob } from '@vben/utils';
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  type AccountEffectiveStatus,
   deleteUserApi,
   exportUsersApi,
   getUserListApi,
@@ -36,6 +37,7 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
+  effectiveStatus: undefined as AccountEffectiveStatus | undefined,
   realName: '',
   status: undefined as number | undefined,
   username: '',
@@ -46,10 +48,30 @@ const columns = [
   { dataIndex: 'realName', title: '姓名', width: 120 },
   { dataIndex: 'deptName', title: '部门', width: 120 },
   { dataIndex: 'phone', title: '手机号', width: 140 },
-  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'status', title: '启用状态', width: 110 },
+  { dataIndex: 'effectiveStatus', title: '有效状态', width: 110 },
+  { key: 'validity', title: '账号有效期', width: 300 },
   { dataIndex: 'createdAt', title: '创建时间', width: 180 },
   { fixed: 'right' as const, key: 'action', title: '操作', width: 200 },
 ];
+
+const effectiveStatusMeta: Record<AccountEffectiveStatus, { color: string; text: string }> = {
+  active: { color: 'success', text: '有效中' },
+  disabled: { color: 'default', text: '已停用' },
+  expired: { color: 'error', text: '已过期' },
+  notStarted: { color: 'processing', text: '尚未生效' },
+};
+
+function getEffectiveStatusMeta(status?: AccountEffectiveStatus) {
+  return status ? effectiveStatusMeta[status] : { color: 'default', text: '未知' };
+}
+
+function formatValidity(record: UserApi.Item) {
+  if (!record.validFrom && !record.validUntil) {
+    return '永久有效';
+  }
+  return `${record.validFrom || '不限'} 至 ${record.validUntil || '不限'}`;
+}
 
 async function loadData() {
   loading.value = true;
@@ -57,6 +79,7 @@ async function loadData() {
     const data = await getUserListApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
+      effectiveStatus: searchForm.effectiveStatus,
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
@@ -83,6 +106,7 @@ function handleReset() {
   searchForm.username = '';
   searchForm.realName = '';
   searchForm.status = undefined;
+  searchForm.effectiveStatus = undefined;
   pagination.current = 1;
   loadData();
 }
@@ -113,8 +137,8 @@ async function handleStatusChange(record: UserApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
     await setUserStatusApi(record.id, status);
-    record.status = status;
     message.success('操作成功');
+    await loadData();
   } catch {
     // 恢复原状态
   }
@@ -145,6 +169,7 @@ async function handleExport() {
   exporting.value = true;
   try {
     const blob = await exportUsersApi({
+      effectiveStatus: searchForm.effectiveStatus,
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
@@ -193,7 +218,7 @@ onMounted(() => {
         <a-form-item label="姓名">
           <a-input v-model:value="searchForm.realName" allow-clear placeholder="请输入姓名" />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item label="启用状态">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
@@ -202,6 +227,19 @@ onMounted(() => {
           >
             <a-select-option :value="1">正常</a-select-option>
             <a-select-option :value="2">停用</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="有效状态">
+          <a-select
+            v-model:value="searchForm.effectiveStatus"
+            :style="{ width: '130px' }"
+            allow-clear
+            placeholder="请选择"
+          >
+            <a-select-option value="active">有效中</a-select-option>
+            <a-select-option value="notStarted">尚未生效</a-select-option>
+            <a-select-option value="expired">已过期</a-select-option>
+            <a-select-option value="disabled">已停用</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
@@ -260,6 +298,14 @@ onMounted(() => {
               un-checked-children="停用"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
+          </template>
+          <template v-if="column.dataIndex === 'effectiveStatus'">
+            <a-tag :color="getEffectiveStatusMeta(record.effectiveStatus).color">
+              {{ getEffectiveStatusMeta(record.effectiveStatus).text }}
+            </a-tag>
+          </template>
+          <template v-if="column.key === 'validity'">
+            <span>{{ formatValidity(record) }}</span>
           </template>
           <template v-if="column.key === 'action'">
             <a-button

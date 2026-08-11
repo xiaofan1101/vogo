@@ -7,10 +7,11 @@ type CSVImportResult struct {
 }
 
 type UserCSVExportInput struct {
-	Username string
-	RealName string
-	DeptId   int64
-	Status   int
+	Username        string
+	RealName        string
+	DeptId          int64
+	Status          int
+	EffectiveStatus string
 }
 
 type MemberCSVExportInput struct {

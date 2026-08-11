@@ -35,4 +35,6 @@ type AdminUser struct {
 	DeletedAt               *gtime.Time //
 	MustChangePassword      any         // 是否要求用户下次登录后先修改密码
 	NotificationPreferences *gjson.Json // 站内消息推送偏好
+	ValidFrom               *gtime.Time // 账号生效时间
+	ValidUntil              *gtime.Time // 账号失效时间
 }

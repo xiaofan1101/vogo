@@ -54,10 +54,11 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 
 func (c *cUser) ExportCSV(ctx context.Context, req *v1.UserCSVExportReq) (*v1.UserCSVExportRes, error) {
 	content, err := service.User().ExportCSV(ctx, model.UserCSVExportInput{
-		Username: req.Username,
-		RealName: req.RealName,
-		DeptId:   req.DeptId,
-		Status:   req.Status,
+		Username:        req.Username,
+		RealName:        req.RealName,
+		DeptId:          req.DeptId,
+		Status:          req.Status,
+		EffectiveStatus: req.EffectiveStatus,
 	})
 	if err != nil {
 		return nil, err

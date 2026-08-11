@@ -33,4 +33,6 @@ type AdminUser struct {
 	DeletedAt               *gtime.Time `json:"deleted_at"               orm:"deleted_at"               description:""`
 	MustChangePassword      bool        `json:"must_change_password"     orm:"must_change_password"     description:"是否要求用户下次登录后先修改密码"`
 	NotificationPreferences *gjson.Json `json:"notification_preferences" orm:"notification_preferences" description:"站内消息推送偏好"`
+	ValidFrom               *gtime.Time `json:"valid_from"               orm:"valid_from"               description:"账号生效时间"`
+	ValidUntil              *gtime.Time `json:"valid_until"              orm:"valid_until"              description:"账号失效时间"`
 }

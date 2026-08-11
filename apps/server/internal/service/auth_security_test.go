@@ -3,6 +3,10 @@ package service
 import (
 	"testing"
 	"time"
+
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/consts"
 )
 
 func TestValidatePasswordPolicy(t *testing.T) {
@@ -55,6 +59,63 @@ func TestValidateRoleValidityWindow(t *testing.T) {
 	until = from.Add(time.Minute)
 	if err := validateRoleValidityWindow(&from, &until); err != nil {
 		t.Fatalf("ordered validity window must pass: %v", err)
+	}
+}
+
+func TestAccountEffectiveStatusAt(t *testing.T) {
+	now := time.Date(2026, 8, 12, 12, 0, 0, 0, time.UTC)
+	future := gtime.NewFromTime(now.Add(time.Hour))
+	past := gtime.NewFromTime(now.Add(-time.Hour))
+
+	tests := []struct {
+		name       string
+		status     int
+		validFrom  *gtime.Time
+		validUntil *gtime.Time
+		want       string
+	}{
+		{name: "permanent", status: consts.StatusEnabled, want: AccountEffectiveStatusActive},
+		{name: "not started", status: consts.StatusEnabled, validFrom: future, want: AccountEffectiveStatusNotStarted},
+		{name: "expired", status: consts.StatusEnabled, validUntil: past, want: AccountEffectiveStatusExpired},
+		{name: "disabled", status: 2, want: AccountEffectiveStatusDisabled},
+		{name: "valid from boundary", status: consts.StatusEnabled, validFrom: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
+		{name: "valid until boundary", status: consts.StatusEnabled, validUntil: gtime.NewFromTime(now), want: AccountEffectiveStatusActive},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := AccountEffectiveStatusAt(now, test.status, test.validFrom, test.validUntil); got != test.want {
+				t.Fatalf("got status %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestValidateAccountValidityWindow(t *testing.T) {
+	from := gtime.NewFromTime(time.Date(2026, 8, 12, 0, 0, 0, 0, time.UTC))
+	until := from.Add(-time.Minute)
+	if err := validateAccountValidityWindow(from, until); err == nil {
+		t.Fatal("valid_until before valid_from must be rejected")
+	}
+	until = from.Add(time.Minute)
+	if err := validateAccountValidityWindow(from, until); err != nil {
+		t.Fatalf("ordered account validity window must pass: %v", err)
+	}
+}
+
+func TestCapAccountLifetimeSeconds(t *testing.T) {
+	if got := capAccountLifetimeSeconds(120, nil); got != 120 {
+		t.Fatalf("permanent account lifetime should keep configured ttl, got %d", got)
+	}
+
+	future := gtime.NewFromTime(time.Now().Add(5 * time.Second))
+	if got := capAccountLifetimeSeconds(120, future); got < 3 || got > 5 {
+		t.Fatalf("account expiry should cap configured ttl, got %d", got)
+	}
+
+	past := gtime.NewFromTime(time.Now().Add(-time.Second))
+	if got := capAccountLifetimeSeconds(120, past); got > 0 {
+		t.Fatalf("expired account must not receive a positive ttl, got %d", got)
 	}
 }
 

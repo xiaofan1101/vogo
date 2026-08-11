@@ -43,6 +43,8 @@ type AdminUserColumns struct {
 	DeletedAt               string //
 	MustChangePassword      string // 是否要求用户下次登录后先修改密码
 	NotificationPreferences string // 站内消息推送偏好
+	ValidFrom               string // 账号生效时间
+	ValidUntil              string // 账号失效时间
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -69,6 +71,8 @@ var adminUserColumns = AdminUserColumns{
 	DeletedAt:               "deleted_at",
 	MustChangePassword:      "must_change_password",
 	NotificationPreferences: "notification_preferences",
+	ValidFrom:               "valid_from",
+	ValidUntil:              "valid_until",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { message, type TreeSelectProps } from 'ant-design-vue';
 
@@ -13,10 +13,11 @@ defineOptions({ name: 'UserEdit' });
 const props = defineProps<{
   record?: UserApi.Item;
 }>();
-
 const emit = defineEmits<{
   success: [];
 }>();
+type ValidityMode = 'limited' | 'permanent';
+type ValidityRange = [null | string, null | string];
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -25,6 +26,7 @@ const deptTree = ref<TreeSelectProps['treeData']>([]);
 const roleList = ref<RoleApi.Item[]>([]);
 const postList = ref<PostApi.Item[]>([]);
 const formRef = ref();
+const validityMode = ref<ValidityMode>('permanent');
 const formState = ref<UserApi.EditParams>({
   avatar: '',
   deptId: undefined,
@@ -40,6 +42,16 @@ const formState = ref<UserApi.EditParams>({
   sort: 0,
   status: 1,
   username: '',
+  validFrom: undefined,
+  validUntil: undefined,
+});
+
+const validityRange = computed<ValidityRange>({
+  get: (): ValidityRange => [formState.value.validFrom ?? null, formState.value.validUntil ?? null],
+  set: ([validFrom, validUntil]: ValidityRange) => {
+    formState.value.validFrom = validFrom ?? undefined;
+    formState.value.validUntil = validUntil ?? undefined;
+  },
 });
 
 const rules = {
@@ -71,6 +83,8 @@ watch(open, async (val) => {
   if (val) {
     await loadOptions();
     await nextTick();
+    validityMode.value =
+      props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
     formState.value = props.record
       ? {
           avatar: props.record.avatar,
@@ -87,6 +101,8 @@ watch(open, async (val) => {
           sort: props.record.sort,
           status: props.record.status,
           username: props.record.username,
+          validFrom: props.record.validFrom,
+          validUntil: props.record.validUntil,
         }
       : {
           avatar: '',
@@ -103,13 +119,30 @@ watch(open, async (val) => {
           sort: 0,
           status: 1,
           username: '',
+          validFrom: undefined,
+          validUntil: undefined,
         };
   }
 });
 
+function handleValidityModeChange(mode: ValidityMode) {
+  if (mode === 'permanent') {
+    formState.value.validFrom = undefined;
+    formState.value.validUntil = undefined;
+  }
+}
+
 async function handleOk() {
   try {
     await formRef.value?.validateFields();
+    if (
+      validityMode.value === 'limited' &&
+      !formState.value.validFrom &&
+      !formState.value.validUntil
+    ) {
+      message.warning('请至少设置生效时间或失效时间');
+      return;
+    }
     confirmLoading.value = true;
     await editUserApi(formState.value);
     message.success('操作成功');
@@ -202,6 +235,27 @@ async function handleOk() {
           <a-select-option :value="1">正常</a-select-option>
           <a-select-option :value="2">停用</a-select-option>
         </a-select>
+      </a-form-item>
+      <a-form-item label="账号有效期">
+        <a-space direction="vertical" class="w-full">
+          <a-segmented
+            v-model:value="validityMode"
+            :options="[
+              { label: '永久有效', value: 'permanent' },
+              { label: '指定有效期', value: 'limited' },
+            ]"
+            @change="handleValidityModeChange"
+          />
+          <a-range-picker
+            v-if="validityMode === 'limited'"
+            v-model:value="validityRange"
+            :allow-empty="[true, true]"
+            :placeholder="['生效时间（可留空）', '失效时间（可留空）']"
+            class="w-full"
+            show-time
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
+        </a-space>
       </a-form-item>
       <a-form-item label="备注" name="remark">
         <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />

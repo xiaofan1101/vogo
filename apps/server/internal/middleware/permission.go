@@ -5,10 +5,13 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -301,13 +304,8 @@ func isPermissionExemptRoute(method, path string) bool {
 	}
 }
 
-// ForcePasswordChange 在初始密码未修改前限制后台功能访问。
-func ForcePasswordChange(r *ghttp.Request) {
-	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
-		r.Middleware.Next()
-		return
-	}
-
+// AccountGuard 校验账号当前可用状态，并在需要时限制初始密码账号的访问范围。
+func AccountGuard(r *ghttp.Request) {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	if tenantId == "" || userId == 0 {
@@ -316,15 +314,35 @@ func ForcePasswordChange(r *ghttp.Request) {
 	}
 
 	var row struct {
-		MustChangePassword bool `json:"must_change_password"`
+		Id                 int64       `json:"id"`
+		Status             int         `json:"status"`
+		ValidFrom          *gtime.Time `json:"valid_from"`
+		ValidUntil         *gtime.Time `json:"valid_until"`
+		MustChangePassword bool        `json:"must_change_password"`
 	}
 	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context) error {
 		return dao.AdminUser.Ctx(ctx).
-			Fields("must_change_password").
+			Fields("id, status, valid_from, valid_until, must_change_password").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row)
 	}); err != nil {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "校验初始密码状态失败"))
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "校验账号状态失败"))
+		return
+	}
+	if row.Id == 0 {
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		return
+	}
+	accountStatus := service.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
+	if accountStatus != service.AccountEffectiveStatusActive {
+		if removeErr := service.Online().RemoveSession(r.GetCtx(), tenantId, userId); removeErr != nil {
+			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败: %v", removeErr)
+		}
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), service.AccountEffectiveStatusMessage(accountStatus)))
+		return
+	}
+	if isForcePasswordChangeExemptRoute(r.Method, r.URL.Path) {
+		r.Middleware.Next()
 		return
 	}
 	if row.MustChangePassword {

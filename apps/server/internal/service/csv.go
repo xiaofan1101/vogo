@@ -10,6 +10,7 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/model"
 )
@@ -86,6 +87,18 @@ func parseCSVStatus(value string, fallback int) (int, error) {
 		return 0, fmt.Errorf("状态只能是 1 或 2")
 	}
 	return status, nil
+}
+
+func parseCSVOptionalTime(value string) (*gtime.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	parsed, err := gtime.StrToTime(value)
+	if err != nil {
+		return nil, fmt.Errorf("无效的时间: %s", value)
+	}
+	return parsed, nil
 }
 
 func firstCSVImportError(errors ...error) error {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 )
@@ -19,6 +20,13 @@ type passwordPolicy struct {
 	RequireNumber    bool
 	RequireSpecial   bool
 }
+
+const (
+	AccountEffectiveStatusActive     = "active"
+	AccountEffectiveStatusNotStarted = "notStarted"
+	AccountEffectiveStatusExpired    = "expired"
+	AccountEffectiveStatusDisabled   = "disabled"
+)
 
 func passwordPolicyFromContext(ctx context.Context) passwordPolicy {
 	return passwordPolicy{
@@ -82,6 +90,39 @@ func roleValidAt(now time.Time, validFrom, validUntil *time.Time) bool {
 func validateRoleValidityWindow(validFrom, validUntil *time.Time) error {
 	if validFrom != nil && validUntil != nil && validUntil.Before(*validFrom) {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "角色失效时间不能早于生效时间")
+	}
+	return nil
+}
+
+func AccountEffectiveStatusAt(now time.Time, status int, validFrom, validUntil *gtime.Time) string {
+	if status != consts.StatusEnabled {
+		return AccountEffectiveStatusDisabled
+	}
+	if validFrom != nil && now.Before(validFrom.Time) {
+		return AccountEffectiveStatusNotStarted
+	}
+	if validUntil != nil && now.After(validUntil.Time) {
+		return AccountEffectiveStatusExpired
+	}
+	return AccountEffectiveStatusActive
+}
+
+func AccountEffectiveStatusMessage(status string) string {
+	switch status {
+	case AccountEffectiveStatusNotStarted:
+		return "账号尚未生效"
+	case AccountEffectiveStatusExpired:
+		return "账号已过期，请联系管理员"
+	case AccountEffectiveStatusDisabled:
+		return "用户已被禁用"
+	default:
+		return "会话已过期，请重新登录"
+	}
+}
+
+func validateAccountValidityWindow(validFrom, validUntil *gtime.Time) error {
+	if validFrom != nil && validUntil != nil && validUntil.Time.Before(validFrom.Time) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "账号失效时间不能早于生效时间")
 	}
 	return nil
 }

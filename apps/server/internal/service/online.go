@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/monitor"
@@ -41,7 +43,7 @@ func onlineSessionKey(tenantId string, userId int64, sessionId string) string {
 }
 
 // SaveSession 保存在线会话到 Redis
-func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string) error {
+func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string, validUntil *gtime.Time) error {
 	session := onlineSession{
 		UserId:    userId,
 		SessionId: sessionId,
@@ -57,8 +59,10 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 		return err
 	}
 
-	expire, _ := g.Cfg().Get(ctx, "jwt.refreshExpire", 604800)
-	ttl := expire.Int64()
+	ttl := capAccountLifetimeSeconds(Auth().RefreshTokenMaxAgeSecondsForTenant(ctx, tenantId), validUntil)
+	if ttl <= 0 {
+		return accountSessionUnavailableError(AccountEffectiveStatusExpired)
+	}
 
 	key := onlineKey(tenantId, userId)
 	if !Config().RuntimeBoolForTenant(ctx, tenantId, "auth.singleSessionOnly", "", false) {
@@ -68,7 +72,7 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 	if err != nil {
 		return err
 	}
-	_, err = g.Redis().Expire(ctx, key, ttl)
+	_, err = g.Redis().Expire(ctx, key, int64(ttl))
 	return err
 }
 
@@ -112,6 +116,13 @@ func onlineSessionValuesMatch(legacyValue, currentValue, sessionId string) bool 
 	return onlineSessionValueMatches(currentValue, sessionId)
 }
 
+func parseOnlineScanPage(scanResult []interface{}) (cursor uint64, keys []string, ok bool) {
+	if len(scanResult) != 2 {
+		return 0, nil, false
+	}
+	return gconv.Uint64(scanResult[0]), gconv.Strings(scanResult[1]), true
+}
+
 // MatchSession 检查 token 中的会话 ID 是否仍是当前有效会话。
 func (s *sOnline) MatchSession(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
 	if sessionId == "" {
@@ -146,15 +157,14 @@ func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
 		if err != nil {
 			return nil, err
 		}
-		scanResult := result.Interfaces()
-		if len(scanResult) != 2 {
-			break
+		nextCursor, keys, ok := parseOnlineScanPage(result.Interfaces())
+		if !ok {
+			return nil, gerror.New("Redis SCAN 返回格式不正确")
 		}
-		cursor = gconv.Uint64(scanResult[0])
-		keyVals, _ := scanResult[1].([]interface{})
+		cursor = nextCursor
 
-		for _, k := range keyVals {
-			val, err := g.Redis().Get(ctx, k.(string))
+		for _, key := range keys {
+			val, err := g.Redis().Get(ctx, key)
 			if err != nil || val.IsEmpty() {
 				continue
 			}
@@ -198,14 +208,13 @@ func (s *sOnline) deleteSessionKeysByPattern(ctx context.Context, pattern string
 		if err != nil {
 			return err
 		}
-		scanResult := result.Interfaces()
-		if len(scanResult) != 2 {
-			return nil
+		nextCursor, keys, ok := parseOnlineScanPage(result.Interfaces())
+		if !ok {
+			return gerror.New("Redis SCAN 返回格式不正确")
 		}
-		cursor = gconv.Uint64(scanResult[0])
-		keyVals, _ := scanResult[1].([]interface{})
-		for _, key := range keyVals {
-			_, _ = g.Redis().Del(ctx, key.(string))
+		cursor = nextCursor
+		for _, key := range keys {
+			_, _ = g.Redis().Del(ctx, key)
 		}
 		if cursor == 0 {
 			return nil
@@ -224,13 +233,12 @@ func (s *sOnline) OnlineCount(ctx context.Context, tenantId string) int {
 		if err != nil {
 			break
 		}
-		scanResult := result.Interfaces()
-		if len(scanResult) != 2 {
+		nextCursor, keys, ok := parseOnlineScanPage(result.Interfaces())
+		if !ok {
 			break
 		}
-		cursor = gconv.Uint64(scanResult[0])
-		keyVals, _ := scanResult[1].([]interface{})
-		count += len(keyVals)
+		cursor = nextCursor
+		count += len(keys)
 		if cursor == 0 {
 			break
 		}

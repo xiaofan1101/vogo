@@ -26,7 +26,7 @@ func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 	// 生成 RefreshToken 并设置到 Cookie
 	r := ghttp.RequestFromCtx(ctx)
-	refreshToken, err := service.Auth().GenerateRefreshToken(ctx, res.UserId, res.TenantId, res.SessionId)
+	refreshToken, maxAge, err := service.Auth().GenerateRefreshToken(ctx, res.UserId, res.TenantId, res.SessionId)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteNoneMode,
-		MaxAge:   service.Auth().RefreshTokenMaxAgeSecondsForTenant(ctx, res.TenantId),
+		MaxAge:   maxAge,
 	})
 
 	return

@@ -39,7 +39,12 @@ func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 		}
 
 		userColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_user")
-		t.Assert(userColumns["notification_preferences"], true)
+		for _, field := range []string{"notification_preferences", "valid_from", "valid_until"} {
+			t.Assert(userColumns[field], true)
+		}
+		content, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		t.Assert(strings.Contains(string(content), "CONSTRAINT chk_admin_user_validity CHECK"), true)
 
 		noticeColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_notice")
 		for _, field := range []string{"target_type", "target_ids", "published_at"} {

@@ -6,6 +6,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -13,6 +14,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 
 	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
@@ -147,6 +149,28 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 	}, nil
 }
 
+func applyAccountEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Model {
+	switch status {
+	case AccountEffectiveStatusActive:
+		return model.
+			Where("u.status", consts.StatusEnabled).
+			Where("(u.valid_from IS NULL OR u.valid_from <= NOW())").
+			Where("(u.valid_until IS NULL OR u.valid_until >= NOW())")
+	case AccountEffectiveStatusNotStarted:
+		return model.
+			Where("u.status", consts.StatusEnabled).
+			Where("u.valid_from > NOW()")
+	case AccountEffectiveStatusExpired:
+		return model.
+			Where("u.status", consts.StatusEnabled).
+			Where("u.valid_until < NOW()")
+	case AccountEffectiveStatusDisabled:
+		return model.Where("u.status <> ?", consts.StatusEnabled)
+	default:
+		return model
+	}
+}
+
 // List 获取用户分页列表
 func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes, error) {
 	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
@@ -173,6 +197,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		if req.Status > 0 {
 			model = model.Where("u.status", req.Status)
 		}
+		model = applyAccountEffectiveStatusFilter(model, req.EffectiveStatus)
 		return applyDataScopeModelCondition(model, dataScopeColumns{
 			Alias:        "u",
 			UserIdColumn: "id",
@@ -187,24 +212,26 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 
 	offset := (req.Page - 1) * req.PageSize
 	type userRow struct {
-		Id        int64  `json:"id"`
-		Username  string `json:"username"`
-		RealName  string `json:"real_name"`
-		Avatar    string `json:"avatar"`
-		Email     string `json:"email"`
-		Phone     string `json:"phone"`
-		Gender    int    `json:"gender"`
-		DeptId    int64  `json:"dept_id"`
-		DeptName  string `json:"dept_name"`
-		PostIds   string `json:"post_ids"`
-		Status    int    `json:"status"`
-		Sort      int    `json:"sort"`
-		Remark    string `json:"remark"`
-		CreatedAt string `json:"created_at"`
+		Id         int64       `json:"id"`
+		Username   string      `json:"username"`
+		RealName   string      `json:"real_name"`
+		Avatar     string      `json:"avatar"`
+		Email      string      `json:"email"`
+		Phone      string      `json:"phone"`
+		Gender     int         `json:"gender"`
+		DeptId     int64       `json:"dept_id"`
+		DeptName   string      `json:"dept_name"`
+		PostIds    string      `json:"post_ids"`
+		ValidFrom  *gtime.Time `json:"valid_from"`
+		ValidUntil *gtime.Time `json:"valid_until"`
+		Status     int         `json:"status"`
+		Sort       int         `json:"sort"`
+		Remark     string      `json:"remark"`
+		CreatedAt  string      `json:"created_at"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name").
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -216,6 +243,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 	}
 
 	result := make([]v1.UserItem, 0, len(items))
+	now := time.Now()
 	for _, item := range items {
 		if !fieldPermissions.Allows("system:user:email") {
 			item.Email = ""
@@ -238,37 +266,47 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		}
 
 		result = append(result, v1.UserItem{
-			Id:           item.Id,
-			Username:     item.Username,
-			RealName:     item.RealName,
-			Avatar:       item.Avatar,
-			Email:        item.Email,
-			Phone:        item.Phone,
-			Gender:       item.Gender,
-			DeptId:       item.DeptId,
-			DeptName:     item.DeptName,
-			PostIds:      item.PostIds,
-			RoleIds:      stringifyInt64Slice(roleIds),
-			DeptScopeIds: stringifyInt64Slice(deptScopeIds),
-			Status:       item.Status,
-			Sort:         item.Sort,
-			Remark:       item.Remark,
-			CreatedAt:    item.CreatedAt,
+			Id:              item.Id,
+			Username:        item.Username,
+			RealName:        item.RealName,
+			Avatar:          item.Avatar,
+			Email:           item.Email,
+			Phone:           item.Phone,
+			Gender:          item.Gender,
+			DeptId:          item.DeptId,
+			DeptName:        item.DeptName,
+			PostIds:         item.PostIds,
+			RoleIds:         stringifyInt64Slice(roleIds),
+			DeptScopeIds:    stringifyInt64Slice(deptScopeIds),
+			ValidFrom:       item.ValidFrom,
+			ValidUntil:      item.ValidUntil,
+			EffectiveStatus: AccountEffectiveStatusAt(now, item.Status, item.ValidFrom, item.ValidUntil),
+			Status:          item.Status,
+			Sort:            item.Sort,
+			Remark:          item.Remark,
+			CreatedAt:       item.CreatedAt,
 		})
 	}
 
 	return &v1.UserListRes{Items: result, Total: total}, nil
 }
 
+func formatOptionalGTime(value *gtime.Time) string {
+	if value == nil {
+		return ""
+	}
+	return value.Time.Format("2006-01-02 15:04:05")
+}
+
 func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) ([]byte, error) {
 	rows := [][]string{{
 		"username", "password", "real_name", "email", "phone", "gender", "dept_id",
-		"post_ids", "role_ids", "status", "sort", "remark", "created_at",
+		"post_ids", "role_ids", "valid_from", "valid_until", "effective_status", "status", "sort", "remark", "created_at",
 	}}
 	for page := 1; ; page++ {
 		result, err := s.List(ctx, &v1.UserListReq{
 			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
-			DeptId: input.DeptId, Status: input.Status,
+			DeptId: input.DeptId, Status: input.Status, EffectiveStatus: input.EffectiveStatus,
 		})
 		if err != nil {
 			return nil, err
@@ -277,7 +315,8 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 			rows = append(rows, []string{
 				item.Username, "", item.RealName, item.Email, item.Phone,
 				strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
-				strings.Join(item.RoleIds, ","), strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
+				strings.Join(item.RoleIds, ","), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
+				item.EffectiveStatus, strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
 				item.Remark, item.CreatedAt,
 			})
 		}
@@ -316,17 +355,21 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 		}
 		deptId, deptErr := parseCSVInt64(record["dept_id"], 0)
 		roleIds, roleErr := parseCSVInt64List(record["role_ids"])
+		validFrom, validFromErr := parseCSVOptionalTime(record["valid_from"])
+		validUntil, validUntilErr := parseCSVOptionalTime(record["valid_until"])
 		status, statusErr := parseCSVStatus(record["status"], consts.StatusEnabled)
 		sort, sortErr := parseCSVInt(record["sort"], 0)
-		if parseErr != nil || deptErr != nil || roleErr != nil || statusErr != nil || sortErr != nil {
-			appendCSVImportFailure(&result, line, firstCSVImportError(parseErr, deptErr, roleErr, statusErr, sortErr))
+		validityErr := validateAccountValidityWindow(validFrom, validUntil)
+		if parseErr != nil || deptErr != nil || roleErr != nil || validFromErr != nil || validUntilErr != nil || validityErr != nil || statusErr != nil || sortErr != nil {
+			appendCSVImportFailure(&result, line, firstCSVImportError(parseErr, deptErr, roleErr, validFromErr, validUntilErr, validityErr, statusErr, sortErr))
 			continue
 		}
 
 		err = s.Edit(ctx, &v1.UserEditReq{
 			Username: username, Password: password, RealName: record["real_name"],
 			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
-			PostIds: record["post_ids"], RoleIds: roleIds, Status: status, Sort: sort,
+			PostIds: record["post_ids"], RoleIds: roleIds, ValidFrom: validFrom, ValidUntil: validUntil,
+			Status: status, Sort: sort,
 			Remark: record["remark"],
 		})
 		if err != nil {
@@ -346,6 +389,9 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	if err := validateOptionalPhone(req.Phone); err != nil {
 		return err
 	}
+	if err := validateAccountValidityWindow(req.ValidFrom, req.ValidUntil); err != nil {
+		return err
+	}
 	if req.RoleIds != nil {
 		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
 			return err
@@ -361,14 +407,29 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 	}
 
 	var (
-		targetUserId int64
-		createdUser  bool
+		targetUserId         int64
+		createdUser          bool
+		accountAccessChanged bool
 	)
 
 	if req.Id > 0 {
 		if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 			return err
 		}
+		var currentAccess struct {
+			Status     int         `json:"status"`
+			ValidFrom  *gtime.Time `json:"valid_from"`
+			ValidUntil *gtime.Time `json:"valid_until"`
+		}
+		if err := dao.AdminUser.Ctx(ctx).
+			Fields("status, valid_from, valid_until").
+			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+			Scan(&currentAccess); err != nil {
+			return err
+		}
+		accountAccessChanged = currentAccess.Status != req.Status ||
+			!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) ||
+			!sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)
 		targetUserId = req.Id
 		_, err := dao.AdminUser.Ctx(ctx).
 			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
@@ -388,6 +449,15 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			}).
 			Update()
 		if err != nil {
+			return err
+		}
+		if _, err := dao.AdminUser.Ctx(ctx).
+			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+			Data(struct {
+				ValidFrom  any `orm:"valid_from"`
+				ValidUntil any `orm:"valid_until"`
+			}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
+			Update(); err != nil {
 			return err
 		}
 
@@ -454,6 +524,8 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			Gender:             req.Gender,
 			DeptId:             req.DeptId,
 			PostIds:            req.PostIds,
+			ValidFrom:          req.ValidFrom,
+			ValidUntil:         req.ValidUntil,
 			Status:             req.Status,
 			Sort:               req.Sort,
 			Remark:             req.Remark,
@@ -491,8 +563,20 @@ func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
 			g.Log().Warningf(ctx, "生成用户数配额通知失败: %v", err)
 		}
 	}
+	if accountAccessChanged {
+		if err := Online().RemoveSession(ctx, tenantId, targetUserId); err != nil {
+			g.Log().Warningf(ctx, "更新账号有效期后清理会话失败: %v", err)
+		}
+	}
 
 	return nil
+}
+
+func sameOptionalGTime(left, right *gtime.Time) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.Time.Equal(right.Time)
 }
 
 func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds []int64) error {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEncodeCSVForDownload(t *testing.T) {
@@ -65,5 +66,22 @@ func TestCSVImportScalarParsing(t *testing.T) {
 	}
 	if _, err := parseCSVStatus("0", 1); err == nil {
 		t.Fatal("status outside 1 and 2 must be rejected")
+	}
+}
+
+func TestParseCSVOptionalTime(t *testing.T) {
+	value, err := parseCSVOptionalTime("2026-08-12 09:30:00")
+	if err != nil {
+		t.Fatalf("valid timestamp should pass: %v", err)
+	}
+	if value == nil || value.Time.Year() != 2026 || value.Time.Month() != time.August || value.Time.Day() != 12 {
+		t.Fatalf("unexpected parsed timestamp: %v", value)
+	}
+	value, err = parseCSVOptionalTime("")
+	if err != nil || value != nil {
+		t.Fatalf("empty timestamp should be treated as unlimited: %v, %v", value, err)
+	}
+	if _, err = parseCSVOptionalTime("not-a-time"); err == nil {
+		t.Fatal("invalid timestamp must be rejected")
 	}
 }

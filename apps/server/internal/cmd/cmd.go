@@ -86,7 +86,7 @@ var (
 						group.Middleware(middleware.AdminAuth)
 						group.Middleware(middleware.TenantResolver)
 						group.Middleware(middleware.MaintenanceGuard)
-						group.Middleware(middleware.ForcePasswordChange)
+						group.Middleware(middleware.AccountGuard)
 						group.Middleware(middleware.Permission)
 						group.Middleware(middleware.OperLog)
 

@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
 	v1 "vogo/api/admin/common"
@@ -38,6 +40,18 @@ func authSessionExpiredError() error {
 	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录")
 }
 
+func accountLoginUnavailableError(status string) error {
+	code := consts.CodeNoPermission
+	if status == AccountEffectiveStatusDisabled {
+		code = consts.CodeUserNotFound
+	}
+	return gerror.NewCode(gcode.New(code, "", nil), AccountEffectiveStatusMessage(status))
+}
+
+func accountSessionUnavailableError(status string) error {
+	return gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), AccountEffectiveStatusMessage(status))
+}
+
 // Login 用户登录
 func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
 	tenantId := normalizeTenantId(req.TenantId)
@@ -59,27 +73,30 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 	}()
 
 	var user struct {
-		Id                 int64  `json:"id"`
-		Username           string `json:"username"`
-		Password           string `json:"password"`
-		RealName           string `json:"real_name"`
-		Avatar             string `json:"avatar"`
-		Status             int    `json:"status"`
-		TenantId           string `json:"tenant_id"`
-		MustChangePassword bool   `json:"must_change_password"`
+		Id                 int64       `json:"id"`
+		Username           string      `json:"username"`
+		Password           string      `json:"password"`
+		RealName           string      `json:"real_name"`
+		Avatar             string      `json:"avatar"`
+		Status             int         `json:"status"`
+		TenantId           string      `json:"tenant_id"`
+		MustChangePassword bool        `json:"must_change_password"`
+		ValidFrom          *gtime.Time `json:"valid_from"`
+		ValidUntil         *gtime.Time `json:"valid_until"`
 	}
 
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 		err = dao.AdminUser.Ctx(ctx).
-			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password").
+			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password, valid_from, valid_until").
 			Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).
 			Scan(&user)
 		if err != nil || user.Id == 0 {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
 
-		if user.Status != consts.StatusEnabled {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户已被禁用")
+		accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
+		if accountStatus != AccountEffectiveStatusActive {
+			return accountLoginUnavailableError(accountStatus)
 		}
 		if locked, reason, lockErr := AuthLock().IsLocked(ctx, tenantId, user.Username, user.Id); lockErr != nil {
 			return lockErr
@@ -103,7 +120,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		}
 
 		sessionId := fmt.Sprintf("%d", utility.GenID())
-		accessToken, err := s.generateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds, sessionId)
+		accessToken, err := s.generateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds, sessionId, user.ValidUntil)
 		if err != nil {
 			return gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
 		}
@@ -115,7 +132,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 
 		// 保存在线会话到 Redis
 		if r := ghttp.RequestFromCtx(ctx); r != nil {
-			if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, sessionId, user.Username, user.RealName, r.GetClientIp(), r.UserAgent()); saveErr != nil {
+			if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, sessionId, user.Username, user.RealName, r.GetClientIp(), r.UserAgent(), user.ValidUntil); saveErr != nil {
 				g.Log().Warningf(ctx, "保存在线会话失败: %v", saveErr)
 			}
 		}
@@ -165,23 +182,29 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	}
 
 	var user struct {
-		Id       int64  `json:"id"`
-		Username string `json:"username"`
-		Status   int    `json:"status"`
+		Id         int64       `json:"id"`
+		Username   string      `json:"username"`
+		Status     int         `json:"status"`
+		ValidFrom  *gtime.Time `json:"valid_from"`
+		ValidUntil *gtime.Time `json:"valid_until"`
 	}
 
 	var token string
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
 		err = dao.AdminUser.Ctx(ctx).
-			Fields("id, username, status").
+			Fields("id, username, status, valid_from, valid_until").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&user)
 		if err != nil || user.Id == 0 {
 			return authSessionExpiredError()
 		}
 
-		if user.Status != consts.StatusEnabled {
-			return authSessionExpiredError()
+		accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
+		if accountStatus != AccountEffectiveStatusActive {
+			if removeErr := Online().RemoveSession(ctx, tenantId, user.Id); removeErr != nil {
+				g.Log().Warningf(ctx, "清理失效账号会话失败: %v", removeErr)
+			}
+			return accountSessionUnavailableError(accountStatus)
 		}
 		if !Online().MatchSession(ctx, tenantId, user.Id, sessionId) {
 			return authSessionExpiredError()
@@ -192,22 +215,64 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			return roleErr
 		}
 
-		token, err = s.generateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId)
+		token, err = s.generateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId, user.ValidUntil)
 		return err
 	})
 	return token, err
 }
 
-func (s *sAuth) generateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string) (string, error) {
+func (s *sAuth) generateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, validUntil *gtime.Time) (string, error) {
 	minutes := Config().RuntimeIntForTenant(ctx, tenantId, "auth.accessTokenExpireMinutes", "", 120)
 	if minutes <= 0 {
 		minutes = 120
 	}
-	return utility.GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, minutes*60)
+	expireSeconds := capAccountLifetimeSeconds(minutes*60, validUntil)
+	if expireSeconds <= 0 {
+		return "", accountSessionUnavailableError(AccountEffectiveStatusExpired)
+	}
+	return utility.GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, expireSeconds)
 }
 
-func (s *sAuth) GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (string, error) {
-	return utility.GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, s.RefreshTokenMaxAgeSecondsForTenant(ctx, tenantId))
+func (s *sAuth) GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (token string, maxAge int, err error) {
+	var user struct {
+		Id         int64       `json:"id"`
+		Status     int         `json:"status"`
+		ValidFrom  *gtime.Time `json:"valid_from"`
+		ValidUntil *gtime.Time `json:"valid_until"`
+	}
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
+		return dao.AdminUser.Ctx(ctx).
+			Fields("id, status, valid_from, valid_until").
+			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+			Scan(&user)
+	})
+	if err != nil {
+		return "", 0, err
+	}
+	if user.Id == 0 {
+		return "", 0, authSessionExpiredError()
+	}
+	accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
+	if accountStatus != AccountEffectiveStatusActive {
+		return "", 0, accountSessionUnavailableError(accountStatus)
+	}
+	maxAge = capAccountLifetimeSeconds(s.RefreshTokenMaxAgeSecondsForTenant(ctx, tenantId), user.ValidUntil)
+	if maxAge <= 0 {
+		return "", 0, accountSessionUnavailableError(AccountEffectiveStatusExpired)
+	}
+	token, err = utility.GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, maxAge)
+	return token, maxAge, err
+}
+
+func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) int {
+	if validUntil == nil {
+		return configuredSeconds
+	}
+	remainingSeconds := int(time.Until(validUntil.Time).Seconds())
+	if remainingSeconds < configuredSeconds {
+		return remainingSeconds
+	}
+	return configuredSeconds
 }
 
 func (s *sAuth) RefreshTokenMaxAgeSeconds(ctx context.Context) int {

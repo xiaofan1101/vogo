@@ -48,6 +48,8 @@ const validityRange = computed<ValidityRange>({
   },
 });
 
+const isPlatformSuperRole = computed(() => props.record?.code === 'superadmin');
+
 const rules = {
   code: [{ message: '请输入角色编码', required: true, trigger: 'blur' }],
   name: [{ message: '请输入角色名称', required: true, trigger: 'blur' }],
@@ -202,7 +204,11 @@ async function handleOk() {
         <a-input v-model:value="formState.name" placeholder="请输入角色名称" />
       </a-form-item>
       <a-form-item label="角色编码" name="code">
-        <a-input v-model:value="formState.code" placeholder="请输入角色编码" />
+        <a-input
+          v-model:value="formState.code"
+          :disabled="record?.isBuiltin"
+          placeholder="请输入角色编码"
+        />
       </a-form-item>
       <a-form-item label="排序" name="sort">
         <a-input-number
@@ -213,13 +219,21 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
+        <a-select
+          v-model:value="formState.status"
+          :disabled="isPlatformSuperRole"
+          placeholder="请选择状态"
+        >
           <a-select-option :value="1">正常</a-select-option>
           <a-select-option :value="2">停用</a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item label="数据范围" name="dataScope">
-        <a-select v-model:value="formState.dataScope" placeholder="请选择数据范围">
+        <a-select
+          v-model:value="formState.dataScope"
+          :disabled="isPlatformSuperRole"
+          placeholder="请选择数据范围"
+        >
           <a-select-option :value="1">全部数据</a-select-option>
           <a-select-option :value="2">本部门</a-select-option>
           <a-select-option :value="3">本部门及子部门</a-select-option>
@@ -241,6 +255,7 @@ async function handleOk() {
         <a-space direction="vertical" class="w-full">
           <a-segmented
             v-model:value="validityMode"
+            :disabled="isPlatformSuperRole"
             :options="[
               { label: '永久有效', value: 'permanent' },
               { label: '指定有效期', value: 'limited' },
@@ -251,6 +266,7 @@ async function handleOk() {
             v-if="validityMode === 'limited'"
             v-model:value="validityRange"
             :allow-empty="[true, true]"
+            :disabled="isPlatformSuperRole"
             :placeholder="['生效时间（可留空）', '失效时间（可留空）']"
             class="w-full"
             show-time

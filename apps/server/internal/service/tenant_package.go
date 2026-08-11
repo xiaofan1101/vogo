@@ -341,8 +341,8 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 
 	var adminRoleIds []int64
 	if err := tx.Ctx(ctx).Raw(
-		`SELECT id FROM admin_role WHERE tenant_id = $1 AND code = 'tenant_admin' AND deleted_at IS NULL`,
-		tenantId,
+		`SELECT id FROM admin_role WHERE tenant_id = $1 AND code = $2 AND deleted_at IS NULL`,
+		tenantId, consts.RoleCodeTenantAdmin,
 	).Scan(&adminRoleIds); err != nil {
 		return err
 	}

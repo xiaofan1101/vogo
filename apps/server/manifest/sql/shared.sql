@@ -131,8 +131,18 @@ CREATE TABLE shared.admin_role (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    is_builtin boolean DEFAULT false NOT NULL,
     CONSTRAINT admin_role_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_admin_role_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
+    CONSTRAINT chk_admin_role_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
+    CONSTRAINT chk_admin_role_builtin_scope CHECK (
+      (is_builtin = FALSE AND code NOT IN ('superadmin', 'admin', 'tenant_admin')) OR
+      (is_builtin = TRUE AND tenant_id = 'default' AND code IN ('superadmin', 'admin')) OR
+      (is_builtin = TRUE AND tenant_id <> 'default' AND code = 'tenant_admin')
+    ),
+    CONSTRAINT chk_admin_role_superadmin CHECK (
+      code <> 'superadmin' OR
+      (tenant_id = 'default' AND is_builtin = TRUE AND COALESCE(data_scope, 0) = 1 AND COALESCE(status, 0) = 1 AND valid_from IS NULL AND valid_until IS NULL)
+    )
 );
 -- shared.admin_role_menu
 CREATE TABLE shared.admin_role_menu (
@@ -845,6 +855,7 @@ COMMENT ON COLUMN shared.admin_post.code IS '岗位编码';
 COMMENT ON TABLE shared.admin_role IS '角色表';
 COMMENT ON COLUMN shared.admin_role.name IS '角色名称';
 COMMENT ON COLUMN shared.admin_role.code IS '角色编码';
+COMMENT ON COLUMN shared.admin_role.is_builtin IS '是否系统内置角色';
 COMMENT ON COLUMN shared.admin_role.data_scope IS '数据范围(1全部 2本部门 3部门及下级 4仅本人)';
 COMMENT ON COLUMN shared.admin_role.field_permissions IS '字段权限码数组';
 COMMENT ON COLUMN shared.admin_role.valid_from IS '角色生效时间';
@@ -1139,11 +1150,11 @@ VALUES
   (2, 'default', '技术总监', 'cto', 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '开发工程师', 'dev', 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role
-INSERT INTO shared.admin_role (id, tenant_id, name, code, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
+INSERT INTO shared.admin_role (id, tenant_id, name, code, is_builtin, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', '超级管理员', 'super', 1, '["system:user:email", "system:user:phone"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', '管理员', 'admin', 1, '["system:user:email"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (3, 'default', '普通用户', 'user', 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (1, 'default', '超级管理员', 'superadmin', TRUE, 1, '["system:user:email", "system:user:phone"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', '管理员', 'admin', TRUE, 1, '["system:user:email"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3, 'default', '普通用户', 'user', FALSE, 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 VALUES
@@ -1328,11 +1339,16 @@ VALUES
   (15003, 'default', 1, 12011, NOW()),
   (15004, 'default', 1, 12012, NOW()),
   (15005, 'default', 1, 12013, NOW());
+-- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
+INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
+SELECT id + 1000000, tenant_id, 2, menu_id, created_at
+FROM shared.admin_role_menu
+WHERE tenant_id = 'default' AND role_id = 1;
 -- seed: shared.admin_user
 INSERT INTO shared.admin_user (id, tenant_id, username, password, real_name, avatar, email, phone, notification_preferences, gender, dept_id, post_ids, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at, must_change_password)
 VALUES
   (1, 'default', 'admin', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Admin', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE),
-  (2, 'default', 'operator', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'Operator', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
+  (2, 'default', 'it', '$2a$10$Tj1PGFFcD5uYjHV2K58BsOSYqXuE9pRUGr6su28VfQAlWVMvkuhHC', 'IT管理员', '', '', '', '{"systemMessage": true, "announcement": true}', 0, 0, '', 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL, FALSE);
 -- seed: shared.admin_user_role
 INSERT INTO shared.admin_user_role (id, tenant_id, user_id, role_id, created_at)
 VALUES

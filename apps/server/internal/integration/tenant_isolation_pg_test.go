@@ -96,6 +96,62 @@ func TestPostgresSharedTablesForceRLS(t *testing.T) {
 	}
 }
 
+func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetAndMigrate(t, db)
+
+	var roleIdentities string
+	if err := db.QueryRow(`
+		SELECT string_agg(code || ':' || is_builtin::text, ',' ORDER BY id)
+		  FROM shared.admin_role
+		 WHERE tenant_id = 'default' AND code IN ('superadmin', 'admin')
+	`).Scan(&roleIdentities); err != nil {
+		t.Fatalf("query built-in role identities failed: %v", err)
+	}
+	if roleIdentities != "superadmin:true,admin:true" {
+		t.Fatalf("unexpected built-in role identities: %s", roleIdentities)
+	}
+
+	var accountBindings string
+	if err := db.QueryRow(`
+		SELECT string_agg(u.username || ':' || r.code, ',' ORDER BY u.id)
+		  FROM shared.admin_user u
+		  JOIN shared.admin_user_role ur ON ur.tenant_id = u.tenant_id AND ur.user_id = u.id
+		  JOIN shared.admin_role r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id
+		 WHERE u.tenant_id = 'default' AND u.username IN ('admin', 'it')
+	`).Scan(&accountBindings); err != nil {
+		t.Fatalf("query platform account bindings failed: %v", err)
+	}
+	if accountBindings != "admin:superadmin,it:admin" {
+		t.Fatalf("unexpected platform account bindings: %s", accountBindings)
+	}
+
+	var superMenuCount, adminMenuCount int
+	if err := db.QueryRow(`
+		SELECT COUNT(*) FILTER (WHERE role_id = 1), COUNT(*) FILTER (WHERE role_id = 2)
+		  FROM shared.admin_role_menu
+		 WHERE tenant_id = 'default'
+	`).Scan(&superMenuCount, &adminMenuCount); err != nil {
+		t.Fatalf("query platform role menu bindings failed: %v", err)
+	}
+	if superMenuCount == 0 || adminMenuCount != superMenuCount {
+		t.Fatalf("expected platform admin menu count %d, got %d", superMenuCount, adminMenuCount)
+	}
+
+	if _, err := db.Exec(`
+		INSERT INTO shared.admin_role (id, tenant_id, name, code, is_builtin, status)
+		VALUES (990001, 'default', '伪造租户管理员', 'tenant_admin', FALSE, 1)
+	`); err == nil {
+		t.Fatal("expected reserved tenant_admin role code to be rejected in default tenant")
+	}
+	if _, err := db.Exec(`
+		UPDATE shared.admin_role SET data_scope = 4
+		 WHERE tenant_id = 'default' AND code = 'superadmin'
+	`); err == nil {
+		t.Fatal("expected superadmin data scope downgrade to be rejected")
+	}
+}
+
 func openIntegrationDB(t *testing.T) *sql.DB {
 	t.Helper()
 	dsn := strings.TrimSpace(os.Getenv(integrationDsnEnv))

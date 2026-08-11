@@ -34,7 +34,7 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		roleColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_role")
-		for _, field := range []string{"field_permissions", "valid_from", "valid_until"} {
+		for _, field := range []string{"field_permissions", "is_builtin", "valid_from", "valid_until"} {
 			t.Assert(roleColumns[field], true)
 		}
 
@@ -45,6 +45,8 @@ func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 		content, err := os.ReadFile("../../manifest/sql/shared.sql")
 		t.AssertNil(err)
 		t.Assert(strings.Contains(string(content), "CONSTRAINT chk_admin_role_validity CHECK"), true)
+		t.Assert(strings.Contains(string(content), "CONSTRAINT chk_admin_role_superadmin CHECK"), true)
+		t.Assert(strings.Contains(string(content), "COALESCE(data_scope, 0) = 1"), true)
 		t.Assert(strings.Contains(string(content), "CREATE INDEX idx_admin_role_valid_from"), true)
 		t.Assert(strings.Contains(string(content), "CREATE INDEX idx_admin_role_valid_until"), true)
 		t.Assert(strings.Contains(string(content), "CONSTRAINT chk_admin_user_validity CHECK"), true)
@@ -58,6 +60,31 @@ func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 		for _, field := range []string{"notice_id", "user_id", "is_read", "read_at", "dismissed_at"} {
 			t.Assert(recipientColumns[field], true)
 		}
+	})
+}
+
+func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		content, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		source := string(content)
+
+		for _, expected := range []string{
+			"(1, 'default', '超级管理员', 'superadmin', TRUE",
+			"(2, 'default', '管理员', 'admin', TRUE",
+			"(1, 'default', 'admin'",
+			"(2, 'default', 'it'",
+			"SELECT id + 1000000, tenant_id, 2, menu_id, created_at",
+		} {
+			t.Assert(strings.Contains(source, expected), true)
+		}
+		t.Assert(strings.Contains(source, "'超级管理员', 'super'"), false)
+		t.Assert(strings.Contains(source, "'operator'"), false)
+
+		tenantSource, err := os.ReadFile("tenant.go")
+		t.AssertNil(err)
+		t.Assert(strings.Contains(string(tenantSource), "consts.RoleCodeTenantAdmin"), true)
+		t.Assert(strings.Contains(string(tenantSource), "is_builtin"), true)
 	})
 }
 

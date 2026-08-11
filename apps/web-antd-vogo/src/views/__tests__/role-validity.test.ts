@@ -24,4 +24,23 @@ describe('role validity', () => {
     expect(listSource).toContain("key: 'validity'");
     expect(listSource).toContain('effectiveStatus: searchForm.effectiveStatus');
   });
+
+  it('protects built-in roles and the platform super administrator in the UI contract', () => {
+    const apiSource = readSource('../../api/system/role.ts');
+    const roleEditSource = readSource('../system/role/edit.vue');
+    const roleListSource = readSource('../system/role/index.vue');
+    const userApiSource = readSource('../../api/system/user.ts');
+    const userEditSource = readSource('../system/user/edit.vue');
+    const userListSource = readSource('../system/user/index.vue');
+
+    expect(apiSource).toContain('isBuiltin: boolean');
+    expect(roleEditSource).toContain(':disabled="record?.isBuiltin"');
+    expect(roleEditSource).toContain("record?.code === 'superadmin'");
+    expect(roleListSource).toContain('内置角色');
+    expect(roleListSource).toContain(':disabled="record.code === \'superadmin\'"');
+    expect(roleListSource).toContain('v-if="!record.isBuiltin"');
+    expect(userApiSource).toContain('isPlatformSuperAdmin: boolean');
+    expect(userEditSource).toContain('isPlatformSuperAdmin');
+    expect(userListSource).toContain('isPlatformSuperAdminOperationDisabled(record)');
+  });
 });

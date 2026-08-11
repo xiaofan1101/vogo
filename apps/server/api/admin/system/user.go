@@ -43,25 +43,27 @@ type UserListRes struct {
 
 // UserItem 用户项
 type UserItem struct {
-	Id              int64       `json:"id,string"`
-	Username        string      `json:"username"`
-	RealName        string      `json:"realName"`
-	Avatar          string      `json:"avatar"`
-	Email           string      `json:"email"`
-	Phone           string      `json:"phone"`
-	Gender          int         `json:"gender"`
-	DeptId          int64       `json:"deptId,string"`
-	DeptName        string      `json:"deptName"`
-	PostIds         string      `json:"postIds"`
-	RoleIds         []string    `json:"roleIds"`
-	DeptScopeIds    []string    `json:"deptScopeIds"`
-	ValidFrom       *gtime.Time `json:"validFrom"`
-	ValidUntil      *gtime.Time `json:"validUntil"`
-	EffectiveStatus string      `json:"effectiveStatus"`
-	Status          int         `json:"status"`
-	Sort            int         `json:"sort"`
-	Remark          string      `json:"remark"`
-	CreatedAt       string      `json:"createdAt"`
+	Id                       int64       `json:"id,string"`
+	Username                 string      `json:"username"`
+	RealName                 string      `json:"realName"`
+	Avatar                   string      `json:"avatar"`
+	Email                    string      `json:"email"`
+	Phone                    string      `json:"phone"`
+	Gender                   int         `json:"gender"`
+	DeptId                   int64       `json:"deptId,string"`
+	DeptName                 string      `json:"deptName"`
+	PostIds                  string      `json:"postIds"`
+	RoleIds                  []string    `json:"roleIds"`
+	IsPlatformSuperAdmin     bool        `json:"isPlatformSuperAdmin"`
+	IsLastPlatformSuperAdmin bool        `json:"isLastPlatformSuperAdmin"`
+	DeptScopeIds             []string    `json:"deptScopeIds"`
+	ValidFrom                *gtime.Time `json:"validFrom"`
+	ValidUntil               *gtime.Time `json:"validUntil"`
+	EffectiveStatus          string      `json:"effectiveStatus"`
+	Status                   int         `json:"status"`
+	Sort                     int         `json:"sort"`
+	Remark                   string      `json:"remark"`
+	CreatedAt                string      `json:"createdAt"`
 }
 
 // UserEditReq 用户编辑请求（创建/更新）

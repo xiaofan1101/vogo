@@ -14,6 +14,14 @@ const (
 	TenantStatusGrace    = 4 // 宽限期
 )
 
+// 内置租户与角色编码
+const (
+	DefaultTenantId            = "default"
+	RoleCodePlatformSuperAdmin = "superadmin"
+	RoleCodePlatformAdmin      = "admin"
+	RoleCodeTenantAdmin        = "tenant_admin"
+)
+
 // 响应码
 const (
 	CodeSuccess = 0  // 成功

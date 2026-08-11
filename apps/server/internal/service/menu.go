@@ -64,7 +64,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	if err != nil {
 		return nil, err
 	}
-	if hasSuperRoleCode(roleCodes) {
+	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
 		if err = dao.AdminMenu.Ctx(ctx).
 			Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort").
 			Where(do.AdminMenu{TenantId: tenantId, Status: 1}).
@@ -287,7 +287,7 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	if err != nil {
 		return nil, err
 	}
-	if hasSuperRoleCode(roleCodes) {
+	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
 		codeVals, err := dao.AdminMenu.Ctx(ctx).
 			Fields("DISTINCT auth_code").
 			Where(do.AdminMenu{TenantId: tenantId, Type: 3, Status: 1}).
@@ -339,7 +339,7 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 	if err != nil {
 		return false, err
 	}
-	if hasSuperRoleCode(roleCodes) {
+	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
 		return true, nil
 	}
 
@@ -401,9 +401,12 @@ func roleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]s
 	return codes, nil
 }
 
-func hasSuperRoleCode(roleCodes []string) bool {
+func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
+	if tenantId != consts.DefaultTenantId {
+		return false
+	}
 	for _, code := range roleCodes {
-		if code == "super" {
+		if code == consts.RoleCodePlatformSuperAdmin {
 			return true
 		}
 	}

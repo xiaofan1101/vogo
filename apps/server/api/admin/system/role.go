@@ -26,6 +26,7 @@ type RoleItem struct {
 	Id               int64       `json:"id,string"`
 	Name             string      `json:"name"`
 	Code             string      `json:"code"`
+	IsBuiltin        bool        `json:"isBuiltin"`
 	DataScope        int         `json:"dataScope"`
 	DeptIds          []string    `json:"deptIds"`
 	FieldPermissions []string    `json:"fieldPermissions"`

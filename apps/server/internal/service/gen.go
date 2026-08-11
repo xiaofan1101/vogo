@@ -699,7 +699,7 @@ func ensureGeneratedMenu(ctx context.Context, data generator.TplDataV2) error {
 
 		roleValues, err := dao.AdminRole.Ctx(ctx).TX(tx).
 			Fields("id").
-			Where(do.AdminRole{TenantId: tenantId, Code: "super"}).
+			Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
 			Array()
 		if err != nil {
 			return err

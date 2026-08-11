@@ -7,6 +7,7 @@ export namespace RoleApi {
     id: string;
     name: string;
     code: string;
+    isBuiltin: boolean;
     dataScope: number;
     deptIds?: string[];
     fieldPermissions: string[];

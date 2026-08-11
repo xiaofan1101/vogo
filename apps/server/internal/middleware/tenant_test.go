@@ -60,5 +60,7 @@ func TestShouldUseTenantTransactionSkipsLongLivedInboxStream(t *testing.T) {
 		t.Assert(shouldUseTenantTransaction("GET", "/admin/notice/inbox/stream"), false)
 		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/notice/inbox"), true)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/notice/inbox/read"), true)
+		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/system/role/edit"), true)
+		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/system/user/edit"), true)
 	})
 }

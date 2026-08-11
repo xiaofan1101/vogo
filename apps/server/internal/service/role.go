@@ -2,12 +2,16 @@ package service
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
 	v1 "vogo/api/admin/system"
@@ -23,6 +27,76 @@ var roleService = &sRole{}
 
 func Role() *sRole {
 	return roleService
+}
+
+type roleProtectionState struct {
+	Id         int64       `json:"id"`
+	TenantId   string      `json:"tenant_id"`
+	Code       string      `json:"code"`
+	IsBuiltin  bool        `json:"is_builtin"`
+	DataScope  int         `json:"data_scope"`
+	Status     int         `json:"status"`
+	ValidFrom  *gtime.Time `json:"valid_from"`
+	ValidUntil *gtime.Time `json:"valid_until"`
+}
+
+func isReservedRoleCode(code string) bool {
+	switch strings.TrimSpace(code) {
+	case consts.RoleCodePlatformSuperAdmin, consts.RoleCodePlatformAdmin, consts.RoleCodeTenantAdmin:
+		return true
+	default:
+		return false
+	}
+}
+
+func validateRoleCreate(code string) error {
+	if isReservedRoleCode(code) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色编码不能手动创建")
+	}
+	return nil
+}
+
+func validateRoleUpdate(current roleProtectionState, code string, dataScope, status int, validFrom, validUntil *gtime.Time) error {
+	code = strings.TrimSpace(code)
+	if current.IsBuiltin && code != current.Code {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色编码不能修改")
+	}
+	if !current.IsBuiltin && isReservedRoleCode(code) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "角色编码为系统保留编码")
+	}
+	if current.Code == consts.RoleCodePlatformSuperAdmin {
+		if current.TenantId != consts.DefaultTenantId {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "平台超级管理员角色只能属于 default 租户")
+		}
+		if dataScope != DataScopeAll || status != consts.StatusEnabled || validFrom != nil || validUntil != nil {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "平台超级管理员角色必须拥有全部数据权限并永久启用")
+		}
+	}
+	return nil
+}
+
+func validateRoleDelete(current roleProtectionState) error {
+	if current.IsBuiltin {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "系统内置角色不能删除")
+	}
+	return nil
+}
+
+func loadRoleProtectionState(ctx context.Context, tenantId string, roleId int64, lock bool) (roleProtectionState, error) {
+	var state roleProtectionState
+	model := dao.AdminRole.Ctx(ctx).
+		Fields("id, tenant_id, code, is_builtin, data_scope, status, valid_from, valid_until").
+		Where(do.AdminRole{Id: roleId, TenantId: tenantId})
+	if lock {
+		model = model.LockUpdate()
+	}
+	if err := model.Scan(&state); err != nil {
+		return roleProtectionState{}, err
+	}
+	if state.Id == 0 {
+		return roleProtectionState{}, gerror.NewCode(gcode.New(consts.CodeError, "", nil), "角色不存在")
+	}
+	return state, nil
 }
 
 func applyRoleEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Model {
@@ -72,7 +146,7 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	offset := (req.Page - 1) * req.PageSize
 	var result []v1.RoleItem
 	if err := buildModel().
-		Fields("r.id, r.name, r.code, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_at").
+		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_at").
 		Order("r.sort ASC, r.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -135,7 +209,14 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 
 	if req.Id > 0 {
 		roleId = req.Id
-		_, err := dao.AdminRole.Ctx(ctx).
+		current, err := loadRoleProtectionState(ctx, tenantId, req.Id, true)
+		if err != nil {
+			return err
+		}
+		if err = validateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
+			return err
+		}
+		_, err = dao.AdminRole.Ctx(ctx).
 			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
 			Data(do.AdminRole{
 				Name:             req.Name,
@@ -161,6 +242,9 @@ func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
 			return err
 		}
 	} else {
+		if err := validateRoleCreate(req.Code); err != nil {
+			return err
+		}
 		roleId = utility.GenID()
 		_, err := dao.AdminRole.Ctx(ctx).Data(do.AdminRole{
 			Id:               roleId,
@@ -221,7 +305,7 @@ func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet
 	if err != nil {
 		return nil, err
 	}
-	if hasSuperRoleCode(roleCodes) {
+	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
 		return newFieldPermissionSet([]string{"*"}), nil
 	}
 
@@ -251,6 +335,13 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 
 	for _, id := range ids {
+		current, err := loadRoleProtectionState(ctx, tenantId, id, true)
+		if err != nil {
+			return err
+		}
+		if err = validateRoleDelete(current); err != nil {
+			return err
+		}
 		if _, err := dao.AdminRole.Ctx(ctx).
 			Where(do.AdminRole{Id: id, TenantId: tenantId}).
 			Data(do.AdminRole{DeletedBy: userId}).
@@ -275,7 +366,15 @@ func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 
-	_, err := dao.AdminRole.Ctx(ctx).
+	current, err := loadRoleProtectionState(ctx, tenantId, id, true)
+	if err != nil {
+		return err
+	}
+	if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
+		return err
+	}
+
+	_, err = dao.AdminRole.Ctx(ctx).
 		Where(do.AdminRole{Id: id, TenantId: tenantId}).
 		Data(do.AdminRole{Status: status, UpdatedBy: userId}).
 		Update()

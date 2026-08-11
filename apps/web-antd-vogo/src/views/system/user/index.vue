@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
+import { useUserStore } from '@vben/stores';
 import { downloadFileFromBlob } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
@@ -21,6 +22,7 @@ import UserEdit from './edit.vue';
 
 defineOptions({ name: 'UserManagement' });
 
+const userStore = useUserStore();
 const loading = ref(false);
 const dataSource = ref<UserApi.Item[]>([]);
 const editOpen = ref(false);
@@ -31,6 +33,9 @@ const resetOpen = ref(false);
 const resetting = ref(false);
 const resetPassword = ref('');
 const resetTarget = ref<UserApi.Item>();
+const currentIsPlatformSuperAdmin = computed(() =>
+  Boolean(userStore.userInfo?.roles?.includes('superadmin')),
+);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -71,6 +76,13 @@ function formatValidity(record: UserApi.Item) {
     return '永久有效';
   }
   return `${record.validFrom || '不限'} 至 ${record.validUntil || '不限'}`;
+}
+
+function isPlatformSuperAdminOperationDisabled(record: UserApi.Item) {
+  return (
+    record.isLastPlatformSuperAdmin ||
+    (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
+  );
 }
 
 async function loadData() {
@@ -294,10 +306,17 @@ onMounted(() => {
             <a-switch
               v-access:code="'system:user:edit'"
               :checked="record.status === 1"
+              :disabled="isPlatformSuperAdminOperationDisabled(record)"
               checked-children="正常"
               un-checked-children="停用"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
+          </template>
+          <template v-if="column.dataIndex === 'username'">
+            <a-space>
+              <span>{{ record.username }}</span>
+              <a-tag v-if="record.isPlatformSuperAdmin" color="red">平台超管</a-tag>
+            </a-space>
           </template>
           <template v-if="column.dataIndex === 'effectiveStatus'">
             <a-tag :color="getEffectiveStatusMeta(record.effectiveStatus).color">
@@ -310,6 +329,7 @@ onMounted(() => {
           <template v-if="column.key === 'action'">
             <a-button
               v-access:code="'system:user:edit'"
+              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
               size="small"
               type="link"
               @click="handleEdit(record)"
@@ -318,6 +338,7 @@ onMounted(() => {
             </a-button>
             <a-button
               v-access:code="'system:user:resetPwd'"
+              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
               size="small"
               type="link"
               @click="handleResetPassword(record)"
@@ -326,6 +347,7 @@ onMounted(() => {
             </a-button>
             <a-button
               v-access:code="'system:user:delete'"
+              :disabled="isPlatformSuperAdminOperationDisabled(record)"
               danger
               size="small"
               type="link"

@@ -26,6 +26,9 @@ type AdminRoleColumns struct {
 	Name             string // 角色名称
 	Code             string // 角色编码
 	DataScope        string // 数据范围(1全部 2本部门 3部门及下级 4仅本人)
+	FieldPermissions string // 字段权限码数组
+	ValidFrom        string // 角色生效时间
+	ValidUntil       string // 角色失效时间
 	Status           string //
 	Sort             string //
 	Remark           string //
@@ -35,9 +38,7 @@ type AdminRoleColumns struct {
 	CreatedAt        string //
 	UpdatedAt        string //
 	DeletedAt        string //
-	FieldPermissions string // 字段权限码数组
-	ValidFrom        string // 角色生效时间
-	ValidUntil       string // 角色失效时间
+	IsBuiltin        string // 是否系统内置角色
 }
 
 // adminRoleColumns holds the columns for the table admin_role.
@@ -47,6 +48,9 @@ var adminRoleColumns = AdminRoleColumns{
 	Name:             "name",
 	Code:             "code",
 	DataScope:        "data_scope",
+	FieldPermissions: "field_permissions",
+	ValidFrom:        "valid_from",
+	ValidUntil:       "valid_until",
 	Status:           "status",
 	Sort:             "sort",
 	Remark:           "remark",
@@ -56,9 +60,7 @@ var adminRoleColumns = AdminRoleColumns{
 	CreatedAt:        "created_at",
 	UpdatedAt:        "updated_at",
 	DeletedAt:        "deleted_at",
-	FieldPermissions: "field_permissions",
-	ValidFrom:        "valid_from",
-	ValidUntil:       "valid_until",
+	IsBuiltin:        "is_builtin",
 }
 
 // NewAdminRoleDao creates and returns a new DAO object for table data access.

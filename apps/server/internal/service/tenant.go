@@ -744,9 +744,9 @@ func buildTenantSeedMenuAllowSet(rows []tenantMenuSeedRow, packageMenuIds []int6
 func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []tenantMenuSeedRow, adminUserId, actorUserId int64, now string) error {
 	roleId := utility.GenID()
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO admin_role (id, tenant_id, name, code, data_scope, status, sort, remark, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, 1, 1, 1, $5, $6, $7)`,
-		roleId, tenantId, "租户管理员", "tenant_admin", "租户初始化默认管理员角色", actorUserId, now,
+		`INSERT INTO admin_role (id, tenant_id, name, code, is_builtin, data_scope, status, sort, remark, created_by, created_at)
+			 VALUES ($1, $2, $3, $4, TRUE, 1, 1, 1, $5, $6, $7)`,
+		roleId, tenantId, "租户管理员", consts.RoleCodeTenantAdmin, "租户初始化默认管理员角色", actorUserId, now,
 	); err != nil {
 		return fmt.Errorf("创建租户管理员角色失败: %w", err)
 	}

@@ -210,10 +210,17 @@ onMounted(() => {
           <template v-if="column.dataIndex === 'status'">
             <a-switch
               :checked="record.status === 1"
+              :disabled="record.code === 'superadmin'"
               checked-children="正常"
               un-checked-children="停用"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
+          </template>
+          <template v-if="column.dataIndex === 'name'">
+            <a-space>
+              <span>{{ record.name }}</span>
+              <a-tag v-if="record.isBuiltin" color="blue">内置角色</a-tag>
+            </a-space>
           </template>
           <template v-if="column.dataIndex === 'dataScope'">
             <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
@@ -228,7 +235,13 @@ onMounted(() => {
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button
+              v-if="!record.isBuiltin"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
               删除
             </a-button>
           </template>

@@ -16,6 +16,9 @@ type AdminRole struct {
 	Name             string      `json:"name"              orm:"name"              description:"角色名称"`
 	Code             string      `json:"code"              orm:"code"              description:"角色编码"`
 	DataScope        int         `json:"data_scope"        orm:"data_scope"        description:"数据范围(1全部 2本部门 3部门及下级 4仅本人)"`
+	FieldPermissions *gjson.Json `json:"field_permissions" orm:"field_permissions" description:"字段权限码数组"`
+	ValidFrom        *gtime.Time `json:"valid_from"        orm:"valid_from"        description:"角色生效时间"`
+	ValidUntil       *gtime.Time `json:"valid_until"       orm:"valid_until"       description:"角色失效时间"`
 	Status           int         `json:"status"            orm:"status"            description:""`
 	Sort             int         `json:"sort"              orm:"sort"              description:""`
 	Remark           string      `json:"remark"            orm:"remark"            description:""`
@@ -25,7 +28,5 @@ type AdminRole struct {
 	CreatedAt        *gtime.Time `json:"created_at"        orm:"created_at"        description:""`
 	UpdatedAt        *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	DeletedAt        *gtime.Time `json:"deleted_at"        orm:"deleted_at"        description:""`
-	FieldPermissions *gjson.Json `json:"field_permissions" orm:"field_permissions" description:"字段权限码数组"`
-	ValidFrom        *gtime.Time `json:"valid_from"        orm:"valid_from"        description:"角色生效时间"`
-	ValidUntil       *gtime.Time `json:"valid_until"       orm:"valid_until"       description:"角色失效时间"`
+	IsBuiltin        bool        `json:"is_builtin"        orm:"is_builtin"        description:"是否系统内置角色"`
 }

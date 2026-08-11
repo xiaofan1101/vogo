@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { useUserStore } from '@vben/stores';
+
 import { message, type TreeSelectProps } from 'ant-design-vue';
 
 import { type DeptApi, getDeptListApi } from '#/api/system/dept';
@@ -21,6 +23,7 @@ type ValidityRange = [null | string, null | string];
 
 const open = defineModel<boolean>('open', { default: false });
 
+const userStore = useUserStore();
 const confirmLoading = ref(false);
 const deptTree = ref<TreeSelectProps['treeData']>([]);
 const roleList = ref<RoleApi.Item[]>([]);
@@ -53,6 +56,16 @@ const validityRange = computed<ValidityRange>({
     formState.value.validUntil = validUntil ?? undefined;
   },
 });
+
+const currentIsPlatformSuperAdmin = computed(() =>
+  Boolean(userStore.userInfo?.roles?.includes('superadmin')),
+);
+const isPlatformSuperAdmin = computed(() => Boolean(props.record?.isPlatformSuperAdmin));
+const isPlatformSuperAdminLocked = computed(
+  () =>
+    Boolean(props.record?.isLastPlatformSuperAdmin) ||
+    (isPlatformSuperAdmin.value && !currentIsPlatformSuperAdmin.value),
+);
 
 const rules = {
   username: [{ message: '请输入用户名', required: true, trigger: 'blur' }],
@@ -198,8 +211,18 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item label="角色" name="roleIds">
-        <a-select v-model:value="formState.roleIds" mode="multiple" placeholder="请选择角色">
-          <a-select-option v-for="role in roleList" :key="role.id" :value="role.id">
+        <a-select
+          v-model:value="formState.roleIds"
+          :disabled="isPlatformSuperAdminLocked"
+          mode="multiple"
+          placeholder="请选择角色"
+        >
+          <a-select-option
+            v-for="role in roleList"
+            :key="role.id"
+            :disabled="role.code === 'superadmin' && !currentIsPlatformSuperAdmin"
+            :value="role.id"
+          >
             {{ role.name }}
           </a-select-option>
         </a-select>
@@ -231,7 +254,11 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
+        <a-select
+          v-model:value="formState.status"
+          :disabled="isPlatformSuperAdminLocked"
+          placeholder="请选择状态"
+        >
           <a-select-option :value="1">正常</a-select-option>
           <a-select-option :value="2">停用</a-select-option>
         </a-select>
@@ -240,6 +267,7 @@ async function handleOk() {
         <a-space direction="vertical" class="w-full">
           <a-segmented
             v-model:value="validityMode"
+            :disabled="isPlatformSuperAdminLocked"
             :options="[
               { label: '永久有效', value: 'permanent' },
               { label: '指定有效期', value: 'limited' },
@@ -250,6 +278,7 @@ async function handleOk() {
             v-if="validityMode === 'limited'"
             v-model:value="validityRange"
             :allow-empty="[true, true]"
+            :disabled="isPlatformSuperAdminLocked"
             :placeholder="['生效时间（可留空）', '失效时间（可留空）']"
             class="w-full"
             show-time

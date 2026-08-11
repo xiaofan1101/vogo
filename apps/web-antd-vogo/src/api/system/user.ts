@@ -15,6 +15,8 @@ export namespace UserApi {
     deptName: string;
     postIds: string;
     roleIds: string[];
+    isPlatformSuperAdmin: boolean;
+    isLastPlatformSuperAdmin: boolean;
     deptScopeIds?: string[];
     validFrom?: string;
     validUntil?: string;

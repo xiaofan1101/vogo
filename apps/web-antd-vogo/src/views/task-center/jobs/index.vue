@@ -1,0 +1,359 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { useAccess } from '@vben/access';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteJobApi,
+  generateJobApiCredentialApi,
+  getExecutorGroupOptionsApi,
+  getJobOptionsApi,
+  getJobsApi,
+  type JobCenterApi,
+  type JobStatus,
+  setJobStatusApi,
+  triggerJobApi,
+} from '#/api/job-center';
+import { $t } from '#/locales';
+
+import { statusColor, statusText } from '../shared';
+import AlertRuleDrawer from './alert-rule-drawer.vue';
+import JobEditorDrawer from './editor-drawer.vue';
+
+defineOptions({ name: 'TaskCenterJobs' });
+
+const { hasAccessByCodes } = useAccess();
+const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
+const scriptHandlerTypes = new Set(['command', 'nodejs', 'php', 'powershell', 'python', 'shell']);
+
+const loading = ref(false);
+const errorMessage = ref('');
+const jobs = ref<JobCenterApi.Job[]>([]);
+const referenceJobs = ref<JobCenterApi.JobOption[]>([]);
+const groups = ref<JobCenterApi.ExecutorGroupOption[]>([]);
+const currentJob = ref<JobCenterApi.Job>();
+const editorOpen = ref(false);
+const alertRuleOpen = ref(false);
+const credentialOpen = ref(false);
+const credential = ref<JobCenterApi.ApiCredentialResult>();
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const filters = reactive({
+  groupId: undefined as string | undefined,
+  keyword: '',
+  status: undefined as JobStatus | undefined,
+});
+
+const columns = [
+  { dataIndex: 'name', title: $t('task-center.jobs.name'), width: 220 },
+  { dataIndex: 'groupName', title: $t('task-center.jobs.executorGroup'), width: 150 },
+  { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
+  { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
+  { dataIndex: 'handlerName', title: $t('task-center.jobs.handler'), width: 180 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+  { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
+];
+
+async function loadGroups() {
+  groups.value = (await getExecutorGroupOptionsApi()).items;
+}
+
+async function loadReferenceJobs() {
+  referenceJobs.value = (await getJobOptionsApi()).items;
+}
+
+async function loadData() {
+  loading.value = true;
+  errorMessage.value = '';
+  try {
+    const data = await getJobsApi({
+      groupId: filters.groupId,
+      keyword: filters.keyword || undefined,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      status: filters.status,
+    });
+    jobs.value = data.items;
+    pagination.total = data.total;
+  } catch {
+    errorMessage.value = $t('task-center.common.loadFailed');
+  } finally {
+    loading.value = false;
+  }
+}
+
+function search() {
+  pagination.current = 1;
+  loadData();
+}
+
+function reset() {
+  filters.groupId = undefined;
+  filters.keyword = '';
+  filters.status = undefined;
+  search();
+}
+
+function tableChange(page: { current: number; pageSize: number }) {
+  pagination.current = page.current;
+  pagination.pageSize = page.pageSize;
+  loadData();
+}
+
+function edit(record?: JobCenterApi.Job) {
+  currentJob.value = record;
+  editorOpen.value = true;
+}
+
+async function jobSaved() {
+  await Promise.all([loadData(), loadReferenceJobs()]);
+}
+
+async function changeStatus(record: JobCenterApi.Job, enabled: boolean) {
+  await setJobStatusApi(record.id, enabled);
+  message.success($t('task-center.jobs.statusChanged'));
+  await loadData();
+}
+
+function trigger(record: JobCenterApi.Job) {
+  Modal.confirm({
+    content: $t('task-center.jobs.triggerConfirm', { name: record.name }),
+    title: $t('task-center.jobs.trigger'),
+    async onOk() {
+      const result = await triggerJobApi(record.id, globalThis.crypto.randomUUID());
+      message.success($t('task-center.jobs.triggered', { id: result.executionId }));
+    },
+  });
+}
+
+function remove(record: JobCenterApi.Job) {
+  Modal.confirm({
+    content: $t('task-center.jobs.deleteConfirm', { name: record.name }),
+    title: $t('task-center.jobs.delete'),
+    async onOk() {
+      await deleteJobApi(record.id);
+      message.success($t('task-center.jobs.deleted'));
+      await Promise.all([loadData(), loadReferenceJobs()]);
+    },
+  });
+}
+
+async function showApiCredential(record: JobCenterApi.Job) {
+  Modal.confirm({
+    content: $t('task-center.jobs.apiCredentialConfirm', { name: record.name }),
+    title: $t('task-center.jobs.apiCredential'),
+    async onOk() {
+      credential.value = await generateJobApiCredentialApi(record.id);
+      credentialOpen.value = true;
+    },
+  });
+}
+
+function credentialOpenChanged(value: boolean) {
+  if (!value) credential.value = undefined;
+}
+
+async function copyCredential() {
+  if (!credential.value?.token) return;
+  await navigator.clipboard.writeText(credential.value.token);
+  message.success($t('task-center.common.copied'));
+}
+
+function scheduleText(record: JobCenterApi.Job) {
+  if (record.triggerType === 'cron') return record.cronExpression || '-';
+  if (['fixed_delay', 'fixed_interval'].includes(record.triggerType)) {
+    return `${record.intervalSeconds} s`;
+  }
+  return $t(`task-center.options.schedule.${record.triggerType}`);
+}
+
+function isScriptJob(record: JobCenterApi.Job) {
+  return scriptHandlerTypes.has(record.handlerType);
+}
+
+onMounted(async () => {
+  try {
+    await Promise.all([loadGroups(), loadReferenceJobs(), loadData()]);
+  } catch {
+    errorMessage.value = $t('task-center.common.loadFailed');
+  }
+});
+</script>
+
+<template>
+  <div class="p-4">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-semibold">{{ $t('task-center.jobs.title') }}</h1>
+        <p class="mt-1 text-sm text-muted-foreground">{{ $t('task-center.jobs.description') }}</p>
+      </div>
+      <a-space>
+        <a-button v-access:code="'job-center:alert:manage'" @click="alertRuleOpen = true">
+          {{ $t('task-center.jobs.alertRule') }}
+        </a-button>
+        <a-button v-access:code="'job-center:job:add'" type="primary" @click="edit()">
+          {{ $t('task-center.jobs.add') }}
+        </a-button>
+      </a-space>
+    </div>
+
+    <a-card class="mb-4">
+      <a-form layout="inline">
+        <a-form-item :label="$t('task-center.jobs.name')">
+          <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.jobs.executorGroup')">
+          <a-select
+            v-model:value="filters.groupId"
+            :options="groups.map((item) => ({ label: item.name, value: item.id }))"
+            allow-clear
+            style="width: 180px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.common.status')">
+          <a-select
+            v-model:value="filters.status"
+            :options="[
+              { label: $t('task-center.status.enabled'), value: 'enabled' },
+              { label: $t('task-center.status.disabled'), value: 'disabled' },
+            ]"
+            allow-clear
+            style="width: 130px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-space>
+            <a-button type="primary" @click="search">
+              {{ $t('task-center.common.search') }}
+            </a-button>
+            <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
+          </a-space>
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <a-card>
+      <a-table
+        :columns="columns"
+        :data-source="jobs"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('task-center.common.total', { total }),
+          total: pagination.total,
+        }"
+        :scroll="{ x: 1450 }"
+        row-key="id"
+        size="middle"
+        @change="tableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'name'">
+            <div class="font-medium">{{ record.name }}</div>
+            <div class="font-mono text-xs text-muted-foreground">{{ record.code }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'triggerType'">
+            {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'schedule'">
+            <span class="font-mono text-xs">{{ scheduleText(record) }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'handlerName'">
+            <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'nextTriggerAt'">
+            {{ record.nextTriggerAt || '-' }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space :size="2">
+              <a-switch
+                v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
+                v-access:code="'job-center:job:status'"
+                :checked="record.status === 'enabled'"
+                size="small"
+                @change="(checked: boolean) => changeStatus(record, checked)"
+              />
+              <a-button
+                v-if="!isScriptJob(record) || canManageScripts"
+                v-access:code="'job-center:job:trigger'"
+                size="small"
+                type="link"
+                @click="trigger(record)"
+              >
+                {{ $t('task-center.jobs.trigger') }}
+              </a-button>
+              <a-button
+                v-if="!isScriptJob(record) || canManageScripts"
+                v-access:code="'job-center:job:edit'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('task-center.jobs.edit') }}
+              </a-button>
+              <a-button
+                v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
+                v-access:code="'job-center:job:credential'"
+                size="small"
+                type="link"
+                @click="showApiCredential(record)"
+              >
+                {{ $t('task-center.jobs.apiCredential') }}
+              </a-button>
+              <a-button
+                v-access:code="'job-center:job:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('task-center.jobs.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+        <template #emptyText>
+          <a-empty :description="$t('task-center.common.empty')" />
+        </template>
+      </a-table>
+    </a-card>
+
+    <JobEditorDrawer
+      v-model:open="editorOpen"
+      :groups="groups"
+      :job="currentJob"
+      :jobs="referenceJobs"
+      @success="jobSaved"
+    />
+    <AlertRuleDrawer v-model:open="alertRuleOpen" :jobs="referenceJobs" />
+
+    <a-modal
+      v-model:open="credentialOpen"
+      :footer="null"
+      :title="$t('task-center.jobs.apiCredential')"
+      width="620px"
+      @after-open-change="credentialOpenChanged"
+    >
+      <a-alert
+        class="mb-4"
+        :message="$t('task-center.agents.credentialOnce')"
+        show-icon
+        type="warning"
+      />
+      <a-input-group compact>
+        <a-input :value="credential?.token" readonly style="width: calc(100% - 90px)" />
+        <a-button style="width: 90px" @click="copyCredential">
+          {{ $t('task-center.common.copy') }}
+        </a-button>
+      </a-input-group>
+    </a-modal>
+  </div>
+</template>

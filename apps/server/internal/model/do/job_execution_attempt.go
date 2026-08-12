@@ -1,0 +1,42 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package do
+
+import (
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// JobExecutionAttempt is the golang structure of table job_execution_attempt for DAO operations like Where/Data.
+type JobExecutionAttempt struct {
+	g.Meta          `orm:"table:job_execution_attempt, do:true"`
+	Id              any         //
+	TenantId        any         //
+	ExecutionId     any         //
+	ShardId         any         //
+	AttemptNo       any         //
+	AgentId         any         //
+	RetryOf         any         //
+	Status          any         //
+	AvailableAt     *gtime.Time //
+	LeaseToken      any         //
+	LeaseExpiresAt  *gtime.Time //
+	DispatchedAt    *gtime.Time //
+	AcknowledgedAt  *gtime.Time //
+	StartedAt       *gtime.Time //
+	LastHeartbeatAt *gtime.Time //
+	FinishedAt      *gtime.Time //
+	ExitCode        any         //
+	Retryable       any         //
+	Result          *gjson.Json //
+	ErrorMessage    any         //
+	CreatedBy       any         //
+	UpdatedBy       any         //
+	DeletedBy       any         //
+	CreatedAt       *gtime.Time //
+	UpdatedAt       *gtime.Time //
+	DeletedAt       *gtime.Time //
+}

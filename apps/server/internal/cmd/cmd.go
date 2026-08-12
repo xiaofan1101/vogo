@@ -15,6 +15,7 @@ import (
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
 	"vogo/internal/service"
+	jobcenterService "vogo/internal/service/jobcenter"
 	"vogo/utility"
 )
 
@@ -76,6 +77,15 @@ var (
 				group.Bind(clientApi.Config.Get)
 				group.Bind(clientApi.Config.Raw)
 				group.Bind(clientApi.Config.Notifications)
+				group.Bind(clientApi.Job.Trigger)
+				group.Bind(clientApi.Job.AgentRegister)
+				group.Bind(clientApi.Job.AgentHeartbeat)
+				group.Bind(clientApi.Job.AgentPoll)
+				group.Bind(clientApi.Job.AgentStart)
+				group.Bind(clientApi.Job.AgentRenew)
+				group.Bind(clientApi.Job.AgentLogs)
+				group.Bind(clientApi.Job.AgentComplete)
+				group.Bind(clientApi.Job.AgentCommand)
 				// 后台管理路由
 				group.Group("/admin", func(group *ghttp.RouterGroup) {
 					// 认证路由（无需登录）
@@ -238,6 +248,39 @@ var (
 							group.Bind(admin.Cron.Delete)
 							group.Bind(admin.Cron.SetStatus)
 							group.Bind(admin.Cron.RunNow)
+						})
+						// 分布式任务中心
+						group.Group("/job-center", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.JobCenter.Overview)
+							group.Bind(admin.JobCenter.ExecutorGroupList)
+							group.Bind(admin.JobCenter.ExecutorGroupOptions)
+							group.Bind(admin.JobCenter.ExecutorGroupSave)
+							group.Bind(admin.JobCenter.ExecutorGroupDelete)
+							group.Bind(admin.JobCenter.ExecutorGroupStatus)
+							group.Bind(admin.JobCenter.AgentList)
+							group.Bind(admin.JobCenter.AgentCredential)
+							group.Bind(admin.JobCenter.AgentStatus)
+							group.Bind(admin.JobCenter.AgentDrain)
+							group.Bind(admin.JobCenter.AgentDelete)
+							group.Bind(admin.JobCenter.JobList)
+							group.Bind(admin.JobCenter.JobOptions)
+							group.Bind(admin.JobCenter.JobDetail)
+							group.Bind(admin.JobCenter.JobSave)
+							group.Bind(admin.JobCenter.JobDelete)
+							group.Bind(admin.JobCenter.JobStatus)
+							group.Bind(admin.JobCenter.JobTrigger)
+							group.Bind(admin.JobCenter.JobAPICredential)
+							group.Bind(admin.JobCenter.ExecutionList)
+							group.Bind(admin.JobCenter.ExecutionDetail)
+							group.Bind(admin.JobCenter.ExecutionCancel)
+							group.Bind(admin.JobCenter.ExecutionRetry)
+							group.Bind(admin.JobCenter.ExecutionLogs)
+							group.Bind(admin.JobCenter.AlertRuleList)
+							group.Bind(admin.JobCenter.AlertRuleSave)
+							group.Bind(admin.JobCenter.AlertRuleDelete)
+							group.Bind(admin.JobCenter.AlertRuleStatus)
+							group.Bind(admin.JobCenter.AlertEventList)
+							group.Bind(admin.JobCenter.AlertEventRetry)
 						})
 						// 通知公告
 						group.Group("/notice", func(group *ghttp.RouterGroup) {
@@ -422,6 +465,9 @@ var (
 			// 启动定时任务引擎
 			if err := service.CronEngine().Start(ctx); err != nil {
 				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
+			}
+			if err := jobcenterService.JobCenter().Start(ctx); err != nil {
+				return err
 			}
 
 			s.Run()

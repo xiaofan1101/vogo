@@ -1,0 +1,8 @@
+.git
+.gitignore
+data
+*.log
+coverage.out
+manifest/config/config.yaml
+manifest/config/credentials
+**/*_test.go

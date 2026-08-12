@@ -1,0 +1,168 @@
+package jobcenter
+
+import (
+	"context"
+	"net/url"
+	"strings"
+
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/internal/security/jobpayload"
+)
+
+func (s *Service) AlertEventList(ctx context.Context, input jobmodel.AlertEventListInput) (*jobmodel.AlertEventListOutput, error) {
+	tenantId := tenantIdFromContext(ctx)
+	model := dao.JobAlertEvent.Ctx(ctx).As("event").
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id AND e.deleted_at IS NULL").
+		LeftJoin("job_alert_rule rule", "rule.id=event.rule_id AND rule.tenant_id=event.tenant_id AND rule.deleted_at IS NULL").
+		Where("event.tenant_id", tenantId).Where("event.deleted_at IS NULL")
+	var err error
+	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
+	if err != nil {
+		return nil, err
+	}
+	if input.RuleId > 0 {
+		model = model.Where("event.rule_id", input.RuleId)
+	}
+	if input.JobId > 0 {
+		model = model.Where("event.job_id", input.JobId)
+	}
+	if input.ExecutionId > 0 {
+		model = model.Where("event.execution_id", input.ExecutionId)
+	}
+	if input.Channel != "" {
+		model = model.Where("event.channel", input.Channel)
+	}
+	if input.Status != "" {
+		model = model.Where("event.status", input.Status)
+	}
+	total, err := model.Clone().Count()
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Id           int64  `json:"id"`
+		RuleId       int64  `json:"rule_id"`
+		RuleName     string `json:"rule_name"`
+		JobId        int64  `json:"job_id"`
+		JobCode      string `json:"job_code"`
+		JobName      string `json:"job_name"`
+		ExecutionId  int64  `json:"execution_id"`
+		EventType    string `json:"event_type"`
+		Channel      string `json:"channel"`
+		Receiver     string `json:"receiver"`
+		Status       string `json:"status"`
+		RetryCount   int    `json:"retry_count"`
+		ScheduledAt  string `json:"scheduled_at"`
+		SentAt       string `json:"sent_at"`
+		ErrorMessage string `json:"error_message"`
+		CreatedAt    string `json:"created_at"`
+	}
+	err = model.Fields(`event.id,event.rule_id,COALESCE(rule.name,'') AS rule_name,event.job_id,e.job_code,e.job_name,
+		event.execution_id,event.event_type,event.channel,event.receiver,event.status,event.retry_count,event.scheduled_at,
+		event.sent_at,event.error_message,event.created_at`).
+		Order("event.created_at DESC,event.id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]jobmodel.AlertEventItem, 0, len(rows))
+	if len(rows) == 0 {
+		return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil
+	}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		receiver, decryptErr := displayAlertEventReceiver(key, tenantId, row.Id, row.Channel, row.Receiver)
+		if decryptErr != nil {
+			return nil, decryptErr
+		}
+		items = append(items, jobmodel.AlertEventItem{
+			Id: row.Id, RuleId: row.RuleId, RuleName: row.RuleName, JobId: row.JobId, JobCode: row.JobCode, JobName: row.JobName,
+			ExecutionId: row.ExecutionId, EventType: row.EventType, Channel: row.Channel, Receiver: receiver,
+			Status: row.Status, RetryCount: row.RetryCount, ScheduledAt: row.ScheduledAt, SentAt: row.SentAt,
+			ErrorMessage: safeAlertEventError(row.ErrorMessage), CreatedAt: row.CreatedAt,
+		})
+	}
+	return &jobmodel.AlertEventListOutput{Items: items, Total: total}, nil
+}
+
+func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
+	tenantId := tenantIdFromContext(ctx)
+	model := dao.JobAlertEvent.Ctx(ctx).As("event").
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id AND e.deleted_at IS NULL").
+		Where("event.tenant_id", tenantId).Where("event.id", id).Where("event.deleted_at IS NULL")
+	var err error
+	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
+	if err != nil {
+		return err
+	}
+	var event struct {
+		Id     int64  `json:"id"`
+		Status string `json:"status"`
+	}
+	if err = optionalScanError(model.Fields("event.id,event.status").Scan(&event)); err != nil {
+		return err
+	}
+	if event.Id == 0 {
+		return permissionError("告警投递记录不存在或无权访问")
+	}
+	if event.Status != alertStatusFailed {
+		return businessError("仅失败的告警投递可以重试")
+	}
+	result, err := dao.JobAlertEvent.Ctx(ctx).
+		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).Where("deleted_at IS NULL").
+		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", UpdatedBy: userIdFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return businessError("告警投递状态已变化，请刷新后重试")
+	}
+	return nil
+}
+
+func displayAlertEventReceiver(key []byte, tenantId string, eventId int64, channel, stored string) (string, error) {
+	receiver, _, err := jobpayload.DecryptText(key, tenantId, eventId, jobpayload.PurposeAlertEventReceiver, stored)
+	if err != nil {
+		return "", err
+	}
+	receiver = strings.TrimSpace(receiver)
+	if channel == alertChannelEmail {
+		parts := strings.Split(receiver, "@")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			return "***", nil
+		}
+		first := []rune(parts[0])[0]
+		return string(first) + "***@" + parts[1], nil
+	}
+	if channel == alertChannelWebhook {
+		parsed, parseErr := url.Parse(receiver)
+		if parseErr != nil || parsed.Scheme != "https" || parsed.Host == "" {
+			return "***", nil
+		}
+		return parsed.Scheme + "://" + parsed.Host + "/***", nil
+	}
+	return "***", nil
+}
+
+func safeAlertEventError(message string) string {
+	message = strings.TrimSpace(message)
+	if message == "" {
+		return ""
+	}
+	lower := strings.ToLower(message)
+	if len([]byte(message)) > 256 || strings.ContainsAny(message, "\r\n@") {
+		return "告警发送失败"
+	}
+	for _, unsafe := range []string{"http://", "https://", "authorization", "bearer ", "token", "secret", "password", "cookie", "api_key", "apikey", "key="} {
+		if strings.Contains(lower, unsafe) {
+			return "告警发送失败"
+		}
+	}
+	return message
+}

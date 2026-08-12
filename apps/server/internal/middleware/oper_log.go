@@ -131,7 +131,7 @@ func OperLog(r *ghttp.Request) {
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
-	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,attachment,cron,notice,member,cms")
+	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true
@@ -146,11 +146,19 @@ func sanitizeBody(body string) string {
 }
 
 func sanitizeOperationBody(path, body string) string {
+	normalizedPath := normalizePermissionPath(path)
 	var data any
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
+		if strings.HasPrefix(normalizedPath, "/admin/job-center") {
+			return "***"
+		}
 		return body
 	}
-	redactOperationValue(data, strings.HasPrefix(normalizePermissionPath(path), "/admin/config-center"))
+	redactOperationValue(
+		data,
+		strings.HasPrefix(normalizedPath, "/admin/config-center"),
+		strings.HasPrefix(normalizedPath, "/admin/job-center"),
+	)
 
 	result, err := json.Marshal(data)
 	if err != nil {
@@ -159,22 +167,33 @@ func sanitizeOperationBody(path, body string) string {
 	return string(result)
 }
 
-func redactOperationValue(value any, configCenter bool) {
+func redactOperationValue(value any, configCenter, jobCenter bool) {
 	switch data := value.(type) {
 	case map[string]any:
 		for key, item := range data {
 			lower := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
 			genericSensitive := strings.Contains(lower, "password") || strings.Contains(lower, "token") || (strings.Contains(lower, "secret") && lower != "issecret")
 			configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
-			if genericSensitive || configSensitive {
+			jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
+			if genericSensitive || configSensitive || jobCenterSensitive {
 				data[key] = "***"
 				continue
 			}
-			redactOperationValue(item, configCenter)
+			redactOperationValue(item, configCenter, jobCenter)
 		}
 	case []any:
 		for _, item := range data {
-			redactOperationValue(item, configCenter)
+			redactOperationValue(item, configCenter, jobCenter)
 		}
+	}
+}
+
+func isJobCenterOperationSensitiveKey(normalizedKey string) bool {
+	switch normalizedKey {
+	case "handlerparams", "definitionsnapshot", "triggerparams", "params", "payload", "result",
+		"output", "error", "errormessage", "content", "receiver", "receivers":
+		return true
+	default:
+		return false
 	}
 }

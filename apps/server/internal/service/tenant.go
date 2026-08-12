@@ -645,6 +645,11 @@ func (s *sTenant) initIsolatedSchemaTx(ctx context.Context, tx gdb.TX, schemaNam
 			return fmt.Errorf("复制表 %s 失败: %v", table, err)
 		}
 	}
+	for _, table := range tenantJobCenterTables {
+		if err := ensureTenantTableRLSTx(ctx, tx, schemaName, table); err != nil {
+			return fmt.Errorf("初始化任务表 %s 的租户隔离策略失败: %w", table, err)
+		}
+	}
 	return nil
 }
 

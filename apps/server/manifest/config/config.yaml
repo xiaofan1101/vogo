@@ -39,6 +39,47 @@ configCenter:
   configAesKey: "12345678901234567890123456789012"
   longPollTimeoutSeconds: 30
 
+jobCenter:
+  # 任务中心敏感配置 AES-GCM 密钥（16/24/32 字节）。下值仅供开发；生产必须用 VOGO_JOB_CENTER_AES_KEY 注入覆盖。
+  # 升级前需备份并在所有节点保持同一密钥；备份恢复依赖该密钥，轮换必须先完成协调迁移，禁止直接替换。
+  configAesKey: "12345678901234567890123456789012"
+  schedulerIntervalMs: 1000
+  # 调度时间在此宽限内视为正常 tick；超过后才应用 misfirePolicy，须不小于 schedulerIntervalMs。
+  misfireGraceMs: 2000
+  schedulerBatchSize: 50
+  leaseSeconds: 60
+  heartbeatTimeoutSeconds: 45
+  longPollTimeoutSeconds: 25
+  misfireCatchUpLimit: 20
+  logChunkMaxBytes: 65536
+  # 终态后允许 Agent 冲刷本地日志的宽限窗口；0 表示禁用终态追加。
+  terminalLogGraceSeconds: 300
+  cleanup:
+    # 每次按租户分批清理，多个 Server 节点通过 SKIP LOCKED 安全并行。
+    intervalMinutes: 10
+    batchSize: 1000
+    logRetentionDays: 30
+    executionRetentionDays: 90
+    alertRetentionDays: 90
+  alert:
+    batchSize: 20
+    maxAttempts: 5
+    baseRetrySeconds: 10
+    maxRetrySeconds: 900
+    timeoutSeconds: 10
+    responseMaxBytes: 65536
+    maxRedirects: 3
+    smtp:
+      # SMTP 密码生产环境必须通过环境变量或密钥管理系统注入；留空时 Email 事件会进入 failed 重试。
+      host: ""
+      port: 587
+      username: ""
+      password: ""
+      from: ""
+      # starttls（587）或 tls（465），不支持远端明文 SMTP 认证。
+      tlsMode: "starttls"
+      serverName: ""
+
 payment:
   # 支付渠道配置 AES-GCM 加密 Key，长度必须为 16、24 或 32 字节。
   configAesKey: "12345678901234567890123456789012"

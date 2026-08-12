@@ -159,6 +159,16 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 			"config_release_message",
 			"config_access_key",
 			"config_instance",
+			"job_executor_group",
+			"job_agent",
+			"job_definition",
+			"job_dependency",
+			"job_execution",
+			"job_execution_shard",
+			"job_execution_attempt",
+			"job_log_chunk",
+			"job_alert_rule",
+			"job_alert_event",
 			"sys_dict_type",
 			"sys_config",
 			"sys_log",
@@ -168,6 +178,19 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 			"admin_notice",
 			"gen_codes",
 		} {
+			_, ok := tenantScopedTableSet[table]
+			t.Assert(ok, true)
+		}
+	})
+}
+
+func TestJobCenterTenantMigrationTablesStayTenantScoped(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(len(tenantJobCenterTables), 10)
+		seen := map[string]bool{}
+		for _, table := range tenantJobCenterTables {
+			t.Assert(seen[table], false)
+			seen[table] = true
 			_, ok := tenantScopedTableSet[table]
 			t.Assert(ok, true)
 		}

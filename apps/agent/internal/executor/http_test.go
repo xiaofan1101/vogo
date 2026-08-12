@@ -1,0 +1,128 @@
+package executor
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"vogo-agent/internal/protocol"
+)
+
+func TestHTTPHandlerRejectsPrivateAndMetadataTargets(t *testing.T) {
+	handler, err := NewHTTPHandler(HTTPOptions{Timeout: time.Second, MaxResponseBytes: 1024})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{
+		"http://127.0.0.1/admin",
+		"http://10.0.0.1/internal",
+		"http://169.254.169.254/latest/meta-data/",
+		"file:///etc/passwd",
+	} {
+		payload, _ := json.Marshal(HTTPPayload{URL: target})
+		result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+		if result.Error == "" {
+			t.Fatalf("expected SSRF target %q to be rejected: %#v", target, result)
+		}
+	}
+}
+
+func TestHTTPHandlerAllowsExplicitCIDRAndCapsResponse(t *testing.T) {
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout:          time.Second,
+		MaxResponseBytes: 5,
+		AllowedCIDRs:     []string{"127.0.0.0/8"},
+		Resolver:         net.DefaultResolver,
+		RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader("0123456789")), Header: make(http.Header)}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/resource"})
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if result.Error != "" || result.Output != "01234" || !result.OutputTruncated {
+		t.Fatalf("unexpected HTTP result: %#v", result)
+	}
+}
+
+func TestHTTPRedirectRevalidatesTarget(t *testing.T) {
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
+		RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			header := make(http.Header)
+			header.Set("Location", "http://169.254.169.254/latest/meta-data")
+			return &http.Response{StatusCode: http.StatusFound, Status: "302 Found", Body: io.NopCloser(strings.NewReader("")), Header: header}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/start"})
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if result.Error == "" {
+		t.Fatalf("expected redirect SSRF rejection: %#v", result)
+	}
+}
+
+func TestHTTPHandlerInjectsShardHeadersAndDefaultsNonShardedTasks(t *testing.T) {
+	for _, testCase := range []struct {
+		name      string
+		task      protocol.TaskSpec
+		wantIndex string
+		wantTotal string
+	}{
+		{name: "broadcast shard", task: protocol.TaskSpec{ShardIndex: 2, ShardTotal: 5}, wantIndex: "2", wantTotal: "5"},
+		{name: "non sharded default", task: protocol.TaskSpec{}, wantIndex: "0", wantTotal: "1"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			var received http.Header
+			handler, err := NewHTTPHandler(HTTPOptions{
+				Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
+				RoundTripper: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+					received = request.Header.Clone()
+					return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader("ok")), Header: make(http.Header)}, nil
+				}),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/task"})
+			testCase.task.Payload = payload
+			result := handler.Run(context.Background(), testCase.task, DiscardLogger{})
+			if result.Error != "" || received.Get("X-Vogo-Shard-Index") != testCase.wantIndex || received.Get("X-Vogo-Shard-Total") != testCase.wantTotal {
+				t.Fatalf("unexpected shard headers: index=%q total=%q result=%#v", received.Get("X-Vogo-Shard-Index"), received.Get("X-Vogo-Shard-Total"), result)
+			}
+		})
+	}
+}
+
+func TestHTTPHandlerRejectsUserSuppliedShardHeaders(t *testing.T) {
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
+		RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			t.Fatal("reserved shard header must be rejected before transport")
+			return nil, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, header := range []string{"X-Vogo-Shard-Index", "x-vogo-shard-total"} {
+		payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/task", Headers: map[string]string{header: "99"}})
+		result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+		if result.Error == "" {
+			t.Fatalf("reserved header %q was accepted", header)
+		}
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) { return f(request) }

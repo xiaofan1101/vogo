@@ -1,0 +1,419 @@
+<script lang="ts" setup>
+import { computed, ref, watch } from 'vue';
+
+import { useAccess } from '@vben/access';
+
+import { message } from 'ant-design-vue';
+
+import {
+  getJobDetailApi,
+  type HandlerType,
+  type JobCenterApi,
+  saveJobApi,
+  type ScheduleType,
+} from '#/api/job-center';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'TaskJobEditorDrawer' });
+
+const props = defineProps<{
+  groups: JobCenterApi.ExecutorGroupOption[];
+  job?: JobCenterApi.Job;
+  jobs: JobCenterApi.JobOption[];
+}>();
+
+const emit = defineEmits<{ success: [] }>();
+const open = defineModel<boolean>('open', { default: false });
+const { hasAccessByCodes } = useAccess();
+const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
+const scriptHandlerTypes: HandlerType[] = [
+  'command',
+  'shell',
+  'python',
+  'nodejs',
+  'php',
+  'powershell',
+];
+
+const activeTab = ref('basic');
+const formRef = ref();
+const loading = ref(false);
+const saving = ref(false);
+const errorMessage = ref('');
+const dependencyJobIds = ref<string[]>([]);
+const handlerParamsText = ref('{}');
+
+function defaultForm(): JobCenterApi.JobSaveParams {
+  return {
+    apiTriggerEnabled: false,
+    blockStrategy: 'serial',
+    code: '',
+    cronExpression: '',
+    dependencies: [],
+    description: '',
+    enabled: true,
+    groupId: '',
+    handlerName: 'http',
+    handlerParams: {},
+    handlerType: 'http',
+    intervalSeconds: 60,
+    maxConcurrency: 1,
+    misfirePolicy: 'ignore',
+    name: '',
+    retryCount: 0,
+    retryIntervalSeconds: 60,
+    routeStrategy: 'round_robin',
+    shardCount: 1,
+    timeoutSeconds: 300,
+    triggerType: 'cron',
+    timezone: 'Asia/Shanghai',
+  };
+}
+
+const formState = ref<JobCenterApi.JobSaveParams>(defaultForm());
+
+const jobOptions = computed(() =>
+  props.jobs
+    .filter((item) => item.id !== props.job?.id)
+    .map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
+);
+
+const scheduleOptions = computed(() =>
+  (['cron', 'fixed_interval', 'fixed_delay', 'none'] as ScheduleType[]).map((value) => ({
+    label: $t(`task-center.options.schedule.${value}`),
+    value,
+  })),
+);
+
+const scriptHandlerSelected = computed(() =>
+  scriptHandlerTypes.includes(formState.value.handlerType),
+);
+const scriptPermissionMissing = computed(
+  () => scriptHandlerSelected.value && !canManageScripts.value,
+);
+const handlerOptions = computed(() => {
+  const handlers: HandlerType[] = canManageScripts.value
+    ? ['http', ...scriptHandlerTypes]
+    : ['http'];
+  if (scriptHandlerSelected.value && !handlers.includes(formState.value.handlerType)) {
+    handlers.push(formState.value.handlerType);
+  }
+  return handlers.map((value) => ({
+    disabled: !canManageScripts.value && scriptHandlerTypes.includes(value),
+    label: $t(`task-center.options.handler.${value}`),
+    value,
+  }));
+});
+const groupOptions = computed(() =>
+  props.groups
+    .filter(
+      (item) =>
+        !scriptHandlerSelected.value ||
+        item.trustedExecution ||
+        item.id === formState.value.groupId,
+    )
+    .map((item) => ({
+      disabled: scriptHandlerSelected.value && !item.trustedExecution,
+      label:
+        scriptHandlerSelected.value && !item.trustedExecution
+          ? $t('task-center.executorGroups.untrusted', { name: item.name })
+          : item.name,
+      value: item.id,
+    })),
+);
+
+async function loadDetail() {
+  activeTab.value = 'basic';
+  errorMessage.value = '';
+  dependencyJobIds.value = [];
+  handlerParamsText.value = '{}';
+  formState.value = defaultForm();
+  if (!props.job) return;
+  loading.value = true;
+  try {
+    const detail = await getJobDetailApi(props.job.id);
+    const { createdAt: _createdAt, status, updatedAt: _updatedAt, ...editable } = detail;
+    formState.value = {
+      ...editable,
+      enabled: status === 'enabled',
+    };
+    dependencyJobIds.value = detail.dependencies.map((item) => item.jobId);
+    handlerParamsText.value = JSON.stringify(detail.handlerParams || {}, null, 2);
+  } catch {
+    errorMessage.value = $t('task-center.common.loadFailed');
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(open, (value) => {
+  if (value) loadDetail();
+});
+
+watch(
+  () => formState.value.handlerType,
+  (handlerType) => {
+    formState.value.handlerName = handlerType;
+  },
+);
+
+async function submit() {
+  try {
+    await formRef.value?.validateFields();
+    if (formState.value.triggerType === 'cron' && !formState.value.cronExpression?.trim()) {
+      message.warning($t('task-center.validation.cron'));
+      activeTab.value = 'schedule';
+      return;
+    }
+    if (
+      ['fixed_delay', 'fixed_interval'].includes(formState.value.triggerType) &&
+      (!formState.value.intervalSeconds || formState.value.intervalSeconds < 1)
+    ) {
+      message.warning($t('task-center.validation.interval'));
+      activeTab.value = 'schedule';
+      return;
+    }
+    if (scriptHandlerSelected.value) {
+      const group = props.groups.find((item) => item.id === formState.value.groupId);
+      if (scriptPermissionMissing.value) {
+        message.warning($t('task-center.validation.scriptPermission'));
+        activeTab.value = 'execution';
+        return;
+      }
+      if (!group?.trustedExecution) {
+        message.warning($t('task-center.validation.trustedExecution'));
+        activeTab.value = 'execution';
+        return;
+      }
+    }
+    let handlerParams: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(handlerParamsText.value || '{}');
+      if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
+      handlerParams = parsed;
+    } catch {
+      message.warning($t('task-center.validation.handlerParams'));
+      activeTab.value = 'execution';
+      return;
+    }
+
+    saving.value = true;
+    await saveJobApi({
+      ...formState.value,
+      dependencies: dependencyJobIds.value.map((jobId) => ({ condition: 'success', jobId })),
+      handlerName: formState.value.handlerType,
+      handlerParams,
+      id: props.job?.id,
+    });
+    message.success($t('task-center.editor.saved'));
+    open.value = false;
+    emit('success');
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <a-drawer
+    v-model:open="open"
+    :destroy-on-close="true"
+    :title="job ? $t('task-center.jobs.edit') : $t('task-center.jobs.add')"
+    width="min(920px, 96vw)"
+  >
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <a-spin :spinning="loading">
+      <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :wrapper-col="{ span: 18 }">
+        <a-tabs v-model:active-key="activeTab">
+          <a-tab-pane key="basic" :tab="$t('task-center.editor.basic')">
+            <a-form-item
+              :label="$t('task-center.jobs.name')"
+              name="name"
+              :rules="[{ required: true, message: $t('task-center.validation.name') }]"
+            >
+              <a-input v-model:value="formState.name" />
+            </a-form-item>
+            <a-form-item
+              :label="$t('task-center.jobs.code')"
+              name="code"
+              :rules="[{ required: true, message: $t('task-center.validation.code') }]"
+            >
+              <a-input v-model:value="formState.code" :disabled="Boolean(job)" />
+            </a-form-item>
+            <a-form-item
+              :label="$t('task-center.jobs.executorGroup')"
+              name="groupId"
+              :rules="[{ required: true, message: $t('task-center.validation.group') }]"
+            >
+              <a-select
+                v-model:value="formState.groupId"
+                :disabled="scriptPermissionMissing"
+                :options="groupOptions"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.description')">
+              <a-textarea v-model:value="formState.description" :rows="3" />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.common.status')">
+              <a-switch
+                v-model:checked="formState.enabled"
+                :checked-children="$t('task-center.jobs.enabled')"
+                :un-checked-children="$t('task-center.jobs.disabled')"
+              />
+            </a-form-item>
+          </a-tab-pane>
+
+          <a-tab-pane key="schedule" :tab="$t('task-center.editor.schedule')">
+            <a-form-item :label="$t('task-center.jobs.scheduleType')">
+              <a-select v-model:value="formState.triggerType" :options="scheduleOptions" />
+            </a-form-item>
+            <a-form-item
+              v-if="formState.triggerType === 'cron'"
+              :label="$t('task-center.jobs.cronExpression')"
+            >
+              <a-input v-model:value="formState.cronExpression" placeholder="0 */5 * * * *" />
+            </a-form-item>
+            <a-form-item
+              v-if="['fixed_delay', 'fixed_interval'].includes(formState.triggerType)"
+              :label="$t('task-center.jobs.intervalSeconds')"
+            >
+              <a-input-number v-model:value="formState.intervalSeconds" :min="1" class="w-full" />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.timezone')">
+              <a-input v-model:value="formState.timezone" />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.misfirePolicy')">
+              <a-select
+                v-model:value="formState.misfirePolicy"
+                :options="[
+                  { label: $t('task-center.options.misfire.ignore'), value: 'ignore' },
+                  { label: $t('task-center.options.misfire.fire_once'), value: 'fire_once' },
+                  { label: $t('task-center.options.misfire.catch_up'), value: 'catch_up' },
+                ]"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.apiTrigger')">
+              <a-switch v-model:checked="formState.apiTriggerEnabled" />
+            </a-form-item>
+          </a-tab-pane>
+
+          <a-tab-pane key="execution" :tab="$t('task-center.editor.execution')">
+            <a-form-item :label="$t('task-center.jobs.handlerType')">
+              <a-select v-model:value="formState.handlerType" :options="handlerOptions" />
+            </a-form-item>
+            <a-alert
+              v-if="scriptPermissionMissing"
+              class="mb-4"
+              :message="$t('task-center.jobs.scriptPermissionWarning')"
+              show-icon
+              type="error"
+            />
+            <a-alert
+              v-else-if="scriptHandlerSelected"
+              class="mb-4"
+              :message="$t('task-center.jobs.scriptExecutionWarning')"
+              show-icon
+              type="warning"
+            />
+            <a-form-item :label="$t('task-center.jobs.parameters')">
+              <a-textarea v-model:value="handlerParamsText" :rows="4" placeholder="{}" />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.routeStrategy')">
+              <a-select
+                v-model:value="formState.routeStrategy"
+                :options="
+                  [
+                    'inherit',
+                    'first',
+                    'last',
+                    'round_robin',
+                    'random',
+                    'consistent_hash',
+                    'lfu',
+                    'lru',
+                    'failover',
+                    'busyover',
+                    'sharding_broadcast',
+                  ].map((value) => ({ label: $t(`task-center.options.route.${value}`), value }))
+                "
+              />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.blockStrategy')">
+              <a-select
+                v-model:value="formState.blockStrategy"
+                :options="
+                  ['inherit', 'serial', 'discard_later', 'cover_early'].map((value) => ({
+                    label: $t(`task-center.options.block.${value}`),
+                    value,
+                  }))
+                "
+              />
+            </a-form-item>
+            <a-row :gutter="16">
+              <a-col :span="12">
+                <a-form-item :label="$t('task-center.jobs.shardCount')" :label-col="{ span: 12 }">
+                  <a-input-number v-model:value="formState.shardCount" :min="1" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item
+                  :label="$t('task-center.jobs.maxConcurrency')"
+                  :label-col="{ span: 12 }"
+                >
+                  <a-input-number v-model:value="formState.maxConcurrency" :min="1" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+          </a-tab-pane>
+
+          <a-tab-pane key="alert" :tab="$t('task-center.editor.alert')">
+            <a-row :gutter="16">
+              <a-col :span="12">
+                <a-form-item
+                  :label="$t('task-center.jobs.timeoutSeconds')"
+                  :label-col="{ span: 12 }"
+                >
+                  <a-input-number v-model:value="formState.timeoutSeconds" :min="1" />
+                </a-form-item>
+              </a-col>
+              <a-col :span="12">
+                <a-form-item :label="$t('task-center.jobs.retryCount')" :label-col="{ span: 12 }">
+                  <a-input-number v-model:value="formState.retryCount" :min="0" />
+                </a-form-item>
+              </a-col>
+            </a-row>
+            <a-form-item :label="$t('task-center.jobs.retryInterval')">
+              <a-input-number
+                v-model:value="formState.retryIntervalSeconds"
+                :min="1"
+                class="w-full"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.dependencies')">
+              <a-select
+                v-model:value="dependencyJobIds"
+                :options="jobOptions"
+                allow-clear
+                mode="multiple"
+              />
+            </a-form-item>
+          </a-tab-pane>
+        </a-tabs>
+      </a-form>
+    </a-spin>
+
+    <template #extra>
+      <a-space>
+        <a-button @click="open = false">{{ $t('task-center.common.cancel') }}</a-button>
+        <a-button
+          :disabled="Boolean(errorMessage)"
+          :loading="saving"
+          type="primary"
+          @click="submit"
+        >
+          {{ $t('task-center.editor.save') }}
+        </a-button>
+      </a-space>
+    </template>
+  </a-drawer>
+</template>

@@ -2,14 +2,18 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
 )
+
+const taskCenterInternalErrorMessage = "系统内部错误，请稍后重试"
 
 // JsonResponse 统一响应结构
 type JsonResponse struct {
@@ -37,14 +41,21 @@ func ResponseHandler(r *ghttp.Request) {
 	)
 
 	if err != nil {
-		code = gerror.Code(err).Code()
-		if code == gcode.CodeNil.Code() {
-			code = -1
+		if taskCode, taskMessage, taskStatus, matched := taskCenterErrorResponse(r.URL.Path, err); matched {
+			code, msg = taskCode, taskMessage
+			r.Response.Status = taskStatus
+			if taskStatus >= http.StatusInternalServerError {
+				g.Log().Errorf(r.GetCtx(), "任务中心请求失败 path=%s traceId=%s errorCode=%d", r.URL.Path, responseTraceId(r), taskCenterInternalLogCode(err))
+			}
+		} else {
+			code = gerror.Code(err).Code()
+			if code == gcode.CodeNil.Code() {
+				code = -1
+			}
+			msg = err.Error()
+			r.Response.Status = httpStatusForErrorCode(code)
 		}
-		msg = err.Error()
 		data = nil
-
-		r.Response.Status = httpStatusForErrorCode(code)
 	} else if statusCode, statusMsg, ok := responseForUnhandledHttpStatus(r.Response.Status); ok {
 		code = statusCode
 		msg = statusMsg
@@ -52,10 +63,7 @@ func ResponseHandler(r *ghttp.Request) {
 	}
 
 	// 获取 traceId
-	traceId := r.GetCtxVar(consts.CtxKeyTraceId).String()
-	if traceId == "" {
-		traceId = r.GetHeader("X-Request-Id")
-	}
+	traceId := responseTraceId(r)
 
 	r.Response.WriteJson(JsonResponse{
 		Code:      code,
@@ -64,6 +72,68 @@ func ResponseHandler(r *ghttp.Request) {
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})
+}
+
+func taskCenterInternalLogCode(err error) int {
+	if err == nil {
+		return gcode.CodeNil.Code()
+	}
+	return gerror.Code(err).Code()
+}
+
+func responseTraceId(r *ghttp.Request) string {
+	traceId := r.GetCtxVar(consts.CtxKeyTraceId).String()
+	if traceId == "" {
+		traceId = r.GetHeader("X-Request-Id")
+	}
+	return traceId
+}
+
+func taskCenterErrorResponse(path string, err error) (code int, message string, status int, matched bool) {
+	if err == nil || !isTaskCenterAPIPath(path) {
+		return 0, "", 0, false
+	}
+	errorCode := gerror.Code(err).Code()
+	if isSafeClientErrorCode(errorCode) {
+		return errorCode, safeTaskCenterClientMessage(err.Error()), taskCenterHTTPStatus(errorCode), true
+	}
+	return consts.CodeError, taskCenterInternalErrorMessage, http.StatusInternalServerError, true
+}
+
+func safeTaskCenterClientMessage(message string) string {
+	message = strings.TrimSpace(message)
+	if message == "" || len(message) > 512 || strings.ContainsAny(message, "\r\n\x00") {
+		return "请求处理失败"
+	}
+	return message
+}
+
+func isTaskCenterAPIPath(path string) bool {
+	return strings.HasPrefix(path, "/api/v1/admin/job-center/") || path == "/api/v1/admin/job-center" ||
+		strings.HasPrefix(path, "/api/v1/job/v1/") || path == "/api/v1/job/v1"
+}
+
+func isSafeClientErrorCode(code int) bool {
+	return (code >= 10001 && code <= 10004) ||
+		(code >= 20001 && code <= 30099) ||
+		code == gcode.CodeValidationFailed.Code() || code == gcode.CodeInvalidParameter.Code() ||
+		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||
+		code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() ||
+		code == gcode.CodeNotFound.Code() || code == gcode.CodeInvalidRequest.Code() ||
+		code == gcode.CodeBusinessValidationFailed.Code()
+}
+
+func taskCenterHTTPStatus(code int) int {
+	if code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() || code == consts.CodeNoPermission {
+		return http.StatusForbidden
+	}
+	if code == gcode.CodeValidationFailed.Code() || code == gcode.CodeInvalidParameter.Code() ||
+		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||
+		code == gcode.CodeNotFound.Code() || code == gcode.CodeInvalidRequest.Code() ||
+		code == gcode.CodeBusinessValidationFailed.Code() {
+		return http.StatusBadRequest
+	}
+	return httpStatusForErrorCode(code)
 }
 
 func shouldSkipResponseBody(status, bufferLength int) bool {

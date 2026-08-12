@@ -1,9 +1,20 @@
 package middleware
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestTaskCenterAuditIsEnabledByDefault(t *testing.T) {
+	source, err := os.ReadFile("oper_log.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(source), "config-center,job-center,attachment") {
+		t.Fatal("task-center operations must be included in the default audit module list")
+	}
+}
 
 func TestSanitizeOperationBodyRedactsNestedConfigValuesAndTokens(t *testing.T) {
 	body := `{"items":[{"key":"db.password","value":"plain-text"}],"token":"vcfg_secret","grayRule":{"labels":{"region":["sg"]}}}`
@@ -21,5 +32,43 @@ func TestSanitizeOperationBodyKeepsOrdinaryValueFieldsOutsideConfigCenter(t *tes
 	got := sanitizeOperationBody("/api/v1/admin/example/edit", body)
 	if !strings.Contains(got, "visible") || strings.Contains(got, "hidden") {
 		t.Fatalf("unexpected sanitization result: %s", got)
+	}
+}
+
+func TestSanitizeOperationBodyRedactsJobCenterExecutableAndResultPayloads(t *testing.T) {
+	body := `{
+		"id":"42",
+		"handlerParams":{"headers":{"Authorization":"Bearer secret"},"script":"echo secret"},
+		"definitionSnapshot":{"handlerParams":{"env":{"API_KEY":"secret-key"}}},
+		"triggerParams":{"customerSecret":"trigger-secret"},
+		"result":{"output":"command output","error":"private failure"},
+		"content":"raw execution log",
+		"status":"failed"
+	}`
+	got := sanitizeOperationBody("/api/v1/admin/job-center/executions/detail", body)
+	for _, secret := range []string{"Bearer secret", "echo secret", "secret-key", "trigger-secret", "command output", "private failure", "raw execution log"} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("job-center operation log leaked %q: %s", secret, got)
+		}
+	}
+	if !strings.Contains(got, `"id":"42"`) || !strings.Contains(got, `"status":"failed"`) {
+		t.Fatalf("non-sensitive job-center audit metadata should remain: %s", got)
+	}
+}
+
+func TestSanitizeOperationBodyDoesNotLogMalformedJobCenterPayload(t *testing.T) {
+	body := `{"handlerParams":{"Authorization":"Bearer secret"}`
+	if got := sanitizeOperationBody("/api/v1/admin/job-center/jobs/save", body); got != "***" {
+		t.Fatalf("malformed job-center body must fail closed, got %q", got)
+	}
+}
+
+func TestSanitizeOperationBodyRedactsAlertReceivers(t *testing.T) {
+	body := `{"data":{"items":[{"receiver":"https://example.com/hook?token=secret","receivers":["ops@example.com"]}]}}`
+	got := sanitizeOperationBody("/api/v1/admin/job-center/alert-rules", body)
+	for _, secret := range []string{"token=secret", "ops@example.com"} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("operation log leaked alert receiver %q: %s", secret, got)
+		}
 	}
 }

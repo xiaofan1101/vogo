@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1.7
+
+FROM golang:1.24-alpine AS builder
+
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+ARG VERSION=dev
+
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/vogo-agent .
+
+FROM alpine:3.22
+
+RUN apk add --no-cache ca-certificates tzdata tini bash python3 nodejs php84 \
+    && addgroup -S -g 10001 agent \
+    && adduser -S -D -H -u 10001 -G agent agent \
+    && mkdir -p /app/data/workspace /etc/vogo-agent \
+    && chown -R agent:agent /app/data /etc/vogo-agent
+
+COPY --from=builder /out/vogo-agent /app/vogo-agent
+
+USER agent
+WORKDIR /app
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/app/vogo-agent", "-config", "/etc/vogo-agent/config.yaml", "-health-check"]
+
+ENTRYPOINT ["/sbin/tini", "--", "/app/vogo-agent"]
+CMD ["-config", "/etc/vogo-agent/config.yaml"]

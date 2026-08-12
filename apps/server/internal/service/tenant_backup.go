@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -22,6 +23,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/security/jobpayload"
 	"vogo/utility"
 )
 
@@ -41,9 +43,11 @@ type restoredTenantMetadata struct {
 }
 
 type tenantRestoreRewriter struct {
-	newTenantId string
-	nextId      func() int64
-	idMaps      map[string]map[string]interface{}
+	oldTenantId   string
+	newTenantId   string
+	nextId        func() int64
+	idMaps        map[string]map[string]interface{}
+	jobPayloadKey []byte
 }
 
 type tenantBackupStorageResult struct {
@@ -112,6 +116,45 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	},
 	"tenant_contract": {
 		"order_id": "tenant_order",
+	},
+	"job_agent": {
+		"executor_group_id": "job_executor_group",
+	},
+	"job_definition": {
+		"executor_group_id": "job_executor_group",
+	},
+	"job_dependency": {
+		"parent_job_id": "job_definition",
+		"child_job_id":  "job_definition",
+	},
+	"job_execution": {
+		"job_id":              "job_definition",
+		"executor_group_id":   "job_executor_group",
+		"parent_execution_id": "job_execution",
+	},
+	"job_execution_shard": {
+		"execution_id":       "job_execution",
+		"preferred_agent_id": "job_agent",
+		"assigned_agent_id":  "job_agent",
+	},
+	"job_execution_attempt": {
+		"execution_id": "job_execution",
+		"shard_id":     "job_execution_shard",
+		"agent_id":     "job_agent",
+		"retry_of":     "job_execution_attempt",
+	},
+	"job_log_chunk": {
+		"execution_id": "job_execution",
+		"shard_id":     "job_execution_shard",
+		"attempt_id":   "job_execution_attempt",
+	},
+	"job_alert_rule": {
+		"job_id": "job_definition",
+	},
+	"job_alert_event": {
+		"rule_id":      "job_alert_rule",
+		"job_id":       "job_definition",
+		"execution_id": "job_execution",
 	},
 }
 
@@ -530,6 +573,10 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	tenantTables := snapshot.TenantTables
 	if sourceTenantId != targetTenantId {
 		rewriter := newTenantRestoreRewriter(sourceTenantId, targetTenantId, utility.GenID)
+		rewriter.jobPayloadKey, err = jobpayload.Key(ctx)
+		if err != nil {
+			return err
+		}
 		publicTables, err = rewriter.rewriteTableSet(snapshot.PublicTables, tenantBackupPublicArrayTables)
 		if err != nil {
 			return err
@@ -686,6 +733,7 @@ func buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName stri
 
 func newTenantRestoreRewriter(oldTenantId, newTenantId string, nextId func() int64) *tenantRestoreRewriter {
 	return &tenantRestoreRewriter{
+		oldTenantId: oldTenantId,
 		newTenantId: newTenantId,
 		nextId:      nextId,
 		idMaps:      map[string]map[string]interface{}{},
@@ -704,6 +752,9 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 			return nil, err
 		}
 		rowsByTable[table] = rows
+		if err = r.decryptSourceJobPayloads(table, rows); err != nil {
+			return nil, err
+		}
 		r.registerRows(table, rows)
 	}
 
@@ -719,6 +770,9 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 			continue
 		}
 		r.rewriteReferences(table, rows)
+		if err := r.encryptTargetJobPayloads(table, rows); err != nil {
+			return nil, err
+		}
 		raw, err := json.Marshal(rows)
 		if err != nil {
 			return nil, err
@@ -733,8 +787,14 @@ func (r *tenantRestoreRewriter) rewriteRows(table string, rawRows json.RawMessag
 	if err != nil {
 		return nil, err
 	}
+	if err = r.decryptSourceJobPayloads(table, rows); err != nil {
+		return nil, err
+	}
 	r.registerRows(table, rows)
 	r.rewriteReferences(table, rows)
+	if err = r.encryptTargetJobPayloads(table, rows); err != nil {
+		return nil, err
+	}
 	return json.Marshal(rows)
 }
 
@@ -792,7 +852,198 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				row["callback_id"] = restoreUniqueText(callbackId, r.newTenantId, 192)
 			}
 		}
+		if table == "job_agent" {
+			credentialID := fmt.Sprintf("%s:%v", r.newTenantId, row["id"])
+			tokenDigest := sha256.Sum256([]byte("vogo:restored-agent-token:" + credentialID))
+			secretDigest := sha256.Sum256([]byte("vogo:invalid-restored-agent-secret:" + credentialID))
+			row["token_id"] = fmt.Sprintf("%x", tokenDigest[:12])
+			row["secret_hash"] = fmt.Sprintf("%x", secretDigest[:])
+			row["status"] = "pending"
+			row["available_slots"] = 0
+			row["credential_expires_at"] = nil
+		}
+		if table == "job_definition" {
+			row["api_trigger_enabled"] = false
+			row["api_token_id"] = ""
+			row["api_token_hash"] = ""
+			row["status"] = "disabled"
+			row["next_trigger_at"] = nil
+		}
+		if table == "job_alert_rule" {
+			row["status"] = "disabled"
+		}
+		if table == "job_alert_event" {
+			row["status"] = "cancelled"
+			row["sent_at"] = nil
+		}
+		if table == "job_execution" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
+			row["status"] = "cancelled"
+			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
+			row["timeout_at"] = nil
+			row["progress"] = 100
+		}
+		if table == "job_execution_shard" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
+			row["status"] = "cancelled"
+			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
+			row["preferred_agent_id"] = 0
+			row["assigned_agent_id"] = 0
+		}
+		if table == "job_execution_attempt" && restoreJobExecutionActive(stringFromJSON(row["status"])) {
+			row["status"] = "cancelled"
+			row["finished_at"] = time.Now().UTC().Format(time.RFC3339)
+			row["agent_id"] = 0
+			row["lease_expires_at"] = nil
+		}
 	}
+}
+
+func restoreJobExecutionActive(status string) bool {
+	switch status {
+	case "queued", "dispatching", "running", "cancelling":
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *tenantRestoreRewriter) decryptSourceJobPayloads(table string, rows []map[string]interface{}) error {
+	if len(r.jobPayloadKey) == 0 {
+		return nil
+	}
+	for _, row := range rows {
+		entityID := restoreInt64(row["id"])
+		switch table {
+		case "job_definition":
+			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeJobHandlerParams, restoreJSONObject(row["handler_params"]))
+			if err != nil {
+				return fmt.Errorf("decrypt source job definition %d: %w", entityID, err)
+			}
+			row["handler_params"] = plain
+		case "job_execution":
+			jobID := restoreInt64(row["job_id"])
+			snapshot := restoreJSONObject(row["definition_snapshot"])
+			plainHandler, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, jobID, jobpayload.PurposeExecutionHandlerParams, restoreJSONObject(snapshot["handlerParams"]))
+			if err != nil {
+				return fmt.Errorf("decrypt source execution %d definition: %w", entityID, err)
+			}
+			snapshot["handlerParams"] = plainHandler
+			plainTrigger, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, jobID, jobpayload.PurposeTriggerParams, restoreJSONObject(row["trigger_params"]))
+			if err != nil {
+				return fmt.Errorf("decrypt source execution %d trigger: %w", entityID, err)
+			}
+			row["definition_snapshot"], row["trigger_params"] = snapshot, plainTrigger
+		case "job_alert_rule":
+			receivers := restoreStringSlice(row["receivers"])
+			for index, stored := range receivers {
+				plain, _, err := jobpayload.DecryptText(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeAlertRuleReceiver, stored)
+				if err != nil {
+					return fmt.Errorf("decrypt source alert rule %d: %w", entityID, err)
+				}
+				receivers[index] = plain
+			}
+			row["receivers"] = receivers
+		case "job_alert_event":
+			plain, _, err := jobpayload.DecryptText(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeAlertEventReceiver, stringFromJSON(row["receiver"]))
+			if err != nil {
+				return fmt.Errorf("decrypt source alert event %d: %w", entityID, err)
+			}
+			row["receiver"] = plain
+		}
+	}
+	return nil
+}
+
+func (r *tenantRestoreRewriter) encryptTargetJobPayloads(table string, rows []map[string]interface{}) error {
+	if len(r.jobPayloadKey) == 0 {
+		return nil
+	}
+	for _, row := range rows {
+		entityID := restoreInt64(row["id"])
+		switch table {
+		case "job_definition":
+			encrypted, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeJobHandlerParams, restoreJSONObject(row["handler_params"]))
+			if err != nil {
+				return err
+			}
+			row["handler_params"] = encrypted
+		case "job_execution":
+			jobID := restoreInt64(row["job_id"])
+			snapshot := restoreJSONObject(row["definition_snapshot"])
+			encryptedHandler, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, jobID, jobpayload.PurposeExecutionHandlerParams, restoreJSONObject(snapshot["handlerParams"]))
+			if err != nil {
+				return err
+			}
+			snapshot["handlerParams"] = encryptedHandler
+			encryptedTrigger, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, jobID, jobpayload.PurposeTriggerParams, restoreJSONObject(row["trigger_params"]))
+			if err != nil {
+				return err
+			}
+			row["definition_snapshot"], row["trigger_params"] = snapshot, encryptedTrigger
+		case "job_alert_rule":
+			receivers := restoreStringSlice(row["receivers"])
+			for index, receiver := range receivers {
+				encrypted, err := jobpayload.EncryptText(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeAlertRuleReceiver, receiver)
+				if err != nil {
+					return err
+				}
+				receivers[index] = encrypted
+			}
+			row["receivers"] = receivers
+		case "job_alert_event":
+			plainReceiver := stringFromJSON(row["receiver"])
+			encrypted, err := jobpayload.EncryptText(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeAlertEventReceiver, plainReceiver)
+			if err != nil {
+				return err
+			}
+			row["receiver"] = encrypted
+			ruleID := restoreInt64(row["rule_id"])
+			channel := stringFromJSON(row["channel"])
+			fingerprint, err := jobpayload.AlertReceiverFingerprint(r.jobPayloadKey, r.newTenantId, ruleID, channel, plainReceiver)
+			if err != nil {
+				return err
+			}
+			payload := restoreJSONObject(row["payload"])
+			payload["receiverFingerprint"] = fingerprint
+			row["payload"] = payload
+			row["dedupe_key"] = fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s",
+				restoreInt64(row["execution_id"]), stringFromJSON(row["event_type"]), ruleID, fingerprint)
+		}
+	}
+	return nil
+}
+
+func restoreJSONObject(value interface{}) map[string]interface{} {
+	if value == nil {
+		return map[string]interface{}{}
+	}
+	if object, ok := value.(map[string]interface{}); ok && object != nil {
+		return object
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return map[string]interface{}{}
+	}
+	var object map[string]interface{}
+	if json.Unmarshal(raw, &object) != nil || object == nil {
+		return map[string]interface{}{}
+	}
+	return object
+}
+
+func restoreStringSlice(value interface{}) []string {
+	raw, _ := json.Marshal(value)
+	var values []string
+	_ = json.Unmarshal(raw, &values)
+	return values
+}
+
+func restoreInt64(value interface{}) int64 {
+	key, ok := restoreRefKey(value)
+	if !ok {
+		return 0
+	}
+	parsed, _ := strconv.ParseInt(key, 10, 64)
+	return parsed
 }
 
 func (r *tenantRestoreRewriter) lookupReference(table string, value interface{}) (interface{}, bool) {

@@ -2,10 +2,14 @@ package service
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gogf/gf/v2/test/gtest"
+
+	"vogo/internal/security/jobpayload"
 )
 
 func TestTenantBackupFileNameUsesSafeTenantIdAndTimestamp(t *testing.T) {
@@ -93,4 +97,217 @@ func TestTenantRestoreRewriterRewritesPublicUniqueKeys(t *testing.T) {
 		t.Assert(string(orders), `[{"id":"1001","order_no":"ORD001-tenant_b","tenant_id":"tenant_b"}]`)
 		t.Assert(string(payments), `[{"callback_id":"mockpay:trade_1-tenant_b","id":"1002","order_id":"1001","provider":"mockpay","provider_trade_no":"trade_1-tenant_b","tenant_id":"tenant_b"}]`)
 	})
+}
+
+func TestTenantRestoreRewriterRewritesJobCenterReferences(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		seq := int64(2000)
+		rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 {
+			seq++
+			return seq
+		})
+
+		tables := map[string]json.RawMessage{
+			"job_executor_group":    json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
+			"job_agent":             json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","executor_group_id":11}]`),
+			"job_definition":        json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","executor_group_id":11}]`),
+			"job_dependency":        json.RawMessage(`[{"id":14,"tenant_id":"tenant_a","parent_job_id":13,"child_job_id":13}]`),
+			"job_execution":         json.RawMessage(`[{"id":15,"tenant_id":"tenant_a","job_id":13,"executor_group_id":11,"parent_execution_id":null}]`),
+			"job_execution_shard":   json.RawMessage(`[{"id":16,"tenant_id":"tenant_a","execution_id":15,"preferred_agent_id":12,"assigned_agent_id":12}]`),
+			"job_execution_attempt": json.RawMessage(`[{"id":17,"tenant_id":"tenant_a","execution_id":15,"shard_id":16,"agent_id":12,"retry_of":null}]`),
+			"job_log_chunk":         json.RawMessage(`[{"id":18,"tenant_id":"tenant_a","execution_id":15,"shard_id":16,"attempt_id":17}]`),
+			"job_alert_rule":        json.RawMessage(`[{"id":19,"tenant_id":"tenant_a","job_id":13}]`),
+			"job_alert_event":       json.RawMessage(`[{"id":20,"tenant_id":"tenant_a","rule_id":19,"job_id":13,"execution_id":15}]`),
+		}
+
+		rewritten, err := rewriter.rewriteTableSet(tables, tenantScopedTableNames())
+		t.AssertNil(err)
+		assertRestoredReference := func(table, column string, expected float64) {
+			var rows []map[string]interface{}
+			t.AssertNil(json.Unmarshal(rewritten[table], &rows))
+			t.Assert(rows[0]["tenant_id"], "tenant_b")
+			t.Assert(rows[0][column], expected)
+		}
+		assertRestoredReference("job_agent", "executor_group_id", 2001)
+		assertRestoredReference("job_definition", "executor_group_id", 2001)
+		assertRestoredReference("job_execution", "job_id", 2003)
+		assertRestoredReference("job_execution_shard", "execution_id", 2005)
+		assertRestoredReference("job_execution_attempt", "shard_id", 2006)
+		assertRestoredReference("job_log_chunk", "attempt_id", 2007)
+		assertRestoredReference("job_alert_event", "rule_id", 2009)
+	})
+}
+
+func TestTenantRestoreRewriterInvalidatesClonedJobCredentials(t *testing.T) {
+	seq := int64(4000)
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
+	tables := map[string]json.RawMessage{
+		"job_agent": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 12, "tenant_id": "tenant_a", "token_id": "aaaaaaaaaaaaaaaaaaaaaaaa", "secret_hash": strings.Repeat("b", 64), "status": "online",
+		}}),
+		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 13, "tenant_id": "tenant_a", "api_trigger_enabled": true,
+			"api_token_id": "cccccccccccccccccccccccc", "api_token_hash": strings.Repeat("d", 64),
+		}}),
+	}
+	rewritten, err := rewriter.rewriteTableSet(tables, tenantScopedTableNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := decodeTestRestoreRows(t, rewritten["job_agent"])[0]
+	if agent["status"] != "pending" || agent["token_id"] == "aaaaaaaaaaaaaaaaaaaaaaaa" || len(agent["token_id"].(string)) != 24 ||
+		agent["secret_hash"] == strings.Repeat("b", 64) || len(agent["secret_hash"].(string)) != 64 {
+		t.Fatalf("restored Agent credential was not invalidated into a reissuable pending row: %#v", agent)
+	}
+	job := decodeTestRestoreRows(t, rewritten["job_definition"])[0]
+	if job["api_trigger_enabled"] != false || job["api_token_id"] != "" || job["api_token_hash"] != "" {
+		t.Fatalf("restored job API credential was not disabled and cleared: %#v", job)
+	}
+}
+
+func TestTenantRestoreRewriterMakesJobCenterSnapshotInert(t *testing.T) {
+	seq := int64(5000)
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
+	tables := map[string]json.RawMessage{
+		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 13, "tenant_id": "tenant_a", "status": "enabled", "next_trigger_at": "2026-08-13T00:00:00Z",
+		}}),
+		"job_execution": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 15, "tenant_id": "tenant_a", "job_id": 13, "status": "running", "finished_at": nil,
+		}}),
+		"job_execution_shard": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 16, "tenant_id": "tenant_a", "execution_id": 15, "status": "dispatching", "finished_at": nil,
+		}}),
+		"job_execution_attempt": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 17, "tenant_id": "tenant_a", "execution_id": 15, "shard_id": 16, "status": "running",
+			"agent_id": 12, "lease_token": 9, "lease_expires_at": "2026-08-13T00:01:00Z", "finished_at": nil,
+		}}),
+		"job_alert_rule": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 19, "tenant_id": "tenant_a", "job_id": 13, "status": "enabled",
+		}}),
+		"job_alert_event": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 20, "tenant_id": "tenant_a", "rule_id": 19, "job_id": 13, "execution_id": 15, "status": "sending",
+		}}),
+	}
+	rewritten, err := rewriter.rewriteTableSet(tables, tenantScopedTableNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := decodeTestRestoreRows(t, rewritten["job_definition"])[0]
+	if job["status"] != "disabled" || job["next_trigger_at"] != nil {
+		t.Fatalf("restored job can still schedule: %#v", job)
+	}
+	execution := decodeTestRestoreRows(t, rewritten["job_execution"])[0]
+	shard := decodeTestRestoreRows(t, rewritten["job_execution_shard"])[0]
+	attempt := decodeTestRestoreRows(t, rewritten["job_execution_attempt"])[0]
+	for name, row := range map[string]map[string]any{"execution": execution, "shard": shard, "attempt": attempt} {
+		if row["status"] != "cancelled" || row["finished_at"] == nil {
+			t.Fatalf("restored active %s was not terminalized: %#v", name, row)
+		}
+	}
+	if attempt["lease_expires_at"] != nil || attempt["agent_id"] != float64(0) {
+		t.Fatalf("restored attempt retains an executable lease: %#v", attempt)
+	}
+	rule := decodeTestRestoreRows(t, rewritten["job_alert_rule"])[0]
+	event := decodeTestRestoreRows(t, rewritten["job_alert_event"])[0]
+	if rule["status"] != "disabled" || event["status"] != "cancelled" {
+		t.Fatalf("restored alerts can still send: rule=%#v event=%#v", rule, event)
+	}
+}
+
+func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetAAD(t *testing.T) {
+	key := []byte("12345678901234567890123456789012")
+	handlerPlain := map[string]any{"env": map[string]any{"TOKEN": "secret"}}
+	triggerPlain := map[string]any{"batch": float64(7)}
+	handler, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeJobHandlerParams, handlerPlain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshotHandler, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeExecutionHandlerParams, handlerPlain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trigger, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeTriggerParams, triggerPlain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ruleReceiver, err := jobpayload.EncryptText(key, "tenant_a", 19, jobpayload.PurposeAlertRuleReceiver, "ops@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventReceiver, err := jobpayload.EncryptText(key, "tenant_a", 20, jobpayload.PurposeAlertEventReceiver, "ops@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables := map[string]json.RawMessage{
+		"job_definition": mustRestoreRowsJSON(t, []map[string]any{{"id": 13, "tenant_id": "tenant_a", "handler_params": handler}}),
+		"job_execution": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 15, "tenant_id": "tenant_a", "job_id": 13,
+			"definition_snapshot": map[string]any{"handlerParams": snapshotHandler, "deptId": 2}, "trigger_params": trigger,
+		}}),
+		"job_alert_rule": mustRestoreRowsJSON(t, []map[string]any{{"id": 19, "tenant_id": "tenant_a", "job_id": 13, "receivers": []string{ruleReceiver}}}),
+		"job_alert_event": mustRestoreRowsJSON(t, []map[string]any{{
+			"id": 20, "tenant_id": "tenant_a", "rule_id": 19, "job_id": 13, "execution_id": 15,
+			"event_type": "failed", "channel": "email", "receiver": eventReceiver,
+			"dedupe_key": "source", "payload": map[string]any{"receiverFingerprint": "source"},
+		}}),
+	}
+	seq := int64(3000)
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
+	rewriter.jobPayloadKey = key
+	rewritten, err := rewriter.rewriteTableSet(tables, tenantScopedTableNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := decodeTestRestoreRows(t, rewritten["job_definition"])
+	newJobID := int64(rows[0]["id"].(float64))
+	plain, encrypted, err := jobpayload.DecryptJSONObject(key, "tenant_b", newJobID, jobpayload.PurposeJobHandlerParams, rows[0]["handler_params"].(map[string]any))
+	if err != nil || !encrypted || fmt.Sprint(plain["env"]) != fmt.Sprint(handlerPlain["env"]) {
+		t.Fatalf("job handler payload was not rebound to target AAD: %#v %v %v", plain, encrypted, err)
+	}
+	executionRows := decodeTestRestoreRows(t, rewritten["job_execution"])
+	snapshot := executionRows[0]["definition_snapshot"].(map[string]any)
+	if _, encrypted, err = jobpayload.DecryptJSONObject(key, "tenant_b", newJobID, jobpayload.PurposeExecutionHandlerParams, snapshot["handlerParams"].(map[string]any)); err != nil || !encrypted {
+		t.Fatalf("snapshot handler payload was not rebound: %v %v", encrypted, err)
+	}
+	if _, encrypted, err = jobpayload.DecryptJSONObject(key, "tenant_b", newJobID, jobpayload.PurposeTriggerParams, executionRows[0]["trigger_params"].(map[string]any)); err != nil || !encrypted {
+		t.Fatalf("trigger params were not rebound: %v %v", encrypted, err)
+	}
+	ruleRows := decodeTestRestoreRows(t, rewritten["job_alert_rule"])
+	newRuleID := int64(ruleRows[0]["id"].(float64))
+	storedRuleReceiver := ruleRows[0]["receivers"].([]any)[0].(string)
+	if receiver, encrypted, err := jobpayload.DecryptText(key, "tenant_b", newRuleID, jobpayload.PurposeAlertRuleReceiver, storedRuleReceiver); err != nil || !encrypted || receiver != "ops@example.com" {
+		t.Fatalf("rule receiver was not rebound: %q %v %v", receiver, encrypted, err)
+	}
+	eventRows := decodeTestRestoreRows(t, rewritten["job_alert_event"])
+	newEventID := int64(eventRows[0]["id"].(float64))
+	if receiver, encrypted, err := jobpayload.DecryptText(key, "tenant_b", newEventID, jobpayload.PurposeAlertEventReceiver, eventRows[0]["receiver"].(string)); err != nil || !encrypted || receiver != "ops@example.com" {
+		t.Fatalf("event receiver was not rebound: %q %v %v", receiver, encrypted, err)
+	}
+	targetFingerprint, err := jobpayload.AlertReceiverFingerprint(key, "tenant_b", newRuleID, "email", "ops@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := eventRows[0]["payload"].(map[string]any)
+	if payload["receiverFingerprint"] != targetFingerprint || !strings.HasSuffix(eventRows[0]["dedupe_key"].(string), ":receiver:"+targetFingerprint) {
+		t.Fatalf("alert event identity was not rebound to target scope: %#v", eventRows[0])
+	}
+}
+
+func mustRestoreRowsJSON(t *testing.T, rows []map[string]any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func decodeTestRestoreRows(t *testing.T, raw json.RawMessage) []map[string]any {
+	t.Helper()
+	var rows []map[string]any
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	return rows
 }

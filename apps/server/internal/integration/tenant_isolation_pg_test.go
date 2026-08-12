@@ -13,6 +13,7 @@ import (
 const (
 	integrationDsnEnv   = "VOGO_PG_INTEGRATION_DSN"
 	integrationResetEnv = "VOGO_PG_INTEGRATION_RESET"
+	integrationAppRole  = "vogo_integration_app"
 )
 
 func TestPostgresSharedRLSIsolation(t *testing.T) {
@@ -32,8 +33,14 @@ func TestPostgresSharedRLSIsolation(t *testing.T) {
 	assertVisibleUsers(t, db, "tenant_it_a", []string{"alice"})
 	assertVisibleUsers(t, db, "tenant_it_b", []string{"bob"})
 
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("begin no-context RLS check failed: %v", err)
+	}
+	defer tx.Rollback()
+	setIntegrationAppRole(t, tx)
 	var count int
-	err := db.QueryRow(`SELECT COUNT(*) FROM shared.admin_user WHERE username IN ('alice', 'bob')`).Scan(&count)
+	err = tx.QueryRow(`SELECT COUNT(*) FROM shared.admin_user WHERE username IN ('alice', 'bob')`).Scan(&count)
 	if err != nil {
 		t.Fatalf("query without tenant context failed: %v", err)
 	}
@@ -53,6 +60,8 @@ func TestPostgresIsolatedSearchPathUsesTenantSchema(t *testing.T) {
 
 		CREATE SCHEMA IF NOT EXISTS tenant_it_iso;
 		CREATE TABLE IF NOT EXISTS tenant_it_iso.admin_user (LIKE shared.admin_user INCLUDING ALL);
+		GRANT USAGE ON SCHEMA tenant_it_iso TO `+integrationAppRole+`;
+		GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA tenant_it_iso TO `+integrationAppRole+`;
 	`)
 	insertTenantUser(t, db, "tenant_it_iso", 910001, "shared_user")
 	execInTenantScope(t, db, "tenant_it_iso", "tenant_it_iso", `
@@ -235,6 +244,17 @@ func resetAndMigrate(t *testing.T, db *sql.DB) {
 			t.Fatalf("apply init sql %s failed: %v", filename, err)
 		}
 	}
+	execSQL(t, db, `
+		DO $block$
+		BEGIN
+			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '`+integrationAppRole+`') THEN
+				CREATE ROLE `+integrationAppRole+` NOLOGIN NOSUPERUSER NOBYPASSRLS;
+			END IF;
+		END
+		$block$;
+		GRANT USAGE ON SCHEMA shared TO `+integrationAppRole+`;
+		GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO `+integrationAppRole+`;
+	`)
 }
 
 func insertTenantUser(t *testing.T, db *sql.DB, tenantId string, id int64, username string) {
@@ -257,6 +277,7 @@ func assertSearchPathUsers(t *testing.T, db *sql.DB, schemaName, tenantId string
 		t.Fatalf("begin scope failed: %v", err)
 	}
 	defer tx.Rollback()
+	setIntegrationAppRole(t, tx)
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
@@ -289,6 +310,7 @@ func execInTenantScope(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText s
 		t.Fatalf("begin scope failed: %v", err)
 	}
 	defer tx.Rollback()
+	setIntegrationAppRole(t, tx)
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
@@ -310,6 +332,7 @@ func execInTenantScopeExpectError(t *testing.T, db *sql.DB, tenantId, schemaName
 		t.Fatalf("begin scope failed: %v", err)
 	}
 	defer tx.Rollback()
+	setIntegrationAppRole(t, tx)
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
@@ -328,6 +351,7 @@ func assertTenantConfigAppNames(t *testing.T, db *sql.DB, tenantId string, expec
 		t.Fatalf("begin scope failed: %v", err)
 	}
 	defer tx.Rollback()
+	setIntegrationAppRole(t, tx)
 	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
 		t.Fatalf("set tenant failed: %v", err)
 	}
@@ -346,6 +370,13 @@ func assertTenantConfigAppNames(t *testing.T, db *sql.DB, tenantId string, expec
 	}
 	if strings.Join(actual, ",") != strings.Join(expected, ",") {
 		t.Fatalf("expected visible config apps %v, got %v", expected, actual)
+	}
+}
+
+func setIntegrationAppRole(t *testing.T, tx *sql.Tx) {
+	t.Helper()
+	if _, err := tx.Exec("SET LOCAL ROLE " + integrationAppRole); err != nil {
+		t.Fatalf("set non-bypass integration role failed: %v", err)
 	}
 }
 

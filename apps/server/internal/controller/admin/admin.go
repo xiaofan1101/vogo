@@ -9,6 +9,7 @@ import (
 	contentController "vogo/internal/controller/admin/content"
 	dashboardController "vogo/internal/controller/admin/dashboard"
 	genController "vogo/internal/controller/admin/devtool"
+	jobCenterController "vogo/internal/controller/admin/jobcenter"
 	memberController "vogo/internal/controller/admin/member"
 	monitorController "vogo/internal/controller/admin/monitor"
 	platformController "vogo/internal/controller/admin/platform"
@@ -55,6 +56,7 @@ var (
 	DictData      = systemController.DictData
 	DictType      = systemController.DictType
 	Gen           = genController.Gen
+	JobCenter     = jobCenterController.JobCenter
 	LoginLog      = monitorController.LoginLog
 	Member        = memberController.Member
 	Menu          = systemController.Menu

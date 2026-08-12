@@ -1214,6 +1214,357 @@
         "x-permission": "dev:gen:list"
       }
     },
+    "/api/v1/admin/job-center/agents": {
+      "get": {
+        "operationId": "AgentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Agent 列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:agent:list"
+      }
+    },
+    "/api/v1/admin/job-center/agents/credential": {
+      "post": {
+        "operationId": "AgentCredential",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "签发或轮换 Agent 凭证",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:agent:credential"
+      }
+    },
+    "/api/v1/admin/job-center/agents/delete": {
+      "post": {
+        "operationId": "AgentDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除 Agent",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:agent:delete"
+      }
+    },
+    "/api/v1/admin/job-center/agents/drain": {
+      "post": {
+        "operationId": "AgentDrain",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "切换 Agent 排空状态",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:agent:drain"
+      }
+    },
+    "/api/v1/admin/job-center/agents/status": {
+      "post": {
+        "operationId": "AgentStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停 Agent",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:agent:status"
+      }
+    },
+    "/api/v1/admin/job-center/alert-events": {
+      "get": {
+        "operationId": "AlertEventList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "告警投递记录列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:alert:list"
+      }
+    },
+    "/api/v1/admin/job-center/alert-events/retry": {
+      "post": {
+        "operationId": "AlertEventRetry",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "重试失败告警投递",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:alert:manage"
+      }
+    },
+    "/api/v1/admin/job-center/alert-rules": {
+      "get": {
+        "operationId": "AlertRuleList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "告警规则列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:alert:list"
+      }
+    },
+    "/api/v1/admin/job-center/alert-rules/delete": {
+      "post": {
+        "operationId": "AlertRuleDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除告警规则",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:alert:manage"
+      }
+    },
+    "/api/v1/admin/job-center/alert-rules/save": {
+      "post": {
+        "operationId": "AlertRuleSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存告警规则",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:alert:manage"
+      }
+    },
+    "/api/v1/admin/job-center/alert-rules/status": {
+      "post": {
+        "operationId": "AlertRuleStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停告警规则",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:alert:manage"
+      }
+    },
+    "/api/v1/admin/job-center/executions": {
+      "get": {
+        "operationId": "ExecutionList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "执行记录列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:execution:list"
+      }
+    },
+    "/api/v1/admin/job-center/executions/cancel": {
+      "post": {
+        "operationId": "ExecutionCancel",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "取消执行",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:execution:cancel"
+      }
+    },
+    "/api/v1/admin/job-center/executions/detail": {
+      "get": {
+        "operationId": "ExecutionDetail",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "执行记录详情",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:execution:list"
+      }
+    },
+    "/api/v1/admin/job-center/executions/logs": {
+      "get": {
+        "operationId": "ExecutionLogs",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "增量读取执行日志",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:execution:list"
+      }
+    },
+    "/api/v1/admin/job-center/executions/retry": {
+      "post": {
+        "operationId": "ExecutionRetry",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "重试执行",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:execution:retry"
+      }
+    },
+    "/api/v1/admin/job-center/executor-groups": {
+      "get": {
+        "operationId": "ExecutorGroupList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "执行器组列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:agent:list"
+      }
+    },
+    "/api/v1/admin/job-center/executor-groups/delete": {
+      "post": {
+        "operationId": "ExecutorGroupDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除执行器组",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:executor-group:manage"
+      }
+    },
+    "/api/v1/admin/job-center/executor-groups/save": {
+      "post": {
+        "operationId": "ExecutorGroupSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存执行器组",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:executor-group:manage"
+      }
+    },
+    "/api/v1/admin/job-center/executor-groups/status": {
+      "post": {
+        "operationId": "ExecutorGroupStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停执行器组",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:executor-group:manage"
+      }
+    },
+    "/api/v1/admin/job-center/jobs": {
+      "get": {
+        "operationId": "JobList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "任务列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:list"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/api-credential": {
+      "post": {
+        "operationId": "JobAPICredential",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "签发或轮换 API 触发凭证",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:credential"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/delete": {
+      "post": {
+        "operationId": "JobDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除任务",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:delete"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/detail": {
+      "get": {
+        "operationId": "JobDetail",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "任务详情",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:edit"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/save": {
+      "post": {
+        "operationId": "JobSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存任务",
+        "tags": ["任务中心"],
+        "x-permission": "create=job-center:job:add; update=job-center:job:edit"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/status": {
+      "post": {
+        "operationId": "JobStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停任务",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:status"
+      }
+    },
+    "/api/v1/admin/job-center/jobs/trigger": {
+      "post": {
+        "operationId": "JobTrigger",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "手动触发任务",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:trigger"
+      }
+    },
     "/api/v1/admin/login-log/clean": {
       "post": {
         "operationId": "LoginLogClean",
@@ -2975,6 +3326,123 @@
         },
         "summary": "读取发布配置",
         "tags": ["配置中心客户端"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/command": {
+      "post": {
+        "operationId": "AgentCommand",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "确认 Agent 命令",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/complete": {
+      "post": {
+        "operationId": "AgentComplete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "完成执行尝试",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/heartbeat": {
+      "post": {
+        "operationId": "AgentHeartbeat",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Agent 心跳",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/logs": {
+      "post": {
+        "operationId": "AgentLogs",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "批量追加执行日志",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/poll": {
+      "post": {
+        "operationId": "AgentPoll",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "长轮询任务分配与命令",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/register": {
+      "post": {
+        "operationId": "AgentRegister",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "注册 Agent",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/renew": {
+      "post": {
+        "operationId": "AgentRenew",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "批量续租执行尝试",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/agent/start": {
+      "post": {
+        "operationId": "AgentStart",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "确认任务开始",
+        "tags": ["任务执行器 Agent"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/job/v1/trigger": {
+      "post": {
+        "operationId": "Trigger",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "使用租户任务凭证触发任务",
+        "tags": ["任务触发 API"],
         "x-permission": "public"
       }
     },

@@ -2,9 +2,7 @@ module vogo
 
 go 1.26
 
-require (
-	github.com/gogf/gf/v2 v2.10.0
-)
+require github.com/gogf/gf/v2 v2.10.0
 
 require (
 	github.com/BurntSushi/toml v1.5.0 // indirect
@@ -36,6 +34,7 @@ require (
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/redis/go-redis/v9 v9.12.1 // indirect
 	github.com/rivo/uniseg v0.2.0 // indirect
+	github.com/robfig/cron/v3 v3.0.1 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
 	go.opentelemetry.io/auto/sdk v1.1.0 // indirect

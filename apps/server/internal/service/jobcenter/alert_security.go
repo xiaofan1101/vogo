@@ -1,0 +1,449 @@
+package jobcenter
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/mail"
+	"net/smtp"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/model/entity"
+)
+
+const (
+	alertChannelEmail   = "email"
+	alertChannelWebhook = "webhook"
+)
+
+var forbiddenAlertNetworks = parseAlertNetworks([]string{
+	"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24",
+	"198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+	"64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:2::/48",
+	"2001:db8::/32", "2001:10::/28", "2001:20::/28", "2002::/16", "3fff::/20", "5f00::/16", "fec0::/10",
+})
+
+type alertIPResolver interface {
+	LookupIP(ctx context.Context, network, host string) ([]net.IP, error)
+}
+
+type webhookEndpoint struct {
+	URL      *url.URL
+	Hostname string
+	Port     string
+	IPs      []net.IP
+}
+
+func normalizeAlertEventTypes(values []string) ([]string, error) {
+	allowed := map[string]struct{}{"failed": {}, "timed_out": {}}
+	return normalizeAllowedAlertValues(values, allowed, "告警事件类型")
+}
+
+func normalizeAlertTargets(channels, receivers []string) ([]string, []string, error) {
+	if len(channels) != 1 {
+		return nil, nil, inputError("告警规则必须且只能选择一个渠道")
+	}
+	normalizedChannels, err := normalizeAllowedAlertValues(channels, map[string]struct{}{
+		alertChannelEmail: {}, alertChannelWebhook: {},
+	}, "告警渠道")
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(receivers) == 0 {
+		return nil, nil, inputError("告警接收人不能为空")
+	}
+	channel := normalizedChannels[0]
+	seen := make(map[string]struct{}, len(receivers))
+	normalizedReceivers := make([]string, 0, len(receivers))
+	for _, receiver := range receivers {
+		receiver = strings.TrimSpace(receiver)
+		if receiver == "" || strings.ContainsAny(receiver, "\r\n") {
+			return nil, nil, inputError("告警接收人格式无效")
+		}
+		switch channel {
+		case alertChannelEmail:
+			address, parseErr := mail.ParseAddress(receiver)
+			if parseErr != nil || address.Name != "" || address.Address != receiver || !strings.Contains(address.Address, "@") {
+				return nil, nil, inputError("邮件接收人必须是规范邮箱地址")
+			}
+		case alertChannelWebhook:
+			parsed, parseErr := parseWebhookURL(receiver)
+			if parseErr != nil {
+				return nil, nil, parseErr
+			}
+			receiver = parsed.String()
+		}
+		dedupeKey := receiver
+		if channel == alertChannelEmail {
+			dedupeKey = strings.ToLower(receiver)
+		}
+		if _, ok := seen[dedupeKey]; ok {
+			continue
+		}
+		seen[dedupeKey] = struct{}{}
+		normalizedReceivers = append(normalizedReceivers, receiver)
+	}
+	if len(normalizedReceivers) == 0 {
+		return nil, nil, inputError("告警接收人不能为空")
+	}
+	return normalizedChannels, normalizedReceivers, nil
+}
+
+func normalizeAllowedAlertValues(values []string, allowed map[string]struct{}, name string) ([]string, error) {
+	if len(values) == 0 {
+		return nil, inputErrorf("%s不能为空", name)
+	}
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.ToLower(strings.TrimSpace(value))
+		if _, ok := allowed[value]; !ok {
+			return nil, inputErrorf("%s不支持", name)
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result, nil
+}
+
+func alertReceiverMatchesChannel(channel, receiver string) bool {
+	_, _, err := normalizeAlertTargets([]string{channel}, []string{receiver})
+	return err == nil
+}
+
+func validateAlertTargetsNetwork(ctx context.Context, channels, receivers []string, resolver alertIPResolver) error {
+	if len(channels) != 1 || channels[0] != alertChannelWebhook {
+		return nil
+	}
+	for _, receiver := range receivers {
+		if _, err := validateWebhookEndpoint(ctx, receiver, resolver); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func parseWebhookURL(rawURL string) (*url.URL, error) {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+		return nil, inputError("Webhook 接收地址必须是无用户信息和片段的 HTTPS URL")
+	}
+	if strings.Contains(parsed.Hostname(), "%") {
+		return nil, inputError("Webhook 接收地址无效")
+	}
+	if port := parsed.Port(); port != "" {
+		parsedPort, parseErr := strconv.Atoi(port)
+		if parseErr != nil || parsedPort < 1 || parsedPort > 65535 {
+			return nil, inputError("Webhook 端口无效")
+		}
+	}
+	if ip := net.ParseIP(parsed.Hostname()); ip != nil && isForbiddenAlertIP(ip) {
+		return nil, inputError("Webhook 接收地址禁止访问内网或保留地址")
+	}
+	return parsed, nil
+}
+
+func validateWebhookEndpoint(ctx context.Context, rawURL string, resolver alertIPResolver) (*webhookEndpoint, error) {
+	parsed, err := parseWebhookURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	hostname := parsed.Hostname()
+	var ips []net.IP
+	if ip := net.ParseIP(hostname); ip != nil {
+		ips = []net.IP{ip}
+	} else {
+		ips, err = resolver.LookupIP(ctx, "ip", hostname)
+		if err != nil || len(ips) == 0 {
+			return nil, inputError("Webhook 域名解析失败")
+		}
+	}
+	for _, ip := range ips {
+		if isForbiddenAlertIP(ip) {
+			return nil, inputError("Webhook 域名解析到内网或保留地址")
+		}
+	}
+	port := parsed.Port()
+	if port == "" {
+		port = "443"
+	}
+	return &webhookEndpoint{URL: parsed, Hostname: hostname, Port: port, IPs: ips}, nil
+}
+
+func isForbiddenAlertIP(ip net.IP) bool {
+	if ip == nil {
+		return true
+	}
+	if !ip.IsGlobalUnicast() || ip.IsUnspecified() || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsMulticast() {
+		return true
+	}
+	for _, network := range forbiddenAlertNetworks {
+		if network.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseAlertNetworks(values []string) []*net.IPNet {
+	result := make([]*net.IPNet, 0, len(values))
+	for _, value := range values {
+		_, network, err := net.ParseCIDR(value)
+		if err != nil {
+			panic("invalid static alert network: " + value)
+		}
+		result = append(result, network)
+	}
+	return result
+}
+
+type safeWebhookRoundTripper struct {
+	resolver alertIPResolver
+	timeout  time.Duration
+}
+
+func (r *safeWebhookRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	target, err := validateWebhookEndpoint(request.Context(), request.URL.String(), r.resolver)
+	if err != nil {
+		return nil, err
+	}
+	transport := &http.Transport{
+		Proxy:                 nil,
+		ForceAttemptHTTP2:     true,
+		TLSHandshakeTimeout:   r.timeout,
+		ResponseHeaderTimeout: r.timeout,
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+			ServerName: target.Hostname,
+		},
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			var lastErr error
+			for _, ip := range target.IPs {
+				dialer := &net.Dialer{Timeout: r.timeout}
+				connection, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), target.Port))
+				if dialErr == nil {
+					return connection, nil
+				}
+				lastErr = dialErr
+			}
+			return nil, lastErr
+		},
+	}
+	response, err := transport.RoundTrip(request)
+	if err != nil {
+		transport.CloseIdleConnections()
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, internalError("Webhook 请求超时")
+		}
+		return nil, internalError("Webhook 安全连接失败")
+	}
+	response.Body = &closeTransportBody{ReadCloser: response.Body, closeTransport: transport.CloseIdleConnections}
+	return response, nil
+}
+
+type closeTransportBody struct {
+	io.ReadCloser
+	closeTransport func()
+}
+
+func (b *closeTransportBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.closeTransport()
+	return err
+}
+
+func sendWebhookAlert(ctx context.Context, event entity.JobAlertEvent, config alertRuntimeConfig) error {
+	body, err := json.Marshal(map[string]any{
+		"id":          strconv.FormatInt(event.Id, 10),
+		"dedupeKey":   event.DedupeKey,
+		"eventType":   event.EventType,
+		"jobId":       strconv.FormatInt(event.JobId, 10),
+		"executionId": strconv.FormatInt(event.ExecutionId, 10),
+		"payload":     event.Payload,
+	})
+	if err != nil {
+		return internalError("Webhook 告警序列化失败")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, event.Receiver, strings.NewReader(string(body)))
+	if err != nil {
+		return internalError("Webhook 请求创建失败")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("User-Agent", "Vogo-JobCenter/1.0")
+	request.Header.Set("Idempotency-Key", event.DedupeKey)
+	request.Header.Set("X-Vogo-Alert-Event-Id", strconv.FormatInt(event.Id, 10))
+	client := &http.Client{
+		Transport: &safeWebhookRoundTripper{resolver: net.DefaultResolver, timeout: config.SendTimeout},
+		Timeout:   config.SendTimeout,
+		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
+			if len(via) >= config.MaxRedirects {
+				return internalError("Webhook 重定向次数超限")
+			}
+			return nil
+		},
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return internalError("Webhook 请求超时")
+		}
+		return internalError("Webhook 请求失败")
+	}
+	defer response.Body.Close()
+	readBytes, err := io.Copy(io.Discard, io.LimitReader(response.Body, config.ResponseMaxBytes+1))
+	if err != nil {
+		return internalError("Webhook 响应读取失败")
+	}
+	if readBytes > config.ResponseMaxBytes {
+		return internalError("Webhook 响应体超过限制")
+	}
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return internalError("Webhook 返回非成功状态码")
+	}
+	return nil
+}
+
+type smtpAlertConfig struct {
+	Host       string
+	Port       int
+	Username   string
+	Password   string
+	From       string
+	TLSMode    string
+	ServerName string
+}
+
+func loadSMTPAlertConfig(ctx context.Context) smtpAlertConfig {
+	readString := func(key string) string {
+		value, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp."+key)
+		return strings.TrimSpace(value.String())
+	}
+	portValue, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp.port", 587)
+	return smtpAlertConfig{
+		Host: readString("host"), Port: portValue.Int(), Username: readString("username"),
+		Password: readString("password"), From: readString("from"),
+		TLSMode: strings.ToLower(readString("tlsMode")), ServerName: readString("serverName"),
+	}
+}
+
+func (c smtpAlertConfig) Validate() error {
+	if c.Host == "" || c.Port < 1 || c.Port > 65535 || c.From == "" {
+		return internalError("SMTP 告警配置不完整")
+	}
+	if c.TLSMode != "starttls" && c.TLSMode != "tls" {
+		return internalError("SMTP 必须配置 TLS 或 STARTTLS")
+	}
+	if (c.Username == "") != (c.Password == "") {
+		return internalError("SMTP 用户名和密码必须同时配置")
+	}
+	address, err := mail.ParseAddress(c.From)
+	if err != nil || address.Name != "" || address.Address != c.From || strings.ContainsAny(c.From, "\r\n") {
+		return internalError("SMTP 发件人地址无效")
+	}
+	return nil
+}
+
+func sendSMTPAlert(ctx context.Context, event entity.JobAlertEvent, runtimeConfig alertRuntimeConfig) error {
+	config := loadSMTPAlertConfig(ctx)
+	if err := config.Validate(); err != nil {
+		return err
+	}
+	if !alertReceiverMatchesChannel(alertChannelEmail, event.Receiver) {
+		return internalError("邮件告警接收人无效")
+	}
+	serverName := config.ServerName
+	if serverName == "" {
+		serverName = config.Host
+	}
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName}
+	address := net.JoinHostPort(config.Host, strconv.Itoa(config.Port))
+	deadline := time.Now().Add(runtimeConfig.SendTimeout)
+	if deadlineFromContext, ok := ctx.Deadline(); ok && deadlineFromContext.Before(deadline) {
+		deadline = deadlineFromContext
+	}
+	var client *smtp.Client
+	if config.TLSMode == "tls" {
+		dialer := &tls.Dialer{Config: tlsConfig, NetDialer: &net.Dialer{Timeout: runtimeConfig.SendTimeout}}
+		connection, err := dialer.DialContext(ctx, "tcp", address)
+		if err != nil {
+			return internalError("SMTP TLS 连接失败")
+		}
+		_ = connection.SetDeadline(deadline)
+		client, err = smtp.NewClient(connection, config.Host)
+		if err != nil {
+			_ = connection.Close()
+			return internalError("SMTP 会话创建失败")
+		}
+	} else {
+		dialer := &net.Dialer{Timeout: runtimeConfig.SendTimeout}
+		connection, err := dialer.DialContext(ctx, "tcp", address)
+		if err != nil {
+			return internalError("SMTP 连接失败")
+		}
+		_ = connection.SetDeadline(deadline)
+		client, err = smtp.NewClient(connection, config.Host)
+		if err != nil {
+			_ = connection.Close()
+			return internalError("SMTP 会话创建失败")
+		}
+		if supported, _ := client.Extension("STARTTLS"); !supported {
+			_ = client.Close()
+			return internalError("SMTP 服务端不支持 STARTTLS")
+		}
+		if err = client.StartTLS(tlsConfig); err != nil {
+			_ = client.Close()
+			return internalError("SMTP STARTTLS 握手失败")
+		}
+	}
+	defer client.Close()
+	if config.Username != "" {
+		if err := client.Auth(smtp.PlainAuth("", config.Username, config.Password, config.Host)); err != nil {
+			return internalError("SMTP 认证失败")
+		}
+	}
+	if err := client.Mail(config.From); err != nil {
+		return internalError("SMTP 发件人被拒绝")
+	}
+	if err := client.Rcpt(event.Receiver); err != nil {
+		return internalError("SMTP 收件人被拒绝")
+	}
+	writer, err := client.Data()
+	if err != nil {
+		return internalError("SMTP 邮件正文传输失败")
+	}
+	message := buildAlertEmail(config.From, event)
+	if _, err = io.WriteString(writer, message); err != nil {
+		_ = writer.Close()
+		return internalError("SMTP 邮件正文传输失败")
+	}
+	if err = writer.Close(); err != nil {
+		return internalError("SMTP 邮件提交失败")
+	}
+	_ = client.Quit()
+	return nil
+}
+
+func buildAlertEmail(from string, event entity.JobAlertEvent) string {
+	subject := mime.QEncoding.Encode("UTF-8", fmt.Sprintf("[Vogo] 任务执行告警: %s", event.EventType))
+	payload := "{}"
+	if event.Payload != nil {
+		payload = event.Payload.String()
+	}
+	return fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMessage-ID: <vogo-alert-%d@vogo.local>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n任务 ID: %d\r\n执行 ID: %d\r\n事件: %s\r\n详情: %s\r\n",
+		from, event.Receiver, subject, event.Id, event.JobId, event.ExecutionId, event.EventType, payload)
+}

@@ -54,9 +54,6 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-    env:
-      VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_ci?sslmode=disable
-      VOGO_PG_INTEGRATION_RESET: "1"
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -72,6 +69,41 @@ jobs:
       - name: Test server
         working-directory: apps/server
         run: go test ./...
+
+      - name: Test PostgreSQL integration
+        working-directory: apps/server
+        env:
+          VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_ci?sslmode=disable
+          VOGO_PG_INTEGRATION_RESET: "1"
+        run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/jobcenter -count=1
+
+  agent:
+    name: Agent Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/agent/go.mod
+          cache-dependency-path: apps/agent/go.sum
+
+      - name: Test agent
+        working-directory: apps/agent
+        run: go test -race ./...
+
+      - name: Vet agent
+        working-directory: apps/agent
+        run: go vet ./...
+
+      - name: Build agent
+        working-directory: apps/agent
+        run: go build ./...
 
   permission-matrix:
     name: Permission Matrix
@@ -108,7 +140,7 @@ jobs:
   ci-ok:
     name: CI OK
     runs-on: ubuntu-latest
-    needs: [frontend, backend, permission-matrix]
+    needs: [frontend, backend, agent, permission-matrix]
     steps:
       - name: Report result
         run: echo "CI passed"

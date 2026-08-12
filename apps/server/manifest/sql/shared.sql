@@ -783,6 +783,347 @@ CREATE TABLE shared.tenant_member_points_log (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (id)
 );
+-- shared.job_executor_group
+CREATE TABLE shared.job_executor_group (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    code character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    route_strategy character varying(32) DEFAULT 'round_robin'::character varying NOT NULL,
+    block_strategy character varying(32) DEFAULT 'serial'::character varying NOT NULL,
+    max_concurrency integer DEFAULT 100 NOT NULL,
+    status character varying(16) DEFAULT 'enabled'::character varying NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    trusted_execution boolean DEFAULT false NOT NULL,
+    CONSTRAINT job_executor_group_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_executor_group_route CHECK (route_strategy IN ('first', 'last', 'round_robin', 'random', 'consistent_hash', 'lfu', 'lru', 'failover', 'busyover', 'sharding_broadcast')),
+    CONSTRAINT chk_job_executor_group_block CHECK (block_strategy IN ('serial', 'discard_later', 'cover_early')),
+    CONSTRAINT chk_job_executor_group_concurrency CHECK (max_concurrency > 0),
+    CONSTRAINT chk_job_executor_group_status CHECK (status IN ('disabled', 'enabled'))
+);
+-- shared.job_agent
+CREATE TABLE shared.job_agent (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    executor_group_id bigint NOT NULL,
+    agent_id character varying(128) NOT NULL,
+    name character varying(128) DEFAULT ''::character varying NOT NULL,
+    token_id character varying(64) NOT NULL,
+    secret_hash character varying(64) NOT NULL,
+    hostname character varying(255) DEFAULT ''::character varying NOT NULL,
+    ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    version character varying(32) DEFAULT ''::character varying NOT NULL,
+    os character varying(32) DEFAULT ''::character varying NOT NULL,
+    arch character varying(32) DEFAULT ''::character varying NOT NULL,
+    labels jsonb DEFAULT '{}'::jsonb NOT NULL,
+    capabilities jsonb DEFAULT '[]'::jsonb NOT NULL,
+    total_slots integer DEFAULT 1 NOT NULL,
+    available_slots integer DEFAULT 0 NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    registered_at timestamp with time zone,
+    last_seen_at timestamp with time zone,
+    credential_expires_at timestamp with time zone,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_agent_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_agent_slots CHECK (total_slots > 0 AND available_slots >= 0 AND available_slots <= total_slots),
+    CONSTRAINT chk_job_agent_labels CHECK (jsonb_typeof(labels) = 'object'),
+    CONSTRAINT chk_job_agent_capabilities CHECK (jsonb_typeof(capabilities) = 'array'),
+    CONSTRAINT chk_job_agent_status CHECK (status IN ('pending', 'online', 'offline', 'draining', 'disabled', 'revoked'))
+);
+-- shared.job_definition
+CREATE TABLE shared.job_definition (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    executor_group_id bigint NOT NULL,
+    dept_id bigint DEFAULT 0 NOT NULL,
+    code character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    schedule_type character varying(32) DEFAULT 'none'::character varying NOT NULL,
+    cron_expression character varying(128) DEFAULT ''::character varying NOT NULL,
+    timezone character varying(64) DEFAULT 'Asia/Shanghai'::character varying NOT NULL,
+    interval_seconds integer DEFAULT 0 NOT NULL,
+    next_trigger_at timestamp with time zone,
+    misfire_policy character varying(16) DEFAULT 'ignore'::character varying NOT NULL,
+    handler_type character varying(32) NOT NULL,
+    handler_name character varying(255) NOT NULL,
+    handler_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    route_strategy character varying(32) DEFAULT 'inherit'::character varying NOT NULL,
+    block_strategy character varying(32) DEFAULT 'inherit'::character varying NOT NULL,
+    timeout_seconds integer DEFAULT 0 NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    retry_interval_seconds integer DEFAULT 0 NOT NULL,
+    shard_count integer DEFAULT 1 NOT NULL,
+    max_concurrency integer DEFAULT 1 NOT NULL,
+    api_trigger_enabled boolean DEFAULT false NOT NULL,
+    api_token_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    api_token_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    status character varying(16) DEFAULT 'disabled'::character varying NOT NULL,
+    version bigint DEFAULT 1 NOT NULL,
+    last_triggered_at timestamp with time zone,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_definition_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_definition_schedule CHECK (schedule_type IN ('cron', 'fixed_interval', 'fixed_delay', 'none')),
+    CONSTRAINT chk_job_definition_schedule_value CHECK ((schedule_type = 'cron' AND cron_expression <> '') OR (schedule_type IN ('fixed_interval', 'fixed_delay') AND interval_seconds > 0) OR schedule_type = 'none'),
+    CONSTRAINT chk_job_definition_misfire CHECK (misfire_policy IN ('ignore', 'fire_once', 'catch_up')),
+    CONSTRAINT chk_job_definition_handler CHECK (handler_type IN ('http', 'command', 'shell', 'python', 'nodejs', 'php', 'powershell')),
+    CONSTRAINT chk_job_definition_route CHECK (route_strategy IN ('inherit', 'first', 'last', 'round_robin', 'random', 'consistent_hash', 'lfu', 'lru', 'failover', 'busyover', 'sharding_broadcast')),
+    CONSTRAINT chk_job_definition_block CHECK (block_strategy IN ('inherit', 'serial', 'discard_later', 'cover_early')),
+    CONSTRAINT chk_job_definition_limits CHECK (timeout_seconds >= 0 AND retry_count >= 0 AND retry_interval_seconds >= 0 AND shard_count > 0 AND max_concurrency > 0),
+    CONSTRAINT chk_job_definition_json CHECK (jsonb_typeof(handler_params) = 'object'),
+    CONSTRAINT chk_job_definition_status CHECK (status IN ('disabled', 'enabled'))
+);
+-- shared.job_dependency
+CREATE TABLE shared.job_dependency (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    parent_job_id bigint NOT NULL,
+    child_job_id bigint NOT NULL,
+    condition character varying(16) DEFAULT 'success'::character varying NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    status character varying(16) DEFAULT 'enabled'::character varying NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_dependency_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_dependency_cycle CHECK (parent_job_id <> child_job_id),
+    CONSTRAINT chk_job_dependency_condition CHECK (condition IN ('success', 'failure', 'completed')),
+    CONSTRAINT chk_job_dependency_status CHECK (status IN ('disabled', 'enabled'))
+);
+-- shared.job_execution
+CREATE TABLE shared.job_execution (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    job_id bigint NOT NULL,
+    executor_group_id bigint NOT NULL,
+    parent_execution_id bigint,
+    job_code character varying(64) NOT NULL,
+    job_name character varying(128) NOT NULL,
+    trigger_type character varying(16) NOT NULL,
+    trigger_key character varying(128) NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    definition_snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    trigger_params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    result jsonb DEFAULT '{}'::jsonb NOT NULL,
+    error_message text DEFAULT ''::text NOT NULL,
+    progress integer DEFAULT 0 NOT NULL,
+    total_shards integer DEFAULT 1 NOT NULL,
+    success_shards integer DEFAULT 0 NOT NULL,
+    failed_shards integer DEFAULT 0 NOT NULL,
+    scheduled_at timestamp with time zone,
+    triggered_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    timeout_at timestamp with time zone,
+    requested_by bigint,
+    trace_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_execution_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_execution_trigger CHECK (trigger_type IN ('cron', 'fixed_interval', 'fixed_delay', 'manual', 'api', 'parent', 'retry')),
+    CONSTRAINT chk_job_execution_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped')),
+    CONSTRAINT chk_job_execution_progress CHECK (progress BETWEEN 0 AND 100),
+    CONSTRAINT chk_job_execution_shards CHECK (total_shards > 0 AND success_shards >= 0 AND failed_shards >= 0),
+    CONSTRAINT chk_job_execution_json CHECK (jsonb_typeof(definition_snapshot) = 'object' AND jsonb_typeof(trigger_params) = 'object' AND jsonb_typeof(result) = 'object')
+);
+-- shared.job_execution_shard
+CREATE TABLE shared.job_execution_shard (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    execution_id bigint NOT NULL,
+    shard_index integer DEFAULT 0 NOT NULL,
+    shard_total integer DEFAULT 1 NOT NULL,
+    shard_param jsonb DEFAULT '{}'::jsonb NOT NULL,
+    preferred_agent_id bigint,
+    assigned_agent_id bigint,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    current_attempt integer DEFAULT 0 NOT NULL,
+    result jsonb DEFAULT '{}'::jsonb NOT NULL,
+    error_message text DEFAULT ''::text NOT NULL,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_execution_shard_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_execution_shard_index CHECK (shard_index >= 0 AND shard_index < shard_total),
+    CONSTRAINT chk_job_execution_shard_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped'))
+);
+-- shared.job_execution_attempt
+CREATE TABLE shared.job_execution_attempt (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    execution_id bigint NOT NULL,
+    shard_id bigint NOT NULL,
+    attempt_no integer NOT NULL,
+    agent_id bigint,
+    retry_of bigint,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    available_at timestamp with time zone DEFAULT now() NOT NULL,
+    lease_token bigint DEFAULT 0 NOT NULL,
+    lease_expires_at timestamp with time zone,
+    dispatched_at timestamp with time zone,
+    acknowledged_at timestamp with time zone,
+    started_at timestamp with time zone,
+    last_heartbeat_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    exit_code integer,
+    retryable boolean DEFAULT true NOT NULL,
+    result jsonb DEFAULT '{}'::jsonb NOT NULL,
+    error_message text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_execution_attempt_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_execution_attempt_no CHECK (attempt_no > 0),
+    CONSTRAINT chk_job_execution_attempt_lease CHECK (lease_token >= 0),
+    CONSTRAINT chk_job_execution_attempt_status CHECK (status IN ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped'))
+);
+-- shared.job_log_chunk
+CREATE TABLE shared.job_log_chunk (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    execution_id bigint NOT NULL,
+    shard_id bigint,
+    attempt_id bigint NOT NULL,
+    seq bigint NOT NULL,
+    stream character varying(16) DEFAULT 'stdout'::character varying NOT NULL,
+    level character varying(16) DEFAULT 'info'::character varying NOT NULL,
+    content text NOT NULL,
+    logged_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_log_chunk_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_log_chunk_seq CHECK (seq >= 0),
+    CONSTRAINT chk_job_log_chunk_stream CHECK (stream IN ('stdout', 'stderr', 'system')),
+    CONSTRAINT chk_job_log_chunk_level CHECK (level IN ('debug', 'info', 'warn', 'error'))
+);
+-- shared.job_alert_rule
+CREATE TABLE shared.job_alert_rule (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    job_id bigint,
+    name character varying(128) NOT NULL,
+    event_types jsonb DEFAULT '[]'::jsonb NOT NULL,
+    channels jsonb DEFAULT '[]'::jsonb NOT NULL,
+    receivers jsonb DEFAULT '[]'::jsonb NOT NULL,
+    cooldown_seconds integer DEFAULT 300 NOT NULL,
+    status character varying(16) DEFAULT 'enabled'::character varying NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_alert_rule_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_alert_rule_status CHECK (status IN ('disabled', 'enabled')),
+    CONSTRAINT chk_job_alert_rule_cooldown CHECK (cooldown_seconds >= 0),
+    CONSTRAINT chk_job_alert_rule_json CHECK (jsonb_typeof(event_types) = 'array' AND jsonb_typeof(channels) = 'array' AND jsonb_typeof(receivers) = 'array')
+);
+-- shared.job_alert_event
+CREATE TABLE shared.job_alert_event (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    rule_id bigint NOT NULL,
+    job_id bigint NOT NULL,
+    execution_id bigint NOT NULL,
+    event_type character varying(32) NOT NULL,
+    channel character varying(32) NOT NULL,
+    receiver text NOT NULL,
+    dedupe_key character varying(192) NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
+    sent_at timestamp with time zone,
+    error_message text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT job_alert_event_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_job_alert_event_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
+    CONSTRAINT chk_job_alert_event_retry CHECK (retry_count >= 0),
+    CONSTRAINT chk_job_alert_event_json CHECK (jsonb_typeof(payload) = 'object')
+);
+-- shared.job_executor_group indexes
+CREATE UNIQUE INDEX uk_job_executor_group_code ON shared.job_executor_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_executor_group_status ON shared.job_executor_group USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
+-- shared.job_agent indexes
+CREATE UNIQUE INDEX uk_job_agent_agent_id ON shared.job_agent USING btree (tenant_id, agent_id) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_agent_token_id ON shared.job_agent USING btree (tenant_id, token_id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_agent_group_status ON shared.job_agent USING btree (tenant_id, executor_group_id, status) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_agent_last_seen ON shared.job_agent USING btree (tenant_id, last_seen_at) WHERE (deleted_at IS NULL);
+-- shared.job_definition indexes
+CREATE UNIQUE INDEX uk_job_definition_code ON shared.job_definition USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_job_definition_api_token ON shared.job_definition USING btree (tenant_id, api_token_id) WHERE (api_token_id <> '' AND deleted_at IS NULL);
+CREATE INDEX idx_job_definition_due ON shared.job_definition USING btree (tenant_id, status, next_trigger_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_definition_group ON shared.job_definition USING btree (tenant_id, executor_group_id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_definition_dept ON shared.job_definition USING btree (tenant_id, dept_id) WHERE (deleted_at IS NULL);
+-- shared.job_dependency indexes
+CREATE UNIQUE INDEX uk_job_dependency_edge ON shared.job_dependency USING btree (tenant_id, parent_job_id, child_job_id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_dependency_child ON shared.job_dependency USING btree (tenant_id, child_job_id, status) WHERE (deleted_at IS NULL);
+-- shared.job_execution indexes
+CREATE UNIQUE INDEX uk_job_execution_trigger ON shared.job_execution USING btree (tenant_id, trigger_key) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_job_created ON shared.job_execution USING btree (tenant_id, job_id, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_status_created ON shared.job_execution USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_terminal_finished ON shared.job_execution USING btree (tenant_id, finished_at) WHERE (status IN ('succeeded', 'failed', 'timed_out', 'cancelled', 'skipped') AND deleted_at IS NULL);
+CREATE INDEX idx_job_execution_parent ON shared.job_execution USING btree (tenant_id, parent_execution_id) WHERE (parent_execution_id IS NOT NULL AND deleted_at IS NULL);
+-- shared.job_execution_shard indexes
+CREATE UNIQUE INDEX uk_job_execution_shard ON shared.job_execution_shard USING btree (tenant_id, execution_id, shard_index) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_shard_status ON shared.job_execution_shard USING btree (tenant_id, status, updated_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_shard_agent ON shared.job_execution_shard USING btree (tenant_id, assigned_agent_id, status) WHERE (deleted_at IS NULL);
+-- shared.job_execution_attempt indexes
+CREATE UNIQUE INDEX uk_job_execution_attempt ON shared.job_execution_attempt USING btree (tenant_id, shard_id, attempt_no) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_attempt_available ON shared.job_execution_attempt USING btree (tenant_id, status, available_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_attempt_lease ON shared.job_execution_attempt USING btree (tenant_id, lease_expires_at) WHERE (status = 'running' AND deleted_at IS NULL);
+CREATE INDEX idx_job_execution_attempt_agent ON shared.job_execution_attempt USING btree (tenant_id, agent_id, status) WHERE (deleted_at IS NULL);
+-- shared.job_log_chunk indexes
+CREATE UNIQUE INDEX uk_job_log_chunk_seq ON shared.job_log_chunk USING btree (tenant_id, attempt_id, seq) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_log_chunk_execution ON shared.job_log_chunk USING btree (tenant_id, execution_id, id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_log_chunk_created ON shared.job_log_chunk USING btree (tenant_id, created_at) WHERE (deleted_at IS NULL);
+-- shared.job_alert_rule indexes
+CREATE INDEX idx_job_alert_rule_job ON shared.job_alert_rule USING btree (tenant_id, job_id, status) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_alert_rule_status ON shared.job_alert_rule USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
+-- shared.job_alert_event indexes
+CREATE UNIQUE INDEX uk_job_alert_event_dedupe_v2 ON shared.job_alert_event USING btree (tenant_id, dedupe_key, channel) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_alert_event_dispatch ON shared.job_alert_event USING btree (tenant_id, status, scheduled_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_alert_event_execution ON shared.job_alert_event USING btree (tenant_id, execution_id, created_at DESC) WHERE (deleted_at IS NULL);
 -- shared.admin_dept indexes
 CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (pid);
 CREATE INDEX idx_admin_dept_status ON shared.admin_dept USING btree (status);
@@ -1056,6 +1397,49 @@ ALTER TABLE shared.tenant_member_login_log FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member_points_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member_points_log ON shared.tenant_member_points_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.tenant_member_points_log FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_executor_group ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_executor_group ON shared.job_executor_group USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_executor_group FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_agent ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_agent ON shared.job_agent USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_agent FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_definition ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_definition ON shared.job_definition USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_definition FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_dependency ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_dependency ON shared.job_dependency USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_dependency FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_execution ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_execution ON shared.job_execution USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_execution FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_execution_shard ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_execution_shard ON shared.job_execution_shard USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_execution_shard FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_execution_attempt ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_execution_attempt ON shared.job_execution_attempt USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_execution_attempt FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_log_chunk ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_log_chunk ON shared.job_log_chunk USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_log_chunk FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_alert_rule ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_alert_rule ON shared.job_alert_rule USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_alert_rule FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.job_alert_event ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_job_alert_event ON shared.job_alert_event USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.job_alert_event FORCE ROW LEVEL SECURITY;
+COMMENT ON TABLE shared.job_executor_group IS '任务中心执行器组';
+COMMENT ON TABLE shared.job_agent IS '租户 Agent 注册信息与凭证哈希';
+COMMENT ON COLUMN shared.job_agent.secret_hash IS '完整 Bearer token 的 SHA-256 哈希，不保存明文凭证';
+COMMENT ON TABLE shared.job_definition IS '任务定义；调度类型与触发来源分离';
+COMMENT ON COLUMN shared.job_definition.api_token_hash IS 'API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证';
+COMMENT ON TABLE shared.job_dependency IS '任务父子依赖边';
+COMMENT ON TABLE shared.job_execution IS '任务执行实例';
+COMMENT ON TABLE shared.job_execution_shard IS '任务执行分片';
+COMMENT ON TABLE shared.job_execution_attempt IS '分片执行尝试与租约';
+COMMENT ON COLUMN shared.job_execution_attempt.lease_token IS '数据库单调递增 fencing token；Agent 协议以 opaque string 传输';
+COMMENT ON TABLE shared.job_log_chunk IS '可增量拉取的执行日志块';
+COMMENT ON TABLE shared.job_alert_rule IS '任务失败等事件的告警规则';
+COMMENT ON TABLE shared.job_alert_event IS '告警发送事件与幂等记录';
 COMMENT ON TABLE shared.admin_dept IS '部门表';
 COMMENT ON COLUMN shared.admin_dept.pid IS '父级ID';
 COMMENT ON COLUMN shared.admin_dept.level IS '层级深度';
@@ -1235,6 +1619,12 @@ VALUES
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1302, 'default', 1300, 2, '0/1300/', 'ConfigCenterRelease', '发布管理', '/config-center/releases', '#/views/config-center/releases/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1303, 'default', 1300, 2, '0/1300/', 'ConfigCenterAccess', '接入管理', '/config-center/access', '#/views/config-center/access/index.vue', 'lucide:key-round', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1400, 'default', 0, 1, '0/', 'JobCenter', '任务中心', '/task-center', '', 'lucide:workflow', 1, '', '/task-center/overview', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1401, 'default', 1400, 2, '0/1400/', 'JobCenterOverview', '任务概览', '/task-center/overview', '#/views/task-center/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1402, 'default', 1400, 2, '0/1400/', 'JobCenterJobs', '任务管理', '/task-center/jobs', '#/views/task-center/jobs/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1403, 'default', 1400, 2, '0/1400/', 'JobCenterAgents', '执行器管理', '/task-center/agents', '#/views/task-center/agents/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1404, 'default', 1400, 2, '0/1400/', 'JobCenterExecutions', '执行记录', '/task-center/executions', '#/views/task-center/executions/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1405, 'default', 1400, 2, '0/1400/', 'JobCenterAlerts', '告警规则', '/task-center/alerts', '#/views/task-center/alerts/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1411,7 +1801,27 @@ VALUES
   (8021, 'default', 802, 3, '0/200/802/', 'SystemCronLogRetry', '重试失败任务', '', '', '', 3, 'system:cron-log:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8022, 'default', 802, 3, '0/200/802/', 'SystemCronLogClear', '清理任务日志', '', '', '', 3, 'system:cron-log:clear', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'system:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14010, 'default', 1401, 3, '0/1400/1401/', 'JobCenterOverviewView', '查看任务概览', '', '', '', 3, 'job-center:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14020, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobList', '查看任务', '', '', '', 3, 'job-center:job:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14021, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobAdd', '新增任务', '', '', '', 3, 'job-center:job:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14022, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobEdit', '编辑任务', '', '', '', 3, 'job-center:job:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14023, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobDelete', '删除任务', '', '', '', 3, 'job-center:job:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14024, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobStatus', '启停任务', '', '', '', 3, 'job-center:job:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14025, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobTrigger', '触发任务', '', '', '', 3, 'job-center:job:trigger', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14026, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobCredential', '管理 API 触发凭证', '', '', '', 3, 'job-center:job:credential', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14027, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobScript', '管理脚本任务', '', '', '', 3, 'job-center:job:script', '', FALSE, FALSE, 1, 7, '允许在可信执行器组运行命令与脚本，属于高风险权限', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14030, 'default', 1403, 3, '0/1400/1403/', 'JobCenterAgentList', '查看执行器', '', '', '', 3, 'job-center:agent:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14031, 'default', 1403, 3, '0/1400/1403/', 'JobCenterAgentCredential', '管理 Agent 凭证', '', '', '', 3, 'job-center:agent:credential', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14032, 'default', 1403, 3, '0/1400/1403/', 'JobCenterAgentStatus', '启停 Agent', '', '', '', 3, 'job-center:agent:status', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14033, 'default', 1403, 3, '0/1400/1403/', 'JobCenterAgentDrain', '排空 Agent', '', '', '', 3, 'job-center:agent:drain', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14034, 'default', 1403, 3, '0/1400/1403/', 'JobCenterExecutorGroupManage', '管理执行器组', '', '', '', 3, 'job-center:executor-group:manage', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14035, 'default', 1403, 3, '0/1400/1403/', 'JobCenterAgentDelete', '删除 Agent', '', '', '', 3, 'job-center:agent:delete', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14040, 'default', 1404, 3, '0/1400/1404/', 'JobCenterExecutionList', '查看执行记录', '', '', '', 3, 'job-center:execution:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14041, 'default', 1404, 3, '0/1400/1404/', 'JobCenterExecutionCancel', '取消执行', '', '', '', 3, 'job-center:execution:cancel', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14042, 'default', 1404, 3, '0/1400/1404/', 'JobCenterExecutionRetry', '重试执行', '', '', '', 3, 'job-center:execution:retry', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14050, 'default', 1405, 3, '0/1400/1405/', 'JobCenterAlertList', '查看告警规则与投递记录', '', '', '', 3, 'job-center:alert:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14051, 'default', 1405, 3, '0/1400/1405/', 'JobCenterAlertManage', '管理告警规则与失败重试', '', '', '', 3, 'job-center:alert:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1627,7 +2037,33 @@ VALUES
   (16024, 'default', 1, 13114, NOW()),
   (16030, 'default', 1, 13120, NOW()),
   (16031, 'default', 1, 13121, NOW()),
-  (16032, 'default', 1, 13122, NOW());
+  (16032, 'default', 1, 13122, NOW()),
+  (17000, 'default', 1, 1400, NOW()),
+  (17001, 'default', 1, 1401, NOW()),
+  (17002, 'default', 1, 1402, NOW()),
+  (17003, 'default', 1, 1403, NOW()),
+  (17004, 'default', 1, 1404, NOW()),
+  (17005, 'default', 1, 1405, NOW()),
+  (17010, 'default', 1, 14010, NOW()),
+  (17020, 'default', 1, 14020, NOW()),
+  (17021, 'default', 1, 14021, NOW()),
+  (17022, 'default', 1, 14022, NOW()),
+  (17023, 'default', 1, 14023, NOW()),
+  (17024, 'default', 1, 14024, NOW()),
+  (17025, 'default', 1, 14025, NOW()),
+  (17026, 'default', 1, 14026, NOW()),
+  (17027, 'default', 1, 14027, NOW()),
+  (17030, 'default', 1, 14030, NOW()),
+  (17031, 'default', 1, 14031, NOW()),
+  (17032, 'default', 1, 14032, NOW()),
+  (17033, 'default', 1, 14033, NOW()),
+  (17034, 'default', 1, 14034, NOW()),
+  (17035, 'default', 1, 14035, NOW()),
+  (17040, 'default', 1, 14040, NOW()),
+  (17041, 'default', 1, 14041, NOW()),
+  (17042, 'default', 1, 14042, NOW()),
+  (17050, 'default', 1, 14050, NOW()),
+  (17051, 'default', 1, 14051, NOW());
 -- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at

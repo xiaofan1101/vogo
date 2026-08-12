@@ -1,0 +1,232 @@
+<script lang="ts" setup>
+import { onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  type AlertChannel,
+  type AlertDeliveryStatus,
+  getAlertEventsApi,
+  getAlertRulesApi,
+  type JobCenterApi,
+  retryAlertEventApi,
+} from '#/api/job-center';
+import { $t } from '#/locales';
+
+import { statusColor, statusText } from '../shared';
+
+defineOptions({ name: 'TaskAlertEventsPanel' });
+
+const props = defineProps<{ jobs: JobCenterApi.JobOption[] }>();
+
+const loading = ref(false);
+const errorMessage = ref('');
+const events = ref<JobCenterApi.AlertEvent[]>([]);
+const rules = ref<JobCenterApi.AlertRule[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const filters = reactive({
+  channel: undefined as AlertChannel | undefined,
+  executionId: '',
+  jobId: undefined as string | undefined,
+  ruleId: undefined as string | undefined,
+  status: undefined as AlertDeliveryStatus | undefined,
+});
+
+const columns = [
+  { dataIndex: 'ruleName', title: $t('task-center.alertEvents.rule'), width: 180 },
+  { dataIndex: 'jobName', title: $t('task-center.alertEvents.job'), width: 220 },
+  { dataIndex: 'executionId', title: $t('task-center.alertEvents.execution'), width: 190 },
+  { dataIndex: 'eventType', title: $t('task-center.alertEvents.eventType'), width: 110 },
+  { dataIndex: 'channel', title: $t('task-center.alertEvents.channel'), width: 100 },
+  { dataIndex: 'receiver', title: $t('task-center.alertEvents.receiver'), width: 220 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+  { dataIndex: 'retryCount', title: $t('task-center.alertEvents.retryCount'), width: 100 },
+  { dataIndex: 'scheduledAt', title: $t('task-center.alertEvents.scheduledAt'), width: 180 },
+  { dataIndex: 'sentAt', title: $t('task-center.alertEvents.sentAt'), width: 180 },
+  { dataIndex: 'errorMessage', title: $t('task-center.alertEvents.error'), width: 220 },
+  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 90 },
+];
+
+async function loadRules() {
+  const result = await getAlertRulesApi({ page: 1, pageSize: 200 });
+  rules.value = result.items;
+}
+
+async function loadData() {
+  loading.value = true;
+  errorMessage.value = '';
+  try {
+    const result = await getAlertEventsApi({
+      channel: filters.channel,
+      executionId: filters.executionId.trim() || undefined,
+      jobId: filters.jobId,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      ruleId: filters.ruleId,
+      status: filters.status,
+    });
+    events.value = result.items;
+    pagination.total = result.total;
+  } catch {
+    errorMessage.value = $t('task-center.common.loadFailed');
+  } finally {
+    loading.value = false;
+  }
+}
+
+function search() {
+  pagination.current = 1;
+  loadData();
+}
+
+function reset() {
+  filters.channel = undefined;
+  filters.executionId = '';
+  filters.jobId = undefined;
+  filters.ruleId = undefined;
+  filters.status = undefined;
+  search();
+}
+
+function tableChange(page: { current: number; pageSize: number }) {
+  pagination.current = page.current;
+  pagination.pageSize = page.pageSize;
+  loadData();
+}
+
+function retry(record: JobCenterApi.AlertEvent) {
+  Modal.confirm({
+    content: $t('task-center.alertEvents.retryConfirm'),
+    title: $t('task-center.alertEvents.retry'),
+    async onOk() {
+      await retryAlertEventApi(record.id);
+      message.success($t('task-center.alertEvents.retryQueued'));
+      await loadData();
+    },
+  });
+}
+
+onMounted(async () => {
+  try {
+    await Promise.all([loadRules(), loadData()]);
+  } catch {
+    errorMessage.value = $t('task-center.common.loadFailed');
+  }
+});
+</script>
+
+<template>
+  <div>
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold">{{ $t('task-center.alertEvents.title') }}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {{ $t('task-center.alertEvents.description') }}
+        </p>
+      </div>
+      <a-button :loading="loading" @click="loadData">
+        {{ $t('task-center.common.refresh') }}
+      </a-button>
+    </div>
+
+    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <a-form class="mb-4" layout="inline">
+      <a-form-item :label="$t('task-center.alertEvents.rule')">
+        <a-select
+          v-model:value="filters.ruleId"
+          :options="rules.map((item) => ({ label: item.name, value: item.id }))"
+          allow-clear
+          show-search
+          style="width: 190px"
+        />
+      </a-form-item>
+      <a-form-item :label="$t('task-center.alertEvents.job')">
+        <a-select
+          v-model:value="filters.jobId"
+          :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
+          allow-clear
+          show-search
+          style="width: 190px"
+        />
+      </a-form-item>
+      <a-form-item :label="$t('task-center.alertEvents.execution')">
+        <a-input
+          v-model:value="filters.executionId"
+          allow-clear
+          style="width: 190px"
+          @press-enter="search"
+        />
+      </a-form-item>
+      <a-form-item :label="$t('task-center.alertEvents.channel')">
+        <a-select
+          v-model:value="filters.channel"
+          :options="[
+            { label: 'Email', value: 'email' },
+            { label: 'Webhook', value: 'webhook' },
+          ]"
+          allow-clear
+          style="width: 120px"
+        />
+      </a-form-item>
+      <a-form-item :label="$t('task-center.common.status')">
+        <a-select
+          v-model:value="filters.status"
+          :options="
+            ['queued', 'sending', 'sent', 'failed', 'cancelled'].map((value) => ({
+              label: $t(`task-center.status.${value}`),
+              value,
+            }))
+          "
+          allow-clear
+          style="width: 130px"
+        />
+      </a-form-item>
+      <a-form-item>
+        <a-space>
+          <a-button type="primary" @click="search">{{ $t('task-center.common.search') }}</a-button>
+          <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
+        </a-space>
+      </a-form-item>
+    </a-form>
+
+    <a-table
+      :columns="columns"
+      :data-source="events"
+      :loading="loading"
+      :pagination="pagination"
+      :scroll="{ x: 1900 }"
+      row-key="id"
+      size="small"
+      @change="tableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.dataIndex === 'status'">
+          <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+        </template>
+        <template v-else-if="column.dataIndex === 'jobName'">
+          {{ record.jobName }} ({{ record.jobCode }})
+        </template>
+        <template v-else-if="column.dataIndex === 'eventType'">
+          {{ $t(`task-center.status.${record.eventType}`) }}
+        </template>
+        <template v-else-if="column.dataIndex === 'errorMessage'">
+          <a-tooltip v-if="record.errorMessage" :title="record.errorMessage">
+            <span>{{ record.errorMessage }}</span>
+          </a-tooltip>
+          <span v-else>-</span>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button
+            v-if="record.status === 'failed'"
+            v-access:code="'job-center:alert:manage'"
+            size="small"
+            type="link"
+            @click="retry(record)"
+          >
+            {{ $t('task-center.alertEvents.retry') }}
+          </a-button>
+        </template>
+      </template>
+    </a-table>
+  </div>
+</template>

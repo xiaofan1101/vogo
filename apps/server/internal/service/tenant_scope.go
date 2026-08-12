@@ -56,6 +56,16 @@ var tenantScopedTables = []string{
 	"config_release_message",
 	"config_access_key",
 	"config_instance",
+	"job_executor_group",
+	"job_agent",
+	"job_definition",
+	"job_dependency",
+	"job_execution",
+	"job_execution_shard",
+	"job_execution_attempt",
+	"job_log_chunk",
+	"job_alert_rule",
+	"job_alert_event",
 }
 
 var tenantScopedTableSet = func() map[string]struct{} {

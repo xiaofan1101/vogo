@@ -208,7 +208,7 @@ flowchart LR
 | Shared RLS 隔离 | 基本完成 | 需要 PostgreSQL 集成测试兜底                           |
 | Isolated schema | 部分完成 | 创建可用，迁移和生命周期未闭环                         |
 | 租户套餐        | 部分完成 | 创建租户时生效，后续套餐变更未传播                     |
-| 租户配额        | 基本完成 | 用户/存储/应用数可统计，创建应用时强制执行 `max_apps`  |
+| 租户配额        | 基本完成 | 用户数和存储空间可统计，并在关键写操作中强制执行       |
 | 租户状态        | 部分完成 | 到期/宽限只读已有中间件思路，需要续费、通知、测试      |
 | RBAC            | 部分完成 | 写操作部分覆盖，读权限和数据范围缺失                   |
 | 平台权限保护    | 基本完成 | 后端有硬防线，关键写操作按钮已按权限码收口             |
@@ -231,7 +231,6 @@ flowchart LR
 - 商业化风控：新增退款记录和可退金额校验，新增支付本地对账记录，平台可触发对账并查看异常数量。
 - 备份恢复：新增 `tenant_backup_record`，支持平台按租户导出 shared/isolated 核心管理数据到 JSON；恢复可覆盖原租户，也可恢复为新租户并重写 `tenant_id`、主键和核心关联字段。
 - 备份文件：备份导出改为 `queued/running/success/failed` 异步任务，备份文件可同步到 `local/s3/minio/oss`，下载统一走平台权限保护接口。
-- 应用配额：新增租户内 `sys_app` 应用管理模块，租户统计和配额用量接入真实应用表，创建应用前强制校验 `max_apps`。
 - 附件下载：新增附件临时访问地址接口，local 返回受租户权限保护的访问地址，S3/MinIO/OSS 返回带过期时间的预签名下载 URL。
 - 删除归档：删除租户前会先生成自动归档备份，避免软删除后缺少可恢复快照。
 - 文件存储：附件存储 driver 扩展为 `local`、`s3`、`minio`、`oss`，远端删除改为软删除记录 + `sys_attachment_delete_queue` 延迟处理。
@@ -240,7 +239,7 @@ flowchart LR
 - API 文档：新增 `docs/generated/admin-api-contract.md` 和 `docs/generated/admin-openapi.json`，由 `apps/server/hack/gen_api_contract.go` 从 GoFrame 元数据、controller 绑定、路由分组和权限规则生成。
 - 初始密码：新增 `must_change_password` 标记和强制改密中间件，租户初始管理员、新建用户、后台重置密码后必须先改密；自助改密后清理在线会话并重新登录。
 - 附件清理：新增 `attachment_delete_queue` 定时任务，按租户扫描延迟删除队列并处理 local/S3/MinIO/OSS 远端对象删除。
-- 前端按钮权限：关键 SaaS 页面已为套餐、租户、商业化、备份和应用管理写操作按钮补齐 `v-access:code`，并新增静态单测防止权限码回退。
+- 前端按钮权限：关键 SaaS 页面已为套餐、租户、商业化和备份写操作按钮补齐 `v-access:code`，并新增静态单测防止权限码回退。
 
 剩余生产级增强主要是：支付宝/微信真实商户参数、公网回调和沙箱/生产环境联调，生产级密钥管理/KMS，以及云厂商内容安全服务对接。
 

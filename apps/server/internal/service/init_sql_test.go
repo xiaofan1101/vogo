@@ -15,7 +15,6 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 			"shared.cms_article": {"remark"},
 			"shared.cms_block":   {"remark"},
 			"shared.cms_page":    {"sort", "remark"},
-			"shared.sys_app":     {"sort"},
 			"shared.tenant_member": {
 				"avatar_attachment_id",
 				"user_id",
@@ -107,7 +106,7 @@ func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T)
 	})
 }
 
-func TestSharedInitSQLRemovesDemoMenuAndAddsMissingManagementEntries(t *testing.T) {
+func TestSharedInitSQLRemovesRetiredMenusAndKeepsRequiredManagementEntries(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		content, err := os.ReadFile("../../manifest/sql/shared.sql")
 		t.AssertNil(err)
@@ -115,7 +114,7 @@ func TestSharedInitSQLRemovesDemoMenuAndAddsMissingManagementEntries(t *testing.
 
 		t.Assert(strings.Contains(source, "'Workspace', '工作台'"), false)
 		t.Assert(strings.Contains(source, "'About', '关于'"), false)
-		t.Assert(strings.Contains(source, "'AppManagement', '应用管理'"), true)
+		t.Assert(strings.Contains(source, "'AppManagement', '应用管理'"), false)
 		t.Assert(strings.Contains(source, "'TenantPaymentConfig', '支付配置'"), true)
 		t.Assert(strings.Contains(source, "'AccountLockManagement', '账号锁定'"), true)
 		for _, permission := range []string{
@@ -124,6 +123,29 @@ func TestSharedInitSQLRemovesDemoMenuAndAddsMissingManagementEntries(t *testing.
 		} {
 			t.Assert(strings.Contains(source, permission), true)
 		}
+	})
+}
+
+func TestInitSQLRemovesApplicationManagementSchemaAndQuota(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		sharedContent, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		publicContent, err := os.ReadFile("../../manifest/sql/public.sql")
+		t.AssertNil(err)
+
+		sharedSource := string(sharedContent)
+		for _, forbidden := range []string{
+			"CREATE TABLE shared.sys_app",
+			"tenant_isolation_sys_app",
+			"'system:app:list'",
+			"'system:app:add'",
+			"'system:app:edit'",
+			"'system:app:delete'",
+			"'system:app:status'",
+		} {
+			t.Assert(strings.Contains(sharedSource, forbidden), false)
+		}
+		t.Assert(strings.Contains(string(publicContent), "max_apps"), false)
 	})
 }
 

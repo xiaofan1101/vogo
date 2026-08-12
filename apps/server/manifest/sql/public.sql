@@ -172,7 +172,6 @@ CREATE TABLE public.tenant_package (
     code character varying(50) NOT NULL,
     max_users integer DEFAULT 0,
     max_storage bigint DEFAULT 0,
-    max_apps integer DEFAULT 0,
     menu_ids jsonb DEFAULT '[]'::jsonb,
     status smallint DEFAULT 1,
     sort integer DEFAULT 0,
@@ -389,7 +388,6 @@ COMMENT ON COLUMN public.tenant_order.status IS '状态: 1待支付 2已支付 3
 COMMENT ON TABLE public.tenant_package IS '租户套餐表';
 COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';
 COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)，0=不限';
-COMMENT ON COLUMN public.tenant_package.max_apps IS '最大应用数，0=不限';
 COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';
 COMMENT ON COLUMN public.tenant_package.version IS '套餐版本号，菜单或配额变更时递增';
 COMMENT ON COLUMN public.tenant_package.monthly_price_cents IS '套餐单月价格，单位分，0=免费或线下定价';
@@ -397,7 +395,7 @@ COMMENT ON TABLE public.tenant_package_sync_record IS '租户套餐菜单同步�
 COMMENT ON TABLE public.tenant_payment IS '租户支付流水表';
 COMMENT ON TABLE public.tenant_payment_reconcile IS '租户支付对账记录表';
 COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
-COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage/max_apps';
+COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage';
 COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值，0=不限制';
 COMMENT ON TABLE public.tenant_refund IS '租户退款记录表';
 COMMENT ON TABLE public.tenant_renewal_record IS '租户续费记录表';

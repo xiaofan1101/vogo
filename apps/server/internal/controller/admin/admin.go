@@ -40,7 +40,6 @@ func GeneratedRoutes() []GeneratedRoute {
 }
 
 var (
-	App           = platformController.App
 	AccountLock   = systemController.AccountLock
 	AppConfig     = systemController.AppConfig
 	Attachment    = commonController.Attachment

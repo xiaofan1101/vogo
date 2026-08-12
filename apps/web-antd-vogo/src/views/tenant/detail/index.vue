@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch } from 'vue';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
-import { getTenantDetailApi, setTenantStatusApi, type TenantApi } from "#/api/tenant/tenant";
+import { getTenantDetailApi, setTenantStatusApi, type TenantApi } from '#/api/tenant/tenant';
 
-defineOptions({ name: "TenantDetail" });
+defineOptions({ name: 'TenantDetail' });
 
 const props = defineProps<{
   tenantId?: string;
@@ -16,16 +16,16 @@ const emit = defineEmits<{
   statusChange: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const loading = ref(false);
 const detail = ref<TenantApi.Detail>();
 
 const statusMap: Record<number, { color: string; text: string }> = {
-  1: { color: "green", text: "启用" },
-  2: { color: "red", text: "停用" },
-  3: { color: "orange", text: "已过期" },
-  4: { color: "gold", text: "宽限期" },
+  1: { color: 'green', text: '启用' },
+  2: { color: 'red', text: '停用' },
+  3: { color: 'orange', text: '已过期' },
+  4: { color: 'gold', text: '宽限期' },
 };
 
 /** 计算剩余天数 */
@@ -36,9 +36,8 @@ const remainingDays = computed(() => {
 
 /** 配额名称映射 */
 const quotaLabelMap: Record<string, string> = {
-  max_apps: "应用数",
-  max_storage: "存储(MB)",
-  max_users: "用户数",
+  max_storage: '存储(MB)',
+  max_users: '用户数',
 };
 
 /** 获取配额生效值 */
@@ -48,7 +47,7 @@ function getQuotaLimit(q: TenantApi.QuotaInfo): number {
 
 /** 计算配额百分比 */
 function getQuotaPercent(q: TenantApi.QuotaInfo): number {
-  if (typeof q.percent === "number") return q.percent;
+  if (typeof q.percent === 'number') return q.percent;
   const limit = getQuotaLimit(q);
   if (limit === 0) return 0;
   return Math.round((q.currentUsage / limit) * 100);
@@ -57,9 +56,9 @@ function getQuotaPercent(q: TenantApi.QuotaInfo): number {
 /** 配额进度条颜色 */
 function getQuotaColor(q: TenantApi.QuotaInfo): string {
   const pct = getQuotaPercent(q);
-  if (pct >= 90) return "#f5222d";
-  if (pct >= 70) return "#fa8c16";
-  return "#52c41a";
+  if (pct >= 90) return '#f5222d';
+  if (pct >= 70) return '#fa8c16';
+  return '#52c41a';
 }
 
 /** 配额文案 */
@@ -72,9 +71,9 @@ function getQuotaText(q: TenantApi.QuotaInfo): string {
 /** 暗色模式文案 */
 const darkModeLabel = computed(() => {
   const mode = detail.value?.theme?.darkMode;
-  if (mode === "dark") return "深色";
-  if (mode === "light") return "浅色";
-  return "自动";
+  if (mode === 'dark') return '深色';
+  if (mode === 'light') return '浅色';
+  return '自动';
 });
 
 async function loadDetail() {
@@ -90,19 +89,19 @@ async function loadDetail() {
 function handleEdit() {
   if (detail.value) {
     open.value = false;
-    emit("edit", detail.value);
+    emit('edit', detail.value);
   }
 }
 
 async function handleToggleStatus() {
   if (!detail.value) return;
   const newStatus = detail.value.status === 1 ? 2 : 1;
-  const label = newStatus === 1 ? "启用" : "停用";
+  const label = newStatus === 1 ? '启用' : '停用';
   try {
     await setTenantStatusApi(detail.value.id, newStatus);
     detail.value.status = newStatus;
     message.success(`${label}成功`);
-    emit("statusChange");
+    emit('statusChange');
   } catch {
     // 忽略
   }
@@ -138,7 +137,7 @@ watch(open, (val) => {
               size="small"
               @click="handleToggleStatus"
             >
-              {{ detail.status === 1 ? "停用" : "启用" }}
+              {{ detail.status === 1 ? '停用' : '启用' }}
             </a-button>
           </div>
         </div>
@@ -150,7 +149,7 @@ watch(open, (val) => {
               <div class="text-xs text-gray-400">套餐 / 模式</div>
               <div class="mt-1 font-medium">{{ detail.packageName }}</div>
               <a-tag :color="detail.schemaMode === 'shared' ? 'blue' : 'orange'" class="mt-1">
-                {{ detail.schemaMode === "shared" ? "共享" : "独立" }}
+                {{ detail.schemaMode === 'shared' ? '共享' : '独立' }}
               </a-tag>
             </a-card>
           </a-col>
@@ -173,13 +172,13 @@ watch(open, (val) => {
             <a-card size="small">
               <div class="text-xs text-gray-400">联系人</div>
               <div class="mt-1 font-medium">{{ detail.contactName }}</div>
-              <div class="mt-1 text-xs text-gray-500">{{ detail.contactPhone || "\u2014" }}</div>
+              <div class="mt-1 text-xs text-gray-500">{{ detail.contactPhone || '\u2014' }}</div>
             </a-card>
           </a-col>
           <a-col :span="6">
             <a-card size="small">
               <div class="text-xs text-gray-400">域名</div>
-              <div class="mt-1 font-medium">{{ detail.domain || "\u2014" }}</div>
+              <div class="mt-1 font-medium">{{ detail.domain || '\u2014' }}</div>
               <div class="mt-1 text-xs text-gray-500">{{ detail.createdAt }}</div>
             </a-card>
           </a-col>
@@ -226,7 +225,7 @@ watch(open, (val) => {
                     width: '20px',
                   }"
                 ></div>
-                <span class="font-mono text-xs">{{ detail.theme?.primaryColor || "#1677ff" }}</span>
+                <span class="font-mono text-xs">{{ detail.theme?.primaryColor || '#1677ff' }}</span>
               </div>
               <div class="mt-2 flex items-center gap-3">
                 <span class="text-xs text-gray-400">暗色模式：</span>

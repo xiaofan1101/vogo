@@ -23,7 +23,7 @@ type TenantQuotaDao struct {
 type TenantQuotaColumns struct {
 	Id         string //
 	TenantId   string //
-	QuotaKey   string // 配额项: max_users/max_storage/max_apps
+	QuotaKey   string // 配额项: max_users/max_storage
 	QuotaValue string // 覆盖值，0=不限制
 	Status     string //
 	Sort       string //

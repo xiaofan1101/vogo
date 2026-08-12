@@ -18,7 +18,6 @@ type TenantPackage struct {
 	Code              any         //
 	MaxUsers          any         // 最大用户数，0=不限
 	MaxStorage        any         // 最大存储空间(MB)，0=不限
-	MaxApps           any         // 最大应用数，0=不限
 	MenuIds           *gjson.Json // 可用菜单ID列表
 	Status            any         //
 	Sort              any         //

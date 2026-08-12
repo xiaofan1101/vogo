@@ -25,7 +25,6 @@ type TenantPackageItem struct {
 	Code              string `json:"code"`
 	MaxUsers          int    `json:"maxUsers"`
 	MaxStorage        int64  `json:"maxStorage"`
-	MaxApps           int    `json:"maxApps"`
 	MonthlyPriceCents int64  `json:"monthlyPriceCents"`
 	Status            int    `json:"status"`
 	Sort              int    `json:"sort"`
@@ -48,7 +47,6 @@ type TenantPackageDetailRes struct {
 	Version           int     `json:"version"`
 	MaxUsers          int     `json:"maxUsers"`
 	MaxStorage        int64   `json:"maxStorage"`
-	MaxApps           int     `json:"maxApps"`
 	MonthlyPriceCents int64   `json:"monthlyPriceCents"`
 	MenuIds           []int64 `json:"menuIds"`
 	Status            int     `json:"status"`
@@ -65,7 +63,6 @@ type TenantPackageEditReq struct {
 	Code              string  `json:"code" v:"required#套餐编码不能为空"`
 	MaxUsers          int     `json:"maxUsers" d:"0"`
 	MaxStorage        int64   `json:"maxStorage" d:"0"`
-	MaxApps           int     `json:"maxApps" d:"0"`
 	MonthlyPriceCents int64   `json:"monthlyPriceCents" d:"0"`
 	MenuIds           []int64 `json:"menuIds"`
 	Status            int     `json:"status" d:"1"`

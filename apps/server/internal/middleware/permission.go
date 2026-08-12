@@ -84,11 +84,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/attachment/upload":  {codes: []string{"system:attachment:upload"}},
 	"POST /admin/attachment/delete":  {codes: []string{"system:attachment:delete"}},
 
-	"GET /admin/app/list":    {codes: []string{"system:app:list"}},
-	"POST /admin/app/edit":   {createCode: "system:app:add", updateCode: "system:app:edit"},
-	"POST /admin/app/delete": {codes: []string{"system:app:delete"}},
-	"POST /admin/app/status": {codes: []string{"system:app:status"}},
-
 	"GET /admin/cron/list":    {codes: []string{"system:cron:list"}},
 	"POST /admin/cron/edit":   {createCode: "system:cron:add", updateCode: "system:cron:edit"},
 	"POST /admin/cron/delete": {codes: []string{"system:cron:delete"}},

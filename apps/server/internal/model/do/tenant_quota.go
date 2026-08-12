@@ -14,7 +14,7 @@ type TenantQuota struct {
 	g.Meta     `orm:"table:tenant_quota, do:true"`
 	Id         any         //
 	TenantId   any         //
-	QuotaKey   any         // 配额项: max_users/max_storage/max_apps
+	QuotaKey   any         // 配额项: max_users/max_storage
 	QuotaValue any         // 覆盖值，0=不限制
 	Status     any         //
 	Sort       any         //

@@ -65,7 +65,6 @@ CREATE TABLE IF NOT EXISTS public.tenant_package (
     code        VARCHAR(50) NOT NULL,
     max_users   INT DEFAULT 0,
     max_storage BIGINT DEFAULT 0,
-    max_apps    INT DEFAULT 0,
     menu_ids    JSONB DEFAULT '[]',
     status      SMALLINT DEFAULT 1,
     sort        INT DEFAULT 0,
@@ -83,7 +82,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_tenant_package_code ON public.tenant_packag
 COMMENT ON TABLE public.tenant_package IS '租户套餐表';
 COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';
 COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)，0=不限';
-COMMENT ON COLUMN public.tenant_package.max_apps IS '最大应用数，0=不限';
 COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';
 
 -- ============================================
@@ -109,7 +107,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_tenant_quota ON public.tenant_quota (tenant
 CREATE INDEX IF NOT EXISTS idx_tenant_quota_tenant ON public.tenant_quota (tenant_id);
 
 COMMENT ON TABLE public.tenant_quota IS '租户配额覆盖表';
-COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage/max_apps';
+COMMENT ON COLUMN public.tenant_quota.quota_key IS '配额项: max_users/max_storage';
 COMMENT ON COLUMN public.tenant_quota.quota_value IS '覆盖值，0=不限制';
 
 -- ============================================
@@ -253,7 +251,6 @@ type TenantPackageItem struct {
 	Code        string `json:"code"`
 	MaxUsers    int    `json:"maxUsers"`
 	MaxStorage  int64  `json:"maxStorage"`
-	MaxApps     int    `json:"maxApps"`
 	Status      int    `json:"status"`
 	Sort        int    `json:"sort"`
 	Remark      string `json:"remark"`
@@ -274,7 +271,6 @@ type TenantPackageDetailRes struct {
 	Code       string  `json:"code"`
 	MaxUsers   int     `json:"maxUsers"`
 	MaxStorage int64   `json:"maxStorage"`
-	MaxApps    int     `json:"maxApps"`
 	MenuIds    []int64 `json:"menuIds"`
 	Status     int     `json:"status"`
 	Sort       int     `json:"sort"`
@@ -290,7 +286,6 @@ type TenantPackageEditReq struct {
 	Code       string  `json:"code" v:"required#套餐编码不能为空"`
 	MaxUsers   int     `json:"maxUsers" d:"0"`
 	MaxStorage int64   `json:"maxStorage" d:"0"`
-	MaxApps    int     `json:"maxApps" d:"0"`
 	MenuIds    []int64 `json:"menuIds"`
 	Status     int     `json:"status" d:"1"`
 	Sort       int     `json:"sort" d:"0"`
@@ -396,7 +391,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq)
 	// 查询列表（含关联租户数）
 	offset := (req.Page - 1) * req.PageSize
 	query := fmt.Sprintf(`
-		SELECT tp.id, tp.name, tp.code, tp.max_users, tp.max_storage, tp.max_apps,
+		SELECT tp.id, tp.name, tp.code, tp.max_users, tp.max_storage,
 		       tp.status, tp.sort, tp.remark, tp.created_at,
 		       COALESCE(tc.cnt, 0) AS tenant_count
 		FROM public.tenant_package tp
@@ -428,7 +423,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq)
 func (s *sTenantPackage) Detail(ctx context.Context, id string) (*v1.TenantPackageDetailRes, error) {
 	var result v1.TenantPackageDetailRes
 	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, name, code, max_users, max_storage, max_apps, menu_ids, status, sort, remark, created_at
+		`SELECT id, name, code, max_users, max_storage, menu_ids, status, sort, remark, created_at
 		 FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`, id,
 	).Scan(&result)
 	if err != nil {
@@ -453,10 +448,10 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 		// 更新
 		_, err := g.DB().Ctx(ctx).Exec(ctx,
 			`UPDATE public.tenant_package
-			 SET name=$1, code=$2, max_users=$3, max_storage=$4, max_apps=$5,
-			     menu_ids=$6, status=$7, sort=$8, remark=$9, updated_by=$10, updated_at=$11
-			 WHERE id=$12 AND deleted_at IS NULL`,
-			req.Name, req.Code, req.MaxUsers, req.MaxStorage, req.MaxApps,
+			 SET name=$1, code=$2, max_users=$3, max_storage=$4,
+			     menu_ids=$5, status=$6, sort=$7, remark=$8, updated_by=$9, updated_at=$10
+			 WHERE id=$11 AND deleted_at IS NULL`,
+			req.Name, req.Code, req.MaxUsers, req.MaxStorage,
 			menuIdsJson, req.Status, req.Sort, req.Remark, userId, now, req.Id,
 		)
 		return err
@@ -465,9 +460,9 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 	// 创建
 	id := fmt.Sprintf("%d", utility.GenID())
 	_, err := g.DB().Ctx(ctx).Exec(ctx,
-		`INSERT INTO public.tenant_package (id, name, code, max_users, max_storage, max_apps, menu_ids, status, sort, remark, created_by, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, req.Name, req.Code, req.MaxUsers, req.MaxStorage, req.MaxApps,
+		`INSERT INTO public.tenant_package (id, name, code, max_users, max_storage, menu_ids, status, sort, remark, created_by, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		id, req.Name, req.Code, req.MaxUsers, req.MaxStorage,
 		menuIdsJson, req.Status, req.Sort, req.Remark, userId, now,
 	)
 	return err
@@ -758,7 +753,6 @@ type TenantStatsReq struct {
 type TenantStatsRes struct {
 	UserCount    int64 `json:"userCount"`
 	StorageUsage int64 `json:"storageUsage"`
-	AppCount     int64 `json:"appCount"`
 }
 ```
 
@@ -916,11 +910,10 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	var pkg struct {
 		MaxUsers   int64 `json:"maxUsers"`
 		MaxStorage int64 `json:"maxStorage"`
-		MaxApps    int64 `json:"maxApps"`
 	}
 	if packageId != "" {
 		_ = g.DB().Ctx(ctx).Raw(
-			`SELECT max_users, max_storage, max_apps FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`, packageId,
+			`SELECT max_users, max_storage FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`, packageId,
 		).Scan(&pkg)
 	}
 
@@ -941,17 +934,15 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 
 	// 查询当前用量
 	stats, _ := s.Stats(ctx, tenantId)
-	var userCount, storageUsage, appCount int64
+	var userCount, storageUsage int64
 	if stats != nil {
 		userCount = stats.UserCount
 		storageUsage = stats.StorageUsage
-		appCount = stats.AppCount
 	}
 
 	quotas := []v1.TenantQuotaInfo{
 		{Key: "max_users", PackageValue: pkg.MaxUsers, CurrentUsage: userCount},
 		{Key: "max_storage", PackageValue: pkg.MaxStorage, CurrentUsage: storageUsage},
-		{Key: "max_apps", PackageValue: pkg.MaxApps, CurrentUsage: appCount},
 	}
 
 	for i, q := range quotas {
@@ -1170,9 +1161,6 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 	}
 	result.StorageUsage = storageVal.Int64()
 
-	// 应用数暂时返回 0（待业务扩展）
-	result.AppCount = 0
-
 	return &result, nil
 }
 ```
@@ -1319,7 +1307,6 @@ export namespace TenantPackageApi {
     code: string;
     maxUsers: number;
     maxStorage: number;
-    maxApps: number;
     status: number;
     sort: number;
     remark: string;
@@ -1332,7 +1319,6 @@ export namespace TenantPackageApi {
     code: string;
     maxUsers: number;
     maxStorage: number;
-    maxApps: number;
     menuIds: number[];
     status: number;
     sort: number;
@@ -1352,7 +1338,6 @@ export namespace TenantPackageApi {
     code: string;
     maxUsers?: number;
     maxStorage?: number;
-    maxApps?: number;
     menuIds?: number[];
     status?: number;
     sort?: number;
@@ -1476,7 +1461,6 @@ export namespace TenantApi {
   export interface Stats {
     userCount: number;
     storageUsage: number;
-    appCount: number;
   }
 }
 
@@ -1581,7 +1565,7 @@ git commit -m "feat: 添加租户管理前端 API 和路由"
 参考 `apps/web-antd-vogo/src/views/system/role/index.vue` 的模式，实现套餐列表页。包含：
 
 - 搜索栏：套餐名称、套餐编码、状态
-- 表格列：名称、编码、最大用户数、最大存储、最大应用数、关联租户数、状态、排序、操作
+- 表格列：名称、编码、最大用户数、最大存储、关联租户数、状态、排序、操作
 - 新增/编辑/删除/启停操作
 - 配额值为 0 时显示"不限"
 
@@ -1604,7 +1588,7 @@ git commit -m "feat: 添加套餐管理列表页"
 
 参考 `apps/web-antd-vogo/src/views/system/role/edit.vue` 的模式。包含：
 
-- 表单字段：名称、编码、三项配额（InputNumber，placeholder 提示"0表示不限"）、排序、状态
+- 表单字段：名称、编码、两项配额（InputNumber，placeholder 提示"0表示不限"）、排序、状态
 - 菜单树勾选（与角色编辑弹窗中的菜单树完全相同的交互逻辑）
 - 备注
 

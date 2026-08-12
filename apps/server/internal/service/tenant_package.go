@@ -89,8 +89,8 @@ func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq)
 	offset := (req.Page - 1) * req.PageSize
 	var result []v1.TenantPackageItem
 	if err = buildModel().
-		Fields(`tp.id, tp.name, tp.code, tp.max_users, tp.max_storage, tp.max_apps,
-		        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents,
+		Fields(`tp.id, tp.name, tp.code, tp.max_users, tp.max_storage,
+			        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents,
 		        tp.status, tp.sort, tp.remark, tp.created_at,
 		        COALESCE(tc.cnt, 0) AS tenant_count`).
 		Order("tp.sort ASC, tp.created_at DESC").
@@ -110,7 +110,7 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*v1.TenantPacka
 	var result v1.TenantPackageDetailRes
 	err := dao.TenantPackage.Ctx(ctx).
 		Fields(`id, name, code, COALESCE(version, 1) AS version,
-		        max_users, max_storage, max_apps, COALESCE(monthly_price_cents, 0) AS monthly_price_cents,
+		        max_users, max_storage, COALESCE(monthly_price_cents, 0) AS monthly_price_cents,
 		        menu_ids, status, sort, remark, created_at`).
 		Where(do.TenantPackage{Id: id}).
 		Scan(&result)
@@ -141,7 +141,6 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 				Code:              req.Code,
 				MaxUsers:          req.MaxUsers,
 				MaxStorage:        req.MaxStorage,
-				MaxApps:           req.MaxApps,
 				MonthlyPriceCents: req.MonthlyPriceCents,
 				MenuIds:           gjson.New(req.MenuIds),
 				Status:            req.Status,
@@ -165,7 +164,6 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 		Code:              req.Code,
 		MaxUsers:          req.MaxUsers,
 		MaxStorage:        req.MaxStorage,
-		MaxApps:           req.MaxApps,
 		MonthlyPriceCents: req.MonthlyPriceCents,
 		MenuIds:           gjson.New(req.MenuIds),
 		Status:            req.Status,

@@ -16,7 +16,6 @@ type TenantPackage struct {
 	Code              string      `json:"code"                orm:"code"                description:""`
 	MaxUsers          int         `json:"max_users"           orm:"max_users"           description:"最大用户数，0=不限"`
 	MaxStorage        int64       `json:"max_storage"         orm:"max_storage"         description:"最大存储空间(MB)，0=不限"`
-	MaxApps           int         `json:"max_apps"            orm:"max_apps"            description:"最大应用数，0=不限"`
 	MenuIds           *gjson.Json `json:"menu_ids"            orm:"menu_ids"            description:"可用菜单ID列表"`
 	Status            int         `json:"status"              orm:"status"              description:""`
 	Sort              int         `json:"sort"                orm:"sort"                description:""`

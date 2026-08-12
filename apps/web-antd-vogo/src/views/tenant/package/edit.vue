@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { nextTick, ref, watch } from 'vue';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
-import { getMenuListApi, type MenuApi } from "#/api/system/menu";
+import { getMenuListApi, type MenuApi } from '#/api/system/menu';
 import {
   editTenantPackageApi,
   getTenantPackageDetailApi,
   type TenantPackageApi,
-} from "#/api/tenant/package";
+} from '#/api/tenant/package';
 
-defineOptions({ name: "TenantPackageEdit" });
+defineOptions({ name: 'TenantPackageEdit' });
 
 const props = defineProps<{
   record?: TenantPackageApi.Item;
@@ -20,7 +20,7 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
@@ -28,20 +28,19 @@ const menuTreeData = ref<any[]>([]);
 const checkedKeys = ref<number[]>([]);
 const halfCheckedKeys = ref<number[]>([]);
 const formState = ref<TenantPackageApi.EditParams>({
-  code: "",
-  name: "",
+  code: '',
+  name: '',
   maxUsers: 0,
   maxStorage: 0,
-  maxApps: 0,
   monthlyPriceCents: 0,
   sort: 0,
   status: 1,
-  remark: "",
+  remark: '',
 });
 
 const rules = {
-  code: [{ message: "请输入套餐编码", required: true, trigger: "blur" }],
-  name: [{ message: "请输入套餐名称", required: true, trigger: "blur" }],
+  code: [{ message: '请输入套餐编码', required: true, trigger: 'blur' }],
+  name: [{ message: '请输入套餐名称', required: true, trigger: 'blur' }],
 };
 
 /** 构建树形数据 */
@@ -88,7 +87,6 @@ watch(open, async (val) => {
         name: props.record.name,
         maxUsers: props.record.maxUsers,
         maxStorage: props.record.maxStorage,
-        maxApps: props.record.maxApps,
         monthlyPriceCents: props.record.monthlyPriceCents,
         sort: props.record.sort,
         status: props.record.status,
@@ -101,15 +99,14 @@ watch(open, async (val) => {
       halfCheckedKeys.value = [];
     } else {
       formState.value = {
-        code: "",
-        name: "",
+        code: '',
+        name: '',
         maxUsers: 0,
         maxStorage: 0,
-        maxApps: 0,
         monthlyPriceCents: 0,
         sort: 0,
         status: 1,
-        remark: "",
+        remark: '',
       };
       checkedKeys.value = [];
       halfCheckedKeys.value = [];
@@ -140,9 +137,9 @@ async function handleOk() {
       ...formState.value,
       menuIds: getAllCheckedKeys(checkedKeys.value, halfCheckedKeys.value),
     });
-    message.success("操作成功");
+    message.success('操作成功');
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -175,14 +172,6 @@ async function handleOk() {
       <a-form-item label="最大存储(MB)" name="maxStorage">
         <a-input-number
           v-model:value="formState.maxStorage"
-          :min="0"
-          placeholder="0表示不限"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item label="最大应用数" name="maxApps">
-        <a-input-number
-          v-model:value="formState.maxApps"
           :min="0"
           placeholder="0表示不限"
           style="width: 100%"

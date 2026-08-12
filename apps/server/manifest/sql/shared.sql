@@ -324,24 +324,6 @@ CREATE TABLE shared.gen_codes (
     deleted_at timestamp with time zone,
     CONSTRAINT gen_codes_pkey PRIMARY KEY (id)
 );
--- shared.sys_app
-CREATE TABLE shared.sys_app (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    name character varying(100) NOT NULL,
-    code character varying(64) NOT NULL,
-    type character varying(32) DEFAULT 'web'::character varying NOT NULL,
-    status smallint DEFAULT 1 NOT NULL,
-    sort integer DEFAULT 0,
-    remark text DEFAULT ''::text NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_app_pkey PRIMARY KEY (id)
-);
 -- shared.sys_attachment
 CREATE TABLE shared.sys_attachment (
     id bigint NOT NULL,
@@ -680,9 +662,6 @@ CREATE UNIQUE INDEX uk_cms_page_slug ON shared.cms_page USING btree (tenant_id, 
 -- shared.gen_codes indexes
 CREATE INDEX idx_gen_codes_tenant ON shared.gen_codes USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_gen_codes_table ON shared.gen_codes USING btree (tenant_id, table_name) WHERE (deleted_at IS NULL);
--- shared.sys_app indexes
-CREATE INDEX idx_sys_app_tenant_id ON shared.sys_app USING btree (tenant_id);
-CREATE UNIQUE INDEX uk_sys_app_tenant_code ON shared.sys_app USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.sys_attachment indexes
 CREATE INDEX idx_sys_attachment_created_at ON shared.sys_attachment USING btree (created_at);
 CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree (deleted_at);
@@ -783,8 +762,6 @@ ALTER TABLE shared.cms_page FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.gen_codes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_gen_codes ON shared.gen_codes USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.gen_codes FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_app ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_app ON shared.sys_app USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_attachment ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_attachment ON shared.sys_attachment USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_attachment FORCE ROW LEVEL SECURITY;
@@ -900,7 +877,6 @@ COMMENT ON COLUMN shared.gen_codes.business_name IS '业务名称';
 COMMENT ON COLUMN shared.gen_codes.schema_name IS 'Schema名称';
 COMMENT ON COLUMN shared.gen_codes.master_columns IS '主表字段配置JSON数组';
 COMMENT ON COLUMN shared.gen_codes.gen_status IS '生成状态: 0=未生成 1=已生成';
-COMMENT ON TABLE shared.sys_app IS '租户应用表';
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件远端对象延迟删除队列表';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
@@ -982,7 +958,6 @@ VALUES
   (207, 'default', 200, 2, '0/200/', 'ConfigManagement', '系统配置', '/system/config', '#/views/system/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1201, 'default', 200, 2, '0/200/', 'AppConfigManagement', '应用配置', '/system/app-config', '#/views/system/app-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', '文件管理', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (211, 'default', 200, 2, '0/200/', 'AppManagement', '应用管理', '/system/app', '#/views/system/app/index.vue', 'lucide:app-window', 2, '', '', FALSE, FALSE, 1, 10, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (212, 'default', 200, 2, '0/200/', 'AccountLockManagement', '账号锁定', '/system/account-lock', '#/views/system/account-lock/index.vue', 'lucide:lock-keyhole', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1060,11 +1035,6 @@ VALUES
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2082, 'default', 208, 3, '0/200/208/', 'AttachmentDelete', '删除文件', '', '', '', 3, 'system:attachment:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2110, 'default', 211, 3, '0/200/211/', 'AppList', '查看应用', '', '', '', 3, 'system:app:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2111, 'default', 211, 3, '0/200/211/', 'AppAdd', '新增应用', '', '', '', 3, 'system:app:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2112, 'default', 211, 3, '0/200/211/', 'AppEdit', '编辑应用', '', '', '', 3, 'system:app:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2113, 'default', 211, 3, '0/200/211/', 'AppDelete', '删除应用', '', '', '', 3, 'system:app:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2114, 'default', 211, 3, '0/200/211/', 'AppStatus', '启停应用', '', '', '', 3, 'system:app:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2120, 'default', 212, 3, '0/200/212/', 'AccountLockList', '查看账号锁定', '', '', '', 3, 'system:account-lock:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2121, 'default', 212, 3, '0/200/212/', 'AccountLockUnlock', '解除账号锁定', '', '', '', 3, 'system:account-lock:unlock', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2090, 'default', 209, 3, '0/200/209/', 'CronList', '查看定时任务', '', '', '', 3, 'system:cron:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),

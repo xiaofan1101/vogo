@@ -1,16 +1,16 @@
 <script lang="ts" setup>
-import { computed, nextTick, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   getTenantPackageDetailApi,
   getTenantPackageListApi,
   type TenantPackageApi,
-} from "#/api/tenant/package";
-import { editTenantApi, type TenantApi } from "#/api/tenant/tenant";
+} from '#/api/tenant/package';
+import { editTenantApi, type TenantApi } from '#/api/tenant/tenant';
 
-defineOptions({ name: "TenantEdit" });
+defineOptions({ name: 'TenantEdit' });
 
 const props = defineProps<{
   record?: TenantApi.Item;
@@ -20,30 +20,30 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
-const activeTab = ref("basic");
+const activeTab = ref('basic');
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
 
 /** 编辑表单状态 */
 const formState = ref<TenantApi.EditParams>({
-  contactEmail: "",
-  contactName: "",
-  contactPhone: "",
-  domain: "",
-  expireAt: "",
+  contactEmail: '',
+  contactName: '',
+  contactPhone: '',
+  domain: '',
+  expireAt: '',
   graceDays: 7,
-  logo: "",
-  name: "",
-  packageId: "",
-  remark: "",
-  schemaMode: "shared",
+  logo: '',
+  name: '',
+  packageId: '',
+  remark: '',
+  schemaMode: 'shared',
   sort: 0,
   status: 1,
-  systemName: "",
-  theme: { darkMode: "auto", primaryColor: "#1677ff" },
+  systemName: '',
+  theme: { darkMode: 'auto', primaryColor: '#1677ff' },
 });
 
 /** 配额覆盖状态 */
@@ -58,22 +58,15 @@ interface QuotaRow {
 const quotaRows = reactive<QuotaRow[]>([
   {
     customEnabled: false,
-    key: "max_users",
-    label: "最大用户数",
+    key: 'max_users',
+    label: '最大用户数',
     overrideValue: null,
     packageDefault: 0,
   },
   {
     customEnabled: false,
-    key: "max_storage",
-    label: "最大存储(MB)",
-    overrideValue: null,
-    packageDefault: 0,
-  },
-  {
-    customEnabled: false,
-    key: "max_apps",
-    label: "最大应用数",
+    key: 'max_storage',
+    label: '最大存储(MB)',
     overrideValue: null,
     packageDefault: 0,
   },
@@ -81,16 +74,16 @@ const quotaRows = reactive<QuotaRow[]>([
 
 const currentPackageName = computed(() => {
   const pkg = packageOptions.value.find((p) => p.id === formState.value.packageId);
-  return pkg?.name ?? "";
+  return pkg?.name ?? '';
 });
 
 const isEditing = computed(() => !!props.record);
 
 const rules = {
-  contactName: [{ message: "请输入联系人", required: true, trigger: "blur" }],
-  expireAt: [{ message: "请选择到期时间", required: true, trigger: "change" }],
-  name: [{ message: "请输入租户名称", required: true, trigger: "blur" }],
-  packageId: [{ message: "请选择套餐", required: true, trigger: "change" }],
+  contactName: [{ message: '请输入联系人', required: true, trigger: 'blur' }],
+  expireAt: [{ message: '请选择到期时间', required: true, trigger: 'change' }],
+  name: [{ message: '请输入租户名称', required: true, trigger: 'blur' }],
+  packageId: [{ message: '请选择套餐', required: true, trigger: 'change' }],
 };
 
 /** 加载套餐选项 */
@@ -109,7 +102,6 @@ async function loadPackageDefaults(packageId: string) {
   try {
     const detail = await getTenantPackageDetailApi(packageId);
     const defaultMap: Record<string, number> = {
-      max_apps: detail.maxApps,
       max_storage: detail.maxStorage,
       max_users: detail.maxUsers,
     };
@@ -131,55 +123,55 @@ function handleCustomToggle(row: QuotaRow) {
 /** 获取实际生效值 */
 function getEffectiveValue(row: QuotaRow): number | string {
   if (row.customEnabled && row.overrideValue !== null) {
-    return row.overrideValue === 0 ? "不限" : row.overrideValue;
+    return row.overrideValue === 0 ? '不限' : row.overrideValue;
   }
-  return row.packageDefault === 0 ? "不限" : row.packageDefault;
+  return row.packageDefault === 0 ? '不限' : row.packageDefault;
 }
 
 watch(open, async (val) => {
   if (val) {
-    activeTab.value = "basic";
+    activeTab.value = 'basic';
     await loadPackageOptions();
     await nextTick();
     if (props.record) {
       // 编辑模式：从列表项填充基本信息
       formState.value = {
-        contactEmail: "",
+        contactEmail: '',
         contactName: props.record.contactName,
         contactPhone: props.record.contactPhone,
         domain: props.record.domain,
         expireAt: props.record.expireAt,
         graceDays: 7,
         id: props.record.id,
-        logo: "",
+        logo: '',
         name: props.record.name,
         packageId: props.record.packageId,
-        remark: "",
+        remark: '',
         schemaMode: props.record.schemaMode,
         sort: 0,
         status: props.record.status,
-        systemName: props.record.systemName || "",
-        theme: { darkMode: "auto", primaryColor: "#1677ff" },
+        systemName: props.record.systemName || '',
+        theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
       // 加载套餐默认值
       await loadPackageDefaults(props.record.packageId);
     } else {
       formState.value = {
-        contactEmail: "",
-        contactName: "",
-        contactPhone: "",
-        domain: "",
-        expireAt: "",
+        contactEmail: '',
+        contactName: '',
+        contactPhone: '',
+        domain: '',
+        expireAt: '',
         graceDays: 7,
-        logo: "",
-        name: "",
-        packageId: "",
-        remark: "",
-        schemaMode: "shared",
+        logo: '',
+        name: '',
+        packageId: '',
+        remark: '',
+        schemaMode: 'shared',
         sort: 0,
         status: 1,
-        systemName: "",
-        theme: { darkMode: "auto", primaryColor: "#1677ff" },
+        systemName: '',
+        theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
       // 重置配额
       for (const row of quotaRows) {
@@ -208,15 +200,15 @@ async function handleOk() {
     const result = await editTenantApi({
       ...formState.value,
     });
-    message.success("操作成功");
+    message.success('操作成功');
     open.value = false;
-    emit("success");
+    emit('success');
 
     // 新增时显示管理员密码
     if (!props.record && result?.adminPassword) {
       Modal.info({
         content: `管理员初始密码：${result.adminPassword}，首次登录后需修改。`,
-        title: "租户创建成功",
+        title: '租户创建成功',
       });
     }
   } finally {
@@ -391,7 +383,7 @@ async function handleOk() {
         >
           <template #bodyCell="{ column, record: row }">
             <template v-if="column.dataIndex === 'packageDefault'">
-              {{ row.packageDefault === 0 ? "不限" : row.packageDefault }}
+              {{ row.packageDefault === 0 ? '不限' : row.packageDefault }}
             </template>
             <template v-if="column.key === 'custom'">
               <a-checkbox v-model:checked="row.customEnabled" @change="handleCustomToggle(row)" />

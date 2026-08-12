@@ -162,7 +162,6 @@
 
 - 用户创建前校验 `max_users`。
 - 附件上传前校验 `max_storage`。
-- 已引入应用管理模块，创建应用前校验 `max_apps`。
 - 到达 80%、90%、100% 阈值时产生通知。
 
 **验收标准**：
@@ -330,7 +329,7 @@
 - CI 已检查权限矩阵生成结果是否和仓库文件一致。
 - 已新增 `apps/server/hack/gen_api_contract.go`，从 GoFrame API 元数据、controller 绑定、路由分组和权限规则生成 `docs/generated/admin-api-contract.md` 与 `docs/generated/admin-openapi.json`。
 - 已新增接口契约测试，`go test ./...` 会检查生成文件是否和当前源码一致，并阻断 `missing` 权限进入契约。
-- 已新增前端按钮权限静态测试，覆盖套餐、租户、商业化、备份和应用管理页面的关键写操作权限码。
+- 已新增前端按钮权限静态测试，覆盖套餐、租户、商业化和备份页面的关键写操作权限码。
 
 ### P3-2 租户导入导出与备份恢复
 
@@ -403,7 +402,7 @@
 - 普通租户不能访问平台控制接口和平台统计。
 - 跨租户读写隔离通过真实 PostgreSQL 集成测试。
 - token、refresh token、在线会话支持 sessionId/jti 级失效。
-- 用户、附件、应用数等核心配额有强制拦截。
+- 用户数、存储空间等核心配额有强制拦截。
 - isolated schema 有迁移策略或明确标记为实验能力。
 - 操作日志不记录密码、token、初始管理员密码等敏感值。
 - 租户删除、停用、到期、续费行为有明确策略和回滚方案。
@@ -415,5 +414,4 @@
 - 修复前端 `refreshTokenApi` 和 `logoutApi` 的 `withCredentials` 参数位置，应该作为请求配置而不是请求体。
 - 登录页去掉演示账号下拉或改为开发环境可见。
 - Dashboard 前端按平台/租户两套卡片显示。
-- 给应用管理补真实业务域字段和发布/授权关系。
 - 给 `public.tenant.domain`、`public.tenant.package_id` 增加必要索引和唯一约束。

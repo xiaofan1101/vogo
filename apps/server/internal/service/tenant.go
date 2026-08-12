@@ -164,12 +164,11 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	var pkg struct {
 		MaxUsers   int64 `json:"maxUsers"`
 		MaxStorage int64 `json:"maxStorage"`
-		MaxApps    int64 `json:"maxApps"`
 	}
 	if packageId != "" {
 		pkgCols := dao.TenantPackage.Columns()
 		_ = dao.TenantPackage.Ctx(ctx).
-			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage, pkgCols.MaxApps).
+			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage).
 			Where(do.TenantPackage{Id: packageId}).
 			Scan(&pkg)
 	}
@@ -193,17 +192,15 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 
 	// 查询当前用量
 	stats, _ := s.Stats(ctx, tenantId)
-	var userCount, storageUsage, appCount int64
+	var userCount, storageUsage int64
 	if stats != nil {
 		userCount = stats.UserCount
 		storageUsage = stats.StorageUsage
-		appCount = stats.AppCount
 	}
 
 	quotas := []v1.TenantQuotaInfo{
 		{Key: "max_users", PackageValue: pkg.MaxUsers, CurrentUsage: userCount},
 		{Key: "max_storage", PackageValue: pkg.MaxStorage, CurrentUsage: storageUsage},
-		{Key: "max_apps", PackageValue: pkg.MaxApps, CurrentUsage: appCount},
 	}
 
 	for i, q := range quotas {
@@ -261,8 +258,6 @@ func quotaColumn(key string) (string, error) {
 		return "max_users", nil
 	case "max_storage":
 		return "max_storage", nil
-	case "max_apps":
-		return "max_apps", nil
 	default:
 		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的配额项")
 	}
@@ -365,19 +360,6 @@ func (s *sTenant) getQuotaUsage(ctx context.Context, tenantId, key string) (int6
 		}
 		val, err := g.DB().Ctx(ctx).Raw(
 			fmt.Sprintf(`SELECT COALESCE(SUM(size), 0) / 1048576 FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, table),
-			tenantId,
-		).Value()
-		if err != nil {
-			return 0, err
-		}
-		return val.Int64(), nil
-	case "max_apps":
-		table, err := s.QualifiedTable(ctx, tenantId, "sys_app")
-		if err != nil {
-			return 0, err
-		}
-		val, err := g.DB().Ctx(ctx).Raw(
-			fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, table),
 			tenantId,
 		).Value()
 		if err != nil {
@@ -535,8 +517,6 @@ func quotaDisplayName(key string) string {
 		return "用户数"
 	case "max_storage":
 		return "存储空间"
-	case "max_apps":
-		return "应用数"
 	default:
 		return key
 	}
@@ -1043,18 +1023,6 @@ func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRe
 		return nil, err
 	}
 	result.StorageUsage = storageVal.Int64()
-
-	appTable, err := s.QualifiedTable(ctx, tenantId, "sys_app")
-	if err != nil {
-		return nil, err
-	}
-	appCount, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE tenant_id = $1 AND deleted_at IS NULL`, appTable), tenantId,
-	).Value()
-	if err != nil {
-		return nil, err
-	}
-	result.AppCount = appCount.Int64()
 
 	return &result, nil
 }

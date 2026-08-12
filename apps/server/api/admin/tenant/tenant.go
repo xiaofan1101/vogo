@@ -153,7 +153,6 @@ type TenantStatsReq struct {
 type TenantStatsRes struct {
 	UserCount    int64 `json:"userCount"`
 	StorageUsage int64 `json:"storageUsage"`
-	AppCount     int64 `json:"appCount"`
 }
 
 // TenantRenewReq 租户续费请求

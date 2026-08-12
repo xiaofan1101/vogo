@@ -49,7 +49,6 @@
 | code        | varchar(50)               | 套餐编码                         |
 | max_users   | int default 0             | 最大用户数，0=不限               |
 | max_storage | bigint default 0          | 最大存储空间(MB)，0=不限         |
-| max_apps    | int default 0             | 最大应用数，0=不限               |
 | menu_ids    | json                      | 可用菜单ID列表（控制功能范围）   |
 | status      | smallint default 1        | 1启用 2停用                      |
 | sort        | int default 0             | 排序                             |
@@ -67,7 +66,7 @@
 | ----------- | ------------------------- | ---------------------------------------- |
 | id          | varchar(32)               | 主键（使用 gf guid 生成）                |
 | tenant_id   | varchar(32)               | 租户ID                                   |
-| quota_key   | varchar(50)               | 配额项（max_users/max_storage/max_apps） |
+| quota_key   | varchar(50)               | 配额项（max_users/max_storage）          |
 | quota_value | bigint                    | 覆盖值（0=不限制）                       |
 | status      | smallint default 1        | 状态                                     |
 | sort        | int default 0             | 排序                                     |
@@ -184,12 +183,12 @@
 **套餐列表页**（`/tenant/package`）：
 
 - 搜索条件：套餐名称、套餐编码、状态
-- 表格列：名称、编码、最大用户数、最大存储、最大应用数、关联租户数（可点击跳转）、状态、排序、操作
+- 表格列：名称、编码、最大用户数、最大存储、关联租户数（可点击跳转）、状态、排序、操作
 - 操作：编辑、启停
 
 **套餐编辑弹窗**：
 
-- 基本信息：名称、编码、三项配额（0=不限）、排序、状态
+- 基本信息：名称、编码、两项配额（0=不限）、排序、状态
 - 菜单树勾选：控制该套餐的功能范围（交互与角色分配菜单一致）
 - 备注
 

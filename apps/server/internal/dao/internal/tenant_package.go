@@ -26,7 +26,6 @@ type TenantPackageColumns struct {
 	Code              string //
 	MaxUsers          string // 最大用户数，0=不限
 	MaxStorage        string // 最大存储空间(MB)，0=不限
-	MaxApps           string // 最大应用数，0=不限
 	MenuIds           string // 可用菜单ID列表
 	Status            string //
 	Sort              string //
@@ -48,7 +47,6 @@ var tenantPackageColumns = TenantPackageColumns{
 	Code:              "code",
 	MaxUsers:          "max_users",
 	MaxStorage:        "max_storage",
-	MaxApps:           "max_apps",
 	MenuIds:           "menu_ids",
 	Status:            "status",
 	Sort:              "sort",

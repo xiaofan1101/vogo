@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteTenantPackageApi,
@@ -10,11 +10,11 @@ import {
   setTenantPackageStatusApi,
   syncTenantPackageApi,
   type TenantPackageApi,
-} from "#/api/tenant/package";
+} from '#/api/tenant/package';
 
-import PackageEdit from "./edit.vue";
+import PackageEdit from './edit.vue';
 
-defineOptions({ name: "TenantPackageManagement" });
+defineOptions({ name: 'TenantPackageManagement' });
 
 const loading = ref(false);
 const dataSource = ref<TenantPackageApi.Item[]>([]);
@@ -30,28 +30,27 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  name: "",
-  code: "",
+  name: '',
+  code: '',
   status: undefined as number | undefined,
 });
 
 const columns = [
-  { dataIndex: "name", title: "套餐名称" },
-  { dataIndex: "code", title: "套餐编码" },
-  { dataIndex: "maxUsers", title: "最大用户数", width: 110 },
-  { dataIndex: "maxStorage", title: "最大存储", width: 120 },
-  { dataIndex: "maxApps", title: "最大应用数", width: 110 },
-  { dataIndex: "monthlyPriceCents", title: "单月价格", width: 110 },
-  { dataIndex: "tenantCount", title: "关联租户数", width: 110 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 230 },
+  { dataIndex: 'name', title: '套餐名称' },
+  { dataIndex: 'code', title: '套餐编码' },
+  { dataIndex: 'maxUsers', title: '最大用户数', width: 110 },
+  { dataIndex: 'maxStorage', title: '最大存储', width: 120 },
+  { dataIndex: 'monthlyPriceCents', title: '单月价格', width: 110 },
+  { dataIndex: 'tenantCount', title: '关联租户数', width: 110 },
+  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'sort', title: '排序', width: 80 },
+  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
+  { fixed: 'right' as const, key: 'action', title: '操作', width: 230 },
 ];
 
 /** 格式化存储大小 */
 function formatStorage(mb: number): string {
-  if (mb === 0) return "不限";
+  if (mb === 0) return '不限';
   if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
   return `${mb} MB`;
 }
@@ -85,8 +84,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.name = "";
-  searchForm.code = "";
+  searchForm.name = '';
+  searchForm.code = '';
   searchForm.status = undefined;
   pagination.current = 1;
   loadData();
@@ -120,10 +119,10 @@ async function handleSyncSubmit() {
 function handleDelete(record: TenantPackageApi.Item) {
   Modal.confirm({
     content: `确定要删除套餐"${record.name}"吗？`,
-    title: "确认删除",
+    title: '确认删除',
     async onOk() {
       await deleteTenantPackageApi([record.id]);
-      message.success("操作成功");
+      message.success('操作成功');
       await loadData();
     },
   });
@@ -134,7 +133,7 @@ async function handleStatusChange(record: TenantPackageApi.Item, checked: boolea
   try {
     await setTenantPackageStatusApi(record.id, status);
     record.status = status;
-    message.success("操作成功");
+    message.success('操作成功');
   } catch {
     // 恢复原状态
   }
@@ -201,13 +200,10 @@ onMounted(() => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'maxUsers'">
-            {{ record.maxUsers === 0 ? "不限" : record.maxUsers }}
+            {{ record.maxUsers === 0 ? '不限' : record.maxUsers }}
           </template>
           <template v-if="column.dataIndex === 'maxStorage'">
             {{ formatStorage(record.maxStorage) }}
-          </template>
-          <template v-if="column.dataIndex === 'maxApps'">
-            {{ record.maxApps === 0 ? "不限" : record.maxApps }}
           </template>
           <template v-if="column.dataIndex === 'monthlyPriceCents'">
             ¥{{ (record.monthlyPriceCents / 100).toFixed(2) }}

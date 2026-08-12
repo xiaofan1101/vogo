@@ -42,16 +42,17 @@ func TestAdminApiModulesHaveControllerDirectories(t *testing.T) {
 	serverRoot := filepath.Clean(filepath.Join(adminDir, "..", "..", ".."))
 	apiAdminDir := filepath.Join(serverRoot, "api", "admin")
 	allowedModules := map[string]bool{
-		"commerce":  true,
-		"common":    true,
-		"content":   true,
-		"dashboard": true,
-		"devtool":   true,
-		"member":    true,
-		"monitor":   true,
-		"platform":  true,
-		"system":    true,
-		"tenant":    true,
+		"commerce":     true,
+		"common":       true,
+		"configcenter": true,
+		"content":      true,
+		"dashboard":    true,
+		"devtool":      true,
+		"member":       true,
+		"monitor":      true,
+		"platform":     true,
+		"system":       true,
+		"tenant":       true,
 	}
 
 	entries, err := os.ReadDir(apiAdminDir)

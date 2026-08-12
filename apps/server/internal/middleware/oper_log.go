@@ -47,7 +47,7 @@ func OperLog(r *ghttp.Request) {
 	requestBody := ""
 	if method == "POST" {
 		requestBody = r.GetBodyString()
-		requestBody = sanitizeBody(requestBody)
+		requestBody = sanitizeOperationBody(path, requestBody)
 		if len(requestBody) > 4096 {
 			requestBody = requestBody[:4096]
 		}
@@ -59,7 +59,8 @@ func OperLog(r *ghttp.Request) {
 	responseBuffer := r.Response.BufferString()
 
 	// 提取模块名：/admin/{module}/xxx
-	parts := strings.Split(strings.TrimPrefix(path, "/admin/"), "/")
+	normalizedPath := normalizePermissionPath(path)
+	parts := strings.Split(strings.TrimPrefix(normalizedPath, "/admin/"), "/")
 	if len(parts) < 1 {
 		return
 	}
@@ -84,7 +85,7 @@ func OperLog(r *ghttp.Request) {
 	// 响应体处理
 	responseBody := ""
 	if !(method == "GET" && action == "list") {
-		responseBody = responseBuffer
+		responseBody = sanitizeOperationBody(path, responseBuffer)
 		if len(responseBody) > 4096 {
 			responseBody = responseBody[:4096]
 		}
@@ -130,7 +131,7 @@ func OperLog(r *ghttp.Request) {
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
-	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms")
+	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true
@@ -141,21 +142,39 @@ func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 
 // sanitizeBody 脱敏请求体中的敏感字段
 func sanitizeBody(body string) string {
-	var data map[string]interface{}
+	return sanitizeOperationBody("", body)
+}
+
+func sanitizeOperationBody(path, body string) string {
+	var data any
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
 		return body
 	}
-
-	for key := range data {
-		lower := strings.ToLower(key)
-		if strings.Contains(lower, "password") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") {
-			data[key] = "***"
-		}
-	}
+	redactOperationValue(data, strings.HasPrefix(normalizePermissionPath(path), "/admin/config-center"))
 
 	result, err := json.Marshal(data)
 	if err != nil {
 		return body
 	}
 	return string(result)
+}
+
+func redactOperationValue(value any, configCenter bool) {
+	switch data := value.(type) {
+	case map[string]any:
+		for key, item := range data {
+			lower := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
+			genericSensitive := strings.Contains(lower, "password") || strings.Contains(lower, "token") || (strings.Contains(lower, "secret") && lower != "issecret")
+			configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
+			if genericSensitive || configSensitive {
+				data[key] = "***"
+				continue
+			}
+			redactOperationValue(item, configCenter)
+		}
+	case []any:
+		for _, item := range data {
+			redactOperationValue(item, configCenter)
+		}
+	}
 }

@@ -40,6 +40,24 @@ func TestBuildTenantSeedMenuAllowSetEmptyMeansNoMenu(t *testing.T) {
 	})
 }
 
+func TestBuildTenantSeedMenuAllowSetSupportsConfigCenterPackagePermissions(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		rows := []tenantMenuSeedRow{
+			{Id: 1300, Pid: 0, Name: "ConfigCenter"},
+			{Id: 1301, Pid: 1300, Name: "ConfigCenterConfig"},
+			{Id: 13104, Pid: 1301, AuthCode: "config-center:item:edit"},
+			{Id: 400, Pid: 0, Name: "Tenant"},
+		}
+
+		allowed := buildTenantSeedMenuAllowSet(rows, []int64{13104})
+
+		t.Assert(allowed[1300], true)
+		t.Assert(allowed[1301], true)
+		t.Assert(allowed[13104], true)
+		t.Assert(allowed[400], false)
+	})
+}
+
 func TestValidateTenantId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.AssertNil(validateTenantId("tenant_a01"))
@@ -131,6 +149,16 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 			"admin_user",
 			"admin_role",
 			"admin_menu",
+			"config_app",
+			"config_environment",
+			"config_cluster",
+			"config_namespace",
+			"config_namespace_link",
+			"config_item",
+			"config_release",
+			"config_release_message",
+			"config_access_key",
+			"config_instance",
 			"sys_dict_type",
 			"sys_config",
 			"sys_log",

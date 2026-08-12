@@ -152,6 +152,47 @@ func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
 	}
 }
 
+func TestPostgresConfigCenterTenantIsolationAndInstanceIdentity(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetAndMigrate(t, db)
+
+	execSQL(t, db, `
+		INSERT INTO public.tenant (id, name, schema_mode, schema_name, status)
+		VALUES
+			('tenant_cfg_a', 'Config Tenant A', 'shared', 'shared', 1),
+			('tenant_cfg_b', 'Config Tenant B', 'shared', 'shared', 1);
+	`)
+	execInTenantScope(t, db, "tenant_cfg_a", "shared", `
+		INSERT INTO config_app (id, tenant_id, app_id, name, status)
+		VALUES (920001, 'tenant_cfg_a', 'order-service', 'Order A', 1);
+	`)
+	execInTenantScope(t, db, "tenant_cfg_b", "shared", `
+		INSERT INTO config_app (id, tenant_id, app_id, name, status)
+		VALUES (920002, 'tenant_cfg_b', 'order-service', 'Order B', 1);
+	`)
+
+	assertTenantConfigAppNames(t, db, "tenant_cfg_a", []string{"Order A"})
+	assertTenantConfigAppNames(t, db, "tenant_cfg_b", []string{"Order B"})
+	execInTenantScopeExpectError(t, db, "tenant_cfg_a", "shared", `
+		INSERT INTO config_app (id, tenant_id, app_id, name, status)
+		VALUES (920003, 'tenant_cfg_a', 'order-service', 'Duplicate', 1);
+	`)
+
+	execInTenantScope(t, db, "tenant_cfg_a", "shared", `
+		INSERT INTO config_instance
+			(id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip)
+		VALUES
+			(930001, 'tenant_cfg_a', 920001, 921001, 'default', 'dc-a', 'application', 'key-1', '10.0.0.1'),
+			(930002, 'tenant_cfg_a', 920001, 921001, 'default', 'dc-b', 'application', 'key-1', '10.0.0.1');
+	`)
+	execInTenantScopeExpectError(t, db, "tenant_cfg_a", "shared", `
+		INSERT INTO config_instance
+			(id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip)
+		VALUES
+			(930003, 'tenant_cfg_a', 920001, 921001, 'default', 'dc-a', 'application', 'key-1', '10.0.0.1');
+	`)
+}
+
 func openIntegrationDB(t *testing.T) *sql.DB {
 	t.Helper()
 	dsn := strings.TrimSpace(os.Getenv(integrationDsnEnv))
@@ -259,6 +300,52 @@ func execInTenantScope(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText s
 	}
 	if err = tx.Commit(); err != nil {
 		t.Fatalf("commit scope failed: %v", err)
+	}
+}
+
+func execInTenantScopeExpectError(t *testing.T, db *sql.DB, tenantId, schemaName, sqlText string, args ...any) {
+	t.Helper()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("begin scope failed: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
+		t.Fatalf("set tenant failed: %v", err)
+	}
+	if _, err = tx.Exec("SET LOCAL search_path TO " + schemaName + ", public"); err != nil {
+		t.Fatalf("set search_path failed: %v", err)
+	}
+	if _, err = tx.Exec(sqlText, args...); err == nil {
+		t.Fatal("expected scoped SQL to fail")
+	}
+}
+
+func assertTenantConfigAppNames(t *testing.T, db *sql.DB, tenantId string, expected []string) {
+	t.Helper()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("begin scope failed: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`SELECT set_config('app.tenant_id', $1, true)`, tenantId); err != nil {
+		t.Fatalf("set tenant failed: %v", err)
+	}
+	rows, err := tx.Query(`SELECT name FROM shared.config_app WHERE app_id = 'order-service' ORDER BY name`)
+	if err != nil {
+		t.Fatalf("query config apps failed: %v", err)
+	}
+	defer rows.Close()
+	var actual []string
+	for rows.Next() {
+		var name string
+		if err = rows.Scan(&name); err != nil {
+			t.Fatalf("scan config app failed: %v", err)
+		}
+		actual = append(actual, name)
+	}
+	if strings.Join(actual, ",") != strings.Join(expected, ",") {
+		t.Fatalf("expected visible config apps %v, got %v", expected, actual)
 	}
 }
 

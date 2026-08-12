@@ -29,3 +29,12 @@ func TestHttpStatusForBusinessErrorCode(t *testing.T) {
 		t.Assert(httpStatusForErrorCode(consts.CodeDbError), http.StatusInternalServerError)
 	})
 }
+
+func TestResponseHandlerSkipsExplicitNoBodyStatuses(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.Assert(shouldSkipResponseBody(http.StatusNotModified, 0), true)
+		t.Assert(shouldSkipResponseBody(http.StatusNoContent, 0), true)
+		t.Assert(shouldSkipResponseBody(http.StatusOK, 0), false)
+		t.Assert(shouldSkipResponseBody(http.StatusOK, 10), true)
+	})
+}

@@ -1,0 +1,414 @@
+package configcenter
+
+import (
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"gopkg.in/yaml.v3"
+
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/utility"
+)
+
+func (s *Service) ItemList(ctx context.Context, namespaceID int64) ([]model.ConfigCenterItem, error) {
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		items    = make([]model.ConfigCenterItem, 0)
+	)
+	if err := dao.ConfigItem.Ctx(ctx).
+		Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
+		Fields("id,key,value,value_type,is_secret,status,sort,remark,updated_at").
+		Order("sort ASC,key ASC,id ASC").Scan(&items); err != nil {
+		return nil, err
+	}
+	published, err := s.publishedSnapshot(ctx, tenantID, namespaceID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		current := configCenterSnapshotItem{
+			Value: items[i].Value, ValueType: items[i].ValueType,
+			Secret: items[i].IsSecret, Remark: items[i].Remark,
+		}
+		previous, exists := published[items[i].Key]
+		switch {
+		case !exists:
+			items[i].ChangeType = "added"
+		case previous != current:
+			items[i].ChangeType = "modified"
+		default:
+			items[i].ChangeType = "none"
+		}
+		items[i].HasValue = items[i].Value != ""
+		if items[i].IsSecret {
+			items[i].Value = maskedSecretValue
+		}
+	}
+	return items, nil
+}
+
+func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInput) (int64, error) {
+	var (
+		tenantID  = tenantIDFromContext(ctx)
+		userID    = userIDFromContext(ctx)
+		key       = strings.TrimSpace(in.Key)
+		value     = in.Value
+		valueType = strings.ToLower(strings.TrimSpace(in.ValueType))
+	)
+	if valueType == "" {
+		valueType = "string"
+	}
+	format, err := s.namespaceFormat(ctx, tenantID, in.NamespaceId)
+	if err != nil {
+		return 0, err
+	}
+	keepExistingSecret := in.IsSecret && in.KeepSecret && in.Id > 0 && value == ""
+	if keepExistingSecret {
+		var current entity.ConfigItem
+		if err = dao.ConfigItem.Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: in.Id}).Scan(&current); err != nil {
+			return 0, err
+		}
+		if current.Id == 0 || !current.IsSecret || !strings.HasPrefix(current.Value, encryptedValuePrefix) {
+			return 0, configCenterError("仅已有敏感配置可以保留原密文")
+		}
+		if current.ValueType != valueType {
+			return 0, configCenterError("保留原密文时不能修改值类型")
+		}
+	}
+	if err = validateItemForNamespace(format, key, valueType, value, in.IsSecret, keepExistingSecret); err != nil {
+		return 0, err
+	}
+	if in.Status == 0 {
+		in.Status = 1
+	}
+	if in.IsSecret && !keepExistingSecret {
+		value, err = encryptConfigCenterValue(ctx, value)
+		if err != nil {
+			return 0, err
+		}
+	}
+
+	id := in.Id
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		data := do.ConfigItem{
+			Key: key, ValueType: valueType, IsSecret: in.IsSecret,
+			Status: in.Status, Sort: in.Sort, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
+		}
+		if !keepExistingSecret {
+			data.Value = value
+		}
+		if id > 0 {
+			result, updateErr := tx.Model(dao.ConfigItem.Table()).
+				Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: id}).
+				Data(data).Update()
+			if updateErr != nil {
+				if isUniqueViolation(updateErr) {
+					return configCenterError("配置键已存在")
+				}
+				return updateErr
+			}
+			if affected, _ := result.RowsAffected(); affected == 0 {
+				return configCenterError("配置项不存在")
+			}
+		} else {
+			id = utility.GenID()
+			data.Id = id
+			data.TenantId = tenantID
+			data.NamespaceId = in.NamespaceId
+			data.CreatedBy = userID
+			if _, insertErr := tx.Model(dao.ConfigItem.Table()).Data(data).Insert(); insertErr != nil {
+				if isUniqueViolation(insertErr) {
+					return configCenterError("配置键已存在")
+				}
+				return insertErr
+			}
+		}
+		return bumpNamespaceDraftVersion(tx, tenantID, in.NamespaceId, userID)
+	})
+	return id, err
+}
+
+func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64) error {
+	if len(ids) == 0 {
+		return configCenterError("请选择要删除的配置项")
+	}
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+	)
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		query := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).WhereIn("id", ids)
+		result, err := query.Data(do.ConfigItem{DeletedBy: userID}).Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return configCenterError("配置项不存在")
+		}
+		if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).WhereIn("id", ids).Delete(); err != nil {
+			return err
+		}
+		return bumpNamespaceDraftVersion(tx, tenantID, namespaceID, userID)
+	})
+}
+
+func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy string, items []model.ConfigCenterImportItem) (int, error) {
+	if strategy != "ignore" && strategy != "cover" {
+		return 0, configCenterError("导入策略仅支持 ignore 或 cover")
+	}
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+	)
+	format, err := s.namespaceFormat(ctx, tenantID, namespaceID)
+	if err != nil {
+		return 0, err
+	}
+	for _, item := range items {
+		if err = validateItemForNamespace(format, strings.TrimSpace(item.Key), item.ValueType, item.Value, item.IsSecret, false); err != nil {
+			return 0, err
+		}
+	}
+
+	changed := 0
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		for _, item := range items {
+			key := strings.TrimSpace(item.Key)
+			var existing struct {
+				Id int64 `json:"id"`
+			}
+			if err := tx.Model(dao.ConfigItem.Table()).Fields("id").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).Scan(&existing); err != nil {
+				return err
+			}
+			if existing.Id > 0 && strategy == "ignore" {
+				continue
+			}
+			value := item.Value
+			if item.IsSecret {
+				value, err = encryptConfigCenterValue(ctx, value)
+				if err != nil {
+					return err
+				}
+			}
+			data := do.ConfigItem{
+				Key: key, Value: value, ValueType: item.ValueType, IsSecret: item.IsSecret,
+				Status: 1, Remark: strings.TrimSpace(item.Remark), UpdatedBy: userID,
+			}
+			if existing.Id > 0 {
+				if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, Id: existing.Id}).Data(data).Update(); err != nil {
+					return err
+				}
+			} else {
+				data.Id = utility.GenID()
+				data.TenantId = tenantID
+				data.NamespaceId = namespaceID
+				data.CreatedBy = userID
+				if _, err := tx.Model(dao.ConfigItem.Table()).Data(data).Insert(); err != nil {
+					return err
+				}
+			}
+			changed++
+		}
+		if changed == 0 {
+			return nil
+		}
+		return bumpNamespaceDraftVersion(tx, tenantID, namespaceID, userID)
+	})
+	return changed, err
+}
+
+func (s *Service) ItemExport(ctx context.Context, namespaceID int64) ([]model.ConfigCenterImportItem, error) {
+	items := make([]model.ConfigCenterImportItem, 0)
+	err := dao.ConfigItem.Ctx(ctx).
+		Where(do.ConfigItem{TenantId: tenantIDFromContext(ctx), NamespaceId: namespaceID, Status: 1}).
+		Fields("key,value,value_type,is_secret,remark").Order("sort ASC,key ASC").Scan(&items)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].IsSecret {
+			items[i].Value = ""
+		}
+	}
+	return items, nil
+}
+
+func (s *Service) Search(ctx context.Context, in model.ConfigCenterSearchInput) (*model.ConfigCenterSearchOutput, error) {
+	var (
+		tenantID       = tenantIDFromContext(ctx)
+		page, pageSize = normalizePage(in.Page, in.PageSize)
+		keyword        = strings.TrimSpace(in.Keyword)
+	)
+	buildModel := func() *gdb.Model {
+		query := dao.ConfigItem.Ctx(ctx).As("i").
+			InnerJoin("config_namespace n", "n.id=i.namespace_id AND n.tenant_id=i.tenant_id AND n.deleted_at IS NULL").
+			InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=i.tenant_id AND c.deleted_at IS NULL").
+			InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=i.tenant_id AND e.deleted_at IS NULL").
+			InnerJoin("config_app a", "a.id=n.app_id AND a.tenant_id=i.tenant_id AND a.deleted_at IS NULL").
+			Where("i.tenant_id", tenantID)
+		if keyword != "" {
+			query = query.Where("i.key ILIKE ? OR (i.is_secret=FALSE AND i.value ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+		}
+		if in.AppId > 0 {
+			query = query.Where("a.id", in.AppId)
+		}
+		return query
+	}
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]model.ConfigCenterSearchItem, 0)
+	if err = buildModel().
+		Fields("a.app_id,a.name AS app_name,e.code AS environment,c.code AS cluster,n.id AS namespace_id,n.name AS namespace,i.key,i.value,i.value_type,i.is_secret,i.updated_at AS last_modified").
+		Order("i.updated_at DESC").Limit((page-1)*pageSize, pageSize).Scan(&items); err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].IsSecret {
+			items[i].Value = maskedSecretValue
+		}
+	}
+	return &model.ConfigCenterSearchOutput{Items: items, Total: total}, nil
+}
+
+func (s *Service) namespaceFormat(ctx context.Context, tenantID string, namespaceID int64) (string, error) {
+	var namespace struct {
+		Format string `json:"format"`
+	}
+	if err := dao.ConfigNamespace.Ctx(ctx).Fields("format").Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil {
+		return "", err
+	}
+	if namespace.Format == "" {
+		return "", configCenterError("命名空间不存在")
+	}
+	return namespace.Format, nil
+}
+
+func validateItemForNamespace(format, key, valueType, value string, secret, keepSecret bool) error {
+	if format == "properties" {
+		if !itemKeyPattern.MatchString(key) {
+			return configCenterError("配置键格式无效")
+		}
+	} else if key != "content" {
+		return configCenterError("非 properties 命名空间的配置键固定为 content")
+	}
+	if keepSecret {
+		return nil
+	}
+	if secret && value == "" {
+		return configCenterError("敏感配置值不能为空")
+	}
+	if err := validateConfigCenterValue(valueType, value); err != nil {
+		return configCenterError(err.Error())
+	}
+	switch format {
+	case "json":
+		if !json.Valid([]byte(value)) {
+			return configCenterError("命名空间内容不是有效 JSON")
+		}
+	case "yaml", "yml":
+		var target any
+		if err := yaml.Unmarshal([]byte(value), &target); err != nil {
+			return configCenterError("命名空间内容不是有效 YAML")
+		}
+	case "xml":
+		if strings.TrimSpace(value) == "" {
+			return configCenterError("命名空间内容不是有效 XML")
+		}
+		decoder := xml.NewDecoder(strings.NewReader(value))
+		for {
+			if _, err := decoder.Token(); err != nil {
+				if err == io.EOF {
+					break
+				}
+				return configCenterError("命名空间内容不是有效 XML")
+			}
+		}
+	}
+	return nil
+}
+
+func bumpNamespaceDraftVersion(tx gdb.TX, tenantID string, namespaceID, userID int64) error {
+	result, err := tx.Model(dao.ConfigNamespace.Table()).
+		Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).
+		Data(do.ConfigNamespace{DraftVersion: gdb.Raw("draft_version + 1"), UpdatedBy: userID}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return configCenterError("命名空间不存在")
+	}
+	return nil
+}
+
+func (s *Service) publishedSnapshot(ctx context.Context, tenantID string, namespaceID int64) (configCenterSnapshot, error) {
+	var namespace entity.ConfigNamespace
+	if err := dao.ConfigNamespace.Ctx(ctx).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil {
+		return nil, err
+	}
+	if namespace.Id == 0 {
+		return nil, configCenterError("命名空间不存在")
+	}
+	if namespace.CurrentReleaseId == 0 {
+		return configCenterSnapshot{}, nil
+	}
+	var release entity.ConfigRelease
+	if err := dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentReleaseId}).Scan(&release); err != nil {
+		return nil, err
+	}
+	return decodeConfigCenterSnapshot(release.Snapshot)
+}
+
+func (s *Service) workspaceSnapshot(ctx context.Context, tenantID string, namespaceID int64) (configCenterSnapshot, error) {
+	var rows []struct {
+		Key       string `json:"key"`
+		Value     string `json:"value"`
+		ValueType string `json:"value_type"`
+		IsSecret  bool   `json:"is_secret"`
+		Remark    string `json:"remark"`
+	}
+	if err := dao.ConfigItem.Ctx(ctx).
+		Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Status: 1}).
+		Fields("key,value,value_type,is_secret,remark").Order("sort ASC,key ASC").Scan(&rows); err != nil {
+		return nil, err
+	}
+	snapshot := make(configCenterSnapshot, len(rows))
+	for _, row := range rows {
+		snapshot[row.Key] = configCenterSnapshotItem{Value: row.Value, ValueType: row.ValueType, Secret: row.IsSecret, Remark: row.Remark}
+	}
+	return snapshot, nil
+}
+
+func decodeConfigCenterSnapshot(value *gjson.Json) (configCenterSnapshot, error) {
+	if value == nil || value.IsNil() {
+		return configCenterSnapshot{}, nil
+	}
+	var snapshot configCenterSnapshot
+	if err := value.Scan(&snapshot); err != nil {
+		return nil, err
+	}
+	if snapshot == nil {
+		snapshot = configCenterSnapshot{}
+	}
+	return snapshot, nil
+}
+
+func sortedSnapshotKeys(snapshot configCenterSnapshot) []string {
+	keys := make([]string, 0, len(snapshot))
+	for key := range snapshot {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}

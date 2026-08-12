@@ -24,8 +24,8 @@ type JsonResponse struct {
 func ResponseHandler(r *ghttp.Request) {
 	r.Middleware.Next()
 
-	// 已经有自定义的响应内容，不再包装
-	if r.Response.BufferLength() > 0 {
+	// 已经有自定义响应内容，或明确要求无正文时，不再包装。
+	if shouldSkipResponseBody(r.Response.Status, r.Response.BufferLength()) {
 		return
 	}
 
@@ -64,6 +64,10 @@ func ResponseHandler(r *ghttp.Request) {
 		Timestamp: time.Now().UnixMilli(),
 		TraceId:   traceId,
 	})
+}
+
+func shouldSkipResponseBody(status, bufferLength int) bool {
+	return bufferLength > 0 || status == http.StatusNotModified || status == http.StatusNoContent
 }
 
 func httpStatusForErrorCode(code int) int {

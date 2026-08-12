@@ -396,6 +396,195 @@ CREATE TABLE shared.app_config (
     deleted_at timestamp with time zone,
     CONSTRAINT app_config_pkey PRIMARY KEY (id)
 );
+-- shared.config_app
+CREATE TABLE shared.config_app (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    owner character varying(128) DEFAULT ''::character varying NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_app_pkey PRIMARY KEY (id)
+);
+-- shared.config_environment
+CREATE TABLE shared.config_environment (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id bigint NOT NULL,
+    code character varying(32) NOT NULL,
+    name character varying(64) NOT NULL,
+    require_approval boolean DEFAULT false NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_environment_pkey PRIMARY KEY (id)
+);
+-- shared.config_cluster
+CREATE TABLE shared.config_cluster (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    environment_id bigint NOT NULL,
+    code character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    data_center character varying(64) DEFAULT ''::character varying NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_cluster_pkey PRIMARY KEY (id)
+);
+-- shared.config_namespace
+CREATE TABLE shared.config_namespace (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id bigint NOT NULL,
+    cluster_id bigint NOT NULL,
+    name character varying(128) NOT NULL,
+    format character varying(16) DEFAULT 'properties'::character varying NOT NULL,
+    is_public boolean DEFAULT false NOT NULL,
+    current_release_id bigint,
+    current_gray_release_id bigint,
+    draft_version bigint DEFAULT 0 NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_namespace_pkey PRIMARY KEY (id)
+);
+-- shared.config_namespace_link
+CREATE TABLE shared.config_namespace_link (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    target_cluster_id bigint NOT NULL,
+    source_namespace_id bigint NOT NULL,
+    namespace_name character varying(128) NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_namespace_link_pkey PRIMARY KEY (id)
+);
+-- shared.config_item
+CREATE TABLE shared.config_item (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    namespace_id bigint NOT NULL,
+    key character varying(256) NOT NULL,
+    value text DEFAULT ''::text NOT NULL,
+    value_type character varying(16) DEFAULT 'string'::character varying NOT NULL,
+    is_secret boolean DEFAULT false NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_item_pkey PRIMARY KEY (id)
+);
+-- shared.config_release
+CREATE TABLE shared.config_release (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    namespace_id bigint NOT NULL,
+    release_key character varying(64) NOT NULL,
+    version bigint NOT NULL,
+    source_draft_version bigint DEFAULT 0 NOT NULL,
+    title character varying(128) NOT NULL,
+    comment text DEFAULT ''::text NOT NULL,
+    release_type character varying(16) DEFAULT 'normal'::character varying NOT NULL,
+    snapshot jsonb DEFAULT '{}'::jsonb NOT NULL,
+    checksum character varying(64) NOT NULL,
+    gray_rule jsonb DEFAULT '{}'::jsonb NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    base_release_id bigint,
+    requested_by bigint,
+    reviewed_by bigint,
+    review_comment text DEFAULT ''::text NOT NULL,
+    requested_at timestamp with time zone DEFAULT now(),
+    reviewed_at timestamp with time zone,
+    published_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT config_release_pkey PRIMARY KEY (id)
+);
+-- shared.config_release_message
+CREATE TABLE shared.config_release_message (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id bigint NOT NULL,
+    environment_id bigint NOT NULL,
+    cluster_id bigint NOT NULL,
+    namespace_id bigint NOT NULL,
+    namespace_name character varying(128) NOT NULL,
+    release_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT config_release_message_pkey PRIMARY KEY (id)
+);
+-- shared.config_access_key
+CREATE TABLE shared.config_access_key (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id bigint NOT NULL,
+    environment_id bigint NOT NULL,
+    key_id character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    secret_hash character varying(64) NOT NULL,
+    namespace_scopes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    expires_at timestamp with time zone,
+    last_used_at timestamp with time zone,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone,
+    CONSTRAINT config_access_key_pkey PRIMARY KEY (id)
+);
+-- shared.config_instance
+CREATE TABLE shared.config_instance (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    app_id bigint NOT NULL,
+    environment_id bigint NOT NULL,
+    cluster_name character varying(64) NOT NULL,
+    data_center character varying(64) DEFAULT ''::character varying NOT NULL,
+    namespace_name character varying(128) NOT NULL,
+    key_id character varying(64) NOT NULL,
+    client_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    labels jsonb DEFAULT '{}'::jsonb NOT NULL,
+    release_key character varying(64) DEFAULT ''::character varying NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT config_instance_pkey PRIMARY KEY (id)
+);
 -- shared.sys_cron
 CREATE TABLE shared.sys_cron (
     id bigint NOT NULL,
@@ -675,6 +864,39 @@ CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_i
 CREATE UNIQUE INDEX uk_sys_config_key ON shared.sys_config USING btree (tenant_id, key) WHERE (deleted_at IS NULL);
 -- shared.app_config indexes
 CREATE UNIQUE INDEX uk_app_config_key ON shared.app_config USING btree (config_key) WHERE (deleted_at IS NULL);
+-- shared.config_app indexes
+CREATE INDEX idx_config_app_tenant_id ON shared.config_app USING btree (tenant_id);
+CREATE UNIQUE INDEX uk_config_app_id ON shared.config_app USING btree (tenant_id, app_id) WHERE (deleted_at IS NULL);
+-- shared.config_environment indexes
+CREATE INDEX idx_config_environment_app ON shared.config_environment USING btree (tenant_id, app_id);
+CREATE UNIQUE INDEX uk_config_environment_code ON shared.config_environment USING btree (tenant_id, app_id, code) WHERE (deleted_at IS NULL);
+-- shared.config_cluster indexes
+CREATE INDEX idx_config_cluster_environment ON shared.config_cluster USING btree (tenant_id, environment_id);
+CREATE UNIQUE INDEX uk_config_cluster_code ON shared.config_cluster USING btree (tenant_id, environment_id, code, data_center) WHERE (deleted_at IS NULL);
+-- shared.config_namespace indexes
+CREATE INDEX idx_config_namespace_app ON shared.config_namespace USING btree (tenant_id, app_id);
+CREATE INDEX idx_config_namespace_cluster ON shared.config_namespace USING btree (tenant_id, cluster_id);
+CREATE UNIQUE INDEX uk_config_namespace_name ON shared.config_namespace USING btree (tenant_id, cluster_id, name) WHERE (deleted_at IS NULL);
+-- shared.config_namespace_link indexes
+CREATE INDEX idx_config_namespace_link_source ON shared.config_namespace_link USING btree (tenant_id, source_namespace_id);
+CREATE UNIQUE INDEX uk_config_namespace_link_target ON shared.config_namespace_link USING btree (tenant_id, target_cluster_id, namespace_name) WHERE (deleted_at IS NULL);
+-- shared.config_item indexes
+CREATE INDEX idx_config_item_namespace ON shared.config_item USING btree (tenant_id, namespace_id);
+CREATE INDEX idx_config_item_search ON shared.config_item USING btree (tenant_id, key);
+CREATE UNIQUE INDEX uk_config_item_key ON shared.config_item USING btree (tenant_id, namespace_id, key) WHERE (deleted_at IS NULL);
+-- shared.config_release indexes
+CREATE INDEX idx_config_release_namespace ON shared.config_release USING btree (tenant_id, namespace_id, version DESC);
+CREATE INDEX idx_config_release_status ON shared.config_release USING btree (tenant_id, status, created_at DESC);
+CREATE UNIQUE INDEX uk_config_release_key ON shared.config_release USING btree (tenant_id, release_key);
+CREATE UNIQUE INDEX uk_config_release_version ON shared.config_release USING btree (tenant_id, namespace_id, version);
+-- shared.config_release_message indexes
+CREATE INDEX idx_config_release_message_scope ON shared.config_release_message USING btree (tenant_id, app_id, environment_id, cluster_id, id);
+-- shared.config_access_key indexes
+CREATE INDEX idx_config_access_key_app ON shared.config_access_key USING btree (tenant_id, app_id, environment_id);
+CREATE UNIQUE INDEX uk_config_access_key_id ON shared.config_access_key USING btree (tenant_id, key_id) WHERE (deleted_at IS NULL);
+-- shared.config_instance indexes
+CREATE INDEX idx_config_instance_seen ON shared.config_instance USING btree (tenant_id, last_seen_at DESC);
+CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip);
 -- shared.sys_cron indexes
 CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
 -- shared.sys_cron_log indexes
@@ -771,6 +993,36 @@ ALTER TABLE shared.sys_attachment_delete_queue FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_config ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_config ON shared.sys_config USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_config FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_app ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_app ON shared.config_app USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_app FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_environment ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_environment ON shared.config_environment USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_environment FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_cluster ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_cluster ON shared.config_cluster USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_cluster FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_namespace ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_namespace ON shared.config_namespace USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_namespace FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_namespace_link ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_namespace_link ON shared.config_namespace_link USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_namespace_link FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_item ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_item ON shared.config_item USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_item FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_release ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_release ON shared.config_release USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_release FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_release_message ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_release_message ON shared.config_release_message USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_release_message FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_access_key ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_access_key ON shared.config_access_key USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_access_key FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.config_instance ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_config_instance ON shared.config_instance USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.config_instance FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_cron ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_cron ON shared.sys_cron USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_cron FORCE ROW LEVEL SECURITY;
@@ -881,6 +1133,24 @@ COMMENT ON TABLE shared.sys_attachment IS '附件表';
 COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件远端对象延迟删除队列表';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
 COMMENT ON TABLE shared.app_config IS '应用配置表';
+COMMENT ON TABLE shared.config_app IS '租户配置中心应用表';
+COMMENT ON TABLE shared.config_environment IS '配置中心应用环境表';
+COMMENT ON COLUMN shared.config_environment.require_approval IS '发布是否必须由另一名管理员审批';
+COMMENT ON TABLE shared.config_cluster IS '配置中心环境集群表';
+COMMENT ON COLUMN shared.config_cluster.data_center IS '数据中心标识，空值表示默认数据中心';
+COMMENT ON TABLE shared.config_namespace IS '配置中心命名空间表';
+COMMENT ON COLUMN shared.config_namespace.is_public IS '是否允许同租户其他应用关联';
+COMMENT ON TABLE shared.config_namespace_link IS '同租户共享命名空间关联表';
+COMMENT ON TABLE shared.config_item IS '配置中心工作区草稿配置项';
+COMMENT ON COLUMN shared.config_item.is_secret IS '配置值是否加密存储并在管理端遮蔽';
+COMMENT ON TABLE shared.config_release IS '配置中心不可变发布快照';
+COMMENT ON COLUMN shared.config_release.release_type IS '发布类型: normal/gray/rollback';
+COMMENT ON COLUMN shared.config_release.source_draft_version IS '创建发布时的草稿版本，用于避免回滚覆盖后续编辑';
+COMMENT ON COLUMN shared.config_release.status IS '状态: pending/published/rejected/stopped';
+COMMENT ON TABLE shared.config_release_message IS '客户端长轮询发布通知消息';
+COMMENT ON TABLE shared.config_access_key IS '租户应用客户端接入密钥';
+COMMENT ON TABLE shared.config_instance IS '配置客户端实例与版本上报';
+COMMENT ON COLUMN shared.config_instance.data_center IS '客户端请求的数据中心标识';
 COMMENT ON TABLE shared.sys_cron IS '定时任务表';
 COMMENT ON TABLE shared.sys_cron_log IS '定时任务执行日志';
 COMMENT ON TABLE shared.sys_dict_data IS '字典数据表';
@@ -939,7 +1209,7 @@ VALUES
   (120075, 'default', 'object-storage', 'OSS Endpoint', 'upload.oss.endpoint', '', 'string', 1, 5, 'OSS Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120076, 'default', 'object-storage', 'OSS Bucket', 'upload.oss.bucket', '', 'string', 1, 6, 'OSS Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120077, 'default', 'object-storage', 'OSS 公开访问域名', 'upload.oss.publicBaseUrl', '', 'string', 1, 7, 'OSS 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,attachment,cron,notice,member,cms', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
@@ -961,6 +1231,10 @@ VALUES
   (212, 'default', 200, 2, '0/200/', 'AccountLockManagement', '账号锁定', '/system/account-lock', '#/views/system/account-lock/index.vue', 'lucide:lock-keyhole', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1302, 'default', 1300, 2, '0/1300/', 'ConfigCenterRelease', '发布管理', '/config-center/releases', '#/views/config-center/releases/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1303, 'default', 1300, 2, '0/1300/', 'ConfigCenterAccess', '接入管理', '/config-center/access', '#/views/config-center/access/index.vue', 'lucide:key-round', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1032,6 +1306,22 @@ VALUES
   (12011, 'default', 1201, 3, '0/200/1201/', 'AppConfigAdd', '新增应用配置', '', '', '', 3, 'system:app-config:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (12012, 'default', 1201, 3, '0/200/1201/', 'AppConfigEdit', '编辑应用配置', '', '', '', 3, 'system:app-config:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (12013, 'default', 1201, 3, '0/200/1201/', 'AppConfigDelete', '删除应用配置', '', '', '', 3, 'system:app-config:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13100, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterAppList', '查看配置应用', '', '', '', 3, 'config-center:app:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13101, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterAppManage', '管理配置应用', '', '', '', 3, 'config-center:app:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13102, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterNamespaceManage', '管理环境集群及命名空间', '', '', '', 3, 'config-center:namespace:manage', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13103, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterItemList', '查看配置项', '', '', '', 3, 'config-center:item:list', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13104, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterItemEdit', '编辑配置项', '', '', '', 3, 'config-center:item:edit', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13105, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterImportExport', '导入导出配置', '', '', '', 3, 'config-center:item:import-export', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13106, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterSharedManage', '管理共享命名空间', '', '', '', 3, 'config-center:shared:manage', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13107, 'default', 1301, 3, '0/1300/1301/', 'ConfigCenterSearch', '全局搜索配置', '', '', '', 3, 'config-center:search', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13110, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterReleaseList', '查看发布记录', '', '', '', 3, 'config-center:release:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13111, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterReleasePublish', '发布配置', '', '', '', 3, 'config-center:release:publish', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13112, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterReleaseReview', '审批发布', '', '', '', 3, 'config-center:release:review', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13113, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterReleaseRollback', '回滚配置', '', '', '', 3, 'config-center:release:rollback', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13114, 'default', 1302, 3, '0/1300/1302/', 'ConfigCenterGrayRelease', '管理灰度发布', '', '', '', 3, 'config-center:release:gray', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13120, 'default', 1303, 3, '0/1300/1303/', 'ConfigCenterAccessList', '查看接入密钥', '', '', '', 3, 'config-center:access:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13121, 'default', 1303, 3, '0/1300/1303/', 'ConfigCenterAccessManage', '管理接入密钥', '', '', '', 3, 'config-center:access:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (13122, 'default', 1303, 3, '0/1300/1303/', 'ConfigCenterInstanceList', '查看客户端实例', '', '', '', 3, 'config-center:instance:list', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2082, 'default', 208, 3, '0/200/208/', 'AttachmentDelete', '删除文件', '', '', '', 3, 'system:attachment:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1317,7 +1607,27 @@ VALUES
   (15002, 'default', 1, 12010, NOW()),
   (15003, 'default', 1, 12011, NOW()),
   (15004, 'default', 1, 12012, NOW()),
-  (15005, 'default', 1, 12013, NOW());
+  (15005, 'default', 1, 12013, NOW()),
+  (16000, 'default', 1, 1300, NOW()),
+  (16001, 'default', 1, 1301, NOW()),
+  (16002, 'default', 1, 1302, NOW()),
+  (16003, 'default', 1, 1303, NOW()),
+  (16010, 'default', 1, 13100, NOW()),
+  (16011, 'default', 1, 13101, NOW()),
+  (16012, 'default', 1, 13102, NOW()),
+  (16013, 'default', 1, 13103, NOW()),
+  (16014, 'default', 1, 13104, NOW()),
+  (16015, 'default', 1, 13105, NOW()),
+  (16016, 'default', 1, 13106, NOW()),
+  (16017, 'default', 1, 13107, NOW()),
+  (16020, 'default', 1, 13110, NOW()),
+  (16021, 'default', 1, 13111, NOW()),
+  (16022, 'default', 1, 13112, NOW()),
+  (16023, 'default', 1, 13113, NOW()),
+  (16024, 'default', 1, 13114, NOW()),
+  (16030, 'default', 1, 13120, NOW()),
+  (16031, 'default', 1, 13121, NOW()),
+  (16032, 'default', 1, 13122, NOW());
 -- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at

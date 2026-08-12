@@ -12,12 +12,12 @@ function readSource(relativePath: string) {
 }
 
 describe('config menu separation', () => {
-  it('keeps system config separate and exposes app config', () => {
+  it('keeps system and app config separate from the tenant config center', () => {
     const systemRoute = readSource('../../router/routes/modules/system.ts');
     const systemConfigPage = readSource('../system/config/index.vue');
     const systemConfigApi = readSource('../../api/system/config.ts');
 
-    expect(systemRoute).toContain('title: "系统配置"');
+    expect(systemRoute).toContain("title: '系统配置'");
     expect(systemConfigPage).toContain('系统配置');
     expect(systemConfigPage).toContain('基础配置');
     expect(systemConfigPage).toContain('安全策略');
@@ -46,7 +46,7 @@ describe('config menu separation', () => {
     expect(systemConfigPage).not.toContain('ClamAV');
     expect(systemConfigPage).not.toContain('upload.scan.clamav');
 
-    expect(existsSync(routePath('../../router/routes/modules/config-center.ts'))).toBe(false);
+    expect(existsSync(routePath('../../router/routes/modules/config-center.ts'))).toBe(true);
     expect(existsSync(routePath('../../api/system/app-config.ts'))).toBe(true);
     expect(existsSync(routePath('../system/app-config/index.vue'))).toBe(true);
 
@@ -55,8 +55,8 @@ describe('config menu separation', () => {
     const appConfigTable = readSource('../system/app-config/components/app-config-table.vue');
     const sharedSql = readSource('../../../../../apps/server/manifest/sql/shared.sql');
 
-    expect(systemRoute).toContain('title: "应用配置"');
-    expect(systemRoute).toContain('path: "/system/app-config"');
+    expect(systemRoute).toContain("title: '应用配置'");
+    expect(systemRoute).toContain("path: '/system/app-config'");
     expect(appConfigApi).toContain('"/admin/app-config/list"');
     expect(appConfigApi).toContain('"/admin/app-config/edit"');
     expect(appConfigApi).toContain('configKey: string');
@@ -74,18 +74,57 @@ describe('config menu separation', () => {
     expect(sharedSql).toContain("'upload.s3.endpoint'");
     expect(sharedSql).toContain('CREATE TABLE shared.app_config');
     expect(sharedSql).toContain('uk_app_config_key ON shared.app_config USING btree (config_key)');
-    expect(sharedSql).not.toContain('CREATE TABLE shared.config_center');
-    expect(sharedSql).not.toContain('idx_config_center_app');
-    expect(sharedSql).not.toContain('idx_config_center_namespace');
-    expect(sharedSql).not.toContain('idx_config_center_tenant_id');
-    expect(sharedSql).not.toContain('tenant_isolation_config_center');
+    expect(sharedSql).toContain('CREATE TABLE shared.config_app');
+    expect(sharedSql).toContain('CREATE TABLE shared.config_namespace');
+    expect(sharedSql).toContain('CREATE TABLE shared.config_release');
+    expect(sharedSql).toContain('idx_config_app_tenant_id');
+    expect(sharedSql).toContain('tenant_isolation_config_app');
     expect(sharedSql).toContain("'AppConfigManagement', '应用配置', '/system/app-config'");
     expect(sharedSql).toContain("'system:app-config:list'");
-    expect(sharedSql).not.toContain("'ConfigCenter', '配置中心', '/config-center'");
-    expect(sharedSql).not.toContain("'/config-center/config'");
-    expect(sharedSql).not.toContain("'config-center:config:list'");
+    expect(sharedSql).toContain("'ConfigCenter', '配置中心', '/config-center'");
+    expect(sharedSql).toContain("'/config-center/config'");
+    expect(sharedSql).toContain("'config-center:app:list'");
     expect(sharedSql).not.toContain('病毒扫描');
     expect(sharedSql).not.toContain('ClamAV');
     expect(sharedSql).not.toContain('upload.scan.clamav');
+
+    const configCenterRoute = readSource('../../router/routes/modules/config-center.ts');
+    const configCenterApi = readSource('../../api/config-center/index.ts');
+    const configCenterConfigPage = readSource('../config-center/config/index.vue');
+    const configCenterReleasePage = readSource('../config-center/releases/index.vue');
+    const configCenterAccessPage = readSource('../config-center/access/index.vue');
+    const clientApi = readSource('../../../../../apps/server/api/api/config/v1/config.go');
+
+    expect(configCenterRoute).toContain("title: '配置中心'");
+    expect(configCenterRoute).toContain("path: '/config-center/config'");
+    expect(configCenterRoute).toContain("path: '/config-center/releases'");
+    expect(configCenterRoute).toContain("path: '/config-center/access'");
+    expect(configCenterApi).toContain("const base = '/admin/config-center'");
+    expect(configCenterConfigPage).toContain('ConfigCenterConfig');
+    expect(configCenterConfigPage).toContain('共享命名空间');
+    expect(configCenterConfigPage).toContain('灰度发布');
+    expect(configCenterConfigPage).not.toContain(':image="null"');
+    expect(configCenterReleasePage).toContain('ConfigCenterRelease');
+    expect(configCenterReleasePage).toContain('通过发布申请');
+    expect(configCenterAccessPage).toContain('ConfigCenterAccess');
+    expect(configCenterAccessPage).toContain('令牌只显示这一次');
+    expect(clientApi).toContain('/configs/{appId}/{cluster}/{namespace}');
+    expect(clientApi).toContain('/configfiles/{format}/{appId}/{cluster}/{namespace}');
+    expect(clientApi).toContain('/notifications/v2');
+    expect(clientApi).not.toContain('/config/configurations');
+  });
+
+  it('creates namespaces from the selected cluster context', () => {
+    const configCenterApi = readSource('../../api/config-center/index.ts');
+    const configCenterConfigPage = readSource('../config-center/config/index.vue');
+
+    expect(configCenterApi).toMatch(/interface NamespaceSaveInput \{[^}]*clusterId: string;/s);
+    expect(configCenterApi).not.toMatch(/interface NamespaceSaveInput \{[^}]*appId:/s);
+    expect(configCenterConfigPage).toContain(':disabled="!selectedCluster"');
+    expect(configCenterConfigPage).toContain('label="所属位置"');
+    expect(configCenterConfigPage).toContain('namespaceParentLabel');
+    expect(configCenterConfigPage).toContain('const clusterId = selectedClusterId.value');
+    expect(configCenterConfigPage).toContain('clusterId,');
+    expect(configCenterConfigPage).not.toContain('appId: selectedAppId.value,\n        clusterId');
   });
 });

@@ -186,6 +186,17 @@ CREATE TABLE public.tenant_package (
     monthly_price_cents bigint DEFAULT 0 NOT NULL,
     CONSTRAINT tenant_package_pkey PRIMARY KEY (id)
 );
+-- public.config_access_key_locator
+CREATE TABLE public.config_access_key_locator (
+    key_id character varying(64) NOT NULL,
+    tenant_id character varying(32) NOT NULL,
+    app_id bigint NOT NULL,
+    environment_id bigint NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now(),
+    CONSTRAINT config_access_key_locator_pkey PRIMARY KEY (key_id)
+);
 -- public.tenant_package_sync_record
 CREATE TABLE public.tenant_package_sync_record (
     id character varying(32) NOT NULL,
@@ -328,6 +339,8 @@ CREATE INDEX idx_tenant_order_status ON public.tenant_order USING btree (status)
 CREATE INDEX idx_tenant_order_tenant ON public.tenant_order USING btree (tenant_id);
 -- public.tenant_package indexes
 CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree (code) WHERE (deleted_at IS NULL);
+-- public.config_access_key_locator indexes
+CREATE INDEX idx_config_access_key_locator_tenant ON public.config_access_key_locator USING btree (tenant_id, app_id, environment_id);
 -- public.tenant_package_sync_record indexes
 CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);
 CREATE INDEX idx_tenant_package_sync_package ON public.tenant_package_sync_record USING btree (package_id);
@@ -386,6 +399,7 @@ COMMENT ON COLUMN public.tenant_invoice.file_url IS '电子发票文件地址';
 COMMENT ON TABLE public.tenant_order IS '租户订单表';
 COMMENT ON COLUMN public.tenant_order.status IS '状态: 1待支付 2已支付 3已关闭';
 COMMENT ON TABLE public.tenant_package IS '租户套餐表';
+COMMENT ON TABLE public.config_access_key_locator IS '配置中心接入密钥租户定位索引，不保存密钥或配置内容';
 COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';
 COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)，0=不限';
 COMMENT ON COLUMN public.tenant_package.menu_ids IS '可用菜单ID列表';

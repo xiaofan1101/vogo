@@ -67,10 +67,14 @@ func TestInitialSqlSeparatesSystemConfigAndAppConfigMenu(t *testing.T) {
 		t.Assert(strings.Contains(sql, "uk_app_config_key ON shared.app_config USING btree (config_key)"), true)
 		t.Assert(strings.Contains(sql, "seed: shared.sys_config"), true)
 		t.Assert(strings.Contains(sql, "'security.login.maxFailedAttempts'"), true)
-		t.Assert(strings.Contains(sql, "'ConfigCenter', '配置中心', '/config-center'"), false)
+		t.Assert(strings.Contains(sql, "CREATE TABLE shared.config_app"), true)
+		t.Assert(strings.Contains(sql, "CREATE TABLE shared.config_namespace"), true)
+		t.Assert(strings.Contains(sql, "ALTER TABLE shared.config_app ENABLE ROW LEVEL SECURITY"), true)
+		t.Assert(strings.Contains(sql, "tenant_isolation_config_app"), true)
+		t.Assert(strings.Contains(sql, "'ConfigCenter', '配置中心', '/config-center'"), true)
 		t.Assert(strings.Contains(sql, "'AppConfigManagement', '应用配置', '/system/app-config'"), true)
 		t.Assert(strings.Contains(sql, "'system:app-config:list'"), true)
-		t.Assert(strings.Contains(sql, "'config-center:config:list'"), false)
+		t.Assert(strings.Contains(sql, "'config-center:app:list'"), true)
 	})
 }
 

@@ -17,6 +17,7 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 
 		requiredPublic := []string{
 			"CREATE SCHEMA IF NOT EXISTS public",
+			"CREATE TABLE public.config_access_key_locator",
 			"CREATE TABLE public.tenant",
 			"CREATE TABLE public.tenant_package",
 			"CREATE TABLE public.tenant_schema_version",
@@ -40,6 +41,19 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE shared.admin_user",
 			"CREATE TABLE shared.admin_role_dept",
 			"CREATE TABLE shared.admin_user_data_scope",
+			"CREATE TABLE shared.app_config",
+			"CREATE TABLE shared.config_app",
+			"CREATE TABLE shared.config_environment",
+			"CREATE TABLE shared.config_cluster",
+			"CREATE TABLE shared.config_namespace",
+			"CREATE TABLE shared.config_namespace_link",
+			"CREATE TABLE shared.config_item",
+			"CREATE TABLE shared.config_release",
+			"CREATE TABLE shared.config_release_message",
+			"CREATE TABLE shared.config_access_key",
+			"CREATE TABLE shared.config_instance",
+			"data_center character varying(64) DEFAULT ''::character varying NOT NULL",
+			"CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING btree (tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip)",
 			"CREATE TABLE shared.sys_log",
 			"CREATE TABLE shared.sys_attachment_delete_queue",
 			"CREATE TABLE shared.sys_cron_log",
@@ -56,6 +70,13 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"'system:cron-log:list'",
 			"'system:migration:list'",
 			"'system:storage:list'",
+			"'config-center:app:list'",
+			"'config-center:release:publish'",
+			"'config-center:access:manage'",
+			"(1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center'",
+			"#/views/config-center/config/index.vue",
+			"#/views/config-center/releases/index.vue",
+			"#/views/config-center/access/index.vue",
 			"(200, 'default', 0, 1, '0/', 'System', '系统管理', '/system', '', 'lucide:settings', 1, '', '', FALSE, FALSE, 1, 1",
 			"(300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2",
 			"(400, 'default', 0, 1, '0/', 'Tenant', '租户管理', '/tenant', '', 'lucide:building-2', 1, '', '', FALSE, FALSE, 1, 3",
@@ -116,6 +137,40 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 		for _, needle := range forbidden {
 			t.Assert(strings.Contains(publicSQL, needle), false)
 			t.Assert(strings.Contains(sharedSQL, needle), false)
+		}
+
+		for _, table := range []string{
+			"config_app",
+			"config_environment",
+			"config_cluster",
+			"config_namespace",
+			"config_namespace_link",
+			"config_item",
+			"config_release",
+			"config_release_message",
+			"config_access_key",
+			"config_instance",
+		} {
+			t.Assert(strings.Contains(sharedSQL, "ALTER TABLE shared."+table+" ENABLE ROW LEVEL SECURITY"), true)
+			t.Assert(strings.Contains(sharedSQL, "ALTER TABLE shared."+table+" FORCE ROW LEVEL SECURITY"), true)
+			t.Assert(strings.Contains(sharedSQL, "CREATE POLICY tenant_isolation_"+table), true)
+		}
+	})
+}
+
+func TestConfigAccessKeyLocatorContainsRoutingDataOnly(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")
+		re := regexp.MustCompile(`(?is)CREATE TABLE public\.config_access_key_locator\s*\((.*?)\);`)
+		match := re.FindStringSubmatch(publicSQL)
+		t.Assert(len(match), 2)
+
+		definition := strings.ToLower(match[1])
+		for _, column := range []string{"key_id", "tenant_id", "app_id", "environment_id", "status"} {
+			t.Assert(strings.Contains(definition, column), true)
+		}
+		for _, forbidden := range []string{"secret", "hash", "value", "snapshot", "config_content"} {
+			t.Assert(strings.Contains(definition, forbidden), false)
 		}
 	})
 }

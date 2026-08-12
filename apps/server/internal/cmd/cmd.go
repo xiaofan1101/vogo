@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/os/gres"
 
 	admin "vogo/internal/controller/admin"
+	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
 	"vogo/internal/service"
 	"vogo/utility"
@@ -72,6 +73,9 @@ var (
 				group.Bind(admin.Portal.MemberRegister)
 				group.Bind(admin.Portal.MemberLogin)
 				group.Bind(admin.Portal.MemberProfile)
+				group.Bind(clientApi.Config.Get)
+				group.Bind(clientApi.Config.Raw)
+				group.Bind(clientApi.Config.Notifications)
 				// 后台管理路由
 				group.Group("/admin", func(group *ghttp.RouterGroup) {
 					// 认证路由（无需登录）
@@ -169,6 +173,44 @@ var (
 							group.Bind(admin.AppConfig.Edit)
 							group.Bind(admin.AppConfig.Delete)
 							group.Bind(admin.AppConfig.GetByKey)
+						})
+
+						group.Group("/config-center", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.ConfigCenter.AppList)
+							group.Bind(admin.ConfigCenter.AppSave)
+							group.Bind(admin.ConfigCenter.AppDelete)
+							group.Bind(admin.ConfigCenter.EnvironmentList)
+							group.Bind(admin.ConfigCenter.EnvironmentSave)
+							group.Bind(admin.ConfigCenter.EnvironmentDelete)
+							group.Bind(admin.ConfigCenter.ClusterList)
+							group.Bind(admin.ConfigCenter.ClusterSave)
+							group.Bind(admin.ConfigCenter.ClusterDelete)
+							group.Bind(admin.ConfigCenter.NamespaceList)
+							group.Bind(admin.ConfigCenter.NamespaceSave)
+							group.Bind(admin.ConfigCenter.NamespaceDelete)
+							group.Bind(admin.ConfigCenter.NamespaceLinkList)
+							group.Bind(admin.ConfigCenter.PublicNamespaceList)
+							group.Bind(admin.ConfigCenter.NamespaceLinkSave)
+							group.Bind(admin.ConfigCenter.NamespaceLinkDelete)
+							group.Bind(admin.ConfigCenter.ItemList)
+							group.Bind(admin.ConfigCenter.ItemSave)
+							group.Bind(admin.ConfigCenter.ItemDelete)
+							group.Bind(admin.ConfigCenter.ItemSyncTargetList)
+							group.Bind(admin.ConfigCenter.ItemSync)
+							group.Bind(admin.ConfigCenter.ItemImport)
+							group.Bind(admin.ConfigCenter.ItemExport)
+							group.Bind(admin.ConfigCenter.Search)
+							group.Bind(admin.ConfigCenter.ReleaseList)
+							group.Bind(admin.ConfigCenter.ReleaseDetail)
+							group.Bind(admin.ConfigCenter.Publish)
+							group.Bind(admin.ConfigCenter.Review)
+							group.Bind(admin.ConfigCenter.Rollback)
+							group.Bind(admin.ConfigCenter.StopGray)
+							group.Bind(admin.ConfigCenter.AccessKeyList)
+							group.Bind(admin.ConfigCenter.AccessKeyCreate)
+							group.Bind(admin.ConfigCenter.AccessKeyStatus)
+							group.Bind(admin.ConfigCenter.AccessKeyDelete)
+							group.Bind(admin.ConfigCenter.InstanceList)
 						})
 						// 操作日志
 						group.Group("/oper-log", func(group *ghttp.RouterGroup) {

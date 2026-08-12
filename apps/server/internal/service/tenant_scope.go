@@ -46,6 +46,16 @@ var tenantScopedTables = []string{
 	"cms_page",
 	"cms_block",
 	"gen_codes",
+	"config_app",
+	"config_environment",
+	"config_cluster",
+	"config_namespace",
+	"config_namespace_link",
+	"config_item",
+	"config_release",
+	"config_release_message",
+	"config_access_key",
+	"config_instance",
 }
 
 var tenantScopedTableSet = func() map[string]struct{} {

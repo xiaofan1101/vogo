@@ -31,6 +31,22 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(userInfo.Request, "GetUserInfoReq")
 		t.Assert(userInfo.Permission, "exempt")
 
+		configPublish := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/config-center/releases/publish")
+		t.Assert(configPublish.Request, "PublishReq")
+		t.Assert(configPublish.Permission, "config-center:release:publish")
+
+		configRead := findEndpoint(spec.Endpoints, "GET", "/api/v1/configs/{appId}/{cluster}/{namespace}")
+		t.Assert(configRead.Request, "ConfigReq")
+		t.Assert(configRead.Permission, "public")
+
+		rawConfigRead := findEndpoint(spec.Endpoints, "GET", "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}")
+		t.Assert(rawConfigRead.Request, "RawConfigReq")
+		t.Assert(rawConfigRead.Permission, "public")
+
+		notifications := findEndpoint(spec.Endpoints, "GET", "/api/v1/notifications/v2")
+		t.Assert(notifications.Request, "NotificationsReq")
+		t.Assert(notifications.Permission, "public")
+
 		for _, endpoint := range spec.Endpoints {
 			t.AssertNE(endpoint.Permission, "missing")
 		}
@@ -49,6 +65,8 @@ func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
 		t.Assert(stringsContains(text, `"/api/v1/admin/platform/backup/restore"`), true)
 		t.Assert(stringsContains(text, `"x-permission": "tenant:backup:restore"`), true)
 		t.Assert(stringsContains(text, `"/api/v1/payment/callback"`), true)
+		t.Assert(stringsContains(text, `"/api/v1/configs/{appId}/{cluster}/{namespace}"`), true)
+		t.Assert(stringsContains(text, `"/api/v1/notifications/v2"`), true)
 	})
 }
 

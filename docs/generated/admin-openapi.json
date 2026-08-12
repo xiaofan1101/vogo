@@ -317,6 +317,461 @@
         "x-permission": "cms:category:list"
       }
     },
+    "/api/v1/admin/config-center/access-keys": {
+      "get": {
+        "operationId": "AccessKeyList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "接入令牌列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:access:list"
+      }
+    },
+    "/api/v1/admin/config-center/access-keys/create": {
+      "post": {
+        "operationId": "AccessKeyCreate",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建接入令牌",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:access:manage"
+      }
+    },
+    "/api/v1/admin/config-center/access-keys/delete": {
+      "post": {
+        "operationId": "AccessKeyDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除接入令牌",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:access:manage"
+      }
+    },
+    "/api/v1/admin/config-center/access-keys/status": {
+      "post": {
+        "operationId": "AccessKeyStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "修改接入令牌状态",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:access:manage"
+      }
+    },
+    "/api/v1/admin/config-center/apps": {
+      "get": {
+        "operationId": "AppList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "配置应用列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:list"
+      }
+    },
+    "/api/v1/admin/config-center/apps/delete": {
+      "post": {
+        "operationId": "AppDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除配置应用",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:manage"
+      }
+    },
+    "/api/v1/admin/config-center/apps/save": {
+      "post": {
+        "operationId": "AppSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存配置应用",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:manage"
+      }
+    },
+    "/api/v1/admin/config-center/clusters": {
+      "get": {
+        "operationId": "ClusterList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "环境集群列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:list"
+      }
+    },
+    "/api/v1/admin/config-center/clusters/delete": {
+      "post": {
+        "operationId": "ClusterDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除环境集群",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:manage"
+      }
+    },
+    "/api/v1/admin/config-center/clusters/save": {
+      "post": {
+        "operationId": "ClusterSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存环境集群",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:manage"
+      }
+    },
+    "/api/v1/admin/config-center/environments": {
+      "get": {
+        "operationId": "EnvironmentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "应用环境列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:list"
+      }
+    },
+    "/api/v1/admin/config-center/environments/delete": {
+      "post": {
+        "operationId": "EnvironmentDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除应用环境",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:manage"
+      }
+    },
+    "/api/v1/admin/config-center/environments/save": {
+      "post": {
+        "operationId": "EnvironmentSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存应用环境",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:app:manage"
+      }
+    },
+    "/api/v1/admin/config-center/instances": {
+      "get": {
+        "operationId": "InstanceList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "客户端实例列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:instance:list"
+      }
+    },
+    "/api/v1/admin/config-center/items": {
+      "get": {
+        "operationId": "ItemList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "命名空间配置项列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:list"
+      }
+    },
+    "/api/v1/admin/config-center/items/delete": {
+      "post": {
+        "operationId": "ItemDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除配置项",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:edit"
+      }
+    },
+    "/api/v1/admin/config-center/items/export": {
+      "get": {
+        "operationId": "ItemExport",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "导出配置项",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:import-export"
+      }
+    },
+    "/api/v1/admin/config-center/items/import": {
+      "post": {
+        "operationId": "ItemImport",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "导入配置项",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:import-export"
+      }
+    },
+    "/api/v1/admin/config-center/items/save": {
+      "post": {
+        "operationId": "ItemSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存配置项",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:edit"
+      }
+    },
+    "/api/v1/admin/config-center/items/sync": {
+      "post": {
+        "operationId": "ItemSync",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "同步配置项到其他环境草稿",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:edit"
+      }
+    },
+    "/api/v1/admin/config-center/items/sync-targets": {
+      "get": {
+        "operationId": "ItemSyncTargetList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "配置项同步目标环境列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:edit"
+      }
+    },
+    "/api/v1/admin/config-center/namespace-links": {
+      "get": {
+        "operationId": "NamespaceLinkList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "共享命名空间关联列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:shared:manage"
+      }
+    },
+    "/api/v1/admin/config-center/namespace-links/delete": {
+      "post": {
+        "operationId": "NamespaceLinkDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除共享命名空间关联",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:shared:manage"
+      }
+    },
+    "/api/v1/admin/config-center/namespace-links/save": {
+      "post": {
+        "operationId": "NamespaceLinkSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存共享命名空间关联",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:shared:manage"
+      }
+    },
+    "/api/v1/admin/config-center/namespaces": {
+      "get": {
+        "operationId": "NamespaceList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "集群命名空间列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:item:list"
+      }
+    },
+    "/api/v1/admin/config-center/namespaces/delete": {
+      "post": {
+        "operationId": "NamespaceDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除命名空间",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:namespace:manage"
+      }
+    },
+    "/api/v1/admin/config-center/namespaces/save": {
+      "post": {
+        "operationId": "NamespaceSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存命名空间",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:namespace:manage"
+      }
+    },
+    "/api/v1/admin/config-center/public-namespaces": {
+      "get": {
+        "operationId": "PublicNamespaceList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "可关联的公共命名空间",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:shared:manage"
+      }
+    },
+    "/api/v1/admin/config-center/releases": {
+      "get": {
+        "operationId": "ReleaseList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "发布记录列表",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:release:list"
+      }
+    },
+    "/api/v1/admin/config-center/releases/detail": {
+      "get": {
+        "operationId": "ReleaseDetail",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "发布详情与差异",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:release:list"
+      }
+    },
+    "/api/v1/admin/config-center/releases/gray/stop": {
+      "post": {
+        "operationId": "StopGray",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "停止灰度发布",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:release:gray"
+      }
+    },
+    "/api/v1/admin/config-center/releases/publish": {
+      "post": {
+        "operationId": "Publish",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "提交发布",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:release:publish"
+      }
+    },
+    "/api/v1/admin/config-center/releases/review": {
+      "post": {
+        "operationId": "Review",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "审批发布",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:release:review"
+      }
+    },
+    "/api/v1/admin/config-center/releases/rollback": {
+      "post": {
+        "operationId": "Rollback",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "回滚发布版本",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:release:rollback"
+      }
+    },
+    "/api/v1/admin/config-center/search": {
+      "get": {
+        "operationId": "Search",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "跨命名空间搜索配置",
+        "tags": ["配置中心"],
+        "x-permission": "config-center:search"
+      }
+    },
     "/api/v1/admin/config/delete": {
       "post": {
         "operationId": "ConfigDelete",
@@ -2497,6 +2952,32 @@
         "x-permission": "public"
       }
     },
+    "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}": {
+      "get": {
+        "operationId": "RawConfig",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "读取原始格式配置",
+        "tags": ["配置中心客户端"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/configs/{appId}/{cluster}/{namespace}": {
+      "get": {
+        "operationId": "Config",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "读取发布配置",
+        "tags": ["配置中心客户端"],
+        "x-permission": "public"
+      }
+    },
     "/api/v1/member/login": {
       "post": {
         "operationId": "PortalMemberLogin",
@@ -2533,6 +3014,19 @@
         },
         "summary": "官网会员注册",
         "tags": ["官网会员"],
+        "x-permission": "public"
+      }
+    },
+    "/api/v1/notifications/v2": {
+      "get": {
+        "operationId": "Notifications",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "长轮询配置变更",
+        "tags": ["配置中心客户端"],
         "x-permission": "public"
       }
     },

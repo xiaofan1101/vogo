@@ -5,6 +5,7 @@ import (
 
 	commerceController "vogo/internal/controller/admin/commerce"
 	commonController "vogo/internal/controller/admin/common"
+	configCenterController "vogo/internal/controller/admin/configcenter"
 	contentController "vogo/internal/controller/admin/content"
 	dashboardController "vogo/internal/controller/admin/dashboard"
 	genController "vogo/internal/controller/admin/devtool"
@@ -46,6 +47,7 @@ var (
 	Auth          = commonController.Auth
 	Cms           = contentController.Cms
 	Commerce      = commerceController.Commerce
+	ConfigCenter  = configCenterController.ConfigCenter
 	Config        = systemController.Config
 	Cron          = monitorController.Cron
 	Dashboard     = dashboardController.Dashboard

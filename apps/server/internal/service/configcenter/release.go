@@ -1,0 +1,559 @@
+package configcenter
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/utility"
+)
+
+type configCenterReleaseRow struct {
+	model.ConfigCenterReleaseItem
+	GrayRuleJSON *gjson.Json `json:"gray_rule"`
+}
+
+type configCenterReleaseScope struct {
+	NamespaceId      int64  `json:"namespace_id"`
+	NamespaceName    string `json:"namespace_name"`
+	AppId            int64  `json:"app_id"`
+	EnvironmentId    int64  `json:"environment_id"`
+	ClusterId        int64  `json:"cluster_id"`
+	RequireApproval  bool   `json:"require_approval"`
+	DraftVersion     int64  `json:"draft_version"`
+	CurrentReleaseId int64  `json:"current_release_id"`
+	CurrentGrayId    int64  `json:"current_gray_release_id"`
+}
+
+func (s *Service) ReleaseList(ctx context.Context, in model.ConfigCenterReleaseListInput) (*model.ConfigCenterReleaseListOutput, error) {
+	tenantID := tenantIDFromContext(ctx)
+	page, pageSize := normalizePage(in.Page, in.PageSize)
+	buildModel := func() *gdb.Model {
+		query := releaseListModel(ctx, tenantID)
+		if in.AppId > 0 {
+			query = query.Where("a.id", in.AppId)
+		}
+		if in.EnvironmentId > 0 {
+			query = query.Where("e.id", in.EnvironmentId)
+		}
+		if in.NamespaceId > 0 {
+			query = query.Where("r.namespace_id", in.NamespaceId)
+		}
+		if in.Status != "" {
+			query = query.Where("r.status", in.Status)
+		}
+		if in.ReleaseType != "" {
+			query = query.Where("r.release_type", in.ReleaseType)
+		}
+		return query
+	}
+
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]configCenterReleaseRow, 0)
+	if err = buildModel().Fields(releaseListFields()).
+		Order("r.created_at DESC,r.id DESC").
+		Limit((page-1)*pageSize, pageSize).Scan(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]model.ConfigCenterReleaseItem, 0, len(rows))
+	for _, row := range rows {
+		item := row.ConfigCenterReleaseItem
+		item.GrayRule = grayRuleFromJSON(row.GrayRuleJSON)
+		items = append(items, item)
+	}
+	return &model.ConfigCenterReleaseListOutput{Items: items, Total: total}, nil
+}
+
+func (s *Service) ReleaseDetail(ctx context.Context, releaseID int64) (*model.ConfigCenterReleaseDetailOutput, error) {
+	tenantID := tenantIDFromContext(ctx)
+	row, err := loadConfigCenterReleaseRow(ctx, tenantID, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	var release entity.ConfigRelease
+	if err = dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).Scan(&release); err != nil {
+		return nil, err
+	}
+	currentSnapshot, err := decodeConfigCenterSnapshot(release.Snapshot)
+	if err != nil {
+		return nil, err
+	}
+	baseSnapshot := configCenterSnapshot{}
+	if release.BaseReleaseId > 0 {
+		var base entity.ConfigRelease
+		if err = dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: release.BaseReleaseId}).Scan(&base); err != nil {
+			return nil, err
+		}
+		if base.Id > 0 {
+			baseSnapshot, err = decodeConfigCenterSnapshot(base.Snapshot)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	item := row.ConfigCenterReleaseItem
+	item.GrayRule = grayRuleFromJSON(row.GrayRuleJSON)
+	return &model.ConfigCenterReleaseDetailOutput{Release: item, Diff: diffConfigCenterSnapshots(baseSnapshot, currentSnapshot)}, nil
+}
+
+func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput) (int64, string, error) {
+	releaseType := strings.ToLower(strings.TrimSpace(in.ReleaseType))
+	if releaseType == "" {
+		releaseType = "normal"
+	}
+	if releaseType != "normal" && releaseType != "gray" {
+		return 0, "", configCenterError("发布类型仅支持 normal 或 gray")
+	}
+	if strings.TrimSpace(in.Title) == "" {
+		return 0, "", configCenterError("发布标题不能为空")
+	}
+	grayRule, err := normalizeGrayRule(in.GrayRule)
+	if err != nil {
+		return 0, "", err
+	}
+	if releaseType == "gray" && len(grayRule.IPs) == 0 && len(grayRule.Labels) == 0 {
+		return 0, "", configCenterError("灰度发布必须配置 IP 或标签规则")
+	}
+
+	var releaseID int64
+	status := "published"
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenantID := tenantIDFromContext(ctx)
+		userID := userIDFromContext(ctx)
+		scope, scopeErr := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, in.NamespaceId, true)
+		if scopeErr != nil {
+			return scopeErr
+		}
+		if scope.DraftVersion != in.ExpectedDraftVersion {
+			return configCenterError("草稿已被其他用户修改，请刷新后重新发布")
+		}
+		if releaseType == "gray" && scope.CurrentReleaseId == 0 {
+			return configCenterError("首次发布必须使用全量发布")
+		}
+		if err := ensureNoPendingReleaseTx(ctx, tx, tenantID, in.NamespaceId); err != nil {
+			return err
+		}
+		snapshot, snapshotErr := workspaceSnapshotTx(ctx, tx, tenantID, in.NamespaceId)
+		if snapshotErr != nil {
+			return snapshotErr
+		}
+		checksum, raw, checksumErr := checksumConfigCenterSnapshot(snapshot)
+		if checksumErr != nil {
+			return checksumErr
+		}
+		baseReleaseID := scope.CurrentReleaseId
+		if baseReleaseID > 0 {
+			base, baseErr := loadReleaseTx(ctx, tx, tenantID, baseReleaseID, false)
+			if baseErr != nil {
+				return baseErr
+			}
+			if base.Checksum == checksum {
+				return configCenterError("当前没有待发布的配置变更")
+			}
+		} else if len(snapshot) == 0 {
+			return configCenterError("当前没有可发布的配置")
+		}
+		version, versionErr := nextReleaseVersionTx(ctx, tx, tenantID, in.NamespaceId)
+		if versionErr != nil {
+			return versionErr
+		}
+		releaseID = utility.GenID()
+		releaseKey := fmt.Sprintf("%d-%s", releaseID, checksum[:12])
+		if scope.RequireApproval {
+			status = "pending"
+		}
+		release := entity.ConfigRelease{
+			Id: releaseID, TenantId: tenantID, NamespaceId: in.NamespaceId,
+			ReleaseKey: releaseKey, Version: version, SourceDraftVersion: scope.DraftVersion,
+			Title: strings.TrimSpace(in.Title), Comment: strings.TrimSpace(in.Comment), ReleaseType: releaseType,
+			Snapshot: gjson.New(string(raw)), Checksum: checksum, GrayRule: gjson.New(grayRule), Status: status,
+			BaseReleaseId: baseReleaseID, RequestedBy: userID, RequestedAt: gtime.Now(), CreatedAt: gtime.Now(), UpdatedAt: gtime.Now(),
+		}
+		if _, insertErr := tx.Model(dao.ConfigRelease.Table()).Data(release).Insert(); insertErr != nil {
+			return insertErr
+		}
+		if status == "published" {
+			return activateReleaseTx(ctx, tx, tenantID, release, scope, userID)
+		}
+		return nil
+	})
+	return releaseID, status, err
+}
+
+func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) error {
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenantID := tenantIDFromContext(ctx)
+		reviewerID := userIDFromContext(ctx)
+		release, err := loadReleaseTx(ctx, tx, tenantID, in.ReleaseId, true)
+		if err != nil {
+			return err
+		}
+		if release.Status != "pending" {
+			return configCenterError("该发布申请已处理")
+		}
+		if release.RequestedBy == reviewerID {
+			return configCenterPermissionError("发布申请人不能审批自己的申请")
+		}
+		now := gtime.Now()
+		if !in.Approve {
+			_, err = tx.Model(dao.ConfigRelease.Table()).
+				Where(do.ConfigRelease{TenantId: tenantID, Id: in.ReleaseId, Status: "pending"}).
+				Data(do.ConfigRelease{Status: "rejected", ReviewedBy: reviewerID, ReviewComment: strings.TrimSpace(in.Comment), ReviewedAt: now, UpdatedAt: now}).Update()
+			return err
+		}
+		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, release.NamespaceId, true)
+		if err != nil {
+			return err
+		}
+		release.ReviewedBy = reviewerID
+		release.ReviewComment = strings.TrimSpace(in.Comment)
+		release.ReviewedAt = now
+		return activateReleaseTx(ctx, tx, tenantID, release, scope, reviewerID)
+	})
+}
+
+func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInput) (int64, string, error) {
+	var releaseID int64
+	status := "published"
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenantID := tenantIDFromContext(ctx)
+		userID := userIDFromContext(ctx)
+		target, err := loadReleaseTx(ctx, tx, tenantID, in.ReleaseId, false)
+		if err != nil {
+			return err
+		}
+		if target.Status != "published" && target.Status != "stopped" {
+			return configCenterError("只能回滚到已发布的版本")
+		}
+		if target.ReleaseType == "gray" {
+			return configCenterError("灰度版本不能作为回滚目标")
+		}
+		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, target.NamespaceId, true)
+		if err != nil {
+			return err
+		}
+		if err = ensureNoPendingReleaseTx(ctx, tx, tenantID, target.NamespaceId); err != nil {
+			return err
+		}
+		if scope.CurrentReleaseId == target.Id {
+			return configCenterError("目标版本已经是当前生效版本")
+		}
+		version, err := nextReleaseVersionTx(ctx, tx, tenantID, target.NamespaceId)
+		if err != nil {
+			return err
+		}
+		releaseID = utility.GenID()
+		title := strings.TrimSpace(in.Title)
+		if title == "" {
+			title = fmt.Sprintf("回滚至版本 %d", target.Version)
+		}
+		if scope.RequireApproval {
+			status = "pending"
+		}
+		release := target
+		release.Id = releaseID
+		release.ReleaseKey = fmt.Sprintf("%d-%s", releaseID, target.Checksum[:12])
+		release.Version = version
+		release.SourceDraftVersion = scope.DraftVersion
+		release.Title = title
+		release.Comment = strings.TrimSpace(in.Comment)
+		release.ReleaseType = "rollback"
+		release.Status = status
+		release.BaseReleaseId = scope.CurrentReleaseId
+		release.RequestedBy = userID
+		release.ReviewedBy = 0
+		release.ReviewComment = ""
+		release.RequestedAt = gtime.Now()
+		release.ReviewedAt = nil
+		release.PublishedAt = nil
+		release.CreatedAt = gtime.Now()
+		release.UpdatedAt = gtime.Now()
+		if _, err = tx.Model(dao.ConfigRelease.Table()).Data(release).Insert(); err != nil {
+			return err
+		}
+		if status == "published" {
+			return activateReleaseTx(ctx, tx, tenantID, release, scope, userID)
+		}
+		return nil
+	})
+	return releaseID, status, err
+}
+
+func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenantID := tenantIDFromContext(ctx)
+		release, err := loadReleaseTx(ctx, tx, tenantID, releaseID, true)
+		if err != nil {
+			return err
+		}
+		if release.ReleaseType != "gray" || release.Status != "published" {
+			return configCenterError("该发布不是生效中的灰度版本")
+		}
+		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, release.NamespaceId, true)
+		if err != nil {
+			return err
+		}
+		now := gtime.Now()
+		if _, err = tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).
+			Data(do.ConfigRelease{Status: "stopped", UpdatedAt: now}).Update(); err != nil {
+			return err
+		}
+		if scope.CurrentGrayId == releaseID {
+			if _, err = tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: release.NamespaceId}).
+				Data(do.ConfigNamespace{CurrentGrayReleaseId: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
+				return err
+			}
+		}
+		return insertReleaseMessageTx(ctx, tx, tenantID, scope, scope.CurrentReleaseId)
+	})
+}
+
+func releaseListModel(ctx context.Context, tenantID string) *gdb.Model {
+	return dao.ConfigRelease.Ctx(ctx).As("r").
+		InnerJoin("config_namespace n", "n.id=r.namespace_id AND n.tenant_id=r.tenant_id AND n.deleted_at IS NULL").
+		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=r.tenant_id AND c.deleted_at IS NULL").
+		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=r.tenant_id AND e.deleted_at IS NULL").
+		InnerJoin("config_app a", "a.id=n.app_id AND a.tenant_id=r.tenant_id AND a.deleted_at IS NULL").
+		LeftJoin("admin_user requester", "requester.id=r.requested_by AND requester.tenant_id=r.tenant_id").
+		LeftJoin("admin_user reviewer", "reviewer.id=r.reviewed_by AND reviewer.tenant_id=r.tenant_id").
+		Where("r.tenant_id", tenantID)
+}
+
+func releaseListFields() string {
+	return "r.id,r.namespace_id,a.app_id,a.name AS app_name,e.code AS environment,c.code AS cluster,n.name AS namespace," +
+		"r.release_key,r.version,r.title,r.comment,r.release_type,r.status,r.requested_by,r.reviewed_by,r.review_comment,r.gray_rule," +
+		"COALESCE(NULLIF(requester.real_name,''),requester.username,'') AS requested_name," +
+		"COALESCE(NULLIF(reviewer.real_name,''),reviewer.username,'') AS reviewed_name," +
+		"r.requested_at,r.reviewed_at,r.published_at"
+}
+
+func loadConfigCenterReleaseRow(ctx context.Context, tenantID string, releaseID int64) (configCenterReleaseRow, error) {
+	var row configCenterReleaseRow
+	if err := releaseListModel(ctx, tenantID).Where("r.id", releaseID).Fields(releaseListFields()).Scan(&row); err != nil {
+		return row, err
+	}
+	if row.Id == 0 {
+		return row, configCenterError("发布记录不存在")
+	}
+	return row, nil
+}
+
+func loadConfigCenterReleaseScopeTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64, lock bool) (configCenterReleaseScope, error) {
+	var namespace entity.ConfigNamespace
+	query := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID})
+	if lock {
+		query = query.LockUpdate()
+	}
+	if err := query.Scan(&namespace); err != nil {
+		return configCenterReleaseScope{}, err
+	}
+	if namespace.Id == 0 {
+		return configCenterReleaseScope{}, configCenterError("命名空间不存在")
+	}
+	var scope configCenterReleaseScope
+	err := tx.Model(dao.ConfigNamespace.Table()).As("n").
+		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").
+		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
+		Where("n.tenant_id", tenantID).Where("n.id", namespaceID).
+		Fields("n.id AS namespace_id,n.name AS namespace_name,n.app_id,c.id AS cluster_id,e.id AS environment_id,e.require_approval,n.draft_version,n.current_release_id,n.current_gray_release_id AS current_gray_id").Scan(&scope)
+	if err != nil {
+		return scope, err
+	}
+	if scope.NamespaceId == 0 {
+		return scope, configCenterError("命名空间所属环境不存在")
+	}
+	return scope, nil
+}
+
+func loadReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, releaseID int64, lock bool) (entity.ConfigRelease, error) {
+	var release entity.ConfigRelease
+	query := tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID})
+	if lock {
+		query = query.LockUpdate()
+	}
+	if err := query.Scan(&release); err != nil {
+		return release, err
+	}
+	if release.Id == 0 {
+		return release, configCenterError("发布记录不存在")
+	}
+	return release, nil
+}
+
+func ensureNoPendingReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64) error {
+	count, err := tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, NamespaceId: namespaceID, Status: "pending"}).Count()
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return configCenterError("该命名空间已有待审批的发布申请")
+	}
+	return nil
+}
+
+func nextReleaseVersionTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64) (int64, error) {
+	value, err := tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, NamespaceId: namespaceID}).Fields("COALESCE(MAX(version),0)").Value()
+	if err != nil {
+		return 0, err
+	}
+	return value.Int64() + 1, nil
+}
+
+func workspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID int64) (configCenterSnapshot, error) {
+	var rows []struct {
+		Key       string `json:"key"`
+		Value     string `json:"value"`
+		ValueType string `json:"value_type"`
+		IsSecret  bool   `json:"is_secret"`
+		Remark    string `json:"remark"`
+	}
+	if err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Status: 1}).
+		Fields("key,value,value_type,is_secret,remark").Order("sort ASC,key ASC").Scan(&rows); err != nil {
+		return nil, err
+	}
+	snapshot := make(configCenterSnapshot, len(rows))
+	for _, row := range rows {
+		snapshot[row.Key] = configCenterSnapshotItem{Value: row.Value, ValueType: row.ValueType, Secret: row.IsSecret, Remark: row.Remark}
+	}
+	return snapshot, nil
+}
+
+func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release entity.ConfigRelease, scope configCenterReleaseScope, actorID int64) error {
+	now := gtime.Now()
+	update := do.ConfigRelease{Status: "published", PublishedAt: now, UpdatedAt: now}
+	rollbackSync := release.ReleaseType == "rollback" && scope.DraftVersion == release.SourceDraftVersion
+	if rollbackSync {
+		release.SourceDraftVersion++
+		update.SourceDraftVersion = release.SourceDraftVersion
+	}
+	if release.ReviewedAt != nil {
+		update.ReviewedBy = release.ReviewedBy
+		update.ReviewComment = release.ReviewComment
+		update.ReviewedAt = release.ReviewedAt
+	}
+	result, err := tx.Model(dao.ConfigRelease.Table()).
+		Where(do.ConfigRelease{TenantId: tenantID, Id: release.Id}).
+		WhereIn("status", []string{"pending", "published"}).Data(update).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return configCenterError("发布状态已变化，请刷新后重试")
+	}
+
+	namespaceUpdate := do.ConfigNamespace{UpdatedBy: actorID}
+	if release.ReleaseType == "gray" {
+		if scope.CurrentGrayId > 0 && scope.CurrentGrayId != release.Id {
+			if _, err = tx.Model(dao.ConfigRelease.Table()).
+				Where(do.ConfigRelease{TenantId: tenantID, Id: scope.CurrentGrayId, Status: "published", ReleaseType: "gray"}).
+				Data(do.ConfigRelease{Status: "stopped", UpdatedAt: now}).Update(); err != nil {
+				return err
+			}
+		}
+		namespaceUpdate.CurrentGrayReleaseId = release.Id
+	} else {
+		if _, err = tx.Model(dao.ConfigRelease.Table()).
+			Where(do.ConfigRelease{TenantId: tenantID, NamespaceId: release.NamespaceId, ReleaseType: "gray", Status: "published"}).
+			Data(do.ConfigRelease{Status: "stopped", UpdatedAt: now}).Update(); err != nil {
+			return err
+		}
+		namespaceUpdate.CurrentReleaseId = release.Id
+		namespaceUpdate.CurrentGrayReleaseId = 0
+		if rollbackSync {
+			snapshot, decodeErr := decodeConfigCenterSnapshot(release.Snapshot)
+			if decodeErr != nil {
+				return decodeErr
+			}
+			if err = replaceWorkspaceSnapshotTx(ctx, tx, tenantID, release.NamespaceId, actorID, snapshot); err != nil {
+				return err
+			}
+			namespaceUpdate.DraftVersion = release.SourceDraftVersion
+		}
+	}
+	if _, err = tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: release.NamespaceId}).Data(namespaceUpdate).Update(); err != nil {
+		return err
+	}
+	return insertReleaseMessageTx(ctx, tx, tenantID, scope, release.Id)
+}
+
+func replaceWorkspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namespaceID, userID int64, snapshot configCenterSnapshot) error {
+	if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).Delete(); err != nil {
+		return err
+	}
+	for index, key := range sortedSnapshotKeys(snapshot) {
+		item := snapshot[key]
+		if _, err := tx.Model(dao.ConfigItem.Table()).Data(do.ConfigItem{
+			Id: utility.GenID(), TenantId: tenantID, NamespaceId: namespaceID,
+			Key: key, Value: item.Value, ValueType: item.ValueType, IsSecret: item.Secret,
+			Status: 1, Sort: index + 1, Remark: item.Remark, CreatedBy: userID, UpdatedBy: userID,
+		}).Insert(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func insertReleaseMessageTx(ctx context.Context, tx gdb.TX, tenantID string, scope configCenterReleaseScope, releaseID int64) error {
+	if releaseID == 0 {
+		return nil
+	}
+	_, err := tx.Model(dao.ConfigReleaseMessage.Table()).Data(do.ConfigReleaseMessage{
+		Id: utility.GenID(), TenantId: tenantID, AppId: scope.AppId, EnvironmentId: scope.EnvironmentId,
+		ClusterId: scope.ClusterId, NamespaceId: scope.NamespaceId, NamespaceName: scope.NamespaceName,
+		ReleaseId: releaseID, CreatedAt: gtime.Now(),
+	}).Insert()
+	return err
+}
+
+func normalizeGrayRule(rule model.ConfigCenterGrayRule) (configCenterGrayRule, error) {
+	normalized := configCenterGrayRule{Labels: make(map[string][]string)}
+	for _, ip := range rule.IPs {
+		if value := strings.TrimSpace(ip); value != "" {
+			normalized.IPs = append(normalized.IPs, value)
+		}
+	}
+	for key, values := range rule.Labels {
+		key = strings.TrimSpace(key)
+		if key == "" {
+			return normalized, configCenterError("灰度标签名不能为空")
+		}
+		for _, value := range values {
+			if value = strings.TrimSpace(value); value != "" {
+				normalized.Labels[key] = append(normalized.Labels[key], value)
+			}
+		}
+		if len(normalized.Labels[key]) == 0 {
+			delete(normalized.Labels, key)
+		}
+	}
+	return normalized, nil
+}
+
+func grayRuleFromJSON(value *gjson.Json) model.ConfigCenterGrayRule {
+	result := model.ConfigCenterGrayRule{Labels: make(map[string][]string)}
+	if value == nil || value.IsNil() {
+		return result
+	}
+	var rule configCenterGrayRule
+	if err := value.Scan(&rule); err != nil {
+		return result
+	}
+	result.IPs = rule.IPs
+	result.Labels = rule.Labels
+	if result.Labels == nil {
+		result.Labels = make(map[string][]string)
+	}
+	return result
+}

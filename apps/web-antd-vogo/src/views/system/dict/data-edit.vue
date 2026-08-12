@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { nextTick, ref, watch } from 'vue';
 
-import { editDictDataApi, type DictDataApi } from "#/api/system/dict-data";
+import { message } from 'ant-design-vue';
 
-import { message } from "ant-design-vue";
+import { type DictDataApi, editDictDataApi } from '#/api/system/dict-data';
 
-defineOptions({ name: "DictDataEdit" });
+defineOptions({ name: 'DictDataEdit' });
 
 const props = defineProps<{
   dictType: string;
@@ -16,25 +16,25 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
 const formState = ref<DictDataApi.EditParams>({
-  dictType: "",
-  label: "",
-  value: "",
-  cssClass: "",
-  listClass: "",
+  dictType: '',
+  label: '',
+  value: '',
+  cssClass: '',
+  listClass: '',
   isDefault: 0,
   sort: 0,
   status: 1,
-  remark: "",
+  remark: '',
 });
 
 const rules = {
-  label: [{ message: "请输入数据标签", required: true, trigger: "blur" }],
-  value: [{ message: "请输入数据键值", required: true, trigger: "blur" }],
+  label: [{ message: '请输入数据标签', required: true, trigger: 'blur' }],
+  value: [{ message: '请输入数据键值', required: true, trigger: 'blur' }],
 };
 
 watch(open, async (val) => {
@@ -56,14 +56,14 @@ watch(open, async (val) => {
     } else {
       formState.value = {
         dictType: props.dictType,
-        label: "",
-        value: "",
-        cssClass: "",
-        listClass: "",
+        label: '',
+        value: '',
+        cssClass: '',
+        listClass: '',
         isDefault: 0,
         sort: 0,
         status: 1,
-        remark: "",
+        remark: '',
       };
     }
   }
@@ -74,9 +74,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editDictDataApi(formState.value);
-    message.success("操作成功");
+    message.success('操作成功');
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -88,9 +88,16 @@ async function handleOk() {
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? '编辑字典数据' : '新增字典数据'"
+    :width="600"
     @ok="handleOk"
   >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
+    <a-form
+      ref="formRef"
+      :label-col="{ sm: { span: 5 }, xs: { span: 24 } }"
+      :model="formState"
+      :rules="rules"
+      :wrapper-col="{ sm: { span: 19 }, xs: { span: 24 } }"
+    >
       <a-form-item label="数据标签" name="label">
         <a-input v-model:value="formState.label" placeholder="请输入数据标签" />
       </a-form-item>

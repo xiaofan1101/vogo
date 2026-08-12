@@ -514,12 +514,12 @@ onBeforeRouteLeave((_to, _from, next) => {
 
 <template>
   <div class="system-config-page p-4">
-    <a-alert class="mb-3" show-icon type="info">
-      <template #message>使用须知</template>
-      <template #description>
-        系统配置会影响平台运行行为，保存前请确认配置项含义；部分配置需要相关业务链路刷新后生效。
-      </template>
-    </a-alert>
+    <a-alert
+      class="mb-3"
+      message="使用须知：系统配置会影响平台运行行为，保存前请确认配置项含义；部分配置需要相关业务链路刷新后生效。"
+      show-icon
+      type="info"
+    />
 
     <div class="system-config-panel">
       <div class="system-config-toolbar">

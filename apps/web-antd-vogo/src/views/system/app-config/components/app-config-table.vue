@@ -1,19 +1,21 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   type AppConfigApi,
   deleteAppConfigApi,
   editAppConfigApi,
   getAppConfigListApi,
-} from "#/api/system/app-config";
+} from '#/api/system/app-config';
 
-defineOptions({ name: "AppConfigTable" });
+import { formatJsonConfigValue, validateJsonConfigValue } from './json-value';
+
+defineOptions({ name: 'AppConfigTable' });
 
 withDefaults(defineProps<Props>(), {
-  title: "应用配置",
+  title: '应用配置',
 });
 
 interface Props {
@@ -23,14 +25,15 @@ interface Props {
 const loading = ref(false);
 const saveLoading = ref(false);
 const editOpen = ref(false);
+const jsonError = ref('');
 const dataSource = ref<AppConfigApi.Item[]>([]);
 const editForm = reactive<AppConfigApi.EditParams>({
-  configKey: "",
-  configValue: "",
-  remark: "",
+  configKey: '',
+  configValue: '',
+  remark: '',
   sort: 0,
   status: 1,
-  valueType: "string",
+  valueType: 'string',
 });
 const pagination = reactive({
   current: 1,
@@ -38,24 +41,24 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  configKey: "",
+  configKey: '',
 });
 
 const columns = [
-  { dataIndex: "configKey", title: "配置键", width: 260 },
-  { dataIndex: "configValue", title: "配置值", ellipsis: true },
-  { dataIndex: "valueType", title: "类型", width: 100 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
+  { dataIndex: 'configKey', title: '配置键', width: 260 },
+  { dataIndex: 'configValue', title: '配置值', ellipsis: true },
+  { dataIndex: 'valueType', title: '类型', width: 100 },
+  { dataIndex: 'status', title: '状态', width: 100 },
+  { dataIndex: 'sort', title: '排序', width: 80 },
+  { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
 ];
 
 const valueTypeOptions = [
-  { label: "字符串", value: "string" },
-  { label: "数字", value: "number" },
-  { label: "布尔", value: "boolean" },
-  { label: "JSON", value: "json" },
-  { label: "文本", value: "text" },
+  { label: '字符串', value: 'string' },
+  { label: '数字', value: 'number' },
+  { label: '布尔', value: 'boolean' },
+  { label: 'JSON', value: 'json' },
+  { label: '文本', value: 'text' },
 ];
 
 async function loadData() {
@@ -74,13 +77,14 @@ async function loadData() {
 }
 
 function resetEditForm(record?: AppConfigApi.Item) {
+  jsonError.value = '';
   editForm.id = record?.id;
-  editForm.configKey = record?.configKey ?? "";
-  editForm.configValue = record?.configValue ?? "";
-  editForm.valueType = record?.valueType ?? "string";
+  editForm.configKey = record?.configKey ?? '';
+  editForm.configValue = record?.configValue ?? '';
+  editForm.valueType = record?.valueType ?? 'string';
   editForm.status = record?.status ?? 1;
   editForm.sort = record?.sort ?? 0;
-  editForm.remark = record?.remark ?? "";
+  editForm.remark = record?.remark ?? '';
 }
 
 function handleSearch() {
@@ -89,7 +93,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.configKey = "";
+  searchForm.configKey = '';
   pagination.current = 1;
   loadData();
 }
@@ -111,10 +115,19 @@ function handleEdit(record: AppConfigApi.Item) {
 }
 
 async function handleSave() {
+  if (editForm.valueType === 'json') {
+    const error = validateJsonConfigValue(editForm.configValue);
+    if (error) {
+      jsonError.value = error;
+      message.error(error);
+      return;
+    }
+  }
+
   saveLoading.value = true;
   try {
     await editAppConfigApi(editForm);
-    message.success("保存成功");
+    message.success('保存成功');
     editOpen.value = false;
     await loadData();
   } finally {
@@ -122,13 +135,29 @@ async function handleSave() {
   }
 }
 
+function clearJsonError() {
+  jsonError.value = '';
+}
+
+function handleFormatJson() {
+  const error = validateJsonConfigValue(editForm.configValue);
+  if (error) {
+    jsonError.value = error;
+    return;
+  }
+
+  editForm.configValue = formatJsonConfigValue(editForm.configValue);
+  jsonError.value = '';
+  message.success('JSON 格式化成功');
+}
+
 function handleDelete(record: AppConfigApi.Item) {
   Modal.confirm({
     content: `确定要删除配置"${record.configKey}"吗？`,
-    title: "确认删除",
+    title: '确认删除',
     async onOk() {
       await deleteAppConfigApi([record.id]);
-      message.success("操作成功");
+      message.success('操作成功');
       await loadData();
     },
   });
@@ -176,7 +205,7 @@ onMounted(() => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "正常" : "停用" }}
+              {{ record.status === 1 ? '正常' : '停用' }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
@@ -198,11 +227,28 @@ onMounted(() => {
         <a-form-item label="配置键" required>
           <a-input v-model:value="editForm.configKey" placeholder="请输入配置键" />
         </a-form-item>
-        <a-form-item label="配置值">
-          <a-textarea v-model:value="editForm.configValue" :rows="4" placeholder="请输入配置值" />
-        </a-form-item>
         <a-form-item label="值类型">
-          <a-select v-model:value="editForm.valueType" :options="valueTypeOptions" />
+          <a-select
+            v-model:value="editForm.valueType"
+            :options="valueTypeOptions"
+            @change="clearJsonError"
+          />
+        </a-form-item>
+        <a-form-item
+          :help="jsonError || undefined"
+          label="配置值"
+          :validate-status="jsonError ? 'error' : undefined"
+        >
+          <div v-if="editForm.valueType === 'json'" class="mb-2 flex justify-end">
+            <a-button size="small" @click="handleFormatJson">格式化 JSON</a-button>
+          </div>
+          <a-textarea
+            v-model:value="editForm.configValue"
+            :class="{ 'font-mono': editForm.valueType === 'json' }"
+            placeholder="请输入配置值"
+            :rows="editForm.valueType === 'json' ? 10 : 4"
+            @update:value="clearJsonError"
+          />
         </a-form-item>
         <a-form-item label="排序">
           <a-input-number v-model:value="editForm.sort" :min="0" class="w-full" />

@@ -1,10 +1,11 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { message } from 'ant-design-vue';
 
 import { editNoticeApi, type NoticeApi } from '#/api/system/notice';
 import { getUserListApi, type UserApi } from '#/api/system/user';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'NoticeEdit' });
 
@@ -32,10 +33,10 @@ const formState = ref<NoticeApi.EditParams>({
   remark: '',
 });
 
-const rules = {
-  title: [{ message: '请输入标题', required: true, trigger: 'blur' }],
-  content: [{ message: '请输入内容', required: true, trigger: 'blur' }],
-};
+const rules = computed(() => ({
+  title: [{ message: $t('system.texts.enterATitle'), required: true, trigger: 'blur' }],
+  content: [{ message: $t('system.texts.enterContent'), required: true, trigger: 'blur' }],
+}));
 
 watch(open, async (val) => {
   if (val) {
@@ -77,7 +78,7 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editNoticeApi(formState.value);
-    message.success('操作成功');
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
   } finally {
@@ -90,58 +91,70 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑公告' : '新增公告'"
+    :title="record ? $t('system.texts.editAnnouncement') : $t('system.texts.addAnnouncement')"
     width="600px"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="标题" name="title">
-        <a-input v-model:value="formState.title" placeholder="请输入标题" />
+      <a-form-item :label="$t('system.texts.title')" name="title">
+        <a-input v-model:value="formState.title" :placeholder="$t('system.texts.enterATitle')" />
       </a-form-item>
-      <a-form-item label="类型" name="type">
-        <a-select v-model:value="formState.type" placeholder="请选择类型">
-          <a-select-option :value="1">通知</a-select-option>
-          <a-select-option :value="2">公告</a-select-option>
+      <a-form-item :label="$t('system.texts.type')" name="type">
+        <a-select v-model:value="formState.type" :placeholder="$t('system.texts.selectAType')">
+          <a-select-option :value="1">{{ $t('system.texts.notice') }}</a-select-option>
+          <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="内容" name="content">
-        <a-textarea v-model:value="formState.content" :rows="6" placeholder="请输入内容" />
+      <a-form-item :label="$t('system.texts.content')" name="content">
+        <a-textarea
+          v-model:value="formState.content"
+          :rows="6"
+          :placeholder="$t('system.texts.enterContent')"
+        />
       </a-form-item>
-      <a-form-item label="接收范围" name="targetType">
+      <a-form-item :label="$t('system.texts.recipientScope')" name="targetType">
         <a-segmented
           v-model:value="formState.targetType"
           :options="[
-            { label: '全部用户', value: 'all' },
-            { label: '指定用户', value: 'users' },
+            { label: $t('system.texts.allUsers'), value: 'all' },
+            { label: $t('system.texts.selectedUsers'), value: 'users' },
           ]"
         />
       </a-form-item>
-      <a-form-item v-if="formState.targetType === 'users'" label="接收用户" name="targetIds">
+      <a-form-item
+        v-if="formState.targetType === 'users'"
+        :label="$t('system.texts.recipients')"
+        name="targetIds"
+      >
         <a-select
           v-model:value="formState.targetIds"
           :options="userOptions"
           mode="multiple"
           option-filter-prop="label"
-          placeholder="请选择接收用户"
+          :placeholder="$t('system.texts.selectRecipients')"
           show-search
         />
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="2">停用</a-select-option>
+      <a-form-item :label="$t('system.texts.status')" name="status">
+        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

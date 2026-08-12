@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { downloadFileFromBlob } from "@vben/utils";
+import { downloadFileFromBlob } from '@vben/utils';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
 import {
   downloadTenantBackupApi,
@@ -11,10 +11,11 @@ import {
   getTenantBackupListApi,
   restoreTenantBackupApi,
   type TenantBackupApi,
-} from "#/api/platform/backup";
-import { getTenantListApi, type TenantApi } from "#/api/tenant/tenant";
+} from '#/api/platform/backup';
+import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
+import { $t } from '#/locales';
 
-defineOptions({ name: "TenantBackup" });
+defineOptions({ name: 'TenantBackup' });
 
 const loading = ref(false);
 const items = ref<TenantBackupApi.Item[]>([]);
@@ -30,36 +31,36 @@ const filters = reactive({
 });
 const exportOpen = ref(false);
 const exportForm = reactive({
-  remark: "",
+  remark: '',
   tenantId: undefined as string | undefined,
 });
 const restoreOpen = ref(false);
 const restoreRecord = ref<TenantBackupApi.Item>();
 const restoreForm = reactive({
-  mode: "same" as "new" | "same",
-  name: "",
-  tenantId: "",
+  mode: 'same' as 'new' | 'same',
+  name: '',
+  tenantId: '',
 });
 const restoring = ref(false);
 
-const columns = [
-  { dataIndex: "tenantId", title: "租户ID", width: 140 },
-  { dataIndex: "type", title: "类型", width: 100 },
-  { dataIndex: "status", title: "状态", width: 110 },
-  { dataIndex: "driver", title: "存储", width: 90 },
-  { dataIndex: "size", title: "大小", width: 110 },
-  { dataIndex: "path", title: "路径" },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 170 },
-];
+const columns = computed(() => [
+  { dataIndex: 'tenantId', title: $t('tenant.common.tenantId'), width: 140 },
+  { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
+  { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
+  { dataIndex: 'size', title: $t('tenant.backup.size'), width: 110 },
+  { dataIndex: 'path', title: $t('tenant.backup.path') },
+  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
+]);
 
-const statusMap: Record<string, { color: string; text: string }> = {
-  failed: { color: "red", text: "失败" },
-  queued: { color: "blue", text: "排队中" },
-  restored: { color: "purple", text: "已恢复" },
-  running: { color: "orange", text: "运行中" },
-  success: { color: "green", text: "成功" },
-};
+const statusMap = computed<Record<string, { color: string; text: string }>>(() => ({
+  failed: { color: 'red', text: $t('tenant.common.failed') },
+  queued: { color: 'blue', text: $t('tenant.backup.queued') },
+  restored: { color: 'purple', text: $t('tenant.backup.restored') },
+  running: { color: 'orange', text: $t('tenant.backup.running') },
+  success: { color: 'green', text: $t('tenant.common.success') },
+}));
 
 function formatSize(size: number): string {
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} MB`;
@@ -101,20 +102,20 @@ function handleReset() {
 
 async function handleExport() {
   if (!exportForm.tenantId) {
-    message.warning("请选择租户");
+    message.warning($t('tenant.backup.selectTenant'));
     return;
   }
   await exportTenantBackupApi(exportForm.tenantId, exportForm.remark);
-  message.success("备份任务已创建");
+  message.success($t('tenant.backup.createSuccess'));
   exportOpen.value = false;
   await loadData();
 }
 
 function handleRestore(record: TenantBackupApi.Item) {
   restoreRecord.value = record;
-  restoreForm.mode = "same";
+  restoreForm.mode = 'same';
   restoreForm.tenantId = record.tenantId;
-  restoreForm.name = "";
+  restoreForm.name = '';
   restoreOpen.value = true;
 }
 
@@ -123,21 +124,21 @@ async function submitRestore() {
   if (!record) return;
 
   const targetTenantId =
-    restoreForm.mode === "same" ? record.tenantId : restoreForm.tenantId.trim();
-  const name = restoreForm.mode === "new" ? restoreForm.name.trim() : undefined;
+    restoreForm.mode === 'same' ? record.tenantId : restoreForm.tenantId.trim();
+  const name = restoreForm.mode === 'new' ? restoreForm.name.trim() : undefined;
   if (!targetTenantId) {
-    message.warning("请输入新租户ID");
+    message.warning($t('tenant.backup.validateNewTenantId'));
     return;
   }
-  if (restoreForm.mode === "new" && targetTenantId === record.tenantId) {
-    message.warning("新租户ID不能与原租户相同");
+  if (restoreForm.mode === 'new' && targetTenantId === record.tenantId) {
+    message.warning($t('tenant.backup.newTenantIdDifferent'));
     return;
   }
 
   restoring.value = true;
   try {
     await restoreTenantBackupApi(record.id, { name, tenantId: targetTenantId });
-    message.success("恢复完成");
+    message.success($t('tenant.backup.restoreComplete'));
     restoreOpen.value = false;
     await loadData();
   } finally {
@@ -161,42 +162,42 @@ onMounted(async () => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="租户">
+        <a-form-item :label="$t('tenant.common.tenant')">
           <a-select
             v-model:value="filters.tenantId"
             :style="{ width: '180px' }"
             allow-clear
-            placeholder="请选择租户"
+            :placeholder="$t('tenant.backup.selectTenant')"
           >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
               {{ tenant.name }}
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('tenant.common.status')">
           <a-select
             v-model:value="filters.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('tenant.common.select')"
           >
-            <a-select-option value="running">运行中</a-select-option>
-            <a-select-option value="success">成功</a-select-option>
-            <a-select-option value="failed">失败</a-select-option>
+            <a-select-option value="running">{{ $t('tenant.backup.running') }}</a-select-option>
+            <a-select-option value="success">{{ $t('tenant.common.success') }}</a-select-option>
+            <a-select-option value="failed">{{ $t('tenant.common.failed') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">查询</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">租户备份</span>
+        <span class="text-lg font-medium">{{ $t('tenant.backup.title') }}</span>
         <a-button v-access:code="'tenant:backup:export'" type="primary" @click="exportOpen = true">
-          导出备份
+          {{ $t('tenant.backup.export') }}
         </a-button>
       </div>
       <a-table
@@ -227,7 +228,7 @@ onMounted(async () => {
             <div v-if="record.error" class="text-xs text-red-500">{{ record.error }}</div>
           </template>
           <template v-if="column.dataIndex === 'driver'">
-            <a-tag>{{ record.driver || "local" }}</a-tag>
+            <a-tag>{{ record.driver || 'local' }}</a-tag>
           </template>
           <template v-if="column.dataIndex === 'size'">
             {{ formatSize(record.size) }}
@@ -243,7 +244,7 @@ onMounted(async () => {
               type="link"
               @click="handleDownload(record)"
             >
-              下载
+              {{ $t('tenant.backup.download') }}
             </a-button>
             <a-button
               v-access:code="'tenant:backup:restore'"
@@ -252,23 +253,26 @@ onMounted(async () => {
               type="link"
               @click="handleRestore(record)"
             >
-              恢复
+              {{ $t('tenant.backup.restore') }}
             </a-button>
           </template>
         </template>
       </a-table>
     </a-card>
 
-    <a-modal v-model:open="exportOpen" title="导出租户备份" @ok="handleExport">
+    <a-modal v-model:open="exportOpen" :title="$t('tenant.backup.exportTitle')" @ok="handleExport">
       <a-form :label-col="{ span: 5 }">
-        <a-form-item label="租户" required>
-          <a-select v-model:value="exportForm.tenantId" placeholder="请选择租户">
+        <a-form-item :label="$t('tenant.common.tenant')" required>
+          <a-select
+            v-model:value="exportForm.tenantId"
+            :placeholder="$t('tenant.backup.selectTenant')"
+          >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
               {{ tenant.name }}
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="备注">
+        <a-form-item :label="$t('tenant.common.remark')">
           <a-textarea v-model:value="exportForm.remark" :rows="3" />
         </a-form-item>
       </a-form>
@@ -277,24 +281,31 @@ onMounted(async () => {
     <a-modal
       v-model:open="restoreOpen"
       :confirm-loading="restoring"
-      title="恢复租户备份"
+      :title="$t('tenant.backup.restoreTitle')"
       @ok="submitRestore"
     >
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="源租户">
+        <a-form-item :label="$t('tenant.backup.sourceTenant')">
           <span class="font-mono">{{ restoreRecord?.tenantId }}</span>
         </a-form-item>
-        <a-form-item label="恢复方式">
+        <a-form-item :label="$t('tenant.backup.restoreMode')">
           <a-radio-group v-model:value="restoreForm.mode">
-            <a-radio value="same">覆盖原租户</a-radio>
-            <a-radio value="new">恢复为新租户</a-radio>
+            <a-radio value="same">{{ $t('tenant.backup.restoreOriginal') }}</a-radio>
+            <a-radio value="new">{{ $t('tenant.backup.newTenant') }}</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item v-if="restoreForm.mode === 'new'" label="新租户ID" required>
+        <a-form-item
+          v-if="restoreForm.mode === 'new'"
+          :label="$t('tenant.backup.newTenantId')"
+          required
+        >
           <a-input v-model:value="restoreForm.tenantId" placeholder="tenant_restore" />
         </a-form-item>
-        <a-form-item v-if="restoreForm.mode === 'new'" label="租户名称">
-          <a-input v-model:value="restoreForm.name" placeholder="留空自动追加恢复标识" />
+        <a-form-item v-if="restoreForm.mode === 'new'" :label="$t('tenant.backup.tenantName')">
+          <a-input
+            v-model:value="restoreForm.name"
+            :placeholder="$t('tenant.backup.newTenantNamePlaceholder')"
+          />
         </a-form-item>
       </a-form>
     </a-modal>

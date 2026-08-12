@@ -12,6 +12,7 @@ import {
   updateNotificationPreferencesApi,
   type UserApi,
 } from '#/api/system/user';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileNotificationSetting' });
 
@@ -25,20 +26,20 @@ const formSchema = computed(() => [
   {
     value: preferences.accountSecurity,
     fieldName: 'accountSecurity',
-    label: '账户安全',
-    description: '密码修改、登录异常等账户安全消息提醒',
+    label: $t('core.profile.accountSecurity'),
+    description: $t('core.profile.accountSecurityDescription'),
   },
   {
     value: preferences.systemMessage,
     fieldName: 'systemMessage',
-    label: '系统消息',
-    description: '系统通知和公告消息提醒',
+    label: $t('core.profile.systemMessage'),
+    description: $t('core.profile.systemMessageDescription'),
   },
   {
     value: preferences.todoTask,
     fieldName: 'todoTask',
-    label: '待办任务',
-    description: '待处理任务状态变更提醒',
+    label: $t('core.profile.todo'),
+    description: $t('core.profile.todoDescription'),
   },
 ]);
 
@@ -52,7 +53,7 @@ async function handleChange({ fieldName, value }: Recordable<any>) {
   preferences[key] = Boolean(value);
   try {
     await updateNotificationPreferencesApi({ ...preferences });
-    message.success('通知偏好已更新');
+    message.success($t('core.profile.notificationUpdated'));
   } catch (error) {
     preferences[key] = previous;
     throw error;

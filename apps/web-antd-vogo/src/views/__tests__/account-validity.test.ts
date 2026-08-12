@@ -18,7 +18,7 @@ describe('account validity', () => {
     expect(apiSource).toContain('validUntil?: string');
     expect(editSource).toContain("type ValidityMode = 'limited' | 'permanent'");
     expect(editSource).toContain('<a-range-picker');
-    expect(editSource).toContain('永久有效');
+    expect(editSource).toContain("$t('system.texts.permanent')");
     expect(listSource).toContain("dataIndex: 'effectiveStatus'");
     expect(listSource).toContain("key: 'validity'");
     expect(listSource).toContain('effectiveStatus: searchForm.effectiveStatus');

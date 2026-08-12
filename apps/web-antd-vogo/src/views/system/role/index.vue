@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -10,6 +10,7 @@ import {
   type RoleEffectiveStatus,
   setRoleStatusApi,
 } from '#/api/system/role';
+import { $t } from '#/locales';
 
 import RoleEdit from './edit.vue';
 
@@ -30,44 +31,51 @@ const searchForm = reactive({
   status: undefined as number | undefined,
 });
 
-const columns = [
-  { dataIndex: 'name', title: '角色名称' },
-  { dataIndex: 'code', title: '角色编码' },
-  { dataIndex: 'dataScope', title: '数据范围', width: 150 },
-  { dataIndex: 'status', title: '启用状态', width: 110 },
-  { dataIndex: 'effectiveStatus', title: '有效状态', width: 110 },
-  { key: 'validity', title: '角色有效期', width: 300 },
-  { dataIndex: 'sort', title: '排序', width: 80 },
-  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('system.texts.roleName') },
+  { dataIndex: 'code', title: $t('system.texts.roleCode') },
+  { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
+  { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
+  { dataIndex: 'effectiveStatus', title: $t('system.texts.effectiveStatus'), width: 110 },
+  { key: 'validity', title: $t('system.texts.roleValidity'), width: 300 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+]);
 
-const effectiveStatusMeta: Record<RoleEffectiveStatus, { color: string; text: string }> = {
-  active: { color: 'success', text: '有效中' },
-  disabled: { color: 'default', text: '已停用' },
-  expired: { color: 'error', text: '已过期' },
-  notStarted: { color: 'processing', text: '尚未生效' },
-};
+const effectiveStatusMeta = computed<Record<RoleEffectiveStatus, { color: string; text: string }>>(
+  () => ({
+    active: { color: 'success', text: $t('system.texts.effective') },
+    disabled: { color: 'default', text: $t('system.texts.disabled2') },
+    expired: { color: 'error', text: $t('system.texts.expired') },
+    notStarted: { color: 'processing', text: $t('system.texts.notYetEffective') },
+  }),
+);
 
 function getEffectiveStatusMeta(status?: RoleEffectiveStatus) {
-  return status ? effectiveStatusMeta[status] : { color: 'default', text: '未知' };
+  return status
+    ? effectiveStatusMeta.value[status]
+    : { color: 'default', text: $t('system.texts.unknown') };
 }
 
 function formatValidity(record: RoleApi.Item) {
   if (!record.validFrom && !record.validUntil) {
-    return '永久有效';
+    return $t('system.texts.permanent');
   }
-  return `${record.validFrom || '不限'} 至 ${record.validUntil || '不限'}`;
+  return $t('system.texts.arg0ToArg1', {
+    arg0: record.validFrom || $t('system.texts.unlimited'),
+    arg1: record.validUntil || $t('system.texts.unlimited'),
+  });
 }
 
 function dataScopeLabel(scope: number) {
   const labels: Record<number, string> = {
-    1: '全部数据',
-    2: '本部门',
-    3: '本部门及子部门',
-    4: '仅本人',
+    1: $t('system.texts.allData'),
+    2: $t('system.texts.thisDepartment'),
+    3: $t('system.texts.thisDepartmentAndItsSubdepartments'),
+    4: $t('system.texts.selfOnly'),
   };
-  return labels[scope] || '未知';
+  return labels[scope] || $t('system.texts.unknown');
 }
 
 async function loadData() {
@@ -118,11 +126,11 @@ function handleEdit(record: RoleApi.Item) {
 
 function handleDelete(record: RoleApi.Item) {
   Modal.confirm({
-    content: `确定要删除角色"${record.name}"吗？`,
-    title: '确认删除',
+    content: $t('system.texts.deleteRoleArg0', { arg0: record.name }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteRoleApi([record.id]);
-      message.success('操作成功');
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -132,10 +140,10 @@ async function handleStatusChange(record: RoleApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
     await setRoleStatusApi(record.id, status);
-    message.success('操作成功');
+    message.success($t('system.texts.operationSuccessful'));
     await loadData();
   } catch {
-    // 恢复原状态
+    // Restore the previous status.
   }
 }
 
@@ -152,44 +160,50 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="角色名称">
-          <a-input v-model:value="searchForm.name" allow-clear placeholder="请输入角色名称" />
+        <a-form-item :label="$t('system.texts.roleName')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('system.texts.enterARoleName')"
+          />
         </a-form-item>
-        <a-form-item label="启用状态">
+        <a-form-item :label="$t('system.texts.enabledStatus')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="2">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="有效状态">
+        <a-form-item :label="$t('system.texts.effectiveStatus')">
           <a-select
             v-model:value="searchForm.effectiveStatus"
             :style="{ width: '130px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option value="active">有效中</a-select-option>
-            <a-select-option value="notStarted">尚未生效</a-select-option>
-            <a-select-option value="expired">已过期</a-select-option>
-            <a-select-option value="disabled">已停用</a-select-option>
+            <a-select-option value="active">{{ $t('system.texts.effective') }}</a-select-option>
+            <a-select-option value="notStarted">
+              {{ $t('system.texts.notYetEffective') }}
+            </a-select-option>
+            <a-select-option value="expired">{{ $t('system.texts.expired') }}</a-select-option>
+            <a-select-option value="disabled">{{ $t('system.texts.disabled2') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">角色管理</span>
-        <a-button type="primary" @click="handleAdd">新增角色</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.roleManagement') }}</span>
+        <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addRole') }}</a-button>
       </div>
       <a-table
         :columns="columns"
@@ -200,7 +214,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -211,15 +225,17 @@ onMounted(() => {
             <a-switch
               :checked="record.status === 1"
               :disabled="record.code === 'superadmin'"
-              checked-children="正常"
-              un-checked-children="停用"
+              :checked-children="$t('system.texts.active')"
+              :un-checked-children="$t('system.texts.disabled')"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.dataIndex === 'name'">
             <a-space>
               <span>{{ record.name }}</span>
-              <a-tag v-if="record.isBuiltin" color="blue">内置角色</a-tag>
+              <a-tag v-if="record.isBuiltin" color="blue">
+                {{ $t('system.texts.builtInRole') }}
+              </a-tag>
             </a-space>
           </template>
           <template v-if="column.dataIndex === 'dataScope'">
@@ -234,7 +250,9 @@ onMounted(() => {
             <span>{{ formatValidity(record) }}</span>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
             <a-button
               v-if="!record.isBuiltin"
               danger
@@ -242,7 +260,7 @@ onMounted(() => {
               type="link"
               @click="handleDelete(record)"
             >
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { computed, ref } from "vue";
+import { computed, ref } from 'vue';
 
-import { IconifyIcon } from "@vben/icons";
+import { IconifyIcon } from '@vben/icons';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
-import { type GenApi, getGenColumnListApi } from "#/api/dev/gen";
+import { type GenApi, getGenColumnListApi } from '#/api/dev/gen';
+import { $t } from '#/locales';
 
 import {
   baseFields,
@@ -13,6 +14,7 @@ import {
   createFieldFromPreset,
   defaultFormProps,
   defaultTableProps,
+  type DesignTypeConfig,
   designTypes,
   type FieldPreset,
   getDesignTypeLabel,
@@ -20,10 +22,10 @@ import {
   guessQueryType,
   seniorFields,
   type VisualField,
-} from "./field-library";
-import FieldPropertyPanel from "./field-property-panel.vue";
+} from './field-library';
+import FieldPropertyPanel from './field-property-panel.vue';
 
-defineOptions({ name: "FieldConfigTable" });
+defineOptions({ name: 'FieldConfigTable' });
 
 const props = defineProps<{
   modelValue: VisualField[];
@@ -34,28 +36,28 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  "update:modelValue": [fields: VisualField[]];
+  'update:modelValue': [fields: VisualField[]];
 }>();
 
 const selectedIndex = ref(0);
-const activeCollapse = ref(["common", "base", "senior"]);
+const activeCollapse = ref(['common', 'base', 'senior']);
 const draggingPreset = ref<FieldPreset | null>(null);
 const draggingFieldIndex = ref<null | number>(null);
 
 const selectedField = computed(() => props.modelValue[selectedIndex.value] || null);
 
-const fieldGroups = [
-  { fields: commonFields, key: "common", title: "常用字段" },
-  { fields: baseFields, key: "base", title: "基础字段" },
-  { fields: seniorFields, key: "senior", title: "高级字段" },
-];
+const fieldGroups = computed(() => [
+  { fields: commonFields.value, key: 'common', title: $t('dev.texts.commonFields') },
+  { fields: baseFields.value, key: 'base', title: $t('dev.texts.basicFields') },
+  { fields: seniorFields.value, key: 'senior', title: $t('dev.texts.advancedFields') },
+]);
 
 const relationFields = computed(() =>
-  props.modelValue.filter((field) => ["remoteSelect", "remoteSelects"].includes(field.designType)),
+  props.modelValue.filter((field) => ['remoteSelect', 'remoteSelects'].includes(field.designType)),
 );
 
 function updateFields(fields: VisualField[]) {
-  emit("update:modelValue", fields);
+  emit('update:modelValue', fields);
 }
 
 function updateSelectedField(field: VisualField) {
@@ -130,30 +132,28 @@ function handleDropToDesign() {
 
 async function handleSyncFromDatabase() {
   if (!props.tableName) {
-    message.warning("请先选择数据库表");
+    message.warning($t('dev.texts.selectADatabaseTableFirst'));
     return;
   }
-  const columns = await getGenColumnListApi(props.tableName, props.schemaName || "shared");
+  const columns = await getGenColumnListApi(props.tableName, props.schemaName || 'shared');
   const nextFields = columns.map((column) => tableColumnToField(column));
   updateFields(nextFields);
   selectedIndex.value = 0;
-  message.success("字段同步完成");
+  message.success($t('dev.texts.fieldsSynchronizedSuccessfully'));
 }
 
 function tableColumnToField(column: GenApi.ColumnItem): VisualField {
   const designType = guessDesignType(column.sqlType, column.name);
-  const config = (designTypes[designType] || designTypes.string) as NonNullable<
-    (typeof designTypes)[string]
-  >;
+  const config = (designTypes.value[designType] || designTypes.value.string) as DesignTypeConfig;
   return {
     comment: column.comment || column.name,
     dbType: column.sqlType,
-    defaultValue: "",
+    defaultValue: '',
     designType,
     goType: column.goType || config.defaultGoType,
     index: column.index,
-    isEdit: column.isPrimary || column.name === "tenant_id" ? 0 : 1,
-    isList: column.name === "deleted_at" || column.name === "updated_at" ? 0 : 1,
+    isEdit: column.isPrimary || column.name === 'tenant_id' ? 0 : 1,
+    isList: column.name === 'deleted_at' || column.name === 'updated_at' ? 0 : 1,
     isPk: column.isPrimary ? 1 : 0,
     isQuery: column.isPrimary ? 0 : 1,
     isRequired: column.isNullable ? 0 : 1,
@@ -168,13 +168,13 @@ function tableColumnToField(column: GenApi.ColumnItem): VisualField {
 }
 
 function statusColor(field: VisualField) {
-  return designTypes[field.designType]?.color || "default";
+  return designTypes.value[field.designType]?.color || 'default';
 }
 </script>
 
 <template>
   <div class="field-config-table grid grid-cols-1 gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
-    <a-card class="field-library" size="small" title="字段库">
+    <a-card class="field-library" size="small" :title="$t('dev.texts.fieldLibrary')">
       <a-collapse v-model:active-key="activeCollapse" :bordered="false">
         <a-collapse-panel v-for="group in fieldGroups" :key="group.key" :header="group.title">
           <div class="field-library__chips">
@@ -198,22 +198,24 @@ function statusColor(field: VisualField) {
     <a-card size="small">
       <template #title>
         <div class="flex items-center justify-between">
-          <span>字段列表</span>
+          <span>{{ $t('dev.texts.fieldList') }}</span>
           <a-space>
             <a-tag v-if="relationFields.length > 0" color="blue">
-              关联字段 {{ relationFields.length }}
+              {{ $t('dev.texts.relatedField') }} {{ relationFields.length }}
             </a-tag>
-            <a-button size="small" @click="handleSyncFromDatabase">同步数据库字段</a-button>
+            <a-button size="small" @click="handleSyncFromDatabase">
+              {{ $t('dev.texts.synchronizeDatabaseFields') }}
+            </a-button>
           </a-space>
         </div>
       </template>
 
       <a-tabs>
-        <a-tab-pane key="main" tab="主表字段">
+        <a-tab-pane key="main" :tab="$t('dev.texts.mainTableFields')">
           <div class="design-area" @dragover.prevent @drop="handleDropToDesign">
             <a-empty
               v-if="modelValue.length === 0"
-              description="从左侧字段库拖入字段，或点击字段快速添加"
+              :description="$t('dev.texts.dragFieldsFromTheLibraryOnTheLeftOrClickAFieldToAddIt')"
             />
             <div
               v-for="(field, index) in modelValue"
@@ -240,17 +242,23 @@ function statusColor(field: VisualField) {
                   {{ field.name }} · {{ field.dbType }} · {{ field.goType }} / {{ field.tsType }}
                 </div>
                 <div class="field-card__tags">
-                  <a-tag v-if="field.isPk" color="red">主键</a-tag>
-                  <a-tag v-if="field.isList" color="blue">列</a-tag>
-                  <a-tag v-if="field.isEdit" color="green">编</a-tag>
-                  <a-tag v-if="field.isQuery" color="purple">搜:{{ field.queryType }}</a-tag>
-                  <a-tag v-if="field.isRequired" color="orange">必填</a-tag>
+                  <a-tag v-if="field.isPk" color="red">{{ $t('dev.texts.primaryKey') }}</a-tag>
+                  <a-tag v-if="field.isList" color="blue">{{ $t('dev.texts.columns') }}</a-tag>
+                  <a-tag v-if="field.isEdit" color="green">{{ $t('dev.texts.edit') }}</a-tag>
+                  <a-tag v-if="field.isQuery" color="purple">
+                    {{ $t('dev.texts.search2') }}{{ field.queryType }}
+                  </a-tag>
+                  <a-tag v-if="field.isRequired" color="orange">
+                    {{ $t('dev.texts.required') }}
+                  </a-tag>
                 </div>
               </div>
               <a-space>
-                <a-button size="small" type="link" @click.stop="cloneField(index)">复制</a-button>
+                <a-button size="small" type="link" @click.stop="cloneField(index)">
+                  {{ $t('dev.texts.copy') }}
+                </a-button>
                 <a-button danger size="small" type="link" @click.stop="removeField(index)">
-                  删除
+                  {{ $t('dev.texts.delete') }}
                 </a-button>
               </a-space>
             </div>
@@ -259,11 +267,19 @@ function statusColor(field: VisualField) {
         <a-tab-pane
           v-for="field in relationFields"
           :key="`rel-${field.name}`"
-          :tab="`${field.comment}关联`"
+          :tab="$t('dev.texts.arg0Relation', { arg0: field.comment })"
         >
           <a-alert
-            :message="`关联表：${field._formProps?.['remote-table'] || '未配置'}`"
-            description="远程选择字段会根据右侧属性中的关联表、显示字段和值字段生成对应配置。"
+            :message="
+              $t('dev.texts.relatedTableArg0', {
+                arg0: field._formProps?.['remote-table'] || $t('dev.texts.notConfigured'),
+              })
+            "
+            :description="
+              $t(
+                'dev.texts.remoteSelectionFieldsUseTheRelatedTableDisplayFieldAndValueFieldConfigur',
+              )
+            "
             show-icon
             type="info"
           />
@@ -271,7 +287,7 @@ function statusColor(field: VisualField) {
       </a-tabs>
     </a-card>
 
-    <a-card class="field-property-card" size="small" title="属性配置">
+    <a-card class="field-property-card" size="small" :title="$t('dev.texts.propertyConfiguration')">
       <FieldPropertyPanel
         :field="selectedField"
         :selects="selects"

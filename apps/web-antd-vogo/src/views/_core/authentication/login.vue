@@ -2,7 +2,7 @@
 import type { VbenFormSchema } from '@vben/common-ui';
 import type { Recordable } from '@vben/types';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watchEffect } from 'vue';
 
 import { AuthenticationLogin, z } from '@vben/common-ui';
 import { $t } from '@vben/locales';
@@ -13,28 +13,39 @@ import { useAuthStore } from '#/store';
 defineOptions({ name: 'Login' });
 
 const authStore = useAuthStore();
+const BUILT_IN_SYSTEM_NAME = 'Vogo SaaS \u5e73\u53f0';
 const detectedTenantId = ref('default');
 const rememberAccountEnabled = ref(true);
 const systemName = ref('');
+
+const localizedSystemName = computed(() =>
+  systemName.value === BUILT_IN_SYSTEM_NAME ? $t('core.login.defaultSystemName') : systemName.value,
+);
+
+watchEffect(() => {
+  if (localizedSystemName.value) {
+    document.title = localizedSystemName.value;
+  }
+});
 
 const formSchema = computed<VbenFormSchema[]>(() => {
   const schema: VbenFormSchema[] = [
     {
       component: 'VbenInput',
       componentProps: {
-        placeholder: '请输入管理员账号',
+        placeholder: $t('core.login.accountPlaceholder'),
       },
       fieldName: 'username',
-      label: '管理员账号',
+      label: $t('core.login.account'),
       rules: z.string().min(1, { message: $t('authentication.usernameTip') }),
     },
     {
       component: 'VbenInputPassword',
       componentProps: {
-        placeholder: '请输入登录密码',
+        placeholder: $t('core.login.passwordPlaceholder'),
       },
       fieldName: 'password',
-      label: '登录密码',
+      label: $t('core.login.password'),
       rules: z.string().min(1, { message: $t('authentication.passwordTip') }),
     },
   ];
@@ -54,7 +65,6 @@ onMounted(async () => {
     detectedTenantId.value = config.tenantId || 'default';
     if (config.systemName) {
       systemName.value = config.systemName;
-      document.title = config.systemName;
     }
     rememberAccountEnabled.value = config.rememberAccountEnabled !== false;
     if (config.theme?.primaryColor) {
@@ -76,7 +86,7 @@ onMounted(async () => {
     :show-register="false"
     :show-remember-me="rememberAccountEnabled"
     :show-third-party-login="false"
-    :title="systemName"
+    :title="localizedSystemName"
     @submit="handleLogin"
   />
 </template>

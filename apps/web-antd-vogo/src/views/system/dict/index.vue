@@ -1,45 +1,46 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteDictTypeApi,
   type DictTypeApi,
   getDictTypeListApi,
   setDictTypeStatusApi,
-} from "#/api/system/dict-type";
+} from '#/api/system/dict-type';
+import { $t } from '#/locales';
 
-import { Modal, message } from "ant-design-vue";
+import DictData from './data.vue';
+import DictTypeEdit from './edit.vue';
 
-import DictData from "./data.vue";
-import DictTypeEdit from "./edit.vue";
-
-defineOptions({ name: "DictManagement" });
+defineOptions({ name: 'DictManagement' });
 
 const loading = ref(false);
 const dataSource = ref<DictTypeApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<DictTypeApi.Item | undefined>();
 const dataOpen = ref(false);
-const currentDictType = ref("");
+const currentDictType = ref('');
 const pagination = reactive({
   current: 1,
   pageSize: 10,
   total: 0,
 });
 const searchForm = reactive({
-  name: "",
-  type: "",
+  name: '',
+  type: '',
   status: undefined as number | undefined,
 });
 
-const columns = [
-  { dataIndex: "name", title: "字典名称" },
-  { dataIndex: "type", title: "字典类型" },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 240 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('system.texts.dictionaryName') },
+  { dataIndex: 'type', title: $t('system.texts.dictionaryType') },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 240 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -70,8 +71,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.name = "";
-  searchForm.type = "";
+  searchForm.name = '';
+  searchForm.type = '';
   searchForm.status = undefined;
   pagination.current = 1;
   loadData();
@@ -89,11 +90,11 @@ function handleEdit(record: DictTypeApi.Item) {
 
 function handleDelete(record: DictTypeApi.Item) {
   Modal.confirm({
-    content: `确定要删除字典类型"${record.name}"吗？`,
-    title: "确认删除",
+    content: $t('system.texts.deleteDictionaryTypeArg0', { arg0: record.name }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteDictTypeApi([record.id]);
-      message.success("操作成功");
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -104,9 +105,9 @@ async function handleStatusChange(record: DictTypeApi.Item, checked: boolean) {
   try {
     await setDictTypeStatusApi(record.id, status);
     record.status = status;
-    message.success("操作成功");
+    message.success($t('system.texts.operationSuccessful'));
   } catch {
-    // 恢复原状态
+    // Restore the previous status.
   }
 }
 
@@ -128,34 +129,44 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="字典名称">
-          <a-input v-model:value="searchForm.name" allow-clear placeholder="请输入字典名称" />
+        <a-form-item :label="$t('system.texts.dictionaryName')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('system.texts.enterADictionaryName')"
+          />
         </a-form-item>
-        <a-form-item label="字典类型">
-          <a-input v-model:value="searchForm.type" allow-clear placeholder="请输入字典类型" />
+        <a-form-item :label="$t('system.texts.dictionaryType')">
+          <a-input
+            v-model:value="searchForm.type"
+            allow-clear
+            :placeholder="$t('system.texts.enterADictionaryType')"
+          />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="0">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">字典管理</span>
-        <a-button type="primary" @click="handleAdd">新增字典类型</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.dictionaryManagement') }}</span>
+        <a-button type="primary" @click="handleAdd">
+          {{ $t('system.texts.addDictionaryType') }}
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -166,7 +177,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -176,16 +187,20 @@ onMounted(() => {
           <template v-if="column.dataIndex === 'status'">
             <a-switch
               :checked="record.status === 1"
-              checked-children="正常"
-              un-checked-children="停用"
+              :checked-children="$t('system.texts.active')"
+              :un-checked-children="$t('system.texts.disabled')"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleDictData(record)"> 字典数据 </a-button>
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleDictData(record)">
+              {{ $t('system.texts.dictionaryEntries') }}
+            </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

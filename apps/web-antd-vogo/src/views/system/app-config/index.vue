@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import AppConfigTable from "./components/app-config-table.vue";
+import AppConfigTable from './components/app-config-table.vue';
 
-defineOptions({ name: "AppConfigManagement" });
+defineOptions({ name: 'AppConfigManagement' });
 </script>
 
 <template>
-  <AppConfigTable title="应用配置" />
+  <AppConfigTable :title="$t('system.texts.applicationConfiguration')" />
 </template>

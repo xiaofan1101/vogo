@@ -1,13 +1,14 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { Page } from "@vben/common-ui";
+import { Page } from '@vben/common-ui';
 
-import { Button, Card, DatePicker, Form, Input, Space, Table, Tag } from "ant-design-vue";
+import { Button, Card, DatePicker, Form, Input, Space, Table, Tag } from 'ant-design-vue';
 
-import { getPlatformAuditListApi, type PlatformAuditApi } from "#/api/platform/audit";
+import { getPlatformAuditListApi, type PlatformAuditApi } from '#/api/platform/audit';
+import { $t } from '#/locales';
 
-defineOptions({ name: "PlatformAudit" });
+defineOptions({ name: 'PlatformAudit' });
 
 const loading = ref(false);
 const items = ref<PlatformAuditApi.Item[]>([]);
@@ -15,10 +16,10 @@ const total = ref(0);
 const detailOpen = ref(false);
 const detailRecord = ref<PlatformAuditApi.Item>();
 const filters = reactive({
-  action: "",
-  module: "",
-  targetId: "",
-  traceId: "",
+  action: '',
+  module: '',
+  targetId: '',
+  traceId: '',
 });
 const pagination = reactive({
   current: 1,
@@ -26,15 +27,15 @@ const pagination = reactive({
 });
 const range = ref<[string, string]>();
 
-const columns = [
-  { dataIndex: "module", title: "模块", width: 120 },
-  { dataIndex: "action", title: "动作", width: 120 },
-  { dataIndex: "targetId", title: "对象", width: 160 },
-  { dataIndex: "actorName", title: "操作人", width: 140 },
-  { dataIndex: "traceId", title: "TraceId", width: 180 },
-  { dataIndex: "createdAt", title: "时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 90 },
-];
+const columns = computed(() => [
+  { dataIndex: 'module', title: $t('tenant.audit.module'), width: 120 },
+  { dataIndex: 'action', title: $t('tenant.audit.action'), width: 120 },
+  { dataIndex: 'targetId', title: $t('tenant.audit.target'), width: 160 },
+  { dataIndex: 'actorName', title: $t('tenant.audit.actor'), width: 140 },
+  { dataIndex: 'traceId', title: 'TraceId', width: 180 },
+  { dataIndex: 'createdAt', title: $t('tenant.common.time'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 90 },
+]);
 
 async function loadList() {
   loading.value = true;
@@ -59,19 +60,19 @@ function handleSearch() {
 }
 
 function handleReset() {
-  filters.action = "";
-  filters.module = "";
-  filters.targetId = "";
-  filters.traceId = "";
+  filters.action = '';
+  filters.module = '';
+  filters.targetId = '';
+  filters.traceId = '';
   range.value = undefined;
   handleSearch();
 }
 
 function formatJson(value: string) {
   try {
-    return JSON.stringify(JSON.parse(value || "{}"), null, 2);
+    return JSON.stringify(JSON.parse(value || '{}'), null, 2);
   } catch {
-    return value || "{}";
+    return value || '{}';
   }
 }
 
@@ -84,28 +85,32 @@ onMounted(loadList);
 </script>
 
 <template>
-  <Page auto-content-height title="平台审计">
+  <Page auto-content-height :title="$t('tenant.audit.title')">
     <Card :bordered="false" class="mb-4" size="small">
       <Form layout="inline">
-        <Form.Item label="模块">
+        <Form.Item :label="$t('tenant.audit.module')">
           <Input v-model:value="filters.module" allow-clear placeholder="tenant" />
         </Form.Item>
-        <Form.Item label="动作">
+        <Form.Item :label="$t('tenant.audit.action')">
           <Input v-model:value="filters.action" allow-clear placeholder="edit" />
         </Form.Item>
-        <Form.Item label="对象">
-          <Input v-model:value="filters.targetId" allow-clear placeholder="租户/套餐ID" />
+        <Form.Item :label="$t('tenant.audit.target')">
+          <Input
+            v-model:value="filters.targetId"
+            allow-clear
+            :placeholder="$t('tenant.audit.targetPlaceholder')"
+          />
         </Form.Item>
         <Form.Item label="TraceId">
           <Input v-model:value="filters.traceId" allow-clear placeholder="traceId" />
         </Form.Item>
-        <Form.Item label="时间">
+        <Form.Item :label="$t('tenant.common.time')">
           <DatePicker.RangePicker v-model:value="range" value-format="YYYY-MM-DD HH:mm:ss" />
         </Form.Item>
         <Form.Item>
           <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
+            <Button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</Button>
+            <Button @click="handleReset">{{ $t('tenant.common.reset') }}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -136,36 +141,61 @@ onMounted(loadList);
             <Tag color="blue">{{ record.action }}</Tag>
           </template>
           <template v-if="column.dataIndex === 'traceId'">
-            <span class="font-mono text-xs">{{ record.traceId || "-" }}</span>
+            <span class="font-mono text-xs">{{ record.traceId || '-' }}</span>
           </template>
           <template v-if="column.key === 'action'">
-            <Button size="small" type="link" @click="handleDetail(record)">详情</Button>
+            <Button size="small" type="link" @click="handleDetail(record)">
+{{
+              $t('tenant.audit.detail')
+            }}
+</Button>
           </template>
         </template>
       </Table>
     </Card>
 
-    <a-modal v-model:open="detailOpen" :footer="null" title="审计详情" width="760px">
+    <a-modal
+      v-model:open="detailOpen"
+      :footer="null"
+      :title="$t('tenant.audit.detailTitle')"
+      width="760px"
+    >
       <a-descriptions :column="2" bordered size="small">
-        <a-descriptions-item label="模块">{{ detailRecord?.module }}</a-descriptions-item>
-        <a-descriptions-item label="动作">{{ detailRecord?.action }}</a-descriptions-item>
-        <a-descriptions-item label="对象">{{ detailRecord?.targetId }}</a-descriptions-item>
-        <a-descriptions-item label="操作人">{{ detailRecord?.actorName }}</a-descriptions-item>
+        <a-descriptions-item :label="$t('tenant.audit.module')">
+{{
+          detailRecord?.module
+        }}
+</a-descriptions-item>
+        <a-descriptions-item :label="$t('tenant.audit.action')">
+{{
+          detailRecord?.action
+        }}
+</a-descriptions-item>
+        <a-descriptions-item :label="$t('tenant.audit.target')">
+{{
+          detailRecord?.targetId
+        }}
+</a-descriptions-item>
+        <a-descriptions-item :label="$t('tenant.audit.actor')">
+{{
+          detailRecord?.actorName
+        }}
+</a-descriptions-item>
         <a-descriptions-item label="TraceId" :span="2">
-          {{ detailRecord?.traceId || "-" }}
+          {{ detailRecord?.traceId || '-' }}
         </a-descriptions-item>
       </a-descriptions>
       <div class="mt-4 grid grid-cols-2 gap-4">
         <div>
-          <div class="mb-2 font-medium">变更前</div>
+          <div class="mb-2 font-medium">{{ $t('tenant.audit.before') }}</div>
           <pre class="max-h-80 overflow-auto rounded bg-gray-50 p-3 text-xs">{{
-            formatJson(detailRecord?.beforeData || "{}")
+            formatJson(detailRecord?.beforeData || '{}')
           }}</pre>
         </div>
         <div>
-          <div class="mb-2 font-medium">变更后</div>
+          <div class="mb-2 font-medium">{{ $t('tenant.audit.after') }}</div>
           <pre class="max-h-80 overflow-auto rounded bg-gray-50 p-3 text-xs">{{
-            formatJson(detailRecord?.afterData || "{}")
+            formatJson(detailRecord?.afterData || '{}')
           }}</pre>
         </div>
       </div>

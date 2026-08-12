@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -9,6 +9,7 @@ import {
   type NoticeApi,
   setNoticeStatusApi,
 } from '#/api/system/notice';
+import { $t } from '#/locales';
 
 import NoticeEdit from './edit.vue';
 
@@ -29,19 +30,19 @@ const searchForm = reactive({
   status: undefined as number | undefined,
 });
 
-const typeMap: Record<number, { color: string; label: string }> = {
-  1: { color: 'blue', label: '通知' },
-  2: { color: 'green', label: '公告' },
-};
+const typeMap = computed<Record<number, { color: string; label: string }>>(() => ({
+  1: { color: 'blue', label: $t('system.texts.notice') },
+  2: { color: 'green', label: $t('system.texts.announcement') },
+}));
 
-const columns = [
-  { dataIndex: 'title', title: '标题' },
-  { dataIndex: 'type', title: '类型', width: 100 },
-  { dataIndex: 'status', title: '状态', width: 100 },
-  { dataIndex: 'sort', title: '排序', width: 80 },
-  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
-];
+const columns = computed(() => [
+  { dataIndex: 'title', title: $t('system.texts.title') },
+  { dataIndex: 'type', title: $t('system.texts.type'), width: 100 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -91,11 +92,11 @@ function handleEdit(record: NoticeApi.Item) {
 
 function handleDelete(record: NoticeApi.Item) {
   Modal.confirm({
-    content: `确定要删除"${record.title}"吗？`,
-    title: '确认删除',
+    content: $t('system.texts.deleteArg0', { arg0: record.title }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteNoticeApi([record.id]);
-      message.success('操作成功');
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -106,9 +107,9 @@ async function handleStatusChange(record: NoticeApi.Item, checked: boolean) {
   try {
     await setNoticeStatusApi(record.id, status);
     record.status = status;
-    message.success('操作成功');
+    message.success($t('system.texts.operationSuccessful'));
   } catch {
-    // 恢复原状态
+    // Restore the previous status.
   }
 }
 
@@ -125,42 +126,48 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="标题">
-          <a-input v-model:value="searchForm.title" allow-clear placeholder="请输入标题" />
+        <a-form-item :label="$t('system.texts.title')">
+          <a-input
+            v-model:value="searchForm.title"
+            allow-clear
+            :placeholder="$t('system.texts.enterATitle')"
+          />
         </a-form-item>
-        <a-form-item label="类型">
+        <a-form-item :label="$t('system.texts.type')">
           <a-select
             v-model:value="searchForm.type"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">通知</a-select-option>
-            <a-select-option :value="2">公告</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.notice') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="2">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">通知公告</span>
-        <a-button type="primary" @click="handleAdd">新增公告</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.noticesAndAnnouncements') }}</span>
+        <a-button type="primary" @click="handleAdd">
+          {{ $t('system.texts.addAnnouncement') }}
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -171,7 +178,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -180,21 +187,23 @@ onMounted(() => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'type'">
             <a-tag :color="typeMap[record.type]?.color ?? 'default'">
-              {{ typeMap[record.type]?.label ?? '未知' }}
+              {{ typeMap[record.type]?.label ?? $t('system.texts.unknown') }}
             </a-tag>
           </template>
           <template v-if="column.dataIndex === 'status'">
             <a-switch
               :checked="record.status === 1"
-              checked-children="正常"
-              un-checked-children="停用"
+              :checked-children="$t('system.texts.active')"
+              :un-checked-children="$t('system.texts.disabled')"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

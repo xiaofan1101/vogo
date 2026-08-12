@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
+import { $t } from '@vben/locales';
+
 // 定义组件参数
 const props = defineProps<{
   /** 裁剪比例 格式如 '1:1', '16:9', '3:4' 等（非必填） */
@@ -523,7 +525,7 @@ const getCropImage = async (
     const timeout = setTimeout(() => {
       tempImg.removeEventListener('load', handleLoad);
       tempImg.removeEventListener('error', handleError);
-      reject(new Error('图片加载超时，超时时间10秒'));
+      reject(new Error($t('ui.crop.loadTimeout')));
     }, 10_000);
     const handleLoad = () => {
       clearTimeout(timeout);
@@ -536,7 +538,7 @@ const getCropImage = async (
       clearTimeout(timeout);
       tempImg.removeEventListener('load', handleLoad);
       tempImg.removeEventListener('error', handleError);
-      reject(new Error(`图片加载失败: ${err.message}`));
+      reject(new Error($t('ui.crop.loadFailed', [err.message])));
     };
 
     tempImg.addEventListener('load', handleLoad);
@@ -693,7 +695,7 @@ defineExpose({ getCropImage });
           maxHeight: '100%',
           objectFit: 'contain',
         }"
-        alt="裁剪原图"
+        :alt="$t('ui.crop.originalImage')"
       />
 
       <!-- 遮罩层 -->

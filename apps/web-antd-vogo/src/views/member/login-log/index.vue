@@ -1,23 +1,24 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getMemberLoginLogApi, type MemberApi } from "#/api/member/member";
+import { getMemberLoginLogApi, type MemberApi } from '#/api/member/member';
+import { $t } from '#/locales';
 
-defineOptions({ name: "TenantMemberLoginLog" });
+defineOptions({ name: 'TenantMemberLoginLog' });
 
 const loading = ref(false);
 const dataSource = ref<MemberApi.LoginLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ keyword: "", success: undefined as string | undefined });
+const searchForm = reactive({ keyword: '', success: undefined as string | undefined });
 
-const columns = [
-  { dataIndex: "username", title: "账号", width: 160 },
-  { dataIndex: "ip", title: "IP", width: 140 },
-  { dataIndex: "userAgent", title: "User Agent", ellipsis: true },
-  { dataIndex: "success", title: "结果", width: 100 },
-  { dataIndex: "message", title: "消息", width: 180 },
-  { dataIndex: "createdAt", title: "登录时间", width: 180 },
-];
+const columns = computed(() => [
+  { dataIndex: 'username', title: $t('member.common.account'), width: 160 },
+  { dataIndex: 'ip', title: 'IP', width: 140 },
+  { dataIndex: 'userAgent', title: 'User Agent', ellipsis: true },
+  { dataIndex: 'success', title: $t('member.loginLog.result'), width: 100 },
+  { dataIndex: 'message', title: $t('member.loginLog.message'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('member.loginLog.loginAt'), width: 180 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -53,21 +54,25 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="账号">
-          <a-input v-model:value="searchForm.keyword" allow-clear placeholder="请输入账号" />
+        <a-form-item :label="$t('member.common.account')">
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="$t('member.loginLog.accountPlaceholder')"
+          />
         </a-form-item>
-        <a-form-item label="结果">
+        <a-form-item :label="$t('member.loginLog.result')">
           <a-select v-model:value="searchForm.success" allow-clear style="width: 120px">
-            <a-select-option value="true">成功</a-select-option>
-            <a-select-option value="false">失败</a-select-option>
+            <a-select-option value="true">{{ $t('member.common.success') }}</a-select-option>
+            <a-select-option value="false">{{ $t('member.common.failed') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
-    <a-card title="会员登录日志">
+    <a-card :title="$t('member.loginLog.title')">
       <a-table
         :columns="columns"
         :data-source="dataSource"
@@ -84,7 +89,7 @@ onMounted(loadData);
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'success'">
             <a-tag :color="record.success ? 'green' : 'red'">
-              {{ record.success ? "成功" : "失败" }}
+              {{ record.success ? $t('member.common.success') : $t('member.common.failed') }}
             </a-tag>
           </template>
         </template>

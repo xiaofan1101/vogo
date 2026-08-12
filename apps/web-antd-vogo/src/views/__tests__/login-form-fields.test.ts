@@ -20,8 +20,10 @@ describe('login form field guidance', () => {
     expect(source).toContain(':show-qrcode-login="false"');
     expect(source).toContain(':show-register="false"');
     expect(source).toContain(':show-third-party-login="false"');
-    expect(source).toContain('placeholder: "请输入管理员账号"');
-    expect(source).toContain('placeholder: "请输入登录密码"');
+    expect(source).toContain("placeholder: $t('core.login.accountPlaceholder')");
+    expect(source).toContain("placeholder: $t('core.login.passwordPlaceholder')");
+    expect(source).toContain("$t('core.login.defaultSystemName')");
+    expect(source).toContain(':title="localizedSystemName"');
     expect(source).not.toContain('MOCK_USER_OPTIONS');
     expect(source).not.toContain('selectAccount');
     expect(source).not.toContain('fieldName: "tenantId"');
@@ -43,5 +45,6 @@ describe('login form field guidance', () => {
     expect(source).not.toContain('showRememberPassword');
     expect(source).not.toContain('rememberPassword');
     expect(source).not.toContain("$t('authentication.rememberPassword')");
+    expect(source).toContain(':aria-label="$t(\'authentication.rememberMe\')"');
   });
 });

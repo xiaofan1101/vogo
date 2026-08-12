@@ -11,6 +11,7 @@ import { useUserStore } from '@vben/stores';
 import { message } from 'ant-design-vue';
 
 import { changeCurrentUserPasswordApi } from '#/api/system/user';
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
 const authStore = useAuthStore();
@@ -20,37 +21,37 @@ const formSchema = computed((): VbenFormSchema[] => {
   return [
     {
       fieldName: 'oldPassword',
-      label: '旧密码',
+      label: $t('core.profile.oldPassword'),
       component: 'VbenInputPassword',
       componentProps: {
-        placeholder: '请输入旧密码',
+        placeholder: $t('core.profile.oldPasswordPlaceholder'),
       },
     },
     {
       fieldName: 'newPassword',
-      label: '新密码',
+      label: $t('core.profile.newPassword'),
       component: 'VbenInputPassword',
       componentProps: {
         passwordStrength: true,
-        placeholder: '请输入新密码',
+        placeholder: $t('core.profile.newPasswordPlaceholder'),
       },
     },
     {
       fieldName: 'confirmPassword',
-      label: '确认密码',
+      label: $t('core.profile.confirmPassword'),
       component: 'VbenInputPassword',
       componentProps: {
         passwordStrength: true,
-        placeholder: '请再次输入新密码',
+        placeholder: $t('core.profile.confirmPasswordPlaceholder'),
       },
       dependencies: {
         rules(values) {
           const { newPassword } = values;
           return z
-            .string({ error: '请再次输入新密码' })
-            .min(1, { message: '请再次输入新密码' })
+            .string({ error: $t('core.profile.confirmPasswordPlaceholder') })
+            .min(1, { message: $t('core.profile.confirmPasswordPlaceholder') })
             .refine((value) => value === newPassword, {
-              message: '两次输入的密码不一致',
+              message: $t('core.profile.passwordMismatch'),
             });
         },
         triggerFields: ['newPassword'],
@@ -70,7 +71,7 @@ async function handleSubmit(values: Recordable<any>) {
       mustChangePassword: false,
     });
   }
-  message.success('密码修改成功，请重新登录');
+  message.success($t('core.profile.passwordChanged'));
   await authStore.logout(false);
 }
 </script>

@@ -54,12 +54,40 @@
     "copy": "Copy",
     "copied": "Copied"
   },
+  "about": {
+    "title": "About",
+    "description": "A modern, ready-to-use admin solution built with leading technologies including Vue 3, Vite, Tailwind CSS, and TypeScript. It follows rigorous coding standards and provides extensive configuration options, practical solutions, and rich examples for medium and large projects. It is also an excellent resource for learning and exploring front-end development.",
+    "basicInformation": "Basic Information",
+    "version": "Version",
+    "license": "Open-source License",
+    "buildTime": "Last Build Time",
+    "homepage": "Homepage",
+    "documentation": "Documentation",
+    "preview": "Preview",
+    "author": "Author",
+    "viewLink": "View",
+    "productionDependencies": "Production Dependencies",
+    "developmentDependencies": "Development Dependencies"
+  },
+  "workbenchHeader": {
+    "todo": "To-do",
+    "projects": "Projects",
+    "teams": "Teams"
+  },
   "crop": {
     "title": "Image Cropping",
     "titleTip": "Cropping Ratio {0}",
     "confirm": "Crop",
     "cancel": "Cancel cropping",
-    "errorTip": "Cropping error"
+    "errorTip": "Cropping error",
+    "loadTimeout": "Image loading timed out after 10 seconds",
+    "loadFailed": "Failed to load image: {0}",
+    "originalImage": "Original image to crop"
+  },
+  "formArray": {
+    "actions": "Actions",
+    "addRow": "Add Row",
+    "empty": "No Data"
   },
   "tiptap": {
     "placeholder": "Please enter content...",

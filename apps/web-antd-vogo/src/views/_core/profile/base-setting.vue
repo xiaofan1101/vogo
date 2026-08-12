@@ -12,6 +12,7 @@ import { message } from 'ant-design-vue';
 
 import { getUserInfoApi } from '#/api';
 import { getCurrentUserProfileApi, updateCurrentUserProfileApi } from '#/api/system/user';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ProfileBase' });
 
@@ -23,43 +24,43 @@ const formSchema = computed((): VbenFormSchema[] => [
     fieldName: 'username',
     component: 'Input',
     componentProps: { disabled: true },
-    label: '用户名',
+    label: $t('core.profile.username'),
   },
   {
     fieldName: 'realName',
     component: 'Input',
-    componentProps: { maxlength: 100, placeholder: '请输入姓名' },
-    label: '姓名',
+    componentProps: { maxlength: 100, placeholder: $t('core.profile.namePlaceholder') },
+    label: $t('core.profile.name'),
   },
   {
     fieldName: 'avatar',
     component: 'Input',
-    componentProps: { maxlength: 500, placeholder: '请输入头像地址' },
-    label: '头像',
+    componentProps: { maxlength: 500, placeholder: $t('core.profile.avatarPlaceholder') },
+    label: $t('core.profile.avatar'),
   },
   {
     fieldName: 'email',
     component: 'Input',
-    componentProps: { placeholder: '请输入邮箱' },
-    label: '邮箱',
+    componentProps: { placeholder: $t('core.profile.emailPlaceholder') },
+    label: $t('core.profile.email'),
   },
   {
     fieldName: 'phone',
     component: 'Input',
-    componentProps: { maxlength: 32, placeholder: '请输入手机号' },
-    label: '手机号',
+    componentProps: { maxlength: 32, placeholder: $t('core.profile.phonePlaceholder') },
+    label: $t('core.profile.phone'),
   },
   {
     fieldName: 'gender',
     component: 'RadioGroup',
     componentProps: {
       options: [
-        { label: '保密', value: 0 },
-        { label: '男', value: 1 },
-        { label: '女', value: 2 },
+        { label: $t('core.profile.private'), value: 0 },
+        { label: $t('core.profile.male'), value: 1 },
+        { label: $t('core.profile.female'), value: 2 },
       ],
     },
-    label: '性别',
+    label: $t('core.profile.gender'),
   },
 ]);
 
@@ -77,7 +78,7 @@ async function handleSubmit(values: Recordable<any>) {
     realName: values.realName || '',
   });
   userStore.setUserInfo(await getUserInfoApi());
-  message.success('个人资料已更新');
+  message.success($t('core.profile.profileUpdated'));
 }
 
 onMounted(loadProfile);

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
@@ -15,6 +15,7 @@ import {
   rollbackConfigReleaseApi,
   stopGrayReleaseApi,
 } from '#/api/config-center';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigCenterRelease' });
 
@@ -38,39 +39,39 @@ const filters = reactive({
   status: undefined as string | undefined,
 });
 
-const columns = [
-  { dataIndex: 'appName', title: '应用', width: 150 },
-  { dataIndex: 'environment', title: '环境', width: 85 },
-  { dataIndex: 'cluster', title: '集群', width: 110 },
-  { dataIndex: 'namespace', title: '命名空间', width: 150 },
-  { dataIndex: 'version', title: '版本', width: 78 },
-  { dataIndex: 'title', ellipsis: true, title: '发布标题' },
-  { dataIndex: 'releaseType', title: '类型', width: 95 },
-  { dataIndex: 'status', title: '状态', width: 95 },
-  { dataIndex: 'requestedName', title: '申请人', width: 105 },
-  { dataIndex: 'requestedAt', title: '申请时间', width: 175 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 230 },
-];
+const columns = computed(() => [
+  { dataIndex: 'appName', title: $t('config-center.common.application'), width: 150 },
+  { dataIndex: 'environment', title: $t('config-center.common.environment'), width: 85 },
+  { dataIndex: 'cluster', title: $t('config-center.common.cluster'), width: 110 },
+  { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
+  { dataIndex: 'version', title: $t('config-center.releases.version'), width: 78 },
+  { dataIndex: 'title', ellipsis: true, title: $t('config-center.releases.releaseTitle') },
+  { dataIndex: 'releaseType', title: $t('config-center.common.type'), width: 95 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: 95 },
+  { dataIndex: 'requestedName', title: $t('config-center.releases.requester'), width: 105 },
+  { dataIndex: 'requestedAt', title: $t('config-center.releases.requestedAt'), width: 175 },
+  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
+]);
 
-const diffColumns = [
-  { dataIndex: 'key', title: '配置键', width: 220 },
-  { dataIndex: 'change', title: '变更', width: 80 },
-  { dataIndex: 'oldValue', title: '原值' },
-  { dataIndex: 'newValue', title: '新值' },
-];
+const diffColumns = computed(() => [
+  { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 220 },
+  { dataIndex: 'change', title: $t('config-center.common.change'), width: 80 },
+  { dataIndex: 'oldValue', title: $t('config-center.releases.oldValue') },
+  { dataIndex: 'newValue', title: $t('config-center.releases.newValue') },
+]);
 
-const statusMeta: Record<string, { color: string; label: string }> = {
-  pending: { color: 'orange', label: '待审批' },
-  published: { color: 'green', label: '已发布' },
-  rejected: { color: 'red', label: '已驳回' },
-  stopped: { color: 'default', label: '已停止' },
-};
+const statusMeta = computed<Record<string, { color: string; label: string }>>(() => ({
+  pending: { color: 'orange', label: $t('config-center.releases.status.pending') },
+  published: { color: 'green', label: $t('config-center.releases.status.published') },
+  rejected: { color: 'red', label: $t('config-center.releases.status.rejected') },
+  stopped: { color: 'default', label: $t('config-center.releases.status.stopped') },
+}));
 
-const typeMeta: Record<string, { color: string; label: string }> = {
-  gray: { color: 'purple', label: '灰度' },
-  normal: { color: 'blue', label: '全量' },
-  rollback: { color: 'cyan', label: '回滚' },
-};
+const typeMeta = computed<Record<string, { color: string; label: string }>>(() => ({
+  gray: { color: 'purple', label: $t('config-center.releases.type.gray') },
+  normal: { color: 'blue', label: $t('config-center.releases.type.normal') },
+  rollback: { color: 'cyan', label: $t('config-center.releases.type.rollback') },
+}));
 
 async function loadApps() {
   apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;
@@ -123,7 +124,11 @@ async function submitReview() {
       comment: reviewForm.comment,
       releaseId: currentRelease.value.id,
     });
-    message.success(reviewForm.approve ? '已通过发布申请' : '已驳回发布申请');
+    message.success(
+      reviewForm.approve
+        ? $t('config-center.releases.reviewApproved')
+        : $t('config-center.releases.reviewRejected'),
+    );
     reviewOpen.value = false;
     await loadData();
   } finally {
@@ -133,12 +138,16 @@ async function submitReview() {
 
 function rollback(record: ConfigCenterApi.Release) {
   Modal.confirm({
-    content: `将创建一个新版本，并恢复到 v${record.version} 的配置内容。生产环境仍遵循审批规则。`,
-    okText: '确认回滚',
-    title: '回滚配置版本',
+    content: $t('config-center.releases.rollbackConfirm', { version: record.version }),
+    okText: $t('config-center.releases.confirmRollback'),
+    title: $t('config-center.releases.rollbackVersion'),
     async onOk() {
       const result = await rollbackConfigReleaseApi({ releaseId: record.id });
-      message.success(result.status === 'pending' ? '回滚申请已提交审批' : '回滚成功');
+      message.success(
+        result.status === 'pending'
+          ? $t('config-center.releases.rollbackPending')
+          : $t('config-center.releases.rollbackSuccess'),
+      );
       await loadData();
     },
   });
@@ -146,12 +155,12 @@ function rollback(record: ConfigCenterApi.Release) {
 
 function stopGray(record: ConfigCenterApi.Release) {
   Modal.confirm({
-    content: '停止后，命中灰度规则的客户端会恢复读取当前全量版本。',
-    okText: '停止灰度',
-    title: '停止灰度发布',
+    content: $t('config-center.releases.stopGrayConfirm'),
+    okText: $t('config-center.releases.stopGray'),
+    title: $t('config-center.releases.stopGrayRelease'),
     async onOk() {
       await stopGrayReleaseApi(record.id);
-      message.success('灰度发布已停止');
+      message.success($t('config-center.releases.grayStopped'));
       await loadData();
     },
   });
@@ -175,7 +184,11 @@ function tableChange(pagination: { current: number; pageSize: number }) {
 }
 
 function diffChangeLabel(change: ConfigCenterApi.ReleaseDiff['change']) {
-  return { added: '新增', modified: '修改', removed: '删除' }[change];
+  return {
+    added: $t('config-center.releases.change.added'),
+    modified: $t('config-center.releases.change.modified'),
+    removed: $t('config-center.releases.change.removed'),
+  }[change];
 }
 
 onMounted(async () => {
@@ -192,14 +205,14 @@ onMounted(async () => {
           v-model:value="filters.appId"
           allow-clear
           class="filter-control wide"
-          placeholder="全部应用"
+          :placeholder="$t('config-center.common.allApplications')"
           :options="apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))"
         />
         <a-select
           v-model:value="filters.environmentId"
           allow-clear
           class="filter-control"
-          placeholder="全部环境"
+          :placeholder="$t('config-center.common.allEnvironments')"
           :options="environments.map((item) => ({ label: item.code, value: item.id }))"
           @change="
             () => {
@@ -212,7 +225,7 @@ onMounted(async () => {
           v-model:value="filters.status"
           allow-clear
           class="filter-control"
-          placeholder="全部状态"
+          :placeholder="$t('config-center.common.allStatuses')"
           :options="
             Object.entries(statusMeta).map(([value, item]) => ({ label: item.label, value }))
           "
@@ -227,7 +240,7 @@ onMounted(async () => {
           v-model:value="filters.releaseType"
           allow-clear
           class="filter-control"
-          placeholder="全部类型"
+          :placeholder="$t('config-center.common.allTypes')"
           :options="Object.entries(typeMeta).map(([value, item]) => ({ label: item.label, value }))"
           @change="
             () => {
@@ -236,23 +249,25 @@ onMounted(async () => {
             }
           "
         />
-        <a-button title="重置筛选" @click="resetFilters">
+        <a-button :title="$t('config-center.common.resetFilters')" @click="resetFilters">
           <template #icon><IconifyIcon icon="lucide:rotate-ccw" /></template>
         </a-button>
       </div>
-      <a-button :loading="loading" title="刷新" @click="loadData">
+      <a-button :loading="loading" :title="$t('config-center.common.refresh')" @click="loadData">
         <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
       </a-button>
     </div>
 
     <div class="release-table">
       <div class="table-heading">
-        <div><strong>发布记录</strong><span>不可变版本、审批与灰度状态</span></div>
+        <div>
+          <strong>{{ $t('config-center.releases.records') }}</strong><span>{{ $t('config-center.releases.recordsDescription') }}</span>
+        </div>
         <a-badge
           :count="releases.filter((item) => item.status === 'pending').length"
           :number-style="{ backgroundColor: '#fa8c16' }"
         >
-          <span class="pending-label">待审批</span>
+          <span class="pending-label">{{ $t('config-center.releases.status.pending') }}</span>
         </a-badge>
       </div>
       <a-table
@@ -263,7 +278,7 @@ onMounted(async () => {
           current: filters.page,
           pageSize: filters.pageSize,
           showSizeChanger: true,
-          showTotal: (value: number) => `共 ${value} 条`,
+          showTotal: (value: number) => $t('config-center.common.totalRecords', { total: value }),
           total,
         }"
         row-key="id"
@@ -290,10 +305,15 @@ onMounted(async () => {
             </a-tag>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="showDetail(record)">差异</a-button>
+            <a-button size="small" type="link" @click="showDetail(record)">
+              {{ $t('config-center.releases.diff') }}
+            </a-button>
             <template v-if="record.status === 'pending'">
-              <a-button size="small" type="link" @click="openReview(record, true)">通过</a-button><a-button danger size="small" type="link" @click="openReview(record, false)">
-                驳回
+              <a-button size="small" type="link" @click="openReview(record, true)">
+                {{ $t('config-center.releases.approve') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="openReview(record, false)">
+                {{ $t('config-center.releases.reject') }}
               </a-button>
             </template>
             <a-button
@@ -303,7 +323,7 @@ onMounted(async () => {
               type="link"
               @click="stopGray(record)"
             >
-              停止灰度
+              {{ $t('config-center.releases.stopGray') }}
             </a-button>
             <a-button
               v-else-if="
@@ -313,46 +333,57 @@ onMounted(async () => {
               type="link"
               @click="rollback(record)"
             >
-              回滚至此
+              {{ $t('config-center.releases.rollbackHere') }}
             </a-button>
           </template>
         </template>
       </a-table>
     </div>
 
-    <a-drawer v-model:open="detailOpen" title="发布详情" width="min(880px, 92vw)">
+    <a-drawer
+      v-model:open="detailOpen"
+      :title="$t('config-center.releases.details')"
+      width="min(880px, 92vw)"
+    >
       <template v-if="detail">
         <a-descriptions bordered :column="2" size="small">
-          <a-descriptions-item label="应用">
+          <a-descriptions-item :label="$t('config-center.common.application')">
             {{ detail.release.appName }} · {{ detail.release.appId }}
           </a-descriptions-item>
-          <a-descriptions-item label="范围">
+          <a-descriptions-item :label="$t('config-center.releases.scope')">
             {{ detail.release.environment }}/{{ detail.release.cluster }}/{{
               detail.release.namespace
             }}
           </a-descriptions-item>
-          <a-descriptions-item label="版本">v{{ detail.release.version }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('config-center.releases.version')">
+            v{{ detail.release.version }}
+          </a-descriptions-item>
           <a-descriptions-item label="Release Key">
             <span class="font-mono break-all">{{ detail.release.releaseKey }}</span>
           </a-descriptions-item>
-          <a-descriptions-item label="申请人">
+          <a-descriptions-item :label="$t('config-center.releases.requester')">
             {{ detail.release.requestedName || '-' }}
           </a-descriptions-item>
-          <a-descriptions-item label="审批人">
+          <a-descriptions-item :label="$t('config-center.releases.reviewer')">
             {{ detail.release.reviewedName || '-' }}
           </a-descriptions-item>
-          <a-descriptions-item label="发布说明" :span="2">
+          <a-descriptions-item :label="$t('config-center.releases.releaseNotes')" :span="2">
             {{ detail.release.comment || '-' }}
           </a-descriptions-item>
-          <a-descriptions-item v-if="detail.release.reviewComment" label="审批意见" :span="2">
+          <a-descriptions-item
+            v-if="detail.release.reviewComment"
+            :label="$t('config-center.releases.reviewComment')"
+            :span="2"
+          >
             {{ detail.release.reviewComment }}
           </a-descriptions-item>
         </a-descriptions>
         <div v-if="detail.release.releaseType === 'gray'" class="gray-rule">
-          <strong>灰度规则</strong>
+          <strong>{{ $t('config-center.releases.grayRule') }}</strong>
           <div>IP：{{ detail.release.grayRule.ips.join(', ') || '-' }}</div>
           <div>
-            标签：{{
+            {{ $t('config-center.common.labels') }}:
+            {{
               Object.entries(detail.release.grayRule.labels)
                 .map(([key, value]) => `${key}=${value.join('|')}`)
                 .join(', ') || '-'
@@ -360,7 +391,8 @@ onMounted(async () => {
           </div>
         </div>
         <div class="diff-heading">
-          配置差异 <span>{{ detail.diff.length }} 项</span>
+          {{ $t('config-center.releases.configDiff') }}
+          <span>{{ $t('config-center.common.itemTotal', { total: detail.diff.length }) }}</span>
         </div>
         <a-table
           :columns="diffColumns"
@@ -402,20 +434,30 @@ onMounted(async () => {
       v-model:open="reviewOpen"
       :confirm-loading="saving"
       :ok-button-props="{ danger: !reviewForm.approve }"
-      :ok-text="reviewForm.approve ? '通过并发布' : '确认驳回'"
-      :title="reviewForm.approve ? '通过发布申请' : '驳回发布申请'"
+      :ok-text="
+        reviewForm.approve
+          ? $t('config-center.releases.approveAndPublish')
+          : $t('config-center.releases.confirmReject')
+      "
+      :title="
+        reviewForm.approve
+          ? $t('config-center.releases.approveRequest')
+          : $t('config-center.releases.rejectRequest')
+      "
       @ok="submitReview"
     >
       <a-alert
         class="mb-4"
         :message="
-          reviewForm.approve ? '通过后配置立即对客户端生效。' : '驳回后申请结束，草稿仍保留。'
+          reviewForm.approve
+            ? $t('config-center.releases.approveEffect')
+            : $t('config-center.releases.rejectEffect')
         "
         show-icon
         :type="reviewForm.approve ? 'warning' : 'error'"
       />
       <a-form layout="vertical">
-        <a-form-item label="审批意见">
+        <a-form-item :label="$t('config-center.releases.reviewComment')">
           <a-textarea v-model:value="reviewForm.comment" :rows="4" />
         </a-form-item>
       </a-form>

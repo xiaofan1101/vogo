@@ -9,6 +9,7 @@ import {
   type TenantPackageApi,
 } from '#/api/tenant/package';
 import { editTenantApi, type TenantApi } from '#/api/tenant/tenant';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantEdit' });
 
@@ -27,7 +28,7 @@ const formRef = ref();
 const activeTab = ref('basic');
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
 
-/** 编辑表单状态 */
+/** Tenant edit form state. */
 const formState = ref<TenantApi.EditParams>({
   contactEmail: '',
   contactName: '',
@@ -46,11 +47,11 @@ const formState = ref<TenantApi.EditParams>({
   theme: { darkMode: 'auto', primaryColor: '#1677ff' },
 });
 
-/** 配额覆盖状态 */
+/** Quota override row state. */
 interface QuotaRow {
   customEnabled: boolean;
   key: string;
-  label: string;
+  labelKey: string;
   overrideValue: null | number;
   packageDefault: number;
 }
@@ -59,14 +60,14 @@ const quotaRows = reactive<QuotaRow[]>([
   {
     customEnabled: false,
     key: 'max_users',
-    label: '最大用户数',
+    labelKey: 'tenant.list.maxUsers',
     overrideValue: null,
     packageDefault: 0,
   },
   {
     customEnabled: false,
     key: 'max_storage',
-    label: '最大存储(MB)',
+    labelKey: 'tenant.list.maxStorage',
     overrideValue: null,
     packageDefault: 0,
   },
@@ -79,24 +80,32 @@ const currentPackageName = computed(() => {
 
 const isEditing = computed(() => !!props.record);
 
-const rules = {
-  contactName: [{ message: '请输入联系人', required: true, trigger: 'blur' }],
-  expireAt: [{ message: '请选择到期时间', required: true, trigger: 'change' }],
-  name: [{ message: '请输入租户名称', required: true, trigger: 'blur' }],
-  packageId: [{ message: '请选择套餐', required: true, trigger: 'change' }],
-};
+const rules = computed(() => ({
+  contactName: [{ message: $t('tenant.list.validateContact'), required: true, trigger: 'blur' }],
+  expireAt: [{ message: $t('tenant.list.validateExpireAt'), required: true, trigger: 'change' }],
+  name: [{ message: $t('tenant.list.validateName'), required: true, trigger: 'blur' }],
+  packageId: [{ message: $t('tenant.list.validatePackage'), required: true, trigger: 'change' }],
+}));
 
-/** 加载套餐选项 */
+const quotaColumns = computed(() => [
+  { dataIndex: 'labelKey', title: $t('tenant.list.quotaItem'), width: 140 },
+  { dataIndex: 'packageDefault', title: $t('tenant.list.packageDefault'), width: 120 },
+  { key: 'custom', title: $t('tenant.list.useCustom'), width: 80 },
+  { key: 'override', title: $t('tenant.list.override'), width: 140 },
+  { key: 'effective', title: $t('tenant.list.effective'), width: 120 },
+]);
+
+/** Load package options. */
 async function loadPackageOptions() {
   try {
     const data = await getTenantPackageListApi({ page: 1, pageSize: 1000 });
     packageOptions.value = data.items;
   } catch {
-    // 忽略
+    // Keep the form usable when package options fail to load.
   }
 }
 
-/** 套餐变更时加载套餐详情以获取默认配额 */
+/** Load package defaults after the selected package changes. */
 async function loadPackageDefaults(packageId: string) {
   if (!packageId) return;
   try {
@@ -109,23 +118,23 @@ async function loadPackageDefaults(packageId: string) {
       row.packageDefault = defaultMap[row.key] ?? 0;
     }
   } catch {
-    // 忽略
+    // Preserve the current quota values when package details fail to load.
   }
 }
 
-/** 切换自定义配额 */
+/** Reset an override after custom quota is disabled. */
 function handleCustomToggle(row: QuotaRow) {
   if (!row.customEnabled) {
     row.overrideValue = null;
   }
 }
 
-/** 获取实际生效值 */
+/** Get the effective quota value. */
 function getEffectiveValue(row: QuotaRow): number | string {
   if (row.customEnabled && row.overrideValue !== null) {
-    return row.overrideValue === 0 ? '不限' : row.overrideValue;
+    return row.overrideValue === 0 ? $t('tenant.common.unlimited') : row.overrideValue;
   }
-  return row.packageDefault === 0 ? '不限' : row.packageDefault;
+  return row.packageDefault === 0 ? $t('tenant.common.unlimited') : row.packageDefault;
 }
 
 watch(open, async (val) => {
@@ -134,7 +143,7 @@ watch(open, async (val) => {
     await loadPackageOptions();
     await nextTick();
     if (props.record) {
-      // 编辑模式：从列表项填充基本信息
+      // Populate basic information in edit mode.
       formState.value = {
         contactEmail: '',
         contactName: props.record.contactName,
@@ -153,7 +162,7 @@ watch(open, async (val) => {
         systemName: props.record.systemName || '',
         theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
-      // 加载套餐默认值
+      // Load package defaults.
       await loadPackageDefaults(props.record.packageId);
     } else {
       formState.value = {
@@ -173,7 +182,7 @@ watch(open, async (val) => {
         systemName: '',
         theme: { darkMode: 'auto', primaryColor: '#1677ff' },
       };
-      // 重置配额
+      // Reset quota overrides.
       for (const row of quotaRows) {
         row.customEnabled = false;
         row.overrideValue = null;
@@ -183,7 +192,7 @@ watch(open, async (val) => {
   }
 });
 
-/** 监听套餐变化 */
+/** Watch package changes while the modal is open. */
 watch(
   () => formState.value.packageId,
   (val) => {
@@ -200,15 +209,15 @@ async function handleOk() {
     const result = await editTenantApi({
       ...formState.value,
     });
-    message.success('操作成功');
+    message.success($t('tenant.common.operationSuccess'));
     open.value = false;
     emit('success');
 
-    // 新增时显示管理员密码
+    // Show the initial administrator password after creation.
     if (!props.record && result?.adminPassword) {
       Modal.info({
-        content: `管理员初始密码：${result.adminPassword}，首次登录后需修改。`,
-        title: '租户创建成功',
+        content: $t('tenant.list.createdAdminPassword', { password: result.adminPassword }),
+        title: $t('tenant.list.createSuccess'),
       });
     }
   } finally {
@@ -221,32 +230,38 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="isEditing ? '编辑租户' : '新增租户'"
+    :title="isEditing ? $t('tenant.list.edit') : $t('tenant.list.new')"
     :width="720"
     @ok="handleOk"
   >
     <a-tabs v-model:active-key="activeTab">
-      <!-- Tab 1: 基本信息 -->
-      <a-tab-pane key="basic" tab="基本信息">
+      <!-- Basic information tab -->
+      <a-tab-pane key="basic" :tab="$t('tenant.list.tabBasic')">
         <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState" :rules="rules">
           <a-row :gutter="16">
             <a-col :span="12">
-              <a-form-item label="租户名称" name="name">
-                <a-input v-model:value="formState.name" placeholder="请输入租户名称" />
-              </a-form-item>
-            </a-col>
-            <a-col :span="12">
-              <a-form-item label="租户ID" name="id">
+              <a-form-item :label="$t('tenant.list.name')" name="name">
                 <a-input
-                  v-model:value="formState.id"
-                  :disabled="isEditing"
-                  placeholder="留空自动生成"
+                  v-model:value="formState.name"
+                  :placeholder="$t('tenant.list.validateName')"
                 />
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="套餐" name="packageId">
-                <a-select v-model:value="formState.packageId" placeholder="请选择套餐">
+              <a-form-item :label="$t('tenant.common.tenantId')" name="id">
+                <a-input
+                  v-model:value="formState.id"
+                  :disabled="isEditing"
+                  :placeholder="$t('tenant.list.tenantIdPlaceholder')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12">
+              <a-form-item :label="$t('tenant.common.package')" name="packageId">
+                <a-select
+                  v-model:value="formState.packageId"
+                  :placeholder="$t('tenant.list.validatePackage')"
+                >
                   <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
                     {{ pkg.name }}
                   </a-select-option>
@@ -254,136 +269,163 @@ async function handleOk() {
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="Schema模式" name="schemaMode">
+              <a-form-item :label="$t('tenant.schema.label')" name="schemaMode">
                 <a-radio-group v-model:value="formState.schemaMode" :disabled="isEditing">
-                  <a-radio value="shared">共享</a-radio>
-                  <a-radio value="isolated">独立</a-radio>
+                  <a-radio value="shared">{{ $t('tenant.schema.shared') }}</a-radio>
+                  <a-radio value="isolated">{{ $t('tenant.schema.isolated') }}</a-radio>
                 </a-radio-group>
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="联系人" name="contactName">
-                <a-input v-model:value="formState.contactName" placeholder="请输入联系人" />
+              <a-form-item :label="$t('tenant.list.contactName')" name="contactName">
+                <a-input
+                  v-model:value="formState.contactName"
+                  :placeholder="$t('tenant.list.validateContact')"
+                />
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="联系电话" name="contactPhone">
-                <a-input v-model:value="formState.contactPhone" placeholder="请输入联系电话" />
+              <a-form-item :label="$t('tenant.list.contactPhone')" name="contactPhone">
+                <a-input
+                  v-model:value="formState.contactPhone"
+                  :placeholder="$t('tenant.list.validateContactPhone')"
+                />
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="联系邮箱" name="contactEmail">
-                <a-input v-model:value="formState.contactEmail" placeholder="请输入联系邮箱" />
+              <a-form-item :label="$t('tenant.list.contactEmail')" name="contactEmail">
+                <a-input
+                  v-model:value="formState.contactEmail"
+                  :placeholder="$t('tenant.list.validateContactEmail')"
+                />
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="到期时间" name="expireAt">
+              <a-form-item :label="$t('tenant.list.expireAt')" name="expireAt">
                 <a-date-picker
                   v-model:value="formState.expireAt"
-                  placeholder="请选择到期时间"
+                  :placeholder="$t('tenant.list.validateExpireAt')"
                   style="width: 100%"
                   value-format="YYYY-MM-DD"
                 />
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="宽限天数" name="graceDays">
+              <a-form-item :label="$t('tenant.list.graceDays')" name="graceDays">
                 <a-input-number
                   v-model:value="formState.graceDays"
                   :min="0"
-                  placeholder="请输入宽限天数"
+                  :placeholder="$t('tenant.list.validateGraceDays')"
                   style="width: 100%"
                 />
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="状态" name="status">
-                <a-select v-model:value="formState.status" placeholder="请选择状态">
-                  <a-select-option :value="1">启用</a-select-option>
-                  <a-select-option :value="2">停用</a-select-option>
+              <a-form-item :label="$t('tenant.common.status')" name="status">
+                <a-select
+                  v-model:value="formState.status"
+                  :placeholder="$t('tenant.list.validateStatus')"
+                >
+                  <a-select-option :value="1">{{ $t('tenant.common.enabled') }}</a-select-option>
+                  <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
                 </a-select>
               </a-form-item>
             </a-col>
             <a-col :span="12">
-              <a-form-item label="排序" name="sort">
+              <a-form-item :label="$t('tenant.common.sort')" name="sort">
                 <a-input-number
                   v-model:value="formState.sort"
                   :min="0"
-                  placeholder="请输入排序"
+                  :placeholder="$t('tenant.list.sortPlaceholder')"
                   style="width: 100%"
                 />
               </a-form-item>
             </a-col>
             <a-col :span="24">
-              <a-form-item :label-col="{ span: 3 }" label="备注" name="remark">
-                <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+              <a-form-item
+                :label-col="{ span: 3 }"
+                :label="$t('tenant.common.remark')"
+                name="remark"
+              >
+                <a-textarea
+                  v-model:value="formState.remark"
+                  :rows="3"
+                  :placeholder="$t('tenant.list.remarkPlaceholder')"
+                />
               </a-form-item>
             </a-col>
           </a-row>
         </a-form>
       </a-tab-pane>
 
-      <!-- Tab 2: 域名与主题 -->
-      <a-tab-pane key="domain" tab="域名与主题">
+      <!-- Domain and theme tab -->
+      <a-tab-pane key="domain" :tab="$t('tenant.list.tabDomainTheme')">
         <a-form :label-col="{ span: 5 }" :model="formState">
-          <a-form-item label="域名" name="domain">
-            <a-input v-model:value="formState.domain" placeholder="例如 tenant.example.com" />
-            <a-alert
-              class="mt-2"
-              message="绑定后需在 DNS 中添加 CNAME 记录指向平台域名"
-              show-icon
-              type="info"
+          <a-form-item :label="$t('tenant.list.domain')" name="domain">
+            <a-input
+              v-model:value="formState.domain"
+              :placeholder="$t('tenant.list.domainPlaceholder')"
             />
+            <a-alert class="mt-2" :message="$t('tenant.list.domainHint')" show-icon type="info" />
           </a-form-item>
           <a-form-item label="Logo URL" name="logo">
-            <a-input v-model:value="formState.logo" placeholder="请输入 Logo 图片 URL" />
+            <a-input
+              v-model:value="formState.logo"
+              :placeholder="$t('tenant.list.logoPlaceholder')"
+            />
           </a-form-item>
-          <a-form-item label="系统名称" name="systemName">
-            <a-input v-model:value="formState.systemName" placeholder="默认使用租户名称" />
+          <a-form-item :label="$t('tenant.list.systemName')" name="systemName">
+            <a-input
+              v-model:value="formState.systemName"
+              :placeholder="$t('tenant.list.systemNamePlaceholder')"
+            />
           </a-form-item>
-          <a-form-item label="主题色">
+          <a-form-item :label="$t('tenant.list.themeColor')">
             <a-input
               v-model:value="formState.theme!.primaryColor"
               placeholder="#1677ff"
               type="color"
             />
           </a-form-item>
-          <a-form-item label="暗色模式">
+          <a-form-item :label="$t('tenant.list.themeMode')">
             <a-radio-group v-model:value="formState.theme!.darkMode">
-              <a-radio value="auto">自动</a-radio>
-              <a-radio value="light">浅色</a-radio>
-              <a-radio value="dark">深色</a-radio>
+              <a-radio value="auto">{{ $t('tenant.theme.auto') }}</a-radio>
+              <a-radio value="light">{{ $t('tenant.theme.light') }}</a-radio>
+              <a-radio value="dark">{{ $t('tenant.theme.dark') }}</a-radio>
             </a-radio-group>
           </a-form-item>
         </a-form>
       </a-tab-pane>
 
-      <!-- Tab 3: 配额设置 -->
-      <a-tab-pane key="quota" tab="配额设置">
+      <!-- Quota settings tab -->
+      <a-tab-pane key="quota" :tab="$t('tenant.list.quotaSettings')">
         <a-alert
           v-if="currentPackageName"
-          :message="`当前套餐：${currentPackageName}`"
+          :message="$t('tenant.list.currentPackage', { name: currentPackageName })"
           class="mb-4"
           show-icon
           type="info"
         />
-        <a-alert v-else class="mb-4" message="请先选择套餐" show-icon type="warning" />
+        <a-alert
+          v-else
+          class="mb-4"
+          :message="$t('tenant.list.noPackage')"
+          show-icon
+          type="warning"
+        />
         <a-table
-          :columns="[
-            { dataIndex: 'label', title: '配额项', width: 140 },
-            { dataIndex: 'packageDefault', title: '套餐默认值', width: 120 },
-            { key: 'custom', title: '自定义', width: 80 },
-            { key: 'override', title: '覆盖值', width: 140 },
-            { key: 'effective', title: '实际生效', width: 120 },
-          ]"
+          :columns="quotaColumns"
           :data-source="quotaRows"
           :pagination="false"
           row-key="key"
           size="small"
         >
           <template #bodyCell="{ column, record: row }">
+            <template v-if="column.dataIndex === 'labelKey'">
+              {{ $t(row.labelKey) }}
+            </template>
             <template v-if="column.dataIndex === 'packageDefault'">
-              {{ row.packageDefault === 0 ? '不限' : row.packageDefault }}
+              {{ row.packageDefault === 0 ? $t('tenant.common.unlimited') : row.packageDefault }}
             </template>
             <template v-if="column.key === 'custom'">
               <a-checkbox v-model:checked="row.customEnabled" @change="handleCustomToggle(row)" />
@@ -393,7 +435,7 @@ async function handleOk() {
                 v-model:value="row.overrideValue"
                 :disabled="!row.customEnabled"
                 :min="0"
-                placeholder="0=不限"
+                :placeholder="$t('tenant.list.valueUnlimited')"
                 size="small"
                 style="width: 100%"
               />

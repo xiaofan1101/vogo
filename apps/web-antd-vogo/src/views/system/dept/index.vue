@@ -1,33 +1,34 @@
 <script lang="ts" setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from 'vue';
 
-import { deleteDeptApi, type DeptApi, getDeptListApi } from "#/api/system/dept";
+import { message, Modal } from 'ant-design-vue';
 
-import { Modal, message } from "ant-design-vue";
+import { deleteDeptApi, type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { $t } from '#/locales';
 
-import DeptEdit from "./edit.vue";
+import DeptEdit from './edit.vue';
 
-defineOptions({ name: "DeptManagement" });
+defineOptions({ name: 'DeptManagement' });
 
 const loading = ref(false);
 const dataSource = ref<DeptApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<DeptApi.Item | undefined>();
 
-const columns = [
-  { dataIndex: "name", title: "部门名称" },
-  { dataIndex: "leader", title: "负责人", width: 120 },
-  { dataIndex: "phone", title: "联系电话", width: 140 },
-  { dataIndex: "email", title: "邮箱", width: 180 },
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('system.texts.departmentName') },
+  { dataIndex: 'leader', title: $t('system.texts.personInCharge'), width: 120 },
+  { dataIndex: 'phone', title: $t('system.texts.contactNumber'), width: 140 },
+  { dataIndex: 'email', title: $t('system.texts.email'), width: 180 },
   {
-    dataIndex: "status",
-    title: "状态",
+    dataIndex: 'status',
+    title: $t('system.texts.status'),
     width: 80,
   },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
-];
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -50,11 +51,11 @@ function handleEdit(record: DeptApi.Item) {
 
 function handleDelete(record: DeptApi.Item) {
   Modal.confirm({
-    content: `确定要删除部门"${record.name}"吗？`,
-    title: "确认删除",
+    content: $t('system.texts.deleteDepartmentArg0', { arg0: record.name }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteDeptApi([record.id]);
-      message.success("操作成功");
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -73,8 +74,10 @@ onMounted(() => {
   <div class="p-4">
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">部门管理</span>
-        <a-button type="primary" @click="handleAdd">新增部门</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.departmentManagement') }}</span>
+        <a-button type="primary" @click="handleAdd">
+          {{ $t('system.texts.addDepartment') }}
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -89,13 +92,15 @@ onMounted(() => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "正常" : "停用" }}
+              {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

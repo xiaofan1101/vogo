@@ -11,6 +11,7 @@ import {
   markInboxReadApi,
   type NoticeApi,
 } from '#/api/system/notice';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'Inbox' });
 
@@ -49,7 +50,7 @@ async function markRead(item: NoticeApi.InboxItem) {
 
 async function markAllRead() {
   await markAllInboxReadApi();
-  message.success('全部消息已标记为已读');
+  message.success($t('core.inbox.allMarkedRead'));
   await loadData();
 }
 
@@ -60,11 +61,11 @@ async function dismiss(item: NoticeApi.InboxItem) {
 
 function clearAll() {
   Modal.confirm({
-    title: '清空消息',
-    content: '确定清空当前收件箱中的全部消息吗？',
+    title: $t('core.inbox.clearTitle'),
+    content: $t('core.inbox.clearConfirm'),
     async onOk() {
       await clearInboxApi();
-      message.success('收件箱已清空');
+      message.success($t('core.inbox.cleared'));
       await loadData();
     },
   });
@@ -77,20 +78,30 @@ onMounted(loadData);
   <div class="p-4">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl font-semibold">消息中心</h1>
-        <p class="mt-1 text-sm text-muted-foreground">{{ unreadCount }} 条未读消息</p>
+        <h1 class="text-xl font-semibold">{{ $t('core.inbox.title') }}</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {{ $t('core.inbox.unreadCount', { count: unreadCount }) }}
+        </p>
       </div>
       <a-space>
-        <a-button :disabled="unreadCount === 0" @click="markAllRead">全部已读</a-button>
-        <a-button danger :disabled="items.length === 0" @click="clearAll">清空</a-button>
+        <a-button :disabled="unreadCount === 0" @click="markAllRead">
+{{
+          $t('core.inbox.markAllRead')
+        }}
+</a-button>
+        <a-button danger :disabled="items.length === 0" @click="clearAll">
+{{
+          $t('core.inbox.clear')
+        }}
+</a-button>
       </a-space>
     </div>
     <a-card>
       <a-segmented
         class="mb-4"
         :options="[
-          { label: '全部', value: 'all' },
-          { label: '未读', value: 'unread' },
+          { label: $t('core.inbox.all'), value: 'all' },
+          { label: $t('core.inbox.unread'), value: 'unread' },
         ]"
         :value="inboxFilter"
         @change="handleInboxFilterChange"
@@ -100,9 +111,13 @@ onMounted(loadData);
           <a-list-item>
             <template #actions>
               <a-button v-if="!item.isRead" size="small" type="link" @click="markRead(item)">
-                标记已读
+                {{ $t('core.inbox.markRead') }}
               </a-button>
-              <a-button danger size="small" type="link" @click="dismiss(item)">移除</a-button>
+              <a-button danger size="small" type="link" @click="dismiss(item)">
+{{
+                $t('core.inbox.remove')
+              }}
+</a-button>
             </template>
             <a-list-item-meta>
               <template #title>

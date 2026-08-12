@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from 'vue';
 
-import { editPostApi, type PostApi } from "#/api/system/post";
+import { message } from 'ant-design-vue';
 
-import { message } from "ant-design-vue";
+import { editPostApi, type PostApi } from '#/api/system/post';
+import { $t } from '#/locales';
 
-defineOptions({ name: "PostEdit" });
+defineOptions({ name: 'PostEdit' });
 
 const props = defineProps<{
   record?: PostApi.Item;
@@ -15,22 +16,22 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
 const formState = ref<PostApi.EditParams>({
-  code: "",
-  name: "",
+  code: '',
+  name: '',
   sort: 0,
   status: 1,
-  remark: "",
+  remark: '',
 });
 
-const rules = {
-  code: [{ message: "请输入岗位编码", required: true, trigger: "blur" }],
-  name: [{ message: "请输入岗位名称", required: true, trigger: "blur" }],
-};
+const rules = computed(() => ({
+  code: [{ message: $t('system.texts.enterAPostCode'), required: true, trigger: 'blur' }],
+  name: [{ message: $t('system.texts.enterAPostName'), required: true, trigger: 'blur' }],
+}));
 
 watch(open, async (val) => {
   if (val) {
@@ -46,9 +47,9 @@ watch(open, async (val) => {
       };
     } else {
       formState.value = {
-        code: "",
-        name: "",
-        remark: "",
+        code: '',
+        name: '',
+        remark: '',
         sort: 0,
         status: 1,
       };
@@ -61,9 +62,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editPostApi(formState.value);
-    message.success("操作成功");
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -74,32 +75,36 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑岗位' : '新增岗位'"
+    :title="record ? $t('system.texts.editPost') : $t('system.texts.addPost')"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="岗位名称" name="name">
-        <a-input v-model:value="formState.name" placeholder="请输入岗位名称" />
+      <a-form-item :label="$t('system.texts.postName')" name="name">
+        <a-input v-model:value="formState.name" :placeholder="$t('system.texts.enterAPostName')" />
       </a-form-item>
-      <a-form-item label="岗位编码" name="code">
-        <a-input v-model:value="formState.code" placeholder="请输入岗位编码" />
+      <a-form-item :label="$t('system.texts.postCode')" name="code">
+        <a-input v-model:value="formState.code" :placeholder="$t('system.texts.enterAPostCode')" />
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+      <a-form-item :label="$t('system.texts.status')" name="status">
+        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

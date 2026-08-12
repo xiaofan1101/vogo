@@ -1,0 +1,53 @@
+{
+  "common": {
+    "actions": "Actions",
+    "confirmDelete": "Confirm Deletion",
+    "createdAt": "Created At",
+    "keyword": "Keyword",
+    "operationSucceeded": "Operation completed successfully",
+    "sort": "Sort Order",
+    "status": "Status",
+    "title": "Title",
+    "type": "Type"
+  },
+  "status": {
+    "active": "Active",
+    "draft": "Draft",
+    "offline": "Offline",
+    "published": "Published"
+  },
+  "category": {
+    "add": "Add Category",
+    "deleteConfirm": "Delete category “{name}”?",
+    "name": "Category Name",
+    "nameOrSlug": "Category name / Slug",
+    "slugHint": "Leave blank to generate from the name",
+    "title": "Content Categories"
+  },
+  "article": {
+    "add": "Add Article",
+    "article": "Article",
+    "body": "Body",
+    "cover": "Cover",
+    "deleteConfirm": "Delete article “{title}”?",
+    "offline": "Take Offline",
+    "publish": "Publish",
+    "publishedAt": "Published At",
+    "slugHint": "Leave blank to generate from the title",
+    "summary": "Summary",
+    "title": "Articles",
+    "titleOrSummary": "Title / Summary"
+  },
+  "block": {
+    "add": "Add Block",
+    "code": "Block Code",
+    "content": "Content",
+    "deleteConfirm": "Delete block “{title}”?",
+    "image": "Image",
+    "link": "Link",
+    "page": "Page",
+    "subtitle": "Subtitle",
+    "title": "Page Blocks",
+    "titleOrCode": "Title / Code"
+  }
+}

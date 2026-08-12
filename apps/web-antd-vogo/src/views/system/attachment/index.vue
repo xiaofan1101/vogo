@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   type AttachmentApi,
@@ -9,9 +9,10 @@ import {
   getAttachmentListApi,
   signAttachmentUrlApi,
   uploadAttachmentApi,
-} from "#/api/system/attachment";
+} from '#/api/system/attachment';
+import { $t } from '#/locales';
 
-defineOptions({ name: "AttachmentManagement" });
+defineOptions({ name: 'AttachmentManagement' });
 
 const loading = ref(false);
 const uploading = ref(false);
@@ -22,22 +23,22 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  name: "",
-  ext: "",
-  driver: "",
+  name: '',
+  ext: '',
+  driver: '',
 });
 
-const columns = [
-  { dataIndex: "name", title: "文件名称" },
-  { dataIndex: "ext", title: "文件类型", width: 100 },
-  { dataIndex: "size", title: "文件大小", width: 120 },
-  { dataIndex: "driver", title: "存储方式", width: 100 },
-  { dataIndex: "mimeType", title: "MIME类型", width: 180 },
-  { dataIndex: "createdAt", title: "上传时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 150 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('system.texts.fileName') },
+  { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
+  { dataIndex: 'size', title: $t('system.texts.fileSize'), width: 120 },
+  { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
+  { dataIndex: 'mimeType', title: $t('system.texts.mimeType'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('system.texts.uploadedAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 150 },
+]);
 
-/** 格式化文件大小 */
+/** Format the file size. */
 function formatSize(size: number): string {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(2)} KB`;
@@ -74,20 +75,20 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.name = "";
-  searchForm.ext = "";
-  searchForm.driver = "";
+  searchForm.name = '';
+  searchForm.ext = '';
+  searchForm.driver = '';
   pagination.current = 1;
   loadData();
 }
 
 function handleDelete(record: AttachmentApi.Item) {
   Modal.confirm({
-    content: `确定要删除文件"${record.name}"吗？`,
-    title: "确认删除",
+    content: $t('system.texts.deleteFileArg0', { arg0: record.name }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteAttachmentApi([record.id]);
-      message.success("操作成功");
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -95,7 +96,7 @@ function handleDelete(record: AttachmentApi.Item) {
 
 async function handleOpen(record: AttachmentApi.Item) {
   const data = await signAttachmentUrlApi(record.id);
-  globalThis.open(data.url, "_blank", "noopener,noreferrer");
+  globalThis.open(data.url, '_blank', 'noopener,noreferrer');
 }
 
 async function handleUpload(options: any) {
@@ -103,7 +104,7 @@ async function handleUpload(options: any) {
   uploading.value = true;
   try {
     await uploadAttachmentApi(file as File);
-    message.success("上传成功");
+    message.success($t('system.texts.uploadSuccessful'));
     onSuccess?.({});
     await loadData();
   } catch (error) {
@@ -122,28 +123,40 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="文件名称">
-          <a-input v-model:value="searchForm.name" allow-clear placeholder="请输入文件名称" />
+        <a-form-item :label="$t('system.texts.fileName')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('system.texts.enterAFileName')"
+          />
         </a-form-item>
-        <a-form-item label="文件类型">
-          <a-input v-model:value="searchForm.ext" allow-clear placeholder="请输入文件类型" />
+        <a-form-item :label="$t('system.texts.fileType')">
+          <a-input
+            v-model:value="searchForm.ext"
+            allow-clear
+            :placeholder="$t('system.texts.enterAFileType')"
+          />
         </a-form-item>
-        <a-form-item label="存储方式">
-          <a-input v-model:value="searchForm.driver" allow-clear placeholder="请输入存储方式" />
+        <a-form-item :label="$t('system.texts.storageMethod')">
+          <a-input
+            v-model:value="searchForm.driver"
+            allow-clear
+            :placeholder="$t('system.texts.enterAStorageMethod')"
+          />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">文件管理</span>
+        <span class="text-lg font-medium">{{ $t('system.texts.fileManagement') }}</span>
         <a-upload :custom-request="handleUpload" :show-upload-list="false">
           <a-button v-access:code="'system:attachment:upload'" :loading="uploading" type="primary">
-            上传文件
+            {{ $t('system.texts.uploadFile') }}
           </a-button>
         </a-upload>
       </div>
@@ -156,7 +169,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -173,7 +186,7 @@ onMounted(() => {
               type="link"
               @click="handleOpen(record)"
             >
-              打开
+              {{ $t('system.texts.open') }}
             </a-button>
             <a-button
               v-access:code="'system:attachment:delete'"
@@ -182,7 +195,7 @@ onMounted(() => {
               type="link"
               @click="handleDelete(record)"
             >
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

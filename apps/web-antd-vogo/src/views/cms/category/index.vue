@@ -1,38 +1,39 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   type CmsApi,
   deleteCmsCategoryApi,
   editCmsCategoryApi,
   getCmsCategoryListApi,
-} from "#/api/cms/cms";
+} from '#/api/cms/cms';
+import { $t } from '#/locales';
 
-defineOptions({ name: "CmsCategory" });
+defineOptions({ name: 'CmsCategory' });
 
 const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
 const dataSource = ref<CmsApi.CategoryItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ keyword: "" });
+const searchForm = reactive({ keyword: '' });
 const form = reactive<CmsApi.CategoryEditParams>({
-  name: "",
+  name: '',
   sort: 0,
   status: 1,
-  type: "article",
+  type: 'article',
 });
 
-const columns = [
-  { dataIndex: "name", title: "分类名称" },
-  { dataIndex: "slug", title: "Slug", width: 180 },
-  { dataIndex: "type", title: "类型", width: 120 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 150 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('cms.category.name') },
+  { dataIndex: 'slug', title: 'Slug', width: 180 },
+  { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
+  { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
+  { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -52,13 +53,13 @@ async function loadData() {
 function resetForm() {
   Object.assign(form, {
     id: undefined,
-    name: "",
+    name: '',
     pid: 0,
-    remark: "",
-    slug: "",
+    remark: '',
+    slug: '',
     sort: 0,
     status: 1,
-    type: "article",
+    type: 'article',
   });
 }
 
@@ -76,7 +77,7 @@ async function handleSave() {
   saving.value = true;
   try {
     await editCmsCategoryApi(form);
-    message.success("操作成功");
+    message.success($t('cms.common.operationSucceeded'));
     editOpen.value = false;
     await loadData();
   } finally {
@@ -86,11 +87,11 @@ async function handleSave() {
 
 function handleDelete(record: CmsApi.CategoryItem) {
   Modal.confirm({
-    content: `确定要删除分类"${record.name}"吗？`,
-    title: "确认删除",
+    content: $t('cms.category.deleteConfirm', { name: record.name }),
+    title: $t('cms.common.confirmDelete'),
     async onOk() {
       await deleteCmsCategoryApi([record.id]);
-      message.success("操作成功");
+      message.success($t('cms.common.operationSucceeded'));
       await loadData();
     },
   });
@@ -109,18 +110,22 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="关键字">
-          <a-input v-model:value="searchForm.keyword" allow-clear placeholder="分类名称/Slug" />
+        <a-form-item :label="$t('cms.common.keyword')">
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="$t('cms.category.nameOrSlug')"
+          />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="loadData">搜索</a-button>
+          <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">内容分类</span>
-        <a-button type="primary" @click="handleAdd">新增分类</a-button>
+        <span class="text-lg font-medium">{{ $t('cms.category.title') }}</span>
+        <a-button type="primary" @click="handleAdd">{{ $t('cms.category.add') }}</a-button>
       </div>
       <a-table
         :columns="columns"
@@ -138,29 +143,42 @@ onMounted(loadData);
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "正常" : "停用" }}
+              {{ record.status === 1 ? $t('cms.status.active') : $t('common.disabled') }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">编辑</a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">删除</a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+{{
+              $t('common.edit')
+            }}
+</a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+{{
+              $t('common.delete')
+            }}
+</a-button>
           </template>
         </template>
       </a-table>
     </a-card>
 
-    <a-modal v-model:open="editOpen" :confirm-loading="saving" title="内容分类" @ok="handleSave">
+    <a-modal
+      v-model:open="editOpen"
+      :confirm-loading="saving"
+      :title="$t('cms.category.title')"
+      @ok="handleSave"
+    >
       <a-form :model="form" layout="vertical">
-        <a-form-item label="分类名称" required>
+        <a-form-item :label="$t('cms.category.name')" required>
           <a-input v-model:value="form.name" />
         </a-form-item>
         <a-form-item label="Slug">
-          <a-input v-model:value="form.slug" placeholder="留空按名称生成" />
+          <a-input v-model:value="form.slug" :placeholder="$t('cms.category.slugHint')" />
         </a-form-item>
-        <a-form-item label="类型">
+        <a-form-item :label="$t('cms.common.type')">
           <a-input v-model:value="form.type" />
         </a-form-item>
-        <a-form-item label="排序">
+        <a-form-item :label="$t('cms.common.sort')">
           <a-input-number v-model:value="form.sort" class="w-full" />
         </a-form-item>
       </a-form>

@@ -1,34 +1,35 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
-import { type CmsApi, deleteCmsBlockApi, editCmsBlockApi, getCmsBlockListApi } from "#/api/cms/cms";
+import { type CmsApi, deleteCmsBlockApi, editCmsBlockApi, getCmsBlockListApi } from '#/api/cms/cms';
+import { $t } from '#/locales';
 
-defineOptions({ name: "CmsBlock" });
+defineOptions({ name: 'CmsBlock' });
 
 const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
 const dataSource = ref<CmsApi.BlockItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ keyword: "", pageSlug: "home" });
+const searchForm = reactive({ keyword: '', pageSlug: 'home' });
 const form = reactive<CmsApi.BlockEditParams>({
-  code: "",
-  pageSlug: "home",
+  code: '',
+  pageSlug: 'home',
   status: 1,
-  title: "",
+  title: '',
 });
 
-const columns = [
-  { dataIndex: "pageSlug", title: "页面", width: 120 },
-  { dataIndex: "code", title: "区块编码", width: 160 },
-  { dataIndex: "title", title: "标题" },
-  { dataIndex: "subtitle", title: "副标题" },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 150 },
-];
+const columns = computed(() => [
+  { dataIndex: 'pageSlug', title: $t('cms.block.page'), width: 120 },
+  { dataIndex: 'code', title: $t('cms.block.code'), width: 160 },
+  { dataIndex: 'title', title: $t('cms.common.title') },
+  { dataIndex: 'subtitle', title: $t('cms.block.subtitle') },
+  { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
+  { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -48,16 +49,16 @@ async function loadData() {
 
 function resetForm() {
   Object.assign(form, {
-    code: "",
-    content: "",
+    code: '',
+    content: '',
     id: undefined,
-    image: "",
-    linkUrl: "",
-    pageSlug: "home",
+    image: '',
+    linkUrl: '',
+    pageSlug: 'home',
     sort: 0,
     status: 1,
-    subtitle: "",
-    title: "",
+    subtitle: '',
+    title: '',
   });
 }
 
@@ -75,7 +76,7 @@ async function handleSave() {
   saving.value = true;
   try {
     await editCmsBlockApi(form);
-    message.success("操作成功");
+    message.success($t('cms.common.operationSucceeded'));
     editOpen.value = false;
     await loadData();
   } finally {
@@ -85,11 +86,11 @@ async function handleSave() {
 
 function handleDelete(record: CmsApi.BlockItem) {
   Modal.confirm({
-    content: `确定要删除区块"${record.title}"吗？`,
-    title: "确认删除",
+    content: $t('cms.block.deleteConfirm', { title: record.title }),
+    title: $t('cms.common.confirmDelete'),
     async onOk() {
       await deleteCmsBlockApi([record.id]);
-      message.success("操作成功");
+      message.success($t('cms.common.operationSucceeded'));
       await loadData();
     },
   });
@@ -108,21 +109,25 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="页面">
+        <a-form-item :label="$t('cms.block.page')">
           <a-input v-model:value="searchForm.pageSlug" placeholder="home" />
         </a-form-item>
-        <a-form-item label="关键字">
-          <a-input v-model:value="searchForm.keyword" allow-clear placeholder="标题/编码" />
+        <a-form-item :label="$t('cms.common.keyword')">
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="$t('cms.block.titleOrCode')"
+          />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="loadData">搜索</a-button>
+          <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">页面区块</span>
-        <a-button type="primary" @click="handleAdd">新增区块</a-button>
+        <span class="text-lg font-medium">{{ $t('cms.block.title') }}</span>
+        <a-button type="primary" @click="handleAdd">{{ $t('cms.block.add') }}</a-button>
       </div>
       <a-table
         :columns="columns"
@@ -140,12 +145,20 @@ onMounted(loadData);
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "正常" : "停用" }}
+              {{ record.status === 1 ? $t('cms.status.active') : $t('common.disabled') }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">编辑</a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">删除</a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+{{
+              $t('common.edit')
+            }}
+</a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+{{
+              $t('common.delete')
+            }}
+</a-button>
           </template>
         </template>
       </a-table>
@@ -154,30 +167,30 @@ onMounted(loadData);
     <a-modal
       v-model:open="editOpen"
       :confirm-loading="saving"
-      title="页面区块"
+      :title="$t('cms.block.title')"
       width="720px"
       @ok="handleSave"
     >
       <a-form :model="form" layout="vertical">
-        <a-form-item label="页面">
+        <a-form-item :label="$t('cms.block.page')">
           <a-input v-model:value="form.pageSlug" />
         </a-form-item>
-        <a-form-item label="区块编码" required>
+        <a-form-item :label="$t('cms.block.code')" required>
           <a-input v-model:value="form.code" />
         </a-form-item>
-        <a-form-item label="标题" required>
+        <a-form-item :label="$t('cms.common.title')" required>
           <a-input v-model:value="form.title" />
         </a-form-item>
-        <a-form-item label="副标题">
+        <a-form-item :label="$t('cms.block.subtitle')">
           <a-input v-model:value="form.subtitle" />
         </a-form-item>
-        <a-form-item label="内容">
+        <a-form-item :label="$t('cms.block.content')">
           <a-textarea v-model:value="form.content" :rows="4" />
         </a-form-item>
-        <a-form-item label="图片">
+        <a-form-item :label="$t('cms.block.image')">
           <a-input v-model:value="form.image" />
         </a-form-item>
-        <a-form-item label="链接">
+        <a-form-item :label="$t('cms.block.link')">
           <a-input v-model:value="form.linkUrl" />
         </a-form-item>
       </a-form>

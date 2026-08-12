@@ -5,7 +5,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       icon: 'lucide:radio-tower',
       order: 2,
-      title: '配置中心',
+      title: 'navigation.ConfigCenter',
     },
     name: 'ConfigCenter',
     path: '/config-center',
@@ -18,20 +18,20 @@ const routes: RouteRecordRaw[] = [
         meta: {
           fullPathKey: false,
           icon: 'lucide:sliders-horizontal',
-          title: '配置管理',
+          title: 'navigation.ConfigCenterConfig',
         },
       },
       {
         name: 'ConfigCenterRelease',
         path: '/config-center/releases',
         component: () => import('#/views/config-center/releases/index.vue'),
-        meta: { icon: 'lucide:history', title: '发布管理' },
+        meta: { icon: 'lucide:history', title: 'navigation.ConfigCenterRelease' },
       },
       {
         name: 'ConfigCenterAccess',
         path: '/config-center/access',
         component: () => import('#/views/config-center/access/index.vue'),
-        meta: { icon: 'lucide:key-round', title: '接入管理' },
+        meta: { icon: 'lucide:key-round', title: 'navigation.ConfigCenterAccess' },
       },
     ],
   },

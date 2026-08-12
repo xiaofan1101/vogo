@@ -13,10 +13,10 @@ describe('dictionary data layout', () => {
 
     expect(source).toContain('width="min(1100px, 96vw)"');
     expect(source).toMatch(
-      /\{\s*dataIndex: ['"]label['"],\s*ellipsis: true,\s*title: ['"]数据标签['"],\s*width: 160\s*\}/,
+      /\{\s*dataIndex: ['"]label['"],\s*ellipsis: true,\s*title: \$t\(['"]system\.texts\.dictionaryLabel['"]\),\s*width: 160\s*\}/,
     );
     expect(source).toMatch(
-      /\{\s*dataIndex: ['"]value['"],\s*ellipsis: true,\s*title: ['"]数据键值['"],\s*width: 160\s*\}/,
+      /\{\s*dataIndex: ['"]value['"],\s*ellipsis: true,\s*title: \$t\(['"]system\.texts\.dictionaryValue['"]\),\s*width: 160\s*\}/,
     );
     expect(source).toContain(':scroll="{ x: 1020 }"');
     expect(source).toContain('class="dict-data-search mb-4"');

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   applyCommerceInvoiceApi,
@@ -20,19 +20,20 @@ import {
   saveCommerceContractApi,
   updateCommerceContractStatusApi,
   updateCommerceInvoiceStatusApi,
-} from "#/api/platform/commerce";
-import { signAttachmentUrlApi } from "#/api/system/attachment";
-import { getTenantPackageListApi, type TenantPackageApi } from "#/api/tenant/package";
-import { getTenantListApi, type TenantApi } from "#/api/tenant/tenant";
+} from '#/api/platform/commerce';
+import { signAttachmentUrlApi } from '#/api/system/attachment';
+import { getTenantPackageListApi, type TenantPackageApi } from '#/api/tenant/package';
+import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
+import { $t } from '#/locales';
 
-defineOptions({ name: "TenantCommerce" });
+defineOptions({ name: 'TenantCommerce' });
 
-const activeTab = ref("orders");
+const activeTab = ref('orders');
 const loading = ref(false);
 const tenantOptions = ref<TenantApi.Item[]>([]);
 const packageOptions = ref<TenantPackageApi.Item[]>([]);
 const filters = reactive({
-  orderNo: "",
+  orderNo: '',
   status: undefined as number | undefined,
   tenantId: undefined as string | undefined,
 });
@@ -54,118 +55,144 @@ const orderOpen = ref(false);
 const orderForm = reactive({
   months: 12,
   packageId: undefined as string | undefined,
-  subject: "",
+  subject: '',
   tenantId: undefined as string | undefined,
   unitAmountCents: 0,
 });
 
 const invoiceOpen = ref(false);
 const invoiceForm = reactive({
-  orderId: "",
-  remark: "",
-  taxNo: "",
-  title: "",
+  orderId: '',
+  remark: '',
+  taxNo: '',
+  title: '',
 });
 
 const refundOpen = ref(false);
 const refundForm = reactive({
   amountCents: 0,
-  orderId: "",
-  reason: "",
+  orderId: '',
+  reason: '',
 });
 
 const payOpen = ref(false);
 const payForm = reactive({
-  orderId: "",
-  orderNo: "",
-  provider: "",
-  providerTradeNo: "",
+  orderId: '',
+  orderNo: '',
+  provider: '',
+  providerTradeNo: '',
 });
 const invoiceStatusOpen = ref(false);
 const invoiceStatusForm = reactive({
-  attachmentId: "",
-  fileUrl: "",
-  id: "",
-  invoiceNo: "",
-  remark: "",
-  status: "",
+  attachmentId: '',
+  fileUrl: '',
+  id: '',
+  invoiceNo: '',
+  remark: '',
+  status: '',
 });
 
 const contractOpen = ref(false);
 const contractForm = reactive({
-  attachmentUrl: "",
-  name: "",
-  orderId: "",
-  remark: "",
-  status: "draft",
+  attachmentUrl: '',
+  name: '',
+  orderId: '',
+  remark: '',
+  status: 'draft',
 });
 
-const orderStatusMap: Record<number, { color: string; text: string }> = {
-  1: { color: "orange", text: "待支付" },
-  2: { color: "green", text: "已支付" },
-  3: { color: "default", text: "已关闭" },
-};
+const orderStatusMap = computed<Record<number, { color: string; text: string }>>(() => ({
+  1: { color: 'orange', text: $t('tenant.commerce.paymentPending') },
+  2: { color: 'green', text: $t('tenant.commerce.paid') },
+  3: { color: 'default', text: $t('tenant.commerce.close') },
+}));
 
-const invoiceStatusMap: Record<string, { color: string; text: string }> = {
-  applied: { color: "orange", text: "已申请" },
-  issued: { color: "green", text: "已开具" },
-  rejected: { color: "red", text: "已驳回" },
-  voided: { color: "default", text: "已作废" },
-};
+const invoiceStatusMap = computed<Record<string, { color: string; text: string }>>(() => ({
+  applied: { color: 'orange', text: $t('tenant.commerce.invoiceApplied') },
+  issued: { color: 'green', text: $t('tenant.commerce.invoiceIssued') },
+  rejected: { color: 'red', text: $t('tenant.commerce.invoiceRejected') },
+  voided: { color: 'default', text: $t('tenant.commerce.invoiceVoided') },
+}));
 
-const contractStatusMap: Record<string, { color: string; text: string }> = {
-  approved: { color: "green", text: "已通过" },
-  archived: { color: "default", text: "已归档" },
-  draft: { color: "default", text: "草稿" },
-  rejected: { color: "red", text: "已驳回" },
-  reviewing: { color: "orange", text: "审核中" },
-  signed: { color: "blue", text: "已签署" },
-};
+const contractStatusMap = computed<Record<string, { color: string; text: string }>>(() => ({
+  approved: { color: 'green', text: $t('tenant.commerce.statusApproved') },
+  archived: { color: 'default', text: $t('tenant.commerce.statusArchived') },
+  draft: { color: 'default', text: $t('tenant.commerce.draft') },
+  rejected: { color: 'red', text: $t('tenant.commerce.invoiceRejected') },
+  reviewing: { color: 'orange', text: $t('tenant.commerce.statusReviewing') },
+  signed: { color: 'blue', text: $t('tenant.commerce.signed') },
+}));
 
 const manualPaymentChannels = computed(() =>
   paymentChannels.value.filter((channel) => channel.manualConfirm),
 );
 
-const orderColumns = [
-  { dataIndex: "orderNo", title: "订单号", width: 190 },
-  { dataIndex: "tenantName", title: "租户", width: 160 },
-  { dataIndex: "packageName", title: "套餐", width: 120 },
-  { dataIndex: "amountCents", title: "金额", width: 110 },
-  { dataIndex: "months", title: "月数", width: 80 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 220 },
-];
+const orderColumns = computed(() => [
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 160 },
+  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 120 },
+  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
+  { dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 220 },
+]);
 
-const invoiceColumns = [
-  { dataIndex: "tenantName", title: "租户", width: 150 },
-  { dataIndex: "orderNo", title: "订单号", width: 190 },
-  { dataIndex: "title", title: "抬头", width: 180 },
-  { dataIndex: "invoiceNo", title: "发票号", width: 150 },
-  { dataIndex: "amountCents", title: "金额", width: 110 },
-  { dataIndex: "fileUrl", title: "电子文件", width: 100 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "issuedAt", title: "开具时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 170 },
-];
+const invoiceColumns = computed(() => [
+  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 150 },
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  { dataIndex: 'title', title: $t('tenant.commerce.invoiceTitle'), width: 180 },
+  { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: 150 },
+  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
+  { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 100 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'issuedAt', title: $t('tenant.commerce.invoiceIssuedAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
+]);
 
-const contractColumns = [
-  { dataIndex: "tenantName", title: "租户", width: 150 },
-  { dataIndex: "orderNo", title: "订单号", width: 190 },
-  { dataIndex: "name", title: "合同名称", width: 220 },
-  { dataIndex: "attachmentUrl", title: "附件", width: 100 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "reviewedAt", title: "审核时间", width: 180 },
-  { dataIndex: "archivedAt", title: "归档时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 230 },
-];
+const contractColumns = computed(() => [
+  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 150 },
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  { dataIndex: 'name', title: $t('tenant.commerce.contractName'), width: 220 },
+  { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 100 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'reviewedAt', title: $t('tenant.commerce.reviewedAt'), width: 180 },
+  { dataIndex: 'archivedAt', title: $t('tenant.commerce.archivedAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
+]);
+
+const subscriptionColumns = computed(() => [
+  { dataIndex: 'tenantName', title: $t('tenant.common.tenant') },
+  { dataIndex: 'packageName', title: $t('tenant.common.package') },
+  { dataIndex: 'status', title: $t('tenant.common.status') },
+  { dataIndex: 'expireAt', title: $t('tenant.list.expireAt') },
+  { dataIndex: 'autoRenew', title: $t('tenant.commerce.autoRenew') },
+  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt') },
+]);
+
+const paymentColumns = computed(() => [
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo') },
+  { dataIndex: 'provider', title: $t('tenant.commerce.channel') },
+  { dataIndex: 'providerTradeNo', title: $t('tenant.commerce.channelTransaction') },
+  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount') },
+  { dataIndex: 'status', title: $t('tenant.common.status') },
+  { dataIndex: 'paidAt', title: $t('tenant.commerce.paidAt') },
+]);
+
+const refundColumns = computed(() => [
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo') },
+  { dataIndex: 'amountCents', title: $t('tenant.commerce.refundAmount') },
+  { dataIndex: 'status', title: $t('tenant.common.status') },
+  { dataIndex: 'reason', title: $t('tenant.commerce.reason') },
+  { dataIndex: 'refundedAt', title: $t('tenant.commerce.refundedAt') },
+]);
 
 function money(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
 }
 
 function hasAttachmentId(attachmentId?: string): boolean {
-  return Boolean(attachmentId && attachmentId !== "0");
+  return Boolean(attachmentId && attachmentId !== '0');
 }
 
 function resetPagination() {
@@ -195,35 +222,35 @@ async function loadData() {
       tenantId: filters.tenantId,
     };
     switch (activeTab.value) {
-      case "invoices": {
+      case 'invoices': {
         const res = await getCommerceInvoiceListApi(params);
         invoices.value = res.items;
         pagination.total = res.total;
 
         break;
       }
-      case "orders": {
+      case 'orders': {
         const res = await getCommerceOrderListApi(params);
         orders.value = res.items;
         pagination.total = res.total;
 
         break;
       }
-      case "payments": {
+      case 'payments': {
         const res = await getCommercePaymentListApi(params);
         payments.value = res.items;
         pagination.total = res.total;
 
         break;
       }
-      case "refunds": {
+      case 'refunds': {
         const res = await getCommerceRefundListApi(params);
         refunds.value = res.items;
         pagination.total = res.total;
 
         break;
       }
-      case "subscriptions": {
+      case 'subscriptions': {
         const res = await getSubscriptionListApi(params);
         subscriptions.value = res.items;
         pagination.total = res.total;
@@ -252,7 +279,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  filters.orderNo = "";
+  filters.orderNo = '';
   filters.status = undefined;
   filters.tenantId = undefined;
   handleSearch();
@@ -260,7 +287,7 @@ function handleReset() {
 
 async function handleCreateOrder() {
   await createCommerceOrderApi(orderForm);
-  message.success("订单已创建");
+  message.success($t('tenant.commerce.orderCreated'));
   orderOpen.value = false;
   await loadData();
 }
@@ -268,58 +295,63 @@ async function handleCreateOrder() {
 function openInvoice(order: CommerceApi.Order) {
   invoiceForm.orderId = order.id;
   invoiceForm.title = order.tenantName;
-  invoiceForm.taxNo = "";
-  invoiceForm.remark = "";
+  invoiceForm.taxNo = '';
+  invoiceForm.remark = '';
   invoiceOpen.value = true;
 }
 
 function openRefund(order: CommerceApi.Order) {
   refundForm.orderId = order.id;
   refundForm.amountCents = order.amountCents;
-  refundForm.reason = "";
+  refundForm.reason = '';
   refundOpen.value = true;
 }
 
 async function handleRefund() {
   if (refundForm.amountCents <= 0) {
-    message.warning("请填写退款金额");
+    message.warning($t('tenant.commerce.validateRefundAmount'));
     return;
   }
   await createCommerceRefundApi(refundForm);
-  message.success("退款已创建");
+  message.success($t('tenant.commerce.refundCreated'));
   refundOpen.value = false;
   await loadData();
 }
 
 async function handleReconcile() {
   const res = await reconcileCommercePaymentApi();
-  message.success(`对账完成：检查 ${res.checked} 笔，异常 ${res.mismatch} 笔`);
+  message.success(
+    $t('tenant.commerce.reconcileComplete', {
+      checked: res.checked,
+      mismatch: res.mismatch,
+    }),
+  );
 }
 
 async function handleInvoiceApply() {
   await applyCommerceInvoiceApi(invoiceForm);
-  message.success("发票申请已提交");
+  message.success($t('tenant.commerce.invoiceApplySubmitted'));
   invoiceOpen.value = false;
   await loadData();
 }
 
 function openInvoiceStatus(invoice: CommerceApi.Invoice, status: string) {
-  invoiceStatusForm.attachmentId = status === "issued" ? invoice.attachmentId : "";
-  invoiceStatusForm.fileUrl = status === "issued" ? invoice.fileUrl : "";
+  invoiceStatusForm.attachmentId = status === 'issued' ? invoice.attachmentId : '';
+  invoiceStatusForm.fileUrl = status === 'issued' ? invoice.fileUrl : '';
   invoiceStatusForm.id = invoice.id;
-  invoiceStatusForm.invoiceNo = status === "issued" ? invoice.invoiceNo : "";
-  invoiceStatusForm.remark = "";
+  invoiceStatusForm.invoiceNo = status === 'issued' ? invoice.invoiceNo : '';
+  invoiceStatusForm.remark = '';
   invoiceStatusForm.status = status;
   invoiceStatusOpen.value = true;
 }
 
 async function handleInvoiceStatus() {
-  if (invoiceStatusForm.status === "issued" && !invoiceStatusForm.invoiceNo.trim()) {
-    message.warning("请填写发票号码");
+  if (invoiceStatusForm.status === 'issued' && !invoiceStatusForm.invoiceNo.trim()) {
+    message.warning($t('tenant.commerce.validateInvoiceNo'));
     return;
   }
   await updateCommerceInvoiceStatusApi(invoiceStatusForm);
-  message.success("发票状态已更新");
+  message.success($t('tenant.commerce.invoiceStatusUpdated'));
   invoiceStatusOpen.value = false;
   await loadData();
 }
@@ -327,46 +359,52 @@ async function handleInvoiceStatus() {
 async function handleInvoiceFile(invoice: CommerceApi.Invoice) {
   if (hasAttachmentId(invoice.attachmentId)) {
     const data = await signAttachmentUrlApi(invoice.attachmentId);
-    globalThis.open(data.url, "_blank", "noopener,noreferrer");
+    globalThis.open(data.url, '_blank', 'noopener,noreferrer');
     return;
   }
   if (invoice.fileUrl) {
-    globalThis.open(invoice.fileUrl, "_blank", "noopener,noreferrer");
+    globalThis.open(invoice.fileUrl, '_blank', 'noopener,noreferrer');
   }
 }
 
 function openContract(order: CommerceApi.Order) {
   contractForm.orderId = order.id;
-  contractForm.name = `${order.tenantName}-${order.packageName}-合同`;
-  contractForm.attachmentUrl = "";
-  contractForm.status = "draft";
-  contractForm.remark = "";
+  contractForm.name = $t('tenant.commerce.contractDefaultName', {
+    package: order.packageName,
+    tenant: order.tenantName,
+  });
+  contractForm.attachmentUrl = '';
+  contractForm.status = 'draft';
+  contractForm.remark = '';
   contractOpen.value = true;
 }
 
 async function handleContractSave() {
   await saveCommerceContractApi(contractForm);
-  message.success("合同已保存");
+  message.success($t('tenant.commerce.contractSaved'));
   contractOpen.value = false;
   await loadData();
 }
 
 function updateContractStatus(contract: CommerceApi.Contract, status: string) {
   if (
-    status === "reviewing" &&
+    status === 'reviewing' &&
     !hasAttachmentId(contract.attachmentId) &&
     !contract.attachmentUrl
   ) {
-    message.warning("请先保存合同附件后再提交审核");
+    message.warning($t('tenant.commerce.saveAttachmentFirst'));
     return;
   }
-  const targetText = contractStatusMap[status]?.text || status;
+  const targetText = contractStatusMap.value[status]?.text || status;
   Modal.confirm({
-    content: `确认将合同 ${contract.name} 流转为「${targetText}」？`,
-    title: "合同状态流转",
+    content: $t('tenant.commerce.confirmContractTransition', {
+      name: contract.name,
+      status: targetText,
+    }),
+    title: $t('tenant.commerce.contractTransition'),
     async onOk() {
       await updateCommerceContractStatusApi({ id: contract.id, status });
-      message.success("合同状态已更新");
+      message.success($t('tenant.commerce.contractStatusUpdated'));
       await loadData();
     },
   });
@@ -375,7 +413,7 @@ function updateContractStatus(contract: CommerceApi.Contract, status: string) {
 function openPay(order: CommerceApi.Order) {
   const firstChannel = manualPaymentChannels.value[0];
   if (!firstChannel) {
-    message.warning("当前没有可手工确认的支付渠道");
+    message.warning($t('tenant.commerce.noManualChannel'));
     return;
   }
   payForm.orderId = order.id;
@@ -387,11 +425,11 @@ function openPay(order: CommerceApi.Order) {
 
 async function handlePay() {
   if (!payForm.provider) {
-    message.warning("请选择支付渠道");
+    message.warning($t('tenant.commerce.selectPaymentChannel'));
     return;
   }
   await payCommerceOrderApi(payForm.orderId, payForm.provider, payForm.providerTradeNo);
-  message.success("支付确认成功");
+  message.success($t('tenant.commerce.paymentConfirmSuccess'));
   payOpen.value = false;
   await loadData();
 }
@@ -406,58 +444,62 @@ onMounted(async () => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="租户">
+        <a-form-item :label="$t('tenant.common.tenant')">
           <a-select
             v-model:value="filters.tenantId"
             :style="{ width: '180px' }"
             allow-clear
-            placeholder="请选择租户"
+            :placeholder="$t('tenant.commerce.selectTenant')"
           >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
               {{ tenant.name }}
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="订单号">
-          <a-input v-model:value="filters.orderNo" allow-clear placeholder="请输入订单号" />
+        <a-form-item :label="$t('tenant.commerce.orderNo')">
+          <a-input
+            v-model:value="filters.orderNo"
+            allow-clear
+            :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
+          />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('tenant.common.status')">
           <a-select
             v-model:value="filters.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="订单状态"
+            :placeholder="$t('tenant.commerce.orderStatus')"
           >
-            <a-select-option :value="1">待支付</a-select-option>
-            <a-select-option :value="2">已支付</a-select-option>
-            <a-select-option :value="3">已关闭</a-select-option>
+            <a-select-option :value="1">{{ $t('tenant.commerce.paymentPending') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('tenant.commerce.paid') }}</a-select-option>
+            <a-select-option :value="3">{{ $t('tenant.commerce.close') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">查询</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">订阅与订单</span>
+        <span class="text-lg font-medium">{{ $t('tenant.commerce.title') }}</span>
         <div>
           <a-button v-access:code="'tenant:commerce:pay'" class="mr-2" @click="handleReconcile">
-            支付对账
+            {{ $t('tenant.commerce.reconcile') }}
           </a-button>
           <a-button
             v-access:code="'tenant:commerce:order'"
             type="primary"
             @click="orderOpen = true"
           >
-            创建订单
+            {{ $t('tenant.commerce.createOrder') }}
           </a-button>
         </div>
       </div>
       <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
-        <a-tab-pane key="orders" tab="订单">
+        <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
           <a-table
             :columns="orderColumns"
             :data-source="orders"
@@ -489,7 +531,7 @@ onMounted(async () => {
                   type="link"
                   @click="handleInvoiceFile(record)"
                 >
-                  查看
+                  {{ $t('tenant.commerce.view') }}
                 </a-button>
                 <span v-else>-</span>
               </template>
@@ -506,7 +548,7 @@ onMounted(async () => {
                   type="link"
                   @click="openPay(record)"
                 >
-                  确认支付
+                  {{ $t('tenant.commerce.confirmPayment') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:invoice'"
@@ -515,7 +557,7 @@ onMounted(async () => {
                   type="link"
                   @click="openInvoice(record)"
                 >
-                  申请发票
+                  {{ $t('tenant.commerce.applyInvoice') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:contract'"
@@ -523,7 +565,7 @@ onMounted(async () => {
                   type="link"
                   @click="openContract(record)"
                 >
-                  合同
+                  {{ $t('tenant.commerce.contract') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:pay'"
@@ -532,22 +574,15 @@ onMounted(async () => {
                   type="link"
                   @click="openRefund(record)"
                 >
-                  退款
+                  {{ $t('tenant.commerce.refunds') }}
                 </a-button>
               </template>
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="subscriptions" tab="订阅">
+        <a-tab-pane key="subscriptions" :tab="$t('tenant.commerce.subscriptions')">
           <a-table
-            :columns="[
-              { dataIndex: 'tenantName', title: '租户' },
-              { dataIndex: 'packageName', title: '套餐' },
-              { dataIndex: 'status', title: '状态' },
-              { dataIndex: 'expireAt', title: '到期时间' },
-              { dataIndex: 'autoRenew', title: '自动续费' },
-              { dataIndex: 'createdAt', title: '创建时间' },
-            ]"
+            :columns="subscriptionColumns"
             :data-source="subscriptions"
             :loading="loading"
             :pagination="false"
@@ -558,21 +593,14 @@ onMounted(async () => {
                 <a-tag color="green">{{ record.status }}</a-tag>
               </template>
               <template v-if="column.dataIndex === 'autoRenew'">
-                {{ record.autoRenew ? "是" : "否" }}
+                {{ record.autoRenew ? $t('tenant.commerce.yes') : $t('tenant.commerce.no') }}
               </template>
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="payments" tab="支付流水">
+        <a-tab-pane key="payments" :tab="$t('tenant.commerce.payments')">
           <a-table
-            :columns="[
-              { dataIndex: 'orderNo', title: '订单号' },
-              { dataIndex: 'provider', title: '渠道' },
-              { dataIndex: 'providerTradeNo', title: '渠道流水' },
-              { dataIndex: 'amountCents', title: '金额' },
-              { dataIndex: 'status', title: '状态' },
-              { dataIndex: 'paidAt', title: '支付时间' },
-            ]"
+            :columns="paymentColumns"
             :data-source="payments"
             :loading="loading"
             :pagination="false"
@@ -585,15 +613,9 @@ onMounted(async () => {
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="refunds" tab="退款">
+        <a-tab-pane key="refunds" :tab="$t('tenant.commerce.refunds')">
           <a-table
-            :columns="[
-              { dataIndex: 'orderNo', title: '订单号' },
-              { dataIndex: 'amountCents', title: '退款金额' },
-              { dataIndex: 'status', title: '状态' },
-              { dataIndex: 'reason', title: '原因' },
-              { dataIndex: 'refundedAt', title: '退款时间' },
-            ]"
+            :columns="refundColumns"
             :data-source="refunds"
             :loading="loading"
             :pagination="false"
@@ -606,7 +628,7 @@ onMounted(async () => {
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="invoices" tab="发票">
+        <a-tab-pane key="invoices" :tab="$t('tenant.commerce.fileInvoice')">
           <a-table
             :columns="invoiceColumns"
             :data-source="invoices"
@@ -632,7 +654,7 @@ onMounted(async () => {
                   type="link"
                   @click="openInvoiceStatus(record, 'issued')"
                 >
-                  开具
+                  {{ $t('tenant.commerce.issue') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:invoice'"
@@ -641,7 +663,7 @@ onMounted(async () => {
                   type="link"
                   @click="openInvoiceStatus(record, 'rejected')"
                 >
-                  驳回
+                  {{ $t('tenant.commerce.reject') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:invoice'"
@@ -650,13 +672,13 @@ onMounted(async () => {
                   type="link"
                   @click="openInvoiceStatus(record, 'voided')"
                 >
-                  作废
+                  {{ $t('tenant.commerce.void') }}
                 </a-button>
               </template>
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="contracts" tab="合同">
+        <a-tab-pane key="contracts" :tab="$t('tenant.commerce.contracts')">
           <a-table
             :columns="contractColumns"
             :data-source="contracts"
@@ -668,7 +690,7 @@ onMounted(async () => {
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'attachmentUrl'">
                 <a v-if="record.attachmentUrl" :href="record.attachmentUrl" target="_blank">
-                  查看
+                  {{ $t('tenant.commerce.view') }}
                 </a>
                 <span v-else>-</span>
               </template>
@@ -685,7 +707,7 @@ onMounted(async () => {
                   type="link"
                   @click="updateContractStatus(record, 'reviewing')"
                 >
-                  提交审核
+                  {{ $t('tenant.commerce.review') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:contract'"
@@ -694,7 +716,7 @@ onMounted(async () => {
                   type="link"
                   @click="updateContractStatus(record, 'approved')"
                 >
-                  通过
+                  {{ $t('tenant.commerce.approve') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:contract'"
@@ -703,7 +725,7 @@ onMounted(async () => {
                   type="link"
                   @click="updateContractStatus(record, 'rejected')"
                 >
-                  驳回
+                  {{ $t('tenant.commerce.reject') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:contract'"
@@ -712,7 +734,7 @@ onMounted(async () => {
                   type="link"
                   @click="updateContractStatus(record, 'signed')"
                 >
-                  标记签署
+                  {{ $t('tenant.commerce.markSigned') }}
                 </a-button>
                 <a-button
                   v-access:code="'tenant:commerce:contract'"
@@ -721,7 +743,7 @@ onMounted(async () => {
                   type="link"
                   @click="updateContractStatus(record, 'archived')"
                 >
-                  归档
+                  {{ $t('tenant.commerce.archive') }}
                 </a-button>
               </template>
             </template>
@@ -730,41 +752,54 @@ onMounted(async () => {
       </a-tabs>
     </a-card>
 
-    <a-modal v-model:open="orderOpen" title="创建订单" @ok="handleCreateOrder">
+    <a-modal
+      v-model:open="orderOpen"
+      :title="$t('tenant.commerce.createOrder')"
+      @ok="handleCreateOrder"
+    >
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="租户" required>
-          <a-select v-model:value="orderForm.tenantId" placeholder="请选择租户">
+        <a-form-item :label="$t('tenant.common.tenant')" required>
+          <a-select
+            v-model:value="orderForm.tenantId"
+            :placeholder="$t('tenant.commerce.selectTenant')"
+          >
             <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
               {{ tenant.name }}
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="套餐" required>
-          <a-select v-model:value="orderForm.packageId" placeholder="请选择套餐">
+        <a-form-item :label="$t('tenant.common.package')" required>
+          <a-select
+            v-model:value="orderForm.packageId"
+            :placeholder="$t('tenant.commerce.selectPackage')"
+          >
             <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
               {{ pkg.name }}
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="月数" required>
+        <a-form-item :label="$t('tenant.common.month')" required>
           <a-input-number v-model:value="orderForm.months" :min="1" style="width: 100%" />
         </a-form-item>
-        <a-form-item label="单月金额(分)">
+        <a-form-item :label="$t('tenant.commerce.monthlyAmount')">
           <a-input-number v-model:value="orderForm.unitAmountCents" :min="0" style="width: 100%" />
         </a-form-item>
-        <a-form-item label="订单标题">
+        <a-form-item :label="$t('tenant.commerce.orderSubject')">
           <a-input v-model:value="orderForm.subject" allow-clear />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:open="payOpen" title="确认支付" @ok="handlePay">
+    <a-modal v-model:open="payOpen" :title="$t('tenant.commerce.confirmPayment')" @ok="handlePay">
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="订单号">
+        <a-form-item :label="$t('tenant.commerce.orderNo')">
           <a-input v-model:value="payForm.orderNo" disabled />
         </a-form-item>
-        <a-form-item label="支付渠道" required>
-          <a-select v-model:value="payForm.provider" placeholder="请选择支付渠道">
+        <a-form-item :label="$t('tenant.commerce.paymentChannel')" required>
+          <a-select
+            v-model:value="payForm.provider"
+            :placeholder="$t('tenant.commerce.selectPaymentChannel')"
+          >
             <a-select-option
               v-for="channel in manualPaymentChannels"
               :key="channel.code"
@@ -774,76 +809,102 @@ onMounted(async () => {
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="渠道流水号">
+        <a-form-item :label="$t('tenant.commerce.channelTransactionNo')">
           <a-input v-model:value="payForm.providerTradeNo" allow-clear />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:open="invoiceOpen" title="申请发票" @ok="handleInvoiceApply">
+    <a-modal
+      v-model:open="invoiceOpen"
+      :title="$t('tenant.commerce.applyInvoice')"
+      @ok="handleInvoiceApply"
+    >
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="发票抬头" required>
+        <a-form-item :label="$t('tenant.commerce.invoiceTitle')" required>
           <a-input v-model:value="invoiceForm.title" />
         </a-form-item>
-        <a-form-item label="税号">
+        <a-form-item :label="$t('tenant.commerce.taxNo')">
           <a-input v-model:value="invoiceForm.taxNo" />
         </a-form-item>
-        <a-form-item label="备注">
+        <a-form-item :label="$t('tenant.common.remark')">
           <a-textarea v-model:value="invoiceForm.remark" :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:open="refundOpen" title="创建退款" @ok="handleRefund">
+    <a-modal
+      v-model:open="refundOpen"
+      :title="$t('tenant.commerce.createRefund')"
+      @ok="handleRefund"
+    >
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="退款金额(分)" required>
+        <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>
           <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />
         </a-form-item>
-        <a-form-item label="退款原因">
+        <a-form-item :label="$t('tenant.commerce.refundReason')">
           <a-textarea v-model:value="refundForm.reason" :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:open="invoiceStatusOpen" title="发票状态流转" @ok="handleInvoiceStatus">
+    <a-modal
+      v-model:open="invoiceStatusOpen"
+      :title="$t('tenant.commerce.invoiceStatusTransition')"
+      @ok="handleInvoiceStatus"
+    >
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="目标状态">
+        <a-form-item :label="$t('tenant.commerce.targetStatus')">
           <a-tag :color="invoiceStatusMap[invoiceStatusForm.status]?.color">
             {{ invoiceStatusMap[invoiceStatusForm.status]?.text }}
           </a-tag>
         </a-form-item>
-        <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="发票号码" required>
+        <a-form-item
+          v-if="invoiceStatusForm.status === 'issued'"
+          :label="$t('tenant.commerce.invoiceNo')"
+          required
+        >
           <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
         </a-form-item>
-        <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="附件ID">
+        <a-form-item
+          v-if="invoiceStatusForm.status === 'issued'"
+          :label="$t('tenant.commerce.attachmentId')"
+        >
           <a-input
             v-model:value="invoiceStatusForm.attachmentId"
             allow-clear
-            placeholder="请输入附件ID"
+            :placeholder="$t('tenant.commerce.attachmentIdPlaceholder')"
             style="width: 100%"
           />
         </a-form-item>
-        <a-form-item v-if="invoiceStatusForm.status === 'issued'" label="电子文件URL">
+        <a-form-item
+          v-if="invoiceStatusForm.status === 'issued'"
+          :label="$t('tenant.commerce.electronicFileUrl')"
+        >
           <a-input v-model:value="invoiceStatusForm.fileUrl" allow-clear />
         </a-form-item>
-        <a-form-item label="备注">
+        <a-form-item :label="$t('tenant.common.remark')">
           <a-textarea v-model:value="invoiceStatusForm.remark" :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:open="contractOpen" title="保存合同" @ok="handleContractSave">
+    <a-modal
+      v-model:open="contractOpen"
+      :title="$t('tenant.commerce.contractSave')"
+      @ok="handleContractSave"
+    >
       <a-form :label-col="{ span: 6 }">
-        <a-form-item label="合同名称" required>
+        <a-form-item :label="$t('tenant.commerce.contractName')" required>
           <a-input v-model:value="contractForm.name" />
         </a-form-item>
-        <a-form-item label="附件URL">
+        <a-form-item :label="$t('tenant.commerce.attachmentUrl')">
           <a-input v-model:value="contractForm.attachmentUrl" />
         </a-form-item>
-        <a-form-item label="状态">
-          <a-tag color="default">草稿</a-tag>
+        <a-form-item :label="$t('tenant.common.status')">
+          <a-tag color="default">{{ $t('tenant.commerce.draft') }}</a-tag>
         </a-form-item>
-        <a-form-item label="备注">
+        <a-form-item :label="$t('tenant.common.remark')">
           <a-textarea v-model:value="contractForm.remark" :rows="3" />
         </a-form-item>
       </a-form>

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 function sourcePath(relativePath: string) {
-  return fileURLToPath(new URL(relativePath, import.meta.url));
+  return join(process.cwd(), 'apps/web-antd-vogo/src/views/__tests__', relativePath);
 }
 
 function readPageSource() {
@@ -20,9 +20,9 @@ describe('config center guided creation flow', () => {
     const pageSource = readPageSource();
 
     expect(pageSource).toContain('class="app-catalog"');
-    expect(pageSource).toContain('配置应用');
-    expect(pageSource).toContain('新建应用');
-    expect(pageSource).toContain('进入配置');
+    expect(pageSource).toContain("'config-center.config.applications'");
+    expect(pageSource).toContain("'config-center.config.createApplication'");
+    expect(pageSource).toContain("'config-center.config.enterConfiguration'");
     expect(pageSource).not.toContain('selectedAppId.value = apps.value[0]?.id');
     expect(pageSource).toContain('route.query.appId');
     expect(pageSource).toContain('watch(routeAppId, syncWorkspaceFromRoute)');
@@ -39,22 +39,22 @@ describe('config center guided creation flow', () => {
   it('keeps application context separate from namespace editing', () => {
     const pageSource = readPageSource();
 
-    expect(pageSource).toContain('返回应用列表');
-    expect(pageSource).toContain('环境与集群');
-    expect(pageSource).toContain('新建命名空间');
-    expect(pageSource).toContain('新建第一个命名空间');
-    expect(pageSource).toContain('添加第一条配置');
+    expect(pageSource).toContain("'config-center.config.backToApplications'");
+    expect(pageSource).toContain("'config-center.config.environmentsClusters'");
+    expect(pageSource).toContain("'config-center.config.createNamespace'");
+    expect(pageSource).toContain("'config-center.config.createFirstNamespace'");
+    expect(pageSource).toContain("'config-center.config.addFirstConfig'");
     expect(pageSource).toContain('class="delete-namespace-action"');
-    expect(pageSource).toContain('本地同名配置会覆盖共享配置');
+    expect(pageSource).toContain("'config-center.config.sharedNamespaceDescription'");
     expect(pageSource).not.toContain('>资源</a-button');
   });
 
   it('synchronizes a namespace draft to matching environments without auto publishing', () => {
     const pageSource = readPageSource();
 
-    expect(pageSource).toContain('同步到环境');
-    expect(pageSource).toContain('只写入目标环境草稿，不会自动发布');
-    expect(pageSource).toContain('覆盖目标环境中的同名配置');
+    expect(pageSource).toContain("'config-center.config.syncToEnvironment'");
+    expect(pageSource).toContain("'config-center.config.syncDraftOnly'");
+    expect(pageSource).toContain("'config-center.config.overwriteDuplicates'");
     expect(pageSource).toContain('getConfigItemSyncTargetsApi');
     expect(pageSource).toContain('syncConfigItemsApi');
     expect(pageSource).toContain('targetClusterIds');

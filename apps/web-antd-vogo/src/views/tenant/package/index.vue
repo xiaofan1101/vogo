@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -11,6 +11,7 @@ import {
   syncTenantPackageApi,
   type TenantPackageApi,
 } from '#/api/tenant/package';
+import { $t } from '#/locales';
 
 import PackageEdit from './edit.vue';
 
@@ -35,22 +36,22 @@ const searchForm = reactive({
   status: undefined as number | undefined,
 });
 
-const columns = [
-  { dataIndex: 'name', title: '套餐名称' },
-  { dataIndex: 'code', title: '套餐编码' },
-  { dataIndex: 'maxUsers', title: '最大用户数', width: 110 },
-  { dataIndex: 'maxStorage', title: '最大存储', width: 120 },
-  { dataIndex: 'monthlyPriceCents', title: '单月价格', width: 110 },
-  { dataIndex: 'tenantCount', title: '关联租户数', width: 110 },
-  { dataIndex: 'status', title: '状态', width: 100 },
-  { dataIndex: 'sort', title: '排序', width: 80 },
-  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 230 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('tenant.package.name') },
+  { dataIndex: 'code', title: $t('tenant.package.code') },
+  { dataIndex: 'maxUsers', title: $t('tenant.package.maxUsers'), width: 110 },
+  { dataIndex: 'maxStorage', title: $t('tenant.package.maxStorage'), width: 120 },
+  { dataIndex: 'monthlyPriceCents', title: $t('tenant.package.monthlyPrice'), width: 110 },
+  { dataIndex: 'tenantCount', title: $t('tenant.package.tenantCount'), width: 110 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
+  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
+]);
 
-/** 格式化存储大小 */
+/** Format storage capacity. */
 function formatStorage(mb: number): string {
-  if (mb === 0) return '不限';
+  if (mb === 0) return $t('tenant.common.unlimited');
   if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
   return `${mb} MB`;
 }
@@ -111,18 +112,18 @@ async function handleSyncPreview(record: TenantPackageApi.Item) {
 async function handleSyncSubmit() {
   if (!syncRecord.value) return;
   const res = await syncTenantPackageApi(syncRecord.value.id, removeMissing.value);
-  message.success(`已同步 ${res.tenantCount} 个租户`);
+  message.success($t('tenant.package.syncCount', { count: res.tenantCount }));
   syncPreviewOpen.value = false;
   await loadData();
 }
 
 function handleDelete(record: TenantPackageApi.Item) {
   Modal.confirm({
-    content: `确定要删除套餐"${record.name}"吗？`,
-    title: '确认删除',
+    content: $t('tenant.package.deleteConfirm', { name: record.name }),
+    title: $t('tenant.package.confirmDelete'),
     async onOk() {
       await deleteTenantPackageApi([record.id]);
-      message.success('操作成功');
+      message.success($t('tenant.common.operationSuccess'));
       await loadData();
     },
   });
@@ -133,9 +134,9 @@ async function handleStatusChange(record: TenantPackageApi.Item, checked: boolea
   try {
     await setTenantPackageStatusApi(record.id, status);
     record.status = status;
-    message.success('操作成功');
+    message.success($t('tenant.common.operationSuccess'));
   } catch {
-    // 恢复原状态
+    // Keep the original status when the request fails.
   }
 }
 
@@ -152,35 +153,43 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="套餐名称">
-          <a-input v-model:value="searchForm.name" allow-clear placeholder="请输入套餐名称" />
+        <a-form-item :label="$t('tenant.package.name')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('tenant.package.validateName')"
+          />
         </a-form-item>
-        <a-form-item label="套餐编码">
-          <a-input v-model:value="searchForm.code" allow-clear placeholder="请输入套餐编码" />
+        <a-form-item :label="$t('tenant.package.code')">
+          <a-input
+            v-model:value="searchForm.code"
+            allow-clear
+            :placeholder="$t('tenant.package.validateCode')"
+          />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('tenant.common.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('tenant.common.select')"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="2">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('tenant.package.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">套餐管理</span>
+        <span class="text-lg font-medium">{{ $t('tenant.package.title') }}</span>
         <a-button v-access:code="'tenant:package:edit'" type="primary" @click="handleAdd">
-          新增套餐
+          {{ $t('tenant.package.new') }}
         </a-button>
       </div>
       <a-table
@@ -192,7 +201,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('tenant.list.total', { total }),
         }"
         row-key="id"
         size="middle"
@@ -200,7 +209,7 @@ onMounted(() => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'maxUsers'">
-            {{ record.maxUsers === 0 ? '不限' : record.maxUsers }}
+            {{ record.maxUsers === 0 ? $t('tenant.common.unlimited') : record.maxUsers }}
           </template>
           <template v-if="column.dataIndex === 'maxStorage'">
             {{ formatStorage(record.maxStorage) }}
@@ -212,8 +221,8 @@ onMounted(() => {
             <a-switch
               v-access:code="'tenant:package:status'"
               :checked="record.status === 1"
-              checked-children="正常"
-              un-checked-children="停用"
+              :checked-children="$t('tenant.package.active')"
+              :un-checked-children="$t('tenant.common.disabled')"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
@@ -224,7 +233,7 @@ onMounted(() => {
               type="link"
               @click="handleEdit(record)"
             >
-              编辑
+              {{ $t('tenant.common.edit') }}
             </a-button>
             <a-button
               v-access:code="'tenant:package:sync-preview'"
@@ -232,7 +241,7 @@ onMounted(() => {
               type="link"
               @click="handleSyncPreview(record)"
             >
-              同步
+              {{ $t('tenant.package.sync') }}
             </a-button>
             <a-button
               v-access:code="'tenant:package:delete'"
@@ -241,7 +250,7 @@ onMounted(() => {
               type="link"
               @click="handleDelete(record)"
             >
-              删除
+              {{ $t('tenant.common.delete') }}
             </a-button>
           </template>
         </template>
@@ -249,26 +258,30 @@ onMounted(() => {
     </a-card>
 
     <PackageEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-    <a-modal v-model:open="syncPreviewOpen" title="同步套餐权限">
+    <a-modal v-model:open="syncPreviewOpen" :title="$t('tenant.package.syncTitle')">
       <a-descriptions :column="1" bordered size="small">
-        <a-descriptions-item label="套餐">{{ syncRecord?.name }}</a-descriptions-item>
-        <a-descriptions-item label="套餐版本">
+        <a-descriptions-item :label="$t('tenant.common.package')">
+{{
+          syncRecord?.name
+        }}
+</a-descriptions-item>
+        <a-descriptions-item :label="$t('tenant.package.version')">
           {{ syncPreview?.packageVersion }}
         </a-descriptions-item>
-        <a-descriptions-item label="关联租户">
-          {{ syncPreview?.tenantCount }} 个
+        <a-descriptions-item :label="$t('tenant.package.tenantCount')">
+          {{ $t('tenant.package.tenantCountValue', { count: syncPreview?.tenantCount ?? 0 }) }}
         </a-descriptions-item>
-        <a-descriptions-item label="套餐菜单">
-          {{ syncPreview?.menuCount }} 项
+        <a-descriptions-item :label="$t('tenant.package.menuCount')">
+          {{ $t('tenant.package.menuCountValue', { count: syncPreview?.menuCount ?? 0 }) }}
         </a-descriptions-item>
       </a-descriptions>
       <a-checkbox v-model:checked="removeMissing" class="mt-4">
-        同步时移除租户中不再属于套餐的默认菜单
+        {{ $t('tenant.package.removeMissing') }}
       </a-checkbox>
       <template #footer>
-        <a-button @click="syncPreviewOpen = false">取消</a-button>
+        <a-button @click="syncPreviewOpen = false">{{ $t('tenant.common.cancel') }}</a-button>
         <a-button v-access:code="'tenant:package:sync'" type="primary" @click="handleSyncSubmit">
-          确定
+          {{ $t('tenant.common.confirm') }}
         </a-button>
       </template>
     </a-modal>

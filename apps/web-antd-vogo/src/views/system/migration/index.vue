@@ -1,23 +1,24 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getSystemMigrationApi, type SystemStatusApi } from "#/api/system/status";
+import { getSystemMigrationApi, type SystemStatusApi } from '#/api/system/status';
+import { $t } from '#/locales';
 
-defineOptions({ name: "SystemMigration" });
+defineOptions({ name: 'SystemMigration' });
 
 const loading = ref(false);
 const dataSource = ref<SystemStatusApi.MigrationItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-const searchForm = reactive({ status: "", tenantId: "" });
+const searchForm = reactive({ status: '', tenantId: '' });
 
-const columns = [
-  { dataIndex: "tenantId", title: "租户ID", width: 160 },
-  { dataIndex: "schemaName", title: "Schema", width: 160 },
-  { dataIndex: "version", title: "版本", width: 120 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "error", title: "错误信息", ellipsis: true },
-  { dataIndex: "updatedAt", title: "更新时间", width: 180 },
-];
+const columns = computed(() => [
+  { dataIndex: 'tenantId', title: $t('system.texts.tenantId'), width: 160 },
+  { dataIndex: 'schemaName', title: 'Schema', width: 160 },
+  { dataIndex: 'version', title: $t('system.texts.version'), width: 120 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true },
+  { dataIndex: 'updatedAt', title: $t('system.texts.updatedAt'), width: 180 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -48,21 +49,21 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="租户ID">
+        <a-form-item :label="$t('system.texts.tenantId')">
           <a-input v-model:value="searchForm.tenantId" allow-clear />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select v-model:value="searchForm.status" allow-clear style="width: 140px">
             <a-select-option value="success">success</a-select-option>
             <a-select-option value="failed">failed</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="loadData">搜索</a-button>
+          <a-button type="primary" @click="loadData">{{ $t('system.texts.search2') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
-    <a-card title="迁移状态">
+    <a-card :title="$t('system.texts.migrationStatus')">
       <a-table
         :columns="columns"
         :data-source="dataSource"

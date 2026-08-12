@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 function routePath(relativePath: string) {
-  return fileURLToPath(new URL(relativePath, import.meta.url));
+  return join(process.cwd(), 'apps/web-antd-vogo/src/views/__tests__', relativePath);
 }
 
 function readSource(relativePath: string) {
@@ -17,29 +17,32 @@ describe('config menu separation', () => {
     const systemConfigPage = readSource('../system/config/index.vue');
     const systemConfigApi = readSource('../../api/system/config.ts');
 
-    expect(systemRoute).toContain("title: '系统配置'");
-    expect(systemConfigPage).toContain('系统配置');
-    expect(systemConfigPage).toContain('基础配置');
-    expect(systemConfigPage).toContain('安全策略');
-    expect(systemConfigPage).toContain('登录授权');
-    expect(systemConfigPage).toContain('上传配置');
-    expect(systemConfigPage).toContain('对象存储');
-    expect(systemConfigPage).toContain('审计配置');
+    expect(systemRoute).toContain("title: 'navigation.ConfigManagement'");
+    expect(systemConfigPage).toContain("'system.texts.basicConfiguration'");
+    expect(systemConfigPage).toContain("'system.texts.securityPolicy'");
+    expect(systemConfigPage).toContain("'system.texts.loginAuthorization'");
+    expect(systemConfigPage).toContain("'system.texts.uploadConfiguration'");
+    expect(systemConfigPage).toContain("'system.texts.objectStorage'");
+    expect(systemConfigPage).toContain("'system.texts.auditConfiguration'");
     expect(systemConfigPage).toContain('configGroups');
-    expect(systemConfigPage).toContain('使用须知');
+    expect(systemConfigPage).toContain(
+      "'system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving'",
+    );
     expect(systemConfigPage).toContain('activeGroupKey');
     expect(systemConfigPage).toContain('system-config-tabs');
     expect(systemConfigPage).toContain('isDirty');
     expect(systemConfigPage).toContain('onBeforeRouteLeave');
     expect(systemConfigPage).toContain('beforeunload');
-    expect(systemConfigPage).toContain('有未保存的修改');
-    expect(systemConfigPage).toContain('离开后未保存修改将失效');
+    expect(systemConfigPage).toContain("'system.texts.thereAreUnsavedChanges'");
+    expect(systemConfigPage).toContain(
+      "'system.texts.unsavedChangesWillBeLostAfterLeavingSaveFirstOrConfirmThatYouWantToLeave'",
+    );
     expect(systemConfigPage).toContain('saveAllGroups');
     expect(systemConfigPage).not.toContain('xl:grid-cols-2');
     expect(systemConfigApi).toContain('"/admin/config/list"');
     expect(systemConfigApi).not.toContain('/admin/config/center');
-    expect(systemConfigPage).not.toContain('新增配置');
-    expect(systemConfigPage).not.toContain('删除配置');
+    expect(systemConfigPage).not.toContain("'system.texts.addConfiguration'");
+    expect(systemConfigPage).not.toContain("'system.texts.deleteConfiguration'");
     expect(systemConfigPage).not.toContain('dataIndex: "key"');
     expect(systemConfigPage).not.toContain('高级配置项');
     expect(systemConfigPage).not.toContain('病毒扫描');
@@ -55,7 +58,7 @@ describe('config menu separation', () => {
     const appConfigTable = readSource('../system/app-config/components/app-config-table.vue');
     const sharedSql = readSource('../../../../../apps/server/manifest/sql/shared.sql');
 
-    expect(systemRoute).toContain("title: '应用配置'");
+    expect(systemRoute).toContain("title: 'navigation.AppConfigManagement'");
     expect(systemRoute).toContain("path: '/system/app-config'");
     expect(appConfigApi).toContain('"/admin/app-config/list"');
     expect(appConfigApi).toContain('"/admin/app-config/edit"');
@@ -65,10 +68,10 @@ describe('config menu separation', () => {
     expect(appConfigApi).not.toContain('namespace?:');
     expect(appConfigApi).not.toContain('name:');
     expect(appConfigPage).toContain('<AppConfigTable');
-    expect(appConfigTable).not.toContain('应用编码');
-    expect(appConfigTable).not.toContain('命名空间');
-    expect(appConfigTable).not.toContain('配置名称');
-    expect(appConfigTable).toContain('配置键');
+    expect(appConfigTable).not.toContain("'system.texts.applicationCode'");
+    expect(appConfigTable).not.toContain("'system.texts.namespace'");
+    expect(appConfigTable).not.toContain("'system.texts.configurationName'");
+    expect(appConfigTable).toContain("'system.texts.configurationKey'");
     expect(sharedSql).toContain("'auth.accessTokenExpireMinutes'");
     expect(sharedSql).toContain("'upload.localPath'");
     expect(sharedSql).toContain("'upload.s3.endpoint'");
@@ -95,19 +98,19 @@ describe('config menu separation', () => {
     const configCenterAccessPage = readSource('../config-center/access/index.vue');
     const clientApi = readSource('../../../../../apps/server/api/api/config/v1/config.go');
 
-    expect(configCenterRoute).toContain("title: '配置中心'");
+    expect(configCenterRoute).toContain("title: 'navigation.ConfigCenter'");
     expect(configCenterRoute).toContain("path: '/config-center/config'");
     expect(configCenterRoute).toContain("path: '/config-center/releases'");
     expect(configCenterRoute).toContain("path: '/config-center/access'");
     expect(configCenterApi).toContain("const base = '/admin/config-center'");
     expect(configCenterConfigPage).toContain('ConfigCenterConfig');
-    expect(configCenterConfigPage).toContain('共享命名空间');
-    expect(configCenterConfigPage).toContain('灰度发布');
+    expect(configCenterConfigPage).toContain("'config-center.config.linkSharedNamespace'");
+    expect(configCenterConfigPage).toContain("'config-center.config.grayRelease'");
     expect(configCenterConfigPage).not.toContain(':image="null"');
     expect(configCenterReleasePage).toContain('ConfigCenterRelease');
-    expect(configCenterReleasePage).toContain('通过发布申请');
+    expect(configCenterReleasePage).toContain("'config-center.releases.approveAndPublish'");
     expect(configCenterAccessPage).toContain('ConfigCenterAccess');
-    expect(configCenterAccessPage).toContain('令牌只显示这一次');
+    expect(configCenterAccessPage).toContain("'config-center.access.tokenOnce'");
     expect(clientApi).toContain('/configs/{appId}/{cluster}/{namespace}');
     expect(clientApi).toContain('/configfiles/{format}/{appId}/{cluster}/{namespace}');
     expect(clientApi).toContain('/notifications/v2');
@@ -121,7 +124,7 @@ describe('config menu separation', () => {
     expect(configCenterApi).toMatch(/interface NamespaceSaveInput \{[^}]*clusterId: string;/s);
     expect(configCenterApi).not.toMatch(/interface NamespaceSaveInput \{[^}]*appId:/s);
     expect(configCenterConfigPage).toContain(':disabled="!selectedCluster"');
-    expect(configCenterConfigPage).toContain('label="所属位置"');
+    expect(configCenterConfigPage).toContain(':label="$t(\'config-center.config.location\')"');
     expect(configCenterConfigPage).toContain('namespaceParentLabel');
     expect(configCenterConfigPage).toContain('const clusterId = selectedClusterId.value');
     expect(configCenterConfigPage).toContain('clusterId,');

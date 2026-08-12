@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import type { AboutProps, DescriptionItem } from './about';
 
-import { h } from 'vue';
+import { computed, h } from 'vue';
 
-import {
-  VBEN_DOC_URL,
-  VBEN_GITHUB_URL,
-  VBEN_PREVIEW_URL,
-} from '@vben/constants';
+import { VBEN_DOC_URL, VBEN_GITHUB_URL, VBEN_PREVIEW_URL } from '@vben/constants';
+import { $t } from '@vben/locales';
 
 import { VbenRenderContent } from '@vben-core/shadcn-ui';
 
@@ -19,12 +16,14 @@ defineOptions({
   name: 'AboutUI',
 });
 
-withDefaults(defineProps<Props>(), {
-  description:
-    '是一个现代化开箱即用的中后台解决方案，采用最新的技术栈，包括 Vue 3.0、Vite、TailwindCSS 和 TypeScript 等前沿技术，代码规范严谨，提供丰富的配置选项，旨在为中大型项目的开发提供现成的开箱即用解决方案及丰富的示例，同时，它也是学习和深入前端技术的一个极佳示例。',
+const props = withDefaults(defineProps<Props>(), {
+  description: '',
   name: 'Vben Admin',
-  title: '关于项目',
+  title: '',
 });
+
+const pageDescription = computed(() => props.description || $t('ui.about.description'));
+const pageTitle = computed(() => props.title || $t('ui.about.title'));
 
 declare global {
   const __VBEN_ADMIN_METADATA__: {
@@ -43,11 +42,7 @@ declare global {
 }
 
 const renderLink = (href: string, text: string) =>
-  h(
-    'a',
-    { href, target: '_blank', class: 'vben-link' },
-    { default: () => text },
-  );
+  h('a', { href, target: '_blank', class: 'vben-link' }, { default: () => text });
 
 const {
   authorEmail,
@@ -59,46 +54,46 @@ const {
   homepage,
   license,
   version,
-  // vite inject-metadata 插件注入的全局变量
+  // Global metadata injected by the Vite inject-metadata plugin.
 } = __VBEN_ADMIN_METADATA__ || {};
 
-const vbenDescriptionItems: DescriptionItem[] = [
+const vbenDescriptionItems = computed<DescriptionItem[]>(() => [
   {
     content: version,
-    title: '版本号',
+    title: $t('ui.about.version'),
   },
   {
     content: license,
-    title: '开源许可协议',
+    title: $t('ui.about.license'),
   },
   {
     content: buildTime,
-    title: '最后构建时间',
+    title: $t('ui.about.buildTime'),
   },
   {
-    content: renderLink(homepage, '点击查看'),
-    title: '主页',
+    content: renderLink(homepage, $t('ui.about.viewLink')),
+    title: $t('ui.about.homepage'),
   },
   {
-    content: renderLink(VBEN_DOC_URL, '点击查看'),
-    title: '文档地址',
+    content: renderLink(VBEN_DOC_URL, $t('ui.about.viewLink')),
+    title: $t('ui.about.documentation'),
   },
   {
-    content: renderLink(VBEN_PREVIEW_URL, '点击查看'),
-    title: '预览地址',
+    content: renderLink(VBEN_PREVIEW_URL, $t('ui.about.viewLink')),
+    title: $t('ui.about.preview'),
   },
   {
-    content: renderLink(VBEN_GITHUB_URL, '点击查看'),
-    title: 'Github',
+    content: renderLink(VBEN_GITHUB_URL, $t('ui.about.viewLink')),
+    title: 'GitHub',
   },
   {
     content: h('div', [
       renderLink(authorUrl, `${authorName}  `),
       renderLink(`mailto:${authorEmail}`, authorEmail),
     ]),
-    title: '作者',
+    title: $t('ui.about.author'),
   },
-];
+]);
 
 const dependenciesItems = Object.keys(dependencies).map((key) => ({
   content: dependencies[key],
@@ -112,18 +107,20 @@ const devDependenciesItems = Object.keys(devDependencies).map((key) => ({
 </script>
 
 <template>
-  <Page :title="title">
+  <Page :title="pageTitle">
     <template #description>
       <p class="mt-3 text-sm/6 text-foreground">
         <a :href="VBEN_GITHUB_URL" class="vben-link" target="_blank">
-          {{ name }}
+          {{ props.name }}
         </a>
-        {{ description }}
+        {{ pageDescription }}
       </p>
     </template>
     <div class="card-box p-5">
       <div>
-        <h5 class="text-lg text-foreground">基本信息</h5>
+        <h5 class="text-lg text-foreground">
+          {{ $t('ui.about.basicInformation') }}
+        </h5>
       </div>
       <div class="mt-4">
         <dl class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -143,7 +140,9 @@ const devDependenciesItems = Object.keys(devDependencies).map((key) => ({
 
     <div class="card-box mt-6 p-5">
       <div>
-        <h5 class="text-lg text-foreground">生产环境依赖</h5>
+        <h5 class="text-lg text-foreground">
+          {{ $t('ui.about.productionDependencies') }}
+        </h5>
       </div>
       <div class="mt-4">
         <dl class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -162,7 +161,9 @@ const devDependenciesItems = Object.keys(devDependencies).map((key) => ({
     </div>
     <div class="card-box mt-6 p-5">
       <div>
-        <h5 class="text-lg text-foreground">开发环境依赖</h5>
+        <h5 class="text-lg text-foreground">
+          {{ $t('ui.about.developmentDependencies') }}
+        </h5>
       </div>
       <div class="mt-4">
         <dl class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">

@@ -10,6 +10,16 @@
   "dashboard": {
     "title": "概览",
     "analytics": "分析页",
-    "workspace": "工作台"
+    "workspace": "工作台",
+    "tenant": "租户",
+    "totalTenant": "总租户",
+    "user": "用户",
+    "totalUser": "总用户",
+    "online": "在线人数",
+    "currentOnline": "当前在线",
+    "todayActive": "今日活跃",
+    "todayActiveTotal": "今日活跃量",
+    "registerTrend": "注册趋势",
+    "activeTrend": "活跃趋势"
   }
 }

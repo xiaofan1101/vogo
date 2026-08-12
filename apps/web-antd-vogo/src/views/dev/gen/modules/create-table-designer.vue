@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
-import { createGenTableApi, type GenApi, getGenSchemaListApi } from "#/api/dev/gen";
+import { createGenTableApi, type GenApi, getGenSchemaListApi } from '#/api/dev/gen';
+import { $t } from '#/locales';
 
-defineOptions({ name: "CreateTableDesigner" });
+defineOptions({ name: 'CreateTableDesigner' });
 
 const emit = defineEmits<{
   created: [tableName: string, schemaName: string];
@@ -21,98 +22,139 @@ interface DesignerColumn {
 }
 
 const formState = reactive({
-  schemaName: "shared",
-  tableComment: "",
-  tableName: "",
+  schemaName: 'shared',
+  tableComment: '',
+  tableName: '',
 });
 
 const loading = ref(false);
 const schemaLoading = ref(false);
 const schemaOptions = ref<GenApi.SchemaItem[]>([]);
 const publicColumnPresets: DesignerColumn[] = [
-  { comment: "主键", isPrimary: true, name: "id", nullable: false, sqlType: "bigint" },
   {
-    comment: "租户ID",
+    comment: $t('dev.texts.primaryKey'),
+    isPrimary: true,
+    name: 'id',
+    nullable: false,
+    sqlType: 'bigint',
+  },
+  {
+    comment: $t('dev.texts.tenantId'),
     defaultValue: "'default'",
     isPrimary: false,
-    name: "tenant_id",
+    name: 'tenant_id',
     nullable: false,
-    sqlType: "varchar(32)",
+    sqlType: 'varchar(32)',
   },
   {
-    comment: "状态",
-    defaultValue: "1",
+    comment: $t('dev.texts.status'),
+    defaultValue: '1',
     isPrimary: false,
-    name: "status",
+    name: 'status',
     nullable: true,
-    sqlType: "smallint",
+    sqlType: 'smallint',
   },
   {
-    comment: "排序",
-    defaultValue: "0",
+    comment: $t('dev.texts.sortOrder'),
+    defaultValue: '0',
     isPrimary: false,
-    name: "sort",
+    name: 'sort',
     nullable: true,
-    sqlType: "integer",
-  },
-  { comment: "备注", isPrimary: false, name: "remark", nullable: true, sqlType: "text" },
-  { comment: "创建人", isPrimary: false, name: "created_by", nullable: true, sqlType: "bigint" },
-  { comment: "更新人", isPrimary: false, name: "updated_by", nullable: true, sqlType: "bigint" },
-  { comment: "删除人", isPrimary: false, name: "deleted_by", nullable: true, sqlType: "bigint" },
-  {
-    comment: "创建时间",
-    defaultValue: "NOW()",
-    isPrimary: false,
-    name: "created_at",
-    nullable: true,
-    sqlType: "timestamptz",
+    sqlType: 'integer',
   },
   {
-    comment: "更新时间",
-    defaultValue: "NOW()",
+    comment: $t('dev.texts.remarks'),
     isPrimary: false,
-    name: "updated_at",
+    name: 'remark',
     nullable: true,
-    sqlType: "timestamptz",
+    sqlType: 'text',
   },
   {
-    comment: "删除时间",
+    comment: $t('dev.texts.createdBy'),
     isPrimary: false,
-    name: "deleted_at",
+    name: 'created_by',
     nullable: true,
-    sqlType: "timestamptz",
+    sqlType: 'bigint',
+  },
+  {
+    comment: $t('dev.texts.updatedBy'),
+    isPrimary: false,
+    name: 'updated_by',
+    nullable: true,
+    sqlType: 'bigint',
+  },
+  {
+    comment: $t('dev.texts.deletedBy'),
+    isPrimary: false,
+    name: 'deleted_by',
+    nullable: true,
+    sqlType: 'bigint',
+  },
+  {
+    comment: $t('dev.texts.createdAt'),
+    defaultValue: 'NOW()',
+    isPrimary: false,
+    name: 'created_at',
+    nullable: true,
+    sqlType: 'timestamptz',
+  },
+  {
+    comment: $t('dev.texts.updatedAt'),
+    defaultValue: 'NOW()',
+    isPrimary: false,
+    name: 'updated_at',
+    nullable: true,
+    sqlType: 'timestamptz',
+  },
+  {
+    comment: $t('dev.texts.deletedAt'),
+    isPrimary: false,
+    name: 'deleted_at',
+    nullable: true,
+    sqlType: 'timestamptz',
   },
 ];
 const columns = ref<DesignerColumn[]>([
   ...publicColumnPresets.map((item) => ({ ...item })),
-  { comment: "名称", isPrimary: false, name: "name", nullable: false, sqlType: "varchar(128)" },
+  {
+    comment: $t('dev.texts.name'),
+    isPrimary: false,
+    name: 'name',
+    nullable: false,
+    sqlType: 'varchar(128)',
+  },
 ]);
 
-const tableColumns = [
-  { dataIndex: "name", title: "字段名", width: "18%" },
-  { dataIndex: "sqlType", title: "字段类型", width: "17%" },
-  { dataIndex: "comment", title: "字段说明", width: "20%" },
-  { align: "center" as const, dataIndex: "isPrimary", title: "主键", width: "7%" },
-  { align: "center" as const, dataIndex: "nullable", title: "可空", width: "7%" },
-  { dataIndex: "defaultValue", title: "默认值", width: "20%" },
-  { align: "center" as const, key: "action", title: "操作", width: "11%" },
-];
+const tableColumns = computed(() => [
+  { dataIndex: 'name', title: $t('dev.texts.fieldName'), width: '18%' },
+  { dataIndex: 'sqlType', title: $t('dev.texts.fieldType'), width: '17%' },
+  { dataIndex: 'comment', title: $t('dev.texts.fieldDescription2'), width: '20%' },
+  {
+    align: 'center' as const,
+    dataIndex: 'isPrimary',
+    title: $t('dev.texts.primaryKey'),
+    width: '7%',
+  },
+  { align: 'center' as const, dataIndex: 'nullable', title: $t('dev.texts.nullable'), width: '7%' },
+  { dataIndex: 'defaultValue', title: $t('dev.texts.defaultValue'), width: '20%' },
+  { align: 'center' as const, key: 'action', title: $t('dev.texts.actions'), width: '11%' },
+]);
 
 const sqlTypeOptions = [
-  "bigserial",
-  "bigint",
-  "integer",
-  "smallint",
-  "boolean",
-  "varchar(64)",
-  "varchar(128)",
-  "varchar(255)",
-  "text",
-  "numeric(12,2)",
-  "timestamp",
-  "date",
-  "jsonb",
-  "timestamptz",
+  'bigserial',
+  'bigint',
+  'integer',
+  'smallint',
+  'boolean',
+  'varchar(64)',
+  'varchar(128)',
+  'varchar(255)',
+  'text',
+  'numeric(12,2)',
+  'timestamp',
+  'date',
+  'jsonb',
+  'timestamptz',
 ].map((value) => ({ label: value, value }));
 
 const canSubmit = computed(() => formState.tableName.trim() && columns.value.length > 0);
@@ -134,11 +176,11 @@ async function loadSchemas() {
 
 function addColumn() {
   columns.value.push({
-    comment: "新字段",
+    comment: $t('dev.texts.newField'),
     isPrimary: false,
     name: `field_${columns.value.length + 1}`,
     nullable: true,
-    sqlType: "varchar(128)",
+    sqlType: 'varchar(128)',
   });
 }
 
@@ -157,11 +199,11 @@ function validateColumns() {
   const names = new Set<string>();
   for (const column of columns.value) {
     if (!column.name || !column.sqlType) {
-      message.warning("字段名和字段类型不能为空");
+      message.warning($t('dev.texts.fieldNameAndFieldTypeAreRequired'));
       return false;
     }
     if (names.has(column.name)) {
-      message.warning(`字段 ${column.name} 重复`);
+      message.warning($t('dev.texts.fieldArg0IsDuplicated', { arg0: column.name }));
       return false;
     }
     names.add(column.name);
@@ -171,7 +213,7 @@ function validateColumns() {
 
 async function handleCreateTable() {
   if (!formState.tableName.trim()) {
-    message.warning("请输入表名");
+    message.warning($t('dev.texts.enterATableName'));
     return;
   }
   if (!validateColumns()) return;
@@ -186,13 +228,13 @@ async function handleCreateTable() {
         nullable: column.nullable,
         sqlType: column.sqlType,
       })),
-      schemaName: formState.schemaName || "shared",
+      schemaName: formState.schemaName || 'shared',
       tableComment: formState.tableComment,
       tableName: formState.tableName,
     };
     const result = await createGenTableApi(params);
-    message.success("建表成功");
-    emit("created", result.tableName, formState.schemaName || "shared");
+    message.success($t('dev.texts.tableCreatedSuccessfully'));
+    emit('created', result.tableName, formState.schemaName || 'shared');
   } finally {
     loading.value = false;
   }
@@ -212,7 +254,9 @@ onMounted(() => {
   <div class="create-table-designer">
     <a-alert
       class="mb-4"
-      message="从零建表会直接在当前数据库中创建表，字段类型请使用 PostgreSQL 兼容类型。"
+      :message="
+        $t('dev.texts.creatingANewTableWillCreateItDirectlyInTheCurrentDatabaseUsePostgresqlCo')
+      "
       show-icon
       type="warning"
     />
@@ -223,23 +267,31 @@ onMounted(() => {
           <a-auto-complete
             v-model:value="formState.schemaName"
             :options="schemaSelectOptions"
-            :placeholder="schemaLoading ? '正在读取 Schema...' : '选择或输入 Schema'"
+            :placeholder="
+              schemaLoading ? $t('dev.texts.loadingSchemas') : $t('dev.texts.selectOrEnterASchema')
+            "
           />
         </a-form-item>
-        <a-form-item label="表名" required>
-          <a-input v-model:value="formState.tableName" placeholder="如 cms_article" />
+        <a-form-item :label="$t('dev.texts.tableName')" required>
+          <a-input
+            v-model:value="formState.tableName"
+            :placeholder="$t('dev.texts.forExampleCmsArticle')"
+          />
         </a-form-item>
-        <a-form-item label="表说明">
-          <a-input v-model:value="formState.tableComment" placeholder="如 文章" />
+        <a-form-item :label="$t('dev.texts.tableDescription')">
+          <a-input
+            v-model:value="formState.tableComment"
+            :placeholder="$t('dev.texts.forExampleArticle')"
+          />
         </a-form-item>
       </div>
     </a-form>
 
     <div class="mb-3 flex items-center justify-between">
-      <div class="font-medium">字段列表</div>
+      <div class="font-medium">{{ $t('dev.texts.fieldList') }}</div>
       <a-space>
-        <a-button @click="addCommonColumns">补齐公共字段</a-button>
-        <a-button type="primary" @click="addColumn">添加字段</a-button>
+        <a-button @click="addCommonColumns">{{ $t('dev.texts.addCommonFields') }}</a-button>
+        <a-button type="primary" @click="addColumn">{{ $t('dev.texts.addField') }}</a-button>
       </a-space>
     </div>
 
@@ -253,13 +305,16 @@ onMounted(() => {
     >
       <template #bodyCell="{ column, index, record }">
         <template v-if="column.dataIndex === 'name'">
-          <a-input v-model:value="record.name" placeholder="字段名" />
+          <a-input v-model:value="record.name" :placeholder="$t('dev.texts.fieldName')" />
         </template>
         <template v-else-if="column.dataIndex === 'sqlType'">
           <a-select v-model:value="record.sqlType" :options="sqlTypeOptions" show-search />
         </template>
         <template v-else-if="column.dataIndex === 'comment'">
-          <a-input v-model:value="record.comment" placeholder="字段说明" />
+          <a-input
+            v-model:value="record.comment"
+            :placeholder="$t('dev.texts.fieldDescription2')"
+          />
         </template>
         <template v-else-if="column.dataIndex === 'isPrimary'">
           <a-checkbox v-model:checked="record.isPrimary" />
@@ -268,17 +323,22 @@ onMounted(() => {
           <a-checkbox v-model:checked="record.nullable" :disabled="record.isPrimary" />
         </template>
         <template v-else-if="column.dataIndex === 'defaultValue'">
-          <a-input v-model:value="record.defaultValue" placeholder="默认值" />
+          <a-input
+            v-model:value="record.defaultValue"
+            :placeholder="$t('dev.texts.defaultValue')"
+          />
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-button danger size="small" type="link" @click="removeColumn(index)">删除</a-button>
+          <a-button danger size="small" type="link" @click="removeColumn(index)">
+            {{ $t('dev.texts.delete') }}
+          </a-button>
         </template>
       </template>
     </a-table>
 
     <div class="mt-4 flex justify-end">
       <a-button :disabled="!canSubmit" :loading="loading" type="primary" @click="handleCreateTable">
-        创建并导入
+        {{ $t('dev.texts.createAndImport') }}
       </a-button>
     </div>
   </div>

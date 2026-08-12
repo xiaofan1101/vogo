@@ -1,8 +1,8 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteGenCodesApi,
@@ -11,13 +11,14 @@ import {
   getGenCodesListApi,
   getGenSelectsApi,
   getGenTableListApi,
-} from "#/api/dev/gen";
+} from '#/api/dev/gen';
+import { $t } from '#/locales';
 
-defineOptions({ name: "CodeGenerator" });
+defineOptions({ name: 'CodeGenerator' });
 
 const router = useRouter();
 
-// ========== 选项数据 ==========
+// Select options
 const selects = ref<GenApi.SelectsData>({
   genTypes: [],
   formModes: [],
@@ -27,7 +28,7 @@ const selects = ref<GenApi.SelectsData>({
   dictTypes: [],
 });
 
-// ========== 列表数据 ==========
+// List state
 const loading = ref(false);
 const dataSource = ref<GenApi.CodesItem[]>([]);
 const selectedRowKeys = ref<string[]>([]);
@@ -42,18 +43,18 @@ const searchForm = reactive<GenApi.ListParams>({
   genStatus: undefined,
 });
 
-const columns = [
-  { dataIndex: "id", title: "ID", width: 60 },
-  { dataIndex: "genType", title: "生成类型", width: 100 },
-  { dataIndex: "tableName", title: "数据库表", width: 160 },
-  { dataIndex: "varName", title: "实体命名", width: 140 },
-  { dataIndex: "businessName", title: "生成名称", width: 140 },
-  { dataIndex: "genStatus", title: "生成状态", width: 100 },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
-];
+const columns = computed(() => [
+  { dataIndex: 'id', title: 'ID', width: 60 },
+  { dataIndex: 'genType', title: $t('dev.texts.generationType'), width: 100 },
+  { dataIndex: 'tableName', title: $t('dev.texts.databaseTable2'), width: 160 },
+  { dataIndex: 'varName', title: $t('dev.texts.entityName'), width: 140 },
+  { dataIndex: 'businessName', title: $t('dev.texts.generationName'), width: 140 },
+  { dataIndex: 'genStatus', title: $t('dev.texts.generationStatus'), width: 100 },
+  { dataIndex: 'createdAt', title: $t('dev.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('dev.texts.actions'), width: 160 },
+]);
 
-/** 加载列表数据 */
+/** Load generator records. */
 async function loadData() {
   loading.value = true;
   try {
@@ -90,93 +91,93 @@ function handleReset() {
   loadData();
 }
 
-/** 获取生成类型标签文本 */
+/** Resolve a generation type label returned by the API. */
 function getGenTypeLabel(value: number): string {
   const item = selects.value.genTypes.find((t) => t.value === value);
   return item?.label || String(value);
 }
 
-/** 删除单条 */
+/** Delete one generator record. */
 function handleDelete(record: GenApi.CodesItem) {
   Modal.confirm({
-    content: `确定要删除"${record.varName}"的生成配置吗？`,
-    title: "确认删除",
+    content: $t('dev.texts.deleteTheGenerationConfigurationForArg0', { arg0: record.varName }),
+    title: $t('dev.texts.confirmDeletion'),
     async onOk() {
       await deleteGenCodesApi([record.id]);
-      message.success("删除成功");
+      message.success($t('dev.texts.deletedSuccessfully'));
       await loadData();
     },
   });
 }
 
-/** 批量删除 */
+/** Delete selected generator records. */
 function handleBatchDelete() {
   if (selectedRowKeys.value.length === 0) {
-    message.warning("请先选择要删除的记录");
+    message.warning($t('dev.texts.selectRecordsToDeleteFirst'));
     return;
   }
   Modal.confirm({
-    content: `确定要删除选中的 ${selectedRowKeys.value.length} 条记录吗？`,
-    title: "确认批量删除",
+    content: $t('dev.texts.deleteTheSelectedArg0Records', { arg0: selectedRowKeys.value.length }),
+    title: $t('dev.texts.confirmBulkDeletion'),
     async onOk() {
       await deleteGenCodesApi(selectedRowKeys.value);
-      message.success("删除成功");
+      message.success($t('dev.texts.deletedSuccessfully'));
       selectedRowKeys.value = [];
       await loadData();
     },
   });
 }
 
-// ========== 立即生成弹窗 ==========
+// Generate-now modal
 const createOpen = ref(false);
 const createLoading = ref(false);
 const dbTables = ref<GenApi.TableItem[]>([]);
 const createForm = reactive({
   genType: undefined as number | undefined,
-  tableName: "",
-  moduleName: "",
-  businessName: "",
-  varName: "",
+  tableName: '',
+  moduleName: '',
+  businessName: '',
+  varName: '',
 });
 
-/** snake_case 转 PascalCase */
+/** Convert snake_case to PascalCase. */
 function snakeToPascal(s: string): string {
   return s
-    .split("_")
+    .split('_')
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join("");
+    .join('');
 }
 
-/** 推断模块名称（取表名前缀） */
+/** Infer the module name from the table-name prefix. */
 function inferModuleName(tableName: string): string {
   const prefixMap: Record<string, string> = {
-    sys: "system",
-    gen: "dev",
+    sys: 'system',
+    gen: 'dev',
   };
-  const parts = tableName.split("_");
+  const parts = tableName.split('_');
   if (parts.length > 1) {
     const prefix = parts[0]!;
     return prefixMap[prefix] || prefix;
   }
-  return "";
+  return '';
 }
 
-/** 打开立即生成弹窗 */
+/** Open the generate-now modal. */
 async function openCreateModal() {
   createForm.genType = undefined;
-  createForm.tableName = "";
-  createForm.moduleName = "";
-  createForm.businessName = "";
-  createForm.varName = "";
+  createForm.tableName = '';
+  createForm.moduleName = '';
+  createForm.businessName = '';
+  createForm.varName = '';
   createOpen.value = true;
   try {
     dbTables.value = await getGenTableListApi();
   } catch {
-    // 加载失败不阻塞弹窗
+    // A failed table lookup must not prevent the modal from opening.
   }
 }
 
-/** 选择表后自动填充 */
+/** Populate defaults after a database table is selected. */
 function handleTableSelect(tableName: string) {
   const table = dbTables.value.find((t) => t.tableName === tableName);
   if (table) {
@@ -186,22 +187,22 @@ function handleTableSelect(tableName: string) {
   }
 }
 
-/** 提交立即生成 */
+/** Submit the generate-now form. */
 async function handleCreateSubmit() {
   if (!createForm.genType) {
-    message.warning("请选择生成类型");
+    message.warning($t('dev.texts.selectAGenerationType'));
     return;
   }
   if (!createForm.tableName) {
-    message.warning("请选择数据库表");
+    message.warning($t('dev.texts.selectADatabaseTable'));
     return;
   }
   if (!createForm.moduleName) {
-    message.warning("请输入模块名称");
+    message.warning($t('dev.texts.enterAModuleName'));
     return;
   }
   if (!createForm.varName) {
-    message.warning("请输入实体命名");
+    message.warning($t('dev.texts.enterAnEntityName'));
     return;
   }
   createLoading.value = true;
@@ -213,7 +214,7 @@ async function handleCreateSubmit() {
       businessName: createForm.businessName,
       varName: createForm.varName,
     });
-    message.success("创建成功");
+    message.success($t('dev.texts.createdSuccessfully'));
     createOpen.value = false;
     router.push(`/dev/gen/config/${result.id}`);
   } finally {
@@ -225,7 +226,7 @@ onMounted(async () => {
   try {
     selects.value = await getGenSelectsApi();
   } catch {
-    // 选项加载失败不阻塞页面
+    // A failed option lookup must not prevent the page from loading.
   }
   loadData();
 });
@@ -233,48 +234,58 @@ onMounted(async () => {
 
 <template>
   <div class="p-4">
-    <!-- 搜索区域 -->
+    <!-- Search filters -->
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="生成类型">
+        <a-form-item :label="$t('dev.texts.generationType')">
           <a-select
             v-model:value="searchForm.genType"
             :options="selects.genTypes"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('dev.texts.select')"
             style="width: 160px"
           />
         </a-form-item>
-        <a-form-item label="实体命名">
-          <a-input v-model:value="searchForm.varName" allow-clear placeholder="请输入实体命名" />
+        <a-form-item :label="$t('dev.texts.entityName')">
+          <a-input
+            v-model:value="searchForm.varName"
+            allow-clear
+            :placeholder="$t('dev.texts.enterAnEntityName')"
+          />
         </a-form-item>
-        <a-form-item label="生成状态">
+        <a-form-item :label="$t('dev.texts.generationStatus')">
           <a-select
             v-model:value="searchForm.genStatus"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('dev.texts.select')"
             style="width: 120px"
           >
-            <a-select-option :value="-1">全部</a-select-option>
-            <a-select-option :value="0">未生成</a-select-option>
-            <a-select-option :value="1">已生成</a-select-option>
+            <a-select-option :value="-1">{{ $t('dev.texts.all') }}</a-select-option>
+            <a-select-option :value="0">{{ $t('dev.texts.notGenerated') }}</a-select-option>
+            <a-select-option :value="1">{{ $t('dev.texts.generated') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">查询</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('dev.texts.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('dev.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
-    <!-- 操作按钮 + 列表 -->
+    <!-- Actions and generator records -->
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">代码生成</span>
+        <span class="text-lg font-medium">{{ $t('dev.texts.codeGeneration') }}</span>
         <a-space>
-          <a-button @click="router.push('/dev/gen/visual')"> 可视化生成 </a-button>
-          <a-button type="primary" @click="openCreateModal"> 立即生成 </a-button>
-          <a-button danger @click="handleBatchDelete">批量删除</a-button>
+          <a-button @click="router.push('/dev/gen/visual')">
+            {{ $t('dev.texts.visualGenerator') }}
+          </a-button>
+          <a-button type="primary" @click="openCreateModal">
+            {{ $t('dev.texts.generateNow') }}
+          </a-button>
+          <a-button danger @click="handleBatchDelete">
+            {{ $t('dev.texts.deleteSelected') }}
+          </a-button>
         </a-space>
       </div>
       <a-table
@@ -286,7 +297,7 @@ onMounted(async () => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('dev.texts.arg0Items', { arg0: total }),
         }"
         :row-selection="{
           selectedRowKeys,
@@ -298,48 +309,50 @@ onMounted(async () => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <!-- 生成类型 -->
+          <!-- Generation type -->
           <template v-if="column.dataIndex === 'genType'">
             <a-tag color="blue">{{ getGenTypeLabel(record.genType) }}</a-tag>
           </template>
-          <!-- 生成状态 -->
+          <!-- Generation status -->
           <template v-else-if="column.dataIndex === 'genStatus'">
             <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
-              {{ record.genStatus === 1 ? "已生成" : "未生成" }}
+              {{
+                record.genStatus === 1 ? $t('dev.texts.generated') : $t('dev.texts.notGenerated')
+              }}
             </a-tag>
           </template>
-          <!-- 操作 -->
+          <!-- Row actions -->
           <template v-else-if="column.key === 'action'">
             <a-button size="small" type="link" @click="router.push(`/dev/gen/config/${record.id}`)">
-              生成配置
+              {{ $t('dev.texts.generationConfiguration') }}
             </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('dev.texts.delete') }}
             </a-button>
           </template>
         </template>
       </a-table>
     </a-card>
 
-    <!-- 立即生成弹窗 -->
+    <!-- Generate-now modal -->
     <a-modal
       v-model:open="createOpen"
       :confirm-loading="createLoading"
-      title="立即生成"
+      :title="$t('dev.texts.generateNow')"
       @ok="handleCreateSubmit"
     >
       <a-form :label-col="{ span: 5 }">
-        <a-form-item label="生成类型" required>
+        <a-form-item :label="$t('dev.texts.generationType')" required>
           <a-select
             v-model:value="createForm.genType"
             :options="selects.genTypes"
-            placeholder="请选择生成类型"
+            :placeholder="$t('dev.texts.selectAGenerationType')"
           />
         </a-form-item>
-        <a-form-item label="数据库表" required>
+        <a-form-item :label="$t('dev.texts.databaseTable2')" required>
           <a-select
             v-model:value="createForm.tableName"
-            placeholder="请选择数据库表"
+            :placeholder="$t('dev.texts.selectADatabaseTable')"
             show-search
             @change="handleTableSelect"
           >
@@ -348,14 +361,23 @@ onMounted(async () => {
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="模块名称" required>
-          <a-input v-model:value="createForm.moduleName" placeholder="请输入模块名称，如 system" />
+        <a-form-item :label="$t('dev.texts.moduleName')" required>
+          <a-input
+            v-model:value="createForm.moduleName"
+            :placeholder="$t('dev.texts.enterAModuleNameSuchAsSystem')"
+          />
         </a-form-item>
-        <a-form-item label="业务名称">
-          <a-input v-model:value="createForm.businessName" placeholder="请输入业务名称" />
+        <a-form-item :label="$t('dev.texts.businessName')">
+          <a-input
+            v-model:value="createForm.businessName"
+            :placeholder="$t('dev.texts.enterABusinessName')"
+          />
         </a-form-item>
-        <a-form-item label="实体命名" required>
-          <a-input v-model:value="createForm.varName" placeholder="请输入实体命名，如 SysUser" />
+        <a-form-item :label="$t('dev.texts.entityName')" required>
+          <a-input
+            v-model:value="createForm.varName"
+            :placeholder="$t('dev.texts.enterAnEntityNameSuchAsSysuser')"
+          />
         </a-form-item>
       </a-form>
     </a-modal>

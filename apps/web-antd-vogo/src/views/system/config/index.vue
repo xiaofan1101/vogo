@@ -5,6 +5,7 @@ import { onBeforeRouteLeave } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, editConfigApi, getConfigListApi } from '#/api/system/config';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigManagement' });
 
@@ -25,50 +26,50 @@ interface ConfigGroupSchema {
   title: string;
 }
 
-const configGroups: ConfigGroupSchema[] = [
+const configGroups = computed<ConfigGroupSchema[]>(() => [
   {
     groupName: 'basic',
-    title: '基础配置',
+    title: $t('system.texts.basicConfiguration'),
     fields: [
       {
-        defaultValue: 'Vogo SaaS 平台',
+        defaultValue: 'Vogo SaaS \u5e73\u53f0',
         key: 'site.name',
-        label: '平台名称',
+        label: $t('system.texts.platformName'),
         sort: 1,
         type: 'string',
       },
       {
         defaultValue: true,
         key: 'site.adminEntryEnabled',
-        label: '显示后台入口',
+        label: $t('system.texts.showAdminPortalEntry'),
         sort: 2,
         type: 'boolean',
       },
       {
         defaultValue: '/dashboard/analytics',
         key: 'tenant.defaultHomePath',
-        label: '默认首页路径',
+        label: $t('system.texts.defaultHomePath'),
         sort: 3,
         type: 'string',
       },
       {
         defaultValue: false,
         key: 'system.maintenance.enabled',
-        label: '维护模式',
+        label: $t('system.texts.maintenanceMode'),
         sort: 4,
         type: 'boolean',
       },
       {
-        defaultValue: '系统维护中，请稍后再试',
+        defaultValue: '\u7cfb\u7edf\u7ef4\u62a4\u4e2d，\u8bf7\u7a0d\u540e\u518d\u8bd5',
         key: 'system.maintenance.message',
-        label: '维护提示文案',
+        label: $t('system.texts.maintenanceMessage'),
         sort: 5,
         type: 'textarea',
       },
       {
         defaultValue: 'Asia/Shanghai',
         key: 'system.timezone',
-        label: '系统时区',
+        label: $t('system.texts.systemTimezone'),
         sort: 6,
         type: 'string',
       },
@@ -76,33 +77,33 @@ const configGroups: ConfigGroupSchema[] = [
   },
   {
     groupName: 'auth',
-    title: '登录授权',
+    title: $t('system.texts.loginAuthorization'),
     fields: [
       {
         defaultValue: 120,
         key: 'auth.accessTokenExpireMinutes',
-        label: '访问令牌有效分钟数',
+        label: $t('system.texts.accessTokenValidityInMinutes'),
         sort: 1,
         type: 'number',
       },
       {
         defaultValue: 7,
         key: 'auth.refreshTokenExpireDays',
-        label: '刷新令牌有效天数',
+        label: $t('system.texts.refreshTokenValidityInDays'),
         sort: 2,
         type: 'number',
       },
       {
         defaultValue: false,
         key: 'auth.singleSessionOnly',
-        label: '单账号仅保留一个会话',
+        label: $t('system.texts.keepOnlyOneSessionPerAccount'),
         sort: 3,
         type: 'boolean',
       },
       {
         defaultValue: true,
         key: 'auth.rememberAccountEnabled',
-        label: '允许记住账号',
+        label: $t('system.texts.allowAccountRemembering'),
         sort: 4,
         type: 'boolean',
       },
@@ -110,61 +111,61 @@ const configGroups: ConfigGroupSchema[] = [
   },
   {
     groupName: 'security',
-    title: '安全策略',
+    title: $t('system.texts.securityPolicy'),
     fields: [
       {
         defaultValue: 5,
         key: 'security.login.maxFailedAttempts',
-        label: '登录失败锁定次数',
+        label: $t('system.texts.failedLoginLockThreshold'),
         sort: 1,
         type: 'number',
       },
       {
         defaultValue: 30,
         key: 'security.login.lockMinutes',
-        label: '账号锁定分钟数',
+        label: $t('system.texts.accountLockDurationInMinutes'),
         sort: 2,
         type: 'number',
       },
       {
         defaultValue: true,
         key: 'security.password.forceChangeOnReset',
-        label: '重置后强制改密',
+        label: $t('system.texts.requirePasswordChangeAfterReset'),
         sort: 3,
         type: 'boolean',
       },
       {
         defaultValue: 10,
         key: 'security.password.minLength',
-        label: '密码最小长度',
+        label: $t('system.texts.minimumPasswordLength'),
         sort: 4,
         type: 'number',
       },
       {
         defaultValue: true,
         key: 'security.password.requireUppercase',
-        label: '密码包含大写字母',
+        label: $t('system.texts.passwordMustContainAnUppercaseLetter'),
         sort: 5,
         type: 'boolean',
       },
       {
         defaultValue: true,
         key: 'security.password.requireLowercase',
-        label: '密码包含小写字母',
+        label: $t('system.texts.passwordMustContainALowercaseLetter'),
         sort: 6,
         type: 'boolean',
       },
       {
         defaultValue: true,
         key: 'security.password.requireNumber',
-        label: '密码包含数字',
+        label: $t('system.texts.passwordMustContainANumber'),
         sort: 7,
         type: 'boolean',
       },
       {
         defaultValue: true,
         key: 'security.password.requireSpecial',
-        label: '密码包含特殊字符',
+        label: $t('system.texts.passwordMustContainASpecialCharacter'),
         sort: 8,
         type: 'boolean',
       },
@@ -172,12 +173,12 @@ const configGroups: ConfigGroupSchema[] = [
   },
   {
     groupName: 'monitor',
-    title: '监控配置',
+    title: $t('system.texts.monitoringConfiguration'),
     fields: [
       {
         defaultValue: 1000,
         key: 'monitor.slowRequestThresholdMs',
-        label: '慢请求阈值（毫秒）',
+        label: $t('system.texts.slowRequestThresholdMilliseconds'),
         sort: 1,
         type: 'number',
       },
@@ -185,14 +186,14 @@ const configGroups: ConfigGroupSchema[] = [
   },
   {
     groupName: 'upload',
-    title: '上传配置',
+    title: $t('system.texts.uploadConfiguration'),
     fields: [
       {
         defaultValue: 'local',
         key: 'upload.driver',
-        label: '默认存储驱动',
+        label: $t('system.texts.defaultStorageDriver'),
         options: [
-          { label: '本地存储', value: 'local' },
+          { label: $t('system.texts.localStorage'), value: 'local' },
           { label: 'S3', value: 's3' },
           { label: 'OSS', value: 'oss' },
         ],
@@ -202,35 +203,35 @@ const configGroups: ConfigGroupSchema[] = [
       {
         defaultValue: 100,
         key: 'upload.maxSizeMb',
-        label: '上传大小上限 MB',
+        label: $t('system.texts.uploadSizeLimitMb'),
         sort: 2,
         type: 'number',
       },
       {
         defaultValue: '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip',
         key: 'upload.allowedExt',
-        label: '允许文件后缀',
+        label: $t('system.texts.allowedFileExtensions'),
         sort: 3,
         type: 'textarea',
       },
       {
         defaultValue: 300,
         key: 'upload.signUrlExpireSeconds',
-        label: '签名链接有效秒数',
+        label: $t('system.texts.signedUrlValidityInSeconds'),
         sort: 4,
         type: 'number',
       },
       {
         defaultValue: './resource/upload',
         key: 'upload.localPath',
-        label: '本地存储目录',
+        label: $t('system.texts.localStorageDirectory'),
         sort: 5,
         type: 'string',
       },
       {
         defaultValue: '/api/v1/upload',
         key: 'upload.publicPrefix',
-        label: '本地访问前缀',
+        label: $t('system.texts.localAccessPrefix'),
         sort: 6,
         type: 'string',
       },
@@ -238,7 +239,7 @@ const configGroups: ConfigGroupSchema[] = [
   },
   {
     groupName: 'object-storage',
-    title: '对象存储',
+    title: $t('system.texts.objectStorage'),
     fields: [
       {
         defaultValue: '',
@@ -264,7 +265,7 @@ const configGroups: ConfigGroupSchema[] = [
       {
         defaultValue: '',
         key: 'upload.s3.publicBaseUrl',
-        label: 'S3 公开访问域名',
+        label: $t('system.texts.s3PublicAccessDomain'),
         sort: 4,
         type: 'string',
       },
@@ -285,7 +286,7 @@ const configGroups: ConfigGroupSchema[] = [
       {
         defaultValue: '',
         key: 'upload.oss.publicBaseUrl',
-        label: 'OSS 公开访问域名',
+        label: $t('system.texts.ossPublicAccessDomain'),
         sort: 7,
         type: 'string',
       },
@@ -293,52 +294,54 @@ const configGroups: ConfigGroupSchema[] = [
   },
   {
     groupName: 'audit',
-    title: '审计配置',
+    title: $t('system.texts.auditConfiguration'),
     fields: [
       {
         defaultValue: 'auth,user,role,menu,dept,post,dict,config,attachment,cron,notice,member,cms',
         key: 'sys.log.module',
-        label: '操作日志模块',
+        label: $t('system.texts.operationLogModules'),
         sort: 1,
         type: 'textarea',
       },
       {
         defaultValue: 180,
         key: 'audit.loginLog.retentionDays',
-        label: '登录日志保留天数',
+        label: $t('system.texts.loginLogRetentionDays'),
         sort: 2,
         type: 'number',
       },
       {
         defaultValue: 180,
         key: 'audit.operLog.retentionDays',
-        label: '操作日志保留天数',
+        label: $t('system.texts.operationLogRetentionDays'),
         sort: 3,
         type: 'number',
       },
       {
         defaultValue: 180,
         key: 'audit.cronLog.retentionDays',
-        label: '任务日志保留天数',
+        label: $t('system.texts.scheduledTaskLogRetentionDays'),
         sort: 4,
         type: 'number',
       },
     ],
   },
-];
+]);
 
 const loading = ref(false);
 const savingAll = ref(false);
-const activeGroupKey = ref(configGroups[0]?.groupName ?? '');
+const activeGroupKey = ref(configGroups.value[0]?.groupName ?? '');
 const configItems = ref<Record<string, ConfigApi.Item>>({});
 const savedState = ref<Record<string, boolean | number | string>>({});
 const formState = reactive<Record<string, boolean | number | string>>({});
 
 const activeGroup = computed<ConfigGroupSchema>(
-  () => configGroups.find((group) => group.groupName === activeGroupKey.value) ?? configGroups[0]!,
+  () =>
+    configGroups.value.find((group) => group.groupName === activeGroupKey.value) ??
+    configGroups.value[0]!,
 );
 
-const allFields = computed(() => configGroups.flatMap((group) => group.fields));
+const allFields = computed(() => configGroups.value.flatMap((group) => group.fields));
 
 const isDirty = computed(() =>
   allFields.value.some(
@@ -379,7 +382,7 @@ function setFieldValue(field: ConfigFieldSchema, value: boolean | number | strin
 }
 
 function resetDefaults() {
-  for (const group of configGroups) {
+  for (const group of configGroups.value) {
     for (const field of group.fields) {
       formState[field.key] = field.defaultValue;
     }
@@ -415,7 +418,7 @@ async function loadData() {
     configItems.value = itemMap;
 
     resetDefaults();
-    for (const group of configGroups) {
+    for (const group of configGroups.value) {
       for (const field of group.fields) {
         const item = itemMap[field.key];
         if (item) {
@@ -449,10 +452,10 @@ async function saveGroup(group: ConfigGroupSchema) {
 async function saveAllGroups() {
   savingAll.value = true;
   try {
-    for (const group of configGroups) {
+    for (const group of configGroups.value) {
       await saveGroup(group);
     }
-    message.success('保存成功');
+    message.success($t('system.texts.savedSuccessfully'));
     await loadData();
   } finally {
     savingAll.value = false;
@@ -465,11 +468,13 @@ function confirmDiscardChanges(onOk: () => void) {
     return;
   }
   Modal.confirm({
-    cancelText: '继续编辑',
-    content: '离开后未保存修改将失效。你可以先保存，或确认离开。',
-    okText: '离开',
+    cancelText: $t('system.texts.continueEditing'),
+    content: $t(
+      'system.texts.unsavedChangesWillBeLostAfterLeavingSaveFirstOrConfirmThatYouWantToLeave',
+    ),
+    okText: $t('system.texts.leave'),
     onOk,
-    title: '有未保存的修改',
+    title: $t('system.texts.thereAreUnsavedChanges'),
   });
 }
 
@@ -502,12 +507,14 @@ onBeforeRouteLeave((_to, _from, next) => {
     return;
   }
   Modal.confirm({
-    cancelText: '继续编辑',
-    content: '离开后未保存修改将失效。你可以先保存，或确认离开。',
-    okText: '离开',
+    cancelText: $t('system.texts.continueEditing'),
+    content: $t(
+      'system.texts.unsavedChangesWillBeLostAfterLeavingSaveFirstOrConfirmThatYouWantToLeave',
+    ),
+    okText: $t('system.texts.leave'),
     onCancel: () => next(false),
     onOk: () => next(),
-    title: '有未保存的修改',
+    title: $t('system.texts.thereAreUnsavedChanges'),
   });
 });
 </script>
@@ -516,7 +523,9 @@ onBeforeRouteLeave((_to, _from, next) => {
   <div class="system-config-page p-4">
     <a-alert
       class="mb-3"
-      message="使用须知：系统配置会影响平台运行行为，保存前请确认配置项含义；部分配置需要相关业务链路刷新后生效。"
+      :message="
+        $t('system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving')
+      "
       show-icon
       type="info"
     />
@@ -537,21 +546,27 @@ onBeforeRouteLeave((_to, _from, next) => {
         </div>
 
         <a-space>
-          <a-button :loading="loading" @click="handleReload">刷新</a-button>
+          <a-button :loading="loading" @click="handleReload">
+            {{ $t('system.texts.refresh') }}
+          </a-button>
           <a-button :disabled="!isDirty" :loading="savingAll" type="primary" @click="saveAllGroups">
-            保存
+            {{ $t('system.texts.save') }}
           </a-button>
         </a-space>
       </div>
 
       <a-alert v-if="isDirty" class="system-config-dirty-alert" show-icon type="warning">
-        <template #message>有未保存的修改</template>
-        <template #description> 离开后未保存修改将失效。请先保存，或者放弃本次修改。 </template>
+        <template #message>{{ $t('system.texts.thereAreUnsavedChanges') }}</template>
+        <template #description>
+          {{ $t('system.texts.unsavedChangesWillBeLostAfterLeavingSaveOrDiscardTheChangesFirst') }}
+        </template>
         <template #action>
           <a-space>
-            <a-button size="small" @click="resetLocalChanges">放弃修改</a-button>
+            <a-button size="small" @click="resetLocalChanges">
+              {{ $t('system.texts.discardChanges') }}
+            </a-button>
             <a-button :loading="savingAll" size="small" type="primary" @click="saveAllGroups">
-              保存
+              {{ $t('system.texts.save') }}
             </a-button>
           </a-space>
         </template>
@@ -563,8 +578,8 @@ onBeforeRouteLeave((_to, _from, next) => {
             <a-switch
               v-if="field.type === 'boolean'"
               :checked="Boolean(fieldValue(field))"
-              checked-children="启用"
-              un-checked-children="停用"
+              :checked-children="$t('system.texts.enabled')"
+              :un-checked-children="$t('system.texts.disabled')"
               @change="(checked: boolean) => setFieldValue(field, checked)"
             />
             <a-input-number

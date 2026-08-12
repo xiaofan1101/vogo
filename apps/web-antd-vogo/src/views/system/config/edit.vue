@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from 'vue';
 
-import { type ConfigApi, editConfigApi } from "#/api/system/config";
+import { message } from 'ant-design-vue';
 
-import { message } from "ant-design-vue";
+import { type ConfigApi, editConfigApi } from '#/api/system/config';
+import { $t } from '#/locales';
 
-defineOptions({ name: "ConfigEdit" });
+defineOptions({ name: 'ConfigEdit' });
 
 const props = defineProps<{
   record?: ConfigApi.Item;
@@ -15,27 +16,29 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
 const formState = ref<ConfigApi.EditParams>({
-  groupName: "",
-  name: "",
-  key: "",
-  value: "",
-  type: "",
+  groupName: '',
+  name: '',
+  key: '',
+  value: '',
+  type: '',
   sort: 0,
   status: 1,
-  remark: "",
+  remark: '',
 });
 
-const rules = {
-  groupName: [{ message: "请输入分组名称", required: true, trigger: "blur" }],
-  key: [{ message: "请输入配置键", required: true, trigger: "blur" }],
-  name: [{ message: "请输入配置名称", required: true, trigger: "blur" }],
-  value: [{ message: "请输入配置值", required: true, trigger: "blur" }],
-};
+const rules = computed(() => ({
+  groupName: [{ message: $t('system.texts.enterAGroupName'), required: true, trigger: 'blur' }],
+  key: [{ message: $t('system.texts.enterAConfigurationKey'), required: true, trigger: 'blur' }],
+  name: [{ message: $t('system.texts.enterAConfigurationName'), required: true, trigger: 'blur' }],
+  value: [
+    { message: $t('system.texts.enterAConfigurationValue'), required: true, trigger: 'blur' },
+  ],
+}));
 
 watch(open, async (val) => {
   if (val) {
@@ -54,14 +57,14 @@ watch(open, async (val) => {
       };
     } else {
       formState.value = {
-        groupName: "",
-        name: "",
-        key: "",
-        value: "",
-        type: "",
+        groupName: '',
+        name: '',
+        key: '',
+        value: '',
+        type: '',
         sort: 0,
         status: 1,
-        remark: "",
+        remark: '',
       };
     }
   }
@@ -72,9 +75,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editConfigApi(formState.value);
-    message.success("操作成功");
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -85,41 +88,61 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑配置' : '新增配置'"
+    :title="record ? $t('system.texts.editConfiguration') : $t('system.texts.addConfiguration')"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="分组名称" name="groupName">
-        <a-input v-model:value="formState.groupName" placeholder="请输入分组名称" />
+      <a-form-item :label="$t('system.texts.groupName')" name="groupName">
+        <a-input
+          v-model:value="formState.groupName"
+          :placeholder="$t('system.texts.enterAGroupName')"
+        />
       </a-form-item>
-      <a-form-item label="配置名称" name="name">
-        <a-input v-model:value="formState.name" placeholder="请输入配置名称" />
+      <a-form-item :label="$t('system.texts.configurationName')" name="name">
+        <a-input
+          v-model:value="formState.name"
+          :placeholder="$t('system.texts.enterAConfigurationName')"
+        />
       </a-form-item>
-      <a-form-item label="配置键" name="key">
-        <a-input v-model:value="formState.key" placeholder="请输入配置键" />
+      <a-form-item :label="$t('system.texts.configurationKey')" name="key">
+        <a-input
+          v-model:value="formState.key"
+          :placeholder="$t('system.texts.enterAConfigurationKey')"
+        />
       </a-form-item>
-      <a-form-item label="配置值" name="value">
-        <a-textarea v-model:value="formState.value" :rows="3" placeholder="请输入配置值" />
+      <a-form-item :label="$t('system.texts.configurationValue')" name="value">
+        <a-textarea
+          v-model:value="formState.value"
+          :rows="3"
+          :placeholder="$t('system.texts.enterAConfigurationValue')"
+        />
       </a-form-item>
-      <a-form-item label="配置类型" name="type">
-        <a-input v-model:value="formState.type" placeholder="请输入配置类型" />
+      <a-form-item :label="$t('system.texts.configurationType')" name="type">
+        <a-input
+          v-model:value="formState.type"
+          :placeholder="$t('system.texts.enterAConfigurationType')"
+        />
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+      <a-form-item :label="$t('system.texts.status')" name="status">
+        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

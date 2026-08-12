@@ -1,17 +1,18 @@
 <script lang="ts" setup>
-import type { AnalysisOverviewItem } from "@vben/common-ui";
-import type { EchartsUIType } from "@vben/plugins/echarts";
-import type { TabOption } from "@vben/types";
+import type { AnalysisOverviewItem } from '@vben/common-ui';
+import type { EchartsUIType } from '@vben/plugins/echarts';
+import type { TabOption } from '@vben/types';
 
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref } from 'vue';
 
-import { AnalysisChartsTabs, AnalysisOverview } from "@vben/common-ui";
-import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from "@vben/icons";
-import { EchartsUI, useEcharts } from "@vben/plugins/echarts";
+import { AnalysisChartsTabs, AnalysisOverview } from '@vben/common-ui';
+import { SvgBellIcon, SvgCakeIcon, SvgCardIcon, SvgDownloadIcon } from '@vben/icons';
+import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
 
-import { type DashboardApi, getDashboardStatsApi } from "#/api/system/dashboard";
+import { type DashboardApi, getDashboardStatsApi } from '#/api/system/dashboard';
+import { $t } from '#/locales';
 
-defineOptions({ name: "DashboardAnalytics" });
+defineOptions({ name: 'DashboardAnalytics' });
 
 const stats = ref<DashboardApi.StatsResult>();
 const registerChartRef = ref<EchartsUIType>();
@@ -22,11 +23,11 @@ const { renderEcharts: renderActiveChart } = useEcharts(activeChartRef);
 const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   const o = stats.value?.overview;
   const items: AnalysisOverviewItem[] = [];
-  if (o?.scope === "platform") {
+  if (o?.scope === 'platform') {
     items.push({
       icon: SvgCardIcon,
-      title: "租户",
-      totalTitle: "总租户",
+      title: $t('page.dashboard.tenant'),
+      totalTitle: $t('page.dashboard.totalTenant'),
       totalValue: o?.tenantTotal ?? 0,
       value: o?.tenantTotal ?? 0,
     });
@@ -34,22 +35,22 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   items.push(
     {
       icon: SvgCakeIcon,
-      title: "用户",
-      totalTitle: "总用户",
+      title: $t('page.dashboard.user'),
+      totalTitle: $t('page.dashboard.totalUser'),
       totalValue: o?.userTotal ?? 0,
       value: o?.userTotal ?? 0,
     },
     {
       icon: SvgDownloadIcon,
-      title: "在线人数",
-      totalTitle: "当前在线",
+      title: $t('page.dashboard.online'),
+      totalTitle: $t('page.dashboard.currentOnline'),
       totalValue: o?.onlineCount ?? 0,
       value: o?.onlineCount ?? 0,
     },
     {
       icon: SvgBellIcon,
-      title: "今日活跃",
-      totalTitle: "今日活跃量",
+      title: $t('page.dashboard.todayActive'),
+      totalTitle: $t('page.dashboard.todayActiveTotal'),
       totalValue: o?.todayLoginCount ?? 0,
       value: o?.todayLoginCount ?? 0,
     },
@@ -57,10 +58,10 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => {
   return items;
 });
 
-const chartTabs: TabOption[] = [
-  { label: "注册趋势", value: "register" },
-  { label: "活跃趋势", value: "active" },
-];
+const chartTabs = computed<TabOption[]>(() => [
+  { label: $t('page.dashboard.registerTrend'), value: 'register' },
+  { label: $t('page.dashboard.activeTrend'), value: 'active' },
+]);
 
 function renderTrendChart(
   renderFn: typeof renderRegisterChart,
@@ -71,30 +72,30 @@ function renderTrendChart(
     grid: {
       bottom: 0,
       containLabel: true,
-      left: "1%",
-      right: "1%",
-      top: "2%",
+      left: '1%',
+      right: '1%',
+      top: '2%',
     },
     tooltip: {
-      trigger: "axis",
+      trigger: 'axis',
       axisPointer: { lineStyle: { color, width: 1 } },
     },
     xAxis: {
-      type: "category",
+      type: 'category',
       boundaryGap: false,
       data: data.map((d) => d.date),
       axisTick: { show: false },
-      splitLine: { show: true, lineStyle: { type: "solid", width: 1 } },
+      splitLine: { show: true, lineStyle: { type: 'solid', width: 1 } },
     },
     yAxis: {
-      type: "value",
+      type: 'value',
       splitNumber: 4,
       axisTick: { show: false },
       splitArea: { show: true },
     },
     series: [
       {
-        type: "line",
+        type: 'line',
         smooth: true,
         areaStyle: {},
         data: data.map((d) => d.count),
@@ -107,8 +108,8 @@ function renderTrendChart(
 onMounted(async () => {
   const data = await getDashboardStatsApi();
   stats.value = data;
-  renderTrendChart(renderRegisterChart, data.registerTrend, "#5ab1ef");
-  renderTrendChart(renderActiveChart, data.activeTrend, "#019680");
+  renderTrendChart(renderRegisterChart, data.registerTrend, '#5ab1ef');
+  renderTrendChart(renderActiveChart, data.activeTrend, '#019680');
 });
 </script>
 

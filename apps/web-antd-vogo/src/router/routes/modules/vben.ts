@@ -1,7 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
 
-import { $t } from '#/locales';
-
 const routes: RouteRecordRaw[] = [
   {
     name: 'Profile',
@@ -10,7 +8,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       icon: 'lucide:user',
       hideInMenu: true,
-      title: $t('page.auth.profile'),
+      title: 'navigation.Profile',
     },
   },
   {
@@ -20,7 +18,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       icon: 'lucide:inbox',
       hideInMenu: true,
-      title: '消息中心',
+      title: 'navigation.Inbox',
     },
   },
 ];

@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { IconifyIcon } from '@vben/icons';
 
 import { getServerInfoApi, type ServerApi } from '#/api/monitor/server';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ServerMonitor' });
 
@@ -23,8 +24,23 @@ function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  return [days && `${days}天`, hours && `${hours}小时`, `${minutes}分钟`].filter(Boolean).join('');
+  return [
+    days && $t('monitor.server.uptimeDays', { value: days }),
+    hours && $t('monitor.server.uptimeHours', { value: hours }),
+    $t('monitor.server.uptimeMinutes', { value: minutes }),
+  ]
+    .filter(Boolean)
+    .join('');
 }
+
+const slowRequestColumns = computed(() => [
+  { title: $t('monitor.server.requestMethod'), dataIndex: 'method', width: 90 },
+  { title: $t('monitor.server.requestUrl'), dataIndex: 'url' },
+  { title: $t('monitor.common.status'), dataIndex: 'status', width: 90 },
+  { title: $t('monitor.server.requestDuration'), dataIndex: 'duration', width: 110 },
+  { title: $t('monitor.server.requestUser'), dataIndex: 'username', width: 130 },
+  { title: $t('monitor.server.requestTime'), dataIndex: 'createdAt', width: 190 },
+]);
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '-';
@@ -64,16 +80,20 @@ onUnmounted(() => timer && clearInterval(timer));
   <div class="p-4">
     <div class="mb-4 flex items-center justify-between">
       <div>
-        <h1 class="text-xl font-semibold">服务监控</h1>
+        <h1 class="text-xl font-semibold">{{ $t('monitor.server.title') }}</h1>
         <p class="mt-1 text-sm text-muted-foreground">{{ serverInfo?.os.hostname || '-' }}</p>
       </div>
       <a-space>
-        <a-tooltip title="刷新">
+        <a-tooltip :title="$t('common.refresh')">
           <a-button :loading="loading" shape="circle" @click="loadData">
             <IconifyIcon icon="lucide:refresh-cw" />
           </a-button>
         </a-tooltip>
-        <a-tooltip :title="autoRefresh ? '停止自动刷新' : '每 5 秒自动刷新'">
+        <a-tooltip
+          :title="
+            autoRefresh ? $t('monitor.server.stopAutoRefresh') : $t('monitor.server.autoRefresh')
+          "
+        >
           <a-button
             :type="autoRefresh ? 'primary' : 'default'"
             shape="circle"
@@ -94,13 +114,15 @@ onUnmounted(() => timer && clearInterval(timer));
               :status="serverInfo?.cpu.available ? 'normal' : 'exception'"
             />
             <a-descriptions class="mt-3" :column="1" size="small">
-              <a-descriptions-item label="进程用户态">
-                {{ serverInfo?.cpu.userSeconds.toFixed(2) || '-' }} 秒
+              <a-descriptions-item :label="$t('monitor.server.cpuUser')">
+                {{ serverInfo?.cpu.userSeconds.toFixed(2) || '-' }}
+                {{ $t('monitor.server.seconds') }}
               </a-descriptions-item>
-              <a-descriptions-item label="进程系统态">
-                {{ serverInfo?.cpu.systemSeconds.toFixed(2) || '-' }} 秒
+              <a-descriptions-item :label="$t('monitor.server.cpuSystem')">
+                {{ serverInfo?.cpu.systemSeconds.toFixed(2) || '-' }}
+                {{ $t('monitor.server.seconds') }}
               </a-descriptions-item>
-              <a-descriptions-item label="逻辑核心">
+              <a-descriptions-item :label="$t('monitor.server.cpuCores')">
                 {{ serverInfo?.runtime.cpuNum ?? '-' }}
               </a-descriptions-item>
             </a-descriptions>
@@ -108,18 +130,18 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
 
         <a-col :xs="24" :md="12" :xl="8">
-          <a-card title="进程内存">
+          <a-card :title="$t('monitor.server.memory')">
             <a-descriptions :column="1" bordered size="small">
-              <a-descriptions-item label="当前分配">
+              <a-descriptions-item :label="$t('monitor.server.currentAllocated')">
                 {{ formatBytes(serverInfo?.memory.alloc || 0) }}
               </a-descriptions-item>
-              <a-descriptions-item label="累计分配">
+              <a-descriptions-item :label="$t('monitor.server.totalAllocated')">
                 {{ formatBytes(serverInfo?.memory.totalAlloc || 0) }}
               </a-descriptions-item>
-              <a-descriptions-item label="向系统申请">
+              <a-descriptions-item :label="$t('monitor.server.systemAllocated')">
                 {{ formatBytes(serverInfo?.memory.sys || 0) }}
               </a-descriptions-item>
-              <a-descriptions-item label="GC 次数">
+              <a-descriptions-item :label="$t('monitor.server.gcCount')">
                 {{ serverInfo?.memory.numGC ?? '-' }}
               </a-descriptions-item>
             </a-descriptions>
@@ -127,38 +149,38 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
 
         <a-col :xs="24" :md="12" :xl="8">
-          <a-card title="磁盘">
+          <a-card :title="$t('monitor.server.disk')">
             <template v-if="serverInfo?.disk.available">
               <a-progress :percent="diskPercent" />
               <a-descriptions class="mt-3" :column="1" size="small">
-                <a-descriptions-item label="总容量">
+                <a-descriptions-item :label="$t('monitor.server.diskTotal')">
                   {{ formatBytes(serverInfo.disk.total) }}
                 </a-descriptions-item>
-                <a-descriptions-item label="已使用">
+                <a-descriptions-item :label="$t('monitor.server.diskUsed')">
                   {{ formatBytes(serverInfo.disk.used) }}
                 </a-descriptions-item>
-                <a-descriptions-item label="可用">
+                <a-descriptions-item :label="$t('monitor.server.diskAvailable')">
                   {{ formatBytes(serverInfo.disk.free) }}
                 </a-descriptions-item>
               </a-descriptions>
             </template>
-            <a-empty v-else :description="serverInfo?.disk.message || '暂无数据'" />
+            <a-empty v-else :description="serverInfo?.disk.message || $t('common.noData')" />
           </a-card>
         </a-col>
 
         <a-col :xs="24" :md="12" :xl="8">
-          <a-card title="运行环境">
+          <a-card :title="$t('monitor.server.runtime')">
             <a-descriptions :column="1" bordered size="small">
-              <a-descriptions-item label="操作系统">
+              <a-descriptions-item :label="$t('monitor.server.operatingSystem')">
                 {{ serverInfo?.os.os }} / {{ serverInfo?.os.arch }}
               </a-descriptions-item>
-              <a-descriptions-item label="Go 版本">
+              <a-descriptions-item :label="$t('monitor.server.goVersion')">
                 {{ serverInfo?.runtime.goVersion || '-' }}
               </a-descriptions-item>
-              <a-descriptions-item label="Goroutine">
+              <a-descriptions-item :label="$t('monitor.server.goroutine')">
                 {{ serverInfo?.runtime.goroutineNum ?? '-' }}
               </a-descriptions-item>
-              <a-descriptions-item label="运行时间">
+              <a-descriptions-item :label="$t('monitor.server.uptime')">
                 {{ formatUptime(serverInfo?.runtime.uptime || 0) }}
               </a-descriptions-item>
             </a-descriptions>
@@ -166,28 +188,32 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
 
         <a-col :xs="24" :md="12" :xl="8">
-          <a-card title="数据库连接池">
+          <a-card :title="$t('monitor.server.database')">
             <a-alert
               v-if="!serverInfo?.database.available"
-              :message="serverInfo?.database.message || '数据库不可用'"
+              :message="serverInfo?.database.message || $t('monitor.server.databaseUnavailable')"
               show-icon
               type="error"
             />
             <a-descriptions v-else :column="2" bordered size="small">
-              <a-descriptions-item label="打开">
+              <a-descriptions-item :label="$t('monitor.server.open')">
                 {{ serverInfo.database.openConnections }}
               </a-descriptions-item>
-              <a-descriptions-item label="使用中">
+              <a-descriptions-item :label="$t('monitor.server.inUse')">
                 {{ serverInfo.database.inUse }}
               </a-descriptions-item>
-              <a-descriptions-item label="空闲">{{ serverInfo.database.idle }}</a-descriptions-item>
-              <a-descriptions-item label="上限">
-                {{ serverInfo.database.maxOpen || '不限' }}
+              <a-descriptions-item :label="$t('monitor.server.idle')">
+{{
+                serverInfo.database.idle
+              }}
+</a-descriptions-item>
+              <a-descriptions-item :label="$t('monitor.server.databaseLimit')">
+                {{ serverInfo.database.maxOpen || $t('monitor.server.noLimit') }}
               </a-descriptions-item>
-              <a-descriptions-item label="等待次数">
+              <a-descriptions-item :label="$t('monitor.server.waitCount')">
                 {{ serverInfo.database.waitCount }}
               </a-descriptions-item>
-              <a-descriptions-item label="等待耗时">
+              <a-descriptions-item :label="$t('monitor.server.waitDuration')">
                 {{ serverInfo.database.waitDurationMs }} ms
               </a-descriptions-item>
             </a-descriptions>
@@ -195,29 +221,29 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
 
         <a-col :xs="24" :md="12" :xl="8">
-          <a-card title="依赖与网络">
+          <a-card :title="$t('monitor.server.dependencies')">
             <a-descriptions :column="1" bordered size="small">
               <a-descriptions-item label="Redis">
                 <a-tag :color="serverInfo?.redis.available ? 'green' : 'red'">
                   {{
                     serverInfo?.redis.available
                       ? `${serverInfo.redis.latencyMs} ms`
-                      : serverInfo?.redis.message || '不可用'
+                      : serverInfo?.redis.message || $t('monitor.common.unavailable')
                   }}
                 </a-tag>
               </a-descriptions-item>
-              <a-descriptions-item label="接收流量">
+              <a-descriptions-item :label="$t('monitor.server.networkReceived')">
                 {{
                   serverInfo?.network.available
                     ? formatBytes(serverInfo.network.receivedBytes)
-                    : serverInfo?.network.message || '不可用'
+                    : serverInfo?.network.message || $t('monitor.common.unavailable')
                 }}
               </a-descriptions-item>
-              <a-descriptions-item label="发送流量">
+              <a-descriptions-item :label="$t('monitor.server.networkSent')">
                 {{
                   serverInfo?.network.available
                     ? formatBytes(serverInfo.network.sentBytes)
-                    : serverInfo?.network.message || '不可用'
+                    : serverInfo?.network.message || $t('monitor.common.unavailable')
                 }}
               </a-descriptions-item>
             </a-descriptions>
@@ -225,17 +251,20 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
 
         <a-col :span="24">
-          <a-card :title="`慢请求（≥ ${serverInfo?.slowRequests.thresholdMs || 0} ms）`">
-            <template #extra>共 {{ serverInfo?.slowRequests.count || 0 }} 条</template>
+          <a-card
+            :title="
+              $t('monitor.server.slowRequests', {
+                threshold: serverInfo?.slowRequests.thresholdMs || 0,
+              })
+            "
+          >
+            <template #extra>
+{{
+              $t('monitor.server.slowRequestCount', { count: serverInfo?.slowRequests.count || 0 })
+            }}
+</template>
             <a-table
-              :columns="[
-                { title: '方法', dataIndex: 'method', width: 90 },
-                { title: '接口', dataIndex: 'url' },
-                { title: '状态', dataIndex: 'status', width: 90 },
-                { title: '耗时(ms)', dataIndex: 'duration', width: 110 },
-                { title: '用户', dataIndex: 'username', width: 130 },
-                { title: '时间', dataIndex: 'createdAt', width: 190 },
-              ]"
+              :columns="slowRequestColumns"
               :data-source="serverInfo?.slowRequests.items || []"
               :pagination="false"
               row-key="createdAt"

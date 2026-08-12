@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from 'vue';
 
-import { type CronApi, editCronApi } from "#/api/system/cron";
+import { message } from 'ant-design-vue';
 
-import { message } from "ant-design-vue";
+import { type CronApi, editCronApi } from '#/api/system/cron';
+import { $t } from '#/locales';
 
-defineOptions({ name: "CronEdit" });
+defineOptions({ name: 'CronEdit' });
 
 const props = defineProps<{
   record?: CronApi.Item;
@@ -15,27 +16,31 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
 const formState = ref<CronApi.EditParams>({
-  name: "",
-  groupName: "",
-  invokeTarget: "",
-  cronExpression: "",
+  name: '',
+  groupName: '',
+  invokeTarget: '',
+  cronExpression: '',
   misfirePolicy: 1,
   concurrent: 0,
   status: 1,
   sort: 0,
-  remark: "",
+  remark: '',
 });
 
-const rules = {
-  name: [{ message: "请输入任务名称", required: true, trigger: "blur" }],
-  invokeTarget: [{ message: "请输入调用目标", required: true, trigger: "blur" }],
-  cronExpression: [{ message: "请输入Cron表达式", required: true, trigger: "blur" }],
-};
+const rules = computed(() => ({
+  name: [{ message: $t('system.texts.enterATaskName'), required: true, trigger: 'blur' }],
+  invokeTarget: [
+    { message: $t('system.texts.enterAnInvocationTarget'), required: true, trigger: 'blur' },
+  ],
+  cronExpression: [
+    { message: $t('system.texts.enterACronExpression'), required: true, trigger: 'blur' },
+  ],
+}));
 
 watch(open, async (val) => {
   if (val) {
@@ -55,15 +60,15 @@ watch(open, async (val) => {
       };
     } else {
       formState.value = {
-        name: "",
-        groupName: "",
-        invokeTarget: "",
-        cronExpression: "",
+        name: '',
+        groupName: '',
+        invokeTarget: '',
+        cronExpression: '',
         misfirePolicy: 1,
         concurrent: 0,
         status: 1,
         sort: 0,
-        remark: "",
+        remark: '',
       };
     }
   }
@@ -74,9 +79,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editCronApi(formState.value);
-    message.success("操作成功");
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -87,52 +92,68 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑任务' : '新增任务'"
+    :title="record ? $t('system.texts.editScheduledTask') : $t('system.texts.addScheduledTask')"
     width="600px"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="任务名称" name="name">
-        <a-input v-model:value="formState.name" placeholder="请输入任务名称" />
+      <a-form-item :label="$t('system.texts.taskName')" name="name">
+        <a-input v-model:value="formState.name" :placeholder="$t('system.texts.enterATaskName')" />
       </a-form-item>
-      <a-form-item label="任务分组" name="groupName">
-        <a-input v-model:value="formState.groupName" placeholder="请输入任务分组" />
+      <a-form-item :label="$t('system.texts.taskGroup')" name="groupName">
+        <a-input
+          v-model:value="formState.groupName"
+          :placeholder="$t('system.texts.enterATaskGroup')"
+        />
       </a-form-item>
-      <a-form-item label="调用目标" name="invokeTarget">
-        <a-input v-model:value="formState.invokeTarget" placeholder="请输入调用目标" />
+      <a-form-item :label="$t('system.texts.invocationTarget')" name="invokeTarget">
+        <a-input
+          v-model:value="formState.invokeTarget"
+          :placeholder="$t('system.texts.enterAnInvocationTarget')"
+        />
       </a-form-item>
-      <a-form-item label="Cron表达式" name="cronExpression">
-        <a-input v-model:value="formState.cronExpression" placeholder="请输入Cron表达式" />
+      <a-form-item :label="$t('system.texts.cronExpression')" name="cronExpression">
+        <a-input
+          v-model:value="formState.cronExpression"
+          :placeholder="$t('system.texts.enterACronExpression')"
+        />
       </a-form-item>
-      <a-form-item label="执行策略" name="misfirePolicy">
-        <a-select v-model:value="formState.misfirePolicy" placeholder="请选择执行策略">
-          <a-select-option :value="1">立即执行</a-select-option>
-          <a-select-option :value="2">执行一次</a-select-option>
-          <a-select-option :value="3">放弃执行</a-select-option>
+      <a-form-item :label="$t('system.texts.executionPolicy')" name="misfirePolicy">
+        <a-select
+          v-model:value="formState.misfirePolicy"
+          :placeholder="$t('system.texts.selectAnExecutionPolicy')"
+        >
+          <a-select-option :value="1">{{ $t('system.texts.runNow') }}</a-select-option>
+          <a-select-option :value="2">{{ $t('system.texts.runOnce') }}</a-select-option>
+          <a-select-option :value="3">{{ $t('system.texts.cancelExecution') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="是否并发" name="concurrent">
-        <a-select v-model:value="formState.concurrent" placeholder="请选择">
-          <a-select-option :value="0">禁止</a-select-option>
-          <a-select-option :value="1">允许</a-select-option>
+      <a-form-item :label="$t('system.texts.allowConcurrentExecution')" name="concurrent">
+        <a-select v-model:value="formState.concurrent" :placeholder="$t('system.texts.select')">
+          <a-select-option :value="0">{{ $t('system.texts.disallowed') }}</a-select-option>
+          <a-select-option :value="1">{{ $t('system.texts.allowed') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+      <a-form-item :label="$t('system.texts.status')" name="status">
+        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

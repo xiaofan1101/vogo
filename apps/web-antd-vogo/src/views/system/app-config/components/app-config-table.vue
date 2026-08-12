@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -9,13 +9,14 @@ import {
   editAppConfigApi,
   getAppConfigListApi,
 } from '#/api/system/app-config';
+import { $t } from '#/locales';
 
 import { formatJsonConfigValue, validateJsonConfigValue } from './json-value';
 
 defineOptions({ name: 'AppConfigTable' });
 
 withDefaults(defineProps<Props>(), {
-  title: '应用配置',
+  title: $t('system.texts.applicationConfiguration'),
 });
 
 interface Props {
@@ -44,22 +45,22 @@ const searchForm = reactive({
   configKey: '',
 });
 
-const columns = [
-  { dataIndex: 'configKey', title: '配置键', width: 260 },
-  { dataIndex: 'configValue', title: '配置值', ellipsis: true },
-  { dataIndex: 'valueType', title: '类型', width: 100 },
-  { dataIndex: 'status', title: '状态', width: 100 },
-  { dataIndex: 'sort', title: '排序', width: 80 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 160 },
-];
+const columns = computed(() => [
+  { dataIndex: 'configKey', title: $t('system.texts.configurationKey'), width: 260 },
+  { dataIndex: 'configValue', title: $t('system.texts.configurationValue'), ellipsis: true },
+  { dataIndex: 'valueType', title: $t('system.texts.type'), width: 100 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+]);
 
-const valueTypeOptions = [
-  { label: '字符串', value: 'string' },
-  { label: '数字', value: 'number' },
-  { label: '布尔', value: 'boolean' },
+const valueTypeOptions = computed(() => [
+  { label: $t('system.texts.string'), value: 'string' },
+  { label: $t('system.texts.number'), value: 'number' },
+  { label: $t('system.texts.boolean'), value: 'boolean' },
   { label: 'JSON', value: 'json' },
-  { label: '文本', value: 'text' },
-];
+  { label: $t('system.texts.text'), value: 'text' },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -127,7 +128,7 @@ async function handleSave() {
   saveLoading.value = true;
   try {
     await editAppConfigApi(editForm);
-    message.success('保存成功');
+    message.success($t('system.texts.savedSuccessfully'));
     editOpen.value = false;
     await loadData();
   } finally {
@@ -148,16 +149,16 @@ function handleFormatJson() {
 
   editForm.configValue = formatJsonConfigValue(editForm.configValue);
   jsonError.value = '';
-  message.success('JSON 格式化成功');
+  message.success($t('system.texts.jsonFormattedSuccessfully'));
 }
 
 function handleDelete(record: AppConfigApi.Item) {
   Modal.confirm({
-    content: `确定要删除配置"${record.configKey}"吗？`,
-    title: '确认删除',
+    content: $t('system.texts.deleteConfigurationArg0', { arg0: record.configKey }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteAppConfigApi([record.id]);
-      message.success('操作成功');
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -172,12 +173,16 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="配置键">
-          <a-input v-model:value="searchForm.configKey" allow-clear placeholder="请输入配置键" />
+        <a-form-item :label="$t('system.texts.configurationKey')">
+          <a-input
+            v-model:value="searchForm.configKey"
+            allow-clear
+            :placeholder="$t('system.texts.enterAConfigurationKey')"
+          />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
@@ -185,7 +190,9 @@ onMounted(() => {
     <a-card>
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">{{ title }}</span>
-        <a-button type="primary" @click="handleAdd">新增配置</a-button>
+        <a-button type="primary" @click="handleAdd">
+          {{ $t('system.texts.addConfiguration') }}
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -196,7 +203,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -205,12 +212,16 @@ onMounted(() => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? '正常' : '停用' }}
+              {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">编辑</a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">删除</a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+              {{ $t('system.texts.delete') }}
+            </a-button>
           </template>
         </template>
       </a-table>
@@ -219,15 +230,20 @@ onMounted(() => {
     <a-modal
       v-model:open="editOpen"
       :confirm-loading="saveLoading"
-      :title="editForm.id ? '编辑配置' : '新增配置'"
+      :title="
+        editForm.id ? $t('system.texts.editConfiguration') : $t('system.texts.addConfiguration')
+      "
       width="720px"
       @ok="handleSave"
     >
       <a-form :label-col="{ span: 5 }" :model="editForm">
-        <a-form-item label="配置键" required>
-          <a-input v-model:value="editForm.configKey" placeholder="请输入配置键" />
+        <a-form-item :label="$t('system.texts.configurationKey')" required>
+          <a-input
+            v-model:value="editForm.configKey"
+            :placeholder="$t('system.texts.enterAConfigurationKey')"
+          />
         </a-form-item>
-        <a-form-item label="值类型">
+        <a-form-item :label="$t('system.texts.valueType')">
           <a-select
             v-model:value="editForm.valueType"
             :options="valueTypeOptions"
@@ -236,31 +252,37 @@ onMounted(() => {
         </a-form-item>
         <a-form-item
           :help="jsonError || undefined"
-          label="配置值"
+          :label="$t('system.texts.configurationValue')"
           :validate-status="jsonError ? 'error' : undefined"
         >
           <div v-if="editForm.valueType === 'json'" class="mb-2 flex justify-end">
-            <a-button size="small" @click="handleFormatJson">格式化 JSON</a-button>
+            <a-button size="small" @click="handleFormatJson">
+              {{ $t('system.texts.formatJson') }}
+            </a-button>
           </div>
           <a-textarea
             v-model:value="editForm.configValue"
             :class="{ 'font-mono': editForm.valueType === 'json' }"
-            placeholder="请输入配置值"
+            :placeholder="$t('system.texts.enterAConfigurationValue')"
             :rows="editForm.valueType === 'json' ? 10 : 4"
             @update:value="clearJsonError"
           />
         </a-form-item>
-        <a-form-item label="排序">
+        <a-form-item :label="$t('system.texts.sortOrder')">
           <a-input-number v-model:value="editForm.sort" :min="0" class="w-full" />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select v-model:value="editForm.status">
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="0">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="备注">
-          <a-textarea v-model:value="editForm.remark" :rows="3" placeholder="请输入备注" />
+        <a-form-item :label="$t('system.texts.remarks')">
+          <a-textarea
+            v-model:value="editForm.remark"
+            :rows="3"
+            :placeholder="$t('system.texts.enterRemarks')"
+          />
         </a-form-item>
       </a-form>
     </a-modal>

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { VCropper } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
@@ -20,6 +20,7 @@ import {
   setMemberStatusApi,
   uploadMemberAvatarApi,
 } from '#/api/member/member';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantMemberList' });
 
@@ -56,21 +57,21 @@ const form = reactive<MemberApi.MemberEditParams>({
   status: 1,
 });
 
-const columns = [
-  { dataIndex: 'userId', title: '用户ID', width: 170 },
-  { dataIndex: 'username', title: '账号', width: 140 },
-  { dataIndex: 'nickname', title: '昵称', width: 140 },
-  { dataIndex: 'realName', title: '真实姓名', width: 140 },
-  { dataIndex: 'phone', title: '手机号', width: 140 },
-  { dataIndex: 'email', title: '邮箱', width: 180 },
-  { dataIndex: 'levelName', title: '等级', width: 120 },
-  { dataIndex: 'points', title: '积分', width: 100 },
-  { dataIndex: 'status', title: '状态', width: 100 },
-  { dataIndex: 'lastLoginAt', title: '最后登录', width: 180 },
-  { dataIndex: 'registerAt', title: '注册时间', width: 180 },
-  { dataIndex: 'registerIp', title: '注册IP', width: 150 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 260 },
-];
+const columns = computed(() => [
+  { dataIndex: 'userId', title: $t('member.list.userId'), width: 170 },
+  { dataIndex: 'username', title: $t('member.list.username'), width: 140 },
+  { dataIndex: 'nickname', title: $t('member.list.nickname'), width: 140 },
+  { dataIndex: 'realName', title: $t('member.list.realName'), width: 140 },
+  { dataIndex: 'phone', title: $t('member.list.phone'), width: 140 },
+  { dataIndex: 'email', title: $t('member.list.email'), width: 180 },
+  { dataIndex: 'levelName', title: $t('member.list.level'), width: 120 },
+  { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
+  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
+  { dataIndex: 'lastLoginAt', title: $t('member.list.lastLogin'), width: 180 },
+  { dataIndex: 'registerAt', title: $t('member.list.registerAt'), width: 180 },
+  { dataIndex: 'registerIp', title: $t('member.list.registerIp'), width: 150 },
+  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 260 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -166,11 +167,11 @@ function handleEditCancel() {
 function handleAvatarSelect(file: File) {
   const supported = /\.(?:jpe?g|png|webp)$/i.test(file.name);
   if (!supported) {
-    message.warning('头像仅支持 JPG、PNG、WEBP 格式');
+    message.warning($t('member.list.avatarTypeInvalid'));
     return false;
   }
   if (file.size > 2 * 1024 * 1024) {
-    message.warning('头像图片不能超过 2MB');
+    message.warning($t('member.list.avatarSizeInvalid'));
     return false;
   }
   clearAvatarCropSource();
@@ -191,7 +192,7 @@ async function handleAvatarCropConfirm() {
   try {
     const cropped = await cropper.getCropImage('image/png', 0.92, 'blob', 512, 512);
     if (!(cropped instanceof Blob) || cropped.size === 0) {
-      message.error('头像裁剪失败');
+      message.error($t('member.list.avatarCropFailed'));
       return;
     }
     clearPendingAvatarFile();
@@ -205,7 +206,7 @@ async function handleAvatarCropConfirm() {
     avatarCropOpen.value = false;
     clearAvatarCropSource();
   } catch {
-    message.error('头像裁剪失败');
+    message.error($t('member.list.avatarCropFailed'));
   } finally {
     avatarCropping.value = false;
   }
@@ -219,11 +220,11 @@ function handleAvatarRemove() {
 
 async function handleSave() {
   if (!form.username.trim()) {
-    message.warning('请输入会员账号');
+    message.warning($t('member.list.validateAccount'));
     return;
   }
   if (!form.id && !form.password) {
-    message.warning('请输入初始密码');
+    message.warning($t('member.list.validateInitialPassword'));
     return;
   }
   saving.value = true;
@@ -235,7 +236,7 @@ async function handleSave() {
       avatarPreviewUrl.value = uploaded.url;
     }
     await editMemberApi(form);
-    message.success('操作成功');
+    message.success($t('member.common.operationSuccess'));
     editOpen.value = false;
     await loadData();
   } finally {
@@ -245,11 +246,11 @@ async function handleSave() {
 
 function handleDelete(record: MemberApi.MemberItem) {
   Modal.confirm({
-    content: `确定要删除会员"${record.username}"吗？`,
-    title: '确认删除',
+    content: $t('member.list.deleteConfirm', { name: record.username }),
+    title: $t('member.list.confirmDelete'),
     async onOk() {
       await deleteMemberApi([record.id]);
-      message.success('操作成功');
+      message.success($t('member.common.operationSuccess'));
       await loadData();
     },
   });
@@ -258,7 +259,7 @@ function handleDelete(record: MemberApi.MemberItem) {
 async function handleStatus(record: MemberApi.MemberItem, checked: boolean) {
   await setMemberStatusApi(record.id, checked ? 1 : 2);
   record.status = checked ? 1 : 2;
-  message.success('操作成功');
+  message.success($t('member.common.operationSuccess'));
 }
 
 function handleResetPassword(record: MemberApi.MemberItem) {
@@ -269,13 +270,13 @@ function handleResetPassword(record: MemberApi.MemberItem) {
 
 async function handleResetPasswordSubmit() {
   if (!resetTarget.value || !resetPassword.value) {
-    message.warning('请输入新密码');
+    message.warning($t('member.list.validateNewPassword'));
     return;
   }
   resetting.value = true;
   try {
     await resetMemberPasswordApi(resetTarget.value.id, resetPassword.value);
-    message.success('密码重置成功');
+    message.success($t('member.list.passwordResetSuccess'));
     resetOpen.value = false;
   } finally {
     resetting.value = false;
@@ -302,10 +303,13 @@ async function handleImport(file: File) {
     if (result.failed > 0) {
       Modal.warning({
         content: result.errors.join('\n'),
-        title: `导入完成：成功 ${result.imported} 条，失败 ${result.failed} 条`,
+        title: $t('member.list.importComplete', {
+          failed: result.failed,
+          success: result.imported,
+        }),
       });
     } else {
-      message.success(`成功导入 ${result.imported} 条会员`);
+      message.success($t('member.list.importSuccess', { count: result.imported }));
     }
     await loadData();
   } finally {
@@ -323,18 +327,18 @@ function handleAdjustPoints(record: MemberApi.MemberItem) {
 
 async function handleAdjustPointsSubmit() {
   if (!pointsTarget.value || !pointsForm.points || pointsForm.points < 1) {
-    message.warning('请输入大于 0 的积分数量');
+    message.warning($t('member.list.validatePoints'));
     return;
   }
   const reason = pointsForm.reason.trim();
   if (!reason) {
-    message.warning('请输入调整原因');
+    message.warning($t('member.list.validateReason'));
     return;
   }
   pointsAdjusting.value = true;
   try {
     await adjustMemberPointsApi(pointsTarget.value.id, pointsForm.points, reason);
-    message.success('积分增加成功');
+    message.success($t('member.list.pointsIncreaseSuccess'));
     pointsOpen.value = false;
     await loadData();
   } finally {
@@ -370,34 +374,34 @@ onBeforeUnmount(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="关键字">
+        <a-form-item :label="$t('member.list.keyword')">
           <a-input
             v-model:value="searchForm.keyword"
             allow-clear
-            placeholder="用户ID/账号/姓名/手机/邮箱"
+            :placeholder="$t('member.list.keywordPlaceholder')"
           />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('member.common.status')">
           <a-select
             v-model:value="searchForm.status"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('member.common.select')"
             style="width: 120px"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="2">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('member.common.enabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('member.common.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">会员列表</span>
+        <span class="text-lg font-medium">{{ $t('member.list.title') }}</span>
         <div class="flex items-center gap-2">
           <a-upload
             accept=".csv,text/csv"
@@ -407,7 +411,7 @@ onBeforeUnmount(() => {
           >
             <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
               <template #icon><IconifyIcon icon="lucide:upload" /></template>
-              导入
+              {{ $t('member.list.import') }}
             </a-button>
           </a-upload>
           <a-button
@@ -416,11 +420,11 @@ onBeforeUnmount(() => {
             @click="handleExport"
           >
             <template #icon><IconifyIcon icon="lucide:download" /></template>
-            导出
+            {{ $t('member.list.export') }}
           </a-button>
           <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="handleAdd">
             <template #icon><IconifyIcon icon="lucide:plus" /></template>
-            新增会员
+            {{ $t('member.list.add') }}
           </a-button>
         </div>
       </div>
@@ -454,7 +458,7 @@ onBeforeUnmount(() => {
               type="link"
               @click="handleEdit(record)"
             >
-              编辑
+              {{ $t('member.common.edit') }}
             </a-button>
             <a-button
               v-access:code="'member:tenant-member:points'"
@@ -462,7 +466,7 @@ onBeforeUnmount(() => {
               type="link"
               @click="handleAdjustPoints(record)"
             >
-              增加积分
+              {{ $t('member.list.addPoints') }}
             </a-button>
             <a-button
               v-access:code="'member:tenant-member:reset-password'"
@@ -470,7 +474,7 @@ onBeforeUnmount(() => {
               type="link"
               @click="handleResetPassword(record)"
             >
-              重置密码
+              {{ $t('member.list.resetPassword') }}
             </a-button>
             <a-button
               v-access:code="'member:tenant-member:delete'"
@@ -479,7 +483,7 @@ onBeforeUnmount(() => {
               type="link"
               @click="handleDelete(record)"
             >
-              删除
+              {{ $t('member.common.delete') }}
             </a-button>
           </template>
         </template>
@@ -490,95 +494,121 @@ onBeforeUnmount(() => {
       v-model:open="editOpen"
       :confirm-loading="saving"
       :width="760"
-      title="会员信息"
+      :title="$t('member.list.memberInfo')"
       @cancel="handleEditCancel"
       @ok="handleSave"
     >
       <a-descriptions v-if="selectedMember" :column="3" class="mb-4" size="small" bordered>
-        <a-descriptions-item label="注册时间">
+        <a-descriptions-item :label="$t('member.list.registerAt')">
           {{ selectedMember.registerAt || '-' }}
         </a-descriptions-item>
-        <a-descriptions-item label="注册IP">
+        <a-descriptions-item :label="$t('member.list.registerIp')">
           {{ selectedMember.registerIp || '-' }}
         </a-descriptions-item>
-        <a-descriptions-item label="当前积分">
+        <a-descriptions-item :label="$t('member.list.currentPoints')">
           {{ selectedMember.points }}
         </a-descriptions-item>
       </a-descriptions>
       <a-form :model="form" layout="vertical">
-        <a-divider orientation="left" plain>账号信息</a-divider>
+        <a-divider orientation="left" plain>{{ $t('member.list.accountInfo') }}</a-divider>
         <a-row :gutter="16">
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="用户ID" extra="租户内自动生成，创建后不可修改">
-              <a-input :value="selectedMember?.userId" disabled placeholder="保存后自动生成" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="账号" required>
-              <a-input v-model:value="form.username" placeholder="请输入会员账号" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="密码" :required="!selectedMember">
-              <a-input-password
-                v-model:value="form.password"
-                placeholder="新增时必填，编辑留空不修改"
+            <a-form-item
+              :label="$t('member.list.userId')"
+              :extra="$t('member.list.tenantGeneratedId')"
+            >
+              <a-input
+                :value="selectedMember?.userId"
+                disabled
+                :placeholder="$t('member.list.saveGenerated')"
               />
             </a-form-item>
           </a-col>
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="状态">
+            <a-form-item :label="$t('member.list.username')" required>
+              <a-input
+                v-model:value="form.username"
+                :placeholder="$t('member.list.validateAccount')"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12" :xs="24" :sm="12">
+            <a-form-item :label="$t('member.list.password')" :required="!selectedMember">
+              <a-input-password
+                v-model:value="form.password"
+                :placeholder="$t('member.list.passwordEditPlaceholder')"
+              />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12" :xs="24" :sm="12">
+            <a-form-item :label="$t('member.common.status')">
               <a-radio-group v-model:value="form.status">
-                <a-radio :value="1">正常</a-radio>
-                <a-radio :value="2">停用</a-radio>
+                <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
+                <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
               </a-radio-group>
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-divider orientation="left" plain>基础资料</a-divider>
+        <a-divider orientation="left" plain>{{ $t('member.list.basicProfile') }}</a-divider>
         <a-row :gutter="16">
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="昵称">
-              <a-input v-model:value="form.nickname" allow-clear placeholder="请输入昵称" />
+            <a-form-item :label="$t('member.list.nickname')">
+              <a-input
+                v-model:value="form.nickname"
+                allow-clear
+                :placeholder="$t('member.list.validateNickname')"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="真实姓名">
-              <a-input v-model:value="form.realName" allow-clear placeholder="请输入真实姓名" />
+            <a-form-item :label="$t('member.list.realName')">
+              <a-input
+                v-model:value="form.realName"
+                allow-clear
+                :placeholder="$t('member.list.validateRealName')"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="性别">
+            <a-form-item :label="$t('member.list.gender')">
               <a-radio-group v-model:value="form.gender">
-                <a-radio :value="0">未知</a-radio>
-                <a-radio :value="1">男</a-radio>
-                <a-radio :value="2">女</a-radio>
+                <a-radio :value="0">{{ $t('member.gender.unknown') }}</a-radio>
+                <a-radio :value="1">{{ $t('member.gender.male') }}</a-radio>
+                <a-radio :value="2">{{ $t('member.gender.female') }}</a-radio>
               </a-radio-group>
             </a-form-item>
           </a-col>
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="出生日期">
+            <a-form-item :label="$t('member.list.birthday')">
               <a-date-picker
                 v-model:value="form.birthday"
                 class="w-full"
-                placeholder="请选择出生日期"
+                :placeholder="$t('member.list.selectBirthday')"
                 value-format="YYYY-MM-DD"
               />
             </a-form-item>
           </a-col>
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="手机号">
-              <a-input v-model:value="form.phone" allow-clear placeholder="请输入手机号" />
+            <a-form-item :label="$t('member.list.phone')">
+              <a-input
+                v-model:value="form.phone"
+                allow-clear
+                :placeholder="$t('member.list.validatePhone')"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item label="邮箱">
-              <a-input v-model:value="form.email" allow-clear placeholder="请输入邮箱" />
+            <a-form-item :label="$t('member.list.email')">
+              <a-input
+                v-model:value="form.email"
+                allow-clear
+                :placeholder="$t('member.list.validateEmail')"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="24">
-            <a-form-item label="头像">
+            <a-form-item :label="$t('member.list.avatar')">
               <div class="flex w-full flex-wrap items-center gap-3">
                 <a-avatar :size="64" :src="avatarPreviewUrl">
                   {{ form.nickname?.slice(0, 1) || form.username.slice(0, 1) }}
@@ -591,39 +621,49 @@ onBeforeUnmount(() => {
                 >
                   <a-button>
                     <template #icon><IconifyIcon icon="lucide:image-up" /></template>
-                    {{ avatarPreviewUrl ? '更换头像' : '选择头像' }}
+                    {{
+                      avatarPreviewUrl
+                        ? $t('member.list.changeAvatar')
+                        : $t('member.list.selectAvatar')
+                    }}
                   </a-button>
                 </a-upload>
-                <a-tooltip v-if="avatarPreviewUrl" title="移除头像">
+                <a-tooltip v-if="avatarPreviewUrl" :title="$t('member.list.removeAvatar')">
                   <a-button danger type="text" @click="handleAvatarRemove">
                     <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
                   </a-button>
                 </a-tooltip>
-                <span class="text-xs text-muted-foreground">JPG、PNG、WEBP，不超过 2MB</span>
+                <span class="text-xs text-muted-foreground">{{
+                  $t('member.list.avatarFormats')
+                }}</span>
               </div>
             </a-form-item>
           </a-col>
         </a-row>
 
-        <a-divider orientation="left" plain>会员属性</a-divider>
-        <a-form-item label="会员等级">
-          <a-select v-model:value="form.levelId" allow-clear placeholder="请选择会员等级">
+        <a-divider orientation="left" plain>{{ $t('member.list.memberAttributes') }}</a-divider>
+        <a-form-item :label="$t('member.list.level')">
+          <a-select
+            v-model:value="form.levelId"
+            allow-clear
+            :placeholder="$t('member.list.selectLevel')"
+          >
             <a-select-option
               v-for="level in levelList"
               :key="level.id"
               :disabled="level.status !== 1"
               :value="level.id"
             >
-              {{ level.name }}{{ level.status === 1 ? '' : '（已停用）' }}
+              {{ level.name }}{{ level.status === 1 ? '' : $t('member.list.disabledSuffix') }}
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="备注">
+        <a-form-item :label="$t('member.list.remark')">
           <a-textarea
             v-model:value="form.remark"
             :maxlength="500"
             :rows="3"
-            placeholder="请输入备注"
+            :placeholder="$t('member.list.validateRemark')"
             show-count
           />
         </a-form-item>
@@ -636,7 +676,7 @@ onBeforeUnmount(() => {
       :width="548"
       centered
       destroy-on-close
-      title="裁剪头像"
+      :title="$t('member.list.uploadCropTitle')"
       @cancel="handleAvatarCropCancel"
       @ok="handleAvatarCropConfirm"
     >
@@ -652,33 +692,33 @@ onBeforeUnmount(() => {
     <a-modal
       v-model:open="pointsOpen"
       :confirm-loading="pointsAdjusting"
-      title="增加积分"
+      :title="$t('member.list.addPoints')"
       @ok="handleAdjustPointsSubmit"
     >
       <a-descriptions :column="2" class="mb-4" size="small" bordered>
-        <a-descriptions-item label="会员">
+        <a-descriptions-item :label="$t('member.list.member')">
           {{ pointsTarget?.nickname || pointsTarget?.username || '-' }}
         </a-descriptions-item>
-        <a-descriptions-item label="当前积分">
+        <a-descriptions-item :label="$t('member.list.currentPoints')">
           {{ pointsTarget?.points ?? 0 }}
         </a-descriptions-item>
       </a-descriptions>
       <a-form layout="vertical">
-        <a-form-item label="积分数量" required>
+        <a-form-item :label="$t('member.list.points')" required>
           <a-input-number
             v-model:value="pointsForm.points"
             :min="1"
             :precision="0"
             class="w-full"
-            placeholder="请输入要增加的积分"
+            :placeholder="$t('member.list.pointsPlaceholder')"
           />
         </a-form-item>
-        <a-form-item label="调整原因" required>
+        <a-form-item :label="$t('member.list.adjustReason')" required>
           <a-textarea
             v-model:value="pointsForm.reason"
             :maxlength="255"
             :rows="3"
-            placeholder="请输入调整原因"
+            :placeholder="$t('member.list.validateReason')"
             show-count
           />
         </a-form-item>
@@ -688,15 +728,17 @@ onBeforeUnmount(() => {
     <a-modal
       v-model:open="resetOpen"
       :confirm-loading="resetting"
-      title="重置密码"
+      :title="$t('member.list.resetPassword')"
       @ok="handleResetPasswordSubmit"
     >
       <a-form layout="vertical">
-        <a-form-item :label="`会员：${resetTarget?.username || ''}`">
+        <a-form-item
+          :label="$t('member.list.resetPasswordLabel', { name: resetTarget?.username || '' })"
+        >
           <a-input-password
             v-model:value="resetPassword"
             autocomplete="new-password"
-            placeholder="请输入符合当前安全策略的新密码"
+            :placeholder="$t('member.list.validateNewPassword')"
           />
         </a-form-item>
       </a-form>

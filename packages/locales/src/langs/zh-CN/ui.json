@@ -54,12 +54,40 @@
     "copy": "复制",
     "copied": "已复制"
   },
+  "about": {
+    "title": "关于项目",
+    "description": "是一个现代化开箱即用的中后台解决方案，采用最新的技术栈，包括 Vue 3.0、Vite、TailwindCSS 和 TypeScript 等前沿技术，代码规范严谨，提供丰富的配置选项，旨在为中大型项目的开发提供现成的开箱即用解决方案及丰富的示例，同时，它也是学习和深入前端技术的一个极佳示例。",
+    "basicInformation": "基本信息",
+    "version": "版本号",
+    "license": "开源许可协议",
+    "buildTime": "最后构建时间",
+    "homepage": "主页",
+    "documentation": "文档地址",
+    "preview": "预览地址",
+    "author": "作者",
+    "viewLink": "点击查看",
+    "productionDependencies": "生产环境依赖",
+    "developmentDependencies": "开发环境依赖"
+  },
+  "workbenchHeader": {
+    "todo": "待办",
+    "projects": "项目",
+    "teams": "团队"
+  },
   "crop": {
     "title": "图片裁剪",
     "titleTip": "裁剪比例 {0}",
     "confirm": "裁剪",
     "cancel": "取消裁剪",
-    "errorTip": "裁剪错误"
+    "errorTip": "裁剪错误",
+    "loadTimeout": "图片加载超时，超时时间为 10 秒",
+    "loadFailed": "图片加载失败：{0}",
+    "originalImage": "裁剪原图"
+  },
+  "formArray": {
+    "actions": "操作",
+    "addRow": "添加一行",
+    "empty": "暂无数据"
   },
   "tiptap": {
     "placeholder": "请输入内容...",

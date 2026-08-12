@@ -10,6 +10,16 @@
   "dashboard": {
     "title": "Dashboard",
     "analytics": "Analytics",
-    "workspace": "Workspace"
+    "workspace": "Workspace",
+    "tenant": "Tenants",
+    "totalTenant": "Total Tenants",
+    "user": "Users",
+    "totalUser": "Total Users",
+    "online": "Online Users",
+    "currentOnline": "Currently Online",
+    "todayActive": "Active Today",
+    "todayActiveTotal": "Today's Active Users",
+    "registerTrend": "Registration Trend",
+    "activeTrend": "Activity Trend"
   }
 }

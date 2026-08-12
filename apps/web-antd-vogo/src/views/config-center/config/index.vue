@@ -34,6 +34,7 @@ import {
   searchConfigItemsApi,
   syncConfigItemsApi,
 } from '#/api/config-center';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigCenterConfig' });
 
@@ -140,23 +141,30 @@ const syncForm = reactive({
   targetClusterIds: [] as string[],
 });
 
-const appColumns = [
-  { dataIndex: 'name', title: '应用名称', width: 220 },
-  { dataIndex: 'appId', title: '应用编码', width: 210 },
-  { dataIndex: 'owner', title: '负责人', width: 150 },
-  { dataIndex: 'description', ellipsis: true, title: '说明' },
-  { dataIndex: 'createdAt', title: '创建时间', width: 175 },
-  { dataIndex: 'status', title: '状态', width: 90 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 230 },
-];
-const itemColumns = [
-  { dataIndex: 'key', title: '配置键', width: 250 },
-  { dataIndex: 'value', ellipsis: true, title: '配置值' },
-  { dataIndex: 'valueType', title: '类型', width: 100 },
-  { dataIndex: 'changeType', title: '变更', width: 90 },
-  { dataIndex: 'updatedAt', title: '更新时间', width: 175 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 110 },
-];
+const appColumns = computed(() => [
+  { dataIndex: 'name', title: $t('config-center.config.applicationName'), width: 220 },
+  { dataIndex: 'appId', title: $t('config-center.config.applicationCode'), width: 210 },
+  { dataIndex: 'owner', title: $t('config-center.config.owner'), width: 150 },
+  { dataIndex: 'description', ellipsis: true, title: $t('config-center.common.description') },
+  { dataIndex: 'createdAt', title: $t('config-center.common.createdAt'), width: 175 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
+  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
+]);
+const itemColumns = computed(() => [
+  { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 250 },
+  { dataIndex: 'value', ellipsis: true, title: $t('config-center.config.configValue') },
+  { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
+  { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
+  { dataIndex: 'updatedAt', title: $t('config-center.common.updatedAt'), width: 175 },
+  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 110 },
+]);
+const searchColumns = computed(() => [
+  { dataIndex: 'appName', title: $t('config-center.common.application'), width: 130 },
+  { dataIndex: 'environment', title: $t('config-center.common.environment'), width: 80 },
+  { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
+  { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 210 },
+  { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true },
+]);
 
 async function loadApps() {
   const data = await getConfigAppsApi({ page: 1, pageSize: 200 });
@@ -350,7 +358,7 @@ function openCluster(record?: ConfigCenterApi.Cluster) {
 
 function openNamespace(record?: ConfigCenterApi.Namespace) {
   if (!selectedCluster.value) {
-    message.warning('请先选择应用、环境和集群');
+    message.warning($t('config-center.config.selectContext'));
     return;
   }
   Object.assign(namespaceForm, {
@@ -388,7 +396,7 @@ async function withSave(
   saving.value = true;
   try {
     await action();
-    message.success('保存成功');
+    message.success($t('config-center.common.saveSuccess'));
     close();
     await reload();
   } finally {
@@ -403,10 +411,10 @@ function confirmDelete(
 ) {
   Modal.confirm({
     content,
-    title: '确认删除',
+    title: $t('config-center.common.confirmDelete'),
     async onOk() {
       await action();
-      message.success('删除成功');
+      message.success($t('config-center.common.deleteSuccess'));
       await reload();
     },
   });
@@ -416,7 +424,7 @@ function removeApp(record?: ConfigCenterApi.App) {
   const app = record ?? selectedApp.value;
   if (!app) return;
   confirmDelete(
-    `确定删除应用“${app.name}”及其全部配置资源吗？`,
+    $t('config-center.config.deleteApplicationConfirm', { name: app.name }),
     () => deleteConfigAppApi(app.id),
     async () => {
       await loadApps();
@@ -428,7 +436,9 @@ function removeApp(record?: ConfigCenterApi.App) {
 function removeEnvironment() {
   if (!selectedEnvironment.value) return;
   confirmDelete(
-    `确定删除环境“${selectedEnvironment.value.name}”及其集群和草稿吗？`,
+    $t('config-center.config.deleteEnvironmentConfirm', {
+      name: selectedEnvironment.value.name,
+    }),
     () => deleteConfigEnvironmentApi(selectedEnvironment.value!.id),
     loadWorkspaceContext,
   );
@@ -437,7 +447,7 @@ function removeEnvironment() {
 function removeCluster() {
   if (!selectedCluster.value) return;
   confirmDelete(
-    `确定删除集群“${selectedCluster.value.name}”及其命名空间草稿吗？`,
+    $t('config-center.config.deleteClusterConfirm', { name: selectedCluster.value.name }),
     () => deleteConfigClusterApi(selectedCluster.value!.id),
     loadWorkspaceContext,
   );
@@ -446,7 +456,9 @@ function removeCluster() {
 function removeNamespace() {
   if (!selectedNamespace.value) return;
   confirmDelete(
-    `确定删除命名空间“${selectedNamespace.value.name}”吗？配置项、发布记录和其他应用的共享关联将一并删除，且无法恢复。`,
+    $t('config-center.config.deleteNamespaceConfirm', {
+      name: selectedNamespace.value.name,
+    }),
     () => deleteConfigNamespaceApi(selectedNamespace.value!.id),
     async () => {
       await loadNamespaces();
@@ -460,7 +472,7 @@ async function saveApp() {
   saving.value = true;
   try {
     const result = await saveConfigAppApi(appForm);
-    message.success('保存成功');
+    message.success($t('config-center.common.saveSuccess'));
     appOpen.value = false;
     await loadApps();
     if (creating) {
@@ -491,7 +503,7 @@ async function saveCluster() {
 async function saveNamespace() {
   const clusterId = selectedClusterId.value;
   if (!clusterId) {
-    message.warning('请先选择应用、环境和集群');
+    message.warning($t('config-center.config.selectContext'));
     return;
   }
   await withSave(
@@ -527,7 +539,7 @@ async function saveItem() {
 async function removeSelectedItems() {
   if (!selectedNamespaceId.value || selectedRowKeys.value.length === 0) return;
   confirmDelete(
-    `确定删除选中的 ${selectedRowKeys.value.length} 个配置项吗？`,
+    $t('config-center.config.deleteSelectedConfirm', { total: selectedRowKeys.value.length }),
     () => deleteConfigItemsApi(selectedNamespaceId.value!, selectedRowKeys.value),
     async () => {
       await loadNamespaces();
@@ -555,11 +567,11 @@ async function openSync() {
 async function handleSync() {
   if (!selectedNamespace.value) return;
   if (syncForm.targetClusterIds.length === 0) {
-    message.warning('请选择至少一个目标环境');
+    message.warning($t('config-center.config.selectTargetEnvironment'));
     return;
   }
   if (syncForm.itemRange === 'selected' && selectedRowKeys.value.length === 0) {
-    message.warning('请选择要同步的配置项');
+    message.warning($t('config-center.config.selectSyncItems'));
     return;
   }
   saving.value = true;
@@ -571,7 +583,10 @@ async function handleSync() {
       targetClusterIds: syncForm.targetClusterIds,
     });
     message.success(
-      `已同步到 ${result.targetCount} 个环境，共更新 ${result.changedCount} 项；请切换到目标环境检查后发布`,
+      $t('config-center.config.syncSuccess', {
+        changed: result.changedCount,
+        targets: result.targetCount,
+      }),
     );
     syncOpen.value = false;
   } finally {
@@ -603,7 +618,11 @@ async function handlePublish() {
       releaseType: publishForm.releaseType,
       title: publishForm.title,
     });
-    message.success(result.status === 'pending' ? '已提交审批' : '发布成功');
+    message.success(
+      result.status === 'pending'
+        ? $t('config-center.config.submittedForApproval')
+        : $t('config-center.config.publishSuccess'),
+    );
     publishOpen.value = false;
     await loadNamespaces();
     await loadItems();
@@ -617,13 +636,15 @@ async function handleImport() {
   let parsed: ConfigCenterApi.ImportItem[];
   try {
     parsed = JSON.parse(importText.value);
-    if (!Array.isArray(parsed)) throw new TypeError('导入内容必须为数组');
+    if (!Array.isArray(parsed)) {
+      throw new TypeError($t('config-center.config.importArrayRequired'));
+    }
   } catch (error) {
-    message.error(error instanceof Error ? error.message : 'JSON 格式错误');
+    message.error(error instanceof Error ? error.message : $t('config-center.config.invalidJson'));
     return;
   }
   const result = await importConfigItemsApi(selectedNamespaceId.value, parsed, importReplace.value);
-  message.success(`已导入 ${result.count} 项配置`);
+  message.success($t('config-center.config.importSuccess', { total: result.count }));
   importOpen.value = false;
   await loadNamespaces();
   await loadItems();
@@ -678,14 +699,18 @@ onMounted(refreshAll);
     <section v-if="!selectedApp" class="app-catalog">
       <header class="catalog-heading">
         <div>
-          <h2>配置应用</h2>
-          <span>{{ apps.length }} 个应用</span>
+          <h2>{{ $t('config-center.config.applications') }}</h2>
+          <span>{{ $t('config-center.config.applicationTotal', { total: apps.length }) }}</span>
         </div>
         <div class="catalog-actions">
-          <a-button :loading="loading" title="刷新应用列表" @click="refreshAll">
+          <a-button
+            :loading="loading"
+            :title="$t('config-center.config.refreshApplications')"
+            @click="refreshAll"
+          >
             <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
 </a-button><a-button type="primary" @click="openApp()">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>新建应用
+            <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createApplication') }}
           </a-button>
         </div>
       </header>
@@ -709,24 +734,32 @@ onMounted(refreshAll);
           </template>
           <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'default'">
-              {{ record.status === 1 ? '启用' : '停用' }}
+              {{
+                record.status === 1
+                  ? $t('config-center.common.enabled')
+                  : $t('config-center.common.disabled')
+              }}
             </a-tag>
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="app-row-actions">
-              <a-button size="small" type="link" @click.stop="enterApp(record)">进入配置</a-button>
-              <a-button size="small" type="link" @click.stop="openApp(record)">编辑</a-button>
+              <a-button size="small" type="link" @click.stop="enterApp(record)">
+                {{ $t('config-center.config.enterConfiguration') }}
+              </a-button>
+              <a-button size="small" type="link" @click.stop="openApp(record)">
+                {{ $t('config-center.common.edit') }}
+              </a-button>
               <a-button danger size="small" type="link" @click.stop="removeApp(record)">
-                删除
+                {{ $t('config-center.common.delete') }}
               </a-button>
             </div>
           </template>
         </template>
       </a-table>
       <div v-else class="guided-empty app-empty">
-        <a-empty description="暂无配置应用">
+        <a-empty :description="$t('config-center.config.noApplications')">
           <a-button type="primary" @click="openApp()">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>新建第一个应用
+            <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createFirstApplication') }}
           </a-button>
         </a-empty>
       </div>
@@ -735,7 +768,11 @@ onMounted(refreshAll);
     <section v-else class="app-workspace">
       <header class="workspace-heading">
         <div class="app-identity">
-          <a-button title="返回应用列表" type="text" @click="showAppList">
+          <a-button
+            :title="$t('config-center.config.backToApplications')"
+            type="text"
+            @click="showAppList"
+          >
             <template #icon><IconifyIcon icon="lucide:arrow-left" /></template>
           </a-button>
           <div>
@@ -743,43 +780,52 @@ onMounted(refreshAll);
               <h2>{{ selectedApp.name }}</h2>
               <a-tag color="blue">{{ selectedApp.appId }}</a-tag>
             </div>
-            <span>{{ selectedApp.owner || '未设置负责人' }}</span>
+            <span>{{ selectedApp.owner || $t('config-center.config.ownerNotSet') }}</span>
           </div>
         </div>
         <div class="workspace-actions">
-          <a-button title="编辑应用" @click="openApp(selectedApp)">
+          <a-button
+            :title="$t('config-center.config.editApplication')"
+            @click="openApp(selectedApp)"
+          >
             <template #icon><IconifyIcon icon="lucide:pencil" /></template>
           </a-button>
           <a-dropdown>
             <a-button>
-              <template #icon><IconifyIcon icon="lucide:settings-2" /></template>环境与集群
+              <template #icon><IconifyIcon icon="lucide:settings-2" /></template>{{ $t('config-center.config.environmentsClusters') }}
             </a-button>
             <template #overlay>
               <a-menu>
-                <a-menu-item @click="openEnvironment()">新增环境</a-menu-item>
+                <a-menu-item @click="openEnvironment()">
+                  {{ $t('config-center.config.createEnvironment') }}
+                </a-menu-item>
                 <a-menu-item
                   :disabled="!selectedEnvironment"
                   @click="openEnvironment(selectedEnvironment)"
                 >
-                  编辑当前环境
+                  {{ $t('config-center.config.editCurrentEnvironment') }}
                 </a-menu-item>
                 <a-menu-item danger :disabled="!selectedEnvironment" @click="removeEnvironment">
-                  删除当前环境
+                  {{ $t('config-center.config.deleteCurrentEnvironment') }}
                 </a-menu-item>
                 <a-menu-divider />
                 <a-menu-item :disabled="!selectedEnvironment" @click="openCluster()">
-                  新增集群
+                  {{ $t('config-center.config.createCluster') }}
                 </a-menu-item>
                 <a-menu-item :disabled="!selectedCluster" @click="openCluster(selectedCluster)">
-                  编辑当前集群
+                  {{ $t('config-center.config.editCurrentCluster') }}
                 </a-menu-item>
                 <a-menu-item danger :disabled="!selectedCluster" @click="removeCluster">
-                  删除当前集群
+                  {{ $t('config-center.config.deleteCurrentCluster') }}
                 </a-menu-item>
               </a-menu>
             </template>
           </a-dropdown>
-          <a-button :loading="loading" title="刷新当前应用" @click="refreshAll">
+          <a-button
+            :loading="loading"
+            :title="$t('config-center.config.refreshCurrentApplication')"
+            @click="refreshAll"
+          >
             <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
           </a-button>
         </div>
@@ -787,21 +833,21 @@ onMounted(refreshAll);
 
       <div class="context-toolbar">
         <div class="environment-context">
-          <span class="context-label">环境</span>
+          <span class="context-label">{{ $t('config-center.common.environment') }}</span>
           <a-segmented
             v-if="environments.length > 0"
             v-model:value="selectedEnvironmentId"
             :options="environments.map((item) => ({ label: item.code, value: item.id }))"
             @change="handleEnvironmentChange"
           />
-          <span v-else class="context-missing">未创建</span>
+          <span v-else class="context-missing">{{ $t('config-center.common.notCreated') }}</span>
         </div>
         <div class="cluster-context">
-          <span class="context-label">集群</span>
+          <span class="context-label">{{ $t('config-center.common.cluster') }}</span>
           <a-select
             v-model:value="selectedClusterId"
             class="cluster-selector"
-            placeholder="选择集群"
+            :placeholder="$t('config-center.config.selectCluster')"
             :options="clusters.map((item) => ({ label: item.name, value: item.id }))"
             @change="handleClusterChange"
           />
@@ -810,41 +856,53 @@ onMounted(refreshAll);
           v-model:value="keyword"
           class="search"
           :disabled="!selectedCluster"
-          placeholder="搜索配置键或非密文值"
+          :placeholder="$t('config-center.config.searchPlaceholder')"
           @search="handleSearch"
         />
         <div class="config-actions">
-          <a-button :disabled="!selectedNamespace" title="导出配置" @click="handleExport">
+          <a-button
+            :disabled="!selectedNamespace"
+            :title="$t('config-center.config.exportConfiguration')"
+            @click="handleExport"
+          >
             <template #icon><IconifyIcon icon="lucide:download" /></template>
           </a-button>
-          <a-button :disabled="!selectedNamespace" title="导入配置" @click="importOpen = true">
+          <a-button
+            :disabled="!selectedNamespace"
+            :title="$t('config-center.config.importConfiguration')"
+            @click="importOpen = true"
+          >
             <template #icon><IconifyIcon icon="lucide:upload" /></template>
           </a-button>
           <a-button :disabled="!selectedNamespace" type="primary" @click="publishOpen = true">
-            <template #icon><IconifyIcon icon="lucide:rocket" /></template>发布
+            <template #icon><IconifyIcon icon="lucide:rocket" /></template>{{ $t('config-center.config.publish') }}
           </a-button>
         </div>
       </div>
 
       <div v-if="!selectedEnvironment" class="guided-empty hierarchy-empty">
-        <a-empty description="当前应用还没有环境">
-          <a-button type="primary" @click="openEnvironment()">新建环境</a-button>
+        <a-empty :description="$t('config-center.config.noEnvironments')">
+          <a-button type="primary" @click="openEnvironment()">
+            {{ $t('config-center.config.createEnvironment') }}
+          </a-button>
         </a-empty>
       </div>
       <div v-else-if="!selectedCluster" class="guided-empty hierarchy-empty">
-        <a-empty description="当前环境还没有集群">
-          <a-button type="primary" @click="openCluster()">新建集群</a-button>
+        <a-empty :description="$t('config-center.config.noClusters')">
+          <a-button type="primary" @click="openCluster()">
+            {{ $t('config-center.config.createCluster') }}
+          </a-button>
         </a-empty>
       </div>
 
       <main v-else class="config-main">
         <aside class="namespace-pane">
           <div class="pane-heading">
-            <span>命名空间</span>
+            <span>{{ $t('config-center.common.namespace') }}</span>
             <div class="pane-actions">
               <a-button
                 size="small"
-                title="关联共享命名空间（复用其他应用配置）"
+                :title="$t('config-center.config.linkSharedNamespaceTip')"
                 type="text"
                 @click="openShared"
               >
@@ -856,7 +914,7 @@ onMounted(refreshAll);
                 type="link"
                 @click="openNamespace()"
               >
-                <template #icon><IconifyIcon icon="lucide:plus" /></template>新建命名空间
+                <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createNamespace') }}
               </a-button>
             </div>
           </div>
@@ -884,17 +942,17 @@ onMounted(refreshAll);
               <span class="namespace-name">
                 <IconifyIcon icon="lucide:link-2" />{{ link.namespaceName }}
               </span>
-              <span class="namespace-meta">共享</span>
+              <span class="namespace-meta">{{ $t('config-center.common.shared') }}</span>
             </button>
             <div v-if="namespaces.length === 0 && !loading" class="namespace-empty">
-              <a-empty description="暂无命名空间">
+              <a-empty :description="$t('config-center.config.noNamespaces')">
                 <a-button
                   :disabled="!selectedCluster"
                   size="small"
                   type="primary"
                   @click="openNamespace()"
                 >
-                  新建第一个命名空间
+                  {{ $t('config-center.config.createFirstNamespace') }}
                 </a-button>
               </a-empty>
             </div>
@@ -911,8 +969,12 @@ onMounted(refreshAll);
                 <div class="title-line">
                   <strong>{{ selectedNamespace.name }}</strong>
                   <a-tag color="blue">{{ selectedNamespace.format }}</a-tag>
-                  <a-tag v-if="selectedNamespace.isPublic" color="cyan">共享</a-tag>
-                  <a-tag v-if="hasDraftChanges" color="orange">有未发布变更</a-tag>
+                  <a-tag v-if="selectedNamespace.isPublic" color="cyan">
+                    {{ $t('config-center.common.shared') }}
+                  </a-tag>
+                  <a-tag v-if="hasDraftChanges" color="orange">
+                    {{ $t('config-center.config.unpublishedChanges') }}
+                  </a-tag>
                 </div>
                 <span class="content-path">
                   {{ selectedEnvironment.code }} / {{ selectedCluster.code }}
@@ -921,7 +983,7 @@ onMounted(refreshAll);
               <div class="content-actions">
                 <a-button
                   size="small"
-                  title="编辑命名空间"
+                  :title="$t('config-center.config.editNamespace')"
                   @click="openNamespace(selectedNamespace)"
                 >
                   <template #icon><IconifyIcon icon="lucide:pencil" /></template>
@@ -932,19 +994,19 @@ onMounted(refreshAll);
                   size="small"
                   @click="removeNamespace"
                 >
-                  <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>删除命名空间
+                  <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
                 </a-button>
                 <a-button :disabled="items.length === 0" size="small" @click="openSync">
-                  <template #icon><IconifyIcon icon="lucide:copy-check" /></template>同步到环境
+                  <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
                 </a-button>
                 <a-button size="small" type="primary" @click="openItem()">
-                  <template #icon><IconifyIcon icon="lucide:plus" /></template>新增配置
+                  <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
                 </a-button>
                 <a-button
                   danger
                   :disabled="selectedRowKeys.length === 0"
                   size="small"
-                  title="删除选中配置"
+                  :title="$t('config-center.config.deleteSelected')"
                   @click="removeSelectedItems"
                 >
                   <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
@@ -984,26 +1046,34 @@ onMounted(refreshAll);
                     v-if="record.changeType !== 'none'"
                     :color="record.changeType === 'added' ? 'green' : 'orange'"
                   >
-                    {{ record.changeType === 'added' ? '新增' : '修改' }}
+                    {{
+                      record.changeType === 'added'
+                        ? $t('config-center.common.added')
+                        : $t('config-center.common.modified')
+                    }}
                   </a-tag>
                   <span v-else>-</span>
                 </template>
                 <template v-else-if="column.key === 'action'">
-                  <a-button size="small" type="link" @click="openItem(record)">编辑</a-button>
+                  <a-button size="small" type="link" @click="openItem(record)">
+                    {{ $t('config-center.common.edit') }}
+                  </a-button>
                 </template>
               </template>
             </a-table>
             <div v-else class="guided-empty config-empty">
-              <a-empty description="暂无配置项">
+              <a-empty :description="$t('config-center.config.noConfigItems')">
                 <a-button type="primary" @click="openItem()">
-                  <template #icon><IconifyIcon icon="lucide:plus" /></template>添加第一条配置
+                  <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.addFirstConfig') }}
                 </a-button>
               </a-empty>
             </div>
           </template>
           <div v-else class="guided-empty config-empty">
-            <a-empty description="请先创建命名空间">
-              <a-button type="primary" @click="openNamespace()">新建命名空间</a-button>
+            <a-empty :description="$t('config-center.config.createNamespaceFirst')">
+              <a-button type="primary" @click="openNamespace()">
+                {{ $t('config-center.config.createNamespace') }}
+              </a-button>
             </a-empty>
           </div>
         </section>
@@ -1013,19 +1083,25 @@ onMounted(refreshAll);
     <a-modal
       v-model:open="appOpen"
       :confirm-loading="saving"
-      :title="appForm.id ? '编辑应用' : '新增应用'"
+      :title="
+        appForm.id
+          ? $t('config-center.config.editApplication')
+          : $t('config-center.config.createApplication')
+      "
       @ok="saveApp"
     >
       <a-form layout="vertical">
-        <a-form-item label="应用编码" required>
+        <a-form-item :label="$t('config-center.config.applicationCode')" required>
           <a-input
             v-model:value="appForm.appId"
             :disabled="!!appForm.id"
-            placeholder="例如 order-service"
+            :placeholder="$t('config-center.config.applicationCodePlaceholder')"
           />
-</a-form-item><a-form-item label="应用名称" required>
+</a-form-item><a-form-item :label="$t('config-center.config.applicationName')" required>
           <a-input v-model:value="appForm.name" />
-</a-form-item><a-form-item label="负责人"><a-input v-model:value="appForm.owner" /></a-form-item><a-form-item label="说明">
+</a-form-item><a-form-item :label="$t('config-center.config.owner')">
+<a-input v-model:value="appForm.owner" />
+</a-form-item><a-form-item :label="$t('config-center.common.description')">
           <a-textarea v-model:value="appForm.description" :rows="3" />
         </a-form-item>
       </a-form>
@@ -1033,45 +1109,53 @@ onMounted(refreshAll);
     <a-modal
       v-model:open="environmentOpen"
       :confirm-loading="saving"
-      :title="environmentForm.id ? '编辑环境' : '新增环境'"
+      :title="
+        environmentForm.id
+          ? $t('config-center.config.editEnvironment')
+          : $t('config-center.config.createEnvironment')
+      "
       @ok="saveEnvironment"
     >
       <a-form layout="vertical">
-        <a-form-item label="环境编码" required>
+        <a-form-item :label="$t('config-center.config.environmentCode')" required>
           <a-input
             v-model:value="environmentForm.code"
             :disabled="!!environmentForm.id"
-            placeholder="例如 PROD"
+            :placeholder="$t('config-center.config.environmentCodePlaceholder')"
           />
-</a-form-item><a-form-item label="环境名称" required>
+</a-form-item><a-form-item :label="$t('config-center.config.environmentName')" required>
           <a-input v-model:value="environmentForm.name" />
-</a-form-item><a-form-item label="发布审批">
+</a-form-item><a-form-item :label="$t('config-center.config.releaseApproval')">
           <a-switch v-model:checked="environmentForm.requireApproval" /><span
             class="ml-2 text-gray-500"
-            >开启后需由另一名管理员审批</span>
+            >{{ $t('config-center.config.releaseApprovalTip') }}</span>
         </a-form-item>
       </a-form>
     </a-modal>
     <a-modal
       v-model:open="clusterOpen"
       :confirm-loading="saving"
-      :title="clusterForm.id ? '编辑集群' : '新增集群'"
+      :title="
+        clusterForm.id
+          ? $t('config-center.config.editCluster')
+          : $t('config-center.config.createCluster')
+      "
       @ok="saveCluster"
     >
       <a-form layout="vertical">
-        <a-form-item label="集群编码" required>
+        <a-form-item :label="$t('config-center.config.clusterCode')" required>
           <a-input
             v-model:value="clusterForm.code"
             :disabled="!!clusterForm.id"
-            placeholder="例如 default"
+            :placeholder="$t('config-center.config.clusterCodePlaceholder')"
           />
-</a-form-item><a-form-item label="集群名称" required>
+</a-form-item><a-form-item :label="$t('config-center.config.clusterName')" required>
           <a-input v-model:value="clusterForm.name" />
-</a-form-item><a-form-item label="数据中心">
+</a-form-item><a-form-item :label="$t('config-center.common.dataCenter')">
           <a-input
             v-model:value="clusterForm.dataCenter"
             :disabled="!!clusterForm.id"
-            placeholder="可选，例如 ap-southeast-1"
+            :placeholder="$t('config-center.config.dataCenterPlaceholder')"
           />
         </a-form-item>
       </a-form>
@@ -1079,19 +1163,23 @@ onMounted(refreshAll);
     <a-modal
       v-model:open="namespaceOpen"
       :confirm-loading="saving"
-      :title="namespaceForm.id ? '编辑命名空间' : '新增命名空间'"
+      :title="
+        namespaceForm.id
+          ? $t('config-center.config.editNamespace')
+          : $t('config-center.config.createNamespace')
+      "
       @ok="saveNamespace"
     >
       <a-form layout="vertical">
-        <a-form-item label="所属位置">
+        <a-form-item :label="$t('config-center.config.location')">
           <a-input :value="namespaceParentLabel" disabled />
-</a-form-item><a-form-item label="名称" required>
+</a-form-item><a-form-item :label="$t('config-center.common.name')" required>
           <a-input
             v-model:value="namespaceForm.name"
             :disabled="!!namespaceForm.id"
-            placeholder="例如 application"
+            :placeholder="$t('config-center.config.namespaceNamePlaceholder')"
           />
-</a-form-item><a-form-item label="格式">
+</a-form-item><a-form-item :label="$t('config-center.config.format')">
           <a-select
             v-model:value="namespaceForm.format"
             :disabled="!!namespaceForm.id"
@@ -1102,9 +1190,11 @@ onMounted(refreshAll);
               }))
             "
           />
-</a-form-item><a-form-item label="租户内共享">
-          <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ml-2 text-gray-500">允许本租户其他应用关联</span>
-</a-form-item><a-form-item label="备注">
+</a-form-item><a-form-item :label="$t('config-center.config.tenantShared')">
+          <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ml-2 text-gray-500">{{
+            $t('config-center.config.tenantSharedTip')
+          }}</span>
+</a-form-item><a-form-item :label="$t('config-center.common.remark')">
           <a-textarea v-model:value="namespaceForm.remark" :rows="3" />
         </a-form-item>
       </a-form>
@@ -1112,19 +1202,23 @@ onMounted(refreshAll);
     <a-modal
       v-model:open="itemOpen"
       :confirm-loading="saving"
-      :title="itemForm.id ? '编辑配置项' : '新增配置项'"
+      :title="
+        itemForm.id
+          ? $t('config-center.config.editConfigItem')
+          : $t('config-center.config.createConfigItem')
+      "
       width="720px"
       @ok="saveItem"
     >
       <a-form layout="vertical">
-        <a-form-item label="配置键" required>
+        <a-form-item :label="$t('config-center.config.configKey')" required>
           <a-input
             v-model:value="itemForm.key"
             :disabled="selectedNamespace?.format !== 'properties' || !!itemForm.id"
           />
         </a-form-item>
         <div class="form-grid">
-          <a-form-item label="值类型">
+          <a-form-item :label="$t('config-center.config.valueType')">
             <a-select
               v-model:value="itemForm.valueType"
               :options="
@@ -1134,68 +1228,85 @@ onMounted(refreshAll);
                 }))
               "
             />
-</a-form-item><a-form-item label="敏感配置">
-            <a-switch v-model:checked="itemForm.isSecret" /><span class="ml-2 text-gray-500">加密存储</span>
+</a-form-item><a-form-item :label="$t('config-center.config.secretConfig')">
+            <a-switch v-model:checked="itemForm.isSecret" /><span class="ml-2 text-gray-500">{{
+              $t('config-center.config.encryptedStorage')
+            }}</span>
           </a-form-item>
         </div>
         <a-form-item
-          label="配置值"
-          :extra="itemForm.keepSecret && !itemForm.value ? '留空保持原密文不变' : undefined"
+          :label="$t('config-center.config.configValue')"
+          :extra="
+            itemForm.keepSecret && !itemForm.value
+              ? $t('config-center.config.keepSecretTip')
+              : undefined
+          "
         >
           <a-textarea
             v-model:value="itemForm.value"
             class="font-mono"
-            :placeholder="itemForm.isSecret ? '请输入敏感值' : '请输入配置值'"
+            :placeholder="
+              itemForm.isSecret
+                ? $t('config-center.config.secretValuePlaceholder')
+                : $t('config-center.config.valuePlaceholder')
+            "
             :rows="selectedNamespace?.format === 'properties' ? 6 : 14"
           />
-</a-form-item><a-form-item label="备注"><a-input v-model:value="itemForm.remark" /></a-form-item>
+</a-form-item><a-form-item :label="$t('config-center.common.remark')">
+<a-input v-model:value="itemForm.remark" />
+</a-form-item>
       </a-form>
     </a-modal>
     <a-modal
       v-model:open="publishOpen"
       :confirm-loading="saving"
-      title="发布配置"
+      :title="$t('config-center.config.publishConfiguration')"
       @ok="handlePublish"
     >
       <a-form layout="vertical">
-        <a-form-item label="发布标题" required>
+        <a-form-item :label="$t('config-center.config.releaseTitle')" required>
           <a-input v-model:value="publishForm.title" />
-</a-form-item><a-form-item label="发布方式">
+</a-form-item><a-form-item :label="$t('config-center.config.releaseMethod')">
           <a-radio-group v-model:value="publishForm.releaseType" option-type="button">
-            <a-radio-button value="normal">全量发布</a-radio-button><a-radio-button
+            <a-radio-button value="normal">
+              {{ $t('config-center.config.fullRelease') }}
+</a-radio-button><a-radio-button
               :disabled="
                 !selectedNamespace?.currentReleaseId || selectedNamespace?.currentReleaseId === '0'
               "
               value="gray"
             >
-              灰度发布
+              {{ $t('config-center.config.grayRelease') }}
             </a-radio-button>
           </a-radio-group>
 </a-form-item><template v-if="publishForm.releaseType === 'gray'">
-          <a-form-item label="客户端 IP">
+          <a-form-item :label="$t('config-center.common.clientIp')">
             <a-textarea
               v-model:value="publishForm.ips"
               :rows="3"
-              placeholder="多个 IP 用逗号或换行分隔"
+              :placeholder="$t('config-center.config.clientIpPlaceholder')"
             />
           </a-form-item>
           <div class="form-grid">
-            <a-form-item label="标签名">
+            <a-form-item :label="$t('config-center.config.labelName')">
               <a-input
                 v-model:value="publishForm.labelKey"
-                placeholder="例如 region"
+                :placeholder="$t('config-center.config.labelNamePlaceholder')"
               />
-</a-form-item><a-form-item label="标签值">
-              <a-input v-model:value="publishForm.labelValues" placeholder="多个值用逗号分隔" />
+</a-form-item><a-form-item :label="$t('config-center.config.labelValue')">
+              <a-input
+                v-model:value="publishForm.labelValues"
+                :placeholder="$t('config-center.config.labelValuesPlaceholder')"
+              />
             </a-form-item>
           </div>
-</template><a-form-item label="发布说明">
+</template><a-form-item :label="$t('config-center.releases.releaseNotes')">
           <a-textarea v-model:value="publishForm.comment" :rows="3" />
 </a-form-item><a-alert
           v-if="selectedEnvironment?.requireApproval"
           show-icon
           type="warning"
-          message="该环境发布后进入待审批，申请人不能审批自己的申请。"
+          :message="$t('config-center.config.approvalRequiredTip')"
         />
       </a-form>
     </a-modal>
@@ -1203,22 +1314,22 @@ onMounted(refreshAll);
       v-model:open="syncOpen"
       :body-style="{ maxHeight: 'calc(100vh - 240px)', overflowY: 'auto' }"
       :confirm-loading="saving"
-      title="同步配置到其他环境"
+      :title="$t('config-center.config.syncConfiguration')"
       width="680px"
       @ok="handleSync"
     >
       <a-alert
         class="mb-4"
-        description="同步只写入目标环境草稿，不会自动发布；敏感配置由服务端直接复制密文，不会返回前端。"
-        message="只写入目标环境草稿，不会自动发布"
+        :description="$t('config-center.config.syncDescription')"
+        :message="$t('config-center.config.syncDraftOnly')"
         show-icon
         type="info"
       />
       <a-form layout="vertical">
-        <a-form-item label="源位置">
+        <a-form-item :label="$t('config-center.config.sourceLocation')">
           <a-input :value="`${namespaceParentLabel} / ${selectedNamespace?.name ?? ''}`" disabled />
         </a-form-item>
-        <a-form-item label="目标环境" required>
+        <a-form-item :label="$t('config-center.config.targetEnvironment')" required>
           <a-spin :spinning="syncTargetsLoading">
             <a-checkbox-group v-model:value="syncForm.targetClusterIds" class="sync-target-list">
               <div
@@ -1238,8 +1349,12 @@ onMounted(refreshAll);
                   <template v-if="target.available">
                     {{
                       target.namespaceExists
-                        ? `更新现有 ${selectedNamespace?.name}`
-                        : `将自动创建 ${selectedNamespace?.name}`
+                        ? $t('config-center.config.updateExistingNamespace', {
+                            name: selectedNamespace?.name,
+                          })
+                        : $t('config-center.config.createNamespaceAutomatically', {
+                            name: selectedNamespace?.name,
+                          })
                     }}
                     <template v-if="target.dataCenter"> · {{ target.dataCenter }}</template>
                   </template>
@@ -1249,30 +1364,36 @@ onMounted(refreshAll);
             </a-checkbox-group>
             <a-empty
               v-if="!syncTargetsLoading && syncTargets.length === 0"
-              description="当前应用没有其他环境"
+              :description="$t('config-center.config.noOtherEnvironments')"
             />
           </a-spin>
         </a-form-item>
-        <a-form-item label="同步范围">
+        <a-form-item :label="$t('config-center.config.syncScope')">
           <a-radio-group v-model:value="syncForm.itemRange">
-            <a-radio value="all">全部配置（{{ items.length }}）</a-radio>
+            <a-radio value="all">
+              {{ $t('config-center.config.allConfigs', { total: items.length }) }}
+            </a-radio>
             <a-radio :disabled="selectedRowKeys.length === 0" value="selected">
-              已选配置（{{ selectedRowKeys.length }}）
+              {{ $t('config-center.config.selectedConfigs', { total: selectedRowKeys.length }) }}
             </a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="同名配置处理">
+        <a-form-item :label="$t('config-center.config.duplicateHandling')">
           <a-radio-group v-model:value="syncForm.strategy">
-            <a-radio value="cover">覆盖目标环境中的同名配置</a-radio>
-            <a-radio value="ignore">保留目标环境中的同名配置</a-radio>
+            <a-radio value="cover">{{ $t('config-center.config.overwriteDuplicates') }}</a-radio>
+            <a-radio value="ignore">{{ $t('config-center.config.keepDuplicates') }}</a-radio>
           </a-radio-group>
         </a-form-item>
       </a-form>
     </a-modal>
-    <a-modal v-model:open="importOpen" title="导入配置" @ok="handleImport">
+    <a-modal
+      v-model:open="importOpen"
+      :title="$t('config-center.config.importConfiguration')"
+      @ok="handleImport"
+    >
       <a-alert
         class="mb-3"
-        message="导入 JSON 数组，密文项必须提供新值；导出文件中的密文值为空。"
+        :message="$t('config-center.config.importTip')"
         show-icon
         type="info"
       /><a-textarea
@@ -1280,22 +1401,24 @@ onMounted(refreshAll);
         class="font-mono"
         :rows="12"
         placeholder="[{&quot;key&quot;:&quot;timeout&quot;,&quot;value&quot;:&quot;3000&quot;,&quot;valueType&quot;:&quot;number&quot;,&quot;isSecret&quot;:false}]"
-      /><a-checkbox v-model:checked="importReplace" class="mt-3"> 覆盖同名配置键 </a-checkbox>
+      /><a-checkbox v-model:checked="importReplace" class="mt-3">
+        {{ $t('config-center.config.overwriteSameKey') }}
+      </a-checkbox>
     </a-modal>
     <a-modal
       v-model:open="sharedOpen"
       :confirm-loading="saving"
-      title="关联共享命名空间"
+      :title="$t('config-center.config.linkSharedNamespace')"
       @ok="saveShared"
     >
       <a-alert
         class="mb-4"
-        description="复用本租户其他应用已发布的共享配置；仅可关联相同环境、集群和数据中心的命名空间，本地同名配置会覆盖共享配置。"
-        message="功能说明"
+        :description="$t('config-center.config.sharedNamespaceDescription')"
+        :message="$t('config-center.config.featureDescription')"
         show-icon
         type="info"
       /><a-form layout="vertical">
-        <a-form-item label="源命名空间" required>
+        <a-form-item :label="$t('config-center.config.sourceNamespace')" required>
           <a-select
             v-model:value="sharedForm.sourceNamespaceId"
             :options="
@@ -1311,10 +1434,10 @@ onMounted(refreshAll);
                     ?.namespaceName || '')
             "
           />
-</a-form-item><a-form-item label="本地别名" required>
+</a-form-item><a-form-item :label="$t('config-center.config.localAlias')" required>
           <a-input v-model:value="sharedForm.namespaceName" />
         </a-form-item>
-</a-form><a-divider>已关联</a-divider><a-list size="small" :data-source="links">
+</a-form><a-divider>{{ $t('config-center.config.linked') }}</a-divider><a-list size="small" :data-source="links">
         <template #renderItem="{ item }">
           <a-list-item>
             <span>{{ item.namespaceName }} ← {{ item.sourceAppName }}/{{
@@ -1325,27 +1448,26 @@ onMounted(refreshAll);
               type="link"
               @click="
                 confirmDelete(
-                  '确定取消此共享关联吗？',
+                  $t('config-center.config.unlinkConfirm'),
                   () => deleteNamespaceLinkApi(item.id),
                   loadNamespaces,
                 )
               "
             >
-              删除
+              {{ $t('config-center.common.delete') }}
             </a-button>
           </a-list-item>
         </template>
       </a-list>
     </a-modal>
-    <a-modal v-model:open="searchOpen" :footer="null" title="配置搜索" width="900px">
+    <a-modal
+      v-model:open="searchOpen"
+      :footer="null"
+      :title="$t('config-center.config.configSearch')"
+      width="900px"
+    >
       <a-table
-        :columns="[
-          { dataIndex: 'appName', title: '应用', width: 130 },
-          { dataIndex: 'environment', title: '环境', width: 80 },
-          { dataIndex: 'namespace', title: '命名空间', width: 150 },
-          { dataIndex: 'key', title: '配置键', width: 210 },
-          { dataIndex: 'value', title: '值', ellipsis: true },
-        ]"
+        :columns="searchColumns"
         :data-source="searchResults"
         :pagination="false"
         row-key="namespaceId"

@@ -21,6 +21,7 @@ import {
   getNamespaceLinksApi,
   setConfigAccessKeyStatusApi,
 } from '#/api/config-center';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigCenterAccess' });
 
@@ -32,7 +33,7 @@ const environments = ref<ConfigCenterApi.Environment[]>([]);
 const accessKeys = ref<ConfigCenterApi.AccessKey[]>([]);
 const instances = ref<ConfigCenterApi.Instance[]>([]);
 const instanceTotal = ref(0);
-const namespaceOptions = ref<{ label: string; value: string }[]>([]);
+const namespaceOptionSources = ref<{ shared: boolean; value: string }[]>([]);
 const createOpen = ref(false);
 const tokenOpen = ref(false);
 const createdToken = ref('');
@@ -49,31 +50,37 @@ const keyForm = reactive({
   namespaceScopes: [] as string[],
 });
 
-const keyColumns = [
-  { dataIndex: 'name', title: '令牌名称', width: 180 },
-  { dataIndex: 'appName', title: '应用', width: 170 },
-  { dataIndex: 'environmentCode', title: '环境', width: 85 },
+const keyColumns = computed(() => [
+  { dataIndex: 'name', title: $t('config-center.access.tokenName'), width: 180 },
+  { dataIndex: 'appName', title: $t('config-center.common.application'), width: 170 },
+  { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 85 },
   { dataIndex: 'keyId', title: 'Key ID', width: 150 },
-  { dataIndex: 'namespaceScopes', title: '命名空间范围' },
-  { dataIndex: 'expiresAt', title: '有效期', width: 175 },
-  { dataIndex: 'lastUsedAt', title: '最后使用', width: 175 },
-  { dataIndex: 'status', title: '状态', width: 85 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 130 },
-];
+  { dataIndex: 'namespaceScopes', title: $t('config-center.access.namespaceScope') },
+  { dataIndex: 'expiresAt', title: $t('config-center.access.expiresAt'), width: 175 },
+  { dataIndex: 'lastUsedAt', title: $t('config-center.access.lastUsedAt'), width: 175 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: 85 },
+  { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 130 },
+]);
 
-const instanceColumns = [
-  { dataIndex: 'appCode', title: '应用', width: 150 },
-  { dataIndex: 'environmentCode', title: '环境', width: 80 },
-  { dataIndex: 'clusterName', title: '集群', width: 110 },
-  { dataIndex: 'dataCenter', title: '数据中心', width: 130 },
-  { dataIndex: 'namespaceName', title: '命名空间', width: 150 },
-  { dataIndex: 'clientIp', title: '客户端 IP', width: 140 },
-  { dataIndex: 'labels', title: '标签' },
+const instanceColumns = computed(() => [
+  { dataIndex: 'appCode', title: $t('config-center.common.application'), width: 150 },
+  { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 80 },
+  { dataIndex: 'clusterName', title: $t('config-center.common.cluster'), width: 110 },
+  { dataIndex: 'dataCenter', title: $t('config-center.common.dataCenter'), width: 130 },
+  { dataIndex: 'namespaceName', title: $t('config-center.common.namespace'), width: 150 },
+  { dataIndex: 'clientIp', title: $t('config-center.common.clientIp'), width: 140 },
+  { dataIndex: 'labels', title: $t('config-center.common.labels') },
   { dataIndex: 'releaseKey', ellipsis: true, title: 'Release Key', width: 210 },
-  { dataIndex: 'lastSeenAt', title: '最后心跳', width: 175 },
-];
+  { dataIndex: 'lastSeenAt', title: $t('config-center.access.lastHeartbeat'), width: 175 },
+]);
 
 const selectedApp = computed(() => apps.value.find((item) => item.id === filters.appId));
+const namespaceOptions = computed(() =>
+  namespaceOptionSources.value.map((item) => ({
+    label: item.shared ? $t('config-center.common.sharedName', { name: item.value }) : item.value,
+    value: item.value,
+  })),
+);
 
 async function loadApps() {
   apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;
@@ -123,7 +130,7 @@ watch(activeTab, refreshActive);
 
 async function openCreate() {
   if (!filters.appId || !filters.environmentId) {
-    message.warning('请先选择应用和环境');
+    message.warning($t('config-center.access.selectApplicationEnvironment'));
     return;
   }
   Object.assign(keyForm, {
@@ -134,21 +141,20 @@ async function openCreate() {
     namespaceScopes: [],
   });
   const clusters = (await getConfigClustersApi(filters.environmentId)).items;
-  const optionMap = new Map<string, string>();
+  const optionMap = new Map<string, boolean>();
   await Promise.all(
     clusters.map(async (cluster) => {
       const [local, shared] = await Promise.all([
         getConfigNamespacesApi(cluster.id),
         getNamespaceLinksApi(cluster.id),
       ]);
-      for (const namespace of local.items) optionMap.set(namespace.name, namespace.name);
-      for (const link of shared.items)
-        optionMap.set(link.namespaceName, `${link.namespaceName}（共享）`);
+      for (const namespace of local.items) optionMap.set(namespace.name, false);
+      for (const link of shared.items) optionMap.set(link.namespaceName, true);
     }),
   );
-  namespaceOptions.value = [...optionMap.entries()]
+  namespaceOptionSources.value = [...optionMap.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([value, label]) => ({ label, value }));
+    .map(([value, shared]) => ({ shared, value }));
   createOpen.value = true;
 }
 
@@ -173,7 +179,7 @@ async function createKey() {
 
 async function copyToken() {
   await navigator.clipboard.writeText(createdToken.value);
-  message.success('令牌已复制');
+  message.success($t('config-center.access.tokenCopied'));
 }
 
 function closeToken() {
@@ -183,19 +189,21 @@ function closeToken() {
 
 async function changeStatus(record: ConfigCenterApi.AccessKey, checked: boolean) {
   await setConfigAccessKeyStatusApi(record.id, checked ? 1 : 2);
-  message.success(checked ? '令牌已启用' : '令牌已停用');
+  message.success(
+    checked ? $t('config-center.access.tokenEnabled') : $t('config-center.access.tokenDisabled'),
+  );
   await loadKeys();
 }
 
 function removeKey(record: ConfigCenterApi.AccessKey) {
   Modal.confirm({
-    content: `删除后使用“${record.name}”的客户端将立即无法读取配置。`,
+    content: $t('config-center.access.deleteConfirm', { name: record.name }),
     okButtonProps: { danger: true },
-    okText: '删除令牌',
-    title: '确认删除',
+    okText: $t('config-center.access.deleteToken'),
+    title: $t('config-center.common.confirmDelete'),
     async onOk() {
       await deleteConfigAccessKeyApi(record.id);
-      message.success('令牌已删除');
+      message.success($t('config-center.access.tokenDeleted'));
       await loadKeys();
     },
   });
@@ -225,21 +233,21 @@ onMounted(async () => {
           v-model:value="filters.appId"
           allow-clear
           class="app-select"
-          placeholder="全部应用"
+          :placeholder="$t('config-center.common.allApplications')"
           :options="apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))"
         />
         <a-select
           v-model:value="filters.environmentId"
           allow-clear
           class="environment-select"
-          placeholder="全部环境"
+          :placeholder="$t('config-center.common.allEnvironments')"
           :options="environments.map((item) => ({ label: item.code, value: item.id }))"
         />
         <a-input-search
           v-if="activeTab === 'instances'"
           v-model:value="instanceFilters.keyword"
           class="instance-search"
-          placeholder="IP、Key ID 或命名空间"
+          :placeholder="$t('config-center.access.searchPlaceholder')"
           @search="
             () => {
               instanceFilters.page = 1;
@@ -250,9 +258,13 @@ onMounted(async () => {
       </div>
       <div class="actions">
         <a-button v-if="activeTab === 'keys'" type="primary" @click="openCreate">
-          <template #icon><IconifyIcon icon="lucide:plus" /></template>创建令牌
+          <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.access.createToken') }}
         </a-button>
-        <a-button :loading="loading" title="刷新" @click="refreshActive">
+        <a-button
+          :loading="loading"
+          :title="$t('config-center.common.refresh')"
+          @click="refreshActive"
+        >
           <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
         </a-button>
       </div>
@@ -260,7 +272,7 @@ onMounted(async () => {
 
     <section class="access-content">
       <a-tabs v-model:active-key="activeTab" class="access-tabs">
-        <a-tab-pane key="keys" tab="接入令牌">
+        <a-tab-pane key="keys" :tab="$t('config-center.access.tokens')">
           <a-table
             :columns="keyColumns"
             :data-source="accessKeys"
@@ -279,7 +291,10 @@ onMounted(async () => {
                 <span class="font-mono">{{ record.keyId }}</span>
               </template>
               <template v-else-if="column.dataIndex === 'namespaceScopes'">
-                <a-tag v-if="record.namespaceScopes.length === 0" color="blue">全部命名空间</a-tag><a-tag v-for="scope in record.namespaceScopes" v-else :key="scope">
+                <a-tag v-if="record.namespaceScopes.length === 0" color="blue">
+                  {{ $t('config-center.access.allNamespaces') }}
+                </a-tag>
+                <a-tag v-for="scope in record.namespaceScopes" v-else :key="scope">
                   {{ scope }}
                 </a-tag>
               </template>
@@ -288,10 +303,10 @@ onMounted(async () => {
                   :class="{
                     'text-red-500': record.expiresAt && dayjs(record.expiresAt).isBefore(dayjs()),
                   }"
-                  >{{ record.expiresAt || '永久有效' }}</span>
+                  >{{ record.expiresAt || $t('config-center.access.neverExpires') }}</span>
               </template>
               <template v-else-if="column.dataIndex === 'lastUsedAt'">
-                {{ record.lastUsedAt || '尚未使用' }}
+                {{ record.lastUsedAt || $t('config-center.access.neverUsed') }}
               </template>
               <template v-else-if="column.dataIndex === 'status'">
                 <a-switch
@@ -302,13 +317,13 @@ onMounted(async () => {
               </template>
               <template v-else-if="column.key === 'action'">
                 <a-button danger size="small" type="link" @click="removeKey(record)">
-                  删除
+                  {{ $t('config-center.common.delete') }}
                 </a-button>
               </template>
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="instances" tab="客户端实例">
+        <a-tab-pane key="instances" :tab="$t('config-center.access.clientInstances')">
           <a-table
             :columns="instanceColumns"
             :data-source="instances"
@@ -317,7 +332,8 @@ onMounted(async () => {
               current: instanceFilters.page,
               pageSize: instanceFilters.pageSize,
               showSizeChanger: true,
-              showTotal: (value: number) => `共 ${value} 个实例`,
+              showTotal: (value: number) =>
+                $t('config-center.access.instanceTotal', { total: value }),
               total: instanceTotal,
             }"
             row-key="id"
@@ -330,7 +346,7 @@ onMounted(async () => {
                 <span class="font-mono">{{ record.appCode }}</span>
               </template>
               <template v-else-if="column.dataIndex === 'dataCenter'">
-                {{ record.dataCenter || '默认' }}
+                {{ record.dataCenter || $t('config-center.common.default') }}
               </template>
               <template v-else-if="column.dataIndex === 'clientIp'">
                 <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" /><span
@@ -354,33 +370,36 @@ onMounted(async () => {
     <a-modal
       v-model:open="createOpen"
       :confirm-loading="saving"
-      title="创建接入令牌"
+      :title="$t('config-center.access.createAccessToken')"
       @ok="createKey"
     >
       <a-form layout="vertical">
-        <a-form-item label="应用与环境">
+        <a-form-item :label="$t('config-center.access.applicationEnvironment')">
           <a-input
             :value="`${selectedApp?.name || ''} / ${environments.find((item) => item.id === filters.environmentId)?.code || ''}`"
             disabled
           />
         </a-form-item>
-        <a-form-item label="令牌名称" required>
-          <a-input v-model:value="keyForm.name" placeholder="例如 production-api" />
+        <a-form-item :label="$t('config-center.access.tokenName')" required>
+          <a-input
+            v-model:value="keyForm.name"
+            :placeholder="$t('config-center.access.tokenNamePlaceholder')"
+          />
         </a-form-item>
-        <a-form-item label="命名空间范围">
+        <a-form-item :label="$t('config-center.access.namespaceScope')">
           <a-select
             v-model:value="keyForm.namespaceScopes"
             mode="multiple"
-            placeholder="不选择表示全部命名空间"
+            :placeholder="$t('config-center.access.namespaceScopePlaceholder')"
             :options="namespaceOptions"
           />
         </a-form-item>
-        <a-form-item label="有效期">
+        <a-form-item :label="$t('config-center.access.expiresAt')">
           <a-date-picker
             v-model:value="keyForm.expiresAt"
             class="w-full"
             show-time
-            placeholder="不选择表示永久有效"
+            :placeholder="$t('config-center.access.expiresAtPlaceholder')"
           />
         </a-form-item>
       </a-form>
@@ -391,21 +410,23 @@ onMounted(async () => {
       :footer="null"
       :mask-closable="false"
       :open="tokenOpen"
-      title="接入令牌已创建"
+      :title="$t('config-center.access.tokenCreated')"
     >
       <a-alert
         class="mb-4"
-        message="令牌只显示这一次，关闭后无法再次查看。"
+        :message="$t('config-center.access.tokenOnce')"
         show-icon
         type="warning"
       />
       <div class="token-box">
-        <code>{{ createdToken }}</code><a-button title="复制令牌" type="text" @click="copyToken">
+        <code>{{ createdToken }}</code><a-button :title="$t('config-center.access.copyToken')" type="text" @click="copyToken">
           <template #icon><IconifyIcon icon="lucide:copy" /></template>
         </a-button>
       </div>
       <div class="mt-5 flex justify-end">
-        <a-button type="primary" @click="closeToken">我已保存</a-button>
+        <a-button type="primary" @click="closeToken">
+          {{ $t('config-center.access.savedToken') }}
+        </a-button>
       </div>
     </a-modal>
   </div>

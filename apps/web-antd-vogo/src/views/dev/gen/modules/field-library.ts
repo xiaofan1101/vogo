@@ -1,3 +1,6 @@
+import { computed } from 'vue';
+
+import { $t } from '#/locales';
 export type VisualFieldFlag = 0 | 1;
 
 export interface PropOption {
@@ -11,7 +14,7 @@ export interface PropConfig {
   label: string;
   options?: PropOption[];
   placeholder?: string;
-  type: "bool" | "input" | "number" | "options" | "select" | "switch";
+  type: 'bool' | 'input' | 'number' | 'options' | 'select' | 'switch';
 }
 
 export interface DesignTypeConfig {
@@ -50,360 +53,451 @@ export interface VisualField extends FieldPreset {
   nullable?: boolean;
 }
 
-export const renderOptions: PropOption[] = [
-  { label: "标签", value: "tag" },
-  { label: "徽标", value: "badge" },
-  { label: "图片", value: "image" },
-  { label: "开关", value: "switch" },
-  { label: "日期时间", value: "datetime" },
-];
+export const renderOptions = computed<PropOption[]>(() => [
+  { label: $t('dev.texts.tag'), value: 'tag' },
+  { label: $t('dev.texts.badge'), value: 'badge' },
+  { label: $t('dev.texts.image'), value: 'image' },
+  { label: $t('dev.texts.switch'), value: 'switch' },
+  { label: $t('dev.texts.dateAndTime'), value: 'datetime' },
+]);
 
-export const operatorOptions: PropOption[] = [
-  { label: "等于", value: "eq" },
-  { label: "包含", value: "like" },
-  { label: "范围", value: "between" },
-  { label: "大于", value: "gt" },
-  { label: "小于", value: "lt" },
-];
+export const operatorOptions = computed<PropOption[]>(() => [
+  { label: $t('dev.texts.equals'), value: 'eq' },
+  { label: $t('dev.texts.contains'), value: 'like' },
+  { label: $t('dev.texts.range'), value: 'between' },
+  { label: $t('dev.texts.greaterThan'), value: 'gt' },
+  { label: $t('dev.texts.lessThan'), value: 'lt' },
+]);
 
-export const commonTableProps: PropConfig[] = [
-  { key: "width", label: "列宽", placeholder: "例如 160", type: "number" },
+export const commonTableProps = computed<PropConfig[]>(() => [
   {
-    key: "fixed",
-    label: "固定列",
-    options: [
-      { label: "左侧", value: "left" },
-      { label: "右侧", value: "right" },
-    ],
-    type: "select",
+    key: 'width',
+    label: $t('dev.texts.columnWidth'),
+    placeholder: $t('dev.texts.forExample160'),
+    type: 'number',
   },
-  { key: "render", label: "渲染方式", options: renderOptions, type: "select" },
-];
-
-export const commonFormProps: PropConfig[] = [
-  { key: "placeholder", label: "占位提示", placeholder: "请输入占位提示", type: "input" },
   {
-    key: "span",
-    label: "栅格宽度",
+    key: 'fixed',
+    label: $t('dev.texts.fixedColumn'),
     options: [
-      { label: "1列", value: 1 },
-      { label: "2列", value: 2 },
-      { label: "3列", value: 3 },
-      { label: "4列", value: 4 },
+      { label: $t('dev.texts.left'), value: 'left' },
+      { label: $t('dev.texts.right'), value: 'right' },
     ],
-    type: "select",
+    type: 'select',
   },
-  { key: "disabled", label: "禁用", type: "switch" },
-];
+  {
+    key: 'render',
+    label: $t('dev.texts.renderingMethod'),
+    options: renderOptions.value,
+    type: 'select',
+  },
+]);
 
-export const designTypes: Record<string, DesignTypeConfig> = {
+export const commonFormProps = computed<PropConfig[]>(() => [
+  {
+    key: 'placeholder',
+    label: $t('dev.texts.placeholder'),
+    placeholder: $t('dev.texts.enterPlaceholderText'),
+    type: 'input',
+  },
+  {
+    key: 'span',
+    label: $t('dev.texts.gridWidth'),
+    options: [
+      { label: $t('dev.texts.text1Column'), value: 1 },
+      { label: $t('dev.texts.text2Columns'), value: 2 },
+      { label: $t('dev.texts.text3Columns'), value: 3 },
+      { label: $t('dev.texts.text4Columns'), value: 4 },
+    ],
+    type: 'select',
+  },
+  { key: 'disabled', label: $t('dev.texts.disabled'), type: 'switch' },
+]);
+
+export const designTypes = computed<Record<string, DesignTypeConfig>>(() => ({
   pk: {
-    color: "red",
-    defaultDbType: "bigserial",
-    defaultGoType: "int64",
-    defaultTsType: "number",
-    form: commonFormProps,
-    icon: "lucide:key-round",
-    label: "主键",
-    table: commonTableProps,
+    color: 'red',
+    defaultDbType: 'bigserial',
+    defaultGoType: 'int64',
+    defaultTsType: 'number',
+    form: commonFormProps.value,
+    icon: 'lucide:key-round',
+    label: $t('dev.texts.primaryKey'),
+    table: commonTableProps.value,
   },
   string: {
-    color: "blue",
-    defaultDbType: "varchar(255)",
-    defaultGoType: "string",
-    defaultTsType: "string",
-    form: commonFormProps,
-    icon: "lucide:text-cursor-input",
-    label: "单行文本",
-    table: commonTableProps,
+    color: 'blue',
+    defaultDbType: 'varchar(255)',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
+    form: commonFormProps.value,
+    icon: 'lucide:text-cursor-input',
+    label: $t('dev.texts.singleLineText'),
+    table: commonTableProps.value,
   },
   number: {
-    color: "cyan",
-    defaultDbType: "integer",
-    defaultGoType: "int",
-    defaultTsType: "number",
+    color: 'cyan',
+    defaultDbType: 'integer',
+    defaultGoType: 'int',
+    defaultTsType: 'number',
     form: [
-      ...commonFormProps,
-      { key: "min", label: "最小值", type: "number" },
-      { key: "max", label: "最大值", type: "number" },
-      { key: "precision", label: "小数位", type: "number" },
+      ...commonFormProps.value,
+      { key: 'min', label: $t('dev.texts.minimumValue'), type: 'number' },
+      { key: 'max', label: $t('dev.texts.maximumValue'), type: 'number' },
+      { key: 'precision', label: $t('dev.texts.decimalPlaces'), type: 'number' },
     ],
-    icon: "lucide:hash",
-    label: "数字",
-    table: commonTableProps,
+    icon: 'lucide:hash',
+    label: $t('dev.texts.number'),
+    table: commonTableProps.value,
   },
   textarea: {
-    color: "geekblue",
-    defaultDbType: "text",
-    defaultGoType: "string",
-    defaultTsType: "string",
-    form: [...commonFormProps, { key: "rows", label: "行数", defaultValue: 4, type: "number" }],
-    icon: "lucide:file-text",
-    label: "多行文本",
-    table: commonTableProps,
+    color: 'geekblue',
+    defaultDbType: 'text',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
+    form: [
+      ...commonFormProps.value,
+      { key: 'rows', label: $t('dev.texts.rows'), defaultValue: 4, type: 'number' },
+    ],
+    icon: 'lucide:file-text',
+    label: $t('dev.texts.multiLineText'),
+    table: commonTableProps.value,
   },
   select: {
-    color: "purple",
-    defaultDbType: "integer",
-    defaultGoType: "int",
-    defaultTsType: "number",
+    color: 'purple',
+    defaultDbType: 'integer',
+    defaultGoType: 'int',
+    defaultTsType: 'number',
     form: [
-      ...commonFormProps,
-      { key: "dict-options", label: "选项配置", placeholder: "启用:1\n禁用:0", type: "options" },
+      ...commonFormProps.value,
+      {
+        key: 'dict-options',
+        label: $t('dev.texts.optionConfiguration'),
+        placeholder: $t('dev.texts.enabled1Disabled0'),
+        type: 'options',
+      },
     ],
-    icon: "lucide:list-filter",
-    label: "下拉单选",
-    table: commonTableProps,
+    icon: 'lucide:list-filter',
+    label: $t('dev.texts.singleSelect'),
+    table: commonTableProps.value,
   },
   selects: {
-    color: "purple",
-    defaultDbType: "jsonb",
-    defaultGoType: "string",
-    defaultTsType: "string[]",
+    color: 'purple',
+    defaultDbType: 'jsonb',
+    defaultGoType: 'string',
+    defaultTsType: 'string[]',
     form: [
-      ...commonFormProps,
-      { key: "dict-options", label: "选项配置", placeholder: "选项A:a\n选项B:b", type: "options" },
+      ...commonFormProps.value,
+      {
+        key: 'dict-options',
+        label: $t('dev.texts.optionConfiguration'),
+        placeholder: $t('dev.texts.optionAAOptionBB'),
+        type: 'options',
+      },
     ],
-    icon: "lucide:list-checks",
-    label: "下拉多选",
-    table: commonTableProps,
+    icon: 'lucide:list-checks',
+    label: $t('dev.texts.multipleSelect'),
+    table: commonTableProps.value,
   },
   radio: {
-    color: "orange",
-    defaultDbType: "integer",
-    defaultGoType: "int",
-    defaultTsType: "number",
+    color: 'orange',
+    defaultDbType: 'integer',
+    defaultGoType: 'int',
+    defaultTsType: 'number',
     form: [
-      ...commonFormProps,
-      { key: "dict-options", label: "选项配置", placeholder: "男:1\n女:2", type: "options" },
+      ...commonFormProps.value,
+      {
+        key: 'dict-options',
+        label: $t('dev.texts.optionConfiguration'),
+        placeholder: $t('dev.texts.male1Female2'),
+        type: 'options',
+      },
     ],
-    icon: "lucide:circle-dot",
-    label: "单选框",
-    table: commonTableProps,
+    icon: 'lucide:circle-dot',
+    label: $t('dev.texts.radioButtons'),
+    table: commonTableProps.value,
   },
   checkbox: {
-    color: "orange",
-    defaultDbType: "jsonb",
-    defaultGoType: "string",
-    defaultTsType: "string[]",
+    color: 'orange',
+    defaultDbType: 'jsonb',
+    defaultGoType: 'string',
+    defaultTsType: 'string[]',
     form: [
-      ...commonFormProps,
-      { key: "dict-options", label: "选项配置", placeholder: "选项A:a\n选项B:b", type: "options" },
+      ...commonFormProps.value,
+      {
+        key: 'dict-options',
+        label: $t('dev.texts.optionConfiguration'),
+        placeholder: $t('dev.texts.optionAAOptionBB'),
+        type: 'options',
+      },
     ],
-    icon: "lucide:square-check",
-    label: "复选框",
-    table: commonTableProps,
+    icon: 'lucide:square-check',
+    label: $t('dev.texts.checkboxes'),
+    table: commonTableProps.value,
   },
   switch: {
-    color: "green",
-    defaultDbType: "boolean",
-    defaultGoType: "bool",
-    defaultTsType: "boolean",
+    color: 'green',
+    defaultDbType: 'boolean',
+    defaultGoType: 'bool',
+    defaultTsType: 'boolean',
     form: [
-      ...commonFormProps,
-      { key: "checked-value", label: "开启值", defaultValue: true, type: "input" },
-      { key: "unchecked-value", label: "关闭值", defaultValue: false, type: "input" },
+      ...commonFormProps.value,
+      { key: 'checked-value', label: $t('dev.texts.onValue'), defaultValue: true, type: 'input' },
+      {
+        key: 'unchecked-value',
+        label: $t('dev.texts.offValue'),
+        defaultValue: false,
+        type: 'input',
+      },
     ],
-    icon: "lucide:toggle-left",
-    label: "开关",
-    table: commonTableProps,
+    icon: 'lucide:toggle-left',
+    label: $t('dev.texts.switch'),
+    table: commonTableProps.value,
   },
   date: {
-    color: "volcano",
-    defaultDbType: "date",
-    defaultGoType: "gtime.Time",
-    defaultTsType: "string",
-    form: commonFormProps,
-    icon: "lucide:calendar-days",
-    label: "日期",
-    table: commonTableProps,
+    color: 'volcano',
+    defaultDbType: 'date',
+    defaultGoType: 'gtime.Time',
+    defaultTsType: 'string',
+    form: commonFormProps.value,
+    icon: 'lucide:calendar-days',
+    label: $t('dev.texts.date'),
+    table: commonTableProps.value,
   },
   datetime: {
-    color: "volcano",
-    defaultDbType: "timestamp",
-    defaultGoType: "gtime.Time",
-    defaultTsType: "string",
-    form: commonFormProps,
-    icon: "lucide:calendar-clock",
-    label: "日期时间",
-    table: commonTableProps,
+    color: 'volcano',
+    defaultDbType: 'timestamp',
+    defaultGoType: 'gtime.Time',
+    defaultTsType: 'string',
+    form: commonFormProps.value,
+    icon: 'lucide:calendar-clock',
+    label: $t('dev.texts.dateAndTime'),
+    table: commonTableProps.value,
   },
   image: {
-    color: "magenta",
-    defaultDbType: "varchar(512)",
-    defaultGoType: "string",
-    defaultTsType: "string",
+    color: 'magenta',
+    defaultDbType: 'varchar(512)',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
     form: [
-      ...commonFormProps,
-      { key: "limit", label: "上传数量", defaultValue: 1, type: "number" },
+      ...commonFormProps.value,
+      { key: 'limit', label: $t('dev.texts.uploadLimit'), defaultValue: 1, type: 'number' },
     ],
-    icon: "lucide:image",
-    label: "单图上传",
-    table: commonTableProps,
+    icon: 'lucide:image',
+    label: $t('dev.texts.singleImageUpload'),
+    table: commonTableProps.value,
   },
   images: {
-    color: "magenta",
-    defaultDbType: "jsonb",
-    defaultGoType: "string",
-    defaultTsType: "string[]",
+    color: 'magenta',
+    defaultDbType: 'jsonb',
+    defaultGoType: 'string',
+    defaultTsType: 'string[]',
     form: [
-      ...commonFormProps,
-      { key: "limit", label: "上传数量", defaultValue: 5, type: "number" },
+      ...commonFormProps.value,
+      { key: 'limit', label: $t('dev.texts.uploadLimit'), defaultValue: 5, type: 'number' },
     ],
-    icon: "lucide:images",
-    label: "多图上传",
-    table: commonTableProps,
+    icon: 'lucide:images',
+    label: $t('dev.texts.multipleImageUpload'),
+    table: commonTableProps.value,
   },
   file: {
-    color: "gold",
-    defaultDbType: "varchar(512)",
-    defaultGoType: "string",
-    defaultTsType: "string",
+    color: 'gold',
+    defaultDbType: 'varchar(512)',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
     form: [
-      ...commonFormProps,
-      { key: "accept", label: "文件类型", placeholder: ".pdf,.docx", type: "input" },
+      ...commonFormProps.value,
+      { key: 'accept', label: $t('dev.texts.fileType'), placeholder: '.pdf,.docx', type: 'input' },
     ],
-    icon: "lucide:paperclip",
-    label: "单文件",
-    table: commonTableProps,
+    icon: 'lucide:paperclip',
+    label: $t('dev.texts.singleFileUpload'),
+    table: commonTableProps.value,
   },
   files: {
-    color: "gold",
-    defaultDbType: "jsonb",
-    defaultGoType: "string",
-    defaultTsType: "string[]",
+    color: 'gold',
+    defaultDbType: 'jsonb',
+    defaultGoType: 'string',
+    defaultTsType: 'string[]',
     form: [
-      ...commonFormProps,
-      { key: "limit", label: "上传数量", defaultValue: 5, type: "number" },
-      { key: "accept", label: "文件类型", placeholder: ".pdf,.docx", type: "input" },
+      ...commonFormProps.value,
+      { key: 'limit', label: $t('dev.texts.uploadLimit'), defaultValue: 5, type: 'number' },
+      { key: 'accept', label: $t('dev.texts.fileType'), placeholder: '.pdf,.docx', type: 'input' },
     ],
-    icon: "lucide:files",
-    label: "多文件",
-    table: commonTableProps,
+    icon: 'lucide:files',
+    label: $t('dev.texts.multipleFileUpload'),
+    table: commonTableProps.value,
   },
   editor: {
-    color: "red",
-    defaultDbType: "text",
-    defaultGoType: "string",
-    defaultTsType: "string",
-    form: commonFormProps,
-    icon: "lucide:panel-top",
-    label: "富文本",
-    table: commonTableProps,
+    color: 'red',
+    defaultDbType: 'text',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
+    form: commonFormProps.value,
+    icon: 'lucide:panel-top',
+    label: $t('dev.texts.richText'),
+    table: commonTableProps.value,
   },
   icon: {
-    color: "lime",
-    defaultDbType: "varchar(128)",
-    defaultGoType: "string",
-    defaultTsType: "string",
-    form: commonFormProps,
-    icon: "lucide:icons",
-    label: "图标选择",
-    table: commonTableProps,
+    color: 'lime',
+    defaultDbType: 'varchar(128)',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
+    form: commonFormProps.value,
+    icon: 'lucide:icons',
+    label: $t('dev.texts.iconPicker'),
+    table: commonTableProps.value,
   },
   color: {
-    color: "pink",
-    defaultDbType: "varchar(32)",
-    defaultGoType: "string",
-    defaultTsType: "string",
-    form: commonFormProps,
-    icon: "lucide:palette",
-    label: "颜色选择",
-    table: commonTableProps,
+    color: 'pink',
+    defaultDbType: 'varchar(32)',
+    defaultGoType: 'string',
+    defaultTsType: 'string',
+    form: commonFormProps.value,
+    icon: 'lucide:palette',
+    label: $t('dev.texts.colorPicker'),
+    table: commonTableProps.value,
   },
   remoteSelect: {
-    color: "processing",
-    defaultDbType: "bigint",
-    defaultGoType: "int64",
-    defaultTsType: "number",
+    color: 'processing',
+    defaultDbType: 'bigint',
+    defaultGoType: 'int64',
+    defaultTsType: 'number',
     form: [
-      ...commonFormProps,
-      { key: "remote-table", label: "关联表", placeholder: "请选择关联表", type: "select" },
-      { key: "remote-label", label: "显示字段", placeholder: "如 name", type: "input" },
-      { key: "remote-value", label: "值字段", placeholder: "如 id", type: "input" },
+      ...commonFormProps.value,
+      {
+        key: 'remote-table',
+        label: $t('dev.texts.relatedTable'),
+        placeholder: $t('dev.texts.selectARelatedTable'),
+        type: 'select',
+      },
+      {
+        key: 'remote-label',
+        label: $t('dev.texts.displayField'),
+        placeholder: $t('dev.texts.forExampleName'),
+        type: 'input',
+      },
+      {
+        key: 'remote-value',
+        label: $t('dev.texts.valueField'),
+        placeholder: $t('dev.texts.forExampleId'),
+        type: 'input',
+      },
     ],
-    icon: "lucide:database",
-    label: "远程单选",
-    table: commonTableProps,
+    icon: 'lucide:database',
+    label: $t('dev.texts.remoteSingleSelect'),
+    table: commonTableProps.value,
   },
   remoteSelects: {
-    color: "processing",
-    defaultDbType: "jsonb",
-    defaultGoType: "string",
-    defaultTsType: "number[]",
+    color: 'processing',
+    defaultDbType: 'jsonb',
+    defaultGoType: 'string',
+    defaultTsType: 'number[]',
     form: [
-      ...commonFormProps,
-      { key: "remote-table", label: "关联表", placeholder: "请选择关联表", type: "select" },
-      { key: "remote-label", label: "显示字段", placeholder: "如 name", type: "input" },
-      { key: "remote-value", label: "值字段", placeholder: "如 id", type: "input" },
+      ...commonFormProps.value,
+      {
+        key: 'remote-table',
+        label: $t('dev.texts.relatedTable'),
+        placeholder: $t('dev.texts.selectARelatedTable'),
+        type: 'select',
+      },
+      {
+        key: 'remote-label',
+        label: $t('dev.texts.displayField'),
+        placeholder: $t('dev.texts.forExampleName'),
+        type: 'input',
+      },
+      {
+        key: 'remote-value',
+        label: $t('dev.texts.valueField'),
+        placeholder: $t('dev.texts.forExampleId'),
+        type: 'input',
+      },
     ],
-    icon: "lucide:database-zap",
-    label: "远程多选",
-    table: commonTableProps,
+    icon: 'lucide:database-zap',
+    label: $t('dev.texts.remoteMultipleSelect'),
+    table: commonTableProps.value,
   },
-};
+}));
 
-export const commonFields: FieldPreset[] = [
-  createPreset("id", "主键", "pk", "bigserial", {
+export const commonFields = computed<FieldPreset[]>(() => [
+  createPreset('id', $t('dev.texts.primaryKey'), 'pk', 'bigserial', {
     isEdit: 0,
     isList: 1,
     isPk: 1,
     isQuery: 0,
     isRequired: 0,
   }),
-  createPreset("name", "名称", "string", "varchar(128)", { isRequired: 1, queryType: "like" }),
-  createPreset("title", "标题", "string", "varchar(255)", { isRequired: 1, queryType: "like" }),
-  createPreset("status", "状态", "select", "integer", {
-    queryType: "eq",
-    _formProps: { "dict-options": "启用:1\n禁用:0" },
+  createPreset('name', $t('dev.texts.name'), 'string', 'varchar(128)', {
+    isRequired: 1,
+    queryType: 'like',
   }),
-  createPreset("sort", "排序", "number", "integer", { isQuery: 0 }),
-  createPreset("remark", "备注", "textarea", "varchar(512)", { isList: 0, isQuery: 0 }),
-];
+  createPreset('title', $t('dev.texts.title'), 'string', 'varchar(255)', {
+    isRequired: 1,
+    queryType: 'like',
+  }),
+  createPreset('status', $t('dev.texts.status'), 'select', 'integer', {
+    queryType: 'eq',
+    _formProps: { 'dict-options': $t('dev.texts.enabled1Disabled0') },
+  }),
+  createPreset('sort', $t('dev.texts.sortOrder'), 'number', 'integer', { isQuery: 0 }),
+  createPreset('remark', $t('dev.texts.remarks'), 'textarea', 'varchar(512)', {
+    isList: 0,
+    isQuery: 0,
+  }),
+]);
 
-export const baseFields: FieldPreset[] = [
-  createPreset("tenant_id", "租户ID", "string", "varchar(32)", {
+export const baseFields = computed<FieldPreset[]>(() => [
+  createPreset('tenant_id', $t('dev.texts.tenantId'), 'string', 'varchar(32)', {
     isEdit: 0,
     isList: 0,
     isQuery: 1,
     isRequired: 1,
-    queryType: "eq",
+    queryType: 'eq',
   }),
-  createPreset("parent_id", "父级ID", "remoteSelect", "bigint", { isList: 0, queryType: "eq" }),
-  createPreset("description", "描述", "textarea", "text", { isList: 0, isQuery: 0 }),
-  createPreset("cover", "封面", "image", "varchar(512)", { isQuery: 0 }),
-  createPreset("content", "内容", "editor", "text", { isList: 0, isQuery: 0 }),
-  createPreset("price", "价格", "number", "numeric(12,2)", { queryType: "between" }),
-];
+  createPreset('parent_id', $t('dev.texts.parentId'), 'remoteSelect', 'bigint', {
+    isList: 0,
+    queryType: 'eq',
+  }),
+  createPreset('description', $t('dev.texts.description'), 'textarea', 'text', {
+    isList: 0,
+    isQuery: 0,
+  }),
+  createPreset('cover', $t('dev.texts.coverImage'), 'image', 'varchar(512)', { isQuery: 0 }),
+  createPreset('content', $t('dev.texts.content'), 'editor', 'text', { isList: 0, isQuery: 0 }),
+  createPreset('price', $t('dev.texts.price'), 'number', 'numeric(12,2)', { queryType: 'between' }),
+]);
 
-export const seniorFields: FieldPreset[] = [
-  createPreset("created_at", "创建时间", "datetime", "timestamp", {
+export const seniorFields = computed<FieldPreset[]>(() => [
+  createPreset('created_at', $t('dev.texts.createdAt'), 'datetime', 'timestamp', {
     isEdit: 0,
-    queryType: "between",
+    queryType: 'between',
     _tableProps: { width: 180 },
   }),
-  createPreset("updated_at", "更新时间", "datetime", "timestamp", {
+  createPreset('updated_at', $t('dev.texts.updatedAt'), 'datetime', 'timestamp', {
     isEdit: 0,
     isList: 0,
     isQuery: 0,
   }),
-  createPreset("deleted_at", "删除时间", "datetime", "timestamp", {
+  createPreset('deleted_at', $t('dev.texts.deletedAt'), 'datetime', 'timestamp', {
     isEdit: 0,
     isList: 0,
     isQuery: 0,
   }),
-  createPreset("created_by", "创建人", "remoteSelect", "bigint", { isEdit: 0, queryType: "eq" }),
-  createPreset("updated_by", "更新人", "remoteSelect", "bigint", {
+  createPreset('created_by', $t('dev.texts.createdBy'), 'remoteSelect', 'bigint', {
+    isEdit: 0,
+    queryType: 'eq',
+  }),
+  createPreset('updated_by', $t('dev.texts.updatedBy'), 'remoteSelect', 'bigint', {
     isEdit: 0,
     isList: 0,
     isQuery: 0,
   }),
-  createPreset("deleted_by", "删除人", "remoteSelect", "bigint", {
+  createPreset('deleted_by', $t('dev.texts.deletedBy'), 'remoteSelect', 'bigint', {
     isEdit: 0,
     isList: 0,
     isQuery: 0,
   }),
-];
+]);
 
 export function createPreset(
   name: string,
@@ -412,12 +506,12 @@ export function createPreset(
   dbType: string,
   overrides: Partial<FieldPreset> = {},
 ): FieldPreset {
-  const config = designTypes[designType] || designTypes.string;
+  const config = designTypes.value[designType] || designTypes.value.string;
   return {
     comment,
     dbType,
     designType,
-    goType: config?.defaultGoType || "string",
+    goType: config?.defaultGoType || 'string',
     isEdit: overrides.isEdit ?? 1,
     isList: overrides.isList ?? 1,
     isPk: overrides.isPk ?? 0,
@@ -425,7 +519,7 @@ export function createPreset(
     isRequired: overrides.isRequired ?? 0,
     name,
     queryType: overrides.queryType || guessQueryType(dbType),
-    tsType: config?.defaultTsType || "string",
+    tsType: config?.defaultTsType || 'string',
     _formProps: overrides._formProps || defaultFormProps(designType),
     _tableProps: overrides._tableProps || defaultTableProps(designType),
   };
@@ -440,7 +534,7 @@ export function createFieldFromPreset(preset: FieldPreset, usedNames: Set<string
   }
   return {
     ...preset,
-    defaultValue: preset.isPk ? undefined : "",
+    defaultValue: preset.isPk ? undefined : '',
     name,
     nullable: preset.isRequired !== 1,
     _formProps: { ...preset._formProps },
@@ -449,43 +543,43 @@ export function createFieldFromPreset(preset: FieldPreset, usedNames: Set<string
 }
 
 export function defaultFormProps(designType: string): Record<string, unknown> {
-  return buildDefaultProps(designTypes[designType]?.form || commonFormProps);
+  return buildDefaultProps(designTypes.value[designType]?.form || commonFormProps.value);
 }
 
 export function defaultTableProps(designType: string): Record<string, unknown> {
-  return buildDefaultProps(designTypes[designType]?.table || commonTableProps);
+  return buildDefaultProps(designTypes.value[designType]?.table || commonTableProps.value);
 }
 
 export function getDesignTypeLabel(type: string): string {
-  return designTypes[type]?.label || type || "未知";
+  return designTypes.value[type]?.label || type || $t('dev.texts.unknown');
 }
 
-export function guessDesignType(dbType: string, columnName = ""): string {
+export function guessDesignType(dbType: string, columnName = ''): string {
   const normalized = dbType.toLowerCase();
-  if (columnName === "id" || normalized.includes("serial")) return "number";
-  if (normalized.includes("bool")) return "switch";
-  if (normalized.includes("numeric") || normalized.includes("int")) return "number";
-  if (normalized.includes("timestamp")) return "datetime";
-  if (normalized === "date") return "date";
-  if (normalized.includes("json")) return "selects";
-  if (normalized.includes("text")) return "textarea";
-  return "string";
+  if (columnName === 'id' || normalized.includes('serial')) return 'number';
+  if (normalized.includes('bool')) return 'switch';
+  if (normalized.includes('numeric') || normalized.includes('int')) return 'number';
+  if (normalized.includes('timestamp')) return 'datetime';
+  if (normalized === 'date') return 'date';
+  if (normalized.includes('json')) return 'selects';
+  if (normalized.includes('text')) return 'textarea';
+  return 'string';
 }
 
 export function guessQueryType(dbType: string): string {
   const normalized = dbType.toLowerCase();
-  if (normalized.includes("timestamp") || normalized === "date") return "between";
-  if (normalized.includes("int") || normalized.includes("bool") || normalized.includes("numeric"))
-    return "eq";
-  return "like";
+  if (normalized.includes('timestamp') || normalized === 'date') return 'between';
+  if (normalized.includes('int') || normalized.includes('bool') || normalized.includes('numeric'))
+    return 'eq';
+  return 'like';
 }
 
 export function snakeToPascal(value: string): string {
   return value
-    .split("_")
+    .split('_')
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("");
+    .join('');
 }
 
 export function snakeToCamel(value: string): string {

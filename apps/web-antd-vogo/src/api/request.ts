@@ -15,6 +15,7 @@ import { useAccessStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
 import { refreshTokenApi } from './core';
@@ -22,7 +23,12 @@ import { refreshTokenApi } from './core';
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
 export const apiBaseURL = apiURL;
 
-export function resolveResponseErrorMessage(msg: string, error: any) {
+export function resolveResponseErrorMessage(
+  msg: string,
+  error: any,
+  locale = preferences.app.locale,
+  translate: typeof $t = $t,
+) {
   const status = error?.response?.status;
   const responseData =
     error?.response?.data ??
@@ -30,12 +36,20 @@ export function resolveResponseErrorMessage(msg: string, error: any) {
   const bodyMessage = responseData?.error ?? responseData?.message ?? '';
 
   if (status === 404 || status === 405) {
-    return '接口不存在或请求方法错误';
+    return translate('core.errors.apiNotFound');
   }
   if (status >= 400 && bodyMessage === 'success') {
     return error?.response?.statusText || msg;
   }
-  return bodyMessage || msg;
+  const resolved = bodyMessage || msg;
+  if (locale === 'en-US' && /[\u3400-\u9fff]/u.test(resolved)) {
+    const knownMessages: Record<string, string> = {
+      'Token 已过期或无效': 'core.errors.tokenInvalid',
+      密码错误: 'core.errors.incorrectPassword',
+    };
+    return translate(knownMessages[resolved] ?? 'core.errors.requestFailed');
+  }
+  return resolved;
 }
 
 function createRequestClient(baseURL: string, options?: RequestClientOptions) {

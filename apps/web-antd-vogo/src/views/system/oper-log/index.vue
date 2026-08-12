@@ -1,16 +1,17 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   cleanOperLogApi,
   deleteOperLogApi,
   getOperLogListApi,
   type OperLogApi,
-} from "#/api/system/oper-log";
+} from '#/api/system/oper-log';
+import { $t } from '#/locales';
 
-defineOptions({ name: "OperLogManagement" });
+defineOptions({ name: 'OperLogManagement' });
 
 const loading = ref(false);
 const dataSource = ref<OperLogApi.Item[]>([]);
@@ -22,23 +23,23 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  title: "",
-  username: "",
+  title: '',
+  username: '',
   status: undefined as number | undefined,
   dateRange: [] as string[],
 });
 
-const columns = [
-  { dataIndex: "title", title: "操作模块", width: 140 },
-  { dataIndex: "method", title: "请求方式", width: 100 },
-  { dataIndex: "url", title: "请求地址", ellipsis: true },
-  { dataIndex: "username", title: "操作人员", width: 120 },
-  { dataIndex: "ip", title: "操作IP", width: 140 },
-  { dataIndex: "status", title: "状态", width: 80 },
-  { dataIndex: "duration", title: "耗时(ms)", width: 100 },
-  { dataIndex: "createdAt", title: "操作时间", width: 180 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 120 },
-];
+const columns = computed(() => [
+  { dataIndex: 'title', title: $t('system.texts.operationModule'), width: 140 },
+  { dataIndex: 'method', title: $t('system.texts.requestMethod'), width: 100 },
+  { dataIndex: 'url', title: $t('system.texts.requestUrl'), ellipsis: true },
+  { dataIndex: 'username', title: $t('system.texts.operator'), width: 120 },
+  { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: 140 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
+  { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 100 },
+  { dataIndex: 'createdAt', title: $t('system.texts.operationTime'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 120 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -71,8 +72,8 @@ function handleSearch() {
 }
 
 function handleReset() {
-  searchForm.title = "";
-  searchForm.username = "";
+  searchForm.title = '';
+  searchForm.username = '';
   searchForm.status = undefined;
   searchForm.dateRange = [];
   pagination.current = 1;
@@ -86,11 +87,11 @@ function handleDetail(record: OperLogApi.Item) {
 
 function handleDelete(record: OperLogApi.Item) {
   Modal.confirm({
-    content: `确定要删除该操作日志吗？`,
-    title: "确认删除",
+    content: $t('system.texts.deleteThisOperationLog'),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteOperLogApi([record.id]);
-      message.success("操作成功");
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -98,11 +99,11 @@ function handleDelete(record: OperLogApi.Item) {
 
 function handleClean() {
   Modal.confirm({
-    content: "确定要清空所有操作日志吗？此操作不可恢复！",
-    title: "确认清空",
+    content: $t('system.texts.clearAllOperationLogsThisActionCannotBeUndone'),
+    title: $t('system.texts.confirmClear'),
     async onOk() {
       await cleanOperLogApi();
-      message.success("操作成功");
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -117,37 +118,47 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="操作模块">
-          <a-input v-model:value="searchForm.title" allow-clear placeholder="请输入操作模块" />
+        <a-form-item :label="$t('system.texts.operationModule')">
+          <a-input
+            v-model:value="searchForm.title"
+            allow-clear
+            :placeholder="$t('system.texts.enterAnOperationModule')"
+          />
         </a-form-item>
-        <a-form-item label="操作人员">
-          <a-input v-model:value="searchForm.username" allow-clear placeholder="请输入操作人员" />
+        <a-form-item :label="$t('system.texts.operator')">
+          <a-input
+            v-model:value="searchForm.username"
+            allow-clear
+            :placeholder="$t('system.texts.enterAnOperator')"
+          />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">成功</a-select-option>
-            <a-select-option :value="0">失败</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
+            <a-select-option :value="0">{{ $t('system.texts.failed') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="操作时间">
+        <a-form-item :label="$t('system.texts.operationTime')">
           <a-range-picker v-model:value="searchForm.dateRange" value-format="YYYY-MM-DD" />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">操作日志</span>
-        <a-button danger type="primary" @click="handleClean">清空日志</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.operationLogs') }}</span>
+        <a-button danger type="primary" @click="handleClean">
+          {{ $t('system.texts.clearLogs') }}
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -158,7 +169,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -167,46 +178,65 @@ onMounted(() => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "成功" : "失败" }}
+              {{ record.status === 1 ? $t('system.texts.succeeded') : $t('system.texts.failed') }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleDetail(record)"> 详情 </a-button>
+            <a-button size="small" type="link" @click="handleDetail(record)">
+              {{ $t('system.texts.details') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>
       </a-table>
     </a-card>
 
-    <a-modal v-model:open="detailOpen" :footer="null" title="操作日志详情" width="700px">
+    <a-modal
+      v-model:open="detailOpen"
+      :footer="null"
+      :title="$t('system.texts.operationLogDetails')"
+      width="700px"
+    >
       <a-descriptions v-if="detailRecord" :column="2" bordered size="small">
-        <a-descriptions-item label="操作模块">{{ detailRecord.title }}</a-descriptions-item>
-        <a-descriptions-item label="请求方式">{{ detailRecord.method }}</a-descriptions-item>
-        <a-descriptions-item label="请求地址" :span="2">
+        <a-descriptions-item :label="$t('system.texts.operationModule')">
+          {{ detailRecord.title }}
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('system.texts.requestMethod')">
+          {{ detailRecord.method }}
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('system.texts.requestUrl')" :span="2">
           {{ detailRecord.url }}
         </a-descriptions-item>
-        <a-descriptions-item label="操作人员">{{ detailRecord.username }}</a-descriptions-item>
-        <a-descriptions-item label="操作IP">{{ detailRecord.ip }}</a-descriptions-item>
-        <a-descriptions-item label="操作状态">
+        <a-descriptions-item :label="$t('system.texts.operator')">
+          {{ detailRecord.username }}
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('system.texts.operationIp')">
+          {{ detailRecord.ip }}
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('system.texts.operationStatus')">
           <a-tag :color="detailRecord.status === 1 ? 'green' : 'red'">
-            {{ detailRecord.status === 1 ? "成功" : "失败" }}
+            {{
+              detailRecord.status === 1 ? $t('system.texts.succeeded') : $t('system.texts.failed')
+            }}
           </a-tag>
         </a-descriptions-item>
-        <a-descriptions-item label="耗时">{{ detailRecord.duration }}ms</a-descriptions-item>
-        <a-descriptions-item label="操作时间" :span="2">
+        <a-descriptions-item :label="$t('system.texts.duration')">
+          {{ detailRecord.duration }}ms
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('system.texts.operationTime')" :span="2">
           {{ detailRecord.createdAt }}
         </a-descriptions-item>
         <a-descriptions-item label="User-Agent" :span="2">
           {{ detailRecord.userAgent }}
         </a-descriptions-item>
-        <a-descriptions-item label="请求参数" :span="2">
+        <a-descriptions-item :label="$t('system.texts.requestParameters')" :span="2">
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
             {{ detailRecord.requestBody }}
           </div>
         </a-descriptions-item>
-        <a-descriptions-item label="响应结果" :span="2">
+        <a-descriptions-item :label="$t('system.texts.responseResult')" :span="2">
           <div style="max-height: 200px; overflow: auto; white-space: pre-wrap">
             {{ detailRecord.responseBody }}
           </div>

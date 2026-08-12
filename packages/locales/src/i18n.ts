@@ -14,6 +14,7 @@ import { createI18n } from 'vue-i18n';
 import { useSimpleLocale } from '@vben-core/composables';
 
 const i18n = createI18n({
+  fallbackLocale: false,
   globalInjection: true,
   legacy: false,
   locale: '',
@@ -24,10 +25,7 @@ const modules = import.meta.glob('./langs/**/*.json');
 
 const { setSimpleLocale } = useSimpleLocale();
 
-const localesMap = loadLocalesMapFromDir(
-  /\.\/langs\/([^/]+)\/(.*)\.json$/,
-  modules,
-);
+const localesMap = loadLocalesMapFromDir(/\.\/langs\/([^/]+)\/(.*)\.json$/, modules);
 let loadMessages: LoadMessageFn;
 
 /**
@@ -109,9 +107,7 @@ async function setupI18n(app: App, options: LocaleSetupOptions = {}) {
   // 在控制台打印警告
   i18n.global.setMissingHandler((locale, key) => {
     if (options.missingWarn && key.includes('.')) {
-      console.warn(
-        `[intlify] Not found '${key}' key in '${locale}' locale messages.`,
-      );
+      console.warn(`[intlify] Not found '${key}' key in '${locale}' locale messages.`);
     }
   });
 }
@@ -138,10 +134,4 @@ async function loadLocaleMessages(lang: SupportedLanguagesType) {
   return setI18nLanguage(lang);
 }
 
-export {
-  i18n,
-  loadLocaleMessages,
-  loadLocalesMap,
-  loadLocalesMapFromDir,
-  setupI18n,
-};
+export { i18n, loadLocaleMessages, loadLocalesMap, loadLocalesMapFromDir, setupI18n };

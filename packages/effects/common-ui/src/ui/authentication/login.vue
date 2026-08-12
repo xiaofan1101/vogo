@@ -110,7 +110,12 @@ defineExpose({
 
     <div v-if="showRememberMe || showForgetPassword" class="mb-6 flex justify-between">
       <div class="flex-center">
-        <VbenCheckbox v-if="showRememberMe" v-model="rememberMe" name="rememberMe">
+        <VbenCheckbox
+          v-if="showRememberMe"
+          v-model="rememberMe"
+          :aria-label="$t('authentication.rememberMe')"
+          name="rememberMe"
+        >
           {{ $t('authentication.rememberMe') }}
         </VbenCheckbox>
       </div>

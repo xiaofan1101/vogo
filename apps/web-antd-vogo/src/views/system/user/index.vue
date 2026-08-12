@@ -17,6 +17,7 @@ import {
   setUserStatusApi,
   type UserApi,
 } from '#/api/system/user';
+import { $t } from '#/locales';
 
 import UserEdit from './edit.vue';
 
@@ -48,34 +49,41 @@ const searchForm = reactive({
   username: '',
 });
 
-const columns = [
-  { dataIndex: 'username', title: '用户名', width: 120 },
-  { dataIndex: 'realName', title: '姓名', width: 120 },
-  { dataIndex: 'deptName', title: '部门', width: 120 },
-  { dataIndex: 'phone', title: '手机号', width: 140 },
-  { dataIndex: 'status', title: '启用状态', width: 110 },
-  { dataIndex: 'effectiveStatus', title: '有效状态', width: 110 },
-  { key: 'validity', title: '账号有效期', width: 300 },
-  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 200 },
-];
+const columns = computed(() => [
+  { dataIndex: 'username', title: $t('system.texts.username'), width: 120 },
+  { dataIndex: 'realName', title: $t('system.texts.name'), width: 120 },
+  { dataIndex: 'deptName', title: $t('system.texts.department'), width: 120 },
+  { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
+  { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
+  { dataIndex: 'effectiveStatus', title: $t('system.texts.effectiveStatus'), width: 110 },
+  { key: 'validity', title: $t('system.texts.accountValidity'), width: 300 },
+  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 200 },
+]);
 
-const effectiveStatusMeta: Record<AccountEffectiveStatus, { color: string; text: string }> = {
-  active: { color: 'success', text: '有效中' },
-  disabled: { color: 'default', text: '已停用' },
-  expired: { color: 'error', text: '已过期' },
-  notStarted: { color: 'processing', text: '尚未生效' },
-};
+const effectiveStatusMeta = computed<
+  Record<AccountEffectiveStatus, { color: string; text: string }>
+>(() => ({
+  active: { color: 'success', text: $t('system.texts.effective') },
+  disabled: { color: 'default', text: $t('system.texts.disabled2') },
+  expired: { color: 'error', text: $t('system.texts.expired') },
+  notStarted: { color: 'processing', text: $t('system.texts.notYetEffective') },
+}));
 
 function getEffectiveStatusMeta(status?: AccountEffectiveStatus) {
-  return status ? effectiveStatusMeta[status] : { color: 'default', text: '未知' };
+  return status
+    ? effectiveStatusMeta.value[status]
+    : { color: 'default', text: $t('system.texts.unknown') };
 }
 
 function formatValidity(record: UserApi.Item) {
   if (!record.validFrom && !record.validUntil) {
-    return '永久有效';
+    return $t('system.texts.permanent');
   }
-  return `${record.validFrom || '不限'} 至 ${record.validUntil || '不限'}`;
+  return $t('system.texts.arg0ToArg1', {
+    arg0: record.validFrom || $t('system.texts.unlimited'),
+    arg1: record.validUntil || $t('system.texts.unlimited'),
+  });
 }
 
 function isPlatformSuperAdminOperationDisabled(record: UserApi.Item) {
@@ -135,11 +143,11 @@ function handleEdit(record: UserApi.Item) {
 
 function handleDelete(record: UserApi.Item) {
   Modal.confirm({
-    content: `确定要删除用户"${record.username}"吗？`,
-    title: '确认删除',
+    content: $t('system.texts.deleteUserArg0', { arg0: record.username }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteUserApi([record.id]);
-      message.success('操作成功');
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -149,10 +157,10 @@ async function handleStatusChange(record: UserApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
     await setUserStatusApi(record.id, status);
-    message.success('操作成功');
+    message.success($t('system.texts.operationSuccessful'));
     await loadData();
   } catch {
-    // 恢复原状态
+    // Restore the previous status.
   }
 }
 
@@ -164,13 +172,13 @@ function handleResetPassword(record: UserApi.Item) {
 
 async function handleResetPasswordSubmit() {
   if (!resetTarget.value || !resetPassword.value) {
-    message.warning('请输入新密码');
+    message.warning($t('system.texts.enterANewPassword'));
     return;
   }
   resetting.value = true;
   try {
     await resetUserPasswordApi(resetTarget.value.id, resetPassword.value);
-    message.success('密码重置成功');
+    message.success($t('system.texts.passwordResetSuccessfully'));
     resetOpen.value = false;
   } finally {
     resetting.value = false;
@@ -199,10 +207,13 @@ async function handleImport(file: File) {
     if (result.failed > 0) {
       Modal.warning({
         content: result.errors.join('\n'),
-        title: `导入完成：成功 ${result.imported} 条，失败 ${result.failed} 条`,
+        title: $t('system.texts.importCompleteArg0SucceededArg1Failed', {
+          arg0: result.imported,
+          arg1: result.failed,
+        }),
       });
     } else {
-      message.success(`成功导入 ${result.imported} 条用户`);
+      message.success($t('system.texts.successfullyImportedArg0Users', { arg0: result.imported }));
     }
     await loadData();
   } finally {
@@ -224,46 +235,56 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="用户名">
-          <a-input v-model:value="searchForm.username" allow-clear placeholder="请输入用户名" />
+        <a-form-item :label="$t('system.texts.username')">
+          <a-input
+            v-model:value="searchForm.username"
+            allow-clear
+            :placeholder="$t('system.texts.enterAUsername')"
+          />
         </a-form-item>
-        <a-form-item label="姓名">
-          <a-input v-model:value="searchForm.realName" allow-clear placeholder="请输入姓名" />
+        <a-form-item :label="$t('system.texts.name')">
+          <a-input
+            v-model:value="searchForm.realName"
+            allow-clear
+            :placeholder="$t('system.texts.enterAName')"
+          />
         </a-form-item>
-        <a-form-item label="启用状态">
+        <a-form-item :label="$t('system.texts.enabledStatus')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="2">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="有效状态">
+        <a-form-item :label="$t('system.texts.effectiveStatus')">
           <a-select
             v-model:value="searchForm.effectiveStatus"
             :style="{ width: '130px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option value="active">有效中</a-select-option>
-            <a-select-option value="notStarted">尚未生效</a-select-option>
-            <a-select-option value="expired">已过期</a-select-option>
-            <a-select-option value="disabled">已停用</a-select-option>
+            <a-select-option value="active">{{ $t('system.texts.effective') }}</a-select-option>
+            <a-select-option value="notStarted">
+              {{ $t('system.texts.notYetEffective') }}
+            </a-select-option>
+            <a-select-option value="expired">{{ $t('system.texts.expired') }}</a-select-option>
+            <a-select-option value="disabled">{{ $t('system.texts.disabled2') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">用户管理</span>
+        <span class="text-lg font-medium">{{ $t('system.texts.userManagement') }}</span>
         <div class="flex items-center gap-2">
           <a-upload
             accept=".csv,text/csv"
@@ -273,16 +294,16 @@ onMounted(() => {
           >
             <a-button v-access:code="'system:user:import'" :loading="importing">
               <template #icon><IconifyIcon icon="lucide:upload" /></template>
-              导入
+              {{ $t('system.texts.import') }}
             </a-button>
           </a-upload>
           <a-button v-access:code="'system:user:export'" :loading="exporting" @click="handleExport">
             <template #icon><IconifyIcon icon="lucide:download" /></template>
-            导出
+            {{ $t('system.texts.export') }}
           </a-button>
           <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
             <template #icon><IconifyIcon icon="lucide:plus" /></template>
-            新增用户
+            {{ $t('system.texts.addUser') }}
           </a-button>
         </div>
       </div>
@@ -295,7 +316,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -307,15 +328,17 @@ onMounted(() => {
               v-access:code="'system:user:edit'"
               :checked="record.status === 1"
               :disabled="isPlatformSuperAdminOperationDisabled(record)"
-              checked-children="正常"
-              un-checked-children="停用"
+              :checked-children="$t('system.texts.active')"
+              :un-checked-children="$t('system.texts.disabled')"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.dataIndex === 'username'">
             <a-space>
               <span>{{ record.username }}</span>
-              <a-tag v-if="record.isPlatformSuperAdmin" color="red">平台超管</a-tag>
+              <a-tag v-if="record.isPlatformSuperAdmin" color="red">
+                {{ $t('system.texts.platformSuperAdministrator') }}
+              </a-tag>
             </a-space>
           </template>
           <template v-if="column.dataIndex === 'effectiveStatus'">
@@ -334,7 +357,7 @@ onMounted(() => {
               type="link"
               @click="handleEdit(record)"
             >
-              编辑
+              {{ $t('system.texts.edit') }}
             </a-button>
             <a-button
               v-access:code="'system:user:resetPwd'"
@@ -343,7 +366,7 @@ onMounted(() => {
               type="link"
               @click="handleResetPassword(record)"
             >
-              重置密码
+              {{ $t('system.texts.resetPassword') }}
             </a-button>
             <a-button
               v-access:code="'system:user:delete'"
@@ -353,7 +376,7 @@ onMounted(() => {
               type="link"
               @click="handleDelete(record)"
             >
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>
@@ -365,15 +388,15 @@ onMounted(() => {
     <a-modal
       v-model:open="resetOpen"
       :confirm-loading="resetting"
-      title="重置密码"
+      :title="$t('system.texts.resetPassword')"
       @ok="handleResetPasswordSubmit"
     >
       <a-form layout="vertical">
-        <a-form-item :label="`用户：${resetTarget?.username || ''}`">
+        <a-form-item :label="$t('system.texts.userArg0', { arg0: resetTarget?.username || '' })">
           <a-input-password
             v-model:value="resetPassword"
             autocomplete="new-password"
-            placeholder="请输入符合当前安全策略的新密码"
+            :placeholder="$t('system.texts.enterANewPasswordThatMeetsTheCurrentSecurityPolicy')"
           />
         </a-form-item>
       </a-form>

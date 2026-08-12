@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -10,6 +10,7 @@ import {
   runCronApi,
   setCronStatusApi,
 } from '#/api/system/cron';
+import { $t } from '#/locales';
 
 import CronEdit from './edit.vue';
 
@@ -30,15 +31,15 @@ const searchForm = reactive({
   status: undefined as number | undefined,
 });
 
-const columns = [
-  { dataIndex: 'name', title: '任务名称' },
-  { dataIndex: 'groupName', title: '任务分组', width: 120 },
-  { dataIndex: 'invokeTarget', title: '调用目标', ellipsis: true },
-  { dataIndex: 'cronExpression', title: 'Cron表达式', width: 140 },
-  { dataIndex: 'status', title: '状态', width: 100 },
-  { dataIndex: 'createdAt', title: '创建时间', width: 180 },
-  { fixed: 'right' as const, key: 'action', title: '操作', width: 220 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('system.texts.taskName') },
+  { dataIndex: 'groupName', title: $t('system.texts.taskGroup'), width: 120 },
+  { dataIndex: 'invokeTarget', title: $t('system.texts.invocationTarget'), ellipsis: true },
+  { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 220 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -88,11 +89,11 @@ function handleEdit(record: CronApi.Item) {
 
 function handleDelete(record: CronApi.Item) {
   Modal.confirm({
-    content: `确定要删除任务"${record.name}"吗？`,
-    title: '确认删除',
+    content: $t('system.texts.deleteTaskArg0', { arg0: record.name }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteCronApi([record.id]);
-      message.success('操作成功');
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -103,19 +104,19 @@ async function handleStatusChange(record: CronApi.Item, checked: boolean) {
   try {
     await setCronStatusApi(record.id, status);
     record.status = status;
-    message.success('操作成功');
+    message.success($t('system.texts.operationSuccessful'));
   } catch {
-    // 恢复原状态
+    // Restore the previous status.
   }
 }
 
 function handleRun(record: CronApi.Item) {
   Modal.confirm({
-    content: `确定立即执行任务“${record.name}”吗？`,
-    title: '立即执行',
+    content: $t('system.texts.runTaskArg0Now', { arg0: record.name }),
+    title: $t('system.texts.runNow'),
     async onOk() {
       await runCronApi(record.id);
-      message.success('任务执行完成');
+      message.success($t('system.texts.taskExecutionCompleted'));
     },
   });
 }
@@ -133,34 +134,44 @@ onMounted(() => {
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="任务名称">
-          <a-input v-model:value="searchForm.name" allow-clear placeholder="请输入任务名称" />
+        <a-form-item :label="$t('system.texts.taskName')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('system.texts.enterATaskName')"
+          />
         </a-form-item>
-        <a-form-item label="任务分组">
-          <a-input v-model:value="searchForm.groupName" allow-clear placeholder="请输入任务分组" />
+        <a-form-item :label="$t('system.texts.taskGroup')">
+          <a-input
+            v-model:value="searchForm.groupName"
+            allow-clear
+            :placeholder="$t('system.texts.enterATaskGroup')"
+          />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
             allow-clear
-            placeholder="请选择"
+            :placeholder="$t('system.texts.select')"
           >
-            <a-select-option :value="1">正常</a-select-option>
-            <a-select-option :value="2">停用</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
-          <a-button class="ml-2" @click="handleReset">重置</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">定时任务</span>
-        <a-button type="primary" @click="handleAdd">新增任务</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.scheduledTasks') }}</span>
+        <a-button type="primary" @click="handleAdd">
+          {{ $t('system.texts.addScheduledTask') }}
+        </a-button>
       </div>
       <a-table
         :columns="columns"
@@ -171,7 +182,7 @@ onMounted(() => {
           pageSize: pagination.pageSize,
           total: pagination.total,
           showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 条`,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
         row-key="id"
         size="middle"
@@ -181,16 +192,20 @@ onMounted(() => {
           <template v-if="column.dataIndex === 'status'">
             <a-switch
               :checked="record.status === 1"
-              checked-children="正常"
-              un-checked-children="停用"
+              :checked-children="$t('system.texts.active')"
+              :un-checked-children="$t('system.texts.disabled')"
               @change="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleRun(record)">执行</a-button>
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+            <a-button size="small" type="link" @click="handleRun(record)">
+              {{ $t('system.texts.execute') }}
+            </a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

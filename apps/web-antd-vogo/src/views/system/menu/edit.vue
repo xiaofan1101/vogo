@@ -1,11 +1,13 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from 'vue';
 
-import { message, type TreeSelectProps } from "ant-design-vue";
+import { message, type TreeSelectProps } from 'ant-design-vue';
 
-import { editMenuApi, getMenuListApi, type MenuApi } from "#/api/system/menu";
+import { editMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { $t } from '#/locales';
+import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
-defineOptions({ name: "MenuEdit" });
+defineOptions({ name: 'MenuEdit' });
 
 const props = defineProps<{
   record?: MenuApi.Item;
@@ -15,53 +17,60 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
-const menuTree = ref<TreeSelectProps["treeData"]>([]);
+const menuList = ref<MenuApi.Item[]>([]);
 const formRef = ref();
 const formState = ref<MenuApi.EditParams>({
   affixTab: false,
-  authCode: "",
-  component: "",
+  authCode: '',
+  component: '',
   hideInMenu: false,
-  icon: "",
-  name: "",
-  path: "",
-  pid: "0",
-  redirect: "",
-  remark: "",
+  icon: '',
+  name: '',
+  path: '',
+  pid: '0',
+  redirect: '',
+  remark: '',
   sort: 0,
   status: 1,
-  title: "",
+  title: '',
   type: 0,
 });
 
-const rules = {
-  name: [{ message: "请输入菜单名称", required: true, trigger: "blur" }],
-  title: [{ message: "请输入菜单标题", required: true, trigger: "blur" }],
-};
+const rules = computed(() => ({
+  name: [{ message: $t('system.texts.enterAMenuName'), required: true, trigger: 'blur' }],
+  title: [{ message: $t('system.texts.enterAMenuTitle'), required: true, trigger: 'blur' }],
+}));
 
-/** 菜单类型选项 */
-const menuTypeOptions = [
-  { label: "目录", value: 0 },
-  { label: "菜单", value: 1 },
-  { label: "按钮", value: 2 },
-];
+/** Menu type options. */
+const menuTypeOptions = computed(() => [
+  { label: $t('system.texts.directory'), value: 0 },
+  { label: $t('system.texts.menu'), value: 1 },
+  { label: $t('system.texts.button'), value: 2 },
+]);
 
-/** 构建树形数据 */
-function buildTreeData(list: MenuApi.Item[]): TreeSelectProps["treeData"] {
+/** Build tree data. */
+function buildTreeData(list: MenuApi.Item[]): TreeSelectProps['treeData'] {
   return list.map((item) => ({
     children: item.children ? buildTreeData(item.children) : [],
-    title: item.title,
+    title: localizeBuiltInMenuTitle(item),
     value: item.id,
   }));
 }
 
-/** 加载菜单树 */
+const menuTree = computed<TreeSelectProps['treeData']>(() => [
+  {
+    children: buildTreeData(menuList.value),
+    title: $t('system.texts.topLevelMenu'),
+    value: '0',
+  },
+]);
+
+/** Load the menu tree. */
 async function loadMenuTree() {
-  const data = await getMenuListApi();
-  menuTree.value = [{ children: buildTreeData(data), title: "顶级菜单", value: "0" }];
+  menuList.value = await getMenuListApi();
 }
 
 watch(open, async (val) => {
@@ -88,18 +97,18 @@ watch(open, async (val) => {
         }
       : {
           affixTab: false,
-          authCode: "",
-          component: "",
+          authCode: '',
+          component: '',
           hideInMenu: false,
-          icon: "",
-          name: "",
-          path: "",
-          pid: "0",
-          redirect: "",
-          remark: "",
+          icon: '',
+          name: '',
+          path: '',
+          pid: '0',
+          redirect: '',
+          remark: '',
           sort: 0,
           status: 1,
-          title: "",
+          title: '',
           type: 0,
         };
   }
@@ -110,9 +119,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editMenuApi(formState.value);
-    message.success("操作成功");
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -123,66 +132,101 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑菜单' : '新增菜单'"
+    :title="record ? $t('system.texts.editMenu') : $t('system.texts.addMenu')"
     :width="640"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="上级菜单" name="pid">
+      <a-form-item :label="$t('system.texts.parentMenu')" name="pid">
         <a-tree-select
           v-model:value="formState.pid"
           :tree-data="menuTree"
           allow-clear
-          placeholder="请选择上级菜单"
+          :placeholder="$t('system.texts.selectAParentMenu')"
           tree-default-expand-all
         />
       </a-form-item>
-      <a-form-item label="菜单类型" name="type">
+      <a-form-item :label="$t('system.texts.menuType')" name="type">
         <a-radio-group v-model:value="formState.type" :options="menuTypeOptions" />
       </a-form-item>
-      <a-form-item label="菜单名称" name="name">
-        <a-input v-model:value="formState.name" placeholder="请输入菜单名称（路由name）" />
+      <a-form-item :label="$t('system.texts.menuName')" name="name">
+        <a-input
+          v-model:value="formState.name"
+          :placeholder="$t('system.texts.enterTheMenuNameRouteName')"
+        />
       </a-form-item>
-      <a-form-item label="菜单标题" name="title">
-        <a-input v-model:value="formState.title" placeholder="请输入菜单标题（显示名称）" />
+      <a-form-item :label="$t('system.texts.menuTitle')" name="title">
+        <a-input
+          v-model:value="formState.title"
+          :placeholder="$t('system.texts.enterTheMenuTitleDisplayName')"
+        />
       </a-form-item>
-      <a-form-item v-if="formState.type !== 2" label="路由路径" name="path">
-        <a-input v-model:value="formState.path" placeholder="请输入路由路径" />
+      <a-form-item v-if="formState.type !== 2" :label="$t('system.texts.routePath')" name="path">
+        <a-input v-model:value="formState.path" :placeholder="$t('system.texts.enterARoutePath')" />
       </a-form-item>
-      <a-form-item v-if="formState.type === 1" label="组件路径" name="component">
-        <a-input v-model:value="formState.component" placeholder="请输入组件路径" />
+      <a-form-item
+        v-if="formState.type === 1"
+        :label="$t('system.texts.componentPath')"
+        name="component"
+      >
+        <a-input
+          v-model:value="formState.component"
+          :placeholder="$t('system.texts.enterAComponentPath')"
+        />
       </a-form-item>
-      <a-form-item v-if="formState.type !== 2" label="图标" name="icon">
-        <a-input v-model:value="formState.icon" placeholder="请输入图标名称" />
+      <a-form-item v-if="formState.type !== 2" :label="$t('system.texts.icon')" name="icon">
+        <a-input v-model:value="formState.icon" :placeholder="$t('system.texts.enterAnIconName')" />
       </a-form-item>
-      <a-form-item v-if="formState.type === 2" label="权限标识" name="authCode">
-        <a-input v-model:value="formState.authCode" placeholder="请输入权限标识" />
+      <a-form-item
+        v-if="formState.type === 2"
+        :label="$t('system.texts.permissionIdentifier')"
+        name="authCode"
+      >
+        <a-input
+          v-model:value="formState.authCode"
+          :placeholder="$t('system.texts.enterAPermissionIdentifier')"
+        />
       </a-form-item>
-      <a-form-item v-if="formState.type === 0" label="重定向" name="redirect">
-        <a-input v-model:value="formState.redirect" placeholder="请输入重定向路径" />
+      <a-form-item v-if="formState.type === 0" :label="$t('system.texts.redirect')" name="redirect">
+        <a-input
+          v-model:value="formState.redirect"
+          :placeholder="$t('system.texts.enterARedirectPath')"
+        />
       </a-form-item>
-      <a-form-item v-if="formState.type !== 2" label="隐藏菜单" name="hideInMenu">
+      <a-form-item
+        v-if="formState.type !== 2"
+        :label="$t('system.texts.hideMenu')"
+        name="hideInMenu"
+      >
         <a-switch v-model:checked="formState.hideInMenu" />
       </a-form-item>
-      <a-form-item v-if="formState.type === 1" label="固定标签" name="affixTab">
+      <a-form-item
+        v-if="formState.type === 1"
+        :label="$t('system.texts.pinnedTab')"
+        name="affixTab"
+      >
         <a-switch v-model:checked="formState.affixTab" />
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+      <a-form-item :label="$t('system.texts.status')" name="status">
+        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

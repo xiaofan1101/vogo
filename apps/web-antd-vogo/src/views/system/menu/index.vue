@@ -1,38 +1,40 @@
 <script lang="ts" setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from 'vue';
 
-import { deleteMenuApi, getMenuListApi, type MenuApi } from "#/api/system/menu";
+import { message, Modal } from 'ant-design-vue';
 
-import { Modal, message } from "ant-design-vue";
+import { deleteMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { $t } from '#/locales';
+import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
-import MenuEdit from "./edit.vue";
+import MenuEdit from './edit.vue';
 
-defineOptions({ name: "MenuManagement" });
+defineOptions({ name: 'MenuManagement' });
 
 const loading = ref(false);
 const dataSource = ref<MenuApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<MenuApi.Item | undefined>();
 
-/** 菜单类型映射 */
-const menuTypeMap: Record<number, string> = {
-  0: "目录",
-  1: "菜单",
-  2: "按钮",
-};
+/** Menu type labels. */
+const menuTypeMap = computed<Record<number, string>>(() => ({
+  0: $t('system.texts.directory'),
+  1: $t('system.texts.menu'),
+  2: $t('system.texts.button'),
+}));
 
-const columns = [
-  { dataIndex: "title", title: "菜单标题", width: 200 },
-  { dataIndex: "name", title: "菜单名称", width: 160 },
-  { dataIndex: "icon", title: "图标", width: 160 },
-  { dataIndex: "type", title: "类型", width: 80 },
-  { dataIndex: "path", title: "路由路径", width: 180 },
-  { dataIndex: "component", title: "组件路径", width: 200 },
-  { dataIndex: "authCode", title: "权限标识", width: 160 },
-  { dataIndex: "status", title: "状态", width: 80 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 160 },
-];
+const columns = computed(() => [
+  { dataIndex: 'title', title: $t('system.texts.menuTitle'), width: 200 },
+  { dataIndex: 'name', title: $t('system.texts.menuName'), width: 160 },
+  { dataIndex: 'icon', title: $t('system.texts.icon'), width: 160 },
+  { dataIndex: 'type', title: $t('system.texts.type'), width: 80 },
+  { dataIndex: 'path', title: $t('system.texts.routePath'), width: 180 },
+  { dataIndex: 'component', title: $t('system.texts.componentPath'), width: 200 },
+  { dataIndex: 'authCode', title: $t('system.texts.permissionIdentifier'), width: 160 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -55,11 +57,13 @@ function handleEdit(record: MenuApi.Item) {
 
 function handleDelete(record: MenuApi.Item) {
   Modal.confirm({
-    content: `确定要删除菜单"${record.title}"吗？`,
-    title: "确认删除",
+    content: $t('system.texts.deleteMenuArg0', {
+      arg0: localizeBuiltInMenuTitle(record),
+    }),
+    title: $t('system.texts.confirmDeletion'),
     async onOk() {
       await deleteMenuApi([record.id]);
-      message.success("操作成功");
+      message.success($t('system.texts.operationSuccessful'));
       await loadData();
     },
   });
@@ -78,8 +82,8 @@ onMounted(() => {
   <div class="p-4">
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">菜单管理</span>
-        <a-button type="primary" @click="handleAdd">新增菜单</a-button>
+        <span class="text-lg font-medium">{{ $t('system.texts.menuManagement') }}</span>
+        <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addMenu') }}</a-button>
       </div>
       <a-table
         :columns="columns"
@@ -93,20 +97,25 @@ onMounted(() => {
         size="middle"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'type'">
+          <template v-if="column.dataIndex === 'title'">
+            {{ localizeBuiltInMenuTitle(record) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'type'">
             <a-tag :color="record.type === 0 ? 'blue' : record.type === 1 ? 'green' : 'orange'">
               {{ menuTypeMap[record.type as number] }}
             </a-tag>
           </template>
-          <template v-if="column.dataIndex === 'status'">
+          <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "正常" : "停用" }}
+              {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
             </a-tag>
           </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)"> 编辑 </a-button>
+          <template v-else-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-              删除
+              {{ $t('system.texts.delete') }}
             </a-button>
           </template>
         </template>

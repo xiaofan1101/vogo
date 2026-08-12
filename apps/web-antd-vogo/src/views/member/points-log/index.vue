@@ -1,23 +1,24 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getMemberPointsLogApi, type MemberApi } from "#/api/member/member";
+import { getMemberPointsLogApi, type MemberApi } from '#/api/member/member';
+import { $t } from '#/locales';
 
-defineOptions({ name: "TenantMemberPointsLog" });
+defineOptions({ name: 'TenantMemberPointsLog' });
 
 const loading = ref(false);
 const dataSource = ref<MemberApi.PointsLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ memberId: undefined as number | undefined });
 
-const columns = [
-  { dataIndex: "username", title: "会员账号", width: 160 },
-  { dataIndex: "changeType", title: "类型", width: 120 },
-  { dataIndex: "points", title: "变动积分", width: 120 },
-  { dataIndex: "balance", title: "余额", width: 120 },
-  { dataIndex: "reason", title: "原因" },
-  { dataIndex: "createdAt", title: "创建时间", width: 180 },
-];
+const columns = computed(() => [
+  { dataIndex: 'username', title: $t('member.pointsLog.memberAccount'), width: 160 },
+  { dataIndex: 'changeType', title: $t('member.pointsLog.type'), width: 120 },
+  { dataIndex: 'points', title: $t('member.pointsLog.changedPoints'), width: 120 },
+  { dataIndex: 'balance', title: $t('member.pointsLog.balance'), width: 120 },
+  { dataIndex: 'reason', title: $t('member.pointsLog.reason') },
+  { dataIndex: 'createdAt', title: $t('member.common.createdAt'), width: 180 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -52,15 +53,19 @@ onMounted(loadData);
   <div class="p-4">
     <a-card class="mb-4">
       <a-form layout="inline">
-        <a-form-item label="会员ID">
-          <a-input-number v-model:value="searchForm.memberId" :min="1" placeholder="会员ID" />
+        <a-form-item :label="$t('member.pointsLog.memberId')">
+          <a-input-number
+            v-model:value="searchForm.memberId"
+            :min="1"
+            :placeholder="$t('member.pointsLog.memberId')"
+          />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">搜索</a-button>
+          <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
-    <a-card title="积分流水">
+    <a-card :title="$t('member.pointsLog.title')">
       <a-table
         :columns="columns"
         :data-source="dataSource"

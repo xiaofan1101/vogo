@@ -1,18 +1,21 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 describe('system config notice layout', () => {
   it('keeps the notice title and explanation in one message line', () => {
     const source = readFileSync(
-      fileURLToPath(new URL('../system/config/index.vue', import.meta.url)),
+      join(process.cwd(), 'apps/web-antd-vogo/src/views/system/config/index.vue'),
       'utf8',
     );
 
     expect(source).toContain(
-      'message="使用须知：系统配置会影响平台运行行为，保存前请确认配置项含义；部分配置需要相关业务链路刷新后生效。"',
+      "$t('system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving')",
     );
-    expect(source).not.toContain('<template #message>使用须知</template>');
+    const noticeStart = source.indexOf('<a-alert\n      class="mb-3"');
+    const panelStart = source.indexOf('<div class="system-config-panel">');
+    expect(noticeStart).toBeGreaterThan(-1);
+    expect(source.slice(noticeStart, panelStart)).not.toContain('<template #message>');
   });
 });

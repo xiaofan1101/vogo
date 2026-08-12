@@ -4,6 +4,7 @@ import type { FormCommonConfig, FormSchema } from '../types';
 
 import { computed } from 'vue';
 
+import { useSimpleLocale } from '@vben-core/composables';
 import { Plus, X } from '@vben-core/icons';
 import { VbenButton, VbenIconButton, VbenRenderContent } from '@vben-core/shadcn-ui';
 import { cn, get, set } from '@vben-core/shared/utils';
@@ -45,11 +46,11 @@ const props = withDefaults(
     showIndex?: boolean;
   }>(),
   {
-    actionText: '操作',
-    addButtonText: '添加一行',
+    actionText: undefined,
+    addButtonText: undefined,
     createRow: undefined,
     disabled: false,
-    emptyText: '暂无数据',
+    emptyText: undefined,
     commonConfig: () => ({}),
     globalCommonConfig: () => ({}),
     max: Number.POSITIVE_INFINITY,
@@ -59,6 +60,11 @@ const props = withDefaults(
     showIndex: true,
   },
 );
+
+const { $t: simpleT } = useSimpleLocale();
+const actionText = computed(() => props.actionText ?? simpleT.value('actions'));
+const addButtonText = computed(() => props.addButtonText ?? simpleT.value('addRow'));
+const emptyText = computed(() => props.emptyText ?? simpleT.value('noData'));
 
 const arrayPath = computed(() => props.name);
 const formRenderProps = injectRenderFormProps();

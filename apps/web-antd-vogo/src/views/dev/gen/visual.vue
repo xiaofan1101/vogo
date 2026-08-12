@@ -19,12 +19,14 @@ import {
   previewGenCodeApi,
 } from '#/api/dev/gen';
 import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { $t } from '#/locales';
 
 import CreateTableDesigner from './modules/create-table-designer.vue';
 import FieldConfigTable from './modules/field-config-table.vue';
 import {
   defaultFormProps,
   defaultTableProps,
+  type DesignTypeConfig,
   designTypes,
   guessDesignType,
   guessQueryType,
@@ -41,48 +43,57 @@ type SourceMode = 'create' | 'existing' | 'history';
 
 const router = useRouter();
 
-const sourceOptions = [
+const sourceOptions = computed(
+  () =>
+    [
+      {
+        color: 'primary',
+        desc: $t('dev.texts.selectADatabaseTableAndImportItsFieldsAutomatically'),
+        icon: 'lucide:database',
+        title: $t('dev.texts.selectAnExistingTable2'),
+        value: 'existing',
+      },
+      {
+        color: 'success',
+        desc: $t('dev.texts.visuallyDesignAndCreateATable'),
+        icon: 'lucide:circle-plus',
+        title: $t('dev.texts.createANewTable'),
+        value: 'create',
+      },
+      {
+        color: 'warning',
+        desc: $t('dev.texts.viewAndContinueConfiguringPreviousGenerationRecords'),
+        icon: 'lucide:history',
+        title: $t('dev.texts.history'),
+        value: 'history',
+      },
+    ] as const,
+);
+
+const stepItems = computed(() => [
+  { description: $t('dev.texts.selectOrCreateADatabaseTable'), title: $t('dev.texts.dataSource') },
+  { description: $t('dev.texts.generationTypeAndMenu'), title: $t('dev.texts.basicConfiguration') },
   {
-    color: 'primary',
-    desc: '从数据库中选择表自动导入字段',
-    icon: 'lucide:database',
-    title: '选择已有表',
-    value: 'existing',
+    description: $t('dev.texts.fieldPropertiesAndComponents'),
+    title: $t('dev.texts.fieldConfiguration'),
   },
   {
-    color: 'success',
-    desc: '可视化设计表结构并创建',
-    icon: 'lucide:circle-plus',
-    title: '从零建表',
-    value: 'create',
+    description: $t('dev.texts.previewCodeAndGenerate'),
+    title: $t('dev.texts.previewAndGenerate'),
   },
-  {
-    color: 'warning',
-    desc: '查看并继续配置历史生成记录',
-    icon: 'lucide:history',
-    title: '历史记录',
-    value: 'history',
-  },
-] as const;
+]);
 
-const stepItems = [
-  { description: '选择或创建数据表', title: '数据源' },
-  { description: '生成类型与菜单', title: '基础配置' },
-  { description: '字段属性与组件', title: '字段配置' },
-  { description: '预览代码并生成', title: '预览生成' },
-];
+const autoOpsOptions = computed(() => [
+  { label: $t('dev.texts.runGfGenDaoBeforeGeneration'), value: 'runDao' },
+  { label: $t('dev.texts.forceOverwrite'), value: 'forcedCover' },
+]);
 
-const autoOpsOptions = [
-  { label: '生成前运行 gf gen dao', value: 'runDao' },
-  { label: '强制覆盖', value: 'forcedCover' },
-];
-
-const gridColsOptions = [
-  { label: '一行一列', value: 1 },
-  { label: '一行两列', value: 2 },
-  { label: '一行三列', value: 3 },
-  { label: '一行四列', value: 4 },
-];
+const gridColsOptions = computed(() => [
+  { label: $t('dev.texts.oneColumnPerRow'), value: 1 },
+  { label: $t('dev.texts.twoColumnsPerRow'), value: 2 },
+  { label: $t('dev.texts.threeColumnsPerRow'), value: 3 },
+  { label: $t('dev.texts.fourColumnsPerRow'), value: 4 },
+]);
 
 const currentStep = ref(0);
 const sourceMode = ref<SourceMode>('existing');
@@ -137,7 +148,7 @@ const options = reactive({
 
 const tableSelectOptions = computed(() =>
   tableOptions.value.map((item) => ({
-    label: `${item.tableName} (${item.tableComment || '未设置表说明'})`,
+    label: `${item.tableName} (${item.tableComment || $t('dev.texts.noTableDescription')})`,
     value: item.tableName,
   })),
 );
@@ -270,9 +281,7 @@ function inferModuleName(tableName: string) {
 
 function tableColumnToField(column: GenApi.ColumnItem): VisualField {
   const designType = guessDesignType(column.sqlType, column.name);
-  const config = (designTypes[designType] || designTypes.string) as NonNullable<
-    (typeof designTypes)[string]
-  >;
+  const config = (designTypes.value[designType] || designTypes.value.string) as DesignTypeConfig;
   return {
     comment: column.comment || column.name,
     dbType: column.sqlType,
@@ -297,9 +306,7 @@ function tableColumnToField(column: GenApi.ColumnItem): VisualField {
 
 function masterColumnToField(column: GenApi.MasterColumn): VisualField {
   const designType = formModeToDesignType(column.formMode, column.sqlType, column.name);
-  const config = (designTypes[designType] || designTypes.string) as NonNullable<
-    (typeof designTypes)[string]
-  >;
+  const config = (designTypes.value[designType] || designTypes.value.string) as DesignTypeConfig;
   return {
     comment: column.dc || column.name,
     dbType: column.sqlType,
@@ -430,15 +437,15 @@ function parseSqlLength(sqlType: string) {
 
 function validateSourceStep() {
   if (sourceMode.value === 'existing' && !formData.tableName) {
-    message.warning('请选择已有表');
+    message.warning($t('dev.texts.selectAnExistingTable'));
     return false;
   }
   if (sourceMode.value === 'create' && !formData.tableName) {
-    message.warning('请先创建并导入新表');
+    message.warning($t('dev.texts.createAndImportANewTableFirst'));
     return false;
   }
   if (sourceMode.value === 'history' && !formData.id) {
-    message.warning('请选择历史记录');
+    message.warning($t('dev.texts.selectAHistoryRecord'));
     return false;
   }
   return true;
@@ -452,7 +459,7 @@ function validateBasicStep() {
     !formData.businessName ||
     !formData.varName
   ) {
-    message.warning('请补齐基础配置');
+    message.warning($t('dev.texts.completeTheBasicConfiguration'));
     return false;
   }
   return true;
@@ -460,17 +467,17 @@ function validateBasicStep() {
 
 function validateFields() {
   if (fields.value.length === 0) {
-    message.warning('请至少配置一个字段');
+    message.warning($t('dev.texts.configureAtLeastOneField'));
     return false;
   }
   const names = new Set<string>();
   for (const field of fields.value) {
     if (!field.name || !field.dbType) {
-      message.warning('字段名和数据库类型不能为空');
+      message.warning($t('dev.texts.fieldNameAndDatabaseTypeAreRequired'));
       return false;
     }
     if (names.has(field.name)) {
-      message.warning(`字段 ${field.name} 重复`);
+      message.warning($t('dev.texts.fieldArg0IsDuplicated', { arg0: field.name }));
       return false;
     }
     names.add(field.name);
@@ -545,7 +552,7 @@ async function handleExecute() {
     const id = await saveConfig();
     if (!id) return;
     await executeGenCodeApi(id);
-    message.success('代码生成成功');
+    message.success($t('dev.texts.codeGeneratedSuccessfully'));
   } finally {
     executeLoading.value = false;
   }
@@ -596,7 +603,11 @@ onMounted(() => {
           <a-alert
             class="visual-warning"
             closable
-            message="生成后需重启后端服务才能生效。若勾选了「生成前运行 gf gen dao」，请确保 hack/config.yaml 与 manifest/config/config.yaml 的数据库连接配置一致。"
+            :message="
+              $t(
+                'dev.texts.restartTheBackendServiceAfterGenerationForTheChangesToTakeEffectIfRunGfG',
+              )
+            "
             show-icon
             type="warning"
           />
@@ -625,7 +636,7 @@ onMounted(() => {
             v-model:value="sourceForm.tableName"
             class="visual-main-select"
             :options="tableSelectOptions"
-            placeholder="搜索并选择数据库表..."
+            :placeholder="$t('dev.texts.searchAndSelectADatabaseTable')"
             show-search
             @change="handleExistingTableChange"
           />
@@ -634,81 +645,96 @@ onMounted(() => {
             v-else-if="sourceMode === 'create'"
             class="visual-step-panel"
             size="small"
-            title="从零建表"
+            :title="$t('dev.texts.createANewTable')"
           >
             <CreateTableDesigner @created="handleTableCreated" />
           </a-card>
 
-          <a-card v-else class="visual-step-panel" size="small" title="历史记录">
+          <a-card v-else class="visual-step-panel" size="small" :title="$t('dev.texts.history')">
             <HistoryList @select="handleHistorySelect" />
           </a-card>
         </section>
 
         <section v-show="currentStep === 1" class="visual-step-content">
           <a-form :label-col="{ flex: '90px' }" label-align="left" layout="horizontal">
-            <a-divider orientation="left">基础配置</a-divider>
+            <a-divider orientation="left">{{ $t('dev.texts.basicConfiguration') }}</a-divider>
             <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item label="生成类型" required>
+              <a-form-item :label="$t('dev.texts.generationType')" required>
                 <a-select v-model:value="formData.genType" :options="selects.genTypes" />
               </a-form-item>
-              <a-form-item label="实体命名" required>
-                <a-input v-model:value="formData.varName" placeholder="如 CmsArticle" />
+              <a-form-item :label="$t('dev.texts.entityName')" required>
+                <a-input
+                  v-model:value="formData.varName"
+                  :placeholder="$t('dev.texts.forExampleCmsarticle')"
+                />
               </a-form-item>
-              <a-form-item label="数据库">
+              <a-form-item :label="$t('dev.texts.database')">
                 <a-input value="default" disabled />
               </a-form-item>
-              <a-form-item label="数据库表">
+              <a-form-item :label="$t('dev.texts.databaseTable2')">
                 <a-input v-model:value="formData.tableName" disabled />
               </a-form-item>
               <a-form-item label="Schema">
                 <a-input v-model:value="formData.schemaName" disabled />
               </a-form-item>
-              <a-form-item label="表说明">
-                <a-input v-model:value="formData.tableComment" placeholder="如 文章" />
+              <a-form-item :label="$t('dev.texts.tableDescription')">
+                <a-input
+                  v-model:value="formData.tableComment"
+                  :placeholder="$t('dev.texts.forExampleArticle')"
+                />
               </a-form-item>
-              <a-form-item label="模块名称" required>
-                <a-input v-model:value="formData.moduleName" placeholder="如 cms" />
+              <a-form-item :label="$t('dev.texts.moduleName')" required>
+                <a-input
+                  v-model:value="formData.moduleName"
+                  :placeholder="$t('dev.texts.forExampleCms')"
+                />
               </a-form-item>
-              <a-form-item label="业务名称" required>
-                <a-input v-model:value="formData.businessName" placeholder="如 文章" />
+              <a-form-item :label="$t('dev.texts.businessName')" required>
+                <a-input
+                  v-model:value="formData.businessName"
+                  :placeholder="$t('dev.texts.forExampleArticle')"
+                />
               </a-form-item>
             </div>
 
-            <a-divider orientation="left">高级设置</a-divider>
+            <a-divider orientation="left">{{ $t('dev.texts.advancedSettings') }}</a-divider>
             <a-checkbox-group v-model:value="options.autoOps" :options="autoOpsOptions" />
 
-            <a-divider orientation="left">菜单配置</a-divider>
+            <a-divider orientation="left">{{ $t('dev.texts.menuConfiguration') }}</a-divider>
             <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item label="上级菜单">
+              <a-form-item :label="$t('dev.texts.parentMenu')">
                 <a-tree-select
                   v-model:value="options.menu.pid"
                   :tree-data="menuTree"
                   allow-clear
-                  placeholder="请选择上级菜单"
+                  :placeholder="$t('dev.texts.selectAParentMenu')"
                   show-search
                   tree-node-filter-prop="title"
                 />
               </a-form-item>
-              <a-form-item label="菜单名称">
-                <a-input v-model:value="options.menu.name" placeholder="默认使用业务名称" />
+              <a-form-item :label="$t('dev.texts.menuName')">
+                <a-input
+                  v-model:value="options.menu.name"
+                  :placeholder="$t('dev.texts.defaultsToTheBusinessName')"
+                />
               </a-form-item>
-              <a-form-item label="菜单图标">
+              <a-form-item :label="$t('dev.texts.menuIcon')">
                 <IconPicker v-model="options.menu.icon" :page-size="48" prefix="lucide" />
               </a-form-item>
-              <a-form-item label="菜单排序">
+              <a-form-item :label="$t('dev.texts.menuOrder')">
                 <a-input-number v-model:value="options.menu.sort" class="w-full" :min="0" />
               </a-form-item>
             </div>
 
-            <a-divider orientation="left">页面设置</a-divider>
+            <a-divider orientation="left">{{ $t('dev.texts.pageSettings') }}</a-divider>
             <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item label="表单栅格">
+              <a-form-item :label="$t('dev.texts.formGrid')">
                 <a-select
                   v-model:value="options.presetStep.formGridCols"
                   :options="gridColsOptions"
                 />
               </a-form-item>
-              <a-form-item label="树名称字段">
+              <a-form-item :label="$t('dev.texts.treeTitleField')">
                 <a-select
                   v-model:value="options.tree.titleColumn"
                   :options="fieldNameOptions"
@@ -716,7 +742,7 @@ onMounted(() => {
                   show-search
                 />
               </a-form-item>
-              <a-form-item label="树父级字段">
+              <a-form-item :label="$t('dev.texts.treeParentField')">
                 <a-select
                   v-model:value="options.tree.pidColumn"
                   :options="fieldNameOptions"
@@ -732,7 +758,11 @@ onMounted(() => {
           <a-alert
             v-if="hasRemoteFieldsWithoutConfig"
             class="mb-4"
-            message="存在远程选择字段未配置关联表、显示字段或值字段。"
+            :message="
+              $t(
+                'dev.texts.someRemoteSelectionFieldsDoNotHaveARelatedTableDisplayFieldOrValueFieldC',
+              )
+            "
             show-icon
             type="warning"
           />
@@ -758,18 +788,22 @@ onMounted(() => {
 
       <div class="visual-footer">
         <a-space>
-          <a-button @click="router.push('/dev/gen')">返回列表</a-button>
-          <a-button :disabled="currentStep === 0" @click="currentStep -= 1">上一步</a-button>
+          <a-button @click="router.push('/dev/gen')">{{ $t('dev.texts.backToList') }}</a-button>
+          <a-button :disabled="currentStep === 0" @click="currentStep -= 1">
+            {{ $t('dev.texts.previous') }}
+          </a-button>
         </a-space>
         <a-space>
-          <a-button v-if="currentStep < 2" type="primary" @click="handleNext">下一步</a-button>
+          <a-button v-if="currentStep < 2" type="primary" @click="handleNext">
+            {{ $t('dev.texts.next') }}
+          </a-button>
           <a-button
             v-if="currentStep === 2"
             :loading="previewLoading"
             type="primary"
             @click="handlePreview"
           >
-            预览代码
+            {{ $t('dev.texts.previewCode') }}
           </a-button>
           <a-button
             v-if="currentStep === 3"
@@ -777,7 +811,7 @@ onMounted(() => {
             type="primary"
             @click="handleExecute"
           >
-            执行生成
+            {{ $t('dev.texts.generateCode') }}
           </a-button>
         </a-space>
       </div>

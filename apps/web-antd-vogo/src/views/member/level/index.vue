@@ -1,16 +1,17 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
-import { message, Modal } from "ant-design-vue";
+import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteMemberLevelApi,
   editMemberLevelApi,
   getMemberLevelListApi,
   type MemberApi,
-} from "#/api/member/member";
+} from '#/api/member/member';
+import { $t } from '#/locales';
 
-defineOptions({ name: "TenantMemberLevel" });
+defineOptions({ name: 'TenantMemberLevel' });
 
 const loading = ref(false);
 const saving = ref(false);
@@ -18,23 +19,23 @@ const editOpen = ref(false);
 const dataSource = ref<MemberApi.LevelItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const form = reactive<MemberApi.LevelEditParams>({
-  code: "",
+  code: '',
   discount: 1,
-  name: "",
+  name: '',
   pointsMin: 0,
   sort: 0,
   status: 1,
 });
 
-const columns = [
-  { dataIndex: "name", title: "等级名称" },
-  { dataIndex: "code", title: "编码", width: 140 },
-  { dataIndex: "pointsMin", title: "最低积分", width: 120 },
-  { dataIndex: "discount", title: "折扣", width: 100 },
-  { dataIndex: "status", title: "状态", width: 100 },
-  { dataIndex: "sort", title: "排序", width: 80 },
-  { fixed: "right" as const, key: "action", title: "操作", width: 150 },
-];
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('member.level.name') },
+  { dataIndex: 'code', title: $t('member.level.code'), width: 140 },
+  { dataIndex: 'pointsMin', title: $t('member.level.minPoints'), width: 120 },
+  { dataIndex: 'discount', title: $t('member.level.discount'), width: 100 },
+  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('member.common.sort'), width: 80 },
+  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
+]);
 
 async function loadData() {
   loading.value = true;
@@ -52,12 +53,12 @@ async function loadData() {
 
 function resetForm() {
   Object.assign(form, {
-    code: "",
+    code: '',
     discount: 1,
     id: undefined,
-    name: "",
+    name: '',
     pointsMin: 0,
-    remark: "",
+    remark: '',
     sort: 0,
     status: 1,
   });
@@ -77,7 +78,7 @@ async function handleSave() {
   saving.value = true;
   try {
     await editMemberLevelApi(form);
-    message.success("操作成功");
+    message.success($t('member.common.operationSuccess'));
     editOpen.value = false;
     await loadData();
   } finally {
@@ -87,11 +88,11 @@ async function handleSave() {
 
 function handleDelete(record: MemberApi.LevelItem) {
   Modal.confirm({
-    content: `确定要删除等级"${record.name}"吗？`,
-    title: "确认删除",
+    content: $t('member.level.deleteConfirm', { name: record.name }),
+    title: $t('member.list.confirmDelete'),
     async onOk() {
       await deleteMemberLevelApi([record.id]);
-      message.success("操作成功");
+      message.success($t('member.common.operationSuccess'));
       await loadData();
     },
   });
@@ -110,8 +111,8 @@ onMounted(loadData);
   <div class="p-4">
     <a-card>
       <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">会员等级</span>
-        <a-button type="primary" @click="handleAdd">新增等级</a-button>
+        <span class="text-lg font-medium">{{ $t('member.level.title') }}</span>
+        <a-button type="primary" @click="handleAdd">{{ $t('member.level.add') }}</a-button>
       </div>
       <a-table
         :columns="columns"
@@ -129,29 +130,42 @@ onMounted(loadData);
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
             <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? "正常" : "停用" }}
+              {{ record.status === 1 ? $t('member.common.enabled') : $t('member.common.disabled') }}
             </a-tag>
           </template>
           <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">编辑</a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">删除</a-button>
+            <a-button size="small" type="link" @click="handleEdit(record)">
+{{
+              $t('member.common.edit')
+            }}
+</a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+{{
+              $t('member.common.delete')
+            }}
+</a-button>
           </template>
         </template>
       </a-table>
     </a-card>
 
-    <a-modal v-model:open="editOpen" :confirm-loading="saving" title="会员等级" @ok="handleSave">
+    <a-modal
+      v-model:open="editOpen"
+      :confirm-loading="saving"
+      :title="$t('member.level.title')"
+      @ok="handleSave"
+    >
       <a-form :model="form" layout="vertical">
-        <a-form-item label="等级名称" required>
+        <a-form-item :label="$t('member.level.name')" required>
           <a-input v-model:value="form.name" />
         </a-form-item>
-        <a-form-item label="编码" required>
+        <a-form-item :label="$t('member.level.code')" required>
           <a-input v-model:value="form.code" />
         </a-form-item>
-        <a-form-item label="最低积分">
+        <a-form-item :label="$t('member.level.minPoints')">
           <a-input-number v-model:value="form.pointsMin" class="w-full" :min="0" />
         </a-form-item>
-        <a-form-item label="折扣">
+        <a-form-item :label="$t('member.level.discount')">
           <a-input-number
             v-model:value="form.discount"
             class="w-full"
@@ -160,10 +174,10 @@ onMounted(loadData);
             :step="0.01"
           />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="$t('member.common.status')">
           <a-radio-group v-model:value="form.status">
-            <a-radio :value="1">正常</a-radio>
-            <a-radio :value="0">停用</a-radio>
+            <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
+            <a-radio :value="0">{{ $t('member.common.disabled') }}</a-radio>
           </a-radio-group>
         </a-form-item>
       </a-form>

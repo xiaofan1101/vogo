@@ -19,7 +19,7 @@ describe('role validity', () => {
     expect(apiSource).toContain('return response.menuIds;');
     expect(editSource).toContain("type ValidityMode = 'limited' | 'permanent'");
     expect(editSource).toContain('<a-range-picker');
-    expect(editSource).toContain('永久有效');
+    expect(editSource).toContain("$t('system.texts.permanent')");
     expect(listSource).toContain("dataIndex: 'effectiveStatus'");
     expect(listSource).toContain("key: 'validity'");
     expect(listSource).toContain('effectiveStatus: searchForm.effectiveStatus');
@@ -36,7 +36,7 @@ describe('role validity', () => {
     expect(apiSource).toContain('isBuiltin: boolean');
     expect(roleEditSource).toContain(':disabled="record?.isBuiltin"');
     expect(roleEditSource).toContain("record?.code === 'superadmin'");
-    expect(roleListSource).toContain('内置角色');
+    expect(roleListSource).toContain("$t('system.texts.builtInRole')");
     expect(roleListSource).toContain(':disabled="record.code === \'superadmin\'"');
     expect(roleListSource).toContain('v-if="!record.isBuiltin"');
     expect(userApiSource).toContain('isPlatformSuperAdmin: boolean');

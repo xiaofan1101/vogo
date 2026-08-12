@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from 'vue';
 
-import { editDictTypeApi, type DictTypeApi } from "#/api/system/dict-type";
+import { message } from 'ant-design-vue';
 
-import { message } from "ant-design-vue";
+import { type DictTypeApi, editDictTypeApi } from '#/api/system/dict-type';
+import { $t } from '#/locales';
 
-defineOptions({ name: "DictTypeEdit" });
+defineOptions({ name: 'DictTypeEdit' });
 
 const props = defineProps<{
   record?: DictTypeApi.Item;
@@ -15,22 +16,22 @@ const emit = defineEmits<{
   success: [];
 }>();
 
-const open = defineModel<boolean>("open", { default: false });
+const open = defineModel<boolean>('open', { default: false });
 
 const confirmLoading = ref(false);
 const formRef = ref();
 const formState = ref<DictTypeApi.EditParams>({
-  name: "",
-  type: "",
+  name: '',
+  type: '',
   sort: 0,
   status: 1,
-  remark: "",
+  remark: '',
 });
 
-const rules = {
-  name: [{ message: "请输入字典名称", required: true, trigger: "blur" }],
-  type: [{ message: "请输入字典类型", required: true, trigger: "blur" }],
-};
+const rules = computed(() => ({
+  name: [{ message: $t('system.texts.enterADictionaryName'), required: true, trigger: 'blur' }],
+  type: [{ message: $t('system.texts.enterADictionaryType'), required: true, trigger: 'blur' }],
+}));
 
 watch(open, async (val) => {
   if (val) {
@@ -46,9 +47,9 @@ watch(open, async (val) => {
       };
     } else {
       formState.value = {
-        name: "",
-        type: "",
-        remark: "",
+        name: '',
+        type: '',
+        remark: '',
         sort: 0,
         status: 1,
       };
@@ -61,9 +62,9 @@ async function handleOk() {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
     await editDictTypeApi(formState.value);
-    message.success("操作成功");
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
-    emit("success");
+    emit('success');
   } finally {
     confirmLoading.value = false;
   }
@@ -74,32 +75,42 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑字典类型' : '新增字典类型'"
+    :title="record ? $t('system.texts.editDictionaryType') : $t('system.texts.addDictionaryType')"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="字典名称" name="name">
-        <a-input v-model:value="formState.name" placeholder="请输入字典名称" />
+      <a-form-item :label="$t('system.texts.dictionaryName')" name="name">
+        <a-input
+          v-model:value="formState.name"
+          :placeholder="$t('system.texts.enterADictionaryName')"
+        />
       </a-form-item>
-      <a-form-item label="字典类型" name="type">
-        <a-input v-model:value="formState.type" placeholder="请输入字典类型" />
+      <a-form-item :label="$t('system.texts.dictionaryType')" name="type">
+        <a-input
+          v-model:value="formState.type"
+          :placeholder="$t('system.texts.enterADictionaryType')"
+        />
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
-        <a-select v-model:value="formState.status" placeholder="请选择状态">
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="0">停用</a-select-option>
+      <a-form-item :label="$t('system.texts.status')" name="status">
+        <a-select v-model:value="formState.status" :placeholder="$t('system.texts.selectAStatus')">
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

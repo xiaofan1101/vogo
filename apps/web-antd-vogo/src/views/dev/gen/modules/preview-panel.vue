@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch } from 'vue';
 
-import { message } from "ant-design-vue";
+import { message } from 'ant-design-vue';
 
-import { type GenApi } from "#/api/dev/gen";
+import { type GenApi } from '#/api/dev/gen';
+import { $t } from '#/locales';
 
-defineOptions({ name: "PreviewPanel" });
+defineOptions({ name: 'PreviewPanel' });
 
 const props = defineProps<{
   executeLoading?: boolean;
@@ -18,7 +19,7 @@ const emit = defineEmits<{
   preview: [];
 }>();
 
-const activePath = ref("");
+const activePath = ref('');
 
 const activeFile = computed(
   () => props.files.find((file) => file.path === activePath.value) || props.files[0],
@@ -28,7 +29,7 @@ watch(
   () => props.files,
   (files) => {
     if (files.length > 0 && !files.some((file) => file.path === activePath.value)) {
-      activePath.value = files[0]?.path || "";
+      activePath.value = files[0]?.path || '';
     }
   },
   { immediate: true },
@@ -37,7 +38,7 @@ watch(
 async function handleCopy() {
   if (!activeFile.value?.content) return;
   await navigator.clipboard.writeText(activeFile.value.content);
-  message.success("复制成功");
+  message.success($t('dev.texts.copiedSuccessfully'));
 }
 </script>
 
@@ -45,18 +46,27 @@ async function handleCopy() {
   <div class="preview-panel">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <div class="text-base font-medium">预览生成</div>
-        <div class="mt-1 text-xs text-gray-500">先预览代码，再确认写入到项目目录。</div>
+        <div class="text-base font-medium">{{ $t('dev.texts.previewAndGenerate') }}</div>
+        <div class="mt-1 text-xs text-gray-500">
+          {{
+            $t('dev.texts.previewTheCodeBeforeConfirmingThatItShouldBeWrittenToTheProjectDirectory')
+          }}
+        </div>
       </div>
       <a-space>
-        <a-button :loading="previewLoading" @click="emit('preview')">预览代码</a-button>
+        <a-button :loading="previewLoading" @click="emit('preview')">
+          {{ $t('dev.texts.previewCode') }}
+        </a-button>
         <a-button :loading="executeLoading" type="primary" @click="emit('execute')">
-          执行生成
+          {{ $t('dev.texts.generateCode') }}
         </a-button>
       </a-space>
     </div>
 
-    <a-empty v-if="files.length === 0" description="还没有预览文件，请点击预览代码" />
+    <a-empty
+      v-if="files.length === 0"
+      :description="$t('dev.texts.noPreviewFilesYetClickPreviewCode')"
+    />
     <template v-else>
       <a-tabs v-model:active-key="activePath">
         <a-tab-pane v-for="file in files" :key="file.path" :tab="file.name" />
@@ -64,7 +74,7 @@ async function handleCopy() {
 
       <div class="preview-panel__path">
         <span>{{ activeFile?.path }}</span>
-        <a-button size="small" @click="handleCopy">复制</a-button>
+        <a-button size="small" @click="handleCopy">{{ $t('dev.texts.copy') }}</a-button>
       </div>
       <pre class="preview-panel__code">{{ activeFile?.content }}</pre>
     </template>

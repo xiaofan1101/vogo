@@ -9,6 +9,7 @@ import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { getPostListApi, type PostApi } from '#/api/system/post';
 import { getRoleListApi, type RoleApi } from '#/api/system/role';
 import { editUserApi, type UserApi } from '#/api/system/user';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'UserEdit' });
 
@@ -67,11 +68,11 @@ const isPlatformSuperAdminLocked = computed(
     (isPlatformSuperAdmin.value && !currentIsPlatformSuperAdmin.value),
 );
 
-const rules = {
-  username: [{ message: '请输入用户名', required: true, trigger: 'blur' }],
-};
+const rules = computed(() => ({
+  username: [{ message: $t('system.texts.enterAUsername'), required: true, trigger: 'blur' }],
+}));
 
-/** 构建部门树 */
+/** Build the department tree. */
 function buildDeptTree(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   return list.map((item) => ({
     children: item.children ? buildDeptTree(item.children) : [],
@@ -80,7 +81,7 @@ function buildDeptTree(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   }));
 }
 
-/** 加载下拉数据 */
+/** Load form options. */
 async function loadOptions() {
   const [deptData, roleData, postData] = await Promise.all([
     getDeptListApi(),
@@ -153,12 +154,12 @@ async function handleOk() {
       !formState.value.validFrom &&
       !formState.value.validUntil
     ) {
-      message.warning('请至少设置生效时间或失效时间');
+      message.warning($t('system.texts.setAtLeastAnEffectiveTimeOrAnExpirationTime'));
       return;
     }
     confirmLoading.value = true;
     await editUserApi(formState.value);
-    message.success('操作成功');
+    message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
   } finally {
@@ -171,51 +172,60 @@ async function handleOk() {
   <a-modal
     v-model:open="open"
     :confirm-loading="confirmLoading"
-    :title="record ? '编辑用户' : '新增用户'"
+    :title="record ? $t('system.texts.editUser') : $t('system.texts.addUser')"
     :width="640"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item label="用户名" name="username">
+      <a-form-item :label="$t('system.texts.username')" name="username">
         <a-input
           v-model:value="formState.username"
           :disabled="!!record"
-          placeholder="请输入用户名"
+          :placeholder="$t('system.texts.enterAUsername')"
         />
       </a-form-item>
-      <a-form-item v-if="!record" label="密码" name="password">
-        <a-input-password v-model:value="formState.password" placeholder="请输入密码" />
+      <a-form-item v-if="!record" :label="$t('system.texts.password')" name="password">
+        <a-input-password
+          v-model:value="formState.password"
+          :placeholder="$t('system.texts.enterAPassword')"
+        />
       </a-form-item>
-      <a-form-item label="姓名" name="realName">
-        <a-input v-model:value="formState.realName" placeholder="请输入姓名" />
+      <a-form-item :label="$t('system.texts.name')" name="realName">
+        <a-input v-model:value="formState.realName" :placeholder="$t('system.texts.enterAName')" />
       </a-form-item>
-      <a-form-item label="性别" name="gender">
+      <a-form-item :label="$t('system.texts.gender')" name="gender">
         <a-radio-group v-model:value="formState.gender">
-          <a-radio :value="1">男</a-radio>
-          <a-radio :value="2">女</a-radio>
+          <a-radio :value="1">{{ $t('system.texts.male') }}</a-radio>
+          <a-radio :value="2">{{ $t('system.texts.female') }}</a-radio>
         </a-radio-group>
       </a-form-item>
-      <a-form-item label="手机号" name="phone">
-        <a-input v-model:value="formState.phone" placeholder="请输入手机号" />
+      <a-form-item :label="$t('system.texts.mobileNumber')" name="phone">
+        <a-input
+          v-model:value="formState.phone"
+          :placeholder="$t('system.texts.enterAMobileNumber')"
+        />
       </a-form-item>
-      <a-form-item label="邮箱" name="email">
-        <a-input v-model:value="formState.email" placeholder="请输入邮箱" />
+      <a-form-item :label="$t('system.texts.email')" name="email">
+        <a-input
+          v-model:value="formState.email"
+          :placeholder="$t('system.texts.enterAnEmailAddress')"
+        />
       </a-form-item>
-      <a-form-item label="部门" name="deptId">
+      <a-form-item :label="$t('system.texts.department')" name="deptId">
         <a-tree-select
           v-model:value="formState.deptId"
           :tree-data="deptTree"
           allow-clear
-          placeholder="请选择部门"
+          :placeholder="$t('system.texts.selectADepartment')"
           tree-default-expand-all
         />
       </a-form-item>
-      <a-form-item label="角色" name="roleIds">
+      <a-form-item :label="$t('system.texts.role')" name="roleIds">
         <a-select
           v-model:value="formState.roleIds"
           :disabled="isPlatformSuperAdminLocked"
           mode="multiple"
-          placeholder="请选择角色"
+          :placeholder="$t('system.texts.selectARole')"
         >
           <a-select-option
             v-for="role in roleList"
@@ -227,50 +237,52 @@ async function handleOk() {
           </a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="可见部门" name="deptScopeIds">
+      <a-form-item :label="$t('system.texts.visibleDepartments')" name="deptScopeIds">
         <a-tree-select
           v-model:value="formState.deptScopeIds"
           :tree-data="deptTree"
           allow-clear
           multiple
-          placeholder="可额外查看所选部门及其子部门的数据"
+          :placeholder="
+            $t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')
+          "
           tree-checkable
           tree-default-expand-all
         />
       </a-form-item>
-      <a-form-item label="岗位" name="postIds">
-        <a-select v-model:value="formState.postIds" placeholder="请选择岗位">
+      <a-form-item :label="$t('system.texts.post')" name="postIds">
+        <a-select v-model:value="formState.postIds" :placeholder="$t('system.texts.selectAPost')">
           <a-select-option v-for="post in postList" :key="post.id" :value="String(post.id)">
             {{ post.name }}
           </a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="排序" name="sort">
+      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
         <a-input-number
           v-model:value="formState.sort"
           :min="0"
-          placeholder="请输入排序"
+          :placeholder="$t('system.texts.enterASortOrder')"
           style="width: 100%"
         />
       </a-form-item>
-      <a-form-item label="状态" name="status">
+      <a-form-item :label="$t('system.texts.status')" name="status">
         <a-select
           v-model:value="formState.status"
           :disabled="isPlatformSuperAdminLocked"
-          placeholder="请选择状态"
+          :placeholder="$t('system.texts.selectAStatus')"
         >
-          <a-select-option :value="1">正常</a-select-option>
-          <a-select-option :value="2">停用</a-select-option>
+          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
         </a-select>
       </a-form-item>
-      <a-form-item label="账号有效期">
+      <a-form-item :label="$t('system.texts.accountValidity')">
         <a-space direction="vertical" class="w-full">
           <a-segmented
             v-model:value="validityMode"
             :disabled="isPlatformSuperAdminLocked"
             :options="[
-              { label: '永久有效', value: 'permanent' },
-              { label: '指定有效期', value: 'limited' },
+              { label: $t('system.texts.permanent'), value: 'permanent' },
+              { label: $t('system.texts.customValidityPeriod'), value: 'limited' },
             ]"
             @change="handleValidityModeChange"
           />
@@ -279,15 +291,22 @@ async function handleOk() {
             v-model:value="validityRange"
             :allow-empty="[true, true]"
             :disabled="isPlatformSuperAdminLocked"
-            :placeholder="['生效时间（可留空）', '失效时间（可留空）']"
+            :placeholder="[
+              $t('system.texts.effectiveTimeOptional'),
+              $t('system.texts.expirationTimeOptional'),
+            ]"
             class="w-full"
             show-time
             value-format="YYYY-MM-DD HH:mm:ss"
           />
         </a-space>
       </a-form-item>
-      <a-form-item label="备注" name="remark">
-        <a-textarea v-model:value="formState.remark" :rows="3" placeholder="请输入备注" />
+      <a-form-item :label="$t('system.texts.remarks')" name="remark">
+        <a-textarea
+          v-model:value="formState.remark"
+          :rows="3"
+          :placeholder="$t('system.texts.enterRemarks')"
+        />
       </a-form-item>
     </a-form>
   </a-modal>

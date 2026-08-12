@@ -541,13 +541,15 @@ CREATE TABLE shared.sys_security_account_lock (
 CREATE TABLE shared.tenant_member (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    user_id character varying(10) NOT NULL,
     username character varying(100) NOT NULL,
     phone character varying(32) DEFAULT ''::character varying NOT NULL,
     email character varying(160) DEFAULT ''::character varying NOT NULL,
     password character varying(255) NOT NULL,
     nickname character varying(100) DEFAULT ''::character varying NOT NULL,
-    avatar character varying(512) DEFAULT ''::character varying NOT NULL,
+    real_name character varying(100) DEFAULT ''::character varying NOT NULL,
     gender smallint DEFAULT 0 NOT NULL,
+    birthday date,
     level_id bigint,
     points bigint DEFAULT 0 NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
@@ -561,7 +563,9 @@ CREATE TABLE shared.tenant_member (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_pkey PRIMARY KEY (id)
+    avatar_attachment_id bigint,
+    CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]')
 );
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
@@ -720,6 +724,7 @@ CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (statu
 CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_member_email ON shared.tenant_member USING btree (tenant_id, lower((email)::text)) WHERE ((deleted_at IS NULL) AND ((email)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((deleted_at IS NULL) AND ((phone)::text <> ''::text));
+CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
 CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btree (tenant_id, lower((username)::text)) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_level indexes
 CREATE INDEX idx_tenant_member_level_tenant ON shared.tenant_member_level USING btree (tenant_id);
@@ -910,6 +915,10 @@ COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON TABLE shared.sys_security_account_lock IS '安全账号锁定表';
 COMMENT ON TABLE shared.tenant_member IS '租户业务会员表';
+COMMENT ON COLUMN shared.tenant_member.user_id IS '租户内唯一且不可复用的业务用户ID';
+COMMENT ON COLUMN shared.tenant_member.real_name IS '会员真实姓名';
+COMMENT ON COLUMN shared.tenant_member.birthday IS '会员出生日期';
+COMMENT ON COLUMN shared.tenant_member.avatar_attachment_id IS '会员头像附件ID';
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';

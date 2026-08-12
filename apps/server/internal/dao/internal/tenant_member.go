@@ -21,54 +21,60 @@ type TenantMemberDao struct {
 
 // TenantMemberColumns defines and stores column names for the table tenant_member.
 type TenantMemberColumns struct {
-	Id          string //
-	TenantId    string //
-	Username    string //
-	Phone       string //
-	Email       string //
-	Password    string //
-	Nickname    string //
-	Avatar      string //
-	Gender      string //
-	LevelId     string //
-	Points      string //
-	Status      string //
-	RegisterAt  string //
-	RegisterIp  string //
-	LastLoginAt string //
-	Remark      string //
-	CreatedBy   string //
-	UpdatedBy   string //
-	DeletedBy   string //
-	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
+	Id                 string //
+	TenantId           string //
+	UserId             string // 租户内唯一且不可复用的业务用户ID
+	Username           string //
+	Phone              string //
+	Email              string //
+	Password           string //
+	Nickname           string //
+	RealName           string // 会员真实姓名
+	Gender             string //
+	Birthday           string // 会员出生日期
+	LevelId            string //
+	Points             string //
+	Status             string //
+	RegisterAt         string //
+	RegisterIp         string //
+	LastLoginAt        string //
+	Remark             string //
+	CreatedBy          string //
+	UpdatedBy          string //
+	DeletedBy          string //
+	CreatedAt          string //
+	UpdatedAt          string //
+	DeletedAt          string //
+	AvatarAttachmentId string // 会员头像附件ID
 }
 
 // tenantMemberColumns holds the columns for the table tenant_member.
 var tenantMemberColumns = TenantMemberColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	Username:    "username",
-	Phone:       "phone",
-	Email:       "email",
-	Password:    "password",
-	Nickname:    "nickname",
-	Avatar:      "avatar",
-	Gender:      "gender",
-	LevelId:     "level_id",
-	Points:      "points",
-	Status:      "status",
-	RegisterAt:  "register_at",
-	RegisterIp:  "register_ip",
-	LastLoginAt: "last_login_at",
-	Remark:      "remark",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
-	DeletedBy:   "deleted_by",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
+	Id:                 "id",
+	TenantId:           "tenant_id",
+	UserId:             "user_id",
+	Username:           "username",
+	Phone:              "phone",
+	Email:              "email",
+	Password:           "password",
+	Nickname:           "nickname",
+	RealName:           "real_name",
+	Gender:             "gender",
+	Birthday:           "birthday",
+	LevelId:            "level_id",
+	Points:             "points",
+	Status:             "status",
+	RegisterAt:         "register_at",
+	RegisterIp:         "register_ip",
+	LastLoginAt:        "last_login_at",
+	Remark:             "remark",
+	CreatedBy:          "created_by",
+	UpdatedBy:          "updated_by",
+	DeletedBy:          "deleted_by",
+	CreatedAt:          "created_at",
+	UpdatedAt:          "updated_at",
+	DeletedAt:          "deleted_at",
+	AvatarAttachmentId: "avatar_attachment_id",
 }
 
 // NewTenantMemberDao creates and returns a new DAO object for table data access.

@@ -24,6 +24,14 @@ func (c *cMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) (res *v
 	return &v1.TenantMemberEditRes{}, err
 }
 
+func (c *cMember) UploadAvatar(ctx context.Context, req *v1.TenantMemberAvatarUploadReq) (*v1.TenantMemberAvatarUploadRes, error) {
+	attachmentId, url, err := service.Member().UploadAvatar(ctx, req.File)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantMemberAvatarUploadRes{AttachmentId: attachmentId, Url: url}, nil
+}
+
 func (c *cMember) Delete(ctx context.Context, req *v1.TenantMemberDeleteReq) (res *v1.TenantMemberDeleteRes, err error) {
 	err = service.Member().Delete(ctx, req.Ids)
 	return &v1.TenantMemberDeleteRes{}, err

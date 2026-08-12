@@ -221,6 +221,7 @@ var (
 						group.Group("/member", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Member.List)
 							group.Bind(admin.Member.Edit)
+							group.Bind(admin.Member.UploadAvatar)
 							group.Bind(admin.Member.Delete)
 							group.Bind(admin.Member.SetStatus)
 							group.Bind(admin.Member.ResetPassword)

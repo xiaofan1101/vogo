@@ -17,6 +17,10 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 			"shared.cms_page":    {"sort", "remark"},
 			"shared.sys_app":     {"sort"},
 			"shared.tenant_member": {
+				"avatar_attachment_id",
+				"user_id",
+				"real_name",
+				"birthday",
 				"register_at",
 				"register_ip",
 			},
@@ -28,6 +32,21 @@ func TestSharedInitSQLBusinessTablesKeepSuitableCommonFields(t *testing.T) {
 				t.Assert(columns[field], true)
 			}
 		}
+	})
+}
+
+func TestSharedInitSQLMemberUserIDIsTenantScopedAndNotReusable(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		content, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		source := string(content)
+
+		t.Assert(strings.Contains(source, "CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);"), true)
+		t.Assert(strings.Contains(source, "CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (user_id)"), false)
+		t.Assert(strings.Contains(source, "CONSTRAINT chk_tenant_member_user_id_format CHECK"), true)
+		t.Assert(strings.Contains(source, "user_id ~ '^[a-z0-9]{10}$'"), true)
+		t.Assert(strings.Contains(source, "user_id ~ '[a-z]'"), true)
+		t.Assert(strings.Contains(source, "user_id ~ '[0-9]'"), true)
 	})
 }
 

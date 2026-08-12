@@ -23,41 +23,57 @@ type TenantMemberListRes struct {
 
 // TenantMemberItem 会员列表项。
 type TenantMemberItem struct {
-	Id          int64  `json:"id,string"`
-	Username    string `json:"username"`
-	Phone       string `json:"phone"`
-	Email       string `json:"email"`
-	Nickname    string `json:"nickname"`
-	Avatar      string `json:"avatar"`
-	Gender      int    `json:"gender"`
-	LevelId     int64  `json:"levelId,string"`
-	LevelName   string `json:"levelName"`
-	Points      int64  `json:"points"`
-	Status      int    `json:"status"`
-	RegisterAt  string `json:"registerAt"`
-	RegisterIp  string `json:"registerIp"`
-	LastLoginAt string `json:"lastLoginAt"`
-	Remark      string `json:"remark"`
-	CreatedAt   string `json:"createdAt"`
+	Id                 int64  `json:"id,string"`
+	UserId             string `json:"userId"`
+	Username           string `json:"username"`
+	Phone              string `json:"phone"`
+	Email              string `json:"email"`
+	Nickname           string `json:"nickname"`
+	RealName           string `json:"realName"`
+	AvatarAttachmentId int64  `json:"avatarAttachmentId,string"`
+	AvatarUrl          string `json:"avatarUrl"`
+	Gender             int    `json:"gender"`
+	Birthday           string `json:"birthday"`
+	LevelId            int64  `json:"levelId,string"`
+	LevelName          string `json:"levelName"`
+	Points             int64  `json:"points"`
+	Status             int    `json:"status"`
+	RegisterAt         string `json:"registerAt"`
+	RegisterIp         string `json:"registerIp"`
+	LastLoginAt        string `json:"lastLoginAt"`
+	Remark             string `json:"remark"`
+	CreatedAt          string `json:"createdAt"`
 }
 
 // TenantMemberEditReq 会员编辑请求。
 type TenantMemberEditReq struct {
-	g.Meta   `path:"/edit" method:"post" tags:"会员管理" summary:"创建或更新会员"`
-	Id       int64  `json:"id"`
-	Username string `json:"username" v:"required#会员账号不能为空"`
-	Phone    string `json:"phone"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Nickname string `json:"nickname"`
-	Avatar   string `json:"avatar"`
-	Gender   int    `json:"gender"`
-	LevelId  int64  `json:"levelId"`
-	Status   int    `json:"status" d:"1"`
-	Remark   string `json:"remark"`
+	g.Meta             `path:"/edit" method:"post" tags:"会员管理" summary:"创建或更新会员"`
+	Id                 int64  `json:"id"`
+	Username           string `json:"username" v:"required#会员账号不能为空"`
+	Phone              string `json:"phone"`
+	Email              string `json:"email"`
+	Password           string `json:"password"`
+	Nickname           string `json:"nickname"`
+	RealName           string `json:"realName" v:"length:0,100#真实姓名不能超过100个字符"`
+	AvatarAttachmentId int64  `json:"avatarAttachmentId"`
+	Gender             int    `json:"gender"`
+	Birthday           string `json:"birthday" v:"length:0,10#出生日期格式无效"`
+	LevelId            int64  `json:"levelId"`
+	Status             int    `json:"status" d:"1"`
+	Remark             string `json:"remark"`
 }
 
 type TenantMemberEditRes struct{}
+
+type TenantMemberAvatarUploadReq struct {
+	g.Meta `path:"/avatar/upload" method:"post" tags:"会员管理" summary:"上传会员头像" mime:"multipart/form-data"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择头像图片"`
+}
+
+type TenantMemberAvatarUploadRes struct {
+	AttachmentId int64  `json:"attachmentId,string"`
+	Url          string `json:"url"`
+}
 
 // TenantMemberDeleteReq 会员删除请求。
 type TenantMemberDeleteReq struct {

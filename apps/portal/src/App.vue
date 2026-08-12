@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import {
   type ArticleItem,
@@ -9,27 +9,35 @@ import {
   getProfileApi,
   type HomeData,
   loginApi,
+  type LoginResult,
+  type MemberProfile,
   registerApi,
-} from "./api";
+} from './api';
 
 const loading = ref(false);
 const authLoading = ref(false);
 const home = ref<HomeData>();
 const articles = ref<ArticleItem[]>([]);
-const member = ref<any>();
-const authMode = ref<"login" | "register">("login");
+const member = ref<LoginResult | MemberProfile>();
+const authMode = ref<'login' | 'register'>('login');
 const authForm = reactive({
-  email: "",
-  nickname: "",
-  password: "",
-  phone: "",
-  username: "",
+  birthday: '',
+  email: '',
+  nickname: '',
+  password: '',
+  phone: '',
+  realName: '',
+  username: '',
 });
 
-const hero = computed(() => findBlock("hero"));
-const features = computed(() => findBlock("features"));
-const pricing = computed(() => findBlock("pricing"));
-const cases = computed(() => home.value?.blocks.filter((item) => item.code.includes("case")) ?? []);
+const hero = computed(() => findBlock('hero'));
+const features = computed(() => findBlock('features'));
+const pricing = computed(() => findBlock('pricing'));
+const cases = computed(() => home.value?.blocks.filter((item) => item.code.includes('case')) ?? []);
+const memberAvatarUrl = computed(() => {
+  const current = member.value;
+  return current && 'avatarUrl' in current ? current.avatarUrl : '';
+});
 
 function findBlock(code: string): BlockItem | undefined {
   return home.value?.blocks.find((item) => item.code === code);
@@ -48,11 +56,11 @@ async function loadData() {
 }
 
 async function loadProfile() {
-  if (!localStorage.getItem("portalToken")) return;
+  if (!localStorage.getItem('portalToken')) return;
   try {
     member.value = await getProfileApi();
   } catch {
-    localStorage.removeItem("portalToken");
+    localStorage.removeItem('portalToken');
     member.value = undefined;
   }
 }
@@ -60,13 +68,14 @@ async function loadProfile() {
 async function handleAuth() {
   authLoading.value = true;
   try {
-    if (authMode.value === "register") {
+    if (authMode.value === 'register') {
       await registerApi(authForm);
-      authMode.value = "login";
+      authMode.value = 'login';
     } else {
       const result = await loginApi(authForm);
-      localStorage.setItem("portalToken", result.accessToken);
+      localStorage.setItem('portalToken', result.accessToken);
       member.value = result;
+      await loadProfile();
     }
   } finally {
     authLoading.value = false;
@@ -74,7 +83,7 @@ async function handleAuth() {
 }
 
 function logout() {
-  localStorage.removeItem("portalToken");
+  localStorage.removeItem('portalToken');
   member.value = undefined;
 }
 
@@ -86,7 +95,7 @@ onMounted(loadData);
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">V</span>
-        <span>{{ home?.site?.systemName || "Vogo SaaS" }}</span>
+        <span>{{ home?.site?.systemName || 'Vogo SaaS' }}</span>
       </div>
       <nav>
         <a href="#product">产品</a>
@@ -95,14 +104,14 @@ onMounted(loadData);
         <a href="#content">内容</a>
         <a v-if="home?.site?.adminEntryEnabled" href="/admin/">后台</a>
       </nav>
-      <a class="nav-action" href="#member">{{ member?.nickname || member?.username || "登录" }}</a>
+      <a class="nav-action" href="#member">{{ member?.nickname || member?.username || '登录' }}</a>
     </header>
 
     <section class="hero">
       <div class="hero-copy">
         <p class="eyebrow">Tenant CMS + Member Portal</p>
-        <h1>{{ hero?.title || "Vogo SaaS 管理平台" }}</h1>
-        <p>{{ hero?.subtitle || "统一租户、官网内容、会员和运维能力。" }}</p>
+        <h1>{{ hero?.title || 'Vogo SaaS 管理平台' }}</h1>
+        <p>{{ hero?.subtitle || '统一租户、官网内容、会员和运维能力。' }}</p>
         <div class="hero-actions">
           <a class="primary-btn" href="#member">立即试用</a>
           <a class="secondary-btn" href="#content">查看内容</a>
@@ -127,8 +136,8 @@ onMounted(loadData);
     <section id="product" class="section">
       <div>
         <p class="eyebrow">Product</p>
-        <h2>{{ features?.title || "核心能力" }}</h2>
-        <p>{{ features?.content || "租户、权限、支付、CMS、会员、运维一体化。" }}</p>
+        <h2>{{ features?.title || '核心能力' }}</h2>
+        <p>{{ features?.content || '租户、权限、支付、CMS、会员、运维一体化。' }}</p>
       </div>
       <div class="feature-grid">
         <article>
@@ -160,8 +169,8 @@ onMounted(loadData);
     <section id="pricing" class="section pricing">
       <div>
         <p class="eyebrow">Pricing</p>
-        <h2>{{ pricing?.title || "灵活套餐" }}</h2>
-        <p>{{ pricing?.content || "按应用能力和资源配额授权给租户。" }}</p>
+        <h2>{{ pricing?.title || '灵活套餐' }}</h2>
+        <p>{{ pricing?.content || '按应用能力和资源配额授权给租户。' }}</p>
       </div>
       <div class="price-card">
         <span>标准版</span>
@@ -206,8 +215,14 @@ onMounted(loadData);
       </div>
       <div class="auth-box">
         <template v-if="member">
-          <h3>{{ member.nickname || member.username }}</h3>
-          <p>当前租户：{{ member.tenantId || member.tenant_id || "-" }}</p>
+          <div class="member-identity">
+            <img v-if="memberAvatarUrl" :src="memberAvatarUrl" alt="会员头像" />
+            <div>
+              <h3>{{ member.nickname || member.username }}</h3>
+              <p>用户ID：{{ member.userId }}</p>
+            </div>
+          </div>
+          <p>当前租户：{{ member.tenantId || '-' }}</p>
           <button class="secondary-btn" type="button" @click="logout">退出登录</button>
         </template>
         <template v-else>
@@ -230,19 +245,31 @@ onMounted(loadData);
           <input v-model="authForm.username" placeholder="账号" />
           <input v-model="authForm.password" placeholder="密码" type="password" />
           <input v-if="authMode === 'register'" v-model="authForm.nickname" placeholder="昵称" />
+          <input
+            v-if="authMode === 'register'"
+            v-model="authForm.realName"
+            placeholder="真实姓名"
+          />
           <input v-if="authMode === 'register'" v-model="authForm.phone" placeholder="手机号" />
+          <input
+            v-if="authMode === 'register'"
+            v-model="authForm.email"
+            placeholder="邮箱"
+            type="email"
+          />
+          <input v-if="authMode === 'register'" v-model="authForm.birthday" type="date" />
           <button
             class="primary-btn full"
             :disabled="authLoading"
             type="button"
             @click="handleAuth"
           >
-            {{ authLoading ? "处理中" : authMode === "login" ? "登录" : "注册" }}
+            {{ authLoading ? '处理中' : authMode === 'login' ? '登录' : '注册' }}
           </button>
         </template>
       </div>
     </section>
 
-    <footer>{{ home?.site?.name || "Vogo" }} © 2026</footer>
+    <footer>{{ home?.site?.name || 'Vogo' }} © 2026</footer>
   </main>
 </template>

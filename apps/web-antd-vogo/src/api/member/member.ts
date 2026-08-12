@@ -3,12 +3,16 @@ import { requestClient } from '#/api/request';
 export namespace MemberApi {
   export interface MemberItem {
     id: string;
+    userId: string;
     username: string;
     phone: string;
     email: string;
     nickname: string;
-    avatar: string;
+    realName: string;
+    avatarAttachmentId: string;
+    avatarUrl: string;
     gender: number;
+    birthday: string;
     levelId: string;
     levelName: string;
     points: number;
@@ -27,8 +31,10 @@ export namespace MemberApi {
     email?: string;
     password?: string;
     nickname?: string;
-    avatar?: string;
+    realName?: string;
+    avatarAttachmentId?: string;
     gender?: number;
+    birthday?: string;
     levelId?: string;
     status?: number;
     remark?: string;
@@ -84,6 +90,11 @@ export namespace MemberApi {
     failed: number;
     errors: string[];
   }
+
+  export interface AvatarUploadResult {
+    attachmentId: string;
+    url: string;
+  }
 }
 
 export async function getMemberListApi(params: Record<string, any>) {
@@ -94,6 +105,14 @@ export async function getMemberListApi(params: Record<string, any>) {
 
 export async function editMemberApi(data: MemberApi.MemberEditParams) {
   return requestClient.post('/admin/member/edit', data);
+}
+
+export async function uploadMemberAvatarApi(file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return requestClient.post<MemberApi.AvatarUploadResult>('/admin/member/avatar/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
 }
 
 export async function deleteMemberApi(ids: string[]) {

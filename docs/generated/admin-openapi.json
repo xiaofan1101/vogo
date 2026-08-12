@@ -850,6 +850,19 @@
         "x-permission": "monitor:login-log:list"
       }
     },
+    "/api/v1/admin/member/avatar/upload": {
+      "post": {
+        "operationId": "TenantMemberAvatarUpload",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "上传会员头像",
+        "tags": ["会员管理"],
+        "x-permission": "member:tenant-member:add,member:tenant-member:edit"
+      }
+    },
     "/api/v1/admin/member/delete": {
       "post": {
         "operationId": "TenantMemberDelete",
@@ -938,7 +951,7 @@
         },
         "summary": "获取会员等级列表",
         "tags": ["会员等级"],
-        "x-permission": "member:level:list"
+        "x-permission": "member:level:list,member:tenant-member:list,member:tenant-member:add,member:tenant-member:edit"
       }
     },
     "/api/v1/admin/member/list": {

@@ -2,8 +2,13 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"fmt"
 	"io"
+	"math/big"
+	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -14,8 +19,10 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 
+	commonv1 "vogo/api/admin/common"
 	portalv1 "vogo/api/admin/content"
 	v1 "vogo/api/admin/member"
 	tenantpublicv1 "vogo/api/admin/tenant"
@@ -27,6 +34,21 @@ import (
 )
 
 type sMember struct{}
+
+const (
+	memberAvatarMaxBytes          int64 = 2 * 1024 * 1024
+	memberUserIDGenerationRetries       = 5
+	memberUserIDLength                  = 10
+)
+
+const memberUserIDAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+var memberAvatarMIMEByExtension = map[string]string{
+	".jpeg": "image/jpeg",
+	".jpg":  "image/jpeg",
+	".png":  "image/png",
+	".webp": "image/webp",
+}
 
 var memberService = &sMember{}
 
@@ -40,6 +62,104 @@ func normalizeMemberIdentity(identity string) string {
 
 func isValidMemberIdentity(identity string) bool {
 	return normalizeMemberIdentity(identity) != ""
+}
+
+func generateMemberUserID() (string, error) {
+	for {
+		value := make([]byte, memberUserIDLength)
+		hasLetter := false
+		hasDigit := false
+		for index := range value {
+			randomIndex, err := rand.Int(rand.Reader, big.NewInt(int64(len(memberUserIDAlphabet))))
+			if err != nil {
+				return "", err
+			}
+			value[index] = memberUserIDAlphabet[randomIndex.Int64()]
+			hasLetter = hasLetter || value[index] >= 'a' && value[index] <= 'z'
+			hasDigit = hasDigit || value[index] >= '0' && value[index] <= '9'
+		}
+		if hasLetter && hasDigit {
+			return string(value), nil
+		}
+	}
+}
+
+func insertMemberWithGeneratedUserID(generate func() (string, error), insert func(string) error) (string, error) {
+	for range memberUserIDGenerationRetries {
+		userID, err := generate()
+		if err != nil {
+			return "", err
+		}
+		if err = insert(userID); err == nil {
+			return userID, nil
+		} else if !isMemberUserIDConflict(err) {
+			return "", err
+		}
+	}
+	return "", gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "系统生成用户ID冲突，请重试")
+}
+
+func insertMemberInNestedTransaction(ctx context.Context, data do.TenantMember) error {
+	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{
+		Propagation: gdb.PropagationNested,
+	}, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.TenantMember.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	})
+}
+
+func parseMemberBirthday(value string) (*gtime.Time, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	parsed, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "出生日期格式必须为 YYYY-MM-DD")
+	}
+	return gtime.NewFromTime(parsed), nil
+}
+
+func isMemberUserIDConflict(err error) bool {
+	if err == nil {
+		return false
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		return string(pqErr.Code) == "23505" && pqErr.Constraint == "uk_tenant_member_user_id"
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "uk_tenant_member_user_id")
+}
+
+func validateMemberAvatarUpload(file *ghttp.UploadFile) error {
+	if file == nil || file.FileHeader == nil {
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择头像图片")
+	}
+	if file.Size <= 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像图片不能为空")
+	}
+	if file.Size > memberAvatarMaxBytes {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像图片不能超过 2MB")
+	}
+	expectedMIME, ok := memberAvatarMIMEByExtension[strings.ToLower(filepath.Ext(file.Filename))]
+	if !ok {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像仅支持 JPG、PNG、WEBP 格式")
+	}
+	opened, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer opened.Close()
+	header, err := io.ReadAll(io.LimitReader(opened, 512))
+	if err != nil {
+		return err
+	}
+	detectedMIME := http.DetectContentType(header)
+	if detectedMIME != expectedMIME {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像文件内容与图片格式不匹配")
+	}
+	file.Header.Set("Content-Type", detectedMIME)
+	return nil
 }
 
 func userIdFromContext(ctx context.Context) int64 {
@@ -62,6 +182,58 @@ func registerClientIpFromContext(ctx context.Context) string {
 	return ""
 }
 
+func validateMemberAvatarAttachment(ctx context.Context, tenantId string, attachmentId int64) error {
+	if attachmentId <= 0 {
+		return nil
+	}
+	var attachment struct {
+		Id       int64  `json:"id"`
+		Size     int64  `json:"size"`
+		Ext      string `json:"ext"`
+		MimeType string `json:"mime_type"`
+		Status   int    `json:"status"`
+	}
+	if err := dao.SysAttachment.Ctx(ctx).
+		Fields("id, size, ext, mime_type, status").
+		Where(do.SysAttachment{Id: attachmentId, TenantId: tenantId}).
+		Scan(&attachment); err != nil {
+		return err
+	}
+	expectedMIME, supported := memberAvatarMIMEByExtension["."+strings.TrimPrefix(strings.ToLower(attachment.Ext), ".")]
+	actualMIME := strings.ToLower(strings.TrimSpace(strings.Split(attachment.MimeType, ";")[0]))
+	if attachment.Id == 0 || attachment.Status != consts.StatusEnabled || attachment.Size <= 0 || attachment.Size > memberAvatarMaxBytes || !supported || actualMIME != expectedMIME {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "头像附件不存在或格式无效")
+	}
+	return nil
+}
+
+func memberAvatarURL(ctx context.Context, tenantId string, attachmentId int64) string {
+	if attachmentId <= 0 {
+		return ""
+	}
+	result, err := Attachment().SignUrlForTenant(ctx, tenantId, attachmentId)
+	if err != nil {
+		g.Log().Warningf(ctx, "生成会员头像访问地址失败: attachment_id=%d error=%v", attachmentId, err)
+		return ""
+	}
+	return result.Url
+}
+
+func (s *sMember) UploadAvatar(ctx context.Context, file *ghttp.UploadFile) (int64, string, error) {
+	if err := validateMemberAvatarUpload(file); err != nil {
+		return 0, "", err
+	}
+	attachmentId, err := Attachment().Upload(ctx, &commonv1.AttachmentUploadReq{File: file})
+	if err != nil {
+		return 0, "", err
+	}
+	signed, err := Attachment().SignUrl(ctx, attachmentId)
+	if err != nil {
+		return 0, "", err
+	}
+	return attachmentId, signed.Url, nil
+}
+
 // List 获取租户会员列表。
 func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.TenantMemberListRes, error) {
 	tenantId := tenantIdFromContext(ctx)
@@ -78,7 +250,7 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 			Where("m.tenant_id", tenantId)
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-			model = model.Where("(m.username ILIKE ? OR m.nickname ILIKE ? OR m.phone ILIKE ? OR m.email ILIKE ?)", keyword, keyword, keyword, keyword)
+			model = model.Where("(m.user_id ILIKE ? OR m.username ILIKE ? OR m.nickname ILIKE ? OR m.real_name ILIKE ? OR m.phone ILIKE ? OR m.email ILIKE ?)", keyword, keyword, keyword, keyword, keyword, keyword)
 		}
 		if req.Status >= 0 {
 			model = model.Where("m.status", req.Status)
@@ -101,8 +273,10 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 	offset := (req.Page - 1) * req.PageSize
 	var items []v1.TenantMemberItem
 	if err := buildModel().
-		Fields(`m.id, m.username, m.phone, m.email, m.nickname, m.avatar, m.gender,
-		        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
+		Fields(`m.id, m.user_id, m.username, m.phone, m.email, m.nickname, m.real_name,
+				COALESCE(m.avatar_attachment_id, 0) AS avatar_attachment_id, m.gender,
+			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
+			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
 		        m.points, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at`).
 		Order("m.created_at DESC, m.id DESC").
 		Limit(offset, req.PageSize).
@@ -112,12 +286,15 @@ func (s *sMember) List(ctx context.Context, req *v1.TenantMemberListReq) (*v1.Te
 	if items == nil {
 		items = []v1.TenantMemberItem{}
 	}
+	for index := range items {
+		items[index].AvatarUrl = memberAvatarURL(ctx, tenantId, items[index].AvatarAttachmentId)
+	}
 	return &v1.TenantMemberListRes{Items: items, Total: total}, nil
 }
 
 func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) ([]byte, error) {
 	rows := [][]string{{
-		"username", "password", "phone", "email", "nickname", "gender", "level_id",
+		"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
 		"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
 	}}
 	for page := 1; ; page++ {
@@ -129,7 +306,8 @@ func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInpu
 		}
 		for _, item := range result.Items {
 			rows = append(rows, []string{
-				item.Username, "", item.Phone, item.Email, item.Nickname, strconv.Itoa(item.Gender),
+				item.UserId, item.Username, "", item.Phone, item.Email, item.Nickname, item.RealName,
+				item.Birthday, strconv.Itoa(item.Gender),
 				strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
 				strconv.Itoa(item.Status), item.RegisterAt, item.RegisterIp, item.Remark, item.CreatedAt,
 			})
@@ -147,7 +325,7 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 		return model.CSVImportResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), err.Error())
 	}
 	result := model.CSVImportResult{Errors: []string{}}
-	seen := make(map[string]struct{}, len(records))
+	seenUsernames := make(map[string]struct{}, len(records))
 	for index, record := range records {
 		line := index + 2
 		username := strings.TrimSpace(record["username"])
@@ -157,12 +335,11 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 			continue
 		}
 		normalizedUsername := normalizeMemberIdentity(username)
-		if _, exists := seen[normalizedUsername]; exists {
+		if _, exists := seenUsernames[normalizedUsername]; exists {
 			appendCSVImportFailure(&result, line, fmt.Errorf("username 在文件中重复"))
 			continue
 		}
-		seen[normalizedUsername] = struct{}{}
-
+		seenUsernames[normalizedUsername] = struct{}{}
 		gender, genderErr := parseCSVInt(record["gender"], 0)
 		if genderErr == nil && (gender < 0 || gender > 2) {
 			genderErr = fmt.Errorf("gender 只能是 0、1 或 2")
@@ -176,7 +353,8 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 
 		err = s.Edit(ctx, &v1.TenantMemberEditReq{
 			Username: username, Password: password, Phone: record["phone"], Email: record["email"],
-			Nickname: record["nickname"], Avatar: record["avatar"], Gender: gender, LevelId: levelId,
+			Nickname: record["nickname"], RealName: record["real_name"], Birthday: record["birthday"],
+			Gender: gender, LevelId: levelId,
 			Status: status, Remark: record["remark"],
 		})
 		if err != nil {
@@ -196,28 +374,49 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	if err := validateOptionalPhone(req.Phone); err != nil {
 		return err
 	}
+	birthday, err := parseMemberBirthday(req.Birthday)
+	if err != nil {
+		return err
+	}
 
-	tenantId := tenantIdFromContext(ctx)
-	userId := userIdFromContext(ctx)
-	username := normalizeMemberIdentity(req.Username)
-	email := normalizeMemberIdentity(req.Email)
-	phone := strings.TrimSpace(req.Phone)
-
+	var (
+		tenantId = tenantIdFromContext(ctx)
+		userId   = userIdFromContext(ctx)
+		username = normalizeMemberIdentity(req.Username)
+		email    = normalizeMemberIdentity(req.Email)
+		phone    = strings.TrimSpace(req.Phone)
+	)
+	if err := validateMemberAvatarAttachment(ctx, tenantId, req.AvatarAttachmentId); err != nil {
+		return err
+	}
 	if req.Id > 0 {
 		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", req.Id); err != nil {
 			return err
 		}
+		var current struct {
+			LevelId int64 `json:"level_id"`
+		}
+		if err := dao.TenantMember.Ctx(ctx).
+			Fields("COALESCE(level_id, 0) AS level_id").
+			Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+			Scan(&current); err != nil {
+			return err
+		}
+		if err := validateMemberLevel(ctx, tenantId, req.LevelId, current.LevelId); err != nil {
+			return err
+		}
 		data := do.TenantMember{
-			Username:  username,
-			Phone:     phone,
-			Email:     email,
-			Nickname:  req.Nickname,
-			Avatar:    req.Avatar,
-			Gender:    req.Gender,
-			LevelId:   nilMemberLevelId(req.LevelId),
-			Status:    req.Status,
-			Remark:    req.Remark,
-			UpdatedBy: userId,
+			Username:           username,
+			Phone:              phone,
+			Email:              email,
+			Nickname:           req.Nickname,
+			RealName:           strings.TrimSpace(req.RealName),
+			AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
+			Gender:             req.Gender,
+			LevelId:            nilMemberLevelId(req.LevelId),
+			Status:             req.Status,
+			Remark:             req.Remark,
+			UpdatedBy:          userId,
 		}
 		if req.Password != "" {
 			if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
@@ -229,11 +428,21 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 			}
 			data.Password = hash
 		}
-		_, err := dao.TenantMember.Ctx(ctx).
-			Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
-			Data(data).
-			Update()
-		return err
+		return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+				Data(data).
+				Update(); err != nil {
+				return err
+			}
+			_, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
+				Data(struct {
+					Birthday any `orm:"birthday"`
+				}{Birthday: birthday}).
+				Update()
+			return err
+		})
 	}
 
 	password := req.Password
@@ -243,28 +452,56 @@ func (s *sMember) Edit(ctx context.Context, req *v1.TenantMemberEditReq) error {
 	if err := Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
+	if err := validateMemberLevel(ctx, tenantId, req.LevelId, 0); err != nil {
+		return err
+	}
 	hash, err := Auth().HashPassword(password)
 	if err != nil {
 		return err
 	}
-	_, err = dao.TenantMember.Ctx(ctx).Data(do.TenantMember{
-		Id:         utility.GenID(),
-		TenantId:   tenantId,
-		Username:   username,
-		Phone:      phone,
-		Email:      email,
-		Password:   hash,
-		Nickname:   req.Nickname,
-		Avatar:     req.Avatar,
-		Gender:     req.Gender,
-		LevelId:    nilMemberLevelId(req.LevelId),
-		Status:     req.Status,
-		Remark:     req.Remark,
-		RegisterAt: gtime.Now(),
-		RegisterIp: registerClientIpFromContext(ctx),
-		CreatedBy:  userId,
-	}).Insert()
+	memberId := utility.GenID()
+	_, err = insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
+		return insertMemberInNestedTransaction(ctx, do.TenantMember{
+			Id:                 memberId,
+			TenantId:           tenantId,
+			UserId:             memberUserID,
+			Username:           username,
+			Phone:              phone,
+			Email:              email,
+			Password:           hash,
+			Nickname:           req.Nickname,
+			RealName:           strings.TrimSpace(req.RealName),
+			AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
+			Gender:             req.Gender,
+			Birthday:           birthday,
+			LevelId:            nilMemberLevelId(req.LevelId),
+			Status:             req.Status,
+			Remark:             req.Remark,
+			RegisterAt:         gtime.Now(),
+			RegisterIp:         registerClientIpFromContext(ctx),
+			CreatedBy:          userId,
+		})
+	})
 	return err
+}
+
+func validateMemberLevel(ctx context.Context, tenantId string, levelId, currentLevelId int64) error {
+	if levelId <= 0 {
+		return nil
+	}
+	levelModel := dao.TenantMemberLevel.Ctx(ctx).
+		Where(do.TenantMemberLevel{Id: levelId, TenantId: tenantId})
+	if levelId != currentLevelId {
+		levelModel = levelModel.Where(do.TenantMemberLevel{Status: consts.StatusEnabled})
+	}
+	count, err := levelModel.Count()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级不存在或已停用")
+	}
+	return nil
 }
 
 func nilMemberLevelId(levelId int64) interface{} {
@@ -272,6 +509,13 @@ func nilMemberLevelId(levelId int64) interface{} {
 		return gdb.Raw("NULL")
 	}
 	return levelId
+}
+
+func nilMemberAvatarAttachmentId(attachmentId int64) interface{} {
+	if attachmentId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return attachmentId
 }
 
 func (s *sMember) Delete(ctx context.Context, ids []int64) error {
@@ -541,19 +785,29 @@ func (s *sMember) PortalRegister(ctx context.Context, req *portalv1.PortalMember
 	if err != nil {
 		return err
 	}
+	birthday, err := parseMemberBirthday(req.Birthday)
+	if err != nil {
+		return err
+	}
 	return Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
-		_, err := dao.TenantMember.Ctx(ctx).Data(do.TenantMember{
-			Id:         utility.GenID(),
-			TenantId:   site.TenantId,
-			Username:   username,
-			Phone:      strings.TrimSpace(req.Phone),
-			Email:      normalizeMemberIdentity(req.Email),
-			Password:   hash,
-			Nickname:   req.Nickname,
-			Status:     consts.StatusEnabled,
-			RegisterAt: gtime.Now(),
-			RegisterIp: registerClientIpFromContext(ctx),
-		}).Insert()
+		memberId := utility.GenID()
+		_, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(memberUserID string) error {
+			return insertMemberInNestedTransaction(ctx, do.TenantMember{
+				Id:         memberId,
+				TenantId:   site.TenantId,
+				UserId:     memberUserID,
+				Username:   username,
+				Phone:      strings.TrimSpace(req.Phone),
+				Email:      normalizeMemberIdentity(req.Email),
+				Password:   hash,
+				Nickname:   req.Nickname,
+				RealName:   strings.TrimSpace(req.RealName),
+				Birthday:   birthday,
+				Status:     consts.StatusEnabled,
+				RegisterAt: gtime.Now(),
+				RegisterIp: registerClientIpFromContext(ctx),
+			})
+		})
 		return err
 	})
 }
@@ -566,6 +820,7 @@ func (s *sMember) PortalLogin(ctx context.Context, req *portalv1.PortalMemberLog
 	username := normalizeMemberIdentity(req.Username)
 	var member struct {
 		Id       int64  `json:"id"`
+		UserId   string `json:"user_id"`
 		Username string `json:"username"`
 		Password string `json:"password"`
 		Nickname string `json:"nickname"`
@@ -586,7 +841,7 @@ func (s *sMember) PortalLogin(ctx context.Context, req *portalv1.PortalMemberLog
 	}()
 	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
 		if err := dao.TenantMember.Ctx(ctx).
-			Fields("id, username, password, nickname, status").
+			Fields("id, user_id, username, password, nickname, status").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			Scan(&member); err != nil {
 			return err
@@ -615,6 +870,7 @@ func (s *sMember) PortalLogin(ctx context.Context, req *portalv1.PortalMemberLog
 		AccessToken: token,
 		TenantId:    site.TenantId,
 		MemberId:    member.Id,
+		UserId:      member.UserId,
 		Username:    member.Username,
 		Nickname:    member.Nickname,
 	}, nil
@@ -627,10 +883,14 @@ func (s *sMember) PortalProfile(ctx context.Context) (*portalv1.PortalMemberProf
 	}
 	var profile portalv1.PortalMemberProfileRes
 	err = Tenant().WithTenantContext(ctx, claims.TenantId, func(ctx context.Context) error {
-		return dao.TenantMember.Ctx(ctx).
-			Fields("id, tenant_id, username, phone, email, nickname, avatar, gender, COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip").
+		if err := dao.TenantMember.Ctx(ctx).
+			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip").
 			Where(do.TenantMember{Id: claims.MemberId, TenantId: claims.TenantId}).
-			Scan(&profile)
+			Scan(&profile); err != nil {
+			return err
+		}
+		profile.AvatarUrl = memberAvatarURL(ctx, claims.TenantId, profile.AvatarAttachmentId)
+		return nil
 	})
 	if err != nil {
 		return nil, err

@@ -239,6 +239,14 @@ func (s *sAttachment) SignUrl(ctx context.Context, id int64) (*v1.AttachmentSign
 	if tenantId == "" {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
 	}
+	return s.SignUrlForTenant(ctx, tenantId, id)
+}
+
+// SignUrlForTenant 获取指定租户附件的临时访问地址，供已完成租户校验的内部服务使用。
+func (s *sAttachment) SignUrlForTenant(ctx context.Context, tenantId string, id int64) (*v1.AttachmentSignUrlRes, error) {
+	if strings.TrimSpace(tenantId) == "" {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+	}
 	var attachment struct {
 		Id     int64  `json:"id"`
 		Driver string `json:"driver"`

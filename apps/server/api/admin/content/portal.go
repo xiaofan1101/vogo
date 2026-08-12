@@ -61,6 +61,8 @@ type PortalMemberRegisterReq struct {
 	Phone    string `json:"phone"`
 	Email    string `json:"email"`
 	Nickname string `json:"nickname"`
+	RealName string `json:"realName"`
+	Birthday string `json:"birthday"`
 }
 
 type PortalMemberRegisterRes struct{}
@@ -76,6 +78,7 @@ type PortalMemberLoginRes struct {
 	AccessToken string `json:"accessToken"`
 	TenantId    string `json:"tenantId"`
 	MemberId    int64  `json:"memberId,string"`
+	UserId      string `json:"userId"`
 	Username    string `json:"username"`
 	Nickname    string `json:"nickname"`
 }
@@ -85,17 +88,21 @@ type PortalMemberProfileReq struct {
 }
 
 type PortalMemberProfileRes struct {
-	Id         int64  `json:"id,string"`
-	TenantId   string `json:"tenantId"`
-	Username   string `json:"username"`
-	Phone      string `json:"phone"`
-	Email      string `json:"email"`
-	Nickname   string `json:"nickname"`
-	Avatar     string `json:"avatar"`
-	Gender     int    `json:"gender"`
-	LevelId    int64  `json:"levelId,string"`
-	Points     int64  `json:"points"`
-	Status     int    `json:"status"`
-	RegisterAt string `json:"registerAt"`
-	RegisterIp string `json:"registerIp"`
+	Id                 int64  `json:"id,string"`
+	TenantId           string `json:"tenantId"`
+	UserId             string `json:"userId"`
+	Username           string `json:"username"`
+	Phone              string `json:"phone"`
+	Email              string `json:"email"`
+	Nickname           string `json:"nickname"`
+	RealName           string `json:"realName"`
+	AvatarAttachmentId int64  `json:"avatarAttachmentId,string"`
+	AvatarUrl          string `json:"avatarUrl"`
+	Gender             int    `json:"gender"`
+	Birthday           string `json:"birthday"`
+	LevelId            int64  `json:"levelId,string"`
+	Points             int64  `json:"points"`
+	Status             int    `json:"status"`
+	RegisterAt         string `json:"registerAt"`
+	RegisterIp         string `json:"registerIp"`
 }

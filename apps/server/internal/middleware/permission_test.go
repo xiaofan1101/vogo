@@ -103,6 +103,19 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"member:tenant-member:edit"})
 
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/avatar/upload", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"member:tenant-member:add", "member:tenant-member:edit"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/member/level/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{
+			"member:level:list",
+			"member:tenant-member:list",
+			"member:tenant-member:add",
+			"member:tenant-member:edit",
+		})
+
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/article/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:article:list"})

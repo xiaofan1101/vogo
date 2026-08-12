@@ -11,27 +11,30 @@ import (
 
 // TenantMember is the golang structure of table tenant_member for DAO operations like Where/Data.
 type TenantMember struct {
-	g.Meta      `orm:"table:tenant_member, do:true"`
-	Id          any         //
-	TenantId    any         //
-	Username    any         //
-	Phone       any         //
-	Email       any         //
-	Password    any         //
-	Nickname    any         //
-	Avatar      any         //
-	Gender      any         //
-	LevelId     any         //
-	Points      any         //
-	Status      any         //
-	RegisterAt  *gtime.Time //
-	RegisterIp  any         //
-	LastLoginAt *gtime.Time //
-	Remark      any         //
-	CreatedBy   any         //
-	UpdatedBy   any         //
-	DeletedBy   any         //
-	CreatedAt   *gtime.Time //
-	UpdatedAt   *gtime.Time //
-	DeletedAt   *gtime.Time //
+	g.Meta             `orm:"table:tenant_member, do:true"`
+	Id                 any         //
+	TenantId           any         //
+	UserId             any         // 租户内唯一且不可复用的业务用户ID
+	Username           any         //
+	Phone              any         //
+	Email              any         //
+	Password           any         //
+	Nickname           any         //
+	RealName           any         // 会员真实姓名
+	Gender             any         //
+	Birthday           *gtime.Time // 会员出生日期
+	LevelId            any         //
+	Points             any         //
+	Status             any         //
+	RegisterAt         *gtime.Time //
+	RegisterIp         any         //
+	LastLoginAt        *gtime.Time //
+	Remark             any         //
+	CreatedBy          any         //
+	UpdatedBy          any         //
+	DeletedBy          any         //
+	CreatedAt          *gtime.Time //
+	UpdatedAt          *gtime.Time //
+	DeletedAt          *gtime.Time //
+	AvatarAttachmentId any         // 会员头像附件ID
 }

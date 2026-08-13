@@ -260,6 +260,7 @@
   },
   "validation": {
     "agentId": "请输入 Agent 标识",
+    "agentIdFormat": "仅支持 ASCII 字母、数字、点、下划线、冒号和连字符，且不能以符号开头（最多128字节）",
     "agentName": "请输入 Agent 名称",
     "alertChannels": "请选择告警渠道",
     "alertEmailReceivers": "请输入合法邮箱地址，例如 ops{'@'}example.com",

@@ -3,6 +3,7 @@ package admin
 import (
 	"sync"
 
+	agentManagerController "vogo/internal/controller/admin/agentmanager"
 	commerceController "vogo/internal/controller/admin/commerce"
 	commonController "vogo/internal/controller/admin/common"
 	configCenterController "vogo/internal/controller/admin/configcenter"
@@ -43,6 +44,7 @@ func GeneratedRoutes() []GeneratedRoute {
 
 var (
 	AccountLock   = systemController.AccountLock
+	AgentManager  = agentManagerController.AgentManager
 	AppConfig     = systemController.AppConfig
 	Attachment    = commonController.Attachment
 	Auth          = commonController.Auth

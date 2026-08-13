@@ -100,8 +100,8 @@ func TestAgentPollUnavailableAgentOrGroupReturnsEmptySuccess(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unavailable poll returned error: %v", err)
 		}
-		if len(output.Assignments) != 0 || len(output.Commands) != 0 {
-			t.Fatalf("unavailable poll = %#v, want no assignments or commands", output)
+		if len(output.Assignments) != 0 {
+			t.Fatalf("unavailable poll = %#v, want no assignments", output)
 		}
 	}
 	poll()
@@ -116,6 +116,51 @@ func TestAgentPollUnavailableAgentOrGroupReturnsEmptySuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	poll()
+}
+
+func TestAgentCommandsReadDrainAndResumeStateIndependently(t *testing.T) {
+	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
+		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
+	}
+	ctx := context.Background()
+	base := time.Now().UnixNano() / 100
+	groupID, agentID := base+1, base+2
+	groupCode := fmt.Sprintf("control-%d", groupID)
+	agentCode := fmt.Sprintf("control-agent-%d", agentID)
+	cleanup := func() {
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_agent WHERE tenant_id='default' AND id=$1", agentID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_executor_group WHERE tenant_id='default' AND id=$1", groupID)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_executor_group
+		(id,tenant_id,code,name,route_strategy,block_strategy,max_concurrency,status)
+		VALUES($1,'default',$2,'control integration','round_robin','serial',1,'enabled')`, groupID, groupCode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_agent
+		(id,tenant_id,executor_group_id,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,$3,'control integration',$4,$5,'["http"]',1,0,'draining')`,
+		agentID, groupID, agentCode, fmt.Sprintf("control-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+		t.Fatal(err)
+	}
+
+	identity := jobmodel.AgentIdentity{
+		TenantId: "default", AgentRecordId: agentID, AgentId: agentCode,
+		ExecutorGroupId: groupID, ExecutorGroup: groupCode, Status: "draining",
+	}
+	commands, err := (&Service{}).AgentCommands(ctx, identity)
+	if err != nil || len(commands) != 1 || commands[0].Type != "drain" {
+		t.Fatalf("draining control commands=%#v err=%v", commands, err)
+	}
+	if _, err = g.DB().Exec(ctx, "UPDATE shared.job_agent SET status='offline' WHERE tenant_id='default' AND id=$1", agentID); err != nil {
+		t.Fatal(err)
+	}
+	commands, err = (&Service{}).AgentCommands(ctx, identity)
+	if err != nil || len(commands) != 1 || commands[0].Type != "resume" {
+		t.Fatalf("resume control commands=%#v err=%v", commands, err)
+	}
 }
 
 func TestManualTriggerCreatesQueuedExecution(t *testing.T) {

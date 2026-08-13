@@ -260,6 +260,7 @@
   },
   "validation": {
     "agentId": "Enter an Agent ID",
+    "agentIdFormat": "Use up to 128 ASCII letters, digits, dots, underscores, colons, or hyphens, starting with a letter or digit",
     "agentName": "Enter an Agent name",
     "alertChannels": "Select an alert channel",
     "alertEmailReceivers": "Enter a valid email address, for example ops{'@'}example.com",

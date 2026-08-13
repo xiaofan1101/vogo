@@ -19,13 +19,14 @@ import (
 )
 
 const (
-	defaultHeartbeatTimeout = 45
-	defaultLeaseTTL         = 60
-	defaultPollSeconds      = 25
-	maxPollAssignments      = 100
-	defaultCatchUpLimit     = 20
-	defaultLogChunkMaxBytes = 65536
-	defaultTerminalLogGrace = 300
+	defaultHeartbeatTimeout       = 45
+	defaultLeaseTTL               = 60
+	defaultPollSeconds            = 25
+	maxPollAssignments            = 100
+	maxPollAssignmentsPerResponse = 10
+	defaultCatchUpLimit           = 20
+	defaultLogChunkMaxBytes       = 65536
+	defaultTerminalLogGrace       = 300
 )
 
 type runtimeConfig struct {

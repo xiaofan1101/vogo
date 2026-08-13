@@ -27,10 +27,9 @@ func TestJobCenterRoutesAndEngineAreMounted(t *testing.T) {
 		`group.Bind(admin.JobCenter.AlertRuleStatus)`,
 		`group.Bind(admin.JobCenter.AlertEventList)`,
 		`group.Bind(admin.JobCenter.AlertEventRetry)`,
-		`group.Bind(clientApi.Job.AgentRegister)`,
-		`group.Bind(clientApi.Job.AgentPoll)`,
 		`group.Bind(clientApi.Job.Trigger)`,
 		`jobcenterService.JobCenter().Start(ctx)`,
+		`agentmanagerService.AgentManager().Start(ctx)`,
 	} {
 		if !strings.Contains(text, expected) {
 			t.Fatalf("job center integration is missing %q", expected)

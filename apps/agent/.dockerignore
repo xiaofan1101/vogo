@@ -3,6 +3,6 @@
 data
 *.log
 coverage.out
-manifest/config/config.yaml
-manifest/config/credentials
+*/manifest/config/config.yaml
+*/manifest/config/credentials
 **/*_test.go

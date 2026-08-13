@@ -54,6 +54,8 @@ type jobCenterMenuDefinition struct {
 }
 
 var jobCenterMenus = []jobCenterMenuDefinition{
+	{1500, 0, 1, "0/", "AgentManager", "Agent 管理", "/agent-manager", "#/views/agent-manager/index.vue", "lucide:network", 2, "", "", 4, nil},
+	{15010, 1500, 2, "0/1500/", "AgentManagerConnectionList", "查看 Agent 连接", "", "", "", 3, "agent-manager:connection:list", "", 0, nil},
 	{1400, 0, 1, "0/", "JobCenter", "任务中心", "/task-center", "", "lucide:workflow", 1, "", "/task-center/overview", 3, nil},
 	{1401, 1400, 2, "0/1400/", "JobCenterOverview", "任务概览", "/task-center/overview", "#/views/task-center/overview/index.vue", "lucide:gauge", 2, "", "", 1, nil},
 	{1402, 1400, 2, "0/1400/", "JobCenterJobs", "任务管理", "/task-center/jobs", "#/views/task-center/jobs/index.vue", "lucide:list-checks", 2, "", "", 2, nil},
@@ -236,7 +238,9 @@ func (s *sTenantMigration) seedJobCenterMenusTx(ctx context.Context, tx gdb.TX, 
 			    ON rm.tenant_id=r.tenant_id AND rm.role_id=r.id AND rm.menu_id=m.id
 			 WHERE r.tenant_id='default' AND r.code IN ('superadmin','admin')
 			   AND r.deleted_at IS NULL
-			   AND m.tenant_id='default' AND m.name LIKE 'JobCenter%%' AND m.deleted_at IS NULL
+			   AND m.tenant_id='default'
+			   AND (m.name LIKE 'JobCenter%%' OR m.name LIKE 'AgentManager%%')
+			   AND m.deleted_at IS NULL
 			   AND rm.id IS NULL
 		), base AS (
 			SELECT COALESCE(MAX(id),0) AS max_id FROM %s

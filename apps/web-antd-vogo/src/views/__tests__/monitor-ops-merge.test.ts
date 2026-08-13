@@ -45,7 +45,7 @@ describe('system ops menu merge', () => {
     expect(systemSource).toContain("name: 'SystemStorage'");
     expect(systemSource).not.toContain('运维总览');
 
-    expect(monitorSource).toContain('title: "navigation.Monitor"');
+    expect(monitorSource).toContain("title: 'navigation.Monitor'");
     expect(monitorSource).not.toContain('运维总览');
     expect(monitorSource).not.toContain("path: '/monitor/cron-log'");
     expect(monitorSource).not.toContain("path: '/monitor/migration'");
@@ -54,7 +54,7 @@ describe('system ops menu merge', () => {
     expect(monitorSource).not.toContain('#/views/monitor/migration');
     expect(monitorSource).not.toContain('#/views/monitor/storage');
     expect(monitorSource).not.toContain('#/views/ops');
-    expect(monitorSource).not.toContain('title: "运维管理"');
+    expect(monitorSource).not.toContain('运维管理');
 
     expect(existsSync(routePath('../../router/routes/modules/ops.ts'))).toBe(false);
     expect(existsSync(routePath('../../api/ops/ops.ts'))).toBe(false);

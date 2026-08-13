@@ -1,4 +1,6 @@
 {
+  "AgentManager": "Agent 管理",
+  "AgentManagerConnectionList": "查看 Agent 连接",
   "Dashboard": "仪表盘",
   "Analytics": "分析页",
   "System": "系统管理",

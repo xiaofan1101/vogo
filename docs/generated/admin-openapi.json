@@ -31,6 +31,19 @@
         "x-permission": "system:account-lock:unlock"
       }
     },
+    "/api/v1/admin/agent-manager/connections": {
+      "get": {
+        "operationId": "ConnectionList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Agent WebSocket 连接列表",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:connection:list"
+      }
+    },
     "/api/v1/admin/app-config/delete": {
       "post": {
         "operationId": "AppConfigDelete",
@@ -3326,110 +3339,6 @@
         },
         "summary": "读取发布配置",
         "tags": ["配置中心客户端"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/command": {
-      "post": {
-        "operationId": "AgentCommand",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "确认 Agent 命令",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/complete": {
-      "post": {
-        "operationId": "AgentComplete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "完成执行尝试",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/heartbeat": {
-      "post": {
-        "operationId": "AgentHeartbeat",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "Agent 心跳",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/logs": {
-      "post": {
-        "operationId": "AgentLogs",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "批量追加执行日志",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/poll": {
-      "post": {
-        "operationId": "AgentPoll",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "长轮询任务分配与命令",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/register": {
-      "post": {
-        "operationId": "AgentRegister",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "注册 Agent",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/renew": {
-      "post": {
-        "operationId": "AgentRenew",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "批量续租执行尝试",
-        "tags": ["任务执行器 Agent"],
-        "x-permission": "public"
-      }
-    },
-    "/api/v1/job/v1/agent/start": {
-      "post": {
-        "operationId": "AgentStart",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "确认任务开始",
-        "tags": ["任务执行器 Agent"],
         "x-permission": "public"
       }
     },

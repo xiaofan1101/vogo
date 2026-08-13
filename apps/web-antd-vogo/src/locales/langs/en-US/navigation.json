@@ -1,4 +1,6 @@
 {
+  "AgentManager": "Agent Management",
+  "AgentManagerConnectionList": "View Agent Connections",
   "Dashboard": "Dashboard",
   "Analytics": "Analytics",
   "System": "System Management",

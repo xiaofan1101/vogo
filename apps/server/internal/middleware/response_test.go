@@ -32,7 +32,7 @@ func TestTaskCenterInternalErrorsUseGenericClientMessage(t *testing.T) {
 		"framework internal": gerror.NewCode(gcode.CodeInternalError, `SELECT * FROM job_agent WHERE token_hash='secret'`),
 	} {
 		t.Run(name, func(t *testing.T) {
-			code, message, status, internal := taskCenterErrorResponse("/api/v1/job/v1/agent/register", err)
+			code, message, status, internal := taskCenterErrorResponse("/api/v1/job/v1/trigger", err)
 			if code != consts.CodeError || message != taskCenterInternalErrorMessage || status != http.StatusInternalServerError || !internal {
 				t.Fatalf("unexpected response: code=%d message=%q status=%d internal=%v", code, message, status, internal)
 			}
@@ -68,12 +68,12 @@ func TestTaskCenterCodedBusinessAndValidationErrorsStayVisible(t *testing.T) {
 			wantCode: consts.CodeParamInvalid, wantStatus: http.StatusBadRequest, wantText: "任务参数无效",
 		},
 		{
-			path: "/api/v1/job/v1/agent/register", err: gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "Agent 凭证无效"),
-			wantCode: consts.CodeInvalidToken, wantStatus: http.StatusUnauthorized, wantText: "Agent 凭证无效",
+			path: "/api/v1/job/v1/trigger", err: gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "任务触发凭证无效"),
+			wantCode: consts.CodeInvalidToken, wantStatus: http.StatusUnauthorized, wantText: "任务触发凭证无效",
 		},
 		{
-			path: "/api/v1/job/v1/agent/start", err: gerror.NewCode(gcode.CodeValidationFailed, "Agent ID 不能为空"),
-			wantCode: gcode.CodeValidationFailed.Code(), wantStatus: http.StatusBadRequest, wantText: "Agent ID 不能为空",
+			path: "/api/v1/job/v1/trigger", err: gerror.NewCode(gcode.CodeValidationFailed, "请求幂等键不能为空"),
+			wantCode: gcode.CodeValidationFailed.Code(), wantStatus: http.StatusBadRequest, wantText: "请求幂等键不能为空",
 		},
 	} {
 		code, message, status, matched := taskCenterErrorResponse(testCase.path, testCase.err)
@@ -99,7 +99,7 @@ func TestTaskCenterInternalCodeIsNotTrustedAsClientSafe(t *testing.T) {
 func TestTaskCenterCodedClientErrorCannotInjectLogsOrUnboundedResponse(t *testing.T) {
 	for _, message := range []string{"bad\r\nX-Fake: injected", strings.Repeat("x", 513), "\x00secret"} {
 		err := gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
-		_, got, status, matched := taskCenterErrorResponse("/api/v1/job/v1/agent/start", err)
+		_, got, status, matched := taskCenterErrorResponse("/api/v1/job/v1/trigger", err)
 		if !matched || got != "请求处理失败" || status != http.StatusBadRequest {
 			t.Fatalf("unsafe coded message was returned: %q", got)
 		}

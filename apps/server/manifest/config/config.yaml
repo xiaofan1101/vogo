@@ -80,6 +80,20 @@ jobCenter:
       tlsMode: "starttls"
       serverName: ""
 
+# Agent 独立 mTLS WebSocket 网关。默认关闭，不影响未部署 Agent 的开发环境；
+# 启用后证书、私钥或客户端 CA 任一缺失都会拒绝启动。生产环境使用绝对路径，建议通过同名环境变量覆盖。
+agentManager:
+  enabled: false
+  address: ":8443"
+  tls:
+    certFile: ""
+    keyFile: ""
+    clientCAFile: ""
+  readTimeoutSeconds: 75
+  writeTimeoutSeconds: 10
+  pingIntervalSeconds: 25
+  shutdownTimeoutSeconds: 10
+
 payment:
   # 支付渠道配置 AES-GCM 加密 Key，长度必须为 16、24 或 32 字节。
   configAesKey: "12345678901234567890123456789012"

@@ -1,0 +1,430 @@
+package agentmanager
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	agentmodel "vogo/internal/model/agentmanager"
+	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/internal/service/jobcenter"
+)
+
+type TaskProvider struct {
+	service *jobcenter.Service
+}
+
+func NewTaskProvider(service *jobcenter.Service) *TaskProvider {
+	return &TaskProvider{service: service}
+}
+
+func (p *TaskProvider) AgentType() string {
+	return agentmodel.AgentTypeTask
+}
+
+func (p *TaskProvider) Reauthenticate(ctx context.Context, identity agentmodel.Identity) error {
+	if p == nil || p.service == nil || strings.TrimSpace(identity.BearerToken) == "" {
+		return publicAuthError("Agent 凭证已失效")
+	}
+	current, err := p.service.AuthenticateAgent(ctx, identity.BearerToken)
+	if err != nil {
+		return err
+	}
+	if current.TenantId != identity.TenantId || current.AgentRecordId != identity.AgentRecordId || current.AgentId != identity.AgentId {
+		return publicAuthError("Agent 凭证已失效")
+	}
+	return nil
+}
+
+func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID string) (agentmodel.Identity, error) {
+	if p == nil || p.service == nil {
+		return agentmodel.Identity{}, fmt.Errorf("task provider is not configured")
+	}
+	identity, err := p.service.AuthenticateAgent(ctx, bearer)
+	if err != nil {
+		return agentmodel.Identity{}, err
+	}
+	if identity.AgentId != strings.TrimSpace(claimedAgentID) {
+		return agentmodel.Identity{}, publicAuthError("Agent 凭证与 Agent ID 不匹配")
+	}
+	return agentmodel.Identity{
+		TenantId: identity.TenantId, AgentType: agentmodel.AgentTypeTask, AgentId: identity.AgentId,
+		BearerToken:   bearer,
+		AgentRecordId: identity.AgentRecordId, ExecutorGroup: identity.ExecutorGroup,
+		ExecutorGroupId: identity.ExecutorGroupId, Status: identity.Status,
+	}, nil
+}
+
+func (p *TaskProvider) Control(ctx context.Context, identity agentmodel.Identity) ([]agentmodel.Outbound, error) {
+	if p == nil || p.service == nil {
+		return nil, fmt.Errorf("task provider is not configured")
+	}
+	if err := p.Reauthenticate(ctx, identity); err != nil {
+		return nil, err
+	}
+	commands, err := p.service.AgentCommands(ctx, taskIdentity(identity))
+	if err != nil {
+		return nil, err
+	}
+	return commandOutbound(commands), nil
+}
+
+func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	switch message.Type {
+	case agentmodel.MessageRegister:
+		return p.register(ctx, identity, message)
+	case agentmodel.MessageHeartbeat:
+		return p.heartbeat(ctx, identity, message)
+	case agentmodel.MessagePoll:
+		return p.poll(ctx, identity, message)
+	case agentmodel.MessageStart:
+		return p.start(ctx, identity, message)
+	case agentmodel.MessageRenew:
+		return p.renew(ctx, identity, message)
+	case agentmodel.MessageLogs:
+		return p.logs(ctx, identity, message)
+	case agentmodel.MessageComplete:
+		return p.complete(ctx, identity, message)
+	case agentmodel.MessageCommandAck:
+		return p.commandAck(ctx, identity, message)
+	default:
+		return nil, nil, publicInputError("不支持的任务 Agent 消息类型")
+	}
+}
+
+func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskRegisterRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	data, err := p.service.AgentRegister(ctx, taskIdentity(identity), jobmodel.AgentRegisterInput{
+		AgentId: request.AgentId, ExecutorGroup: request.ExecutorGroup, Hostname: request.Hostname, Version: request.Version,
+		Os: request.Os, Arch: request.Arch, Labels: request.Labels, Capabilities: request.Capabilities,
+		TotalSlots: request.TotalSlots, Ip: message.RemoteHost,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.TaskRegisterResponse{
+		Accepted: data.Accepted, Message: data.Message, HeartbeatIntervalSeconds: data.HeartbeatIntervalSeconds,
+		LeaseTTLSeconds: data.LeaseTTLSeconds, MaxLogChunkBytes: data.MaxLogChunkBytes,
+	}, nil, nil
+}
+
+func (p *TaskProvider) heartbeat(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskHeartbeatRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	running := make([]jobmodel.AgentRunningAttempt, 0, len(request.Running))
+	for _, item := range request.Running {
+		executionID, err := parsePositiveID(item.ExecutionId, "执行记录 ID")
+		if err != nil {
+			return nil, nil, err
+		}
+		jobID, err := parsePositiveID(item.JobId, "任务 ID")
+		if err != nil {
+			return nil, nil, err
+		}
+		shardID, err := parseOptionalID(item.ShardId, "分片 ID")
+		if err != nil {
+			return nil, nil, err
+		}
+		attemptID, err := parsePositiveID(item.AttemptId, "执行尝试 ID")
+		if err != nil {
+			return nil, nil, err
+		}
+		leaseToken, err := parsePositiveID(item.LeaseToken, "租约令牌")
+		if err != nil {
+			return nil, nil, err
+		}
+		running = append(running, jobmodel.AgentRunningAttempt{
+			ExecutionId: executionID, JobId: jobID, ShardId: shardID, AttemptId: attemptID, LeaseToken: leaseToken,
+			StartedAt: item.StartedAt, LastLogSeq: item.LastLogSeq, HandlerName: item.HandlerName,
+		})
+	}
+	err := p.service.AgentHeartbeat(ctx, taskIdentity(identity), jobmodel.AgentHeartbeatInput{
+		AgentId: request.AgentId, ExecutorGroup: request.ExecutorGroup, Draining: request.Draining,
+		TotalSlots: request.TotalSlots, AvailableSlots: request.AvailableSlots, Running: running,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.TaskHeartbeatResponse{}, nil, nil
+}
+
+func (p *TaskProvider) poll(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskPollRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	data, err := p.service.AgentPoll(ctx, taskIdentity(identity), jobmodel.AgentPollInput{
+		AgentId: request.AgentId, ExecutorGroup: request.ExecutorGroup, AvailableSlots: request.AvailableSlots,
+		WaitSeconds: request.WaitSeconds, Capabilities: request.Capabilities,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	assignments := make([]agentmodel.TaskAssignment, 0, len(data.Assignments))
+	for _, item := range data.Assignments {
+		payload := make(map[string]any)
+		if len(item.Payload) > 0 && string(item.Payload) != "null" {
+			if err = json.Unmarshal(item.Payload, &payload); err != nil {
+				return nil, nil, err
+			}
+		}
+		assignments = append(assignments, agentmodel.TaskAssignment{
+			ExecutionId: strconv.FormatInt(item.ExecutionId, 10), JobId: strconv.FormatInt(item.JobId, 10),
+			ShardId: optionalID(item.ShardId), AttemptId: strconv.FormatInt(item.AttemptId, 10), AttemptNo: item.AttemptNo,
+			LeaseToken: strconv.FormatInt(item.LeaseToken, 10), LeaseExpiresAt: item.LeaseExpiresAt,
+			HandlerName: item.HandlerName, Payload: payload, TimeoutSeconds: item.TimeoutSeconds, DeadlineAt: item.DeadlineAt,
+			IdempotencyKey: item.IdempotencyKey, ShardIndex: item.ShardIndex, ShardTotal: item.ShardTotal,
+		})
+	}
+	return agentmodel.TaskPollResponse{Assignments: assignments}, nil, nil
+}
+
+func (p *TaskProvider) start(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskStartRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	input, err := toStartInput(request)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err = p.service.AgentStart(ctx, taskIdentity(identity), input); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
+}
+
+func (p *TaskProvider) renew(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskRenewRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	items := make([]jobmodel.AgentLeaseRef, 0, len(request.Items))
+	for _, item := range request.Items {
+		attemptID, err := parsePositiveID(item.AttemptId, "执行尝试 ID")
+		if err != nil {
+			return nil, nil, err
+		}
+		leaseToken, err := parsePositiveID(item.LeaseToken, "租约令牌")
+		if err != nil {
+			return nil, nil, err
+		}
+		items = append(items, jobmodel.AgentLeaseRef{AttemptId: attemptID, LeaseToken: leaseToken})
+	}
+	data, err := p.service.AgentRenew(ctx, taskIdentity(identity), jobmodel.AgentRenewInput{AgentId: request.AgentId, Items: items})
+	if err != nil {
+		return nil, nil, err
+	}
+	results := make([]agentmodel.TaskRenewResult, 0, len(data.Items))
+	for _, item := range data.Items {
+		results = append(results, agentmodel.TaskRenewResult{
+			AttemptId: strconv.FormatInt(item.AttemptId, 10), Accepted: item.Accepted,
+			LeaseExpiresAt: item.LeaseExpiresAt, Reason: item.Reason,
+		})
+	}
+	return agentmodel.TaskRenewResponse{Items: results}, nil, nil
+}
+
+func (p *TaskProvider) logs(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskLogsRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	chunks := make([]jobmodel.AgentLogChunk, 0, len(request.Chunks))
+	for _, item := range request.Chunks {
+		chunk, err := toLogChunk(item)
+		if err != nil {
+			return nil, nil, err
+		}
+		chunks = append(chunks, chunk)
+	}
+	if err := p.service.AgentLogs(ctx, taskIdentity(identity), jobmodel.AgentLogsInput{AgentId: request.AgentId, Chunks: chunks}); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
+}
+
+func (p *TaskProvider) complete(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskCompleteRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	input, err := toCompleteInput(request)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err = p.service.AgentComplete(ctx, taskIdentity(identity), input); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
+}
+
+func (p *TaskProvider) commandAck(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.TaskCommandAckRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	if err := p.service.AgentCommandAck(ctx, taskIdentity(identity), jobmodel.AgentCommandAckInput{
+		AgentId: request.AgentId, CommandId: request.CommandId, Status: request.Status, Message: request.Message,
+	}); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
+}
+
+func decodePayload(payload json.RawMessage, target any) error {
+	if len(bytes.TrimSpace(payload)) == 0 {
+		return publicInputError("消息 payload 不能为空")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return publicInputError("消息 payload 格式无效")
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return publicInputError("消息 payload 只能包含一个 JSON 对象")
+	}
+	return nil
+}
+
+func marshalPayload(payload any) (json.RawMessage, error) {
+	encoded, err := json.Marshal(payload)
+	return json.RawMessage(encoded), err
+}
+
+func taskIdentity(identity agentmodel.Identity) jobmodel.AgentIdentity {
+	return jobmodel.AgentIdentity{
+		TenantId: identity.TenantId, AgentRecordId: identity.AgentRecordId, AgentId: identity.AgentId,
+		ExecutorGroupId: identity.ExecutorGroupId, ExecutorGroup: identity.ExecutorGroup, Status: identity.Status,
+	}
+}
+
+func parsePositiveID(value, name string) (int64, error) {
+	parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || parsed <= 0 {
+		return 0, publicInputError(name + " 无效")
+	}
+	return parsed, nil
+}
+
+func parseOptionalID(value, name string) (int64, error) {
+	if strings.TrimSpace(value) == "" {
+		return 0, nil
+	}
+	return parsePositiveID(value, name)
+}
+
+func optionalID(value int64) string {
+	if value <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(value, 10)
+}
+
+func toStartInput(request agentmodel.TaskStartRequest) (jobmodel.AgentStartInput, error) {
+	executionID, err := parsePositiveID(request.ExecutionId, "执行记录 ID")
+	if err != nil {
+		return jobmodel.AgentStartInput{}, err
+	}
+	jobID, err := parsePositiveID(request.JobId, "任务 ID")
+	if err != nil {
+		return jobmodel.AgentStartInput{}, err
+	}
+	shardID, err := parseOptionalID(request.ShardId, "分片 ID")
+	if err != nil {
+		return jobmodel.AgentStartInput{}, err
+	}
+	attemptID, err := parsePositiveID(request.AttemptId, "执行尝试 ID")
+	if err != nil {
+		return jobmodel.AgentStartInput{}, err
+	}
+	leaseToken, err := parsePositiveID(request.LeaseToken, "租约令牌")
+	if err != nil {
+		return jobmodel.AgentStartInput{}, err
+	}
+	return jobmodel.AgentStartInput{
+		AgentId: request.AgentId, ExecutionId: executionID, JobId: jobID, ShardId: shardID,
+		AttemptId: attemptID, LeaseToken: leaseToken, StartedAt: request.StartedAt,
+	}, nil
+}
+
+func toLogChunk(request agentmodel.TaskLogChunk) (jobmodel.AgentLogChunk, error) {
+	if request.Seq <= 0 {
+		return jobmodel.AgentLogChunk{}, publicInputError("日志序号无效")
+	}
+	executionID, err := parsePositiveID(request.ExecutionId, "执行记录 ID")
+	if err != nil {
+		return jobmodel.AgentLogChunk{}, err
+	}
+	jobID, err := parsePositiveID(request.JobId, "任务 ID")
+	if err != nil {
+		return jobmodel.AgentLogChunk{}, err
+	}
+	shardID, err := parseOptionalID(request.ShardId, "分片 ID")
+	if err != nil {
+		return jobmodel.AgentLogChunk{}, err
+	}
+	attemptID, err := parsePositiveID(request.AttemptId, "执行尝试 ID")
+	if err != nil {
+		return jobmodel.AgentLogChunk{}, err
+	}
+	leaseToken, err := parsePositiveID(request.LeaseToken, "租约令牌")
+	if err != nil {
+		return jobmodel.AgentLogChunk{}, err
+	}
+	return jobmodel.AgentLogChunk{
+		ExecutionId: executionID, JobId: jobID, ShardId: shardID, AttemptId: attemptID, LeaseToken: leaseToken,
+		Seq: uint64(request.Seq), Stream: request.Stream, Content: request.Content, CreatedAt: request.CreatedAt,
+	}, nil
+}
+
+func toCompleteInput(request agentmodel.TaskCompleteRequest) (jobmodel.AgentCompleteInput, error) {
+	executionID, err := parsePositiveID(request.ExecutionId, "执行记录 ID")
+	if err != nil {
+		return jobmodel.AgentCompleteInput{}, err
+	}
+	jobID, err := parsePositiveID(request.JobId, "任务 ID")
+	if err != nil {
+		return jobmodel.AgentCompleteInput{}, err
+	}
+	shardID, err := parseOptionalID(request.ShardId, "分片 ID")
+	if err != nil {
+		return jobmodel.AgentCompleteInput{}, err
+	}
+	attemptID, err := parsePositiveID(request.AttemptId, "执行尝试 ID")
+	if err != nil {
+		return jobmodel.AgentCompleteInput{}, err
+	}
+	leaseToken, err := parsePositiveID(request.LeaseToken, "租约令牌")
+	if err != nil {
+		return jobmodel.AgentCompleteInput{}, err
+	}
+	return jobmodel.AgentCompleteInput{
+		AgentId: request.AgentId, ExecutionId: executionID, JobId: jobID, ShardId: shardID,
+		AttemptId: attemptID, LeaseToken: leaseToken, Status: request.Status, ExitCode: request.ExitCode,
+		Output: request.Output, OutputTruncated: request.OutputTruncated, Error: request.Error,
+		Retryable: request.Retryable, FinishedAt: request.FinishedAt,
+	}, nil
+}
+
+func commandOutbound(commands []jobmodel.AgentCommand) []agentmodel.Outbound {
+	result := make([]agentmodel.Outbound, 0, len(commands))
+	for _, command := range commands {
+		result = append(result, agentmodel.Outbound{
+			Channel: agentmodel.ChannelControl, Type: agentmodel.MessageCommand, Key: command.Id,
+			Payload: agentmodel.TaskCommand{
+				Id: command.Id, Type: command.Type, AttemptId: optionalID(command.AttemptId), Reason: command.Reason,
+			},
+		})
+	}
+	return result
+}

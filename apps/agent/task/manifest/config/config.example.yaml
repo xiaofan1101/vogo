@@ -1,0 +1,65 @@
+server:
+  # Dedicated Agent gateway. The task Agent opens four independent connections
+  # below /api/v1/agent/ws/{control,task,report,log}.
+  url: "wss://scheduler.example.com:8443"
+  # Use a mounted 0600 token file. The unified launcher rejects ambient tokens.
+  bearerTokenFile: "credentials/bearer-token"
+  reconnectMin: 100ms
+  reconnectMax: 5s
+  pingInterval: 20s
+  pongTimeout: 60s
+  writeTimeout: 10s
+  maxMessageBytes: 4194304
+  tls:
+    caFile: "credentials/ca.crt"
+    # mTLS is mandatory. URI SAN: spiffe://vogo/tenant/<tenant>/agent/task/<agent.id>.
+    certFile: "credentials/client.crt"
+    keyFile: "credentials/client.key"
+    serverName: "scheduler.example.com"
+
+agent:
+  id: "agent-example-01"
+  executorGroup: "default"
+  labels:
+    region: "local"
+  # Protocol range: 1..1000, matching heartbeat and lease-renewal batches.
+  slots: 4
+  dataDir: "../../data"
+  heartbeatInterval: 10s
+  # Maximum wait carried by one task.poll RPC over the persistent task channel.
+  pollTimeout: 25s
+  leaseRenewInterval: 5s
+  shutdownTimeout: 30s
+  # Must not exceed the server-advertised limit or the 65536-byte protocol cap.
+  logChunkBytes: 32768
+  spoolMaxBytes: 67108864
+  # Pending completions are never evicted. At this threshold the Agent stops
+  # polling for new work until callbacks are acknowledged.
+  completionMaxBytes: 67108864
+  # Applied independently to completion and log dead-letter directories.
+  deadLetterMaxBytes: 67108864
+  # Leave empty to advertise the enabled handler names.
+  capabilities: []
+
+handlers:
+  # The stock image includes shell, Python, Node.js and PHP. PowerShell requires
+  # a derived image that installs pwsh before it should be enabled.
+  enabled: [command, shell, python, nodejs, php, http]
+  # Empty disables arbitrary binary execution through the command handler.
+  # Use exact names/paths and run the Agent as a low-privilege container user
+  # with only a dedicated task workspace mounted.
+  allowedCommands: [sh, python3, node, php]
+  # Defaults to <agent.dataDir>/workspace when omitted. The Agent creates this
+  # root, but a task's relative child directory must already exist beneath it.
+  workspaceRoot: "../../data/workspace"
+  # Per stdout/stderr stream; must be <= 524288 so the combined completion fits Server's 1 MiB limit.
+  maxOutputBytes: 262144
+  killGrace: 2s
+
+http:
+  timeout: 30s
+  # Must be <= the Server completion output limit (1 MiB).
+  maxResponseBytes: 1048576
+  # Private, loopback, link-local and special-use targets are denied by default.
+  # Add only deliberate internal networks here.
+  allowedCidrs: []

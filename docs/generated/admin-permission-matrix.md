@@ -6,6 +6,7 @@
 | ------ | ---- | ---------- |
 | `GET` | `/api/v1/admin/account-lock/list` | `system:account-lock:list` |
 | `POST` | `/api/v1/admin/account-lock/unlock` | `system:account-lock:unlock` |
+| `GET` | `/api/v1/admin/agent-manager/connections` | `agent-manager:connection:list` |
 | `POST` | `/api/v1/admin/app-config/delete` | `system:app-config:delete` |
 | `POST` | `/api/v1/admin/app-config/edit` | `create=system:app-config:add; update=system:app-config:edit` |
 | `GET` | `/api/v1/admin/app-config/key` | `system:app-config:list` |

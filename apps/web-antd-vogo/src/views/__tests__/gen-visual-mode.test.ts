@@ -24,13 +24,13 @@ describe('visual code generator mode', () => {
     const historyPath = routePath('../dev/gen/modules/history-list.vue');
     const previewPath = routePath('../dev/gen/modules/preview-panel.vue');
 
-    expect(routeSource).toContain('name: "CodeGenerator"');
-    expect(routeSource).toContain('path: "/dev/gen"');
+    expect(routeSource).toContain("name: 'CodeGenerator'");
+    expect(routeSource).toContain("path: '/dev/gen'");
     expect(routeSource).toContain('#/views/dev/gen/index.vue');
-    expect(routeSource).toContain('name: "GenConfig"');
-    expect(routeSource).toContain('path: "/dev/gen/config/:id"');
-    expect(routeSource).toContain('name: "VisualCodeGenerator"');
-    expect(routeSource).toContain('path: "/dev/gen/visual"');
+    expect(routeSource).toContain("name: 'GenConfig'");
+    expect(routeSource).toContain("path: '/dev/gen/config/:id'");
+    expect(routeSource).toContain("name: 'VisualCodeGenerator'");
+    expect(routeSource).toContain("path: '/dev/gen/visual'");
     expect(routeSource).toContain('#/views/dev/gen/visual.vue');
 
     expect(indexSource).toContain("$t('dev.texts.generateNow')");

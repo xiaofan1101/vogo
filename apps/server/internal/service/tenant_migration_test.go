@@ -65,8 +65,8 @@ func TestAlertEventDedupeMigrationOnlyTouchesLegacyRows(t *testing.T) {
 
 func TestJobCenterMenuDefinitionsAreUniqueAndComplete(t *testing.T) {
 	sharedInit := readMigrationContractFile(t, "../../manifest/sql/shared.sql")
-	if len(jobCenterMenus) != 26 {
-		t.Fatalf("job center menu count = %d, want 26", len(jobCenterMenus))
+	if len(jobCenterMenus) != 28 {
+		t.Fatalf("job center and agent manager menu count = %d, want 28", len(jobCenterMenus))
 	}
 	ids := make(map[int64]struct{}, len(jobCenterMenus))
 	names := make(map[string]struct{}, len(jobCenterMenus))
@@ -96,6 +96,7 @@ func TestJobCenterMenuDefinitionsAreUniqueAndComplete(t *testing.T) {
 		}
 	}
 	for _, required := range []string{
+		"agent-manager:connection:list",
 		"job-center:job:script",
 		"job-center:agent:delete",
 		"job-center:execution:cancel",

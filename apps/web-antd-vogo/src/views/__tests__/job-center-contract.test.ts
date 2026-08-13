@@ -170,6 +170,8 @@ describe('job center frontend contract', () => {
     expect(agents).toContain('credentialForm.groupId');
     expect(agents).toContain('credentialForm.agentId');
     expect(agents).toContain('credentialForm.name');
+    expect(agents).toContain('agentIdPattern');
+    expect(agents).toContain('task-center.validation.agentIdFormat');
     expect(agents).toContain('deleteAgentApi(record.id)');
     expect(jobs).toContain(`v-access:code="'job-center:alert:manage'"`);
     expect(alerts).toContain(`v-access:code="'job-center:alert:manage'"`);

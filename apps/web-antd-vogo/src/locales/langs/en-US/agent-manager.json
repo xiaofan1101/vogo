@@ -1,0 +1,23 @@
+{
+  "agentId": "Agent ID",
+  "agentType": "Agent Type",
+  "certificate": "Certificate Fingerprint",
+  "channel": "Channel",
+  "channelControl": "Control",
+  "channelLog": "Logs",
+  "channelReport": "Reporting",
+  "channelTask": "Task Dispatch",
+  "connected": "Connected",
+  "connectedAt": "Connected At",
+  "description": "Inspect mTLS WebSocket connections and isolated channel status held by the dedicated Agent gateway node",
+  "disconnected": "Disconnected",
+  "empty": "No Agent connections",
+  "lastSeenAt": "Last Activity",
+  "loadFailed": "Failed to load Agent connections. Please try again later.",
+  "protocolVersion": "Protocol Version",
+  "refresh": "Refresh",
+  "remoteAddress": "Remote Address",
+  "serverNode": "Server Node",
+  "status": "Status",
+  "title": "Agent Management"
+}

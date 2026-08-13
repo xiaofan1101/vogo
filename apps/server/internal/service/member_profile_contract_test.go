@@ -45,23 +45,23 @@ func TestMemberFrontendSupportsFullProfileLevelAndCustomPoints(t *testing.T) {
 		source := readMemberContractFile(t, "../../../web-antd-vogo/src/views/member/list/index.vue")
 
 		for _, expected := range []string{
-			"用户ID",
-			"真实姓名",
-			"出生日期",
-			"头像",
-			"性别",
-			"会员等级",
-			"积分数量",
-			"调整原因",
+			"member.list.userId",
+			"member.list.realName",
+			"member.list.birthday",
+			"member.list.avatar",
+			"member.list.gender",
+			"member.list.level",
+			"member.list.points",
+			"member.list.adjustReason",
 			"uploadMemberAvatarApi",
 			"crop",
 			"handleEditCancel",
-			"保存后自动生成",
+			"member.list.saveGenerated",
 			"getMemberLevelListApi",
 			"<a-input-number",
 			"status: -1",
 			":disabled=\"level.status !== 1\"",
-			"租户内自动生成，创建后不可修改",
+			"member.list.tenantGeneratedId",
 		} {
 			t.Assert(strings.Contains(source, expected), true)
 		}

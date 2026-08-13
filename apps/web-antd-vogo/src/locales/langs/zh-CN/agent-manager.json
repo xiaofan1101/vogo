@@ -1,0 +1,23 @@
+{
+  "agentId": "Agent 标识",
+  "agentType": "Agent 类型",
+  "certificate": "证书指纹",
+  "channel": "通道",
+  "channelControl": "控制命令",
+  "channelLog": "日志",
+  "channelReport": "数据上报",
+  "channelTask": "任务下发",
+  "connected": "已连接",
+  "connectedAt": "连接时间",
+  "description": "查看当前专用 Agent 网关节点持有的 mTLS WebSocket 连接与独立通道状态",
+  "disconnected": "未连接",
+  "empty": "暂无 Agent 连接",
+  "lastSeenAt": "最后活动",
+  "loadFailed": "加载 Agent 连接失败，请稍后重试",
+  "protocolVersion": "协议版本",
+  "refresh": "刷新",
+  "remoteAddress": "远端地址",
+  "serverNode": "Server 节点",
+  "status": "状态",
+  "title": "Agent 管理"
+}

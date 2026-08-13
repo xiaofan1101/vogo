@@ -89,6 +89,22 @@ func TestValidateAgentPollSlotBounds(t *testing.T) {
 	}
 }
 
+func TestPollAssignmentLimitProtectsWebSocketResponseBudget(t *testing.T) {
+	for _, testCase := range []struct {
+		available int
+		want      int
+	}{
+		{available: 1000, want: maxPollAssignmentsPerResponse},
+		{available: 8, want: 8},
+		{available: 3, want: 3},
+		{available: 0, want: 0},
+	} {
+		if got := pollAssignmentLimit(testCase.available); got != testCase.want {
+			t.Fatalf("pollAssignmentLimit(%d)=%d want %d", testCase.available, got, testCase.want)
+		}
+	}
+}
+
 func TestValidateAgentRenewPayloadBounds(t *testing.T) {
 	valid := []jobmodel.AgentLeaseRef{{AttemptId: 1, LeaseToken: 2}}
 	if err := validateAgentRenewItems(valid); err != nil {
@@ -114,6 +130,9 @@ func TestValidateAgentCredentialInputBounds(t *testing.T) {
 		{GroupId: 0, AgentId: "agent-1"},
 		{GroupId: 1},
 		{GroupId: 1, AgentId: strings.Repeat("a", 129)},
+		{GroupId: 1, AgentId: "Agent 中文"},
+		{GroupId: 1, AgentId: "agent with space"},
+		{GroupId: 1, AgentId: "-leading-dash"},
 		{GroupId: 1, AgentId: "agent-1", Name: strings.Repeat("n", 129)},
 	} {
 		if err := validateAgentCredentialInput(input); err == nil {
@@ -140,6 +159,23 @@ func TestValidateAgentCommandAndLogBounds(t *testing.T) {
 		chunk.Seq = seq
 		if err := validateAgentLogChunks([]jobmodel.AgentLogChunk{chunk}, 1024); err == nil {
 			t.Fatalf("unsafe Agent log sequence accepted: %d", seq)
+		}
+	}
+	chunk.Seq = 1
+	chunk.Content = "log\x00entry"
+	if err := validateAgentLogChunks([]jobmodel.AgentLogChunk{chunk}, 1024); err == nil {
+		t.Fatal("PostgreSQL-incompatible NUL log content accepted")
+	}
+	chunk.Content = strings.Repeat("x", maxPublicAgentLogChunkBytes+1)
+	if err := validateAgentLogChunks([]jobmodel.AgentLogChunk{chunk}, effectiveAgentLogChunkBytes(1024*1024)); err == nil {
+		t.Fatal("log chunk above the advertised public protocol limit accepted")
+	}
+}
+
+func TestValidateAgentCompletionRejectsPostgreSQLIncompatibleText(t *testing.T) {
+	for _, values := range [][2]string{{"output\x00value", ""}, {"", "error\x00value"}} {
+		if err := validateAgentCompletionPayload(values[0], values[1]); err == nil {
+			t.Fatalf("PostgreSQL-incompatible completion accepted: output=%q error=%q", values[0], values[1])
 		}
 	}
 }

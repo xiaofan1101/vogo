@@ -2,15 +2,18 @@
 
 ## 架构与功能边界
 
-任务中心由 Vogo Server 控制面和独立的 `apps/agent` 执行面组成。Server 负责持久化调度、路由、租约、重试、日志、告警与权限；Agent 只通过主动 HTTPS 请求注册、心跳、长轮询领取任务并回传执行结果，不需要从 Server 入站连接 Agent。
+任务中心由 Vogo Server 控制面、通用 Agent Manager 网关和独立的 `apps/agent/task` 执行面组成。Server 负责持久化调度、路由、租约、重试、日志、告警与权限；任务 Agent 主动连接专用 mTLS WSS 网关，Server 不需要反向连接 Agent。`apps/agent` 是可扩展工作区，后续 Agent 类型作为 `task` 的同级目录独立开发和发布，并复用 `apps/agent/sdk` 的传输协议。
 
 ```mermaid
 flowchart LR
   UI[任务中心 Web] -->|管理 API| Server[Vogo Server]
   Trigger[外部触发方] -->|Bearer API| Server
   Server --> DB[(PostgreSQL)]
-  Agent[Vogo Agent] -->|注册 心跳 长轮询| Server
-  Agent -->|续租 日志 结果| Server
+  Agent[Vogo Task Agent] -->|mTLS WSS control| Gateway[Agent Manager]
+  Agent -->|mTLS WSS task| Gateway
+  Agent -->|mTLS WSS report| Gateway
+  Agent -->|mTLS WSS log| Gateway
+  Gateway --> Server
   Server -->|SMTP 或 HTTPS| Alert[告警接收方]
 ```
 
@@ -47,7 +50,7 @@ flowchart LR
 
 - `schedulerIntervalMs`、`schedulerBatchSize`：调度扫描间隔和单租户批量上限。
 - `misfireGraceMs`、`misfireCatchUpLimit`：正常迟到宽限和补偿次数上限。
-- `leaseSeconds`、`heartbeatTimeoutSeconds`、`longPollTimeoutSeconds`：执行租约、Agent 离线判定和长轮询。
+- `leaseSeconds`、`heartbeatTimeoutSeconds`、`longPollTimeoutSeconds`：执行租约、Agent 离线判定和单次 `task.poll` 等待上限（请求承载在长期 WebSocket 上）。
 - `logChunkMaxBytes`、`terminalLogGraceSeconds`：日志块限制和终态后本地日志冲刷窗口。
 - `cleanup.*`：清理周期、单租户批量，以及日志、终态执行和终态告警投递记录的保留天数。清理使用租户事务和 `SKIP LOCKED`，不会删除运行中执行、待投递或仍可重试的告警。
 - `alert.*`：告警批量、退避、超时、响应上限、重定向以及 SMTP TLS 配置。
@@ -56,21 +59,25 @@ flowchart LR
 
 ## Agent 部署
 
-Agent 的完整配置和容器说明见 `apps/agent/README.md`。基本步骤：
+Agent 工作区和任务执行器的完整配置、容器说明见 `apps/agent/README.md` 与 `apps/agent/task/README.md`。基本步骤：
 
 1. 在“任务中心 / 执行器管理”创建执行器组和 Agent 凭证。
 2. 将一次性 Bearer Token 放入 `VOGO_AGENT_BEARER_TOKEN` 或权限为 `0600` 的挂载文件。
-3. 从 `apps/agent/manifest/config/config.example.yaml` 创建私有配置，设置 Server URL、Agent ID、执行器组、槽位（1–1000）、工作目录和启用 Handler。
-4. 运行 `vogo-agent -health-check`，再启动常驻进程；滚动发布前先从管理端排空 Agent。
+3. 从 `apps/agent/task/manifest/config/config.example.yaml` 创建私有配置，设置 WSS 网关 URL、Agent ID、执行器组、槽位（1–1000）、工作目录和启用 Handler，并挂载客户端 CA/证书/私钥。
+4. 运行 `vogo-agent-task -health-check`，再启动常驻进程；滚动发布前先从管理端排空 Agent。
 
-公网或跨主机连接必须使用 HTTPS，可选 mTLS。当前 Agent 协议头版本为 `2`；Agent API 要求 `X-Agent-Protocol-Version` 与 Server 完全一致，不兼容时会在鉴权前快速拒绝并提示升级。URL 为兼容部署仍保留 `/job/v1`，兼容性以协议头为准。v2 注册响应会下发当前有效日志块上限，Agent 的 `logChunkBytes` 超过该值或协议 65536 字节上限时会拒绝启动。Agent 完成回调和日志都先写入受限容量的本地持久化队列；临时网络失败按退避重放，永久拒绝进入 dead-letter，避免占用执行槽位。
+Agent 通信强制使用 TLS 1.3 双向认证，同时保留 Bearer 作为租户与 Agent 记录的第二层身份绑定。当前协议头版本为 `3`；`X-Agent-Protocol-Version` 不匹配时会在业务鉴权前快速拒绝。客户端证书 URI SAN 必须是 `spiffe://vogo/tenant/<tenant-id>/agent/<agent-type>/<agent.id>`，同时绑定租户、Agent 类型与 Agent ID；Task Agent 的 `<agent-type>` 固定为 `task`。四条独立连接为 `control`（控制命令）、`task`（任务领取）、`report`（心跳、租约和结果）与 `log`（批量日志）。Server 在 control 连接上运行独立命令泵，即使 report 处理阻塞，取消、排空和恢复命令仍可下发；日志通道拥塞也不会占用控制通道。注册响应会下发当前有效日志块上限，Agent 的 `logChunkBytes` 超过该值或协议 65536 字节上限时会拒绝启动。Agent 完成回调和日志都先写入受限容量的本地持久化队列；临时网络失败按退避重放，永久拒绝进入 dead-letter，避免占用执行槽位。
+
+从旧 HTTP Agent 升级到本版本属于中断式切换：旧 `/api/v1/job/v1/agent/*` 接口已移除，必须同步升级 Task Agent。启用 WSS 网关前，应先排空旧 Agent，并检查既有 Agent ID 满足 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`。历史版本允许创建的中文、空格或其他不合规 ID 无法通过 v3 握手，也不能通过轮换凭证修改；需要删除该 Agent 记录后以合规 ID 重新创建、签发凭证和五段 SPIFFE 证书，再启用网关。如果已经使用过不含 Agent 类型的 v3 预览版证书，也必须按新 URI SAN 重新签发。
+
+当前连接目录保存在单个 Server 进程内存中，因此本版本只支持一个专用 Agent 网关入口：仅在一个 Server 节点启用网关监听，并让所有 Agent 直连该稳定地址；“Agent 管理”页只展示这个网关节点持有的连接。不要直接把四条端到端 mTLS 连接放到普通多节点负载均衡后面：L4 无法读取 `X-Agent-ID`，常规 L7 终止 TLS 又会替换 Server 需要校验的 Agent 证书。本版本不提供 Agent 网关 Active-Active HA；要实现它，需要 Redis、NATS 等共享连接目录与跨节点转发，或能保留已验证 Agent 身份的专用 mTLS 网关。
 
 脚本工作目录约束不是完整沙箱。生产 Agent 应使用独立低权限用户或容器，只挂载专用 workspace，并限制文件系统、网络、云凭证和可执行运行时。`command` 默认拒绝未列入 `handlers.allowedCommands` 的程序；HTTP Handler 默认拒绝私网、回环、链路本地、云元数据和其他特殊地址，确需访问的内部网段必须显式加入 `http.allowedCidrs`。
 
 ## 公共协议
 
 - 外部触发：`POST /api/v1/job/v1/trigger`，使用任务 API Bearer Token 和稳定的 `requestId`。
-- Agent：`/api/v1/job/v1/agent/{register,heartbeat,poll,start,renew,logs,complete,command}`。
+- Agent：mTLS WSS `/api/v1/agent/ws/{control,task,report,log}`，Envelope 为 `{id,type,payload,error}`。
 - 管理端：`/api/v1/admin/job-center/*`，使用后台登录、租户、菜单权限和部门数据范围中间件。
 
 所有公开协议中的数据库 ID 和租约令牌按 JSON 字符串传输，避免 JavaScript 64 位整数精度丢失。触发 `params` 只作为加密审计数据保存，绝不会覆盖任务定义中的脚本、命令、URL、Header、环境变量或工作目录。分片广播为进程 Handler 注入不可覆盖的 `VOGO_TASK_SHARD_INDEX/TOTAL`，为 HTTP Handler 注入 `X-Vogo-Shard-Index/Total`。
@@ -85,9 +92,9 @@ go test ./...
 VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/jobcenter -count=1
 
 cd ../agent
-go test -race ./...
-go vet ./...
-go build ./...
+go test -race ./sdk/... ./task/...
+go vet ./sdk/... ./task/...
+go build ./task
 ```
 
 前端执行任务中心定向单测、应用 typecheck 和生产构建。还应在预发布环境完成一次真实闭环：创建 Agent 凭证、注册 Agent、创建任务、触发、查看滚动日志与结果、取消/重试、排空/恢复，并验证 Email/Webhook 接收端。SMTP、Webhook 和目标业务网络属于外部依赖，单元测试不能替代真实连通性检查。

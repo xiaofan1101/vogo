@@ -33,6 +33,7 @@ const credential = ref<JobCenterApi.AgentCredentialResult>();
 const credentialFormRef = ref();
 const credentialSubmitting = ref(false);
 const credentialForm = reactive({ agentId: '', groupId: '', name: '' });
+const agentIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   groupId: undefined as string | undefined,
@@ -486,7 +487,10 @@ onMounted(async () => {
         <a-form-item
           :label="$t('task-center.agents.agentId')"
           name="agentId"
-          :rules="[{ required: true, message: $t('task-center.validation.agentId') }]"
+          :rules="[
+            { required: true, message: $t('task-center.validation.agentId') },
+            { pattern: agentIdPattern, message: $t('task-center.validation.agentIdFormat') },
+          ]"
         >
           <a-input v-model:value="credentialForm.agentId" />
         </a-form-item>

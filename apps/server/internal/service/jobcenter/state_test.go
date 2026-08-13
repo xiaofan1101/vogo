@@ -205,26 +205,25 @@ func TestAssignmentPayloadCannotOverrideImmutableHandlerConfig(t *testing.T) {
 	}
 }
 
-func TestAgentHeartbeatReconcilesDrainAndResumeCommands(t *testing.T) {
+func TestAgentHeartbeatReconcilesDrainState(t *testing.T) {
 	tests := []struct {
 		name             string
 		storedStatus     string
 		reportedDraining bool
 		wantStatus       string
-		wantCommand      string
 	}{
 		{name: "normal", storedStatus: "online", wantStatus: "online"},
 		{name: "local graceful drain", storedStatus: "online", reportedDraining: true, wantStatus: "draining"},
-		{name: "admin drain", storedStatus: "draining", wantStatus: "draining", wantCommand: "drain"},
+		{name: "admin drain", storedStatus: "draining", wantStatus: "draining"},
 		{name: "drain acknowledged", storedStatus: "draining", reportedDraining: true, wantStatus: "draining"},
-		{name: "admin resume", storedStatus: "offline", reportedDraining: true, wantStatus: "offline", wantCommand: "resume"},
+		{name: "admin resume", storedStatus: "offline", reportedDraining: true, wantStatus: "offline"},
 		{name: "resume acknowledged", storedStatus: "offline", wantStatus: "online"},
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			status, command := reconcileAgentDrainState(testCase.storedStatus, testCase.reportedDraining)
-			if status != testCase.wantStatus || command != testCase.wantCommand {
-				t.Fatalf("reconcileAgentDrainState(%q,%v)=(%q,%q), want (%q,%q)", testCase.storedStatus, testCase.reportedDraining, status, command, testCase.wantStatus, testCase.wantCommand)
+			status := reconcileAgentDrainState(testCase.storedStatus, testCase.reportedDraining)
+			if status != testCase.wantStatus {
+				t.Fatalf("reconcileAgentDrainState(%q,%v)=%q, want %q", testCase.storedStatus, testCase.reportedDraining, status, testCase.wantStatus)
 			}
 		})
 	}

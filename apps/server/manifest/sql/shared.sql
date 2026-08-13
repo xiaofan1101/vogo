@@ -1625,6 +1625,8 @@ VALUES
   (1403, 'default', 1400, 2, '0/1400/', 'JobCenterAgents', '执行器管理', '/task-center/agents', '#/views/task-center/agents/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1404, 'default', 1400, 2, '0/1400/', 'JobCenterExecutions', '执行记录', '/task-center/executions', '#/views/task-center/executions/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1405, 'default', 1400, 2, '0/1400/', 'JobCenterAlerts', '告警规则', '/task-center/alerts', '#/views/task-center/alerts/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1500, 'default', 0, 1, '0/', 'AgentManager', 'Agent 管理', '/agent-manager', '#/views/agent-manager/index.vue', 'lucide:network', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (15010, 'default', 1500, 2, '0/1500/', 'AgentManagerConnectionList', '查看 Agent 连接', '', '', '', 3, 'agent-manager:connection:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2063,7 +2065,9 @@ VALUES
   (17041, 'default', 1, 14041, NOW()),
   (17042, 'default', 1, 14042, NOW()),
   (17050, 'default', 1, 14050, NOW()),
-  (17051, 'default', 1, 14051, NOW());
+  (17051, 'default', 1, 14051, NOW()),
+  (18000, 'default', 1, 1500, NOW()),
+  (18010, 'default', 1, 15010, NOW());
 -- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -14,6 +15,8 @@ var supportedHandlers = map[string]struct{}{
 	"http": {}, "command": {}, "shell": {}, "python": {},
 	"nodejs": {}, "php": {}, "powershell": {},
 }
+
+var agentIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 const (
 	maxHandlerParamsBytes        = 256 * 1024
@@ -201,6 +204,9 @@ func validateTriggerParams(params map[string]any) error {
 }
 
 func validateAgentCompletionPayload(output, errorMessage string) error {
+	if strings.ContainsRune(output, '\x00') || strings.ContainsRune(errorMessage, '\x00') {
+		return inputError("任务完成结果包含不支持的空字符")
+	}
 	if len([]byte(output)) > maxCompletionOutputBytes {
 		return inputError("任务输出超过大小限制")
 	}
@@ -292,7 +298,10 @@ func validateAgentCredentialInput(input jobmodel.AgentCredentialInput) error {
 	if input.GroupId <= 0 || agentId == "" {
 		return inputError("签发新 Agent 凭证时必须指定执行器组和 Agent 标识")
 	}
-	if utf8.RuneCountInString(agentId) > 128 || utf8.RuneCountInString(input.Name) > 128 {
+	if !agentIdentifierPattern.MatchString(agentId) {
+		return inputError("Agent 标识只能包含 ASCII 字母、数字、点、下划线、冒号或连字符，且不能超过128字节")
+	}
+	if utf8.RuneCountInString(input.Name) > 128 {
 		return inputError("Agent 标识或名称超过128个字符")
 	}
 	return nil
@@ -332,6 +341,9 @@ func validateAgentLogChunks(chunks []jobmodel.AgentLogChunk, maxContentBytes int
 		}
 		if len([]byte(chunk.Content)) == 0 || len([]byte(chunk.Content)) > maxContentBytes {
 			return inputError("单个日志分片超过服务端限制")
+		}
+		if strings.ContainsRune(chunk.Content, '\x00') {
+			return inputError("日志分片包含不支持的空字符")
 		}
 		if chunk.Stream != "stdout" && chunk.Stream != "stderr" {
 			return inputError("日志流类型无效")

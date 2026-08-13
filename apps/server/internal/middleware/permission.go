@@ -26,7 +26,8 @@ type permissionRule struct {
 }
 
 var permissionRules = map[string]permissionRule{
-	"GET /admin/dashboard/stats": {codes: []string{"dashboard:stats:view"}},
+	"GET /admin/dashboard/stats":           {codes: []string{"dashboard:stats:view"}},
+	"GET /admin/agent-manager/connections": {codes: []string{"agent-manager:connection:list"}},
 
 	"GET /admin/user/list":            {codes: []string{"system:user:list"}},
 	"POST /admin/user/edit":           {createCode: "system:user:add", updateCode: "system:user:edit"},

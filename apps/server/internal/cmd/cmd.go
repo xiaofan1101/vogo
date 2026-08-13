@@ -15,6 +15,7 @@ import (
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
 	"vogo/internal/service"
+	agentmanagerService "vogo/internal/service/agentmanager"
 	jobcenterService "vogo/internal/service/jobcenter"
 	"vogo/utility"
 )
@@ -78,14 +79,6 @@ var (
 				group.Bind(clientApi.Config.Raw)
 				group.Bind(clientApi.Config.Notifications)
 				group.Bind(clientApi.Job.Trigger)
-				group.Bind(clientApi.Job.AgentRegister)
-				group.Bind(clientApi.Job.AgentHeartbeat)
-				group.Bind(clientApi.Job.AgentPoll)
-				group.Bind(clientApi.Job.AgentStart)
-				group.Bind(clientApi.Job.AgentRenew)
-				group.Bind(clientApi.Job.AgentLogs)
-				group.Bind(clientApi.Job.AgentComplete)
-				group.Bind(clientApi.Job.AgentCommand)
 				// 后台管理路由
 				group.Group("/admin", func(group *ghttp.RouterGroup) {
 					// 认证路由（无需登录）
@@ -106,6 +99,9 @@ var (
 
 						group.Group("/auth", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Auth.GetAccessCodes)
+						})
+						group.Group("/agent-manager", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.AgentManager.ConnectionList)
 						})
 
 						group.Group("/user", func(group *ghttp.RouterGroup) {
@@ -467,6 +463,12 @@ var (
 				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
 			}
 			if err := jobcenterService.JobCenter().Start(ctx); err != nil {
+				return err
+			}
+			if err := agentmanagerService.AgentManager().RegisterProvider(agentmanagerService.NewTaskProvider(jobcenterService.JobCenter())); err != nil {
+				return err
+			}
+			if err := agentmanagerService.AgentManager().Start(ctx); err != nil {
 				return err
 			}
 

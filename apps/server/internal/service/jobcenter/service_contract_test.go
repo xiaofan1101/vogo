@@ -676,11 +676,9 @@ func TestPublicPayloadLimitsHaveAPITagsAndServiceGuards(t *testing.T) {
 			t.Fatalf("public service payload guard missing %q", expected)
 		}
 	}
-	api := readJobCenterServiceSource(t, "../../../api/api/job/v1/agent.go") + readJobCenterServiceSource(t, "../../../api/api/job/v1/trigger.go")
-	for _, expected := range []string{"length:0,1048576", "length:0,65536", "length:0,1024"} {
-		if !strings.Contains(api, expected) {
-			t.Fatalf("public API validation tag missing %q", expected)
-		}
+	api := readJobCenterServiceSource(t, "../../../api/api/job/v1/trigger.go")
+	if strings.Contains(api, `Params    map[string]any `+"`"+`json:"params" v:"length:`) {
+		t.Fatal("public trigger parameter maps must use serialized-byte service validation")
 	}
 }
 

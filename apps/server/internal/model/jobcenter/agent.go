@@ -92,7 +92,6 @@ type AgentAssignment struct {
 
 type AgentPollOutput struct {
 	Assignments []AgentAssignment
-	Commands    []AgentCommand
 }
 
 type AgentStartInput struct {

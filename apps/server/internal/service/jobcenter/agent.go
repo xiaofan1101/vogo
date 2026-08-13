@@ -177,15 +177,14 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 	return output, nil
 }
 
-func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentHeartbeatInput) ([]jobmodel.AgentCommand, error) {
+func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentHeartbeatInput) error {
 	if err := validateAgentRequest(identity, input.AgentId, input.ExecutorGroup); err != nil {
-		return nil, err
+		return err
 	}
 	if err := validateAgentHeartbeatPayload(input); err != nil {
-		return nil, err
+		return err
 	}
-	commands := make([]jobmodel.AgentCommand, 0)
-	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		var agent entity.JobAgent
 		if scanErr := optionalScanError(tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
 			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
@@ -199,7 +198,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 		if countErr != nil {
 			return countErr
 		}
-		status, agentCommand := reconcileAgentDrainState(agent.Status, input.Draining)
+		status := reconcileAgentDrainState(agent.Status, input.Draining)
 		now := gtime.Now()
 		if _, updateErr := tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
 			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.JobAgent{
@@ -222,13 +221,32 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 				return businessErrorf("执行尝试 %d 的租约已失效", running.AttemptId)
 			}
 		}
+		return nil
+	})
+}
+
+func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIdentity) ([]jobmodel.AgentCommand, error) {
+	if err := validateAgentRequest(identity, identity.AgentId, identity.ExecutorGroup); err != nil {
+		return nil, err
+	}
+	commands := make([]jobmodel.AgentCommand, 0)
+	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+		var agent entity.JobAgent
+		if scanErr := optionalScanError(tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
+			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
+			Where("deleted_at IS NULL").Scan(&agent)); scanErr != nil {
+			return scanErr
+		}
+		if agent.Id == 0 || agent.Status == "disabled" || agent.Status == "revoked" {
+			return credentialError("Agent 已停用或不存在")
+		}
 		var cancelling []struct {
 			Id         int64 `json:"id"`
 			LeaseToken int64 `json:"lease_token"`
 		}
 		if scanErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Fields("id,lease_token").
 			Where(do.JobExecutionAttempt{TenantId: identity.TenantId, AgentId: identity.AgentRecordId, Status: jobmodel.ExecutionStatusCancelling}).
-			Where("deleted_at IS NULL").Order("id ASC").Scan(&cancelling); scanErr != nil {
+			Where("deleted_at IS NULL").Order("id ASC").Limit(maxAgentSlots).Scan(&cancelling); scanErr != nil {
 			return scanErr
 		}
 		for _, attempt := range cancelling {
@@ -237,10 +255,10 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 				Reason: "execution cancellation requested",
 			})
 		}
-		switch agentCommand {
-		case "drain":
+		switch agent.Status {
+		case "draining":
 			commands = append(commands, jobmodel.AgentCommand{Id: drainCommandID(identity.AgentRecordId), Type: "drain", Reason: "agent drain requested"})
-		case "resume":
+		case "offline":
 			commands = append(commands, jobmodel.AgentCommand{Id: resumeCommandID(identity.AgentRecordId), Type: "resume", Reason: "agent resume requested"})
 		}
 		return nil
@@ -259,14 +277,11 @@ func (s *Service) AgentPoll(ctx context.Context, identity jobmodel.AgentIdentity
 	if err := validateAgentPollSlots(input.AvailableSlots); err != nil {
 		return nil, err
 	}
-	output := &jobmodel.AgentPollOutput{Assignments: []jobmodel.AgentAssignment{}, Commands: []jobmodel.AgentCommand{}}
+	output := &jobmodel.AgentPollOutput{Assignments: []jobmodel.AgentAssignment{}}
 	if input.AvailableSlots <= 0 {
 		return output, nil
 	}
-	limit := input.AvailableSlots
-	if limit > maxPollAssignments {
-		limit = maxPollAssignments
-	}
+	limit := pollAssignmentLimit(input.AvailableSlots)
 	waitSeconds := input.WaitSeconds
 	if waitSeconds < 0 {
 		waitSeconds = 0
@@ -303,6 +318,13 @@ func (s *Service) AgentPoll(ctx context.Context, identity jobmodel.AgentIdentity
 		case <-timer.C:
 		}
 	}
+}
+
+func pollAssignmentLimit(available int) int {
+	if available <= 0 {
+		return 0
+	}
+	return min(available, maxPollAssignmentsPerResponse, maxPollAssignments)
 }
 
 func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentStartInput) error {
@@ -418,7 +440,7 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 	if err := validateAgentRequest(identity, input.AgentId, identity.ExecutorGroup); err != nil {
 		return err
 	}
-	if err := validateAgentLogChunks(input.Chunks, s.runtimeConfig().LogChunkMaxBytes); err != nil {
+	if err := validateAgentLogChunks(input.Chunks, effectiveAgentLogChunkBytes(s.runtimeConfig().LogChunkMaxBytes)); err != nil {
 		return err
 	}
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
@@ -504,12 +526,8 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 			return nil
 		}
 		if input.CommandId == resumeCommandID(identity.AgentRecordId) {
-			if input.Status == "accepted" || input.Status == "completed" {
-				_, err := tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-					Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
-					Data(do.JobAgent{Status: "online", LastSeenAt: gtime.Now()}).Update()
-				return err
-			}
+			// The next report heartbeat is authoritative for online health. A control
+			// ACK must not make an Agent online while the report channel is unavailable.
 			return nil
 		}
 		attemptID, leaseToken, parseErr := parseCancelCommandID(input.CommandId)
@@ -1077,16 +1095,16 @@ func intersectCapabilities(requested, registered []string) []string {
 	return result
 }
 
-func reconcileAgentDrainState(storedStatus string, reportedDraining bool) (status, command string) {
+func reconcileAgentDrainState(storedStatus string, reportedDraining bool) string {
 	switch {
 	case storedStatus == "draining" && !reportedDraining:
-		return "draining", "drain"
+		return "draining"
 	case storedStatus == "offline" && reportedDraining:
-		return "offline", "resume"
+		return "offline"
 	case reportedDraining:
-		return "draining", ""
+		return "draining"
 	default:
-		return "online", ""
+		return "online"
 	}
 }
 

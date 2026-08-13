@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	wsprotocol "vogo-agent-sdk/protocol"
-	"vogo-agent-sdk/transport"
+	wsprotocol "vogo-agent-client/protocol"
+	"vogo-agent-client/transport"
 	"vogo-task-agent/internal/config"
 	"vogo-task-agent/internal/protocol"
 )

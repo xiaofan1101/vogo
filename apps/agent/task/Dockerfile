@@ -7,7 +7,7 @@ ARG TARGETARCH
 ARG VERSION=dev
 
 WORKDIR /src
-COPY sdk ./sdk
+COPY client ./client
 COPY task ./task
 WORKDIR /src/task
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

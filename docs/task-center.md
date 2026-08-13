@@ -2,7 +2,7 @@
 
 ## 架构与功能边界
 
-任务中心由 Vogo Server 控制面、通用 Agent Manager 网关和独立的 `apps/agent/task` 执行面组成。Server 负责持久化调度、路由、租约、重试、日志、告警与权限；任务 Agent 主动连接专用 mTLS WSS 网关，Server 不需要反向连接 Agent。`apps/agent` 是可扩展工作区，后续 Agent 类型作为 `task` 的同级目录独立开发和发布，并复用 `apps/agent/sdk` 的传输协议。
+任务中心由 Vogo Server 控制面、通用 Agent Manager 网关和独立的 `apps/agent/task` 执行面组成。Server 负责持久化调度、路由、租约、重试、日志、告警与权限；任务 Agent 主动连接专用 mTLS WSS 网关，Server 不需要反向连接 Agent。`apps/agent` 是可扩展工作区，后续 Agent 类型作为 `task` 的同级目录独立开发和发布，并复用 `apps/agent/client` 的网关客户端和传输协议。
 
 ```mermaid
 flowchart LR
@@ -92,8 +92,8 @@ go test ./...
 VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/jobcenter -count=1
 
 cd ../agent
-go test -race ./sdk/... ./task/...
-go vet ./sdk/... ./task/...
+go test -race ./client/... ./task/...
+go vet ./client/... ./task/...
 go build ./task
 ```
 

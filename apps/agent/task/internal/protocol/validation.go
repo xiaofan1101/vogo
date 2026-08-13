@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	sdkprotocol "vogo-agent-sdk/protocol"
+	clientprotocol "vogo-agent-client/protocol"
 )
 
 const (
@@ -15,7 +15,7 @@ const (
 )
 
 func ValidateAgentID(agentID string) error {
-	return sdkprotocol.ValidateAgentID(agentID)
+	return clientprotocol.ValidateAgentID(agentID)
 }
 
 // ValidateRegistrationMetadata keeps local configuration and Manager options

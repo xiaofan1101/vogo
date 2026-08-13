@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	wsprotocol "vogo-agent-sdk/protocol"
+	wsprotocol "vogo-agent-client/protocol"
 )
 
 func TestClientOpensPurposeSpecificMTLSChannelsWithoutCrossChannelBlocking(t *testing.T) {
@@ -237,7 +237,7 @@ func TestNewRejectsAgentIDOutsideServerHeaderContract(t *testing.T) {
 			RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate}, MinVersion: tls.VersionTLS13,
 		},
 	}); err != nil {
-		t.Fatalf("128-byte Agent ID rejected by SDK config: %v", err)
+		t.Fatalf("128-byte Agent ID rejected by client config: %v", err)
 	}
 }
 

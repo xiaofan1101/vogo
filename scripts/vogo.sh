@@ -114,7 +114,7 @@ discover_agent_modules() {
   while IFS= read -r module_file; do
     module_dir="${module_file%/go.mod}"
     case "$module_dir" in
-      */sdk|*/common|*/shared|*/pkg)
+      */client|*/common|*/shared|*/pkg)
         continue
         ;;
     esac

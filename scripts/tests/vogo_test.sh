@@ -32,6 +32,14 @@ grep -q 'preview:' "$frontend_vite_config" || fail "frontend preview must proxy 
 task_dockerfile="$REPO_ROOT/apps/agent/task/Dockerfile"
 grep -q 'ENTRYPOINT .*vogo-agent-task' "$task_dockerfile" || fail "Task Agent binary must follow the vogo-agent-<type> naming convention"
 
+agent_client_module="$REPO_ROOT/apps/agent/client/go.mod"
+[[ -f "$agent_client_module" ]] || fail "shared Agent gateway code must live under apps/agent/client"
+grep -q '^module vogo-agent-client$' "$agent_client_module" || fail "shared Agent module must be named vogo-agent-client"
+[[ ! -e "$REPO_ROOT/apps/agent/sdk" ]] || fail "legacy apps/agent/sdk directory must be removed"
+grep -q '^\s*\./client$' "$REPO_ROOT/apps/agent/go.work" || fail "Agent workspace must include the client module"
+grep -q '^COPY client ./client$' "$task_dockerfile" || fail "Task Agent image must copy the client module"
+grep -q '\*/client|\*/common' "$VOGO_SCRIPT" || fail "shared Agent client module must not be discovered as an executable Agent"
+
 build_output="$($VOGO_SCRIPT --dry-run build)"
 assert_contains "$build_output" "build frontend"
 assert_contains "$build_output" "build server"

@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"vogo-agent-sdk/protocol"
+	"vogo-agent-client/protocol"
 )
 
 const (

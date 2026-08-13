@@ -6,7 +6,7 @@ new types should be added as siblings of `task`, not folded into Vogo Server.
 
 ```text
 apps/agent/
-├── sdk/   # reusable mTLS, multi-channel WebSocket client and wire envelope
+├── client/ # reusable mTLS, multi-channel WebSocket client and wire envelope
 └── task/  # Task Center executor (vogo-agent-task)
 ```
 
@@ -60,7 +60,7 @@ together for this cutover.
 
 ```bash
 cd apps/agent
-go test ./sdk/... ./task/...
+go test ./client/... ./task/...
 mkdir -p ../../dist/agents
 go build -o ../../dist/agents/vogo-agent-task ./task
 docker build -f task/Dockerfile -t vogo-agent-task .

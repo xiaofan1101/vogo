@@ -30,7 +30,7 @@
 1. 通过 `@vben/web-antd-vogo` 的现有 Vite 构建生成前端产物。
 2. 将 `apps/server` 编译为 `dist/vogo/builds/<build-id>/server/vogo-server`。
 3. 发现 `apps/agent/*/go.mod`。目录根存在 `main.go` 时，将其编译为
-   `dist/vogo/builds/<build-id>/agents/vogo-agent-<目录名>`；`sdk`、`common`、
+   `dist/vogo/builds/<build-id>/agents/vogo-agent-<目录名>`；`client`、`common`、
    `shared` 和 `pkg` 仅作为共享库，不会被当成 Agent 可执行程序。每个 Agent 的无密钥
    `config.example.yaml` 会复制到 `agents/config-examples/<目录名>.yaml`。
 4. 写入 `VERSION` 和本运行说明，并将 `dist/vogo/current` 原子切换到最新构建的符号链接。

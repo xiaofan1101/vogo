@@ -1,4 +1,4 @@
-module vogo-agent-sdk
+module vogo-agent-client
 
 go 1.24
 

@@ -184,6 +184,20 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 	})
 }
 
+func TestInitSQLDoesNotDestroyExistingDatabaseObjects(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		for _, path := range []string{
+			"../../manifest/sql/public.sql",
+			"../../manifest/sql/shared.sql",
+		} {
+			sql := strings.ToUpper(readInitSQL(t, path))
+			for _, destructive := range []string{"DROP SCHEMA", "DROP TABLE", "TRUNCATE"} {
+				t.Assert(strings.Contains(sql, destructive), false)
+			}
+		}
+	})
+}
+
 func TestConfigAccessKeyLocatorContainsRoutingDataOnly(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")

@@ -20,7 +20,7 @@ type JobExecutionAttempt struct {
 	RetryOf         int64       `json:"retry_of"          orm:"retry_of"          description:""`
 	Status          string      `json:"status"            orm:"status"            description:""`
 	AvailableAt     *gtime.Time `json:"available_at"      orm:"available_at"      description:""`
-	LeaseToken      int64       `json:"lease_token"       orm:"lease_token"       description:""`
+	LeaseToken      int64       `json:"lease_token"       orm:"lease_token"       description:"数据库单调递增 fencing token；Agent 协议以 opaque string 传输"`
 	LeaseExpiresAt  *gtime.Time `json:"lease_expires_at"  orm:"lease_expires_at"  description:""`
 	DispatchedAt    *gtime.Time `json:"dispatched_at"     orm:"dispatched_at"     description:""`
 	AcknowledgedAt  *gtime.Time `json:"acknowledged_at"   orm:"acknowledged_at"   description:""`

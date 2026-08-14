@@ -50,6 +50,72 @@ func TestManagerStartsRenewsCompletesAndUploadsLogs(t *testing.T) {
 	}
 }
 
+func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T) {
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.configResponse = protocol.ConfigGetResponse{
+		Revision: 7,
+		Changed:  true,
+		Settings: map[string]any{
+			"diagnosticIntervalSeconds": float64(5), "diagnosticRetentionDays": float64(30),
+			"kmsValue": "decrypted-server-value",
+		},
+	}
+	api.transportStats = protocol.TransportStats{ReconnectCount: 3, WebsocketRTTMs: 17}
+	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = manager.syncConfiguration(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if manager.configurationRevision.Load() != 7 || manager.currentDiagnosticInterval() != 5*time.Second {
+		t.Fatalf("remote configuration was not applied: revision=%d interval=%s", manager.configurationRevision.Load(), manager.currentDiagnosticInterval())
+	}
+	remoteSettings := manager.RemoteSettings()
+	if remoteSettings["kmsValue"] != "decrypted-server-value" {
+		t.Fatalf("Server-decrypted remote setting was not retained by the Agent: %#v", remoteSettings)
+	}
+	remoteSettings["kmsValue"] = "mutated"
+	if manager.RemoteSettings()["kmsValue"] != "decrypted-server-value" {
+		t.Fatal("remote settings escaped without a defensive copy")
+	}
+	if _, err = manager.spool.Enqueue(protocol.LogChunk{AttemptID: "attempt-a", Seq: 1, Content: "queued"}); err != nil {
+		t.Fatal(err)
+	}
+	report, err := manager.collectDiagnosticReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Goroutines <= 0 || report.SpoolBytes <= 0 || report.ReconnectCount != 3 || report.WebsocketRttMs != 17 {
+		t.Fatalf("diagnostic report is incomplete: %#v", report)
+	}
+	if err = manager.sendDiagnostic(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	if api.configCalls != 1 || api.diagnosticCalls != 1 || api.lastDiagnostic.CollectedAt == "" {
+		t.Fatalf("configuration/diagnostic channels were not used: config=%d diagnostic=%d report=%#v", api.configCalls, api.diagnosticCalls, api.lastDiagnostic)
+	}
+}
+
+func TestManagerRejectsInvalidRemoteDiagnosticIntervalWithoutAdvancingRevision(t *testing.T) {
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.configResponse = protocol.ConfigGetResponse{
+		Revision: 2, Changed: true, Settings: map[string]any{"diagnosticIntervalSeconds": float64(1)},
+	}
+	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = manager.syncConfiguration(context.Background()); err == nil {
+		t.Fatal("invalid remote diagnostic interval was accepted")
+	}
+	if manager.configurationRevision.Load() != 0 || manager.currentDiagnosticInterval() != 30*time.Second {
+		t.Fatalf("invalid remote configuration mutated state: revision=%d interval=%s", manager.configurationRevision.Load(), manager.currentDiagnosticInterval())
+	}
+}
+
 func TestCompletionIsNormalizedBeforeDurableDelivery(t *testing.T) {
 	request := normalizeCompletion(protocol.CompleteRequest{
 		Output: strings.Repeat("\x00", protocol.MaxCompletionOutputBytes) + string([]byte{0xff}),
@@ -678,6 +744,11 @@ type fakeAPI struct {
 	startRelease     chan struct{}
 	renewResponse    *protocol.RenewResponse
 	commandStream    chan protocol.Command
+	configCalls      int
+	diagnosticCalls  int
+	configResponse   protocol.ConfigGetResponse
+	lastDiagnostic   protocol.DiagnosticReport
+	transportStats   protocol.TransportStats
 }
 
 func newFakeAPI(task protocol.TaskSpec) *fakeAPI {
@@ -685,6 +756,26 @@ func newFakeAPI(task protocol.TaskSpec) *fakeAPI {
 }
 
 func (f *fakeAPI) Commands() <-chan protocol.Command { return f.commandStream }
+
+func (f *fakeAPI) GetConfiguration(_ context.Context, request protocol.ConfigGetRequest) (protocol.ConfigGetResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.configCalls++
+	if f.configResponse.Revision == 0 {
+		return protocol.ConfigGetResponse{Revision: request.KnownRevision, Changed: false}, nil
+	}
+	return f.configResponse, nil
+}
+
+func (f *fakeAPI) ReportDiagnostic(_ context.Context, report protocol.DiagnosticReport) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.diagnosticCalls++
+	f.lastDiagnostic = report
+	return nil
+}
+
+func (f *fakeAPI) TransportStats() protocol.TransportStats { return f.transportStats }
 
 func (f *fakeAPI) Register(context.Context, protocol.RegisterRequest) (protocol.RegisterResponse, error) {
 	f.mu.Lock()
@@ -784,7 +875,7 @@ func (f *fakeAPI) AckCommand(_ context.Context, req protocol.CommandAckRequest) 
 func testOptions(t *testing.T, api API, registry *executor.Registry) Options {
 	t.Helper()
 	return Options{
-		AgentID: "agent-a", ExecutorGroup: "default", Version: "test", Slots: 1,
+		AgentID: "agent-a", Environment: "default", Version: "test", Slots: 1,
 		Capabilities: []string{"fake"}, HeartbeatInterval: 25 * time.Millisecond,
 		LeaseRenewInterval: 30 * time.Millisecond, LongPollTimeout: 20 * time.Millisecond,
 		ShutdownTimeout: 100 * time.Millisecond, LogChunkBytes: 64,

@@ -12,7 +12,7 @@ import (
 )
 
 func TestUnavailableScheduledTargetIsSkippedWithoutHidingDatabaseErrors(t *testing.T) {
-	for _, err := range []error{errJobUnavailable, errExecutorGroupUnavailable} {
+	for _, err := range []error{errJobUnavailable, errRuntimeEnvironmentUnavailable} {
 		if !shouldSkipScheduledTriggerError(err) {
 			t.Fatalf("unavailable scheduled target should advance without starving the tenant: %v", err)
 		}

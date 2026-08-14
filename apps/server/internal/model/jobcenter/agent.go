@@ -3,12 +3,12 @@ package jobcenter
 import "encoding/json"
 
 type AgentIdentity struct {
-	TenantId        string
-	AgentRecordId   int64
-	AgentId         string
-	ExecutorGroupId int64
-	ExecutorGroup   string
-	Status          string
+	TenantId             string
+	AgentRecordId        int64
+	AgentId              string
+	RuntimeEnvironmentId int64
+	EnvironmentCode      string
+	Status               string
 }
 
 type TriggerIdentity struct {
@@ -18,16 +18,16 @@ type TriggerIdentity struct {
 }
 
 type AgentRegisterInput struct {
-	AgentId       string
-	ExecutorGroup string
-	Hostname      string
-	Version       string
-	Os            string
-	Arch          string
-	Labels        map[string]string
-	Capabilities  []string
-	TotalSlots    int
-	Ip            string
+	AgentId      string
+	Environment  string
+	Hostname     string
+	Version      string
+	Os           string
+	Arch         string
+	Labels       map[string]string
+	Capabilities []string
+	TotalSlots   int
+	Ip           string
 }
 
 type AgentRegisterOutput struct {
@@ -51,7 +51,7 @@ type AgentRunningAttempt struct {
 
 type AgentHeartbeatInput struct {
 	AgentId        string
-	ExecutorGroup  string
+	Environment    string
 	Draining       bool
 	TotalSlots     int
 	AvailableSlots int
@@ -67,7 +67,7 @@ type AgentCommand struct {
 
 type AgentPollInput struct {
 	AgentId        string
-	ExecutorGroup  string
+	Environment    string
 	AvailableSlots int
 	WaitSeconds    int
 	Capabilities   []string

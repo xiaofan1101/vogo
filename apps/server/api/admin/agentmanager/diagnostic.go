@@ -1,0 +1,43 @@
+package agentmanager
+
+import "github.com/gogf/gf/v2/frame/g"
+
+type DiagnosticItem struct {
+	Id              int64          `json:"id,string"`
+	EnvironmentId   int64          `json:"environmentId,string"`
+	EnvironmentName string         `json:"environmentName"`
+	NodeId          int64          `json:"nodeId,string"`
+	AgentId         string         `json:"agentId"`
+	AgentName       string         `json:"agentName"`
+	AgentType       string         `json:"agentType"`
+	CollectedAt     string         `json:"collectedAt"`
+	CpuPercent      float64        `json:"cpuPercent"`
+	MemoryBytes     int64          `json:"memoryBytes,string"`
+	HeapBytes       int64          `json:"heapBytes,string"`
+	DiskFreeBytes   int64          `json:"diskFreeBytes,string"`
+	Goroutines      int            `json:"goroutines"`
+	GcPauseNs       int64          `json:"gcPauseNs,string"`
+	OpenFds         int            `json:"openFds"`
+	RunningTasks    int            `json:"runningTasks"`
+	QueueDepth      int            `json:"queueDepth"`
+	SpoolBytes      int64          `json:"spoolBytes,string"`
+	OutboxItems     int            `json:"outboxItems"`
+	DeadLetterItems int            `json:"deadLetterItems"`
+	ReconnectCount  int64          `json:"reconnectCount,string"`
+	WebsocketRttMs  int64          `json:"websocketRttMs,string"`
+	HandlerMetrics  map[string]any `json:"handlerMetrics"`
+}
+
+type DiagnosticListReq struct {
+	g.Meta `path:"/diagnostics" method:"get" tags:"Agent 管理" summary:"Agent 性能诊断数据"`
+	PageReq
+	EnvironmentId int64  `json:"environmentId,string"`
+	NodeId        int64  `json:"nodeId,string"`
+	AgentType     string `json:"agentType" v:"in:task"`
+	CollectedFrom string `json:"collectedFrom"`
+	CollectedTo   string `json:"collectedTo"`
+}
+type DiagnosticListRes struct {
+	Items []DiagnosticItem `json:"items"`
+	Total int              `json:"total"`
+}

@@ -5,10 +5,10 @@ import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
+import { type AgentManagerApi, getRuntimeEnvironmentOptionsApi } from '#/api/agent-manager';
 import {
   deleteJobApi,
   generateJobApiCredentialApi,
-  getExecutorGroupOptionsApi,
   getJobOptionsApi,
   getJobsApi,
   type JobCenterApi,
@@ -32,7 +32,7 @@ const loading = ref(false);
 const errorMessage = ref('');
 const jobs = ref<JobCenterApi.Job[]>([]);
 const referenceJobs = ref<JobCenterApi.JobOption[]>([]);
-const groups = ref<JobCenterApi.ExecutorGroupOption[]>([]);
+const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
 const currentJob = ref<JobCenterApi.Job>();
 const editorOpen = ref(false);
 const alertRuleOpen = ref(false);
@@ -40,24 +40,24 @@ const credentialOpen = ref(false);
 const credential = ref<JobCenterApi.ApiCredentialResult>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
-  groupId: undefined as string | undefined,
+  environmentId: undefined as string | undefined,
   keyword: '',
   status: undefined as JobStatus | undefined,
 });
 
-const columns = [
+const columns = computed(() => [
   { dataIndex: 'name', title: $t('task-center.jobs.name'), width: 220 },
-  { dataIndex: 'groupName', title: $t('task-center.jobs.executorGroup'), width: 150 },
+  { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 170 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
   { dataIndex: 'handlerName', title: $t('task-center.jobs.handler'), width: 180 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
-];
+]);
 
-async function loadGroups() {
-  groups.value = (await getExecutorGroupOptionsApi()).items;
+async function loadEnvironments() {
+  environments.value = (await getRuntimeEnvironmentOptionsApi()).items;
 }
 
 async function loadReferenceJobs() {
@@ -69,7 +69,7 @@ async function loadData() {
   errorMessage.value = '';
   try {
     const data = await getJobsApi({
-      groupId: filters.groupId,
+      environmentId: filters.environmentId,
       keyword: filters.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -90,7 +90,7 @@ function search() {
 }
 
 function reset() {
-  filters.groupId = undefined;
+  filters.environmentId = undefined;
   filters.keyword = '';
   filters.status = undefined;
   search();
@@ -175,7 +175,7 @@ function isScriptJob(record: JobCenterApi.Job) {
 
 onMounted(async () => {
   try {
-    await Promise.all([loadGroups(), loadReferenceJobs(), loadData()]);
+    await Promise.all([loadEnvironments(), loadReferenceJobs(), loadData()]);
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   }
@@ -204,10 +204,15 @@ onMounted(async () => {
         <a-form-item :label="$t('task-center.jobs.name')">
           <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
         </a-form-item>
-        <a-form-item :label="$t('task-center.jobs.executorGroup')">
+        <a-form-item :label="$t('task-center.jobs.environment')">
           <a-select
-            v-model:value="filters.groupId"
-            :options="groups.map((item) => ({ label: item.name, value: item.id }))"
+            v-model:value="filters.environmentId"
+            :options="
+              environments.map((item) => ({
+                label: `${item.name} (${item.code})`,
+                value: item.id,
+              }))
+            "
             allow-clear
             style="width: 180px"
           />
@@ -328,7 +333,7 @@ onMounted(async () => {
 
     <JobEditorDrawer
       v-model:open="editorOpen"
-      :groups="groups"
+      :environments="environments"
       :job="currentJob"
       :jobs="referenceJobs"
       @success="jobSaved"
@@ -344,7 +349,7 @@ onMounted(async () => {
     >
       <a-alert
         class="mb-4"
-        :message="$t('task-center.agents.credentialOnce')"
+        :message="$t('task-center.jobs.apiCredentialOnce')"
         show-icon
         type="warning"
       />

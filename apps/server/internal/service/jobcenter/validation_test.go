@@ -49,7 +49,7 @@ func TestValidateHandlerParamsRejectsUnsafeOrOversizedPayloads(t *testing.T) {
 
 func TestValidateJobSaveRejectsDuplicateDependencies(t *testing.T) {
 	input := jobmodel.JobSaveInput{
-		GroupId: 1, Code: "daily-report", Name: "daily report",
+		EnvironmentId: 1, Code: "daily-report", Name: "daily report",
 		ScheduleType: "none", Timezone: "Asia/Shanghai", MisfirePolicy: "ignore",
 		HandlerType: "http", HandlerName: "request", HandlerParams: map[string]any{"url": "https://example.com/job"},
 		ShardCount: 1, MaxConcurrency: 1,

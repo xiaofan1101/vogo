@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestEnvelopeV3WireContract(t *testing.T) {
+func TestEnvelopeV4WireContract(t *testing.T) {
 	raw, err := json.Marshal(Envelope{
 		ID:      "request-1",
 		Type:    "heartbeat.result",
@@ -20,13 +20,13 @@ func TestEnvelopeV3WireContract(t *testing.T) {
 	if string(raw) != want {
 		t.Fatalf("unexpected v3 envelope: got=%s want=%s", raw, want)
 	}
-	if Version != "3" {
+	if Version != "4" {
 		t.Fatalf("unexpected protocol version %q", Version)
 	}
 }
 
 func TestChannelContractIsPurposeSpecific(t *testing.T) {
-	want := []Channel{ChannelControl, ChannelTask, ChannelReport, ChannelLog}
+	want := []Channel{ChannelControl, ChannelTask, ChannelReport, ChannelLog, ChannelConfig, ChannelDiagnostic}
 	if len(Channels) != len(want) {
 		t.Fatalf("unexpected channels: %v", Channels)
 	}

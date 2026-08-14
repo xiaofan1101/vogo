@@ -13,7 +13,7 @@ import (
 type JobDefinition struct {
 	Id                   int64       `json:"id"                     orm:"id"                     description:""`
 	TenantId             string      `json:"tenant_id"              orm:"tenant_id"              description:""`
-	ExecutorGroupId      int64       `json:"executor_group_id"      orm:"executor_group_id"      description:""`
+	RuntimeEnvironmentId int64       `json:"runtime_environment_id" orm:"runtime_environment_id" description:""`
 	DeptId               int64       `json:"dept_id"                orm:"dept_id"                description:""`
 	Code                 string      `json:"code"                   orm:"code"                   description:""`
 	Name                 string      `json:"name"                   orm:"name"                   description:""`
@@ -27,6 +27,7 @@ type JobDefinition struct {
 	HandlerType          string      `json:"handler_type"           orm:"handler_type"           description:""`
 	HandlerName          string      `json:"handler_name"           orm:"handler_name"           description:""`
 	HandlerParams        *gjson.Json `json:"handler_params"         orm:"handler_params"         description:""`
+	AgentSelector        *gjson.Json `json:"agent_selector"         orm:"agent_selector"         description:""`
 	RouteStrategy        string      `json:"route_strategy"         orm:"route_strategy"         description:""`
 	BlockStrategy        string      `json:"block_strategy"         orm:"block_strategy"         description:""`
 	TimeoutSeconds       int         `json:"timeout_seconds"        orm:"timeout_seconds"        description:""`
@@ -36,7 +37,7 @@ type JobDefinition struct {
 	MaxConcurrency       int         `json:"max_concurrency"        orm:"max_concurrency"        description:""`
 	ApiTriggerEnabled    bool        `json:"api_trigger_enabled"    orm:"api_trigger_enabled"    description:""`
 	ApiTokenId           string      `json:"api_token_id"           orm:"api_token_id"           description:""`
-	ApiTokenHash         string      `json:"api_token_hash"         orm:"api_token_hash"         description:""`
+	ApiTokenHash         string      `json:"api_token_hash"         orm:"api_token_hash"         description:"API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证"`
 	Status               string      `json:"status"                 orm:"status"                 description:""`
 	Version              int64       `json:"version"                orm:"version"                description:""`
 	LastTriggeredAt      *gtime.Time `json:"last_triggered_at"      orm:"last_triggered_at"      description:""`

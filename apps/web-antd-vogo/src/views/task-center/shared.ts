@@ -1,27 +1,17 @@
-import type {
-  AgentStatus,
-  AlertDeliveryStatus,
-  ExecutionStatus,
-  JobStatus,
-} from '#/api/job-center';
+import type { AlertDeliveryStatus, ExecutionStatus, JobStatus } from '#/api/job-center';
 
 import { $t } from '#/locales';
 
-type TaskCenterStatus = AgentStatus | AlertDeliveryStatus | ExecutionStatus | JobStatus;
+type TaskCenterStatus = AlertDeliveryStatus | ExecutionStatus | JobStatus;
 
 const statusColors: Record<TaskCenterStatus, string> = {
   cancelled: 'default',
   cancelling: 'orange',
   disabled: 'default',
   dispatching: 'cyan',
-  draining: 'orange',
   enabled: 'green',
   failed: 'red',
-  offline: 'default',
-  online: 'green',
-  pending: 'gold',
   queued: 'blue',
-  revoked: 'red',
   running: 'processing',
   sending: 'processing',
   sent: 'green',

@@ -14,6 +14,7 @@ import (
 	admin "vogo/internal/controller/admin"
 	clientApi "vogo/internal/controller/api"
 	"vogo/internal/middleware"
+	"vogo/internal/security/safelog"
 	"vogo/internal/service"
 	agentmanagerService "vogo/internal/service/agentmanager"
 	jobcenterService "vogo/internal/service/jobcenter"
@@ -27,6 +28,7 @@ var (
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
 			if nodeID, err := utility.InitSnowflakeWithDBLease(ctx); err != nil {
+				g.Log().Errorf(ctx, "初始化 Snowflake 节点租约失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			} else {
 				g.Log().Infof(ctx, "Snowflake nodeId 租约已获取: %d", nodeID)
@@ -40,13 +42,13 @@ var (
 			s.BindStatusHandler(http.StatusNotFound, serveFrontendFallback)
 
 			if err := service.Config().ApplyRuntime(ctx); err != nil {
-				g.Log().Warningf(ctx, "应用系统运行配置失败: %v", err)
+				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 			}
 
 			uploadPath := service.Config().RuntimeString(ctx, "upload.localPath", "upload.localPath", "./resource/upload")
 			uploadPrefix := strings.TrimRight(service.Config().RuntimeString(ctx, "upload.publicPrefix", "upload.publicPrefix", "/api/v1/upload"), "/")
 			if err := gfile.Mkdir(uploadPath); err != nil {
-				g.Log().Warningf(ctx, "创建上传目录失败: %v", err)
+				g.Log().Warningf(ctx, "创建上传目录失败 error=%s", safelog.DiagnosticError(err))
 			} else {
 				s.AddStaticPath(uploadPrefix, uploadPath)
 			}
@@ -101,6 +103,25 @@ var (
 							group.Bind(admin.Auth.GetAccessCodes)
 						})
 						group.Group("/agent-manager", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.AgentManager.RuntimeEnvironmentList)
+							group.Bind(admin.AgentManager.RuntimeEnvironmentOptions)
+							group.Bind(admin.AgentManager.RuntimeEnvironmentSave)
+							group.Bind(admin.AgentManager.RuntimeEnvironmentStatus)
+							group.Bind(admin.AgentManager.RuntimeEnvironmentDelete)
+							group.Bind(admin.AgentManager.NodeList)
+							group.Bind(admin.AgentManager.NodeCredential)
+							group.Bind(admin.AgentManager.NodeStatus)
+							group.Bind(admin.AgentManager.NodeDrain)
+							group.Bind(admin.AgentManager.NodeDelete)
+							group.Bind(admin.AgentManager.NodeCertificateIssue)
+							group.Bind(admin.AgentManager.NodeCertificateRevoke)
+							group.Bind(admin.AgentManager.ConfigurationList)
+							group.Bind(admin.AgentManager.ConfigurationSave)
+							group.Bind(admin.AgentManager.CertificateAuthorityList)
+							group.Bind(admin.AgentManager.CertificateAuthoritySave)
+							group.Bind(admin.AgentManager.CertificateAuthorityStatus)
+							group.Bind(admin.AgentManager.CertificateAuthorityDelete)
+							group.Bind(admin.AgentManager.DiagnosticList)
 							group.Bind(admin.AgentManager.ConnectionList)
 						})
 
@@ -248,16 +269,6 @@ var (
 						// 分布式任务中心
 						group.Group("/job-center", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.JobCenter.Overview)
-							group.Bind(admin.JobCenter.ExecutorGroupList)
-							group.Bind(admin.JobCenter.ExecutorGroupOptions)
-							group.Bind(admin.JobCenter.ExecutorGroupSave)
-							group.Bind(admin.JobCenter.ExecutorGroupDelete)
-							group.Bind(admin.JobCenter.ExecutorGroupStatus)
-							group.Bind(admin.JobCenter.AgentList)
-							group.Bind(admin.JobCenter.AgentCredential)
-							group.Bind(admin.JobCenter.AgentStatus)
-							group.Bind(admin.JobCenter.AgentDrain)
-							group.Bind(admin.JobCenter.AgentDelete)
 							group.Bind(admin.JobCenter.JobList)
 							group.Bind(admin.JobCenter.JobOptions)
 							group.Bind(admin.JobCenter.JobDetail)
@@ -460,15 +471,18 @@ var (
 
 			// 启动定时任务引擎
 			if err := service.CronEngine().Start(ctx); err != nil {
-				g.Log().Warningf(ctx, "启动定时任务引擎失败: %v", err)
+				g.Log().Warningf(ctx, "启动定时任务引擎失败 error=%s", safelog.DiagnosticError(err))
 			}
 			if err := jobcenterService.JobCenter().Start(ctx); err != nil {
+				g.Log().Errorf(ctx, "启动任务中心失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
 			if err := agentmanagerService.AgentManager().RegisterProvider(agentmanagerService.NewTaskProvider(jobcenterService.JobCenter())); err != nil {
+				g.Log().Errorf(ctx, "注册 Task Agent Provider 失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
 			if err := agentmanagerService.AgentManager().Start(ctx); err != nil {
+				g.Log().Errorf(ctx, "启动 Agent Manager 失败 error=%s", safelog.DiagnosticError(err))
 				return err
 			}
 

@@ -6,6 +6,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -18,8 +19,8 @@ import (
 )
 
 func TestCertificateIdentityRequiresTenantAndTypeBoundSPIFFEURI(t *testing.T) {
-	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/agent-a"}}}
-	if !certificateMatchesAgent(certificate, "tenant-a", agentmodel.AgentTypeTask, "agent-a") {
+	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/production/agent/task/agent-a"}}}
+	if !certificateMatchesAgent(certificate, "tenant-a", "production", agentmodel.AgentTypeTask, "agent-a") {
 		t.Fatalf("valid tenant-and-type-bound certificate identity was rejected: %#v", certificate)
 	}
 	for _, certificate := range []*x509.Certificate{
@@ -31,8 +32,9 @@ func TestCertificateIdentityRequiresTenantAndTypeBoundSPIFFEURI(t *testing.T) {
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/agent-a"}}},
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/other/agent/task/agent-a"}}},
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/other/agent-a"}}},
+		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/other/agent/task/agent-a"}}},
 	} {
-		if certificateMatchesAgent(certificate, "tenant-a", agentmodel.AgentTypeTask, "agent-a") {
+		if certificateMatchesAgent(certificate, "tenant-a", "production", agentmodel.AgentTypeTask, "agent-a") {
 			t.Fatalf("unbound certificate identity was accepted: %#v", certificate)
 		}
 	}
@@ -53,6 +55,10 @@ func TestChannelMessageAllowListKeepsPurposesIsolated(t *testing.T) {
 		{agentmodel.ChannelReport, agentmodel.MessageLogs, false},
 		{agentmodel.ChannelLog, agentmodel.MessageLogs, true},
 		{agentmodel.ChannelLog, agentmodel.MessagePoll, false},
+		{agentmodel.ChannelConfig, agentmodel.MessageConfigGet, true},
+		{agentmodel.ChannelConfig, agentmodel.MessageHeartbeat, false},
+		{agentmodel.ChannelDiagnostic, agentmodel.MessageDiagnosticReport, true},
+		{agentmodel.ChannelDiagnostic, agentmodel.MessageLogs, false},
 	}
 	for _, test := range tests {
 		if got := messageAllowed(test.channel, test.messageType); got != test.allowed {
@@ -85,15 +91,61 @@ func TestWireErrorSanitizesInternalFailures(t *testing.T) {
 	}
 }
 
+func TestAgentManagerDiagnosticLogKeepsOriginalSDKCauseAfterRedaction(t *testing.T) {
+	err := fmt.Errorf("resolve cloud secret: AWS KMS AccessDeniedException requestId=req-456 secretAccessKey=must-not-log")
+	detail := agentManagerLogDetail(err)
+	for _, expected := range []string{"AWS KMS AccessDeniedException", "requestId=req-456"} {
+		if !strings.Contains(detail, expected) {
+			t.Fatalf("diagnostic log lost original SDK detail %q: %s", expected, detail)
+		}
+	}
+	if strings.Contains(detail, "must-not-log") {
+		t.Fatalf("diagnostic log leaked cloud credential: %s", detail)
+	}
+	if wire := safeWireError(err); strings.Contains(wire.Message, "AccessDeniedException") || !wire.Retryable {
+		t.Fatalf("raw SDK error leaked to Agent wire response: %#v", wire)
+	}
+}
+
 func TestReauthenticationFailurePreservesRetryability(t *testing.T) {
 	request := agentmodel.Envelope{ID: "request-a", Type: agentmodel.MessageLogs}
-	internal := responseEnvelope(request, nil, errors.New("database temporarily unavailable"))
+	internal, diagnosticErr := responseEnvelope(request, nil, errors.New("database temporarily unavailable"))
+	if diagnosticErr != nil {
+		t.Fatalf("response error should not create a second diagnostic error: %v", diagnosticErr)
+	}
 	if internal.Error == nil || !internal.Error.Retryable || internal.Error.Message != internalWireErrorMessage {
 		t.Fatalf("transient reauthentication failure must remain retryable and sanitized: %#v", internal.Error)
 	}
-	invalidCredential := responseEnvelope(request, nil, publicAuthError("Agent 凭证已失效"))
+	invalidCredential, diagnosticErr := responseEnvelope(request, nil, publicAuthError("Agent 凭证已失效"))
+	if diagnosticErr != nil {
+		t.Fatalf("credential response should not create a second diagnostic error: %v", diagnosticErr)
+	}
 	if invalidCredential.Error == nil || invalidCredential.Error.Retryable || invalidCredential.Error.Code != consts.CodeInvalidToken {
 		t.Fatalf("invalid Agent credential must remain a permanent rejection: %#v", invalidCredential.Error)
+	}
+}
+
+func TestResponseEncodingFailureIsReturnedForServerLogging(t *testing.T) {
+	request := agentmodel.Envelope{ID: "request-a", Type: agentmodel.MessagePoll}
+	response, diagnosticErr := responseEnvelope(request, make(chan int), nil)
+	if diagnosticErr == nil || !strings.Contains(diagnosticErr.Error(), "unsupported type") {
+		t.Fatalf("response encoding cause was not returned for logging: %v", diagnosticErr)
+	}
+	if response.Error == nil || !response.Error.Retryable || response.Error.Message != internalWireErrorMessage {
+		t.Fatalf("response encoding error leaked to Agent: %#v", response.Error)
+	}
+}
+
+func TestWrappedProtocolInputErrorKeepsCauseOnlyInDiagnosticLog(t *testing.T) {
+	cause := errors.New("json decoder offset 42 token=must-not-log")
+	err := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, "消息 payload 格式无效")
+	wire := safeWireError(err)
+	if wire.Message != "消息 payload 格式无效" || wire.Retryable {
+		t.Fatalf("wrapped protocol error leaked cause to Agent: %#v", wire)
+	}
+	detail := agentManagerLogDetail(err)
+	if !strings.Contains(detail, "json decoder offset 42") || strings.Contains(detail, "must-not-log") {
+		t.Fatalf("wrapped protocol diagnostic cause was lost or leaked: %s", detail)
 	}
 }
 

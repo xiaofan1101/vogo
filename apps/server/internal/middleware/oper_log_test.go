@@ -11,8 +11,37 @@ func TestTaskCenterAuditIsEnabledByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), "config-center,job-center,attachment") {
-		t.Fatal("task-center operations must be included in the default audit module list")
+	if !strings.Contains(string(source), "config-center,job-center,agent-manager,attachment") {
+		t.Fatal("task-center and Agent Manager operations must be included in the default audit module list")
+	}
+}
+
+func TestSanitizeOperationBodyRedactsAgentManagerPrivateKeysAndSettings(t *testing.T) {
+	body := `{
+		"environmentId":"42",
+		"certificatePem":"public-ca-certificate",
+		"privateKeyPem":"-----BEGIN PRIVATE KEY----- secret -----END PRIVATE KEY-----",
+		"settings":{"endpoint":"https://example.test","accessKey":"agent-setting-secret"},
+		"secretSettings":[{"key":"runtime.token","provider":"gcp","value":"runtime-secret","ciphertext":"safe-kms-ciphertext","authConfig":{"credentialsJson":"cloud-credential-json","accessKeyId":"cloud-access-id"}}]
+	}`
+	got := sanitizeOperationBody("/api/v1/admin/agent-manager/certificate-authorities/save", body)
+	for _, secret := range []string{"BEGIN PRIVATE KEY", "agent-setting-secret", "runtime-secret", "cloud-credential-json", "cloud-access-id"} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("Agent Manager operation log leaked %q: %s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "public-ca-certificate") || !strings.Contains(got, `"environmentId":"42"`) {
+		t.Fatalf("non-secret Agent Manager metadata should remain auditable: %s", got)
+	}
+	if !strings.Contains(got, `"secretSettings":"***"`) {
+		t.Fatalf("Agent sensitive settings must be redacted as one write-only unit: %s", got)
+	}
+}
+
+func TestSanitizeOperationBodyFailsClosedForMalformedAgentManagerPayload(t *testing.T) {
+	body := `{"privateKeyPem":"-----BEGIN PRIVATE KEY----- secret"`
+	if got := sanitizeOperationBody("/api/v1/admin/agent-manager/certificate-authorities/save", body); got != "***" {
+		t.Fatalf("malformed Agent Manager body must fail closed, got %q", got)
 	}
 }
 

@@ -26,7 +26,7 @@ func TestTransactionsUseExplicitTX(t *testing.T) {
 			t.Fatalf("explicit transaction contract missing %q", expected)
 		}
 	}
-	for _, name := range []string{"admin_executor.go", "admin_job.go", "admin_execution.go", "execution.go", "agent.go", "scheduler.go"} {
+	for _, name := range []string{"admin_job.go", "admin_execution.go", "execution.go", "agent.go", "scheduler.go"} {
 		source := readJobCenterServiceSource(t, name)
 		if strings.Contains(source, "func(txCtx context.Context) error") {
 			t.Fatalf("%s contains a transaction callback without explicit TX", name)
@@ -115,8 +115,8 @@ func TestClaimEnforcesCapacityAndConcurrency(t *testing.T) {
 	source := readJobCenterServiceSource(t, "agent.go")
 	for _, expected := range []string{
 		"limit > agent.AvailableSlots",
-		"job-group:%d",
-		"max_concurrency FROM job_executor_group",
+		"job-environment:%d",
+		"max_concurrency FROM agent_configuration",
 		`definition_snapshot->>'maxConcurrency'`,
 		"available_slots=GREATEST(available_slots-$1,0)",
 	} {
@@ -129,7 +129,7 @@ func TestClaimEnforcesCapacityAndConcurrency(t *testing.T) {
 func TestRoundRobinCursorUsesGroupShardProgress(t *testing.T) {
 	source := readJobCenterServiceSource(t, "execution.go")
 	for _, expected := range []string{
-		`Where("e.executor_group_id", job.ExecutorGroupId)`,
+		`Where("e.runtime_environment_id", job.RuntimeEnvironmentId)`,
 		"dispatchCursor = uint64(queuedShardCount)",
 		"dispatchCursor+uint64(index)",
 	} {
@@ -177,12 +177,11 @@ func TestAlertRulesHonorAssociatedJobDataScope(t *testing.T) {
 	}
 }
 
-func TestJobCenterStartMigratesBeforeScheduler(t *testing.T) {
+func TestJobCenterStartsFromCurrentSchemaWithoutRuntimeMigration(t *testing.T) {
 	source := readJobCenterServiceSource(t, "scheduler.go")
-	migration := strings.Index(source, "EnsureJobCenterSchema(ctx)")
 	loop := strings.Index(source, "go s.schedulerLoop(ctx)")
-	if migration < 0 || loop < 0 || migration > loop {
-		t.Fatalf("tenant schema migration must complete before scheduler starts")
+	if strings.Contains(source, "EnsureJobCenterSchema") || loop < 0 {
+		t.Fatal("scheduler must use the current initialization schema without legacy runtime migration")
 	}
 	for _, expected := range []string{"loadMaintenanceRuntimeConfig(ctx)", "go s.maintenanceLoop(ctx, maintenanceConfig, alertConfig.MaxAttempts)"} {
 		if !strings.Contains(source, expected) {
@@ -290,16 +289,6 @@ func TestFixedDelayUsesSharedFirstTerminalFinalizer(t *testing.T) {
 	}
 }
 
-func TestAgentLifecycleMutationsRejectActiveAttempts(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_executor.go")
-	if strings.Count(source, "Agent 仍有运行中任务，请先排空") < 2 {
-		t.Fatal("credential rotation and disable must reject active Agent attempts")
-	}
-	if !strings.Contains(source, "执行器组仍有运行中任务，请先排空") {
-		t.Fatal("executor group disable must reject active attempts")
-	}
-}
-
 func TestAgentRegisterAndHeartbeatReserveOutstandingLeaseCapacity(t *testing.T) {
 	source := readJobCenterServiceSource(t, "agent.go")
 	if calls := strings.Count(source, "countAgentActiveAttempts(txCtx, tx, identity.TenantId, identity.AgentRecordId)"); calls < 2 {
@@ -325,57 +314,14 @@ func TestExecutionRetryRechecksCurrentJobDataScope(t *testing.T) {
 }
 
 func TestOverviewUsesVisibleJobsAndExecutionSnapshots(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_executor.go")
+	source := readJobCenterServiceSource(t, "admin_overview.go")
 	for _, expected := range []string{
-		`applyJobDataScope(ctx, jobModel, "j")`,
-		`applyExecutionSnapshotDataScope(ctx, executionModel, "e")`,
-		`WhereIn("executor_group_id", visibleGroupIDs)`,
+		`applyJobDataScope(ctx, jobQuery, "j")`,
+		`applyExecutionSnapshotDataScope(ctx, executions, "e")`,
 	} {
 		if !strings.Contains(source, expected) {
 			t.Fatalf("overview data-scope invariant missing %q", expected)
 		}
-	}
-}
-
-func TestExecutorAndAgentAdministrationRequireAllDataScope(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_executor.go")
-	for _, name := range []string{
-		"ExecutorGroupList", "ExecutorGroupSave", "ExecutorGroupDelete", "ExecutorGroupStatus",
-		"AgentList", "AgentCredential", "AgentStatus", "AgentDrain", "AgentDelete",
-	} {
-		start := strings.Index(source, "func (s *Service) "+name)
-		if start < 0 {
-			t.Fatalf("%s implementation is missing", name)
-		}
-		next := strings.Index(source[start+1:], "func (s *Service) ")
-		end := len(source)
-		if next >= 0 {
-			end = start + 1 + next
-		}
-		if !strings.Contains(source[start:end], "requireAllDataScope(ctx)") {
-			t.Fatalf("%s must reject department-scoped administrators", name)
-		}
-	}
-}
-
-func TestJobEditorsUseMinimalEnabledExecutorGroupOptions(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_executor.go")
-	start := strings.Index(source, "func (s *Service) ExecutorGroupOptions")
-	if start < 0 {
-		t.Fatal("executor group option implementation is missing")
-	}
-	next := strings.Index(source[start+1:], "func (s *Service) ")
-	if next < 0 {
-		t.Fatal("executor group option implementation boundary is missing")
-	}
-	section := source[start : start+1+next]
-	for _, expected := range []string{`Fields("id,code,name,trusted_execution")`, `Status: jobmodel.StatusEnabled`} {
-		if !strings.Contains(section, expected) {
-			t.Fatalf("minimal executor group options missing %q", expected)
-		}
-	}
-	if strings.Contains(section, "requireAllDataScope") || strings.Contains(section, "agent_count") {
-		t.Fatal("job editor options must not require global data scope or expose Agent administration statistics")
 	}
 }
 
@@ -395,25 +341,6 @@ func TestCancellingAttemptsCannotRenewLease(t *testing.T) {
 	}
 }
 
-func TestTrustedAgentCredentialsRecheckScriptPermission(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_executor.go")
-	credentialStart := strings.Index(source, "func (s *Service) AgentCredential")
-	statusStart := strings.Index(source, "func (s *Service) AgentStatus")
-	if credentialStart < 0 || statusStart <= credentialStart {
-		t.Fatal("AgentCredential implementation boundaries are missing")
-	}
-	credentialSource := source[credentialStart:statusStart]
-	for _, expected := range []string{
-		`Fields("id,trusted_execution")`,
-		`HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})`,
-		`validateTrustedAgentCredentialPermission(group.TrustedExecution, allowed)`,
-	} {
-		if !strings.Contains(credentialSource, expected) {
-			t.Fatalf("trusted Agent credential guard missing %q", expected)
-		}
-	}
-}
-
 func TestScriptExecutionTrustBoundaryIsRecheckedAtEveryStateTransition(t *testing.T) {
 	job := readJobCenterServiceSource(t, "admin_job.go")
 	statusStart := strings.Index(job, "func (s *Service) JobStatus")
@@ -424,31 +351,18 @@ func TestScriptExecutionTrustBoundaryIsRecheckedAtEveryStateTransition(t *testin
 	statusSource := job[statusStart:credentialStart]
 	for _, expected := range []string{
 		`HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})`,
-		`validateTrustedJobExecution(row.HandlerType, group.TrustedExecution, allowed, true)`,
+		`validateTrustedJobExecution(row.HandlerType, configuration.TrustedExecution, allowed, true)`,
 	} {
 		if !strings.Contains(statusSource, expected) {
 			t.Fatalf("script task activation guard missing %q", expected)
 		}
 	}
 
-	executor := readJobCenterServiceSource(t, "admin_executor.go")
-	saveStart := strings.Index(executor, "func (s *Service) ExecutorGroupSave")
-	deleteStart := strings.Index(executor, "func (s *Service) ExecutorGroupDelete")
-	if saveStart < 0 || deleteStart <= saveStart {
-		t.Fatal("ExecutorGroupSave implementation boundaries are missing")
-	}
-	saveSource := executor[saveStart:deleteStart]
-	for _, expected := range []string{"LockUpdate()", "trustedExecutionHandlerTypes()", "受信执行器组仍有关联脚本或命令任务"} {
-		if !strings.Contains(saveSource, expected) {
-			t.Fatalf("trusted group downgrade guard missing %q", expected)
-		}
-	}
-
 	execution := readJobCenterServiceSource(t, "execution.go")
 	triggerStart := strings.Index(execution, "func (s *Service) triggerJobTx")
 	if triggerStart < 0 || !strings.Contains(execution[triggerStart:],
-		"validateTrustedJobExecution(job.HandlerType, group.TrustedExecution, true, false)") {
-		t.Fatal("runtime trigger must reject script tasks assigned to an untrusted group")
+		"validateTrustedJobExecution(job.HandlerType, configuration.TrustedExecution, true, false)") {
+		t.Fatal("runtime trigger must reject script tasks assigned to an untrusted Task Agent environment")
 	}
 }
 
@@ -541,7 +455,7 @@ func TestBroadcastPlansOneShardForEveryOnlineCapableAgent(t *testing.T) {
 func TestResolvedRouteStrategyIsSnapshottedAndDynamicRetriesReplan(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
 	for _, expected := range []string{
-		`definitionSnapshot(key, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, group.RouteStrategy))`,
+		`definitionSnapshot(key, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))`,
 		`"routeStrategy": effectiveRoute`,
 	} {
 		if !strings.Contains(execution, expected) {
@@ -623,24 +537,6 @@ func TestDestructiveAdminActionsFenceConcurrentClaimsAndTriggers(t *testing.T) {
 		t.Fatal("JobDelete must lock the task before checking active executions")
 	}
 
-	executor := readJobCenterServiceSource(t, "admin_executor.go")
-	groupDeleteStart := strings.Index(executor, "func (s *Service) ExecutorGroupDelete")
-	groupStatusStart := strings.Index(executor, "func (s *Service) ExecutorGroupStatus")
-	if groupDeleteStart < 0 || groupStatusStart <= groupDeleteStart {
-		t.Fatal("ExecutorGroupDelete implementation boundaries are missing")
-	}
-	groupDelete := executor[groupDeleteStart:groupStatusStart]
-	if !strings.Contains(groupDelete, "s.transaction(ctx") || !strings.Contains(groupDelete, "LockUpdate().Scan(&group)") {
-		t.Fatal("ExecutorGroupDelete must lock the group in the same transaction as dependency checks")
-	}
-	agentDeleteStart := strings.Index(executor, "func (s *Service) AgentDelete")
-	if agentDeleteStart < 0 {
-		t.Fatal("AgentDelete implementation is missing")
-	}
-	agentDelete := executor[agentDeleteStart:]
-	if lockAt, countAt := strings.Index(agentDelete, "LockUpdate().Scan(&row)"), strings.Index(agentDelete, "active, err :="); lockAt < 0 || countAt < 0 || lockAt > countAt {
-		t.Fatal("AgentDelete must lock the Agent before checking active attempts")
-	}
 }
 
 func TestPublicJobCredentialsRequireAnEnabledTenant(t *testing.T) {
@@ -703,7 +599,7 @@ func TestAgentLogInsertTreatsSnowflakeShardIDAsBigint(t *testing.T) {
 }
 
 func TestExpectedClientFailuresDoNotUseUncodedErrors(t *testing.T) {
-	for _, file := range []string{"admin_job.go", "admin_execution.go", "admin_executor.go", "agent.go", "execution.go"} {
+	for _, file := range []string{"admin_job.go", "admin_execution.go", "agent.go", "execution.go"} {
 		source := readJobCenterServiceSource(t, file)
 		if strings.Contains(source, "gerror.New") || strings.Contains(source, "gerror.Wrap") {
 			t.Fatalf("%s contains uncoded expected client errors that the response boundary would hide as 500", file)

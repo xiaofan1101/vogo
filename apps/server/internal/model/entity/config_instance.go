@@ -16,6 +16,7 @@ type ConfigInstance struct {
 	AppId         int64       `json:"app_id"         orm:"app_id"         description:""`
 	EnvironmentId int64       `json:"environment_id" orm:"environment_id" description:""`
 	ClusterName   string      `json:"cluster_name"   orm:"cluster_name"   description:""`
+	DataCenter    string      `json:"data_center"    orm:"data_center"    description:"客户端请求的数据中心标识"`
 	NamespaceName string      `json:"namespace_name" orm:"namespace_name" description:""`
 	KeyId         string      `json:"key_id"         orm:"key_id"         description:""`
 	ClientIp      string      `json:"client_ip"      orm:"client_ip"      description:""`
@@ -24,5 +25,4 @@ type ConfigInstance struct {
 	LastSeenAt    *gtime.Time `json:"last_seen_at"   orm:"last_seen_at"   description:""`
 	CreatedAt     *gtime.Time `json:"created_at"     orm:"created_at"     description:""`
 	UpdatedAt     *gtime.Time `json:"updated_at"     orm:"updated_at"     description:""`
-	DataCenter    string      `json:"data_center"    orm:"data_center"    description:"客户端请求的数据中心标识"`
 }

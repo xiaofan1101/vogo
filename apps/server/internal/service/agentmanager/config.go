@@ -24,7 +24,6 @@ type Config struct {
 	Address        string
 	CertFile       string
 	KeyFile        string
-	ClientCAFile   string
 	ReadTimeout    time.Duration
 	WriteTimeout   time.Duration
 	PingInterval   time.Duration
@@ -37,7 +36,6 @@ func loadConfig(ctx context.Context) (Config, error) {
 		Address:        configString(ctx, "agentManager.address", defaultAddress),
 		CertFile:       configString(ctx, "agentManager.tls.certFile", ""),
 		KeyFile:        configString(ctx, "agentManager.tls.keyFile", ""),
-		ClientCAFile:   configString(ctx, "agentManager.tls.clientCAFile", ""),
 		ReadTimeout:    configDuration(ctx, "agentManager.readTimeoutSeconds", defaultReadTimeout),
 		WriteTimeout:   configDuration(ctx, "agentManager.writeTimeoutSeconds", defaultWriteTimeout),
 		PingInterval:   configDuration(ctx, "agentManager.pingIntervalSeconds", defaultPingInterval),
@@ -53,7 +51,6 @@ func loadConfig(ctx context.Context) (Config, error) {
 	overrideString(&config.Address, "VOGO_AGENT_MANAGER_ADDRESS")
 	overrideString(&config.CertFile, "VOGO_AGENT_MANAGER_CERT_FILE")
 	overrideString(&config.KeyFile, "VOGO_AGENT_MANAGER_KEY_FILE")
-	overrideString(&config.ClientCAFile, "VOGO_AGENT_MANAGER_CLIENT_CA_FILE")
 	if err = validateConfig(config); err != nil {
 		return Config{}, err
 	}
@@ -97,8 +94,8 @@ func validateConfig(config Config) error {
 	if strings.TrimSpace(config.Address) == "" {
 		return gerror.New("agentManager.address 不能为空")
 	}
-	if strings.TrimSpace(config.CertFile) == "" || strings.TrimSpace(config.KeyFile) == "" || strings.TrimSpace(config.ClientCAFile) == "" {
-		return gerror.New("Agent Manager 启用时必须配置服务端证书、私钥和客户端 CA")
+	if strings.TrimSpace(config.CertFile) == "" || strings.TrimSpace(config.KeyFile) == "" {
+		return gerror.New("Agent Manager 启用时必须配置服务端证书和私钥")
 	}
 	if config.PingInterval >= config.ReadTimeout {
 		return gerror.New("agentManager.pingIntervalSeconds 必须小于 readTimeoutSeconds")

@@ -2,9 +2,7 @@ import { requestClient } from '#/api/request';
 
 export type AlertChannel = 'email' | 'webhook';
 export type AlertDeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'sent';
-export type AgentStatus = 'disabled' | 'draining' | 'offline' | 'online' | 'pending' | 'revoked';
 export type BlockStrategy = 'cover_early' | 'discard_later' | 'inherit' | 'serial';
-export type ExecutorGroupBlockStrategy = Exclude<BlockStrategy, 'inherit'>;
 export type ExecutionStatus =
   | 'cancelled'
   | 'cancelling'
@@ -30,7 +28,6 @@ export type RouteStrategy =
   | 'random'
   | 'round_robin'
   | 'sharding_broadcast';
-export type ExecutorGroupRouteStrategy = Exclude<RouteStrategy, 'inherit'>;
 export type ScheduleType = 'cron' | 'fixed_delay' | 'fixed_interval' | 'none';
 export type ExecutionTriggerType =
   | 'api'
@@ -67,81 +64,6 @@ export namespace JobCenterApi {
     todaySuccessCount: number;
   }
 
-  export interface ExecutorGroup {
-    agentCount: number;
-    blockStrategy: ExecutorGroupBlockStrategy;
-    code: string;
-    description: string;
-    id: string;
-    maxConcurrency: number;
-    name: string;
-    onlineAgentCount: number;
-    routeStrategy: ExecutorGroupRouteStrategy;
-    status: JobStatus;
-    trustedExecution: boolean;
-    updatedAt: string;
-  }
-
-  export interface ExecutorGroupSaveParams {
-    blockStrategy: ExecutorGroupBlockStrategy;
-    code: string;
-    description?: string;
-    enabled: boolean;
-    id?: string;
-    maxConcurrency: number;
-    name: string;
-    routeStrategy: ExecutorGroupRouteStrategy;
-    trustedExecution: boolean;
-  }
-
-  export interface ExecutorGroupListParams extends PageParams {
-    keyword?: string;
-    status?: JobStatus;
-  }
-
-  export type ExecutorGroupOption = Pick<
-    ExecutorGroup,
-    'code' | 'id' | 'name' | 'trustedExecution'
-  >;
-
-  export interface Agent {
-    agentId: string;
-    arch: string;
-    availableSlots: number;
-    groupId: string;
-    groupName: string;
-    hostname: string;
-    id: string;
-    ip: string;
-    lastSeenAt: string;
-    name: string;
-    os: string;
-    status: AgentStatus;
-    totalSlots: number;
-    updatedAt: string;
-    version: string;
-  }
-
-  export interface AgentListParams extends PageParams {
-    groupId?: string;
-    keyword?: string;
-    status?: AgentStatus;
-  }
-
-  export interface AgentCredentialResult {
-    expiresAt: string;
-    id: string;
-    token: string;
-    tokenId: string;
-  }
-
-  export interface AgentCredentialParams {
-    agentId?: string;
-    groupId?: string;
-    id?: string;
-    name?: string;
-  }
-
   export interface JobDependency {
     condition: 'completed' | 'failure' | 'success';
     jobId: string;
@@ -152,8 +74,8 @@ export namespace JobCenterApi {
     blockStrategy: BlockStrategy;
     code: string;
     cronExpression: string;
-    groupId: string;
-    groupName: string;
+    environmentId: string;
+    environmentName: string;
     handlerName: string;
     handlerType: HandlerType;
     id: string;
@@ -169,7 +91,7 @@ export namespace JobCenterApi {
   }
 
   export interface JobListParams extends PageParams {
-    groupId?: string;
+    environmentId?: string;
     keyword?: string;
     status?: JobStatus;
     triggerType?: ScheduleType;
@@ -182,6 +104,7 @@ export namespace JobCenterApi {
   }
 
   export interface JobSaveParams {
+    agentSelector: Record<string, string>;
     apiTriggerEnabled: boolean;
     blockStrategy: BlockStrategy;
     code: string;
@@ -190,7 +113,7 @@ export namespace JobCenterApi {
     deptId?: string;
     description?: string;
     enabled: boolean;
-    groupId: string;
+    environmentId: string;
     handlerName: string;
     handlerParams: Record<string, unknown>;
     handlerType: HandlerType;
@@ -357,11 +280,6 @@ export namespace JobCenterApi {
 }
 
 const endpoints = {
-  agentCredential: '/admin/job-center/agents/credential',
-  agentDelete: '/admin/job-center/agents/delete',
-  agentDrain: '/admin/job-center/agents/drain',
-  agents: '/admin/job-center/agents',
-  agentStatus: '/admin/job-center/agents/status',
   alertRules: '/admin/job-center/alert-rules',
   alertRulesDelete: '/admin/job-center/alert-rules/delete',
   alertRulesSave: '/admin/job-center/alert-rules/save',
@@ -373,11 +291,6 @@ const endpoints = {
   executionLogs: '/admin/job-center/executions/logs',
   executionRetry: '/admin/job-center/executions/retry',
   executions: '/admin/job-center/executions',
-  executorGroupDelete: '/admin/job-center/executor-groups/delete',
-  executorGroupSave: '/admin/job-center/executor-groups/save',
-  executorGroupStatus: '/admin/job-center/executor-groups/status',
-  executorGroups: '/admin/job-center/executor-groups',
-  executorGroupOptions: '/admin/job-center/executor-groups/options',
   jobApiCredential: '/admin/job-center/jobs/api-credential',
   jobDelete: '/admin/job-center/jobs/delete',
   jobDetail: '/admin/job-center/jobs/detail',
@@ -391,53 +304,6 @@ const endpoints = {
 
 export async function getJobCenterOverviewApi() {
   return requestClient.get<JobCenterApi.OverviewResult>(endpoints.overview);
-}
-
-export async function getExecutorGroupsApi(params: JobCenterApi.ExecutorGroupListParams = {}) {
-  return requestClient.get<JobCenterApi.PageResult<JobCenterApi.ExecutorGroup>>(
-    endpoints.executorGroups,
-    { params },
-  );
-}
-
-export async function getExecutorGroupOptionsApi() {
-  return requestClient.get<{ items: JobCenterApi.ExecutorGroupOption[] }>(
-    endpoints.executorGroupOptions,
-  );
-}
-
-export async function saveExecutorGroupApi(data: JobCenterApi.ExecutorGroupSaveParams) {
-  return requestClient.post<JobCenterApi.IdResult>(endpoints.executorGroupSave, data);
-}
-
-export async function deleteExecutorGroupApi(id: string) {
-  return requestClient.post(endpoints.executorGroupDelete, { id });
-}
-
-export async function setExecutorGroupStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(endpoints.executorGroupStatus, { enabled, id });
-}
-
-export async function getAgentsApi(params: JobCenterApi.AgentListParams) {
-  return requestClient.get<JobCenterApi.PageResult<JobCenterApi.Agent>>(endpoints.agents, {
-    params,
-  });
-}
-
-export async function generateAgentCredentialApi(data: JobCenterApi.AgentCredentialParams) {
-  return requestClient.post<JobCenterApi.AgentCredentialResult>(endpoints.agentCredential, data);
-}
-
-export async function deleteAgentApi(id: string) {
-  return requestClient.post(endpoints.agentDelete, { id });
-}
-
-export async function setAgentStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(endpoints.agentStatus, { enabled, id });
-}
-
-export async function drainAgentApi(id: string, draining: boolean) {
-  return requestClient.post(endpoints.agentDrain, { draining, id });
 }
 
 export async function getJobsApi(params: JobCenterApi.JobListParams) {

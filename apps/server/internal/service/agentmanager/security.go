@@ -20,14 +20,14 @@ const internalWireErrorMessage = "系统内部错误，请稍后重试"
 
 var safeEnvelopeIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
-func certificateMatchesAgent(certificate *x509.Certificate, tenantID, agentType, agentID string) bool {
-	if certificate == nil || strings.TrimSpace(tenantID) == "" || strings.TrimSpace(agentType) == "" || strings.TrimSpace(agentID) == "" {
+func certificateMatchesAgent(certificate *x509.Certificate, tenantID, environment, agentType, agentID string) bool {
+	if certificate == nil || strings.TrimSpace(tenantID) == "" || strings.TrimSpace(environment) == "" || strings.TrimSpace(agentType) == "" || strings.TrimSpace(agentID) == "" {
 		return false
 	}
 	expectedTenantURI := (&url.URL{
 		Scheme: "spiffe",
 		Host:   "vogo",
-		Path:   "/tenant/" + tenantID + "/agent/" + agentType + "/" + agentID,
+		Path:   "/tenant/" + tenantID + "/environment/" + environment + "/agent/" + agentType + "/" + agentID,
 	}).String()
 	for _, uri := range certificate.URIs {
 		if uri == nil {
@@ -74,6 +74,10 @@ func messageAllowed(channel agentmodel.Channel, messageType string) bool {
 		}
 	case agentmodel.ChannelLog:
 		return messageType == agentmodel.MessageLogs
+	case agentmodel.ChannelConfig:
+		return messageType == agentmodel.MessageConfigGet
+	case agentmodel.ChannelDiagnostic:
+		return messageType == agentmodel.MessageDiagnosticReport
 	}
 	return false
 }
@@ -81,7 +85,10 @@ func messageAllowed(channel agentmodel.Channel, messageType string) bool {
 func safeWireError(err error) *agentmodel.WireError {
 	code := gerror.Code(err).Code()
 	if safeClientCode(code) {
-		message := strings.TrimSpace(err.Error())
+		message := ""
+		if current := gerror.Current(err); current != nil {
+			message = strings.TrimSpace(current.Error())
+		}
 		if message == "" || len(message) > 512 || strings.ContainsAny(message, "\r\n\x00") {
 			message = "请求处理失败"
 		}
@@ -103,23 +110,31 @@ func publicInputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
 }
 
+func publicInputWrap(message string, cause error) error {
+	if cause == nil {
+		return publicInputError(message)
+	}
+	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, message)
+}
+
 func publicAuthError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), message)
 }
 
-func responseEnvelope(request agentmodel.Envelope, payload any, responseError error) agentmodel.Envelope {
+func responseEnvelope(request agentmodel.Envelope, payload any, responseError error) (agentmodel.Envelope, error) {
 	response := agentmodel.Envelope{ID: request.ID, Type: request.Type + ".result"}
 	if responseError != nil {
 		response.Error = safeWireError(responseError)
-		return response
+		return response, nil
 	}
 	if payload != nil {
 		encoded, err := marshalPayload(payload)
 		if err != nil {
-			response.Error = safeWireError(fmt.Errorf("encode response: %w", err))
-			return response
+			diagnosticErr := fmt.Errorf("encode response: %w", err)
+			response.Error = safeWireError(diagnosticErr)
+			return response, diagnosticErr
 		}
 		response.Payload = encoded
 	}
-	return response
+	return response, nil
 }

@@ -18,7 +18,7 @@ func TestConnectionListContract(t *testing.T) {
 		}
 	}
 	itemType := reflect.TypeOf(ConnectionItem{})
-	for _, name := range []string{"AgentId", "AgentType", "ExecutorGroup", "ProtocolVersion", "ServerNode", "CertificateFingerprint", "Channels"} {
+	for _, name := range []string{"AgentId", "AgentType", "EnvironmentId", "EnvironmentCode", "ProtocolVersion", "ServerNode", "CertificateFingerprint", "Channels"} {
 		if _, ok = itemType.FieldByName(name); !ok {
 			t.Fatalf("ConnectionItem must expose %s", name)
 		}

@@ -1,12 +1,14 @@
 package agentmanager
 
 import (
+	"context"
 	"errors"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gorilla/websocket"
 
 	agentmodel "vogo/internal/model/agentmanager"
@@ -66,15 +68,20 @@ func (c *connection) close() {
 	c.closeOnce.Do(func() {
 		close(c.done)
 		if c.ws != nil {
-			_ = c.ws.Close()
+			if err := c.ws.Close(); err != nil {
+				g.Log().Warningf(context.Background(), "Agent WSS 连接关闭失败 tenant=%s environment=%s type=%s agent=%s channel=%s connection=%s error=%s",
+					safeLogValue(c.identity.TenantId), safeLogValue(c.identity.EnvironmentCode), safeLogValue(c.identity.AgentType),
+					safeLogValue(c.identity.AgentId), c.channel, safeLogValue(c.id), agentManagerLogDetail(err))
+			}
 		}
 	})
 }
 
 type registryKey struct {
-	tenantId string
-	typeName string
-	agentId  string
+	tenantId      string
+	environmentId int64
+	typeName      string
+	agentId       string
 }
 
 type Registry struct {
@@ -88,7 +95,7 @@ func NewRegistry(serverNode string) *Registry {
 }
 
 func keyFor(identity agentmodel.Identity) registryKey {
-	return registryKey{tenantId: identity.TenantId, typeName: identity.AgentType, agentId: identity.AgentId}
+	return registryKey{tenantId: identity.TenantId, environmentId: identity.RuntimeEnvironmentId, typeName: identity.AgentType, agentId: identity.AgentId}
 }
 
 func (r *Registry) Put(current *connection) *connection {
@@ -148,7 +155,8 @@ func (r *Registry) List(tenantID string) []agentmodel.ConnectionSnapshot {
 		}
 		snapshot := agentmodel.ConnectionSnapshot{
 			TenantId: identity.TenantId, AgentType: identity.AgentType, AgentId: identity.AgentId,
-			ExecutorGroup: identity.ExecutorGroup, CertificateSubject: identity.CertificateSubject,
+			RuntimeEnvironmentId: identity.RuntimeEnvironmentId, EnvironmentCode: identity.EnvironmentCode,
+			CertificateSubject:     identity.CertificateSubject,
 			CertificateFingerprint: identity.CertificateFingerprint,
 			ProtocolVersion:        agentmodel.ProtocolVersion, ServerNode: r.serverNode,
 			Channels: make([]agentmodel.ChannelSnapshot, 0, len(channels)),
@@ -169,9 +177,23 @@ func (r *Registry) List(tenantID string) []agentmodel.ConnectionSnapshot {
 		if result[i].AgentType != result[j].AgentType {
 			return result[i].AgentType < result[j].AgentType
 		}
+		if result[i].RuntimeEnvironmentId != result[j].RuntimeEnvironmentId {
+			return result[i].RuntimeEnvironmentId < result[j].RuntimeEnvironmentId
+		}
 		return result[i].AgentId < result[j].AgentId
 	})
 	return result
+}
+
+func (r *Registry) Disconnect(tenantID string, environmentID int64, agentType, agentID string) {
+	r.mu.Lock()
+	key := registryKey{tenantId: tenantID, environmentId: environmentID, typeName: agentType, agentId: agentID}
+	channels := r.agents[key]
+	delete(r.agents, key)
+	r.mu.Unlock()
+	for _, current := range channels {
+		current.close()
+	}
 }
 
 func (r *Registry) Snapshots(tenantID string) []agentmodel.ConnectionSnapshot {

@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	Version                  = "3"
+	Version                  = "4"
 	MaxAgentSlots            = 1000
 	MaxControlCommands       = MaxAgentSlots + 1
 	MaxLogChunkBytes         = 64 * 1024
@@ -39,15 +39,15 @@ const (
 )
 
 type RegisterRequest struct {
-	AgentID       string            `json:"agentId"`
-	ExecutorGroup string            `json:"executorGroup"`
-	Hostname      string            `json:"hostname"`
-	Version       string            `json:"version"`
-	OS            string            `json:"os"`
-	Arch          string            `json:"arch"`
-	Labels        map[string]string `json:"labels,omitempty"`
-	Capabilities  []string          `json:"capabilities"`
-	TotalSlots    int               `json:"totalSlots"`
+	AgentID      string            `json:"agentId"`
+	Environment  string            `json:"environment"`
+	Hostname     string            `json:"hostname"`
+	Version      string            `json:"version"`
+	OS           string            `json:"os"`
+	Arch         string            `json:"arch"`
+	Labels       map[string]string `json:"labels,omitempty"`
+	Capabilities []string          `json:"capabilities"`
+	TotalSlots   int               `json:"totalSlots"`
 }
 
 type RegisterResponse struct {
@@ -56,6 +56,40 @@ type RegisterResponse struct {
 	HeartbeatIntervalSeconds int    `json:"heartbeatIntervalSeconds,omitempty"`
 	LeaseTTLSeconds          int    `json:"leaseTTLSeconds,omitempty"`
 	MaxLogChunkBytes         int    `json:"maxLogChunkBytes,omitempty"`
+}
+
+type ConfigGetRequest struct {
+	KnownRevision int64 `json:"knownRevision"`
+}
+
+type ConfigGetResponse struct {
+	Revision int64          `json:"revision"`
+	Changed  bool           `json:"changed"`
+	Settings map[string]any `json:"settings,omitempty"`
+}
+
+type DiagnosticReport struct {
+	CollectedAt     string         `json:"collectedAt"`
+	CpuPercent      float64        `json:"cpuPercent"`
+	MemoryBytes     int64          `json:"memoryBytes"`
+	HeapBytes       int64          `json:"heapBytes"`
+	DiskFreeBytes   int64          `json:"diskFreeBytes"`
+	Goroutines      int            `json:"goroutines"`
+	GcPauseNs       int64          `json:"gcPauseNs"`
+	OpenFds         int            `json:"openFds"`
+	RunningTasks    int            `json:"runningTasks"`
+	QueueDepth      int            `json:"queueDepth"`
+	SpoolBytes      int64          `json:"spoolBytes"`
+	OutboxItems     int            `json:"outboxItems"`
+	DeadLetterItems int            `json:"deadLetterItems"`
+	ReconnectCount  int64          `json:"reconnectCount"`
+	WebsocketRttMs  int64          `json:"websocketRttMs"`
+	HandlerMetrics  map[string]any `json:"handlerMetrics"`
+}
+
+type TransportStats struct {
+	ReconnectCount int64
+	WebsocketRTTMs int64
 }
 
 type RunningAttempt struct {
@@ -71,7 +105,7 @@ type RunningAttempt struct {
 
 type HeartbeatRequest struct {
 	AgentID        string           `json:"agentId"`
-	ExecutorGroup  string           `json:"executorGroup"`
+	Environment    string           `json:"environment"`
 	Draining       bool             `json:"draining"`
 	TotalSlots     int              `json:"totalSlots"`
 	AvailableSlots int              `json:"availableSlots"`
@@ -82,7 +116,7 @@ type HeartbeatResponse struct{}
 
 type PullRequest struct {
 	AgentID        string   `json:"agentId"`
-	ExecutorGroup  string   `json:"executorGroup"`
+	Environment    string   `json:"environment"`
 	AvailableSlots int      `json:"availableSlots"`
 	WaitSeconds    int      `json:"waitSeconds"`
 	Capabilities   []string `json:"capabilities"`

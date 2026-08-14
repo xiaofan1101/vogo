@@ -6,29 +6,33 @@ import (
 )
 
 const (
-	ProtocolVersion = "3"
+	ProtocolVersion = "4"
 	AgentTypeTask   = "task"
 )
 
 type Channel string
 
 const (
-	ChannelControl Channel = "control"
-	ChannelTask    Channel = "task"
-	ChannelReport  Channel = "report"
-	ChannelLog     Channel = "log"
+	ChannelControl    Channel = "control"
+	ChannelTask       Channel = "task"
+	ChannelReport     Channel = "report"
+	ChannelLog        Channel = "log"
+	ChannelConfig     Channel = "config"
+	ChannelDiagnostic Channel = "diagnostic"
 )
 
 const (
-	MessageRegister   = "report.register"
-	MessageHeartbeat  = "report.heartbeat"
-	MessageStart      = "report.start"
-	MessageRenew      = "report.renew"
-	MessageComplete   = "report.complete"
-	MessagePoll       = "task.poll"
-	MessageLogs       = "log.append"
-	MessageCommandAck = "control.command.ack"
-	MessageCommand    = "control.command"
+	MessageRegister         = "report.register"
+	MessageHeartbeat        = "report.heartbeat"
+	MessageStart            = "report.start"
+	MessageRenew            = "report.renew"
+	MessageComplete         = "report.complete"
+	MessagePoll             = "task.poll"
+	MessageLogs             = "log.append"
+	MessageCommandAck       = "control.command.ack"
+	MessageCommand          = "control.command"
+	MessageConfigGet        = "config.get"
+	MessageDiagnosticReport = "diagnostic.report"
 )
 
 type Envelope struct {
@@ -46,12 +50,12 @@ type WireError struct {
 
 type Identity struct {
 	TenantId               string
+	RuntimeEnvironmentId   int64
+	EnvironmentCode        string
 	AgentType              string
 	AgentId                string
 	BearerToken            string `json:"-"`
 	AgentRecordId          int64
-	ExecutorGroup          string
-	ExecutorGroupId        int64
 	Status                 string
 	CertificateSubject     string
 	CertificateFingerprint string
@@ -68,7 +72,8 @@ type ConnectionSnapshot struct {
 	TenantId               string            `json:"tenantId"`
 	AgentType              string            `json:"agentType"`
 	AgentId                string            `json:"agentId"`
-	ExecutorGroup          string            `json:"executorGroup,omitempty"`
+	RuntimeEnvironmentId   int64             `json:"runtimeEnvironmentId"`
+	EnvironmentCode        string            `json:"environmentCode"`
 	CertificateSubject     string            `json:"certificateSubject,omitempty"`
 	CertificateFingerprint string            `json:"certificateFingerprint,omitempty"`
 	ProtocolVersion        string            `json:"protocolVersion"`

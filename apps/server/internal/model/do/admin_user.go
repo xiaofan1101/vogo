@@ -21,9 +21,12 @@ type AdminUser struct {
 	Avatar                  any         // 头像
 	Email                   any         // 邮箱
 	Phone                   any         // 手机号
+	NotificationPreferences *gjson.Json // 站内消息推送偏好
 	Gender                  any         // 性别(0未知 1男 2女)
 	DeptId                  any         // 部门ID
 	PostIds                 any         // 岗位ID列表(逗号分隔)
+	ValidFrom               *gtime.Time // 账号生效时间
+	ValidUntil              *gtime.Time // 账号失效时间
 	Status                  any         //
 	Sort                    any         //
 	Remark                  any         //
@@ -34,7 +37,4 @@ type AdminUser struct {
 	UpdatedAt               *gtime.Time //
 	DeletedAt               *gtime.Time //
 	MustChangePassword      any         // 是否要求用户下次登录后先修改密码
-	NotificationPreferences *gjson.Json // 站内消息推送偏好
-	ValidFrom               *gtime.Time // 账号生效时间
-	ValidUntil              *gtime.Time // 账号失效时间
 }

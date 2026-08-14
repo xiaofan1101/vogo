@@ -19,6 +19,9 @@ type AdminNotice struct {
 	Content     any         //
 	Type        any         // 类型(1通知 2公告)
 	Status      any         //
+	TargetType  any         // 接收范围(all全部 users指定用户)
+	TargetIds   *gjson.Json // 指定接收用户ID数组
+	PublishedAt *gtime.Time //
 	Sort        any         //
 	Remark      any         //
 	CreatedBy   any         //
@@ -27,7 +30,4 @@ type AdminNotice struct {
 	CreatedAt   *gtime.Time //
 	UpdatedAt   *gtime.Time //
 	DeletedAt   *gtime.Time //
-	TargetType  any         // 接收范围(all全部 users指定用户)
-	TargetIds   *gjson.Json // 指定接收用户ID数组
-	PublishedAt *gtime.Time //
 }

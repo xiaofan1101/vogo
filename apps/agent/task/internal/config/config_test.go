@@ -24,7 +24,7 @@ server:
     keyFile: ./client.key
 agent:
   id: agent-a
-  executorGroup: default
+  environment: default
   slots: 2
   dataDir: ./data
 handlers:
@@ -126,7 +126,7 @@ func TestValidateRejectsIncompleteMutualTLSAndUnsafeDurations(t *testing.T) {
 	cfg := Default()
 	cfg.Server.URL = "wss://scheduler.example.test"
 	cfg.Agent.ID = "agent-a"
-	cfg.Agent.ExecutorGroup = "default"
+	cfg.Agent.Environment = "default"
 	cfg.Server.TLS.CertFile = "client.crt"
 	cfg.Agent.LeaseRenewInterval = cfg.Agent.HeartbeatInterval * 2
 
@@ -272,7 +272,7 @@ func TestValidateRequiresWSSForEveryEnvironment(t *testing.T) {
 	cfg.Server.URL = "ws://scheduler.example.test"
 	cfg.Server.BearerToken = "token"
 	cfg.Agent.ID = "agent-a"
-	cfg.Agent.ExecutorGroup = "default"
+	cfg.Agent.Environment = "default"
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("expected plaintext WebSocket gateway to be rejected")
 	}
@@ -300,7 +300,7 @@ func TestValidateRejectsCapabilitiesWithoutEnabledHandlers(t *testing.T) {
 	cfg.Server.URL = "wss://scheduler.example.test"
 	cfg.Server.BearerToken = "token"
 	cfg.Agent.ID = "agent-a"
-	cfg.Agent.ExecutorGroup = "default"
+	cfg.Agent.Environment = "default"
 	cfg.Handlers.Enabled = []string{"http"}
 	cfg.Agent.Capabilities = []string{"http", "shell"}
 

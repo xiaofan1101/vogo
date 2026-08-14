@@ -15,13 +15,12 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
-	coreService "vogo/internal/service"
 	"vogo/utility"
 )
 
 const executionTimeoutError = "execution timeout exceeded"
 
-// Start upgrades existing tenant schemas before starting the horizontally safe
+// Start validates runtime configuration before starting the horizontally safe
 // scheduler. Due jobs and expired leases are claimed with row locks per tenant.
 func (s *Service) Start(ctx context.Context) error {
 	if err := s.loadRuntimeConfig(ctx); err != nil {
@@ -37,9 +36,6 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	key, err := jobpayload.Key(ctx)
 	if err != nil {
-		return err
-	}
-	if err := coreService.TenantMigration().EnsureJobCenterSchema(ctx); err != nil {
 		return err
 	}
 	if err = s.backfillEncryptedPayloads(ctx, key); err != nil {
@@ -96,7 +92,7 @@ func (s *Service) schedulerTick(ctx context.Context) error {
 		if err := s.recoverExpiredAttemptsTx(tenantCtx, tx, tenantID, time.Now()); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(tenantCtx, `UPDATE job_agent SET status='offline',available_slots=0,updated_at=NOW()
+		_, err := tx.ExecContext(tenantCtx, `UPDATE agent_node SET status='offline',available_slots=0,updated_at=NOW()
 			WHERE tenant_id=$1 AND status='online' AND last_seen_at < NOW()-($2*INTERVAL '1 second') AND deleted_at IS NULL`,
 			tenantID, config.HeartbeatTimeoutSecond)
 		return err
@@ -276,18 +272,23 @@ func (s *Service) selectRetryPreferredAgent(ctx context.Context, tx gdb.TX, tena
 		return 0, nil
 	}
 	handlerType := snapshotString(execution.DefinitionSnapshot, "handlerType", "")
+	agentSelector := "{}"
+	if execution.DefinitionSnapshot != nil {
+		agentSelector = execution.DefinitionSnapshot.Get("agentSelector", map[string]any{}).String()
+	}
 	var rows []struct {
 		Id             int64 `json:"id"`
 		AvailableSlots int   `json:"available_slots"`
 		Running        int   `json:"running"`
 	}
-	err := tx.Model(dao.JobAgent.Table()).Ctx(ctx).As("a").Fields(`a.id,a.available_slots,
+	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(`a.id,a.available_slots,
 		(SELECT COUNT(*) FROM job_execution_attempt active
 		 WHERE active.tenant_id=a.tenant_id AND active.agent_id=a.id
 		 AND active.status IN ('dispatching','running','cancelling') AND active.deleted_at IS NULL) AS running`).
-		Where(do.JobAgent{TenantId: tenantID, ExecutorGroupId: execution.ExecutorGroupId, Status: "online"}).
+		Where(do.AgentNode{TenantId: tenantID, RuntimeEnvironmentId: execution.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.available_slots>0 AND a.deleted_at IS NULL").
-		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", handlerType).Order("a.id ASC").Scan(&rows)
+		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", handlerType).
+		Where("a.labels @> ?::jsonb", agentSelector).Order("a.id ASC").Scan(&rows)
 	if err != nil {
 		return 0, err
 	}

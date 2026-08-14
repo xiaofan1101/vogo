@@ -15,7 +15,7 @@ type JobDefinition struct {
 	g.Meta               `orm:"table:job_definition, do:true"`
 	Id                   any         //
 	TenantId             any         //
-	ExecutorGroupId      any         //
+	RuntimeEnvironmentId any         //
 	DeptId               any         //
 	Code                 any         //
 	Name                 any         //
@@ -29,6 +29,7 @@ type JobDefinition struct {
 	HandlerType          any         //
 	HandlerName          any         //
 	HandlerParams        *gjson.Json //
+	AgentSelector        *gjson.Json //
 	RouteStrategy        any         //
 	BlockStrategy        any         //
 	TimeoutSeconds       any         //
@@ -38,7 +39,7 @@ type JobDefinition struct {
 	MaxConcurrency       any         //
 	ApiTriggerEnabled    any         //
 	ApiTokenId           any         //
-	ApiTokenHash         any         //
+	ApiTokenHash         any         // API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证
 	Status               any         //
 	Version              any         //
 	LastTriggeredAt      *gtime.Time //

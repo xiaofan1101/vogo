@@ -24,12 +24,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:list-checks', title: 'navigation.JobCenterJobs' },
       },
       {
-        name: 'TaskCenterAgents',
-        path: '/task-center/agents',
-        component: () => import('#/views/task-center/agents/index.vue'),
-        meta: { icon: 'lucide:boxes', title: 'navigation.JobCenterAgents' },
-      },
-      {
         name: 'TaskCenterExecutions',
         path: '/task-center/executions',
         component: () => import('#/views/task-center/executions/index.vue'),

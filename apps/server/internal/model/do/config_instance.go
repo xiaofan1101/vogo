@@ -18,6 +18,7 @@ type ConfigInstance struct {
 	AppId         any         //
 	EnvironmentId any         //
 	ClusterName   any         //
+	DataCenter    any         // 客户端请求的数据中心标识
 	NamespaceName any         //
 	KeyId         any         //
 	ClientIp      any         //
@@ -26,5 +27,4 @@ type ConfigInstance struct {
 	LastSeenAt    *gtime.Time //
 	CreatedAt     *gtime.Time //
 	UpdatedAt     *gtime.Time //
-	DataCenter    any         // 客户端请求的数据中心标识
 }

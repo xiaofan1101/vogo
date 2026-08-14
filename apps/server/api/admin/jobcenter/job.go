@@ -9,8 +9,8 @@ type JobDependencyInput struct {
 
 type JobItem struct {
 	Id                int64  `json:"id,string"`
-	GroupId           int64  `json:"groupId,string"`
-	GroupName         string `json:"groupName"`
+	EnvironmentId     int64  `json:"environmentId,string"`
+	EnvironmentName   string `json:"environmentName"`
 	Code              string `json:"code"`
 	Name              string `json:"name"`
 	TriggerType       string `json:"triggerType"`
@@ -31,10 +31,10 @@ type JobItem struct {
 type JobListReq struct {
 	g.Meta `path:"/jobs" method:"get" tags:"任务中心" summary:"任务列表"`
 	PageReq
-	Keyword     string `json:"keyword"`
-	GroupId     int64  `json:"groupId,string"`
-	Status      string `json:"status" v:"in:disabled,enabled"`
-	TriggerType string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,none"`
+	Keyword       string `json:"keyword"`
+	EnvironmentId int64  `json:"environmentId,string"`
+	Status        string `json:"status" v:"in:disabled,enabled"`
+	TriggerType   string `json:"triggerType" v:"in:cron,fixed_interval,fixed_delay,none"`
 }
 
 type JobListRes struct {
@@ -63,7 +63,8 @@ type JobDetailReq struct {
 
 type JobDetailRes struct {
 	Id                   int64                `json:"id,string"`
-	GroupId              int64                `json:"groupId,string"`
+	EnvironmentId        int64                `json:"environmentId,string"`
+	AgentSelector        map[string]string    `json:"agentSelector"`
 	DeptId               int64                `json:"deptId,string"`
 	Code                 string               `json:"code"`
 	Name                 string               `json:"name"`
@@ -93,7 +94,8 @@ type JobDetailRes struct {
 type JobSaveReq struct {
 	g.Meta               `path:"/jobs/save" method:"post" tags:"任务中心" summary:"保存任务"`
 	Id                   int64                `json:"id,string"`
-	GroupId              int64                `json:"groupId,string" v:"required#执行器组 ID 不能为空"`
+	EnvironmentId        int64                `json:"environmentId,string" v:"required#运行环境 ID 不能为空"`
+	AgentSelector        map[string]string    `json:"agentSelector"`
 	DeptId               int64                `json:"deptId,string"`
 	Code                 string               `json:"code" v:"required|length:1,64#任务编码不能为空|任务编码不能超过64个字符"`
 	Name                 string               `json:"name" v:"required|length:1,128#任务名称不能为空|任务名称不能超过128个字符"`

@@ -5,35 +5,23 @@ import (
 	"time"
 )
 
-type ExecutorGroupRow struct {
-	Id               int64
-	TenantId         string
-	Code             string
-	Name             string
-	RouteStrategy    string
-	BlockStrategy    string
-	MaxConcurrency   int
-	TrustedExecution bool
-	Status           string
-}
-
 type AgentRow struct {
-	Id              int64
-	TenantId        string
-	ExecutorGroupId int64
-	AgentId         string
-	TokenId         string
-	SecretHash      string
-	Status          string
-	TotalSlots      int
-	AvailableSlots  int
-	LastSeenAt      *time.Time
+	Id                   int64
+	TenantId             string
+	RuntimeEnvironmentId int64
+	AgentId              string
+	TokenId              string
+	SecretHash           string
+	Status               string
+	TotalSlots           int
+	AvailableSlots       int
+	LastSeenAt           *time.Time
 }
 
 type JobDefinitionRow struct {
 	Id                   int64
 	TenantId             string
-	ExecutorGroupId      int64
+	RuntimeEnvironmentId int64
 	DeptId               int64
 	Code                 string
 	Name                 string
@@ -46,6 +34,7 @@ type JobDefinitionRow struct {
 	HandlerType          string
 	HandlerName          string
 	HandlerParams        json.RawMessage
+	AgentSelector        json.RawMessage
 	RouteStrategy        string
 	BlockStrategy        string
 	TimeoutSeconds       int
@@ -61,20 +50,20 @@ type JobDefinitionRow struct {
 }
 
 type ExecutionRow struct {
-	Id                int64
-	TenantId          string
-	JobId             int64
-	ExecutorGroupId   int64
-	ParentExecutionId int64
-	TriggerType       string
-	TriggerKey        string
-	Status            string
-	TriggerParams     json.RawMessage
-	Result            json.RawMessage
-	Progress          int
-	TotalShards       int
-	SuccessShards     int
-	FailedShards      int
+	Id                   int64
+	TenantId             string
+	JobId                int64
+	RuntimeEnvironmentId int64
+	ParentExecutionId    int64
+	TriggerType          string
+	TriggerKey           string
+	Status               string
+	TriggerParams        json.RawMessage
+	Result               json.RawMessage
+	Progress             int
+	TotalShards          int
+	SuccessShards        int
+	FailedShards         int
 }
 
 type ExecutionShardRow struct {

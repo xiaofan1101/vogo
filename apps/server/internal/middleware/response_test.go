@@ -29,7 +29,7 @@ func TestTaskCenterInternalErrorsUseGenericClientMessage(t *testing.T) {
 	for name, err := range map[string]error{
 		"uncoded sql":        errors.New(`pq: duplicate key value violates unique constraint "uk_job_definition_code" (SQLSTATE 23505)`),
 		"coded database":     gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), `password=super-secret host=database.internal`),
-		"framework internal": gerror.NewCode(gcode.CodeInternalError, `SELECT * FROM job_agent WHERE token_hash='secret'`),
+		"framework internal": gerror.NewCode(gcode.CodeInternalError, `SELECT * FROM agent_node WHERE secret_hash='secret'`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			code, message, status, internal := taskCenterErrorResponse("/api/v1/job/v1/trigger", err)
@@ -45,10 +45,29 @@ func TestTaskCenterInternalErrorsUseGenericClientMessage(t *testing.T) {
 	}
 }
 
-func TestTaskCenterInternalLogUsesCodeWithoutFormattingSensitiveError(t *testing.T) {
-	err := gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "password=must-not-enter-log SQLSTATE 23505")
+func TestAgentManagerErrorsUseTaskCenterSafetyBoundary(t *testing.T) {
+	err := errors.New(`pq: invalid input syntax containing private_key_ciphertext`)
+	code, message, status, matched := taskCenterErrorResponse("/api/v1/admin/agent-manager/certificate-authorities/save", err)
+	if !matched || code != consts.CodeError || status != http.StatusInternalServerError || message != taskCenterInternalErrorMessage {
+		t.Fatalf("Agent Manager internal error was not hidden: code=%d message=%q status=%d matched=%v", code, message, status, matched)
+	}
+}
+
+func TestTaskCenterServerLogKeepsOriginalCauseAfterRedaction(t *testing.T) {
+	err := gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "AWS KMS AccessDeniedException requestId=req-123 password=must-not-enter-log secret_hash='hash-secret' SQLSTATE 23505")
 	if got := taskCenterInternalLogCode(err); got != consts.CodeDbError {
 		t.Fatalf("internal log code = %d, want %d", got, consts.CodeDbError)
+	}
+	detail := taskCenterLogDetail(err)
+	for _, expected := range []string{"AWS KMS AccessDeniedException", "requestId=req-123", "SQLSTATE 23505"} {
+		if !strings.Contains(detail, expected) {
+			t.Fatalf("server diagnostic log lost %q: %s", expected, detail)
+		}
+	}
+	for _, secret := range []string{"must-not-enter-log", "hash-secret"} {
+		if strings.Contains(detail, secret) {
+			t.Fatalf("server diagnostic log leaked %q: %s", secret, detail)
+		}
 	}
 	if got := taskCenterInternalLogCode(errors.New("secret raw database error")); got != gcode.CodeNil.Code() {
 		t.Fatalf("uncoded internal error log code = %d, want framework nil code", got)
@@ -80,6 +99,19 @@ func TestTaskCenterCodedBusinessAndValidationErrorsStayVisible(t *testing.T) {
 		if code != testCase.wantCode || message != testCase.wantText || status != testCase.wantStatus || !matched {
 			t.Fatalf("unexpected response: code=%d message=%q status=%d matched=%v", code, message, status, matched)
 		}
+	}
+}
+
+func TestTaskCenterWrappedInputErrorLogsCauseWithoutReturningIt(t *testing.T) {
+	cause := errors.New("json decoder failed near secret_hash='must-not-log'")
+	err := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, "消息格式无效")
+	_, message, status, matched := taskCenterErrorResponse("/api/v1/admin/agent-manager/configurations/save", err)
+	if !matched || status != http.StatusBadRequest || message != "消息格式无效" {
+		t.Fatalf("wrapped client error response changed: matched=%v status=%d message=%q", matched, status, message)
+	}
+	detail := taskCenterLogDetail(err)
+	if !strings.Contains(detail, "json decoder failed") || strings.Contains(detail, "must-not-log") {
+		t.Fatalf("wrapped diagnostic cause was lost or leaked: %s", detail)
 	}
 }
 

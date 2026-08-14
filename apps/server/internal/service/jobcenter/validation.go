@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"path/filepath"
-	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	jobmodel "vogo/internal/model/jobcenter"
 )
@@ -15,8 +13,6 @@ var supportedHandlers = map[string]struct{}{
 	"http": {}, "command": {}, "shell": {}, "python": {},
 	"nodejs": {}, "php": {}, "powershell": {},
 }
-
-var agentIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 const (
 	maxHandlerParamsBytes        = 256 * 1024
@@ -60,7 +56,7 @@ func validateTrustedJobExecution(handlerType string, trustedExecution, hasScript
 		return nil
 	}
 	if !trustedExecution {
-		return businessErrorWrap(errExecutorGroupUnavailable, "脚本或命令任务只能使用受信执行器组")
+		return businessErrorWrap(errRuntimeEnvironmentUnavailable, "脚本或命令任务只能使用已启用受信执行的运行环境")
 	}
 	if requireScriptPermission && !hasScriptPermission {
 		return permissionError("无脚本任务权限")
@@ -76,8 +72,8 @@ func validateScriptJobPermission(handlerType string, hasScriptPermission bool) e
 }
 
 func validateJobSave(input jobmodel.JobSaveInput) error {
-	if input.GroupId <= 0 || strings.TrimSpace(input.Code) == "" || strings.TrimSpace(input.Name) == "" {
-		return inputError("执行器组、任务编码和任务名称不能为空")
+	if input.EnvironmentId <= 0 || strings.TrimSpace(input.Code) == "" || strings.TrimSpace(input.Name) == "" {
+		return inputError("运行环境、任务编码和任务名称不能为空")
 	}
 	if err := ValidateSchedule(ScheduleSpec{
 		Type: input.ScheduleType, CronExpression: input.CronExpression,
@@ -286,23 +282,6 @@ func validateAgentRenewItems(items []jobmodel.AgentLeaseRef) error {
 		if item.AttemptId <= 0 || item.LeaseToken <= 0 {
 			return inputError("Agent 续租标识无效")
 		}
-	}
-	return nil
-}
-
-func validateAgentCredentialInput(input jobmodel.AgentCredentialInput) error {
-	if input.Id > 0 {
-		return nil
-	}
-	agentId := strings.TrimSpace(input.AgentId)
-	if input.GroupId <= 0 || agentId == "" {
-		return inputError("签发新 Agent 凭证时必须指定执行器组和 Agent 标识")
-	}
-	if !agentIdentifierPattern.MatchString(agentId) {
-		return inputError("Agent 标识只能包含 ASCII 字母、数字、点、下划线、冒号或连字符，且不能超过128字节")
-	}
-	if utf8.RuneCountInString(input.Name) > 128 {
-		return inputError("Agent 标识或名称超过128个字符")
 	}
 	return nil
 }

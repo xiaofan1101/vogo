@@ -197,16 +197,19 @@ CREATE TABLE public.config_access_key_locator (
     updated_at timestamp with time zone DEFAULT now(),
     CONSTRAINT config_access_key_locator_pkey PRIMARY KEY (key_id)
 );
--- public.job_agent_identity_locator
-CREATE TABLE public.job_agent_identity_locator (
+-- public.agent_identity_locator
+CREATE TABLE public.agent_identity_locator (
     token_id character varying(64) NOT NULL,
     tenant_id character varying(32) NOT NULL,
-    agent_id bigint NOT NULL,
+    runtime_environment_id bigint NOT NULL,
+    node_id bigint NOT NULL,
+    agent_type character varying(32) NOT NULL,
     status character varying(16) DEFAULT 'active'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT job_agent_identity_locator_pkey PRIMARY KEY (token_id),
-    CONSTRAINT chk_job_agent_identity_locator_status CHECK (status IN ('active', 'disabled', 'revoked'))
+    CONSTRAINT agent_identity_locator_pkey PRIMARY KEY (token_id),
+    CONSTRAINT chk_agent_identity_locator_type CHECK (agent_type IN ('task')),
+    CONSTRAINT chk_agent_identity_locator_status CHECK (status IN ('active', 'disabled', 'revoked'))
 );
 -- public.job_trigger_identity_locator
 CREATE TABLE public.job_trigger_identity_locator (
@@ -364,7 +367,7 @@ CREATE UNIQUE INDEX uk_tenant_package_code ON public.tenant_package USING btree 
 -- public.config_access_key_locator indexes
 CREATE INDEX idx_config_access_key_locator_tenant ON public.config_access_key_locator USING btree (tenant_id, app_id, environment_id);
 -- public.job identity locator indexes
-CREATE INDEX idx_job_agent_identity_locator_tenant ON public.job_agent_identity_locator USING btree (tenant_id, agent_id);
+CREATE INDEX idx_agent_identity_locator_tenant ON public.agent_identity_locator USING btree (tenant_id, runtime_environment_id, node_id);
 CREATE INDEX idx_job_trigger_identity_locator_tenant ON public.job_trigger_identity_locator USING btree (tenant_id, job_id);
 -- public.tenant_package_sync_record indexes
 CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);
@@ -425,7 +428,7 @@ COMMENT ON TABLE public.tenant_order IS '租户订单表';
 COMMENT ON COLUMN public.tenant_order.status IS '状态: 1待支付 2已支付 3已关闭';
 COMMENT ON TABLE public.tenant_package IS '租户套餐表';
 COMMENT ON TABLE public.config_access_key_locator IS '配置中心接入密钥租户定位索引，不保存密钥或配置内容';
-COMMENT ON TABLE public.job_agent_identity_locator IS 'Agent Bearer token 租户定位索引，仅保存公开 token_id 与路由字段，不保存密钥';
+COMMENT ON TABLE public.agent_identity_locator IS '通用 Agent Bearer token 租户与运行环境定位索引，仅保存公开 token_id 与路由字段，不保存密钥';
 COMMENT ON TABLE public.job_trigger_identity_locator IS '任务 API 触发 token 租户定位索引，仅保存公开 token_id 与路由字段，不保存密钥';
 COMMENT ON COLUMN public.tenant_package.max_users IS '最大用户数，0=不限';
 COMMENT ON COLUMN public.tenant_package.max_storage IS '最大存储空间(MB)，0=不限';

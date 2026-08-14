@@ -131,7 +131,7 @@ func OperLog(r *ghttp.Request) {
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
-	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,attachment,cron,notice,member,cms")
+	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {
 			return true
@@ -147,9 +147,10 @@ func sanitizeBody(body string) string {
 
 func sanitizeOperationBody(path, body string) string {
 	normalizedPath := normalizePermissionPath(path)
+	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager")
 	var data any
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
-		if strings.HasPrefix(normalizedPath, "/admin/job-center") {
+		if strings.HasPrefix(normalizedPath, "/admin/job-center") || agentManager {
 			return "***"
 		}
 		return body
@@ -158,6 +159,7 @@ func sanitizeOperationBody(path, body string) string {
 		data,
 		strings.HasPrefix(normalizedPath, "/admin/config-center"),
 		strings.HasPrefix(normalizedPath, "/admin/job-center"),
+		agentManager,
 	)
 
 	result, err := json.Marshal(data)
@@ -167,7 +169,7 @@ func sanitizeOperationBody(path, body string) string {
 	return string(result)
 }
 
-func redactOperationValue(value any, configCenter, jobCenter bool) {
+func redactOperationValue(value any, configCenter, jobCenter, agentManager bool) {
 	switch data := value.(type) {
 	case map[string]any:
 		for key, item := range data {
@@ -175,15 +177,16 @@ func redactOperationValue(value any, configCenter, jobCenter bool) {
 			genericSensitive := strings.Contains(lower, "password") || strings.Contains(lower, "token") || (strings.Contains(lower, "secret") && lower != "issecret")
 			configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
 			jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
-			if genericSensitive || configSensitive || jobCenterSensitive {
+			agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
+			if genericSensitive || configSensitive || jobCenterSensitive || agentManagerSensitive {
 				data[key] = "***"
 				continue
 			}
-			redactOperationValue(item, configCenter, jobCenter)
+			redactOperationValue(item, configCenter, jobCenter, agentManager)
 		}
 	case []any:
 		for _, item := range data {
-			redactOperationValue(item, configCenter, jobCenter)
+			redactOperationValue(item, configCenter, jobCenter, agentManager)
 		}
 	}
 }

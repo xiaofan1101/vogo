@@ -16,7 +16,7 @@ type ConfigNamespace struct {
 	ClusterId            int64       `json:"cluster_id"              orm:"cluster_id"              description:""`
 	Name                 string      `json:"name"                    orm:"name"                    description:""`
 	Format               string      `json:"format"                  orm:"format"                  description:""`
-	IsPublic             bool        `json:"is_public"               orm:"is_public"               description:""`
+	IsPublic             bool        `json:"is_public"               orm:"is_public"               description:"是否允许同租户其他应用关联"`
 	CurrentReleaseId     int64       `json:"current_release_id"      orm:"current_release_id"      description:""`
 	CurrentGrayReleaseId int64       `json:"current_gray_release_id" orm:"current_gray_release_id" description:""`
 	DraftVersion         int64       `json:"draft_version"           orm:"draft_version"           description:""`

@@ -26,6 +26,7 @@ type ConfigInstanceColumns struct {
 	AppId         string //
 	EnvironmentId string //
 	ClusterName   string //
+	DataCenter    string // 客户端请求的数据中心标识
 	NamespaceName string //
 	KeyId         string //
 	ClientIp      string //
@@ -34,7 +35,6 @@ type ConfigInstanceColumns struct {
 	LastSeenAt    string //
 	CreatedAt     string //
 	UpdatedAt     string //
-	DataCenter    string // 客户端请求的数据中心标识
 }
 
 // configInstanceColumns holds the columns for the table config_instance.
@@ -44,6 +44,7 @@ var configInstanceColumns = ConfigInstanceColumns{
 	AppId:         "app_id",
 	EnvironmentId: "environment_id",
 	ClusterName:   "cluster_name",
+	DataCenter:    "data_center",
 	NamespaceName: "namespace_name",
 	KeyId:         "key_id",
 	ClientIp:      "client_ip",
@@ -52,7 +53,6 @@ var configInstanceColumns = ConfigInstanceColumns{
 	LastSeenAt:    "last_seen_at",
 	CreatedAt:     "created_at",
 	UpdatedAt:     "updated_at",
-	DataCenter:    "data_center",
 }
 
 // NewConfigInstanceDao creates and returns a new DAO object for table data access.

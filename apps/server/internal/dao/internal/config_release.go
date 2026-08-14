@@ -26,13 +26,14 @@ type ConfigReleaseColumns struct {
 	NamespaceId        string //
 	ReleaseKey         string //
 	Version            string //
+	SourceDraftVersion string // 创建发布时的草稿版本，用于避免回滚覆盖后续编辑
 	Title              string //
 	Comment            string //
-	ReleaseType        string //
+	ReleaseType        string // 发布类型: normal/gray/rollback
 	Snapshot           string //
 	Checksum           string //
 	GrayRule           string //
-	Status             string //
+	Status             string // 状态: pending/published/rejected/stopped
 	BaseReleaseId      string //
 	RequestedBy        string //
 	ReviewedBy         string //
@@ -42,7 +43,6 @@ type ConfigReleaseColumns struct {
 	PublishedAt        string //
 	CreatedAt          string //
 	UpdatedAt          string //
-	SourceDraftVersion string // 创建发布时的草稿版本，用于避免回滚覆盖后续编辑
 }
 
 // configReleaseColumns holds the columns for the table config_release.
@@ -52,6 +52,7 @@ var configReleaseColumns = ConfigReleaseColumns{
 	NamespaceId:        "namespace_id",
 	ReleaseKey:         "release_key",
 	Version:            "version",
+	SourceDraftVersion: "source_draft_version",
 	Title:              "title",
 	Comment:            "comment",
 	ReleaseType:        "release_type",
@@ -68,7 +69,6 @@ var configReleaseColumns = ConfigReleaseColumns{
 	PublishedAt:        "published_at",
 	CreatedAt:          "created_at",
 	UpdatedAt:          "updated_at",
-	SourceDraftVersion: "source_draft_version",
 }
 
 // NewConfigReleaseDao creates and returns a new DAO object for table data access.

@@ -113,6 +113,7 @@ func TestControlPumpDeliversWhileReportHandlingIsBlocked(t *testing.T) {
 
 	current := newConnection(nil, identity, agentmodel.ChannelControl, "control-a", "127.0.0.1:1", 4)
 	service := New()
+	service.certificateStateVerifier = func(context.Context, agentmodel.Identity) error { return nil }
 	go service.controlLoop(current, provider, Config{PingInterval: 10 * time.Millisecond, WriteTimeout: 100 * time.Millisecond})
 	select {
 	case envelope := <-current.send:
@@ -132,6 +133,7 @@ func TestControlPumpRetriesAfterWriteQueueBackpressure(t *testing.T) {
 	current := newConnection(nil, identity, agentmodel.ChannelControl, "control-a", "127.0.0.1:1", 1)
 	current.send <- agentmodel.Envelope{ID: "occupied", Type: "occupied"}
 	service := New()
+	service.certificateStateVerifier = func(context.Context, agentmodel.Identity) error { return nil }
 	go service.controlLoop(current, provider, Config{PingInterval: 10 * time.Millisecond, WriteTimeout: 100 * time.Millisecond})
 
 	// Let at least one control tick observe the full queue. If that condition

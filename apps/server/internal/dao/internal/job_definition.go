@@ -23,7 +23,7 @@ type JobDefinitionDao struct {
 type JobDefinitionColumns struct {
 	Id                   string //
 	TenantId             string //
-	ExecutorGroupId      string //
+	RuntimeEnvironmentId string //
 	DeptId               string //
 	Code                 string //
 	Name                 string //
@@ -37,6 +37,7 @@ type JobDefinitionColumns struct {
 	HandlerType          string //
 	HandlerName          string //
 	HandlerParams        string //
+	AgentSelector        string //
 	RouteStrategy        string //
 	BlockStrategy        string //
 	TimeoutSeconds       string //
@@ -46,7 +47,7 @@ type JobDefinitionColumns struct {
 	MaxConcurrency       string //
 	ApiTriggerEnabled    string //
 	ApiTokenId           string //
-	ApiTokenHash         string //
+	ApiTokenHash         string // API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证
 	Status               string //
 	Version              string //
 	LastTriggeredAt      string //
@@ -62,7 +63,7 @@ type JobDefinitionColumns struct {
 var jobDefinitionColumns = JobDefinitionColumns{
 	Id:                   "id",
 	TenantId:             "tenant_id",
-	ExecutorGroupId:      "executor_group_id",
+	RuntimeEnvironmentId: "runtime_environment_id",
 	DeptId:               "dept_id",
 	Code:                 "code",
 	Name:                 "name",
@@ -76,6 +77,7 @@ var jobDefinitionColumns = JobDefinitionColumns{
 	HandlerType:          "handler_type",
 	HandlerName:          "handler_name",
 	HandlerParams:        "handler_params",
+	AgentSelector:        "agent_selector",
 	RouteStrategy:        "route_strategy",
 	BlockStrategy:        "block_strategy",
 	TimeoutSeconds:       "timeout_seconds",

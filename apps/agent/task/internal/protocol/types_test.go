@@ -33,8 +33,8 @@ func TestAgentCommandsIncludeExplicitResume(t *testing.T) {
 }
 
 func TestRegisterResponseUsesExactLeaseTTLJSONName(t *testing.T) {
-	if Version != "3" {
-		t.Fatalf("multi-channel WebSocket transport requires Agent protocol v3, got %q", Version)
+	if Version != "4" {
+		t.Fatalf("runtime-environment WebSocket transport requires Agent protocol v4, got %q", Version)
 	}
 	raw, err := json.Marshal(RegisterResponse{
 		Accepted: true, LeaseTTLSeconds: 30, MaxLogChunkBytes: MaxLogChunkBytes,

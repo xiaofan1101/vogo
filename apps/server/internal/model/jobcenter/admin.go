@@ -7,6 +7,14 @@ type PageInput struct {
 	PageSize int
 }
 
+type CredentialOutput struct {
+	Id        int64
+	TokenId   string
+	Token     string
+	CreatedAt string
+	ExpiresAt string
+}
+
 type OverviewOutput struct {
 	JobCount              int
 	EnabledJobCount       int
@@ -18,118 +26,18 @@ type OverviewOutput struct {
 	TodayFailedCount      int
 }
 
-type ExecutorGroupListInput struct {
-	PageInput
-	Keyword string
-	Status  string
-}
-
-type ExecutorGroupItem struct {
-	Id               int64
-	Code             string
-	Name             string
-	Description      string
-	Status           string
-	RouteStrategy    string
-	BlockStrategy    string
-	MaxConcurrency   int
-	TrustedExecution bool
-	AgentCount       int
-	OnlineAgentCount int
-	UpdatedAt        string
-}
-
-type ExecutorGroupListOutput struct {
-	Items []ExecutorGroupItem
-	Total int
-}
-
-type ExecutorGroupOption struct {
-	Id               int64
-	Code             string
-	Name             string
-	TrustedExecution bool
-}
-
-type ExecutorGroupSaveInput struct {
-	Id               int64
-	Code             string
-	Name             string
-	Description      string
-	RouteStrategy    string
-	BlockStrategy    string
-	MaxConcurrency   int
-	TrustedExecution bool
-	Enabled          bool
-}
-
-type AgentListInput struct {
-	PageInput
-	Keyword string
-	GroupId int64
-	Status  string
-}
-
-type AgentItem struct {
-	Id             int64
-	GroupId        int64
-	GroupName      string
-	AgentId        string
-	Name           string
-	Hostname       string
-	Ip             string
-	Version        string
-	Os             string
-	Arch           string
-	Status         string
-	TotalSlots     int
-	AvailableSlots int
-	LastSeenAt     string
-	UpdatedAt      string
-}
-
-type AgentListOutput struct {
-	Items []AgentItem
-	Total int
-}
-
-type AgentCredentialInput struct {
-	Id      int64
-	GroupId int64
-	AgentId string
-	Name    string
-}
-
-type CredentialOutput struct {
-	Id        int64
-	TokenId   string
-	Token     string
-	CreatedAt string
-	ExpiresAt string
-}
-
-type AgentStatusInput struct {
-	Id      int64
-	Enabled bool
-}
-
-type AgentDrainInput struct {
-	Id       int64
-	Draining bool
-}
-
 type JobListInput struct {
 	PageInput
-	Keyword      string
-	GroupId      int64
-	Status       string
-	ScheduleType string
+	Keyword       string
+	EnvironmentId int64
+	Status        string
+	ScheduleType  string
 }
 
 type JobItem struct {
 	Id                int64
-	GroupId           int64
-	GroupName         string
+	EnvironmentId     int64
+	EnvironmentName   string
 	Code              string
 	Name              string
 	ScheduleType      string
@@ -165,7 +73,8 @@ type JobDependencyInput struct {
 
 type JobSaveInput struct {
 	Id                   int64
-	GroupId              int64
+	EnvironmentId        int64
+	AgentSelector        map[string]string
 	DeptId               int64
 	Code                 string
 	Name                 string

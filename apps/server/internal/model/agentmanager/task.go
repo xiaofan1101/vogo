@@ -1,15 +1,15 @@
 package agentmanager
 
 type TaskRegisterRequest struct {
-	AgentId       string            `json:"agentId"`
-	ExecutorGroup string            `json:"executorGroup"`
-	Hostname      string            `json:"hostname"`
-	Version       string            `json:"version"`
-	Os            string            `json:"os"`
-	Arch          string            `json:"arch"`
-	Labels        map[string]string `json:"labels,omitempty"`
-	Capabilities  []string          `json:"capabilities"`
-	TotalSlots    int               `json:"totalSlots"`
+	AgentId      string            `json:"agentId"`
+	Environment  string            `json:"environment"`
+	Hostname     string            `json:"hostname"`
+	Version      string            `json:"version"`
+	Os           string            `json:"os"`
+	Arch         string            `json:"arch"`
+	Labels       map[string]string `json:"labels,omitempty"`
+	Capabilities []string          `json:"capabilities"`
+	TotalSlots   int               `json:"totalSlots"`
 }
 
 type TaskRegisterResponse struct {
@@ -33,7 +33,7 @@ type TaskRunningAttempt struct {
 
 type TaskHeartbeatRequest struct {
 	AgentId        string               `json:"agentId"`
-	ExecutorGroup  string               `json:"executorGroup"`
+	Environment    string               `json:"environment"`
 	Draining       bool                 `json:"draining"`
 	TotalSlots     int                  `json:"totalSlots"`
 	AvailableSlots int                  `json:"availableSlots"`
@@ -51,7 +51,7 @@ type TaskHeartbeatResponse struct{}
 
 type TaskPollRequest struct {
 	AgentId        string   `json:"agentId"`
-	ExecutorGroup  string   `json:"executorGroup"`
+	Environment    string   `json:"environment"`
 	AvailableSlots int      `json:"availableSlots"`
 	WaitSeconds    int      `json:"waitSeconds"`
 	Capabilities   []string `json:"capabilities"`

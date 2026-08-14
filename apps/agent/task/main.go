@@ -44,7 +44,7 @@ func main() {
 		fmt.Println("healthy")
 		return
 	}
-	api, err := client.New(cfg.Server, cfg.Agent.ID)
+	api, err := client.New(cfg.Server, cfg.Agent.Environment, cfg.Agent.ID)
 	if err != nil {
 		logger.Error("create scheduler client failed", "error", err)
 		os.Exit(1)
@@ -59,7 +59,7 @@ func main() {
 		capabilities = registry.Capabilities()
 	}
 	manager, err := agent.NewManager(agent.Options{
-		AgentID: cfg.Agent.ID, ExecutorGroup: cfg.Agent.ExecutorGroup, Version: version,
+		AgentID: cfg.Agent.ID, Environment: cfg.Agent.Environment, Version: version,
 		Labels: cfg.Agent.Labels, Slots: cfg.Agent.Slots, Capabilities: capabilities,
 		HeartbeatInterval: cfg.Agent.HeartbeatInterval, LeaseRenewInterval: cfg.Agent.LeaseRenewInterval,
 		LongPollTimeout: cfg.Agent.PollTimeout, ShutdownTimeout: cfg.Agent.ShutdownTimeout,
@@ -96,7 +96,7 @@ func healthCheck(cfg config.Config) error {
 	if _, err := cfg.TokenProvider()(); err != nil {
 		return err
 	}
-	if _, err := client.New(cfg.Server, cfg.Agent.ID); err != nil {
+	if _, err := client.New(cfg.Server, cfg.Agent.Environment, cfg.Agent.ID); err != nil {
 		return err
 	}
 	if _, err := buildRegistry(cfg); err != nil {

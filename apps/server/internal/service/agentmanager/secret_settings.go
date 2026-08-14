@@ -1,0 +1,288 @@
+package agentmanager
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	agentmodel "vogo/internal/model/agentmanager"
+	"vogo/internal/security/agentsecret"
+)
+
+const (
+	secretSettingsStorageKey = agentsecret.ConfigurationSecretSettingsKey
+	maxSecretSettings        = 64
+	maxResolvedSecretBytes   = 64 * 1024
+	maxResolvedSettingsBytes = 512 * 1024
+	maxStoredSecretBytes     = 1024 * 1024
+)
+
+var secretSettingKeyPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,127}$`)
+
+type storedSecretSettings struct {
+	Version int                   `json:"version"`
+	Items   []storedSecretSetting `json:"items"`
+}
+
+type storedSecretSetting struct {
+	Key           string                `json:"key"`
+	Provider      string                `json:"provider"`
+	Ciphertext    string                `json:"ciphertext,omitempty"`
+	KeyId         string                `json:"keyId,omitempty"`
+	Region        string                `json:"region,omitempty"`
+	Endpoint      string                `json:"endpoint,omitempty"`
+	VaultUrl      string                `json:"vaultUrl,omitempty"`
+	KeyVersion    string                `json:"keyVersion,omitempty"`
+	Algorithm     string                `json:"algorithm,omitempty"`
+	AuthMethod    string                `json:"authMethod,omitempty"`
+	ValueEnvelope *agentsecret.Envelope `json:"valueEnvelope,omitempty"`
+	AuthEnvelope  *agentsecret.Envelope `json:"authEnvelope,omitempty"`
+}
+
+type kmsDecryptFunc func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error)
+
+func prepareSecretSettings(masterKey []byte, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
+	if len(inputs) > maxSecretSettings {
+		return nil, adminInputError("Agent 敏感配置不能超过 64 项")
+	}
+	existingByKey := make(map[string]storedSecretSetting)
+	if existing != nil {
+		for _, item := range existing.Items {
+			existingByKey[item.Key] = item
+		}
+	}
+	seen := make(map[string]struct{}, len(inputs))
+	result := &storedSecretSettings{Version: 1, Items: make([]storedSecretSetting, 0, len(inputs))}
+	for _, input := range inputs {
+		input.Key = strings.TrimSpace(input.Key)
+		input.Provider = strings.ToLower(strings.TrimSpace(input.Provider))
+		input.AuthMethod = strings.ToLower(strings.TrimSpace(input.AuthMethod))
+		if input.AuthMethod == "" && input.Provider != "plaintext" {
+			input.AuthMethod = "default"
+		}
+		if !secretSettingKeyPattern.MatchString(input.Key) || input.Key == secretSettingsStorageKey {
+			return nil, adminInputError("Agent 敏感配置键必须以字母开头，且只能包含字母、数字、点、下划线和连字符")
+		}
+		if _, duplicated := seen[input.Key]; duplicated {
+			return nil, adminInputError("Agent 敏感配置键不能重复")
+		}
+		seen[input.Key] = struct{}{}
+		previous, hasPrevious := existingByKey[input.Key]
+		stored := storedSecretSetting{
+			Key: input.Key, Provider: input.Provider, Ciphertext: strings.TrimSpace(input.Ciphertext),
+			KeyId: strings.TrimSpace(input.KeyId), Region: strings.TrimSpace(input.Region),
+			Endpoint: strings.TrimSpace(input.Endpoint), VaultUrl: strings.TrimSpace(input.VaultUrl),
+			KeyVersion: strings.TrimSpace(input.KeyVersion), Algorithm: strings.TrimSpace(input.Algorithm),
+			AuthMethod: input.AuthMethod,
+		}
+		sameSource := hasPrevious && previous.Provider == stored.Provider
+		switch stored.Provider {
+		case "plaintext":
+			stored.AuthMethod = ""
+			if input.Value != "" {
+				if err := validateResolvedSecret([]byte(input.Value)); err != nil {
+					return nil, err
+				}
+				envelope, err := agentsecret.Encrypt(masterKey, tenantID, configurationID, secretValuePurpose(input.Key), []byte(input.Value))
+				if err != nil {
+					return nil, err
+				}
+				stored.ValueEnvelope = &envelope
+			} else if sameSource && previous.ValueEnvelope != nil {
+				stored.ValueEnvelope = previous.ValueEnvelope
+			} else {
+				return nil, adminInputError("新增 plaintext 敏感配置时必须填写明文值")
+			}
+		case "aws", "gcp", "azure", "alibaba", "tencent", "huawei":
+			if stored.Ciphertext == "" && sameSource {
+				stored.Ciphertext = previous.Ciphertext
+			}
+			if stored.Ciphertext == "" {
+				return nil, adminInputError("云 KMS 敏感配置必须填写 Base64 密文")
+			}
+			if _, err := base64.StdEncoding.DecodeString(stored.Ciphertext); err != nil {
+				return nil, adminInputError("云 KMS 密文必须使用 Base64 编码")
+			}
+			auth := trimmedStringMap(input.AuthConfig)
+			if len(auth) > 64 {
+				return nil, adminInputError("云认证配置不能超过 64 个字段")
+			}
+			if len(auth) > 0 {
+				raw, err := json.Marshal(auth)
+				if err != nil || len(raw) > 64*1024 {
+					return nil, adminInputError("云认证配置不能超过 64 KiB")
+				}
+				envelope, err := agentsecret.Encrypt(masterKey, tenantID, configurationID, secretAuthPurpose(input.Key), raw)
+				if err != nil {
+					return nil, err
+				}
+				stored.AuthEnvelope = &envelope
+			} else if sameSource && previous.AuthMethod == stored.AuthMethod && previous.AuthEnvelope != nil {
+				stored.AuthEnvelope = previous.AuthEnvelope
+			}
+			resolvedAuth, err := decryptStoredAuth(masterKey, tenantID, configurationID, stored)
+			if err != nil {
+				return nil, err
+			}
+			if err = agentsecret.ValidateKMSConfig(stored.kmsConfig(resolvedAuth)); err != nil {
+				return nil, adminInputError(err.Error())
+			}
+		default:
+			return nil, adminInputError("Agent 敏感配置来源不受支持")
+		}
+		result.Items = append(result.Items, stored)
+	}
+	sort.SliceStable(result.Items, func(i, j int) bool { return result.Items[i].Key < result.Items[j].Key })
+	if raw, err := json.Marshal(result); err != nil || len(raw) > maxStoredSecretBytes {
+		return nil, adminInputError("Agent 敏感配置加密后不能超过 1 MiB")
+	}
+	return result, nil
+}
+
+func summarizeSecretSettings(stored *storedSecretSettings) []agentmodel.SecretSettingItem {
+	if stored == nil {
+		return []agentmodel.SecretSettingItem{}
+	}
+	items := make([]agentmodel.SecretSettingItem, 0, len(stored.Items))
+	for _, item := range stored.Items {
+		items = append(items, agentmodel.SecretSettingItem{
+			Key: item.Key, Provider: item.Provider, Ciphertext: item.Ciphertext,
+			KeyId: item.KeyId, Region: item.Region, Endpoint: item.Endpoint, VaultUrl: item.VaultUrl,
+			KeyVersion: item.KeyVersion, Algorithm: item.Algorithm, AuthMethod: item.AuthMethod,
+			Configured: item.ValueEnvelope != nil || item.Ciphertext != "", AuthConfigured: item.AuthEnvelope != nil,
+		})
+	}
+	return items
+}
+
+func resolveSecretSettings(ctx context.Context, masterKey []byte, tenantID string, configurationID int64, stored *storedSecretSettings, decryptKMS kmsDecryptFunc) (map[string]any, error) {
+	result := make(map[string]any)
+	if stored == nil {
+		return result, nil
+	}
+	for _, item := range stored.Items {
+		var plaintext []byte
+		var err error
+		if item.Provider == "plaintext" {
+			if item.ValueEnvelope == nil {
+				return nil, fmt.Errorf("Agent sensitive setting %q has no encrypted value", item.Key)
+			}
+			plaintext, err = agentsecret.Decrypt(masterKey, tenantID, configurationID, secretValuePurpose(item.Key), *item.ValueEnvelope)
+		} else {
+			auth, decryptErr := decryptStoredAuth(masterKey, tenantID, configurationID, item)
+			if decryptErr != nil {
+				return nil, decryptErr
+			}
+			ciphertext, decodeErr := base64.StdEncoding.DecodeString(item.Ciphertext)
+			if decodeErr != nil {
+				return nil, fmt.Errorf("Agent sensitive setting %q contains invalid KMS ciphertext", item.Key)
+			}
+			plaintext, err = decryptKMS(ctx, item.kmsConfig(auth), ciphertext)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("resolve Agent sensitive setting %q: %w", item.Key, err)
+		}
+		if err = validateResolvedSecret(plaintext); err != nil {
+			return nil, fmt.Errorf("resolve Agent sensitive setting %q: %w", item.Key, err)
+		}
+		result[item.Key] = string(plaintext)
+	}
+	raw, err := json.Marshal(result)
+	if err != nil || len(raw) > maxResolvedSettingsBytes {
+		return nil, fmt.Errorf("resolved Agent sensitive settings exceed 512 KiB")
+	}
+	return result, nil
+}
+
+func parseStoredSecretSettings(settings map[string]any) (*storedSecretSettings, error) {
+	value, exists := settings[secretSettingsStorageKey]
+	if !exists {
+		return nil, nil
+	}
+	delete(settings, secretSettingsStorageKey)
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("marshal Agent sensitive settings: %w", err)
+	}
+	var stored storedSecretSettings
+	if err = json.Unmarshal(raw, &stored); err != nil || stored.Version != 1 {
+		return nil, fmt.Errorf("invalid Agent sensitive settings envelope")
+	}
+	return &stored, nil
+}
+
+func storeSecretSettings(settings map[string]any, stored *storedSecretSettings) map[string]any {
+	result := make(map[string]any, len(settings)+1)
+	for key, value := range settings {
+		result[key] = value
+	}
+	if stored != nil && len(stored.Items) > 0 {
+		result[secretSettingsStorageKey] = stored
+	}
+	return result
+}
+
+func validateSecretSettingCollisions(settings map[string]any, secrets []agentmodel.SecretSettingItem) error {
+	if _, exists := settings[secretSettingsStorageKey]; exists {
+		return adminInputError("远程配置包含保留键")
+	}
+	for _, secret := range secrets {
+		if _, exists := settings[secret.Key]; exists {
+			return adminInputError("远程配置与敏感配置不能使用相同的键")
+		}
+	}
+	return nil
+}
+
+func decryptStoredAuth(masterKey []byte, tenantID string, configurationID int64, item storedSecretSetting) (map[string]string, error) {
+	if item.AuthEnvelope == nil {
+		return map[string]string{}, nil
+	}
+	raw, err := agentsecret.Decrypt(masterKey, tenantID, configurationID, secretAuthPurpose(item.Key), *item.AuthEnvelope)
+	if err != nil {
+		return nil, err
+	}
+	auth := make(map[string]string)
+	if err = json.Unmarshal(raw, &auth); err != nil {
+		return nil, fmt.Errorf("invalid encrypted cloud authentication configuration")
+	}
+	return auth, nil
+}
+
+func (item storedSecretSetting) kmsConfig(auth map[string]string) agentsecret.KMSConfig {
+	return agentsecret.KMSConfig{
+		Provider: item.Provider, KeyID: item.KeyId, Region: item.Region, Endpoint: item.Endpoint,
+		VaultURL: item.VaultUrl, KeyVersion: item.KeyVersion, Algorithm: item.Algorithm,
+		AuthMethod: item.AuthMethod, Auth: auth,
+	}
+}
+
+func validateResolvedSecret(value []byte) error {
+	if len(value) == 0 || len(value) > maxResolvedSecretBytes {
+		return adminInputError("Agent 敏感配置明文必须在 1 字节到 64 KiB 之间")
+	}
+	if !utf8.Valid(value) || strings.ContainsRune(string(value), '\x00') {
+		return adminInputError("Agent 敏感配置明文必须是有效 UTF-8 且不能包含 NUL")
+	}
+	return nil
+}
+
+func trimmedStringMap(values map[string]string) map[string]string {
+	result := make(map[string]string)
+	for key, value := range values {
+		key = strings.TrimSpace(key)
+		value = strings.TrimSpace(value)
+		if key != "" && value != "" {
+			result[key] = value
+		}
+	}
+	return result
+}
+
+func secretValuePurpose(key string) string { return "agent_configuration.secret_value:" + key }
+func secretAuthPurpose(key string) string  { return "agent_configuration.kms_auth:" + key }

@@ -16,6 +16,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -35,26 +36,28 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		return identity, credentialError("Agent 凭证无效")
 	}
 	var locator struct {
-		TenantId string `json:"tenant_id"`
-		AgentId  int64  `json:"agent_id"`
-		Status   string `json:"status"`
+		TenantId             string `json:"tenant_id"`
+		RuntimeEnvironmentId int64  `json:"runtime_environment_id"`
+		NodeId               int64  `json:"node_id"`
+		AgentType            string `json:"agent_type"`
+		Status               string `json:"status"`
 	}
 	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		return optionalScanError(tx.Model("public.job_agent_identity_locator").Ctx(txCtx).
-			Fields("tenant_id,agent_id,status").Where("token_id", tokenID).Scan(&locator))
+		return optionalScanError(tx.Model("public.agent_identity_locator").Ctx(txCtx).
+			Fields("tenant_id,runtime_environment_id,node_id,agent_type,status").Where("token_id", tokenID).Scan(&locator))
 	}); err != nil {
 		return identity, err
 	}
-	if locator.TenantId == "" || locator.AgentId <= 0 || locator.Status != "active" {
+	if locator.TenantId == "" || locator.RuntimeEnvironmentId <= 0 || locator.NodeId <= 0 || locator.AgentType != "task" || locator.Status != "active" {
 		return identity, credentialError("Agent 凭证无效")
 	}
 	if err = ensureActiveTenant(ctx, locator.TenantId); err != nil {
 		return identity, err
 	}
 	err = s.withTenant(ctx, locator.TenantId, func(txCtx context.Context, tx gdb.TX) error {
-		var agent entity.JobAgent
-		if scanErr := optionalScanError(tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: locator.AgentId, TenantId: locator.TenantId, TokenId: tokenID}).
+		var agent entity.AgentNode
+		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: locator.NodeId, TenantId: locator.TenantId, RuntimeEnvironmentId: locator.RuntimeEnvironmentId, AgentType: locator.AgentType, TokenId: tokenID}).
 			Where("deleted_at IS NULL").Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
@@ -63,18 +66,27 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 			!VerifyCredential(bearer, agent.SecretHash) {
 			return credentialError("Agent 凭证无效")
 		}
-		var group entity.JobExecutorGroup
-		if scanErr := optionalScanError(tx.Model(dao.JobExecutorGroup.Table()).Ctx(txCtx).
-			Where(do.JobExecutorGroup{Id: agent.ExecutorGroupId, TenantId: locator.TenantId, Status: jobmodel.StatusEnabled}).
-			Where("deleted_at IS NULL").Scan(&group)); scanErr != nil {
+		var environment entity.AgentRuntimeEnvironment
+		if scanErr := optionalScanError(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+			Where(do.AgentRuntimeEnvironment{Id: agent.RuntimeEnvironmentId, TenantId: locator.TenantId, Status: jobmodel.StatusEnabled}).
+			Where("deleted_at IS NULL").Scan(&environment)); scanErr != nil {
 			return scanErr
 		}
-		if group.Id == 0 {
-			return credentialError("Agent 执行器组不存在或未启用")
+		if environment.Id == 0 {
+			return credentialError("Agent 运行环境不存在或未启用")
+		}
+		var configuration entity.AgentConfiguration
+		if scanErr := optionalScanError(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+			Where(do.AgentConfiguration{TenantId: locator.TenantId, RuntimeEnvironmentId: environment.Id, AgentType: locator.AgentType, Status: jobmodel.StatusEnabled}).
+			Where("deleted_at IS NULL").Scan(&configuration)); scanErr != nil {
+			return scanErr
+		}
+		if configuration.Id == 0 {
+			return credentialError("Task Agent 配置不存在或未启用")
 		}
 		identity = jobmodel.AgentIdentity{
 			TenantId: locator.TenantId, AgentRecordId: agent.Id, AgentId: agent.AgentId,
-			ExecutorGroupId: group.Id, ExecutorGroup: group.Code, Status: agent.Status,
+			RuntimeEnvironmentId: environment.Id, EnvironmentCode: environment.Code, Status: agent.Status,
 		}
 		return nil
 	})
@@ -122,7 +134,7 @@ func (s *Service) AuthenticateTrigger(ctx context.Context, bearer string) (jobmo
 }
 
 func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentRegisterInput) (*jobmodel.AgentRegisterOutput, error) {
-	if err := validateAgentRequest(identity, input.AgentId, input.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, input.Environment); err != nil {
 		return nil, err
 	}
 	capabilities, err := validateAgentRegisterPayload(input)
@@ -143,9 +155,9 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 		MaxLogChunkBytes: effectiveAgentLogChunkBytes(config.LogChunkMaxBytes),
 	}
 	err = s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
-		var agent entity.JobAgent
-		if scanErr := optionalScanError(tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId, AgentId: identity.AgentId}).
+		var agent entity.AgentNode
+		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId, AgentId: identity.AgentId}).
 			Where("deleted_at IS NULL").LockUpdate().Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
@@ -161,8 +173,8 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 			status = "draining"
 		}
 		now := gtime.Now()
-		_, updateErr := tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.JobAgent{
+		_, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.AgentNode{
 			Hostname: strings.TrimSpace(input.Hostname), Ip: strings.TrimSpace(input.Ip), Version: strings.TrimSpace(input.Version),
 			Os: strings.TrimSpace(input.Os), Arch: strings.TrimSpace(input.Arch), Labels: gjson.New(labels),
 			Capabilities: gjson.New(capabilities), TotalSlots: input.TotalSlots,
@@ -178,16 +190,16 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 }
 
 func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentHeartbeatInput) error {
-	if err := validateAgentRequest(identity, input.AgentId, input.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, input.Environment); err != nil {
 		return err
 	}
 	if err := validateAgentHeartbeatPayload(input); err != nil {
 		return err
 	}
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
-		var agent entity.JobAgent
-		if scanErr := optionalScanError(tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
+		var agent entity.AgentNode
+		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
 			Where("deleted_at IS NULL").LockUpdate().Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
@@ -200,8 +212,8 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 		}
 		status := reconcileAgentDrainState(agent.Status, input.Draining)
 		now := gtime.Now()
-		if _, updateErr := tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.JobAgent{
+		if _, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.AgentNode{
 			TotalSlots:     input.TotalSlots,
 			AvailableSlots: effectiveAgentAvailableSlots(input.TotalSlots, input.AvailableSlots, activeAttempts),
 			Status:         status, LastSeenAt: now,
@@ -226,14 +238,14 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 }
 
 func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIdentity) ([]jobmodel.AgentCommand, error) {
-	if err := validateAgentRequest(identity, identity.AgentId, identity.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, identity.AgentId, identity.EnvironmentCode); err != nil {
 		return nil, err
 	}
 	commands := make([]jobmodel.AgentCommand, 0)
 	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
-		var agent entity.JobAgent
-		if scanErr := optionalScanError(tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
+		var agent entity.AgentNode
+		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
 			Where("deleted_at IS NULL").Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
@@ -267,7 +279,7 @@ func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIden
 }
 
 func (s *Service) AgentPoll(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentPollInput) (*jobmodel.AgentPollOutput, error) {
-	if err := validateAgentRequest(identity, input.AgentId, input.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, input.Environment); err != nil {
 		return nil, err
 	}
 	capabilities, err := validateAgentPollCapabilities(input.Capabilities)
@@ -328,7 +340,7 @@ func pollAssignmentLimit(available int) int {
 }
 
 func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentStartInput) error {
-	if err := validateAgentRequest(identity, input.AgentId, identity.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, identity.EnvironmentCode); err != nil {
 		return err
 	}
 	startedAt, err := protocolTime(input.StartedAt)
@@ -397,7 +409,7 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 }
 
 func (s *Service) AgentRenew(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentRenewInput) (*jobmodel.AgentRenewOutput, error) {
-	if err := validateAgentRequest(identity, input.AgentId, identity.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, identity.EnvironmentCode); err != nil {
 		return nil, err
 	}
 	if err := validateAgentRenewItems(input.Items); err != nil {
@@ -426,8 +438,8 @@ func (s *Service) AgentRenew(ctx context.Context, identity jobmodel.AgentIdentit
 			}
 			output.Items = append(output.Items, entry)
 		}
-		_, updateErr := tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-			Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.JobAgent{LastSeenAt: gtime.New(now)}).Update()
+		_, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).Data(do.AgentNode{LastSeenAt: gtime.New(now)}).Update()
 		return updateErr
 	})
 	if err != nil {
@@ -437,7 +449,7 @@ func (s *Service) AgentRenew(ctx context.Context, identity jobmodel.AgentIdentit
 }
 
 func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentLogsInput) error {
-	if err := validateAgentRequest(identity, input.AgentId, identity.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, identity.EnvironmentCode); err != nil {
 		return err
 	}
 	if err := validateAgentLogChunks(input.Chunks, effectiveAgentLogChunkBytes(s.runtimeConfig().LogChunkMaxBytes)); err != nil {
@@ -486,7 +498,7 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 }
 
 func (s *Service) AgentComplete(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentCompleteInput) error {
-	if err := validateAgentRequest(identity, input.AgentId, identity.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, identity.EnvironmentCode); err != nil {
 		return err
 	}
 	if err := validateAgentCompletionPayload(input.Output, input.Error); err != nil {
@@ -509,7 +521,7 @@ func (s *Service) AgentComplete(ctx context.Context, identity jobmodel.AgentIden
 }
 
 func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentCommandAckInput) error {
-	if err := validateAgentRequest(identity, input.AgentId, identity.ExecutorGroup); err != nil {
+	if err := validateAgentRequest(identity, input.AgentId, identity.EnvironmentCode); err != nil {
 		return err
 	}
 	if err := validateAgentCommandAckPayload(input); err != nil {
@@ -518,9 +530,9 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		if input.CommandId == drainCommandID(identity.AgentRecordId) {
 			if input.Status == "accepted" || input.Status == "completed" {
-				_, err := tx.Model(dao.JobAgent.Table()).Ctx(txCtx).
-					Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
-					Data(do.JobAgent{Status: "draining", LastSeenAt: gtime.Now()}).Update()
+				_, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+					Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
+					Data(do.AgentNode{Status: "draining", LastSeenAt: gtime.Now()}).Update()
 				return err
 			}
 			return nil
@@ -570,9 +582,9 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	if len(capabilities) == 0 || limit <= 0 {
 		return []jobmodel.AgentAssignment{}, nil
 	}
-	var agent entity.JobAgent
-	if err := tx.Model(dao.JobAgent.Table()).Ctx(ctx).
-		Where(do.JobAgent{Id: identity.AgentRecordId, TenantId: identity.TenantId, ExecutorGroupId: identity.ExecutorGroupId, Status: "online"}).
+	var agent entity.AgentNode
+	if err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).
+		Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId, Status: "online"}).
 		Where("deleted_at IS NULL").LockUpdate().Scan(&agent); err != nil {
 		if isNoAssignmentError(err) {
 			return []jobmodel.AgentAssignment{}, nil
@@ -596,26 +608,29 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", fmt.Sprintf("%s:job-group:%d", identity.TenantId, identity.ExecutorGroupId)); err != nil {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", fmt.Sprintf("%s:job-environment:%d", identity.TenantId, identity.RuntimeEnvironmentId)); err != nil {
 		return nil, err
 	}
-	var group struct {
-		Id int64 `json:"id"`
-	}
-	if err := tx.Model(dao.JobExecutorGroup.Table()).Ctx(ctx).Fields("id").Where(do.JobExecutorGroup{Id: identity.ExecutorGroupId, TenantId: identity.TenantId, Status: jobmodel.StatusEnabled}).
-		Where("deleted_at IS NULL").LockUpdate().Scan(&group); err != nil {
+	var configuration entity.AgentConfiguration
+	if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
+		Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId, AgentType: agentmodel.AgentTypeTask, Status: jobmodel.StatusEnabled}).
+		Where("deleted_at IS NULL").LockUpdate().Scan(&configuration); err != nil {
 		if isNoAssignmentError(err) {
 			return []jobmodel.AgentAssignment{}, nil
 		}
 		return nil, err
 	}
-	if group.Id == 0 {
+	if configuration.Id == 0 {
 		return []jobmodel.AgentAssignment{}, nil
 	}
 	type candidate struct {
 		Id int64 `json:"id"`
 	}
 	activeStatuses := []string{jobmodel.ExecutionStatusDispatching, jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}
+	agentLabels := "{}"
+	if agent.Labels != nil {
+		agentLabels = agent.Labels.String()
+	}
 	assignments := make([]jobmodel.AgentAssignment, 0, limit)
 	for claimIndex := 0; claimIndex < limit; claimIndex++ {
 		var candidate candidate
@@ -623,17 +638,21 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 			InnerJoin(dao.JobExecutionShard.Table()+" s", "s.id=a.shard_id AND s.tenant_id=a.tenant_id AND s.deleted_at IS NULL").
 			InnerJoin(dao.JobExecution.Table()+" e", "e.id=a.execution_id AND e.tenant_id=a.tenant_id AND e.deleted_at IS NULL").
 			Where("a.tenant_id", identity.TenantId).Where("a.status", jobmodel.ExecutionStatusQueued).
-			Where("a.available_at<=NOW()").Where("e.executor_group_id", identity.ExecutorGroupId).
+			Where("a.available_at<=NOW()").Where("e.runtime_environment_id", identity.RuntimeEnvironmentId).
 			WhereIn("e.definition_snapshot->>'handlerType'", capabilities).
+			Where("?::jsonb @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)", agentLabels).
 			Where(`(COALESCE(s.preferred_agent_id,0) IN (0,?) OR NOT EXISTS (
-				SELECT 1 FROM job_agent pa WHERE pa.id=s.preferred_agent_id AND pa.tenant_id=s.tenant_id
+				SELECT 1 FROM agent_node pa WHERE pa.id=s.preferred_agent_id AND pa.tenant_id=s.tenant_id
 				AND pa.status='online' AND pa.available_slots>0 AND pa.deleted_at IS NULL
-				AND pa.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')))`, identity.AgentRecordId).
+				AND pa.capabilities @> jsonb_build_array(e.definition_snapshot->>'handlerType')
+				AND pa.labels @> COALESCE(e.definition_snapshot->'agentSelector','{}'::jsonb)))`, identity.AgentRecordId).
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ga
 				JOIN job_execution ge ON ge.id=ga.execution_id AND ge.tenant_id=ga.tenant_id
-				WHERE ga.tenant_id=a.tenant_id AND ge.executor_group_id=e.executor_group_id
+				WHERE ga.tenant_id=a.tenant_id AND ge.runtime_environment_id=e.runtime_environment_id
 				AND ga.status IN(?) AND ga.deleted_at IS NULL AND ge.deleted_at IS NULL) <
-				(SELECT max_concurrency FROM job_executor_group gg WHERE gg.id=e.executor_group_id AND gg.tenant_id=e.tenant_id)`, activeStatuses).
+				(SELECT max_concurrency FROM agent_configuration gg
+				 WHERE gg.runtime_environment_id=e.runtime_environment_id AND gg.tenant_id=e.tenant_id
+				 AND gg.agent_type='task' AND gg.status='enabled' AND gg.deleted_at IS NULL)`, activeStatuses).
 			Where(`(SELECT COUNT(*) FROM job_execution_attempt ja
 				JOIN job_execution je ON je.id=ja.execution_id AND je.tenant_id=ja.tenant_id
 				WHERE ja.tenant_id=a.tenant_id AND je.job_id=e.job_id
@@ -725,7 +744,7 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 		})
 	}
 	if len(assignments) > 0 {
-		if _, err := tx.ExecContext(ctx, `UPDATE job_agent SET available_slots=GREATEST(available_slots-$1,0),updated_at=NOW()
+		if _, err := tx.ExecContext(ctx, `UPDATE agent_node SET available_slots=GREATEST(available_slots-$1,0),updated_at=NOW()
 			WHERE tenant_id=$2 AND id=$3`, len(assignments), identity.TenantId, identity.AgentRecordId); err != nil {
 			return nil, err
 		}
@@ -976,7 +995,7 @@ func (s *Service) triggerDependentJobs(ctx context.Context, tx gdb.TX, tenantID 
 }
 
 func shouldIgnoreDependentTriggerError(err error) bool {
-	return errors.Is(err, errJobUnavailable) || errors.Is(err, errExecutorGroupUnavailable)
+	return errors.Is(err, errJobUnavailable) || errors.Is(err, errRuntimeEnvironmentUnavailable)
 }
 
 func dependencyMatches(condition, parentStatus string) bool {
@@ -1048,15 +1067,15 @@ func alertReceiverFingerprint(key []byte, tenantID string, ruleID int64, channel
 	return fingerprint
 }
 
-func validateAgentRequest(identity jobmodel.AgentIdentity, agentID, executorGroup string) error {
-	if identity.TenantId == "" || identity.AgentRecordId <= 0 || identity.AgentId == "" || identity.ExecutorGroupId <= 0 {
+func validateAgentRequest(identity jobmodel.AgentIdentity, agentID, environment string) error {
+	if identity.TenantId == "" || identity.AgentRecordId <= 0 || identity.AgentId == "" || identity.RuntimeEnvironmentId <= 0 {
 		return credentialError("Agent 身份无效")
 	}
 	if strings.TrimSpace(agentID) != identity.AgentId {
 		return credentialError("Agent ID 与凭证不匹配")
 	}
-	if strings.TrimSpace(executorGroup) != "" && strings.TrimSpace(executorGroup) != identity.ExecutorGroup {
-		return credentialError("执行器组与凭证不匹配")
+	if strings.TrimSpace(environment) != "" && strings.TrimSpace(environment) != identity.EnvironmentCode {
+		return credentialError("运行环境与凭证不匹配")
 	}
 	return nil
 }

@@ -18,7 +18,7 @@ type ConfigNamespace struct {
 	ClusterId            any         //
 	Name                 any         //
 	Format               any         //
-	IsPublic             any         //
+	IsPublic             any         // 是否允许同租户其他应用关联
 	CurrentReleaseId     any         //
 	CurrentGrayReleaseId any         //
 	DraftVersion         any         //

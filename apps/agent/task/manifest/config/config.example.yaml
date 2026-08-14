@@ -1,6 +1,6 @@
 server:
-  # Dedicated Agent gateway. The task Agent opens four independent connections
-  # below /api/v1/agent/ws/{control,task,report,log}.
+  # Dedicated Agent gateway. The task Agent opens six independent connections
+  # below /api/v1/agent/ws/{control,task,report,log,config,diagnostic}.
   url: "wss://scheduler.example.com:8443"
   # Use a mounted 0600 token file. The unified launcher rejects ambient tokens.
   bearerTokenFile: "credentials/bearer-token"
@@ -12,14 +12,15 @@ server:
   maxMessageBytes: 4194304
   tls:
     caFile: "credentials/ca.crt"
-    # mTLS is mandatory. URI SAN: spiffe://vogo/tenant/<tenant>/agent/task/<agent.id>.
+    # mTLS is mandatory. URI SAN:
+    # spiffe://vogo/tenant/<tenant>/environment/<environment>/agent/task/<agent.id>.
     certFile: "credentials/client.crt"
     keyFile: "credentials/client.key"
     serverName: "scheduler.example.com"
 
 agent:
   id: "agent-example-01"
-  executorGroup: "default"
+  environment: "default"
   labels:
     region: "local"
   # Protocol range: 1..1000, matching heartbeat and lease-renewal batches.

@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -20,8 +21,8 @@ import (
 )
 
 var (
-	errJobUnavailable           = errors.New("job unavailable")
-	errExecutorGroupUnavailable = errors.New("executor group unavailable")
+	errJobUnavailable                = errors.New("job unavailable")
+	errRuntimeEnvironmentUnavailable = errors.New("runtime environment unavailable")
 )
 
 func normalizedJSONObject(value map[string]any) map[string]any {
@@ -29,6 +30,45 @@ func normalizedJSONObject(value map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	return value
+}
+
+func loadTaskConfigurationTx(
+	ctx context.Context,
+	tx gdb.TX,
+	tenantID string,
+	environmentID int64,
+	lock bool,
+) (*entity.AgentConfiguration, error) {
+	environmentQuery := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).
+		Fields("id").Where(do.AgentRuntimeEnvironment{
+		Id: environmentID, TenantId: tenantID, Status: jobmodel.StatusEnabled,
+	}).Where("deleted_at IS NULL")
+	if lock {
+		environmentQuery = environmentQuery.LockUpdate()
+	}
+	var environment entity.AgentRuntimeEnvironment
+	if err := optionalScanError(environmentQuery.Scan(&environment)); err != nil {
+		return nil, err
+	}
+	if environment.Id == 0 {
+		return nil, businessErrorWrap(errRuntimeEnvironmentUnavailable, "运行环境不存在或未启用")
+	}
+	configurationQuery := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
+		Where(do.AgentConfiguration{
+			TenantId: tenantID, RuntimeEnvironmentId: environmentID, AgentType: agentmodel.AgentTypeTask,
+			Status: jobmodel.StatusEnabled,
+		}).Where("deleted_at IS NULL")
+	if lock {
+		configurationQuery = configurationQuery.LockUpdate()
+	}
+	var configuration entity.AgentConfiguration
+	if err := optionalScanError(configurationQuery.Scan(&configuration)); err != nil {
+		return nil, err
+	}
+	if configuration.Id == 0 {
+		return nil, businessErrorWrap(errRuntimeEnvironmentUnavailable, "运行环境未启用 Task Agent 配置")
+	}
+	return &configuration, nil
 }
 
 func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, effectiveRoute string) (map[string]any, error) {
@@ -44,12 +84,17 @@ func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, e
 	if err != nil {
 		return nil, err
 	}
+	agentSelector := map[string]any{}
+	if job.AgentSelector != nil {
+		agentSelector = job.AgentSelector.Map()
+	}
 	return map[string]any{
-		"id": job.Id, "executorGroupId": job.ExecutorGroupId, "deptId": job.DeptId, "createdBy": job.CreatedBy,
+		"id": job.Id, "runtimeEnvironmentId": job.RuntimeEnvironmentId, "deptId": job.DeptId, "createdBy": job.CreatedBy,
 		"code": job.Code, "name": job.Name, "description": job.Description,
 		"scheduleType": job.ScheduleType, "cronExpression": job.CronExpression, "timezone": job.Timezone,
 		"intervalSeconds": job.IntervalSeconds, "misfirePolicy": job.MisfirePolicy,
 		"handlerType": job.HandlerType, "handlerName": job.HandlerName, "handlerParams": encryptedHandlerParams,
+		"agentSelector": agentSelector,
 		"routeStrategy": effectiveRoute, "blockStrategy": job.BlockStrategy,
 		"timeoutSeconds": job.TimeoutSeconds, "retryCount": job.RetryCount,
 		"retryIntervalSeconds": job.RetryIntervalSeconds, "shardCount": job.ShardCount,
@@ -141,22 +186,16 @@ func (s *Service) triggerJobTx(
 	if job.Id == 0 {
 		return nil, businessErrorWrap(errJobUnavailable, "任务不存在或未启用")
 	}
-	var group entity.JobExecutorGroup
-	if err := tx.Model(dao.JobExecutorGroup.Table()).Ctx(ctx).Where(do.JobExecutorGroup{Id: job.ExecutorGroupId, TenantId: tenantId, Status: jobmodel.StatusEnabled}).Where("deleted_at IS NULL").Scan(&group); err != nil {
-		if isNoAssignmentError(err) {
-			return nil, businessErrorWrap(errExecutorGroupUnavailable, "任务执行器组不存在或未启用")
-		}
+	configuration, err := loadTaskConfigurationTx(ctx, tx, tenantId, job.RuntimeEnvironmentId, false)
+	if err != nil {
 		return nil, err
 	}
-	if group.Id == 0 {
-		return nil, businessErrorWrap(errExecutorGroupUnavailable, "任务执行器组不存在或未启用")
-	}
-	if err := validateTrustedJobExecution(job.HandlerType, group.TrustedExecution, true, false); err != nil {
+	if err := validateTrustedJobExecution(job.HandlerType, configuration.TrustedExecution, true, false); err != nil {
 		return nil, err
 	}
 	blockStrategy := job.BlockStrategy
 	if blockStrategy == "" || blockStrategy == "inherit" {
-		blockStrategy = group.BlockStrategy
+		blockStrategy = configuration.BlockStrategy
 	}
 	if blockStrategy == "serial" {
 		job.MaxConcurrency = 1
@@ -232,7 +271,7 @@ func (s *Service) triggerJobTx(
 	if err != nil {
 		return nil, err
 	}
-	snapshot, err := definitionSnapshot(key, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, group.RouteStrategy))
+	snapshot, err := definitionSnapshot(key, tenantId, job, effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy))
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +280,7 @@ func (s *Service) triggerJobTx(
 		return nil, err
 	}
 	data := do.JobExecution{
-		Id: output.ExecutionId, TenantId: tenantId, JobId: job.Id, ExecutorGroupId: job.ExecutorGroupId,
+		Id: output.ExecutionId, TenantId: tenantId, JobId: job.Id, RuntimeEnvironmentId: job.RuntimeEnvironmentId,
 		JobCode: job.Code, JobName: job.Name, TriggerType: triggerType,
 		TriggerKey: triggerKey, Status: executionStatus, DefinitionSnapshot: gjson.New(snapshot), TriggerParams: gjson.New(encryptedTriggerParams),
 		Result: gjson.New(map[string]any{}), TotalShards: totalShards, TriggeredAt: now, RequestedBy: requestedBy,
@@ -283,7 +322,7 @@ func (s *Service) triggerJobTx(
 		}
 		return output, nil
 	}
-	preferredAgents, routeStrategy, err := s.routeAgents(ctx, tx, tenantId, job, group, totalShards, triggerKey)
+	preferredAgents, routeStrategy, err := s.routeAgents(ctx, tx, tenantId, job, *configuration, totalShards, triggerKey)
 	if err != nil {
 		return nil, err
 	}
@@ -321,8 +360,8 @@ func (s *Service) triggerJobTx(
 	return output, nil
 }
 
-func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, job entity.JobDefinition, group entity.JobExecutorGroup, shardCount int, hashKey string) ([]int64, string, error) {
-	route := effectiveRouteStrategy(job.RouteStrategy, group.RouteStrategy)
+func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, job entity.JobDefinition, configuration entity.AgentConfiguration, shardCount int, hashKey string) ([]int64, string, error) {
+	route := effectiveRouteStrategy(job.RouteStrategy, configuration.RouteStrategy)
 	var rows []struct {
 		Id             int64       `json:"id"`
 		TotalSlots     int         `json:"total_slots"`
@@ -331,13 +370,18 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 		DispatchCount  int64       `json:"dispatch_count"`
 		LastAssignedAt *gtime.Time `json:"last_assigned_at"`
 	}
-	err := tx.Model(dao.JobAgent.Table()).Ctx(ctx).As("a").Fields(`a.id,a.total_slots,a.available_slots,
+	selector := "{}"
+	if job.AgentSelector != nil {
+		selector = job.AgentSelector.String()
+	}
+	err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).As("a").Fields(`a.id,a.total_slots,a.available_slots,
 		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.status IN ('dispatching','running','cancelling') AND x.deleted_at IS NULL) AS running,
 		(SELECT COUNT(*) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.deleted_at IS NULL) AS dispatch_count,
 		(SELECT MAX(x.dispatched_at) FROM job_execution_attempt x WHERE x.tenant_id=a.tenant_id AND x.agent_id=a.id AND x.deleted_at IS NULL) AS last_assigned_at`).
-		Where(do.JobAgent{TenantId: tenantId, ExecutorGroupId: job.ExecutorGroupId, Status: "online"}).
+		Where(do.AgentNode{TenantId: tenantId, RuntimeEnvironmentId: job.RuntimeEnvironmentId, AgentType: "task", Status: "online"}).
 		Where("a.deleted_at IS NULL").
 		Where("a.capabilities @> jsonb_build_array(CAST(? AS text))", job.HandlerType).
+		Where("a.labels @> ?::jsonb", selector).
 		Order("a.id ASC").Scan(&rows)
 	if err != nil {
 		return nil, route, err
@@ -351,7 +395,7 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 	}
 	queuedShardCount, err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).As("s").
 		InnerJoin(dao.JobExecution.Table()+" e", "e.id=s.execution_id AND e.tenant_id=s.tenant_id").
-		Where("s.tenant_id", tenantId).Where("e.executor_group_id", job.ExecutorGroupId).Where("s.deleted_at IS NULL").Count()
+		Where("s.tenant_id", tenantId).Where("e.runtime_environment_id", job.RuntimeEnvironmentId).Where("s.deleted_at IS NULL").Count()
 	if err != nil {
 		return nil, route, err
 	}
@@ -374,9 +418,9 @@ func (s *Service) routeAgents(ctx context.Context, tx gdb.TX, tenantId string, j
 	return ids, route, nil
 }
 
-func effectiveRouteStrategy(jobRoute, groupRoute string) string {
+func effectiveRouteStrategy(jobRoute, configurationRoute string) string {
 	if jobRoute == "" || jobRoute == "inherit" {
-		return groupRoute
+		return configurationRoute
 	}
 	return jobRoute
 }

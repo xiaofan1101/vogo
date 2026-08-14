@@ -17,7 +17,7 @@ type ConfigCluster struct {
 	EnvironmentId any         //
 	Code          any         //
 	Name          any         //
-	DataCenter    any         //
+	DataCenter    any         // 数据中心标识，空值表示默认数据中心
 	Status        any         //
 	Sort          any         //
 	CreatedBy     any         //

@@ -31,6 +31,84 @@
         "x-permission": "system:account-lock:unlock"
       }
     },
+    "/api/v1/admin/agent-manager/certificate-authorities": {
+      "get": {
+        "operationId": "CertificateAuthorityList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "mTLS CA 列表",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:list,agent-manager:ca:manage,agent-manager:node:certificate"
+      }
+    },
+    "/api/v1/admin/agent-manager/certificate-authorities/delete": {
+      "post": {
+        "operationId": "CertificateAuthorityDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除 mTLS CA",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:ca:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/certificate-authorities/save": {
+      "post": {
+        "operationId": "CertificateAuthoritySave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存 mTLS CA",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:ca:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/certificate-authorities/status": {
+      "post": {
+        "operationId": "CertificateAuthorityStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停 mTLS CA",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:ca:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/configurations": {
+      "get": {
+        "operationId": "ConfigurationList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Agent 配置列表",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:list,agent-manager:configuration:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/configurations/save": {
+      "post": {
+        "operationId": "ConfigurationSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存 Agent 配置",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:manage"
+      }
+    },
     "/api/v1/admin/agent-manager/connections": {
       "get": {
         "operationId": "ConnectionList",
@@ -42,6 +120,162 @@
         "summary": "Agent WebSocket 连接列表",
         "tags": ["Agent 管理"],
         "x-permission": "agent-manager:connection:list"
+      }
+    },
+    "/api/v1/admin/agent-manager/diagnostics": {
+      "get": {
+        "operationId": "DiagnosticList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Agent 性能诊断数据",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:diagnostic:list"
+      }
+    },
+    "/api/v1/admin/agent-manager/environments": {
+      "get": {
+        "operationId": "RuntimeEnvironmentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "运行环境列表",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:list"
+      }
+    },
+    "/api/v1/admin/agent-manager/environments/delete": {
+      "post": {
+        "operationId": "RuntimeEnvironmentDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除运行环境",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/environments/save": {
+      "post": {
+        "operationId": "RuntimeEnvironmentSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存运行环境",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/environments/status": {
+      "post": {
+        "operationId": "RuntimeEnvironmentStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停运行环境",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes": {
+      "get": {
+        "operationId": "NodeList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Agent 节点列表",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:list,agent-manager:diagnostic:list"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/certificates/issue": {
+      "post": {
+        "operationId": "NodeCertificateIssue",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "签发 Agent mTLS 证书",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:certificate"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/certificates/revoke": {
+      "post": {
+        "operationId": "NodeCertificateRevoke",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "吊销 Agent mTLS 证书",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:certificate"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/credential": {
+      "post": {
+        "operationId": "NodeCredential",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "创建或轮换 Agent 凭证",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:credential"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/delete": {
+      "post": {
+        "operationId": "NodeDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "删除 Agent 节点",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:delete"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/drain": {
+      "post": {
+        "operationId": "NodeDrain",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "排空或恢复 Agent 节点",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:drain"
+      }
+    },
+    "/api/v1/admin/agent-manager/nodes/status": {
+      "post": {
+        "operationId": "NodeStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "启停 Agent 节点",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:node:status"
       }
     },
     "/api/v1/admin/app-config/delete": {
@@ -1227,71 +1461,6 @@
         "x-permission": "dev:gen:list"
       }
     },
-    "/api/v1/admin/job-center/agents": {
-      "get": {
-        "operationId": "AgentList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "Agent 列表",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:agent:list"
-      }
-    },
-    "/api/v1/admin/job-center/agents/credential": {
-      "post": {
-        "operationId": "AgentCredential",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "签发或轮换 Agent 凭证",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:agent:credential"
-      }
-    },
-    "/api/v1/admin/job-center/agents/delete": {
-      "post": {
-        "operationId": "AgentDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除 Agent",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:agent:delete"
-      }
-    },
-    "/api/v1/admin/job-center/agents/drain": {
-      "post": {
-        "operationId": "AgentDrain",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "切换 Agent 排空状态",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:agent:drain"
-      }
-    },
-    "/api/v1/admin/job-center/agents/status": {
-      "post": {
-        "operationId": "AgentStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停 Agent",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:agent:status"
-      }
-    },
     "/api/v1/admin/job-center/alert-events": {
       "get": {
         "operationId": "AlertEventList",
@@ -1433,58 +1602,6 @@
         "summary": "重试执行",
         "tags": ["任务中心"],
         "x-permission": "job-center:execution:retry"
-      }
-    },
-    "/api/v1/admin/job-center/executor-groups": {
-      "get": {
-        "operationId": "ExecutorGroupList",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "执行器组列表",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:agent:list"
-      }
-    },
-    "/api/v1/admin/job-center/executor-groups/delete": {
-      "post": {
-        "operationId": "ExecutorGroupDelete",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "删除执行器组",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:executor-group:manage"
-      }
-    },
-    "/api/v1/admin/job-center/executor-groups/save": {
-      "post": {
-        "operationId": "ExecutorGroupSave",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "保存执行器组",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:executor-group:manage"
-      }
-    },
-    "/api/v1/admin/job-center/executor-groups/status": {
-      "post": {
-        "operationId": "ExecutorGroupStatus",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "启停执行器组",
-        "tags": ["任务中心"],
-        "x-permission": "job-center:executor-group:manage"
       }
     },
     "/api/v1/admin/job-center/jobs": {

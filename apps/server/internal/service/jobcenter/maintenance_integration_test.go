@@ -38,7 +38,7 @@ func TestMaintenanceDeletesOnlyExpiredTerminalData(t *testing.T) {
 	insertExecution := func(id int64, status string, created time.Time) {
 		t.Helper()
 		_, err := g.DB().Exec(ctx, `INSERT INTO shared.job_execution
-			(id,tenant_id,job_id,executor_group_id,job_code,job_name,trigger_type,trigger_key,status,
+			(id,tenant_id,job_id,runtime_environment_id,job_code,job_name,trigger_type,trigger_key,status,
 			 definition_snapshot,trigger_params,result,total_shards,triggered_at,finished_at,created_at,updated_at)
 			VALUES($1,'default',$1,1,'maintenance','maintenance','manual',$2,$3,'{}','{}','{}',1,$4,$4,$4,$4)`,
 			id, "maintenance-"+time.Unix(0, id*100).UTC().Format(time.RFC3339Nano), status, created)

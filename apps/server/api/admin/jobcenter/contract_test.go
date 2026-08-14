@@ -16,15 +16,6 @@ func TestAdminJobCenterMetaPaths(t *testing.T) {
 		method string
 	}{
 		{OverviewReq{}, "/overview", "get"},
-		{ExecutorGroupListReq{}, "/executor-groups", "get"},
-		{ExecutorGroupOptionsReq{}, "/executor-groups/options", "get"},
-		{ExecutorGroupSaveReq{}, "/executor-groups/save", "post"},
-		{ExecutorGroupDeleteReq{}, "/executor-groups/delete", "post"},
-		{ExecutorGroupStatusReq{}, "/executor-groups/status", "post"},
-		{AgentListReq{}, "/agents", "get"},
-		{AgentCredentialReq{}, "/agents/credential", "post"},
-		{AgentStatusReq{}, "/agents/status", "post"},
-		{AgentDrainReq{}, "/agents/drain", "post"},
 		{JobListReq{}, "/jobs", "get"},
 		{JobOptionsReq{}, "/jobs/options", "get"},
 		{JobDetailReq{}, "/jobs/detail", "get"},
@@ -68,15 +59,6 @@ func TestAdminTriggerParamsDoNotUseStringLengthValidation(t *testing.T) {
 	}
 }
 
-func TestAgentCredentialFieldsMatchDatabaseBounds(t *testing.T) {
-	for _, fieldName := range []string{"AgentId", "Name"} {
-		field, ok := reflect.TypeOf(AgentCredentialReq{}).FieldByName(fieldName)
-		if !ok || !strings.Contains(field.Tag.Get("v"), "length:0,128") {
-			t.Fatalf("AgentCredentialReq.%s must match varchar(128): %s", fieldName, field.Tag.Get("v"))
-		}
-	}
-}
-
 func TestAdminJobCenterIDsAndFlagsUseStableJSONTypes(t *testing.T) {
 	if _, ok := reflect.TypeOf(ExecutionItem{}).FieldByName("HandlerType"); !ok {
 		t.Fatal("execution contract must expose snapshot handlerType for script-action authorization UX")
@@ -85,11 +67,9 @@ func TestAdminJobCenterIDsAndFlagsUseStableJSONTypes(t *testing.T) {
 		target any
 		fields []string
 	}{
-		{ExecutorGroupItem{}, []string{"Id"}},
-		{AgentItem{}, []string{"Id", "GroupId"}},
-		{JobItem{}, []string{"Id", "GroupId"}},
+		{JobItem{}, []string{"Id", "EnvironmentId"}},
 		{JobOption{}, []string{"Id"}},
-		{JobDetailRes{}, []string{"Id", "GroupId"}},
+		{JobDetailRes{}, []string{"Id", "EnvironmentId"}},
 		{ExecutionItem{}, []string{"Id", "JobId"}},
 		{ExecutionShardItem{}, []string{"Id", "ExecutionId"}},
 		{ExecutionAttemptItem{}, []string{"Id", "ExecutionId", "ShardId"}},
@@ -107,10 +87,6 @@ func TestAdminJobCenterIDsAndFlagsUseStableJSONTypes(t *testing.T) {
 		target any
 		field  string
 	}{
-		{ExecutorGroupSaveReq{}, "Enabled"},
-		{ExecutorGroupSaveReq{}, "TrustedExecution"},
-		{AgentStatusReq{}, "Enabled"},
-		{AgentDrainReq{}, "Draining"},
 		{JobSaveReq{}, "ApiTriggerEnabled"},
 		{JobSaveReq{}, "Enabled"},
 		{AlertRuleSaveReq{}, "Enabled"},

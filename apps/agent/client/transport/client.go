@@ -17,6 +17,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -30,6 +31,7 @@ const (
 
 type Config struct {
 	URL             string
+	Environment     string
 	AgentID         string
 	AgentType       string
 	ProtocolVersion string
@@ -48,19 +50,27 @@ type Config struct {
 }
 
 type Client struct {
-	config Config
-	base   *url.URL
-	states map[protocol.Channel]*channelState
-	start  sync.Once
-	mu     sync.RWMutex
-	active bool
+	config         Config
+	base           *url.URL
+	states         map[protocol.Channel]*channelState
+	start          sync.Once
+	mu             sync.RWMutex
+	active         bool
+	reconnectCount atomic.Uint64
+	websocketRTTMs atomic.Int64
 }
 
 type channelState struct {
-	channel  protocol.Channel
-	outgoing chan outbound
-	cancel   chan string
-	pushes   chan protocol.Envelope
+	channel   protocol.Channel
+	outgoing  chan outbound
+	cancel    chan string
+	pushes    chan protocol.Envelope
+	connected bool
+}
+
+type Stats struct {
+	ReconnectCount int64
+	WebsocketRTTMs int64
 }
 
 type outbound struct {
@@ -182,6 +192,10 @@ func (c *Client) Pushes(channel protocol.Channel) <-chan protocol.Envelope {
 	return state.pushes
 }
 
+func (c *Client) Stats() Stats {
+	return Stats{ReconnectCount: int64(c.reconnectCount.Load()), WebsocketRTTMs: c.websocketRTTMs.Load()}
+}
+
 func (s *channelState) run(ctx context.Context, client *Client) {
 	backoff := client.config.ReconnectMin
 	for ctx.Err() == nil {
@@ -194,8 +208,12 @@ func (s *channelState) run(ctx context.Context, client *Client) {
 			backoff = nextBackoff(backoff, client.config.ReconnectMax)
 			continue
 		}
+		if s.connected {
+			client.reconnectCount.Add(1)
+		}
+		s.connected = true
 		backoff = client.config.ReconnectMin
-		err = s.serve(ctx, connection, client.config)
+		err = s.serve(ctx, connection, client)
 		_ = connection.Close()
 		if ctx.Err() == nil && err != nil {
 			client.config.Logger.Warn("agent websocket disconnected", "channel", s.channel, "error", err)
@@ -220,14 +238,24 @@ func (c *Client) dial(ctx context.Context, channel protocol.Channel) (*websocket
 	header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
 	header.Set("X-Agent-ID", c.config.AgentID)
 	header.Set("X-Agent-Type", c.config.AgentType)
+	header.Set("X-Agent-Environment", c.config.Environment)
 	header.Set("X-Agent-Protocol-Version", c.config.ProtocolVersion)
 	return c.config.Dialer.DialContext(ctx, target.String(), header)
 }
 
-func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, config Config) error {
+func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, client *Client) error {
+	config := client.config
 	connection.SetReadLimit(config.MaxMessageBytes)
 	_ = connection.SetReadDeadline(time.Now().Add(config.PongTimeout))
+	var pingSentAt atomic.Int64
 	connection.SetPongHandler(func(string) error {
+		if started := pingSentAt.Load(); started > 0 {
+			rtt := time.Since(time.Unix(0, started)).Milliseconds()
+			if rtt < 0 {
+				rtt = 0
+			}
+			client.websocketRTTMs.Store(rtt)
+		}
 		return connection.SetReadDeadline(time.Now().Add(config.PongTimeout))
 	})
 	incoming := make(chan readResult, 1)
@@ -303,6 +331,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, co
 				}
 			}
 			deadline := time.Now().Add(config.WriteTimeout)
+			pingSentAt.Store(time.Now().UnixNano())
 			if err := connection.WriteControl(websocket.PingMessage, nil, deadline); err != nil {
 				return err
 			}
@@ -365,8 +394,8 @@ func validateConfig(config *Config) (*url.URL, error) {
 	if err := protocol.ValidateAgentID(config.AgentID); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(config.AgentType) == "" || strings.TrimSpace(config.ProtocolVersion) == "" {
-		return nil, errors.New("agent type and protocol version are required")
+	if strings.TrimSpace(config.Environment) == "" || strings.TrimSpace(config.AgentType) == "" || strings.TrimSpace(config.ProtocolVersion) == "" {
+		return nil, errors.New("agent environment, type and protocol version are required")
 	}
 	if config.Token == nil {
 		return nil, errors.New("bearer token provider is required")
@@ -381,8 +410,8 @@ func validateConfig(config *Config) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse mTLS client certificate: %w", err)
 	}
-	if !certificateMatchesAgent(leaf, config.AgentType, config.AgentID) {
-		return nil, errors.New("mTLS client certificate must use tenant and type-bound Vogo SPIFFE identity for the agent")
+	if !certificateMatchesAgent(leaf, config.Environment, config.AgentType, config.AgentID) {
+		return nil, errors.New("mTLS client certificate must use tenant, environment and type-bound Vogo SPIFFE identity for the agent")
 	}
 	if config.TLSConfig.InsecureSkipVerify {
 		return nil, errors.New("mTLS server verification cannot be disabled")
@@ -428,10 +457,11 @@ func validateConfig(config *Config) (*url.URL, error) {
 	return base, nil
 }
 
-func certificateMatchesAgent(certificate *x509.Certificate, agentType, agentID string) bool {
+func certificateMatchesAgent(certificate *x509.Certificate, environment, agentType, agentID string) bool {
+	environment = strings.TrimSpace(environment)
 	agentType = strings.TrimSpace(agentType)
 	agentID = strings.TrimSpace(agentID)
-	if certificate == nil || agentType == "" || agentID == "" {
+	if certificate == nil || environment == "" || agentType == "" || agentID == "" {
 		return false
 	}
 	for _, uri := range certificate.URIs {
@@ -439,8 +469,8 @@ func certificateMatchesAgent(certificate *x509.Certificate, agentType, agentID s
 			continue
 		}
 		segments := strings.Split(strings.Trim(uri.Path, "/"), "/")
-		if len(segments) == 5 && segments[0] == "tenant" && segments[1] != "" && segments[2] == "agent" &&
-			segments[3] == agentType && segments[4] == agentID {
+		if len(segments) == 7 && segments[0] == "tenant" && segments[1] != "" && segments[2] == "environment" &&
+			segments[3] == environment && segments[4] == "agent" && segments[5] == agentType && segments[6] == agentID {
 			return true
 		}
 	}
@@ -460,6 +490,10 @@ func defaultQueueSize(channel protocol.Channel) int {
 		return 128
 	case protocol.ChannelLog:
 		return 16
+	case protocol.ChannelConfig:
+		return 8
+	case protocol.ChannelDiagnostic:
+		return 32
 	default:
 		return 16
 	}

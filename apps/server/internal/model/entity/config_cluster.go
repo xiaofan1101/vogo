@@ -15,7 +15,7 @@ type ConfigCluster struct {
 	EnvironmentId int64       `json:"environment_id" orm:"environment_id" description:""`
 	Code          string      `json:"code"           orm:"code"           description:""`
 	Name          string      `json:"name"           orm:"name"           description:""`
-	DataCenter    string      `json:"data_center"    orm:"data_center"    description:""`
+	DataCenter    string      `json:"data_center"    orm:"data_center"    description:"数据中心标识，空值表示默认数据中心"`
 	Status        int         `json:"status"         orm:"status"         description:""`
 	Sort          int         `json:"sort"           orm:"sort"           description:""`
 	CreatedBy     int64       `json:"created_by"     orm:"created_by"     description:""`

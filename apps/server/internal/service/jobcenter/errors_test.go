@@ -18,8 +18,7 @@ func TestExpectedJobCenterClientErrorsCarrySafeCodes(t *testing.T) {
 	}{
 		{name: "public credential", err: validateAgentRequest(jobmodel.AgentIdentity{}, "", ""), code: consts.CodeInvalidToken},
 		{name: "public lease conflict", err: businessError("任务租约已失效"), code: jobCenterBusinessErrorCode},
-		{name: "management permission", err: validateTrustedAgentCredentialPermission(true, false), code: consts.CodeNoPermission},
-		{name: "management state conflict", err: businessError("执行器组不存在"), code: jobCenterBusinessErrorCode},
+		{name: "management state conflict", err: businessError("运行环境不存在"), code: jobCenterBusinessErrorCode},
 		{name: "invalid cursor", err: func() error { _, err := decodeLogCursor("!"); return err }(), code: consts.CodeParamInvalid},
 	}
 	for _, test := range tests {

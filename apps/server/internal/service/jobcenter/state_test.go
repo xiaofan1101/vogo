@@ -284,7 +284,7 @@ func TestRetryDecisionIsBoundedAndOnlyForRetryableOutcomes(t *testing.T) {
 }
 
 func TestDependentTriggerOnlyIgnoresUnavailableTargets(t *testing.T) {
-	for _, err := range []error{errJobUnavailable, errExecutorGroupUnavailable} {
+	for _, err := range []error{errJobUnavailable, errRuntimeEnvironmentUnavailable} {
 		if !shouldIgnoreDependentTriggerError(err) {
 			t.Fatalf("unavailable dependent target should be skipped: %v", err)
 		}
@@ -294,30 +294,18 @@ func TestDependentTriggerOnlyIgnoresUnavailableTargets(t *testing.T) {
 	}
 }
 
-func TestTrustedAgentCredentialRequiresScriptPermission(t *testing.T) {
-	if err := validateTrustedAgentCredentialPermission(true, false); err == nil {
-		t.Fatal("agent credential permission alone must not enter a trusted execution group")
-	}
-	if err := validateTrustedAgentCredentialPermission(true, true); err != nil {
-		t.Fatalf("script permission should allow trusted Agent credentials: %v", err)
-	}
-	if err := validateTrustedAgentCredentialPermission(false, false); err != nil {
-		t.Fatalf("untrusted Agent credentials must not require script permission: %v", err)
-	}
-}
-
 func TestTrustedJobExecutionBoundary(t *testing.T) {
 	if err := validateTrustedJobExecution("http", false, false, true); err != nil {
-		t.Fatalf("HTTP tasks must not require a trusted group: %v", err)
+		t.Fatalf("HTTP tasks must not require a trusted runtime environment: %v", err)
 	}
 	if err := validateTrustedJobExecution("shell", false, true, true); err == nil {
-		t.Fatal("script tasks must not run in an untrusted executor group")
+		t.Fatal("script tasks must not run in an untrusted runtime environment")
 	}
 	if err := validateTrustedJobExecution("command", true, false, true); err == nil {
 		t.Fatal("administrative activation of a command task must require script permission")
 	}
 	if err := validateTrustedJobExecution("python", true, false, false); err != nil {
-		t.Fatalf("runtime dispatch must depend on the trusted group, not an administrator permission: %v", err)
+		t.Fatalf("runtime dispatch must depend on trusted Task Agent configuration, not an administrator permission: %v", err)
 	}
 	if err := validateTrustedJobExecution("powershell", true, true, true); err != nil {
 		t.Fatalf("trusted script task with script permission should be accepted: %v", err)

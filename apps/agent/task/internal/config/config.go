@@ -46,7 +46,7 @@ type TLSConfig struct {
 
 type AgentConfig struct {
 	ID                 string            `yaml:"id"`
-	ExecutorGroup      string            `yaml:"executorGroup"`
+	Environment        string            `yaml:"environment"`
 	Labels             map[string]string `yaml:"labels"`
 	Slots              int               `yaml:"slots"`
 	DataDir            string            `yaml:"dataDir"`
@@ -83,7 +83,7 @@ func Default() Config {
 			WriteTimeout: 10 * time.Second, MaxMessageBytes: 4 * 1024 * 1024,
 		},
 		Agent: AgentConfig{
-			ExecutorGroup:      "default",
+			Environment:        "default",
 			Slots:              1,
 			DataDir:            "./data",
 			HeartbeatInterval:  10 * time.Second,
@@ -151,8 +151,8 @@ func (c Config) Validate() error {
 	if err := protocol.ValidateAgentID(c.Agent.ID); err != nil {
 		return err
 	}
-	if strings.TrimSpace(c.Agent.ExecutorGroup) == "" {
-		return errors.New("agent.executorGroup is required")
+	if strings.TrimSpace(c.Agent.Environment) == "" {
+		return errors.New("agent.environment is required")
 	}
 	if err := protocol.ValidateRegistrationMetadata(c.Agent.Labels, c.Agent.Capabilities); err != nil {
 		return err

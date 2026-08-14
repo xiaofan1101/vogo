@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -21,7 +23,9 @@ import (
 )
 
 const (
-	maxLogUploadPayloadBytes = 3 * 1024 * 1024
+	maxLogUploadPayloadBytes  = 3 * 1024 * 1024
+	defaultDiagnosticInterval = 30 * time.Second
+	configurationPollInterval = 5 * time.Second
 )
 
 type API interface {
@@ -39,9 +43,21 @@ type commandSource interface {
 	Commands() <-chan protocol.Command
 }
 
+type configurationAPI interface {
+	GetConfiguration(context.Context, protocol.ConfigGetRequest) (protocol.ConfigGetResponse, error)
+}
+
+type diagnosticAPI interface {
+	ReportDiagnostic(context.Context, protocol.DiagnosticReport) error
+}
+
+type transportStatsAPI interface {
+	TransportStats() protocol.TransportStats
+}
+
 type Options struct {
 	AgentID            string
-	ExecutorGroup      string
+	Environment        string
 	Version            string
 	Labels             map[string]string
 	Slots              int
@@ -75,6 +91,12 @@ type Manager struct {
 	observedCompletionDeadLetterEvicted atomic.Uint64
 	completionBackpressureLogged        atomic.Bool
 	commandAcks                         chan protocol.CommandAckRequest
+	configurationRevision               atomic.Int64
+	configurationSettings               atomic.Value
+	diagnosticIntervalNanos             atomic.Int64
+	diagnosticMu                        sync.Mutex
+	lastDiagnosticAt                    time.Time
+	lastProcessCPUTime                  time.Duration
 }
 
 type runningAttempt struct {
@@ -90,8 +112,8 @@ func NewManager(options Options) (*Manager, error) {
 	if err := protocol.ValidateAgentID(options.AgentID); err != nil {
 		return nil, err
 	}
-	if options.ExecutorGroup == "" || options.Slots <= 0 || options.Slots > protocol.MaxAgentSlots {
-		return nil, errors.New("executor group and slots between 1 and 1000 are required")
+	if options.Environment == "" || options.Slots <= 0 || options.Slots > protocol.MaxAgentSlots {
+		return nil, errors.New("runtime environment and slots between 1 and 1000 are required")
 	}
 	if err := protocol.ValidateRegistrationMetadata(options.Labels, options.Capabilities); err != nil {
 		return nil, err
@@ -125,6 +147,8 @@ func NewManager(options Options) (*Manager, error) {
 		running:          make(map[string]*runningAttempt),
 		commandAcks:      make(chan protocol.CommandAckRequest, protocol.MaxControlCommands),
 	}
+	manager.diagnosticIntervalNanos.Store(int64(defaultDiagnosticInterval))
+	manager.configurationSettings.Store(map[string]any{})
 	manager.reportDurableQueueEvictions()
 	return manager, nil
 }
@@ -137,15 +161,15 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 	hostname, _ := os.Hostname()
 	response, err := m.options.API.Register(ctx, protocol.RegisterRequest{
-		AgentID:       m.options.AgentID,
-		ExecutorGroup: m.options.ExecutorGroup,
-		Hostname:      hostname,
-		Version:       m.options.Version,
-		OS:            runtime.GOOS,
-		Arch:          runtime.GOARCH,
-		Labels:        cloneLabels(m.options.Labels),
-		Capabilities:  append([]string(nil), m.options.Capabilities...),
-		TotalSlots:    m.options.Slots,
+		AgentID:      m.options.AgentID,
+		Environment:  m.options.Environment,
+		Hostname:     hostname,
+		Version:      m.options.Version,
+		OS:           runtime.GOOS,
+		Arch:         runtime.GOARCH,
+		Labels:       cloneLabels(m.options.Labels),
+		Capabilities: append([]string(nil), m.options.Capabilities...),
+		TotalSlots:   m.options.Slots,
 	})
 	if err != nil {
 		return fmt.Errorf("register agent: %w", err)
@@ -166,16 +190,21 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 	m.options.HeartbeatInterval = heartbeatInterval
 	m.options.LeaseRenewInterval = leaseRenewInterval
+	if err = m.syncConfiguration(ctx); err != nil {
+		m.logger.Warn("initial Agent configuration synchronization failed", "error", err)
+	}
 
 	lifecycleCtx, stopLifecycle := context.WithCancel(context.Background())
 	var loops sync.WaitGroup
-	loops.Add(6)
+	loops.Add(8)
 	go func() { defer loops.Done(); m.heartbeatLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.renewLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.logUploadLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.completionReplayLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.commandLoop(lifecycleCtx) }()
 	go func() { defer loops.Done(); m.commandAckLoop(lifecycleCtx) }()
+	go func() { defer loops.Done(); m.configurationLoop(lifecycleCtx) }()
+	go func() { defer loops.Done(); m.diagnosticLoop(lifecycleCtx) }()
 
 	pullErr := m.pullLoop(ctx, lifecycleCtx)
 	m.setDraining(true)
@@ -219,7 +248,7 @@ func (m *Manager) pullLoop(parent, lifecycle context.Context) error {
 		requestCtx, cancel := context.WithTimeout(parent, m.options.LongPollTimeout+5*time.Second)
 		response, err := m.options.API.Pull(requestCtx, protocol.PullRequest{
 			AgentID:        m.options.AgentID,
-			ExecutorGroup:  m.options.ExecutorGroup,
+			Environment:    m.options.Environment,
 			AvailableSlots: available,
 			WaitSeconds:    max(1, int(m.options.LongPollTimeout/time.Second)),
 			Capabilities:   append([]string(nil), m.options.Capabilities...),
@@ -501,6 +530,195 @@ func isPermanentDeliveryError(err error) bool {
 	return errors.As(err, &classified) && classified.Permanent()
 }
 
+func (m *Manager) configurationLoop(ctx context.Context) {
+	ticker := time.NewTicker(configurationPollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			requestCtx, cancel := context.WithTimeout(ctx, minDuration(10*time.Second, configurationPollInterval))
+			err := m.syncConfiguration(requestCtx)
+			cancel()
+			if err != nil {
+				m.logger.Warn("Agent configuration synchronization failed", "error", err)
+			}
+		}
+	}
+}
+
+func (m *Manager) syncConfiguration(ctx context.Context) error {
+	api, ok := m.options.API.(configurationAPI)
+	if !ok {
+		return nil
+	}
+	knownRevision := m.configurationRevision.Load()
+	response, err := api.GetConfiguration(ctx, protocol.ConfigGetRequest{KnownRevision: knownRevision})
+	if err != nil {
+		return err
+	}
+	if response.Revision <= 0 || response.Revision < knownRevision {
+		return errors.New("server returned an invalid Agent configuration revision")
+	}
+	if !response.Changed {
+		if response.Revision != knownRevision {
+			return errors.New("unchanged Agent configuration revision does not match the local revision")
+		}
+		return nil
+	}
+	settings, err := cloneRemoteSettings(response.Settings)
+	if err != nil {
+		return err
+	}
+	interval := m.currentDiagnosticInterval()
+	if value, exists := settings["diagnosticIntervalSeconds"]; exists {
+		seconds, valid := configurationInteger(value)
+		if !valid || seconds < 5 || seconds > 3600 {
+			return errors.New("remote diagnostic interval must be between 5 and 3600 seconds")
+		}
+		interval = time.Duration(seconds) * time.Second
+	}
+	m.diagnosticIntervalNanos.Store(int64(interval))
+	m.configurationSettings.Store(settings)
+	m.configurationRevision.Store(response.Revision)
+	return nil
+}
+
+func (m *Manager) RemoteSettings() map[string]any {
+	settings, _ := m.configurationSettings.Load().(map[string]any)
+	cloned, err := cloneRemoteSettings(settings)
+	if err != nil {
+		return map[string]any{}
+	}
+	return cloned
+}
+
+func cloneRemoteSettings(settings map[string]any) (map[string]any, error) {
+	if settings == nil {
+		return map[string]any{}, nil
+	}
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return nil, errors.New("remote Agent settings are not valid JSON")
+	}
+	cloned := make(map[string]any)
+	if err = json.Unmarshal(raw, &cloned); err != nil {
+		return nil, errors.New("remote Agent settings are not valid JSON")
+	}
+	return cloned, nil
+}
+
+func configurationInteger(value any) (int64, bool) {
+	switch typed := value.(type) {
+	case int:
+		return int64(typed), true
+	case int64:
+		return typed, true
+	case float64:
+		if typed >= math.MinInt64 && typed <= math.MaxInt64 && typed == math.Trunc(typed) {
+			return int64(typed), true
+		}
+	case json.Number:
+		parsed, err := typed.Int64()
+		return parsed, err == nil
+	}
+	return 0, false
+}
+
+func (m *Manager) currentDiagnosticInterval() time.Duration {
+	interval := time.Duration(m.diagnosticIntervalNanos.Load())
+	if interval <= 0 {
+		return defaultDiagnosticInterval
+	}
+	return interval
+}
+
+func (m *Manager) diagnosticLoop(ctx context.Context) {
+	for {
+		requestCtx, cancel := context.WithTimeout(ctx, minDuration(10*time.Second, m.currentDiagnosticInterval()))
+		err := m.sendDiagnostic(requestCtx)
+		cancel()
+		if err != nil {
+			m.logger.Warn("Agent diagnostic report failed", "error", err)
+		}
+		timer := time.NewTimer(m.currentDiagnosticInterval())
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+}
+
+func (m *Manager) sendDiagnostic(ctx context.Context) error {
+	api, ok := m.options.API.(diagnosticAPI)
+	if !ok {
+		return nil
+	}
+	report, err := m.collectDiagnosticReport()
+	if err != nil {
+		return err
+	}
+	return api.ReportDiagnostic(ctx, report)
+}
+
+func (m *Manager) collectDiagnosticReport() (protocol.DiagnosticReport, error) {
+	now := time.Now().UTC()
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+	diskFree, err := diskFreeBytes(filepath.Dir(filepath.Clean(m.options.SpoolDir)))
+	if err != nil {
+		return protocol.DiagnosticReport{}, err
+	}
+	spoolStats, err := m.spool.Stats()
+	if err != nil {
+		return protocol.DiagnosticReport{}, err
+	}
+	outboxStats, err := m.completionOutbox.Stats()
+	if err != nil {
+		return protocol.DiagnosticReport{}, err
+	}
+	transportStats := protocol.TransportStats{}
+	if source, ok := m.options.API.(transportStatsAPI); ok {
+		transportStats = source.TransportStats()
+	}
+	runningTasks := len(m.runningSnapshot())
+	return protocol.DiagnosticReport{
+		CollectedAt: now.Format(time.RFC3339Nano), CpuPercent: m.sampleCPUPercent(now),
+		MemoryBytes: int64(memory.Sys), HeapBytes: int64(memory.HeapAlloc), DiskFreeBytes: diskFree,
+		Goroutines: runtime.NumGoroutine(), GcPauseNs: int64(memory.PauseTotalNs), OpenFds: openFDCount(),
+		RunningTasks: runningTasks, QueueDepth: 0, SpoolBytes: spoolStats.ActiveBytes,
+		OutboxItems: outboxStats.Pending, DeadLetterItems: spoolStats.DeadLetterItems + outboxStats.DeadLetter,
+		ReconnectCount: transportStats.ReconnectCount, WebsocketRttMs: transportStats.WebsocketRTTMs,
+		HandlerMetrics: map[string]any{
+			"availableSlots": m.availableSlots(), "draining": m.isDraining(),
+			"spoolItems": spoolStats.ActiveItems, "completionPendingBytes": outboxStats.PendingBytes,
+			"droppedLogs": m.spool.Dropped(),
+		},
+	}, nil
+}
+
+func (m *Manager) sampleCPUPercent(now time.Time) float64 {
+	cpuTime := processCPUTime()
+	m.diagnosticMu.Lock()
+	defer m.diagnosticMu.Unlock()
+	previousAt, previousCPU := m.lastDiagnosticAt, m.lastProcessCPUTime
+	m.lastDiagnosticAt, m.lastProcessCPUTime = now, cpuTime
+	if previousAt.IsZero() || cpuTime < previousCPU || !now.After(previousAt) {
+		return 0
+	}
+	percent := float64(cpuTime-previousCPU) / float64(now.Sub(previousAt)) * 100 / float64(max(1, runtime.NumCPU()))
+	if percent < 0 {
+		return 0
+	}
+	if percent > 100 {
+		return 100
+	}
+	return percent
+}
+
 func (m *Manager) heartbeatLoop(ctx context.Context) {
 	ticker := time.NewTicker(m.options.HeartbeatInterval)
 	defer ticker.Stop()
@@ -519,7 +737,7 @@ func (m *Manager) sendHeartbeat(parent context.Context) {
 	defer cancel()
 	_, err := m.options.API.Heartbeat(ctx, protocol.HeartbeatRequest{
 		AgentID:        m.options.AgentID,
-		ExecutorGroup:  m.options.ExecutorGroup,
+		Environment:    m.options.Environment,
 		Draining:       m.isDraining(),
 		TotalSlots:     m.options.Slots,
 		AvailableSlots: m.availableSlots(),

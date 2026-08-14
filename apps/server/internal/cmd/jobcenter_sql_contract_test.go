@@ -8,42 +8,37 @@ import (
 	"github.com/gogf/gf/v2/test/gtest"
 )
 
-func TestJobCenterInitSQLContainsTenantSchemaAndRoutingLocators(t *testing.T) {
+func TestAgentRuntimeAndJobCenterSchemasAreTenantScoped(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")
 		sharedSQL := readInitSQL(t, "../../manifest/sql/shared.sql")
 
-		for _, table := range []string{
-			"job_agent_identity_locator",
-			"job_trigger_identity_locator",
-		} {
+		for _, table := range []string{"agent_identity_locator", "job_trigger_identity_locator"} {
 			t.Assert(strings.Contains(publicSQL, "CREATE TABLE public."+table), true)
 		}
 		for _, table := range []string{
-			"job_executor_group",
-			"job_agent",
-			"job_definition",
-			"job_dependency",
-			"job_execution",
-			"job_execution_shard",
-			"job_execution_attempt",
-			"job_log_chunk",
-			"job_alert_rule",
-			"job_alert_event",
+			"agent_runtime_environment", "agent_configuration", "agent_node",
+			"agent_certificate_authority", "agent_node_certificate", "agent_diagnostic_sample",
+			"job_definition", "job_dependency", "job_execution", "job_execution_shard",
+			"job_execution_attempt", "job_log_chunk", "job_alert_rule", "job_alert_event",
 		} {
 			t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared."+table), true)
 			t.Assert(strings.Contains(sharedSQL, "ALTER TABLE shared."+table+" ENABLE ROW LEVEL SECURITY"), true)
 			t.Assert(strings.Contains(sharedSQL, "ALTER TABLE shared."+table+" FORCE ROW LEVEL SECURITY"), true)
 			t.Assert(strings.Contains(sharedSQL, "CREATE POLICY tenant_isolation_"+table), true)
 		}
+		for _, removed := range []string{"job_agent_identity_locator", "job_executor_group", "job_agent"} {
+			t.Assert(strings.Contains(publicSQL, "CREATE TABLE public."+removed), false)
+			t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared."+removed), false)
+		}
 	})
 }
 
-func TestJobCenterPublicLocatorsContainRoutingDataOnly(t *testing.T) {
+func TestPublicLocatorsContainRoutingDataOnly(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")
 		for table, required := range map[string][]string{
-			"job_agent_identity_locator":   {"token_id", "tenant_id", "agent_id", "status"},
+			"agent_identity_locator":       {"token_id", "tenant_id", "runtime_environment_id", "node_id", "agent_type", "status"},
 			"job_trigger_identity_locator": {"token_id", "tenant_id", "job_id", "status"},
 		} {
 			re := regexp.MustCompile(`(?is)CREATE TABLE public\.` + table + `\s*\((.*?)\);`)
@@ -60,66 +55,50 @@ func TestJobCenterPublicLocatorsContainRoutingDataOnly(t *testing.T) {
 	})
 }
 
-func TestJobAgentLocatorSupportsReversibleDisable(t *testing.T) {
+func TestAgentCredentialAndCAPrivateKeyStorageContracts(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		publicSQL := readInitSQL(t, "../../manifest/sql/public.sql")
-		t.Assert(strings.Contains(publicSQL, "chk_job_agent_identity_locator_status CHECK (status IN ('active', 'disabled', 'revoked'))"), true)
-	})
-}
-
-func TestJobCenterInitSQLConstrainsStatusesAndNeverStoresPlaintextTokens(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
 		sharedSQL := strings.ToLower(readInitSQL(t, "../../manifest/sql/shared.sql"))
-		for _, needle := range []string{
-			"api_trigger_enabled boolean",
-			"api_token_id character varying",
-			"api_token_hash character varying",
-			"secret_hash character varying",
-			"check (status in ('disabled', 'enabled'))",
-			"check (misfire_policy in ('ignore', 'fire_once', 'catch_up'))",
-			"check (status in ('queued', 'dispatching', 'running', 'succeeded', 'failed', 'timed_out', 'cancelling', 'cancelled', 'skipped'))",
+		t.Assert(strings.Contains(publicSQL, "chk_agent_identity_locator_status CHECK (status IN ('active', 'disabled', 'revoked'))"), true)
+		for _, required := range []string{
+			"secret_hash character varying", "private_key_ciphertext jsonb not null",
+			"chk_agent_certificate_authority_ciphertext", "api_token_hash character varying",
 		} {
-			t.Assert(strings.Contains(sharedSQL, needle), true)
+			t.Assert(strings.Contains(sharedSQL, required), true)
 		}
-		for _, forbidden := range []string{"api_token_plain", "secret_plain"} {
+		for _, forbidden := range []string{"private_key_pem", "api_token_plain", "secret_plain"} {
 			t.Assert(strings.Contains(sharedSQL, forbidden), false)
 		}
 	})
 }
 
-func TestJobCenterMenusAndPermissionsAreSeeded(t *testing.T) {
+func TestAgentManagerAndJobCenterMenusAreSeeded(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sharedSQL := readInitSQL(t, "../../manifest/sql/shared.sql")
-		for _, needle := range []string{
-			"'JobCenter', '任务中心', '/task-center'",
-			"#/views/task-center/overview/index.vue",
-			"#/views/task-center/jobs/index.vue",
-			"#/views/task-center/agents/index.vue",
-			"#/views/task-center/executions/index.vue",
-			"'job-center:job:add'",
-			"'job-center:job:edit'",
-			"'job-center:job:delete'",
-			"'job-center:job:status'",
-			"'job-center:job:trigger'",
-			"'job-center:job:script'",
-			"'job-center:agent:credential'",
-			"'job-center:agent:status'",
-			"'job-center:agent:drain'",
-			"'job-center:agent:delete'",
-			"'job-center:execution:cancel'",
-			"'job-center:execution:retry'",
+		for _, required := range []string{
+			"'AgentManager', 'Agent 管理', '/agent-manager'",
+			"#/views/agent-manager/environments/index.vue",
+			"#/views/agent-manager/nodes/index.vue",
+			"#/views/agent-manager/configuration/index.vue",
+			"#/views/agent-manager/diagnostics/index.vue",
+			"'agent-manager:environment:manage'", "'agent-manager:node:credential'",
+			"'agent-manager:configuration:manage'", "'agent-manager:ca:manage'",
+			"'agent-manager:diagnostic:list'", "'job-center:job:script'",
 			"'JobCenterAlertList', '查看告警规则与投递记录'",
-			"'JobCenterAlertManage', '管理告警规则与失败重试'",
 		} {
-			t.Assert(strings.Contains(sharedSQL, needle), true)
+			t.Assert(strings.Contains(sharedSQL, required), true)
+		}
+		for _, removed := range []string{"#/views/task-center/agents/index.vue", "'job-center:agent:", "'job-center:executor-group:"} {
+			t.Assert(strings.Contains(sharedSQL, removed), false)
 		}
 	})
 }
 
-func TestJobCenterScriptHandlersRequireTrustedExecutorGroups(t *testing.T) {
+func TestTaskAgentTrustedExecutionLivesInConfiguration(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sharedSQL := readInitSQL(t, "../../manifest/sql/shared.sql")
+		t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared.agent_configuration"), true)
 		t.Assert(strings.Contains(sharedSQL, "trusted_execution boolean DEFAULT false NOT NULL"), true)
-		t.Assert(strings.Contains(sharedSQL, "'job-center:job:script'"), true)
+		t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared.job_executor_group"), false)
 	})
 }

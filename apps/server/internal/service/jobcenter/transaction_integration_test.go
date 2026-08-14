@@ -61,40 +61,46 @@ func TestTransactionRollsBackAllWritesOnCallbackError(t *testing.T) {
 	}
 }
 
-func TestAgentPollUnavailableAgentOrGroupReturnsEmptySuccess(t *testing.T) {
+func TestAgentPollUnavailableNodeOrConfigurationReturnsEmptySuccess(t *testing.T) {
 	if os.Getenv("VOGO_RUN_DB_TESTS") != "1" {
 		t.Skip("set VOGO_RUN_DB_TESTS=1 to run PostgreSQL integration tests")
 	}
 	ctx := context.Background()
 	base := time.Now().UnixNano() / 100
-	groupID, agentID := base+1, base+2
+	environmentID, configurationID, agentID := base+1, base+2, base+3
 	cleanup := func() {
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_agent WHERE tenant_id='default' AND id=$1", agentID)
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_executor_group WHERE tenant_id='default' AND id=$1", groupID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_node WHERE tenant_id='default' AND id=$1", agentID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_configuration WHERE tenant_id='default' AND id=$1", configurationID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_runtime_environment WHERE tenant_id='default' AND id=$1", environmentID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_executor_group
-		(id,tenant_id,code,name,route_strategy,block_strategy,max_concurrency,status)
-		VALUES($1,'default',$2,'poll integration','round_robin','serial',1,'enabled')`, groupID, fmt.Sprintf("poll-%d", groupID)); err != nil {
+	environmentCode := fmt.Sprintf("poll-%d", environmentID)
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_runtime_environment
+		(id,tenant_id,code,name,status) VALUES($1,'default',$2,'poll integration','enabled')`, environmentID, environmentCode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_agent
-		(id,tenant_id,executor_group_id,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,$3,'poll integration',$4,$5,'["http"]',1,1,'draining')`,
-		agentID, groupID, fmt.Sprintf("poll-agent-%d", agentID), fmt.Sprintf("poll-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_configuration
+		(id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,status)
+		VALUES($1,'default',$2,'task','round_robin','serial',1,'enabled')`, configurationID, environmentID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
+		(id,tenant_id,runtime_environment_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,'task',$3,'poll integration',$4,$5,'["http"]',1,1,'draining')`,
+		agentID, environmentID, fmt.Sprintf("poll-agent-%d", agentID), fmt.Sprintf("poll-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
 
 	identity := jobmodel.AgentIdentity{
 		TenantId: "default", AgentRecordId: agentID, AgentId: fmt.Sprintf("poll-agent-%d", agentID),
-		ExecutorGroupId: groupID, ExecutorGroup: fmt.Sprintf("poll-%d", groupID), Status: "draining",
+		RuntimeEnvironmentId: environmentID, EnvironmentCode: environmentCode, Status: "draining",
 	}
 	poll := func() {
 		t.Helper()
 		output, err := (&Service{}).AgentPoll(ctx, identity, jobmodel.AgentPollInput{
-			AgentId: identity.AgentId, ExecutorGroup: identity.ExecutorGroup, AvailableSlots: 1,
+			AgentId: identity.AgentId, Environment: identity.EnvironmentCode, AvailableSlots: 1,
 			WaitSeconds: 0, Capabilities: []string{"http"},
 		})
 		if err != nil {
@@ -106,13 +112,13 @@ func TestAgentPollUnavailableAgentOrGroupReturnsEmptySuccess(t *testing.T) {
 	}
 	poll()
 
-	if _, err := g.DB().Exec(ctx, "UPDATE shared.job_agent SET status='online' WHERE tenant_id='default' AND id=$1", agentID); err != nil {
+	if _, err := g.DB().Exec(ctx, "UPDATE shared.agent_node SET status='online' WHERE tenant_id='default' AND id=$1", agentID); err != nil {
 		t.Fatal(err)
 	}
 	identity.Status = "online"
 	poll()
 
-	if _, err := g.DB().Exec(ctx, "UPDATE shared.job_executor_group SET status='disabled' WHERE tenant_id='default' AND id=$1", groupID); err != nil {
+	if _, err := g.DB().Exec(ctx, "UPDATE shared.agent_configuration SET status='disabled' WHERE tenant_id='default' AND id=$1", configurationID); err != nil {
 		t.Fatal(err)
 	}
 	poll()
@@ -124,37 +130,42 @@ func TestAgentCommandsReadDrainAndResumeStateIndependently(t *testing.T) {
 	}
 	ctx := context.Background()
 	base := time.Now().UnixNano() / 100
-	groupID, agentID := base+1, base+2
-	groupCode := fmt.Sprintf("control-%d", groupID)
+	environmentID, configurationID, agentID := base+1, base+2, base+3
+	environmentCode := fmt.Sprintf("control-%d", environmentID)
 	agentCode := fmt.Sprintf("control-agent-%d", agentID)
 	cleanup := func() {
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_agent WHERE tenant_id='default' AND id=$1", agentID)
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_executor_group WHERE tenant_id='default' AND id=$1", groupID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_node WHERE tenant_id='default' AND id=$1", agentID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_configuration WHERE tenant_id='default' AND id=$1", configurationID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_runtime_environment WHERE tenant_id='default' AND id=$1", environmentID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_executor_group
-		(id,tenant_id,code,name,route_strategy,block_strategy,max_concurrency,status)
-		VALUES($1,'default',$2,'control integration','round_robin','serial',1,'enabled')`, groupID, groupCode); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_runtime_environment
+		(id,tenant_id,code,name,status) VALUES($1,'default',$2,'control integration','enabled')`, environmentID, environmentCode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_agent
-		(id,tenant_id,executor_group_id,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,$3,'control integration',$4,$5,'["http"]',1,0,'draining')`,
-		agentID, groupID, agentCode, fmt.Sprintf("control-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_configuration
+		(id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,status)
+		VALUES($1,'default',$2,'task','round_robin','serial',1,'enabled')`, configurationID, environmentID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
+		(id,tenant_id,runtime_environment_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,'task',$3,'control integration',$4,$5,'["http"]',1,0,'draining')`,
+		agentID, environmentID, agentCode, fmt.Sprintf("control-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
 
 	identity := jobmodel.AgentIdentity{
 		TenantId: "default", AgentRecordId: agentID, AgentId: agentCode,
-		ExecutorGroupId: groupID, ExecutorGroup: groupCode, Status: "draining",
+		RuntimeEnvironmentId: environmentID, EnvironmentCode: environmentCode, Status: "draining",
 	}
 	commands, err := (&Service{}).AgentCommands(ctx, identity)
 	if err != nil || len(commands) != 1 || commands[0].Type != "drain" {
 		t.Fatalf("draining control commands=%#v err=%v", commands, err)
 	}
-	if _, err = g.DB().Exec(ctx, "UPDATE shared.job_agent SET status='offline' WHERE tenant_id='default' AND id=$1", agentID); err != nil {
+	if _, err = g.DB().Exec(ctx, "UPDATE shared.agent_node SET status='offline' WHERE tenant_id='default' AND id=$1", agentID); err != nil {
 		t.Fatal(err)
 	}
 	commands, err = (&Service{}).AgentCommands(ctx, identity)
@@ -169,7 +180,7 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 	}
 	ctx := context.Background()
 	base := time.Now().UnixNano() / 100
-	groupID, agentID, jobID := base+1, base+2, base+3
+	environmentID, configurationID, agentID, jobID := base+1, base+2, base+3, base+4
 	var executionID int64
 	cleanup := func() {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_log_chunk WHERE tenant_id='default' AND execution_id=$1", executionID)
@@ -177,28 +188,34 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_execution_shard WHERE tenant_id='default' AND execution_id=$1", executionID)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_execution WHERE tenant_id='default' AND id=$1", executionID)
 		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_definition WHERE tenant_id='default' AND id=$1", jobID)
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_agent WHERE tenant_id='default' AND id=$1", agentID)
-		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.job_executor_group WHERE tenant_id='default' AND id=$1", groupID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_node WHERE tenant_id='default' AND id=$1", agentID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_configuration WHERE tenant_id='default' AND id=$1", configurationID)
+		_, _ = g.DB().Exec(ctx, "DELETE FROM shared.agent_runtime_environment WHERE tenant_id='default' AND id=$1", environmentID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_executor_group
-		(id,tenant_id,code,name,route_strategy,block_strategy,max_concurrency,status)
-		VALUES($1,'default',$2,'trigger integration','round_robin','serial',1,'enabled')`, groupID, fmt.Sprintf("trigger-%d", groupID)); err != nil {
+	environmentCode := fmt.Sprintf("trigger-%d", environmentID)
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_runtime_environment
+		(id,tenant_id,code,name,status) VALUES($1,'default',$2,'trigger integration','enabled')`, environmentID, environmentCode); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_agent
-		(id,tenant_id,executor_group_id,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,$3,'trigger integration',$4,$5,'["http"]',1,1,'online')`,
-		agentID, groupID, fmt.Sprintf("trigger-agent-%d", agentID), fmt.Sprintf("trigger-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_configuration
+		(id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,status)
+		VALUES($1,'default',$2,'task','round_robin','serial',1,'enabled')`, configurationID, environmentID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
+		(id,tenant_id,runtime_environment_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,'task',$3,'trigger integration',$4,$5,'["http"]',1,1,'online')`,
+		agentID, environmentID, fmt.Sprintf("trigger-agent-%d", agentID), fmt.Sprintf("trigger-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_definition
-		(id,tenant_id,executor_group_id,code,name,schedule_type,handler_type,handler_name,handler_params,
+		(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_name,handler_params,agent_selector,
 		 route_strategy,block_strategy,shard_count,max_concurrency,status)
-		VALUES($1,'default',$2,$3,'trigger integration','none','http','http','{"url":"https://example.com"}',
-		 'inherit','inherit',1,1,'enabled')`, jobID, groupID, fmt.Sprintf("trigger-job-%d", jobID)); err != nil {
+		VALUES($1,'default',$2,$3,'trigger integration','none','http','http','{"url":"https://example.com"}','{}',
+		 'inherit','inherit',1,1,'enabled')`, jobID, environmentID, fmt.Sprintf("trigger-job-%d", jobID)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -242,7 +259,7 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 	}
 	identity := jobmodel.AgentIdentity{
 		TenantId: "default", AgentRecordId: agentID, AgentId: fmt.Sprintf("trigger-agent-%d", agentID),
-		ExecutorGroupId: groupID, ExecutorGroup: fmt.Sprintf("trigger-%d", groupID), Status: "online",
+		RuntimeEnvironmentId: environmentID, EnvironmentCode: environmentCode, Status: "online",
 	}
 	if err = service.AgentLogs(ctx, identity, jobmodel.AgentLogsInput{
 		AgentId: identity.AgentId,

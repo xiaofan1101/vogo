@@ -17,7 +17,7 @@ type ConfigEnvironment struct {
 	AppId           any         //
 	Code            any         //
 	Name            any         //
-	RequireApproval any         //
+	RequireApproval any         // 发布是否必须由另一名管理员审批
 	Status          any         //
 	Sort            any         //
 	CreatedBy       any         //

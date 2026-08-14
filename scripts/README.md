@@ -37,8 +37,8 @@
    每次构建使用新目录，因此不会把上一版本已经删除的静态资源或 Agent 混入新包。
    `package` 再将当前这次构建压缩为发布包；历史构建由部署侧按保留策略清理。
 
-迁移期间脚本也兼容原来的 `apps/agent/go.mod` 单模块布局。新 Agent 应使用
-`apps/agent/<agent-name>/go.mod` 和目录根 `main.go`，这样无需修改脚本即可加入统一构建。
+新 Agent 使用 `apps/agent/<agent-name>/go.mod` 和目录根 `main.go`，这样无需修改脚本
+即可加入统一构建；`client`、`common`、`shared` 和 `pkg` 只作为共享模块。
 
 ## 运行配置和密钥边界
 
@@ -51,8 +51,8 @@ export VOGO_AGENT_CONFIG_DIR=/absolute/path/to/agent-config
 ```
 
 - `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的 GoFrame 配置目录（`GF_GCFG_PATH` 只接受目录）。运行 Task Agent
-  时，需要在该运行时配置中启用 `agentManager.enabled`，并提供 Server 证书、Server 私钥和
-  Client CA 的绝对路径。
+  时，需要在该运行时配置中启用 `agentManager.enabled`，并提供 Agent 网关 Server 证书、
+  Server 私钥和 `agentManager.encryption` 主密钥来源。客户端 CA 在 Agent 管理 UI 中按运行环境保存。
 - `VOGO_AGENT_CONFIG_DIR` 中按 Agent 名称放置配置。例如
   `vogo-agent-task` 对应 `task.yaml`。Bearer Token、Client 证书和 Client 私钥应由
   配置引用运行时挂载的文件，不能放入发布目录。启动任何进程前，脚本会对每个 Agent
@@ -63,7 +63,8 @@ export VOGO_AGENT_CONFIG_DIR=/absolute/path/to/agent-config
 
 脚本不会生成 CA、证书、私钥或 Agent Token，也不会将
 `apps/server/manifest/config` 和 Agent 私有配置复制到发布包。这是有意的安全边界：
-证书和 Token 的签发、轮换、吊销应由部署环境负责。缺少 Server 或 Agent 运行配置时，
+CA、节点证书和 Token 的签发、轮换、吊销由 Agent 管理 UI 负责，但一次性返回的 Token 和
+私钥仍必须由部署环境安全保存和挂载。缺少 Server 或 Agent 运行配置时，
 `run` 会在启动前失败并报告所需路径。
 
 前端由 Vite Preview 监听 `127.0.0.1`，并使用 `apps/web-antd-vogo/vite.config.ts`

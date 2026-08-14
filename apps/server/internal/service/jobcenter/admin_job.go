@@ -148,7 +148,7 @@ func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int6
 
 func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jobmodel.JobListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
-	model := dao.JobDefinition.Ctx(ctx).As("j").LeftJoin("job_executor_group g", "g.id=j.executor_group_id AND g.tenant_id=j.tenant_id AND g.deleted_at IS NULL").
+	model := dao.JobDefinition.Ctx(ctx).As("j").LeftJoin("agent_runtime_environment r", "r.id=j.runtime_environment_id AND r.tenant_id=j.tenant_id AND r.deleted_at IS NULL").
 		Where("j.tenant_id", tenantId).Where("j.deleted_at IS NULL")
 	var err error
 	model, err = applyJobDataScope(ctx, model, "j")
@@ -158,8 +158,8 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 		model = model.Where("(j.name ILIKE ? OR j.code ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
 	}
-	if input.GroupId > 0 {
-		model = model.Where("j.executor_group_id", input.GroupId)
+	if input.EnvironmentId > 0 {
+		model = model.Where("j.runtime_environment_id", input.EnvironmentId)
 	}
 	if input.Status != "" {
 		model = model.Where("j.status", input.Status)
@@ -172,7 +172,7 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 		return nil, err
 	}
 	items := make([]jobmodel.JobItem, 0)
-	err = model.Fields(`j.id,j.executor_group_id AS group_id,COALESCE(g.name,'') AS group_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
+	err = model.Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
 		j.handler_type,j.handler_name,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,j.updated_at`).
 		Order("j.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
 	return &jobmodel.JobListOutput{Items: items, Total: total}, err
@@ -198,8 +198,14 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 			return nil, err
 		}
 	}
+	selector := map[string]string{}
+	if row.AgentSelector != nil {
+		if err = row.AgentSelector.Scan(&selector); err != nil {
+			return nil, err
+		}
+	}
 	output := &jobmodel.JobDetailOutput{JobSaveInput: jobmodel.JobSaveInput{
-		Id: row.Id, GroupId: row.ExecutorGroupId, DeptId: row.DeptId, Code: row.Code, Name: row.Name, Description: row.Description,
+		Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, AgentSelector: selector, DeptId: row.DeptId, Code: row.Code, Name: row.Name, Description: row.Description,
 		ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds,
 		MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerName: row.HandlerName, HandlerParams: params,
 		RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount,
@@ -279,20 +285,16 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		return 0, err
 	}
 	return input.Id, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		var group entity.JobExecutorGroup
-		err := optionalScanError(tx.Model(dao.JobExecutorGroup.Table()).Ctx(txCtx).Where(do.JobExecutorGroup{Id: input.GroupId, TenantId: tenantId, Status: jobmodel.StatusEnabled}).Where("deleted_at IS NULL").LockUpdate().Scan(&group))
+		configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true)
 		if err != nil {
 			return err
-		}
-		if group.Id == 0 {
-			return businessError("执行器组不存在或已停用")
 		}
 		if requiresTrustedExecution(input.HandlerType) {
 			allowed, err := coreService.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
 			if err != nil {
 				return err
 			}
-			if err = validateTrustedJobExecution(input.HandlerType, group.TrustedExecution, allowed, true); err != nil {
+			if err = validateTrustedJobExecution(input.HandlerType, configuration.TrustedExecution, allowed, true); err != nil {
 				return err
 			}
 		}
@@ -325,7 +327,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			nextTriggerAt = gtime.NewFromTime(next)
 		}
 		data := do.JobDefinition{
-			TenantId: tenantId, ExecutorGroupId: input.GroupId, DeptId: input.DeptId, Code: strings.TrimSpace(input.Code), Name: strings.TrimSpace(input.Name), Description: input.Description,
+			TenantId: tenantId, RuntimeEnvironmentId: input.EnvironmentId, AgentSelector: gjson.New(input.AgentSelector), DeptId: input.DeptId, Code: strings.TrimSpace(input.Code), Name: strings.TrimSpace(input.Name), Description: input.Description,
 			ScheduleType: input.ScheduleType, CronExpression: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, IntervalSeconds: input.IntervalSeconds,
 			NextTriggerAt: nextTriggerAt, MisfirePolicy: input.MisfirePolicy, HandlerType: input.HandlerType, HandlerName: input.HandlerName,
 			HandlerParams: gjson.New(encryptedHandlerParams), RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
@@ -419,14 +421,9 @@ func (s *Service) JobStatus(ctx context.Context, id int64, enabled bool) error {
 			return permissionError("任务不存在或无权访问")
 		}
 		if enabled {
-			var group entity.JobExecutorGroup
-			if err := optionalScanError(tx.Model(dao.JobExecutorGroup.Table()).Ctx(txCtx).
-				Where(do.JobExecutorGroup{Id: row.ExecutorGroupId, TenantId: tenantId, Status: jobmodel.StatusEnabled}).
-				Where("deleted_at IS NULL").LockUpdate().Scan(&group)); err != nil {
+			configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, row.RuntimeEnvironmentId, true)
+			if err != nil {
 				return err
-			}
-			if group.Id == 0 {
-				return businessError("任务执行器组不存在或未启用")
 			}
 			allowed := true
 			if requiresTrustedExecution(row.HandlerType) {
@@ -436,7 +433,7 @@ func (s *Service) JobStatus(ctx context.Context, id int64, enabled bool) error {
 					return err
 				}
 			}
-			if err := validateTrustedJobExecution(row.HandlerType, group.TrustedExecution, allowed, true); err != nil {
+			if err := validateTrustedJobExecution(row.HandlerType, configuration.TrustedExecution, allowed, true); err != nil {
 				return err
 			}
 		}

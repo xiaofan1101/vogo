@@ -18,13 +18,14 @@ type ConfigRelease struct {
 	NamespaceId        any         //
 	ReleaseKey         any         //
 	Version            any         //
+	SourceDraftVersion any         // 创建发布时的草稿版本，用于避免回滚覆盖后续编辑
 	Title              any         //
 	Comment            any         //
-	ReleaseType        any         //
+	ReleaseType        any         // 发布类型: normal/gray/rollback
 	Snapshot           *gjson.Json //
 	Checksum           any         //
 	GrayRule           *gjson.Json //
-	Status             any         //
+	Status             any         // 状态: pending/published/rejected/stopped
 	BaseReleaseId      any         //
 	RequestedBy        any         //
 	ReviewedBy         any         //
@@ -34,5 +35,4 @@ type ConfigRelease struct {
 	PublishedAt        *gtime.Time //
 	CreatedAt          *gtime.Time //
 	UpdatedAt          *gtime.Time //
-	SourceDraftVersion any         // 创建发布时的草稿版本，用于避免回滚覆盖后续编辑
 }

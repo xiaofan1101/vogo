@@ -23,24 +23,27 @@ type Client struct {
 }
 
 const (
-	messageReportRegister  = "report.register"
-	messageReportHeartbeat = "report.heartbeat"
-	messageTaskPoll        = "task.poll"
-	messageReportStart     = "report.start"
-	messageReportRenew     = "report.renew"
-	messageLogAppend       = "log.append"
-	messageReportComplete  = "report.complete"
-	messageControlAck      = "control.command.ack"
-	messageControlCommand  = "control.command"
+	messageReportRegister   = "report.register"
+	messageReportHeartbeat  = "report.heartbeat"
+	messageTaskPoll         = "task.poll"
+	messageReportStart      = "report.start"
+	messageReportRenew      = "report.renew"
+	messageLogAppend        = "log.append"
+	messageReportComplete   = "report.complete"
+	messageControlAck       = "control.command.ack"
+	messageControlCommand   = "control.command"
+	messageConfigGet        = "config.get"
+	messageDiagnosticReport = "diagnostic.report"
 )
 
-func New(cfg config.ServerConfig, agentID string) (*Client, error) {
+func New(cfg config.ServerConfig, environment, agentID string) (*Client, error) {
 	tlsConfig, err := buildTLSConfig(cfg.TLS)
 	if err != nil {
 		return nil, err
 	}
 	connection, err := transport.New(transport.Config{
 		URL:             cfg.URL,
+		Environment:     environment,
 		AgentID:         agentID,
 		AgentType:       "task",
 		ProtocolVersion: protocol.Version,
@@ -134,6 +137,21 @@ func (c *Client) Complete(ctx context.Context, request protocol.CompleteRequest)
 
 func (c *Client) AckCommand(ctx context.Context, request protocol.CommandAckRequest) error {
 	return c.transport.Call(ctx, wsprotocol.ChannelControl, messageControlAck, request, nil)
+}
+
+func (c *Client) GetConfiguration(ctx context.Context, request protocol.ConfigGetRequest) (protocol.ConfigGetResponse, error) {
+	var response protocol.ConfigGetResponse
+	err := c.transport.Call(ctx, wsprotocol.ChannelConfig, messageConfigGet, request, &response)
+	return response, err
+}
+
+func (c *Client) ReportDiagnostic(ctx context.Context, report protocol.DiagnosticReport) error {
+	return c.transport.Call(ctx, wsprotocol.ChannelDiagnostic, messageDiagnosticReport, report, nil)
+}
+
+func (c *Client) TransportStats() protocol.TransportStats {
+	stats := c.transport.Stats()
+	return protocol.TransportStats{ReconnectCount: stats.ReconnectCount, WebsocketRTTMs: stats.WebsocketRTTMs}
 }
 
 func buildTLSConfig(cfg config.TLSConfig) (*tls.Config, error) {

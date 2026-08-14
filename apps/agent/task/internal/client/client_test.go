@@ -26,7 +26,7 @@ func TestNewRequiresWSSMutualTLSAndAgentIdentity(t *testing.T) {
 	cfg.URL = "wss://scheduler.example.test"
 	cfg.BearerToken = "secret"
 	cfg.TLS = config.TLSConfig{CAFile: caFile, CertFile: certFile, KeyFile: keyFile, ServerName: "scheduler.example.test"}
-	api, err := New(cfg, "agent-a")
+	api, err := New(cfg, "default", "agent-a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestNewRequiresWSSMutualTLSAndAgentIdentity(t *testing.T) {
 	if cap(api.commands) != protocol.MaxControlCommands {
 		t.Fatalf("control command queue capacity=%d want=%d", cap(api.commands), protocol.MaxControlCommands)
 	}
-	if _, err := New(cfg, "agent-b"); err == nil || !strings.Contains(err.Error(), "identity") {
+	if _, err := New(cfg, "default", "agent-b"); err == nil || !strings.Contains(err.Error(), "identity") {
 		t.Fatalf("client certificate must be bound to agent ID, got %v", err)
 	}
 	for name, mutate := range map[string]func(*config.ServerConfig){
@@ -48,7 +48,7 @@ func TestNewRequiresWSSMutualTLSAndAgentIdentity(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			invalid := cfg
 			mutate(&invalid)
-			if _, err := New(invalid, "agent-a"); err == nil {
+			if _, err := New(invalid, "default", "agent-a"); err == nil {
 				t.Fatal("expected secure transport validation error")
 			}
 		})
@@ -79,16 +79,18 @@ func TestDecodeStrictRejectsTrailingJSON(t *testing.T) {
 	}
 }
 
-func TestTaskAgentV3MessageTypeContract(t *testing.T) {
+func TestTaskAgentV4MessageTypeContract(t *testing.T) {
 	want := map[string]string{
 		"register": messageReportRegister, "heartbeat": messageReportHeartbeat, "poll": messageTaskPoll,
 		"start": messageReportStart, "renew": messageReportRenew, "logs": messageLogAppend,
 		"complete": messageReportComplete, "ack": messageControlAck, "command": messageControlCommand,
+		"configuration": messageConfigGet, "diagnostic": messageDiagnosticReport,
 	}
 	expected := map[string]string{
 		"register": "report.register", "heartbeat": "report.heartbeat", "poll": "task.poll",
 		"start": "report.start", "renew": "report.renew", "logs": "log.append",
 		"complete": "report.complete", "ack": "control.command.ack", "command": "control.command",
+		"configuration": "config.get", "diagnostic": "diagnostic.report",
 	}
 	for operation, messageType := range want {
 		if messageType != expected[operation] {
@@ -104,7 +106,7 @@ func TestCommandsClosesWhenClientContextStops(t *testing.T) {
 	cfg.URL = "wss://127.0.0.1:1"
 	cfg.BearerToken = "secret"
 	cfg.TLS = config.TLSConfig{CAFile: caFile, CertFile: certFile, KeyFile: keyFile, ServerName: "localhost"}
-	api, err := New(cfg, "agent-a")
+	api, err := New(cfg, "default", "agent-a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +136,7 @@ func writeClientPKI(t *testing.T, directory, commonName string) (string, string,
 		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true,
 		KeyUsage:    x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-		URIs:        []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/" + commonName}},
+		URIs:        []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/task/" + commonName}},
 	}
 	raw, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {

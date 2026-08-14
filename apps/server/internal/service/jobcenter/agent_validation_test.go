@@ -121,29 +121,6 @@ func TestValidateAgentRenewPayloadBounds(t *testing.T) {
 	}
 }
 
-func TestValidateAgentCredentialInputBounds(t *testing.T) {
-	valid := jobmodel.AgentCredentialInput{GroupId: 1, AgentId: "agent-1", Name: "Agent 1"}
-	if err := validateAgentCredentialInput(valid); err != nil {
-		t.Fatalf("valid Agent credential input rejected: %v", err)
-	}
-	for _, input := range []jobmodel.AgentCredentialInput{
-		{GroupId: 0, AgentId: "agent-1"},
-		{GroupId: 1},
-		{GroupId: 1, AgentId: strings.Repeat("a", 129)},
-		{GroupId: 1, AgentId: "Agent 中文"},
-		{GroupId: 1, AgentId: "agent with space"},
-		{GroupId: 1, AgentId: "-leading-dash"},
-		{GroupId: 1, AgentId: "agent-1", Name: strings.Repeat("n", 129)},
-	} {
-		if err := validateAgentCredentialInput(input); err == nil {
-			t.Fatalf("invalid Agent credential input accepted: %#v", input)
-		}
-	}
-	if err := validateAgentCredentialInput(jobmodel.AgentCredentialInput{Id: 1}); err != nil {
-		t.Fatalf("credential rotation does not require creation fields: %v", err)
-	}
-}
-
 func TestValidateAgentCommandAndLogBounds(t *testing.T) {
 	if err := validateAgentCommandAckPayload(jobmodel.AgentCommandAckInput{CommandId: "drain:1", Status: "completed", Message: strings.Repeat("x", 1025)}); err == nil {
 		t.Fatal("oversized Agent command message accepted")

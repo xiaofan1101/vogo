@@ -29,9 +29,12 @@ type AdminUserColumns struct {
 	Avatar                  string // 头像
 	Email                   string // 邮箱
 	Phone                   string // 手机号
+	NotificationPreferences string // 站内消息推送偏好
 	Gender                  string // 性别(0未知 1男 2女)
 	DeptId                  string // 部门ID
 	PostIds                 string // 岗位ID列表(逗号分隔)
+	ValidFrom               string // 账号生效时间
+	ValidUntil              string // 账号失效时间
 	Status                  string //
 	Sort                    string //
 	Remark                  string //
@@ -42,9 +45,6 @@ type AdminUserColumns struct {
 	UpdatedAt               string //
 	DeletedAt               string //
 	MustChangePassword      string // 是否要求用户下次登录后先修改密码
-	NotificationPreferences string // 站内消息推送偏好
-	ValidFrom               string // 账号生效时间
-	ValidUntil              string // 账号失效时间
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -57,9 +57,12 @@ var adminUserColumns = AdminUserColumns{
 	Avatar:                  "avatar",
 	Email:                   "email",
 	Phone:                   "phone",
+	NotificationPreferences: "notification_preferences",
 	Gender:                  "gender",
 	DeptId:                  "dept_id",
 	PostIds:                 "post_ids",
+	ValidFrom:               "valid_from",
+	ValidUntil:              "valid_until",
 	Status:                  "status",
 	Sort:                    "sort",
 	Remark:                  "remark",
@@ -70,9 +73,6 @@ var adminUserColumns = AdminUserColumns{
 	UpdatedAt:               "updated_at",
 	DeletedAt:               "deleted_at",
 	MustChangePassword:      "must_change_password",
-	NotificationPreferences: "notification_preferences",
-	ValidFrom:               "valid_from",
-	ValidUntil:              "valid_until",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

@@ -1,100 +1,135 @@
-# 任务中心
+# 任务中心与 Agent 管理
 
-## 架构与功能边界
+## 架构边界
 
-任务中心由 Vogo Server 控制面、通用 Agent Manager 网关和独立的 `apps/agent/task` 执行面组成。Server 负责持久化调度、路由、租约、重试、日志、告警与权限；任务 Agent 主动连接专用 mTLS WSS 网关，Server 不需要反向连接 Agent。`apps/agent` 是可扩展工作区，后续 Agent 类型作为 `task` 的同级目录独立开发和发布，并复用 `apps/agent/client` 的网关客户端和传输协议。
+任务中心只负责任务定义、调度、执行记录、日志、重试和告警，不再维护“执行器组”或内嵌执行器。实际执行能力由独立发布的 `apps/agent/task` 提供；通用连接、证书、配置和诊断能力归 Agent 管理模块。
+
+每个租户可以创建多个运行环境。运行环境是 Agent、任务和证书的强隔离边界：一个运行环境只属于一个租户，Agent 只能领取同一租户、同一运行环境的任务。创建租户时会在同一事务中创建 `default` 运行环境及 Task Agent 默认配置。
 
 ```mermaid
 flowchart LR
-  UI[任务中心 Web] -->|管理 API| Server[Vogo Server]
-  Trigger[外部触发方] -->|Bearer API| Server
+  UI[管理端 Web] -->|管理 API| Server[Vogo Server]
+  Trigger[外部触发方] -->|任务 Bearer API| Server
   Server --> DB[(PostgreSQL)]
-  Agent[Vogo Task Agent] -->|mTLS WSS control| Gateway[Agent Manager]
-  Agent -->|mTLS WSS task| Gateway
-  Agent -->|mTLS WSS report| Gateway
-  Agent -->|mTLS WSS log| Gateway
+  TaskAgent[Task Agent] -->|mTLS WSS 六条独立通道| Gateway[Agent Manager Gateway]
   Gateway --> Server
   Server -->|SMTP 或 HTTPS| Alert[告警接收方]
 ```
 
-已实现的主要能力：
+职责划分：
+
+- 任务中心：概览、任务、执行记录、日志、结果、重试、告警规则与告警投递记录。
+- Agent 管理 / 运行环境：租户内环境的新增、启停和删除。
+- Agent 管理 / Agent 节点：节点注册凭证、状态、排空、连接、客户端证书签发和吊销。
+- Agent 管理 / Agent 配置：按“运行环境 + Agent 类型”管理路由、阻塞策略、并发、受信执行和远程设置；同时管理环境 CA。
+- Agent 管理 / 性能诊断：查看 Agent 上报的 CPU、内存、磁盘、Go 运行时、任务、队列、重连与 WSS RTT 指标。
+- `apps/agent/task`：实现 command、shell、Python、Node.js、PHP、PowerShell 和 HTTP Handler，并负责租约、日志、结果、本地持久化与优雅排空。
+
+## 任务调度
+
+任务保存时必须选择运行环境，并可配置 Agent 标签选择器。选择器是标签键值对象；只有同环境、在线、能力匹配且标签全部匹配的 Task Agent 节点才会成为候选。任务不直接绑定节点，因此节点扩缩容后无需修改任务。
+
+主要能力：
 
 - Cron、固定间隔、固定延时和无自动调度；支持 `ignore`、`fire_once`、`catch_up` 过期策略。
-- 手动、API、父任务和自动重试触发；触发请求通过 `requestId` 幂等。
-- 单机串行、丢弃后续、覆盖之前三种阻塞策略；任务级和执行器组级并发上限。
-- first、last、round-robin、random、一致性 Hash、LFU、LRU、故障转移、忙碌转移和分片广播路由。
-- 执行超时、租约 fencing、取消、失败重试、父子依赖、实时日志和执行进度。
-- 执行器组、Agent 注册/凭证轮换/启停/排空/恢复/删除，以及在线状态和槽位管理。
-- Email 与 HTTPS Webhook 告警，包含冷却、重试、投递状态、Webhook SSRF 防护和 SMTP TLS。
-- HTTP、command、shell、Python、Node.js、PHP、PowerShell Handler。脚本和命令只能保存到受信执行器组，并受独立高风险权限保护。
+- 手动、API、父任务和自动重试触发；API 触发使用 `requestId` 幂等。
+- 单机串行、丢弃后续、覆盖之前三种阻塞策略；任务级和环境 Agent 配置级并发上限。
+- first、last、round-robin、random、一致性 Hash、LFU、LRU、故障转移、忙碌转移和分片广播。
+- 执行超时、租约 fencing、取消、失败重试、父子依赖、实时日志、结果聚合和进度。
+- Email 与 HTTPS Webhook 告警，包含冷却、重试、状态、错误和人工重投。
 
-任务中心不是通用数据工作流平台：当前父子条件用于轻量依赖，不提供可视化 DAG、数据集成、Java Bean/GLUE 或 Kubernetes 工作流编排。旧 `sys_cron` 继续承载 Server 内部维护任务，不自动迁移到任务中心。
+脚本、命令类任务只能选择 `trustedExecution=true` 的 Task Agent 配置，并受 `job-center:job:script` 高风险权限保护。Agent 的进程工作目录约束不是完整沙箱；生产环境仍需使用低权限用户或容器限制文件系统、网络、云凭证和可执行运行时。
 
-## 数据、租户与权限
+## 运行环境与 Agent 配置
 
-任务表位于租户数据 schema；shared 模式使用强制 PostgreSQL RLS，isolated 模式使用租户 `search_path`。Server 启动会先幂等升级 shared 和已有 isolated schema，再启动调度循环。Agent 和 API 触发定位表只在 `public` 保存不可执行的租户/记录定位信息，完整凭证仅展示一次，业务表只保存哈希。
+运行环境编码只能使用小写字母、数字、下划线和短横线。默认环境不可删除；存在任务、节点或其他关联数据的环境也不能直接删除。停用环境后，新的 Agent 鉴权、任务领取与调度都会失败关闭。
 
-任务列表、执行快照、重试和告警规则遵守部门数据范围。执行器组与 Agent 没有部门归属，因此其管理接口只允许全数据范围用户。脚本任务和受信执行器组还要求 `job-center:job:script`。租户停用、过期或处于宽限期后，公开 Agent 与 API Trigger 凭证会立即拒绝认证，不会继续领取、启动或续租任务。菜单、按钮权限、默认平台角色和租户套餐菜单需要一起授权；既有非平台租户在套餐加入任务中心菜单后，应执行一次套餐菜单同步。
+每个运行环境的 Task Agent 配置包含：
 
-任务 Handler 参数、API 触发审计参数、告警接收地址和执行快照中的 Handler 参数使用独立 AES-GCM 密钥加密存储。AAD 绑定租户、业务记录和用途，跨租户备份恢复会先按源租户解密，再按目标租户与新 ID 加密。操作日志默认启用任务中心模块，但会递归脱敏脚本、Header、环境变量、Token、参数、输出和日志内容。
+- 默认路由策略、阻塞策略、最大并发和受信执行开关。
+- `diagnosticIntervalSeconds`：Agent 性能采集间隔。
+- `diagnosticRetentionDays`：诊断数据保留天数，范围 1–365，默认 30 天。
+- 敏感运行配置：按配置键选择 `plaintext` 或六种云 KMS 密文来源，并在 UI 维护 KMS 参数与云认证方式。
 
-## Server 部署配置
+Agent 通过独立 `config` 通道按 revision 拉取配置。Server 在响应 `config.get` 前解密敏感配置，并只把解密后的运行值合并进 `settings`；Agent 不加载云 SDK，也不会收到 KMS 密文、云认证材料或 Server 根密钥。当前 Task Agent 只动态应用诊断采集间隔；其他下发值由对应 Agent 模块的配置消费者使用。影响安全边界或执行语义的本地参数仍需修改 Agent 配置并重启。Server 每 10 分钟按租户、运行环境分批清理过期诊断样本。
 
-开发配置位于 `apps/server/manifest/config/config.yaml` 的 `jobCenter` 节。生产环境必须通过 Secret/KMS 注入 `VOGO_JOB_CENTER_AES_KEY`，内容必须恰好为 16、24 或 32 字节；配置文件的 `jobCenter.configAesKey` 仅作为本地开发回退。所有 Server 实例必须使用同一密钥。
+## mTLS 与 CA 配置
 
-不能直接替换生产密钥：启动时会读取并回填旧明文数据，错误密钥会使认证标签校验失败并阻止任务中心启动。密钥轮换应保留旧密钥、离线完成解密与重新加密、验证备份恢复后再同时切换所有实例。租户备份包含密文，因此恢复时也需要对应密钥。
+网关 Server 证书和私钥属于进程启动依赖，仍在 `agentManager.tls.certFile/keyFile` 中配置。用于验证和签发 Agent 客户端证书的 CA 则在前端“Agent 管理 / Agent 配置”中按运行环境保存：
 
-跨租户恢复不会复制可用凭证：任务 API 触发会被关闭并清空 Token，Agent 会保留为不可认证的 `pending` 记录，且不会创建 public locator。为避免克隆数据立即产生外部副作用，恢复后的任务和告警规则全部停用、活动执行归一为已取消并清除租约、历史告警事件也不会重新投递。恢复完成后必须人工复核任务、接收地址与执行器组，再重新签发任务 API 与 Agent 凭证并按需启用；源租户凭证不能用于目标租户。
+1. 在“运行环境”创建或选择环境。
+2. 在“Agent 配置”保存该环境的 Task Agent 配置。
+3. 在同页新增 CA，提交 CA 证书 PEM 和 CA 私钥 PEM。私钥只允许写入，不会在列表、详情或日志中回显。
+4. 在“Agent 节点”创建节点凭证，保存一次性 Bearer Token。
+5. 选择节点和 CA 签发客户端证书，立即保存一次性返回的客户端私钥。
+6. 将 Bearer Token、客户端证书、客户端私钥和验证网关 Server 的 CA 证书挂载到 Task Agent，再运行 `-health-check`。
 
-关键运行参数：
+CA 私钥、UI 输入的云认证材料和 `plaintext` 敏感运行值在数据库中使用 AES-GCM 加密，AAD 绑定租户、记录和用途，不能跨租户或跨记录搬用密文。用于包装这些数据库密文的 Server 根密钥只由 `VOGO_AGENT_MANAGER_AES_KEY` 或 `agentManager.encryption.aesKey` 提供，必须是 16、24 或 32 字节。它不能与被保护的认证材料放在同一数据库中，否则无法形成有效的静态加密边界。生产环境应由 Secret Manager、Kubernetes Secret 或部署平台注入该启动密钥。
 
-- `schedulerIntervalMs`、`schedulerBatchSize`：调度扫描间隔和单租户批量上限。
-- `misfireGraceMs`、`misfireCatchUpLimit`：正常迟到宽限和补偿次数上限。
-- `leaseSeconds`、`heartbeatTimeoutSeconds`、`longPollTimeoutSeconds`：执行租约、Agent 离线判定和单次 `task.poll` 等待上限（请求承载在长期 WebSocket 上）。
-- `logChunkMaxBytes`、`terminalLogGraceSeconds`：日志块限制和终态后本地日志冲刷窗口。
-- `cleanup.*`：清理周期、单租户批量，以及日志、终态执行和终态告警投递记录的保留天数。清理使用租户事务和 `SKIP LOCKED`，不会删除运行中执行、待投递或仍可重试的告警。
-- `alert.*`：告警批量、退避、超时、响应上限、重定向以及 SMTP TLS 配置。
+“Agent 配置 / 敏感运行配置”中的 `plaintext` 指“不调用外部云 KMS”，不表示明文落库：输入值仍由 Server 根密钥加密保存。选择 `aws/gcp/azure/alibaba/tencent/huawei` 时，KMS 密文（Base64）、Key/Region/Endpoint 和认证方式均在 UI 中保存；认证材料写入即加密，列表接口只返回“已配置”标记。Server 使用相应官方 SDK 解密，然后经 mTLS `config` WebSocket 下发明文运行值。
 
-启动任务中心的 schema 升级、加密回填或配置校验失败时，Server 会失败退出，避免在部分升级或无法解密的状态下继续调度。
+UI 支持的认证方式包括：AWS 默认链、静态密钥、Profile、Web Identity、AssumeRole；Google 默认 ADC 和凭证 JSON；Azure 默认链、客户端密钥、客户端证书、Workload Identity、Managed Identity、Azure CLI、Azure Developer CLI、Azure PowerShell；阿里云默认链、AccessKey、STS、RAM Role ARN、OIDC Role ARN、ECS RAM Role、Credentials URI；腾讯云默认链、静态密钥、Profile、CVM Role、Role ARN、OIDC Role ARN；华为云默认链、静态密钥、Profile、实例元数据和 Pod Identity。默认链或本机 Profile 仍依赖 Server 运行环境，但认证方式必须在 UI 明确选择。
 
-## Agent 部署
+根密钥校验、认证材料解密或云 KMS 调用失败时，Server 拒绝返回该配置并让 Agent 保留上一版本，不会把密文当明文继续运行。修改根密钥前必须先安排 CA 私钥和 Agent 敏感配置重加密；直接替换会使已有密文无法解密。
 
-Agent 工作区和任务执行器的完整配置、容器说明见 `apps/agent/README.md` 与 `apps/agent/task/README.md`。基本步骤：
+### 错误日志与排查
 
-1. 在“任务中心 / 执行器管理”创建执行器组和 Agent 凭证。
-2. 将一次性 Bearer Token 放入 `VOGO_AGENT_BEARER_TOKEN` 或权限为 `0600` 的挂载文件。
-3. 从 `apps/agent/task/manifest/config/config.example.yaml` 创建私有配置，设置 WSS 网关 URL、Agent ID、执行器组、槽位（1–1000）、工作目录和启用 Handler，并挂载客户端 CA/证书/私钥。
-4. 运行 `vogo-agent-task -health-check`，再启动常驻进程；滚动发布前先从管理端排空 Agent。
+任务中心和 Agent 管理在 Server 边界统一记录失败：管理 API 会记录 path、traceId、错误码和完整错误链；WSS 会记录租户、运行环境、Agent 类型、Agent ID、通道、连接、消息类型和完整错误链；网关启动、停止、控制命令泵和诊断数据清理等异步失败也会记录。云 KMS 官方 SDK 返回的 provider、错误类型、请求 ID 和被包装的原始 cause 会保留在 Server 日志中，便于按 traceId 或 Agent 连接上下文排查。
 
-Agent 通信强制使用 TLS 1.3 双向认证，同时保留 Bearer 作为租户与 Agent 记录的第二层身份绑定。当前协议头版本为 `3`；`X-Agent-Protocol-Version` 不匹配时会在业务鉴权前快速拒绝。客户端证书 URI SAN 必须是 `spiffe://vogo/tenant/<tenant-id>/agent/<agent-type>/<agent.id>`，同时绑定租户、Agent 类型与 Agent ID；Task Agent 的 `<agent-type>` 固定为 `task`。四条独立连接为 `control`（控制命令）、`task`（任务领取）、`report`（心跳、租约和结果）与 `log`（批量日志）。Server 在 control 连接上运行独立命令泵，即使 report 处理阻塞，取消、排空和恢复命令仍可下发；日志通道拥塞也不会占用控制通道。注册响应会下发当前有效日志块上限，Agent 的 `logChunkBytes` 超过该值或协议 65536 字节上限时会拒绝启动。Agent 完成回调和日志都先写入受限容量的本地持久化队列；临时网络失败按退避重放，永久拒绝进入 dead-letter，避免占用执行槽位。
+“完整错误链”只用于 Server 日志。写入前会统一脱敏密码、Bearer Token、AK/SK、云认证材料、签名、私钥、KMS 密文和 SQL 字面量；UI 和 Agent wire 仍只收到安全业务错误或通用内部错误，不会返回第三方 SDK 原文。排查时查看 `apps/server/logs/` 及部署平台采集的 Server 标准日志，不要在前端响应或 Agent 本地配置中寻找云 SDK 原始错误。
 
-从旧 HTTP Agent 升级到本版本属于中断式切换：旧 `/api/v1/job/v1/agent/*` 接口已移除，必须同步升级 Task Agent。启用 WSS 网关前，应先排空旧 Agent，并检查既有 Agent ID 满足 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`。历史版本允许创建的中文、空格或其他不合规 ID 无法通过 v3 握手，也不能通过轮换凭证修改；需要删除该 Agent 记录后以合规 ID 重新创建、签发凭证和五段 SPIFFE 证书，再启用网关。如果已经使用过不含 Agent 类型的 v3 预览版证书，也必须按新 URI SAN 重新签发。
+客户端证书必须包含：
 
-当前连接目录保存在单个 Server 进程内存中，因此本版本只支持一个专用 Agent 网关入口：仅在一个 Server 节点启用网关监听，并让所有 Agent 直连该稳定地址；“Agent 管理”页只展示这个网关节点持有的连接。不要直接把四条端到端 mTLS 连接放到普通多节点负载均衡后面：L4 无法读取 `X-Agent-ID`，常规 L7 终止 TLS 又会替换 Server 需要校验的 Agent 证书。本版本不提供 Agent 网关 Active-Active HA；要实现它，需要 Redis、NATS 等共享连接目录与跨节点转发，或能保留已验证 Agent 身份的专用 mTLS 网关。
+`spiffe://vogo/tenant/<tenant-id>/environment/<environment-code>/agent/<agent-type>/<agent-id>`
 
-脚本工作目录约束不是完整沙箱。生产 Agent 应使用独立低权限用户或容器，只挂载专用 workspace，并限制文件系统、网络、云凭证和可执行运行时。`command` 默认拒绝未列入 `handlers.allowedCommands` 的程序；HTTP Handler 默认拒绝私网、回环、链路本地、云元数据和其他特殊地址，确需访问的内部网段必须显式加入 `http.allowedCidrs`。
+Server 会同时校验租户、运行环境、Agent 类型、Agent ID、证书指纹、有效期、吊销状态和环境 CA。Bearer Token 会在每条业务消息前重新鉴权，因此节点停用、凭证轮换、证书或 CA 吊销后，已有连接也会被关闭。
 
-## 公共协议
+## Agent 协议
 
-- 外部触发：`POST /api/v1/job/v1/trigger`，使用任务 API Bearer Token 和稳定的 `requestId`。
-- Agent：mTLS WSS `/api/v1/agent/ws/{control,task,report,log}`，Envelope 为 `{id,type,payload,error}`。
-- 管理端：`/api/v1/admin/job-center/*`，使用后台登录、租户、菜单权限和部门数据范围中间件。
+当前协议头版本为 `4`。Agent 使用 TLS 1.3 mTLS，并为每种用途建立独立、可重连的 WSS 通道：
 
-所有公开协议中的数据库 ID 和租约令牌按 JSON 字符串传输，避免 JavaScript 64 位整数精度丢失。触发 `params` 只作为加密审计数据保存，绝不会覆盖任务定义中的脚本、命令、URL、Header、环境变量或工作目录。分片广播为进程 Handler 注入不可覆盖的 `VOGO_TASK_SHARD_INDEX/TOTAL`，为 HTTP Handler 注入 `X-Vogo-Shard-Index/Total`。
+| 通道 | 主要用途 |
+| --- | --- |
+| `control` | 取消、排空、恢复和 ACK |
+| `task` | 任务长轮询与领取 |
+| `report` | 注册、心跳、启动、续租和完成结果 |
+| `log` | 批量日志上报 |
+| `config` | 远程配置拉取与 revision 同步 |
+| `diagnostic` | 性能诊断数据上报 |
+
+端点为 `/api/v1/agent/ws/{control,task,report,log,config,diagnostic}`，Envelope 为 `{id,type,payload,error}`。请求头包含 `Authorization`、`X-Agent-ID`、`X-Agent-Type`、`X-Agent-Environment` 和 `X-Agent-Protocol-Version: 4`。通道分别拥有队列、读写循环和重连退避，日志或诊断阻塞不会占用控制通道；Server 控制命令泵也不依赖 report 心跳。
+
+Agent 完成回调和日志会先写入容量受限的本地持久化队列。临时失败退避重放，永久拒绝或损坏条目进入 dead-letter。日志与完成输出在入队前会规范化 UTF-8、移除 NUL 并按协议字节预算截断或分块，避免不可写入 PostgreSQL 或超过 WSS 帧上限。
+
+## 部署
+
+Task Agent 与 Server 分别编译、分别发布；Server 不嵌入或启动 Agent。基本流程：
+
+1. 设置 Server 的 `agentManager.enabled=true`、网关监听地址、Server TLS 证书/私钥和加密主密钥来源。
+2. 启动 Server，在 Agent 管理 UI 完成环境、配置、CA、节点凭证和节点证书配置。
+3. 从 `apps/agent/task/manifest/config/config.example.yaml` 创建私有配置，设置 WSS 地址、环境编码、Agent ID、槽位、工作目录和证书/Token 文件。
+4. 执行 `vogo-agent-task -health-check -config <path>`，再启动常驻进程。
+5. 滚动发布前在 UI 排空节点，等待运行中任务结束后再停止进程。
+
+也可从仓库根目录使用 `scripts/vogo.sh build|package|run|status|stop` 一键构建和管理 Server、前端与所有可执行 Agent 模块。发布包不包含 Server 配置、Bearer Token、CA 私钥或客户端私钥。
+
+当前在线连接目录只保存在一个 Server 进程内存中，因此 Agent 网关目前是单专用节点，不提供 Active-Active HA；管理页只展示当前网关进程持有的连接。若要多网关节点，需要增加共享连接目录与跨节点消息转发，或使用能保留已验证 mTLS 身份的专用网关。
 
 ## 验证与运维
-
-发布前至少执行：
 
 ```bash
 cd apps/server
 go test ./...
-VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/jobcenter -count=1
 
 cd ../agent
 go test -race ./client/... ./task/...
 go vet ./client/... ./task/...
 go build ./task
+
+cd ../..
+pnpm -F @vben/web-antd-vogo run typecheck
+pnpm -F @vben/web-antd-vogo run build
+bash scripts/tests/vogo_test.sh
 ```
 
-前端执行任务中心定向单测、应用 typecheck 和生产构建。还应在预发布环境完成一次真实闭环：创建 Agent 凭证、注册 Agent、创建任务、触发、查看滚动日志与结果、取消/重试、排空/恢复，并验证 Email/Webhook 接收端。SMTP、Webhook 和目标业务网络属于外部依赖，单元测试不能替代真实连通性检查。
+发布前还应在预发布环境完成真实闭环：创建环境与 CA、签发节点 Token 和客户端证书、建立六条 WSS、创建并触发任务、查看滚动日志和结果、取消/重试、排空/恢复，以及查看性能诊断。云 KMS、SMTP、Webhook 和目标业务网络是外部依赖，单元测试不能替代真实账号与网络连通性验证。

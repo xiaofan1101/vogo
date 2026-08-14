@@ -22,12 +22,13 @@ user. Container deployments should set `agent.dataDir: /app/data` (and either
 omit `handlers.workspaceRoot` or set it to `/app/data/workspace`) and mount only
 the intended task volume there.
 
-The public protocol is v3 and uses four independent WSS connections:
-`control`, `task`, `report`, and `log`, below
+The public protocol is v4 and uses six independent WSS connections:
+`control`, `task`, `report`, `log`, `config`, and `diagnostic`, below
 `/api/v1/agent/ws/{channel}`. Every connection requires the bearer token plus a
 client certificate signed by the configured CA; its URI SAN must be
-`spiffe://vogo/tenant/<tenant-id>/agent/task/<agent.id>` so the tenant, Agent
-type and Agent identity are cryptographically bound.
+`spiffe://vogo/tenant/<tenant-id>/environment/<environment-code>/agent/task/<agent.id>`
+so the tenant, runtime environment, Agent type and Agent identity are
+cryptographically bound. Every request also sends `X-Agent-Environment`.
 The Agent refuses plaintext WS, omitted client credentials, disabled server
 verification, and TLS older than 1.3. All execution IDs and the monotonic lease
 token remain JSON strings, and the current lease token must match on start,
@@ -37,7 +38,13 @@ The generic envelope is `{id,type,payload,error}`. A response reuses the request
 ID and has type `<request>.result`; a remote error is
 `{code,message,retryable}`. The concrete task messages are
 `report.{register,heartbeat,start,renew,complete}`, `task.poll`, `log.append`,
-`control.command.ack`, and the pushed `control.command`.
+`control.command.ack`, `config.get`, `diagnostic.report`, and the pushed
+`control.command`. Remote configuration is revisioned. The Task Agent currently
+applies `diagnosticIntervalSeconds` dynamically and retains the complete current
+remote settings snapshot for Agent-specific consumers. Sensitive values are
+decrypted by Server before this response; Task Agent contains no cloud KMS SDK
+or cloud credential configuration. Execution and security settings still
+require an explicit local consumer or a local configuration change and restart.
 The Agent validates the registration timing response and renews leases no less
 frequently than one third of the server-provided lease TTL.
 `agent.slots` must be between 1 and 1000. This matches the heartbeat and lease
@@ -85,7 +92,8 @@ benchmarking, and other special-use networks on both URL validation and socket
 dial. Deliberate internal targets must be listed in `http.allowedCidrs`.
 
 Script handlers execute scheduler-supplied code and therefore require a trusted
-executor group plus OS/container isolation. Run the Agent as a dedicated,
+Task Agent configuration in the selected runtime environment plus OS/container
+isolation. Run the Agent as a dedicated,
 unprivileged user in a container with only a dedicated workspace mounted.
 `handlers.workspaceRoot` defaults to `<agent.dataDir>/workspace`. An empty task
 directory uses that root; a non-empty task directory must be relative, already
@@ -99,6 +107,16 @@ code can still access paths, devices, credentials, and networks permitted to
 the Agent OS user/container. The Agent kills the process group on timeout or
 cancellation, but this is not a complete sandbox; keep container/filesystem,
 network, runtime, and credential isolation in place.
+
+## Diagnostics
+
+The independent diagnostic channel periodically reports process CPU, RSS and
+heap memory, free disk space, goroutines, GC pause, open file descriptors,
+running tasks, queue depth, durable spool/outbox/dead-letter state, reconnects,
+WebSocket RTT and per-handler counters. Reports contain no bearer tokens,
+certificate keys, task payloads, environment variables or log contents. The
+collection interval is controlled by the runtime-environment Task Agent
+configuration; Server applies a separate retention period and bounded cleanup.
 
 The `command` handler is default-deny: it rejects every binary unless
 `handlers.allowedCommands` contains the exact command name or path. Script

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -34,7 +35,7 @@ func (p *TaskProvider) Reauthenticate(ctx context.Context, identity agentmodel.I
 	if err != nil {
 		return err
 	}
-	if current.TenantId != identity.TenantId || current.AgentRecordId != identity.AgentRecordId || current.AgentId != identity.AgentId {
+	if current.TenantId != identity.TenantId || current.RuntimeEnvironmentId != identity.RuntimeEnvironmentId || current.AgentRecordId != identity.AgentRecordId || current.AgentId != identity.AgentId {
 		return publicAuthError("Agent 凭证已失效")
 	}
 	return nil
@@ -53,9 +54,8 @@ func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID 
 	}
 	return agentmodel.Identity{
 		TenantId: identity.TenantId, AgentType: agentmodel.AgentTypeTask, AgentId: identity.AgentId,
-		BearerToken:   bearer,
-		AgentRecordId: identity.AgentRecordId, ExecutorGroup: identity.ExecutorGroup,
-		ExecutorGroupId: identity.ExecutorGroupId, Status: identity.Status,
+		BearerToken: bearer, RuntimeEnvironmentId: identity.RuntimeEnvironmentId, EnvironmentCode: identity.EnvironmentCode,
+		AgentRecordId: identity.AgentRecordId, Status: identity.Status,
 	}, nil
 }
 
@@ -91,9 +91,33 @@ func (p *TaskProvider) Handle(ctx context.Context, identity agentmodel.Identity,
 		return p.complete(ctx, identity, message)
 	case agentmodel.MessageCommandAck:
 		return p.commandAck(ctx, identity, message)
+	case agentmodel.MessageConfigGet:
+		return p.configuration(ctx, identity, message)
+	case agentmodel.MessageDiagnosticReport:
+		return p.diagnostic(ctx, identity, message)
 	default:
 		return nil, nil, publicInputError("不支持的任务 Agent 消息类型")
 	}
+}
+
+func (p *TaskProvider) configuration(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var request agentmodel.ConfigGetRequest
+	if err := decodePayload(message.Payload, &request); err != nil {
+		return nil, nil, err
+	}
+	response, err := AgentManager().AgentConfiguration(ctx, identity, request)
+	return response, nil, err
+}
+
+func (p *TaskProvider) diagnostic(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
+	var report agentmodel.DiagnosticReport
+	if err := decodePayload(message.Payload, &report); err != nil {
+		return nil, nil, err
+	}
+	if err := AgentManager().AgentDiagnostic(ctx, identity, report); err != nil {
+		return nil, nil, err
+	}
+	return agentmodel.EmptyResponse{}, nil, nil
 }
 
 func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identity, message Message) (any, []agentmodel.Outbound, error) {
@@ -102,7 +126,7 @@ func (p *TaskProvider) register(ctx context.Context, identity agentmodel.Identit
 		return nil, nil, err
 	}
 	data, err := p.service.AgentRegister(ctx, taskIdentity(identity), jobmodel.AgentRegisterInput{
-		AgentId: request.AgentId, ExecutorGroup: request.ExecutorGroup, Hostname: request.Hostname, Version: request.Version,
+		AgentId: request.AgentId, Environment: request.Environment, Hostname: request.Hostname, Version: request.Version,
 		Os: request.Os, Arch: request.Arch, Labels: request.Labels, Capabilities: request.Capabilities,
 		TotalSlots: request.TotalSlots, Ip: message.RemoteHost,
 	})
@@ -148,7 +172,7 @@ func (p *TaskProvider) heartbeat(ctx context.Context, identity agentmodel.Identi
 		})
 	}
 	err := p.service.AgentHeartbeat(ctx, taskIdentity(identity), jobmodel.AgentHeartbeatInput{
-		AgentId: request.AgentId, ExecutorGroup: request.ExecutorGroup, Draining: request.Draining,
+		AgentId: request.AgentId, Environment: request.Environment, Draining: request.Draining,
 		TotalSlots: request.TotalSlots, AvailableSlots: request.AvailableSlots, Running: running,
 	})
 	if err != nil {
@@ -163,7 +187,7 @@ func (p *TaskProvider) poll(ctx context.Context, identity agentmodel.Identity, m
 		return nil, nil, err
 	}
 	data, err := p.service.AgentPoll(ctx, taskIdentity(identity), jobmodel.AgentPollInput{
-		AgentId: request.AgentId, ExecutorGroup: request.ExecutorGroup, AvailableSlots: request.AvailableSlots,
+		AgentId: request.AgentId, Environment: request.Environment, AvailableSlots: request.AvailableSlots,
 		WaitSeconds: request.WaitSeconds, Capabilities: request.Capabilities,
 	})
 	if err != nil {
@@ -288,10 +312,13 @@ func decodePayload(payload json.RawMessage, target any) error {
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
-		return publicInputError("消息 payload 格式无效")
+		return publicInputWrap("消息 payload 格式无效", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return publicInputError("消息 payload 只能包含一个 JSON 对象")
+		if err == nil {
+			err = errors.New("multiple JSON objects")
+		}
+		return publicInputWrap("消息 payload 只能包含一个 JSON 对象", err)
 	}
 	return nil
 }
@@ -304,13 +331,16 @@ func marshalPayload(payload any) (json.RawMessage, error) {
 func taskIdentity(identity agentmodel.Identity) jobmodel.AgentIdentity {
 	return jobmodel.AgentIdentity{
 		TenantId: identity.TenantId, AgentRecordId: identity.AgentRecordId, AgentId: identity.AgentId,
-		ExecutorGroupId: identity.ExecutorGroupId, ExecutorGroup: identity.ExecutorGroup, Status: identity.Status,
+		RuntimeEnvironmentId: identity.RuntimeEnvironmentId, EnvironmentCode: identity.EnvironmentCode, Status: identity.Status,
 	}
 }
 
 func parsePositiveID(value, name string) (int64, error) {
 	parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if err != nil || parsed <= 0 {
+	if err != nil {
+		return 0, publicInputWrap(name+" 无效", err)
+	}
+	if parsed <= 0 {
 		return 0, publicInputError(name + " 无效")
 	}
 	return parsed, nil

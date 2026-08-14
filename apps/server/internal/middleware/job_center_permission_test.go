@@ -9,24 +9,25 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 	cases := []struct {
 		method string
 		path   string
-		code   string
+		codes  []string
 	}{
-		{http.MethodGet, "/admin/job-center/overview", "job-center:overview:view"},
-		{http.MethodGet, "/admin/job-center/executor-groups", "job-center:agent:list"},
-		{http.MethodGet, "/admin/job-center/executor-groups/options", "job-center:job:list"},
-		{http.MethodPost, "/admin/job-center/executor-groups/save", "job-center:executor-group:manage"},
-		{http.MethodGet, "/admin/job-center/agents", "job-center:agent:list"},
-		{http.MethodPost, "/admin/job-center/agents/credential", "job-center:agent:credential"},
-		{http.MethodPost, "/admin/job-center/agents/delete", "job-center:agent:delete"},
-		{http.MethodGet, "/admin/job-center/jobs", "job-center:job:list"},
-		{http.MethodGet, "/admin/job-center/jobs/detail", "job-center:job:edit"},
-		{http.MethodPost, "/admin/job-center/jobs/trigger", "job-center:job:trigger"},
-		{http.MethodGet, "/admin/job-center/executions", "job-center:execution:list"},
-		{http.MethodPost, "/admin/job-center/executions/cancel", "job-center:execution:cancel"},
-		{http.MethodGet, "/admin/job-center/alert-rules", "job-center:alert:list"},
-		{http.MethodPost, "/admin/job-center/alert-rules/save", "job-center:alert:manage"},
-		{http.MethodGet, "/admin/job-center/alert-events", "job-center:alert:list"},
-		{http.MethodPost, "/admin/job-center/alert-events/retry", "job-center:alert:manage"},
+		{http.MethodGet, "/admin/job-center/overview", []string{"job-center:overview:view"}},
+		{http.MethodGet, "/admin/agent-manager/environments", []string{"agent-manager:environment:list"}},
+		{http.MethodGet, "/admin/agent-manager/nodes", []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
+		{http.MethodPost, "/admin/agent-manager/nodes/credential", []string{"agent-manager:node:credential"}},
+		{http.MethodPost, "/admin/agent-manager/nodes/delete", []string{"agent-manager:node:delete"}},
+		{http.MethodGet, "/admin/agent-manager/configurations", []string{"agent-manager:configuration:list", "agent-manager:configuration:manage"}},
+		{http.MethodGet, "/admin/agent-manager/certificate-authorities", []string{"agent-manager:configuration:list", "agent-manager:ca:manage", "agent-manager:node:certificate"}},
+		{http.MethodGet, "/admin/agent-manager/diagnostics", []string{"agent-manager:diagnostic:list"}},
+		{http.MethodGet, "/admin/job-center/jobs", []string{"job-center:job:list"}},
+		{http.MethodGet, "/admin/job-center/jobs/detail", []string{"job-center:job:edit"}},
+		{http.MethodPost, "/admin/job-center/jobs/trigger", []string{"job-center:job:trigger"}},
+		{http.MethodGet, "/admin/job-center/executions", []string{"job-center:execution:list"}},
+		{http.MethodPost, "/admin/job-center/executions/cancel", []string{"job-center:execution:cancel"}},
+		{http.MethodGet, "/admin/job-center/alert-rules", []string{"job-center:alert:list"}},
+		{http.MethodPost, "/admin/job-center/alert-rules/save", []string{"job-center:alert:manage"}},
+		{http.MethodGet, "/admin/job-center/alert-events", []string{"job-center:alert:list"}},
+		{http.MethodPost, "/admin/job-center/alert-events/retry", []string{"job-center:alert:manage"}},
 	}
 
 	for _, tc := range cases {
@@ -35,8 +36,13 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 			if !ok {
 				t.Fatalf("permission rule is missing")
 			}
-			if len(codes) != 1 || codes[0] != tc.code {
+			if len(codes) != len(tc.codes) {
 				t.Fatalf("unexpected codes: %#v", codes)
+			}
+			for index := range tc.codes {
+				if codes[index] != tc.codes[index] {
+					t.Fatalf("unexpected codes: %#v", codes)
+				}
 			}
 		})
 	}
@@ -54,6 +60,30 @@ func TestJobOptionsAllowAnyConsumerListPermission(t *testing.T) {
 	for index := range want {
 		if codes[index] != want[index] {
 			t.Fatalf("job options permissions = %#v", codes)
+		}
+	}
+}
+
+func TestRuntimeEnvironmentOptionsAllowEveryPageConsumer(t *testing.T) {
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/agent-manager/environments/options", false)
+	if !ok {
+		t.Fatal("runtime environment options permission rule is missing")
+	}
+	for _, expected := range []string{
+		"agent-manager:environment:list", "agent-manager:node:list",
+		"agent-manager:configuration:list", "agent-manager:configuration:manage",
+		"agent-manager:ca:manage", "agent-manager:diagnostic:list",
+		"job-center:job:list", "job-center:job:add", "job-center:job:edit",
+	} {
+		found := false
+		for _, code := range codes {
+			if code == expected {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("runtime environment options permissions missing %q: %#v", expected, codes)
 		}
 	}
 }

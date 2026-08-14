@@ -27,7 +27,7 @@ type ConfigItemColumns struct {
 	Key         string //
 	Value       string //
 	ValueType   string //
-	IsSecret    string //
+	IsSecret    string // 配置值是否加密存储并在管理端遮蔽
 	Status      string //
 	Sort        string //
 	Remark      string //

@@ -29,96 +29,9 @@ func (c *cJobCenter) Overview(ctx context.Context, _ *v1.OverviewReq) (*v1.Overv
 	}, nil
 }
 
-func (c *cJobCenter) ExecutorGroupList(ctx context.Context, req *v1.ExecutorGroupListReq) (*v1.ExecutorGroupListRes, error) {
-	data, err := jobcenterService.JobCenter().ExecutorGroupList(ctx, jobmodel.ExecutorGroupListInput{
-		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, Status: req.Status,
-	})
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.ExecutorGroupItem, 0, len(data.Items))
-	for _, item := range data.Items {
-		items = append(items, v1.ExecutorGroupItem{Id: item.Id, Code: item.Code, Name: item.Name, Description: item.Description,
-			Status: item.Status, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy, MaxConcurrency: item.MaxConcurrency,
-			TrustedExecution: item.TrustedExecution, AgentCount: item.AgentCount, OnlineAgentCount: item.OnlineAgentCount, UpdatedAt: item.UpdatedAt})
-	}
-	return &v1.ExecutorGroupListRes{Items: items, Total: data.Total}, nil
-}
-
-func (c *cJobCenter) ExecutorGroupOptions(ctx context.Context, _ *v1.ExecutorGroupOptionsReq) (*v1.ExecutorGroupOptionsRes, error) {
-	data, err := jobcenterService.JobCenter().ExecutorGroupOptions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.ExecutorGroupOption, 0, len(data))
-	for _, item := range data {
-		items = append(items, v1.ExecutorGroupOption{
-			Id: item.Id, Code: item.Code, Name: item.Name, TrustedExecution: item.TrustedExecution,
-		})
-	}
-	return &v1.ExecutorGroupOptionsRes{Items: items}, nil
-}
-
-func (c *cJobCenter) ExecutorGroupSave(ctx context.Context, req *v1.ExecutorGroupSaveReq) (*v1.ExecutorGroupSaveRes, error) {
-	id, err := jobcenterService.JobCenter().ExecutorGroupSave(ctx, jobmodel.ExecutorGroupSaveInput{
-		Id: req.Id, Code: req.Code, Name: req.Name, Description: req.Description, RouteStrategy: req.RouteStrategy,
-		BlockStrategy: req.BlockStrategy, MaxConcurrency: req.MaxConcurrency, TrustedExecution: req.TrustedExecution, Enabled: req.Enabled,
-	})
-	return &v1.ExecutorGroupSaveRes{Id: id}, err
-}
-
-func (c *cJobCenter) ExecutorGroupDelete(ctx context.Context, req *v1.ExecutorGroupDeleteReq) (*v1.ExecutorGroupDeleteRes, error) {
-	err := jobcenterService.JobCenter().ExecutorGroupDelete(ctx, req.Id)
-	return &v1.ExecutorGroupDeleteRes{}, err
-}
-
-func (c *cJobCenter) ExecutorGroupStatus(ctx context.Context, req *v1.ExecutorGroupStatusReq) (*v1.ExecutorGroupStatusRes, error) {
-	err := jobcenterService.JobCenter().ExecutorGroupStatus(ctx, req.Id, req.Enabled)
-	return &v1.ExecutorGroupStatusRes{}, err
-}
-
-func (c *cJobCenter) AgentList(ctx context.Context, req *v1.AgentListReq) (*v1.AgentListRes, error) {
-	data, err := jobcenterService.JobCenter().AgentList(ctx, jobmodel.AgentListInput{
-		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, GroupId: req.GroupId, Status: req.Status,
-	})
-	if err != nil {
-		return nil, err
-	}
-	items := make([]v1.AgentItem, 0, len(data.Items))
-	for _, item := range data.Items {
-		items = append(items, v1.AgentItem{Id: item.Id, GroupId: item.GroupId, GroupName: item.GroupName, AgentId: item.AgentId,
-			Name: item.Name, Hostname: item.Hostname, Ip: item.Ip, Version: item.Version, Os: item.Os, Arch: item.Arch,
-			Status: item.Status, TotalSlots: item.TotalSlots, AvailableSlots: item.AvailableSlots, LastSeenAt: item.LastSeenAt, UpdatedAt: item.UpdatedAt})
-	}
-	return &v1.AgentListRes{Items: items, Total: data.Total}, nil
-}
-
-func (c *cJobCenter) AgentCredential(ctx context.Context, req *v1.AgentCredentialReq) (*v1.AgentCredentialRes, error) {
-	data, err := jobcenterService.JobCenter().AgentCredential(ctx, jobmodel.AgentCredentialInput{Id: req.Id, GroupId: req.GroupId, AgentId: req.AgentId, Name: req.Name})
-	if err != nil {
-		return nil, err
-	}
-	return &v1.AgentCredentialRes{Id: data.Id, TokenId: data.TokenId, Token: data.Token, ExpiresAt: data.ExpiresAt}, nil
-}
-
-func (c *cJobCenter) AgentStatus(ctx context.Context, req *v1.AgentStatusReq) (*v1.AgentStatusRes, error) {
-	err := jobcenterService.JobCenter().AgentStatus(ctx, jobmodel.AgentStatusInput{Id: req.Id, Enabled: req.Enabled})
-	return &v1.AgentStatusRes{}, err
-}
-
-func (c *cJobCenter) AgentDrain(ctx context.Context, req *v1.AgentDrainReq) (*v1.AgentDrainRes, error) {
-	err := jobcenterService.JobCenter().AgentDrain(ctx, jobmodel.AgentDrainInput{Id: req.Id, Draining: req.Draining})
-	return &v1.AgentDrainRes{}, err
-}
-
-func (c *cJobCenter) AgentDelete(ctx context.Context, req *v1.AgentDeleteReq) (*v1.AgentDeleteRes, error) {
-	err := jobcenterService.JobCenter().AgentDelete(ctx, req.Id)
-	return &v1.AgentDeleteRes{}, err
-}
-
 func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobListRes, error) {
 	data, err := jobcenterService.JobCenter().JobList(ctx, jobmodel.JobListInput{
-		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, GroupId: req.GroupId,
+		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, EnvironmentId: req.EnvironmentId,
 		Status: req.Status, ScheduleType: req.TriggerType,
 	})
 	if err != nil {
@@ -126,7 +39,7 @@ func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobLi
 	}
 	items := make([]v1.JobItem, 0, len(data.Items))
 	for _, item := range data.Items {
-		items = append(items, v1.JobItem{Id: item.Id, GroupId: item.GroupId, GroupName: item.GroupName, Code: item.Code, Name: item.Name,
+		items = append(items, v1.JobItem{Id: item.Id, EnvironmentId: item.EnvironmentId, EnvironmentName: item.EnvironmentName, Code: item.Code, Name: item.Name,
 			TriggerType: item.ScheduleType, CronExpression: item.CronExpression, Timezone: item.Timezone, IntervalSeconds: item.IntervalSeconds,
 			HandlerType: item.HandlerType, HandlerName: item.HandlerName, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
 			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt, UpdatedAt: item.UpdatedAt})
@@ -151,7 +64,7 @@ func (c *cJobCenter) JobDetail(ctx context.Context, req *v1.JobDetailReq) (*v1.J
 	if err != nil {
 		return nil, err
 	}
-	return &v1.JobDetailRes{Id: data.Id, GroupId: data.GroupId, DeptId: data.DeptId, Code: data.Code, Name: data.Name,
+	return &v1.JobDetailRes{Id: data.Id, EnvironmentId: data.EnvironmentId, AgentSelector: data.AgentSelector, DeptId: data.DeptId, Code: data.Code, Name: data.Name,
 		Description: data.Description, TriggerType: data.ScheduleType, CronExpression: data.CronExpression, Timezone: data.Timezone,
 		IntervalSeconds: data.IntervalSeconds, MisfirePolicy: data.MisfirePolicy, HandlerType: data.HandlerType, HandlerName: data.HandlerName,
 		HandlerParams: data.HandlerParams, RouteStrategy: data.RouteStrategy, BlockStrategy: data.BlockStrategy, TimeoutSeconds: data.TimeoutSeconds,
@@ -160,7 +73,7 @@ func (c *cJobCenter) JobDetail(ctx context.Context, req *v1.JobDetailReq) (*v1.J
 }
 
 func (c *cJobCenter) JobSave(ctx context.Context, req *v1.JobSaveReq) (*v1.JobSaveRes, error) {
-	id, err := jobcenterService.JobCenter().JobSave(ctx, jobmodel.JobSaveInput{Id: req.Id, GroupId: req.GroupId, DeptId: req.DeptId, Code: req.Code,
+	id, err := jobcenterService.JobCenter().JobSave(ctx, jobmodel.JobSaveInput{Id: req.Id, EnvironmentId: req.EnvironmentId, AgentSelector: req.AgentSelector, DeptId: req.DeptId, Code: req.Code,
 		Name: req.Name, Description: req.Description, ScheduleType: req.TriggerType, CronExpression: req.CronExpression, Timezone: req.Timezone,
 		IntervalSeconds: req.IntervalSeconds, MisfirePolicy: req.MisfirePolicy, HandlerType: req.HandlerType, HandlerName: req.HandlerName,
 		HandlerParams: req.HandlerParams, RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy, TimeoutSeconds: req.TimeoutSeconds,

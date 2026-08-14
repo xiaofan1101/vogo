@@ -26,7 +26,7 @@ func TestEncryptedPayloadBackfillMigratesLegacyRowsIdempotentlyAndRejectsWrongKe
 	key := []byte("12345678901234567890123456789012")
 	base := time.Now().UTC().UnixNano()
 	tenantID := fmt.Sprintf("encit_%d", base)
-	groupID, legacyJobID, jobID, executionID, ruleID, eventID := int64(10), int64(1), int64(1000), int64(1001), int64(1002), int64(1003)
+	environmentID, configurationID, legacyJobID, jobID, executionID, ruleID, eventID := int64(10), int64(11), int64(1), int64(1000), int64(1001), int64(1002), int64(1003)
 	code := fmt.Sprintf("enc_it_%d", base)
 	if err := s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		_, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.tenant(id,name,schema_mode,schema_name,status)
@@ -43,7 +43,8 @@ func TestEncryptedPayloadBackfillMigratesLegacyRowsIdempotentlyAndRejectsWrongKe
 				"DELETE FROM job_alert_rule WHERE tenant_id=$1",
 				"DELETE FROM job_execution WHERE tenant_id=$1",
 				"DELETE FROM job_definition WHERE tenant_id=$1",
-				"DELETE FROM job_executor_group WHERE tenant_id=$1",
+				"DELETE FROM agent_configuration WHERE tenant_id=$1",
+				"DELETE FROM agent_runtime_environment WHERE tenant_id=$1",
 			} {
 				_, _ = tx.ExecContext(tenantCtx, statement, tenantID)
 			}
@@ -57,20 +58,25 @@ func TestEncryptedPayloadBackfillMigratesLegacyRowsIdempotentlyAndRejectsWrongKe
 	t.Cleanup(cleanup)
 
 	err := s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
-		if _, err := tx.ExecContext(tenantCtx, `INSERT INTO job_executor_group
-			(id,tenant_id,code,name,route_strategy,block_strategy,max_concurrency,status)
-			VALUES($1,$2,$3,$3,'round_robin','serial',1,'enabled')`, groupID, tenantID, code); err != nil {
+		if _, err := tx.ExecContext(tenantCtx, `INSERT INTO agent_runtime_environment
+			(id,tenant_id,code,name,is_default,status)
+			VALUES($1,$2,$3,$3,true,'enabled')`, environmentID, tenantID, code); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(tenantCtx, `INSERT INTO agent_configuration
+			(id,tenant_id,runtime_environment_id,agent_type,route_strategy,block_strategy,max_concurrency,status)
+			VALUES($1,$2,$3,'task','round_robin','serial',1,'enabled')`, configurationID, tenantID, environmentID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(tenantCtx, `INSERT INTO job_definition
-			(id,tenant_id,executor_group_id,code,name,schedule_type,handler_type,handler_name,handler_params,status)
+			(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_name,handler_params,status)
 			VALUES($1,$2,$3,$4,$4,'none','http','http',$5::jsonb,'enabled')`,
-			jobID, tenantID, groupID, code, `{"url":"https://example.com","headers":{"Authorization":"Bearer secret"}}`); err != nil {
+			jobID, tenantID, environmentID, code, `{"url":"https://example.com","headers":{"Authorization":"Bearer secret"}}`); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(tenantCtx, `INSERT INTO job_execution
-			(id,tenant_id,job_id,executor_group_id,job_code,job_name,trigger_type,trigger_key,status,definition_snapshot,trigger_params)
-			VALUES($1,$2,$3,$4,$5,$5,'manual',$6,'queued',$7::jsonb,$8::jsonb)`, executionID, tenantID, jobID, groupID, code, code,
+			(id,tenant_id,job_id,runtime_environment_id,job_code,job_name,trigger_type,trigger_key,status,definition_snapshot,trigger_params)
+			VALUES($1,$2,$3,$4,$5,$5,'manual',$6,'queued',$7::jsonb,$8::jsonb)`, executionID, tenantID, jobID, environmentID, code, code,
 			`{"handlerType":"http","handlerParams":{"url":"https://example.com"},"deptId":0,"createdBy":1}`,
 			`{"Authorization":"Bearer trigger-secret"}`); err != nil {
 			return err
@@ -102,11 +108,11 @@ func TestEncryptedPayloadBackfillMigratesLegacyRowsIdempotentlyAndRejectsWrongKe
 	}
 	err = s.withTenant(ctx, tenantID, func(tenantCtx context.Context, tx gdb.TX) error {
 		_, insertErr := tx.ExecContext(tenantCtx, `INSERT INTO job_definition
-			(id,tenant_id,executor_group_id,code,name,schedule_type,handler_type,handler_name,handler_params,status)
+			(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_name,handler_params,status)
 			SELECT series,$1,$2,$3||'_legacy_'||series,$3||'_legacy_'||series,
 				'none','http','http',$4::jsonb,'disabled'
 			FROM generate_series(1,201) AS series`,
-			tenantID, groupID, code, `{"url":"https://legacy.example.com"}`)
+			tenantID, environmentID, code, `{"url":"https://legacy.example.com"}`)
 		return insertErr
 	})
 	if err != nil {

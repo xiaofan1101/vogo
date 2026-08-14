@@ -100,7 +100,7 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	if payload.Result != nil {
 		output.Result = json.RawMessage(payload.Result.MustToJson())
 	}
-	if err = dao.JobExecutionShard.Ctx(ctx).As("s").LeftJoin("job_agent a", "a.id=s.assigned_agent_id AND a.tenant_id=s.tenant_id").
+	if err = dao.JobExecutionShard.Ctx(ctx).As("s").LeftJoin("agent_node a", "a.id=s.assigned_agent_id AND a.tenant_id=s.tenant_id").
 		Fields("s.id,s.execution_id,s.shard_index,s.shard_total,s.status,s.current_attempt,s.assigned_agent_id AS agent_id,COALESCE(a.name,a.agent_id,'') AS agent_name,s.started_at,s.finished_at,s.error_message AS error").
 		Where("s.tenant_id", tenantIdFromContext(ctx)).Where("s.execution_id", id).Where("s.deleted_at IS NULL").Order("s.shard_index ASC").Scan(&output.Shards); err != nil {
 		return nil, err

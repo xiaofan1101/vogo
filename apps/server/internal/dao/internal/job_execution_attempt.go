@@ -30,7 +30,7 @@ type JobExecutionAttemptColumns struct {
 	RetryOf         string //
 	Status          string //
 	AvailableAt     string //
-	LeaseToken      string //
+	LeaseToken      string // 数据库单调递增 fencing token；Agent 协议以 opaque string 传输
 	LeaseExpiresAt  string //
 	DispatchedAt    string //
 	AcknowledgedAt  string //

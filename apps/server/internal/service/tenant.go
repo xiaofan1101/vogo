@@ -18,6 +18,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/grand"
 
 	v1 "vogo/api/admin/tenant"
@@ -614,6 +615,9 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 		if err = setTenantScopeTx(ctx, tx, tenantId, schemaName); err != nil {
 			return err
 		}
+		if err = s.initTenantAgentRuntime(ctx, tx, tenantId, userId, now); err != nil {
+			return err
+		}
 
 		if _, err = tx.ExecContext(ctx,
 			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, status, must_change_password, created_by, created_at)
@@ -631,6 +635,34 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	_ = Audit().RecordPlatform(ctx, "tenant", "create", tenantId, nil, req)
 
 	return &v1.TenantEditRes{Id: tenantId, AdminPassword: adminPassword}, nil
+}
+
+func (s *sTenant) initTenantAgentRuntime(
+	ctx context.Context,
+	tx gdb.TX,
+	tenantId string,
+	userId int64,
+	now string,
+) error {
+	environmentId := utility.GenID()
+	if _, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).Data(do.AgentRuntimeEnvironment{
+		Id: environmentId, TenantId: tenantId, Code: "default", Name: "Default Runtime",
+		Description: "Default Agent runtime environment", IsDefault: true, Status: "enabled",
+		CreatedBy: userId, UpdatedBy: userId, CreatedAt: gtime.NewFromStr(now), UpdatedAt: gtime.NewFromStr(now),
+	}).Insert(); err != nil {
+		return fmt.Errorf("创建默认 Agent 运行环境失败: %w", err)
+	}
+	if _, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).Data(do.AgentConfiguration{
+		Id: utility.GenID(), TenantId: tenantId, RuntimeEnvironmentId: environmentId,
+		AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial",
+		MaxConcurrency: 100, TrustedExecution: false,
+		Settings: gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
+		Revision: 1, Status: "enabled", CreatedBy: userId, UpdatedBy: userId,
+		CreatedAt: gtime.NewFromStr(now), UpdatedAt: gtime.NewFromStr(now),
+	}).Insert(); err != nil {
+		return fmt.Errorf("创建默认 Task Agent 配置失败: %w", err)
+	}
+	return nil
 }
 
 func (s *sTenant) initIsolatedSchemaTx(ctx context.Context, tx gdb.TX, schemaName string) error {

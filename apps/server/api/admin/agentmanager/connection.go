@@ -13,7 +13,8 @@ type ChannelItem struct {
 type ConnectionItem struct {
 	AgentId                string        `json:"agentId"`
 	AgentType              string        `json:"agentType"`
-	ExecutorGroup          string        `json:"executorGroup"`
+	EnvironmentId          int64         `json:"environmentId,string"`
+	EnvironmentCode        string        `json:"environmentCode"`
 	ProtocolVersion        string        `json:"protocolVersion"`
 	ServerNode             string        `json:"serverNode"`
 	CertificateFingerprint string        `json:"certificateFingerprint"`

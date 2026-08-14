@@ -16,7 +16,7 @@ type ConfigItem struct {
 	Key         string      `json:"key"          orm:"key"          description:""`
 	Value       string      `json:"value"        orm:"value"        description:""`
 	ValueType   string      `json:"value_type"   orm:"value_type"   description:""`
-	IsSecret    bool        `json:"is_secret"    orm:"is_secret"    description:""`
+	IsSecret    bool        `json:"is_secret"    orm:"is_secret"    description:"配置值是否加密存储并在管理端遮蔽"`
 	Status      int         `json:"status"       orm:"status"       description:""`
 	Sort        int         `json:"sort"         orm:"sort"         description:""`
 	Remark      string      `json:"remark"       orm:"remark"       description:""`

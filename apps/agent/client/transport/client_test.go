@@ -74,7 +74,7 @@ func TestClientOpensPurposeSpecificMTLSChannelsWithoutCrossChannelBlocking(t *te
 	defer server.Close()
 
 	client, err := New(Config{
-		URL: "wss" + strings.TrimPrefix(server.URL, "https"), AgentID: "agent-a", AgentType: "task",
+		URL: "wss" + strings.TrimPrefix(server.URL, "https"), Environment: "default", AgentID: "agent-a", AgentType: "task",
 		ProtocolVersion: wsprotocol.Version, Token: func() (string, error) { return "secret", nil },
 		TLSConfig: &tls.Config{
 			RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate},
@@ -126,10 +126,12 @@ func TestClientOpensPurposeSpecificMTLSChannelsWithoutCrossChannelBlocking(t *te
 			OK bool `json:"ok"`
 		}
 		messageType := map[wsprotocol.Channel]string{
-			wsprotocol.ChannelControl: "control.command.ack",
-			wsprotocol.ChannelTask:    "task.poll",
-			wsprotocol.ChannelReport:  "report.heartbeat",
-			wsprotocol.ChannelLog:     "log.append",
+			wsprotocol.ChannelControl:    "control.command.ack",
+			wsprotocol.ChannelTask:       "task.poll",
+			wsprotocol.ChannelReport:     "report.heartbeat",
+			wsprotocol.ChannelLog:        "log.append",
+			wsprotocol.ChannelConfig:     "config.get",
+			wsprotocol.ChannelDiagnostic: "diagnostic.report",
 		}[channel]
 		if err := client.Call(requestCtx, channel, messageType, struct{}{}, &output); err != nil {
 			requestCancel()
@@ -143,7 +145,7 @@ func TestClientOpensPurposeSpecificMTLSChannelsWithoutCrossChannelBlocking(t *te
 	for _, channel := range wsprotocol.Channels {
 		header := headers[string(channel)]
 		if header.Get("Authorization") != "Bearer secret" || header.Get("X-Agent-ID") != "agent-a" ||
-			header.Get("X-Agent-Type") != "task" || header.Get("X-Agent-Protocol-Version") != "3" {
+			header.Get("X-Agent-Type") != "task" || header.Get("X-Agent-Environment") != "default" || header.Get("X-Agent-Protocol-Version") != "4" {
 			t.Fatalf("channel %s headers: %#v", channel, header)
 		}
 	}
@@ -166,8 +168,8 @@ func TestDefaultControlQueueCoversMaximumTaskCommandBurst(t *testing.T) {
 }
 
 func TestCertificateIdentityMatchesTenantBoundSPIFFEAgent(t *testing.T) {
-	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/agent-a"}}}
-	if !certificateMatchesAgent(certificate, "task", "agent-a") {
+	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/task/agent-a"}}}
+	if !certificateMatchesAgent(certificate, "default", "task", "agent-a") {
 		t.Fatalf("expected tenant-bound certificate identity to match: %#v", certificate)
 	}
 	rejected := []*x509.Certificate{
@@ -184,7 +186,7 @@ func TestCertificateIdentityMatchesTenantBoundSPIFFEAgent(t *testing.T) {
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/agent-a/extra"}}},
 	}
 	for _, certificate := range rejected {
-		if certificateMatchesAgent(certificate, "task", "agent-a") {
+		if certificateMatchesAgent(certificate, "default", "task", "agent-a") {
 			t.Fatalf("certificate prefix or malformed SPIFFE identity was accepted: %#v", certificate)
 		}
 	}
@@ -195,7 +197,7 @@ func TestNewRequiresWSSAndMutualTLS(t *testing.T) {
 		RootCAs: x509.NewCertPool(), Certificates: []tls.Certificate{{Certificate: [][]byte{{1}}}}, MinVersion: tls.VersionTLS13,
 	}
 	base := Config{
-		URL: "wss://scheduler.example.test", AgentID: "agent-a", AgentType: "task", ProtocolVersion: "3",
+		URL: "wss://scheduler.example.test", Environment: "default", AgentID: "agent-a", AgentType: "task", ProtocolVersion: "4",
 		Token: func() (string, error) { return "token", nil }, TLSConfig: validTLS,
 	}
 	for name, mutate := range map[string]func(*Config){
@@ -221,7 +223,7 @@ func TestNewRejectsAgentIDOutsideServerHeaderContract(t *testing.T) {
 	}
 	for _, agentID := range []string{"", "任务Agent", "agent one", strings.Repeat("a", 129)} {
 		_, err := New(Config{
-			URL: "wss://scheduler.example.test", AgentID: agentID, AgentType: "task", ProtocolVersion: "3",
+			URL: "wss://scheduler.example.test", Environment: "default", AgentID: agentID, AgentType: "task", ProtocolVersion: "4",
 			Token: func() (string, error) { return "token", nil }, TLSConfig: validTLS,
 		})
 		if err == nil || !strings.Contains(err.Error(), "Agent ID") {
@@ -231,7 +233,7 @@ func TestNewRejectsAgentIDOutsideServerHeaderContract(t *testing.T) {
 	boundaryID := strings.Repeat("a", 128)
 	pki := newTestPKIForAgent(t, boundaryID)
 	if _, err := New(Config{
-		URL: "wss://scheduler.example.test", AgentID: boundaryID, AgentType: "task", ProtocolVersion: "3",
+		URL: "wss://scheduler.example.test", Environment: "default", AgentID: boundaryID, AgentType: "task", ProtocolVersion: "4",
 		Token: func() (string, error) { return "token", nil },
 		TLSConfig: &tls.Config{
 			RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate}, MinVersion: tls.VersionTLS13,
@@ -276,7 +278,7 @@ func TestLogReconnectDoesNotStopControlChannel(t *testing.T) {
 	server.StartTLS()
 	defer server.Close()
 	client, err := New(Config{
-		URL: "wss" + strings.TrimPrefix(server.URL, "https"), AgentID: "agent-a", AgentType: "task",
+		URL: "wss" + strings.TrimPrefix(server.URL, "https"), Environment: "default", AgentID: "agent-a", AgentType: "task",
 		ProtocolVersion: wsprotocol.Version, Token: func() (string, error) { return "secret", nil },
 		TLSConfig: &tls.Config{
 			RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate}, ServerName: "localhost", MinVersion: tls.VersionTLS13,
@@ -366,7 +368,7 @@ func newTestPKIForAgent(t *testing.T, agentID string) testPKI {
 			template.DNSNames = []string{"localhost"}
 			template.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
 		} else {
-			template.URIs = []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/" + commonName}}
+			template.URIs = []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/task/" + commonName}}
 		}
 		raw, createErr := x509.CreateCertificate(rand.Reader, template, caCertificate, &key.PublicKey, caKey)
 		if createErr != nil {

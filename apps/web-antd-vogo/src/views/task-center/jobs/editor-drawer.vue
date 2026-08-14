@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { AgentManagerApi } from '#/api/agent-manager';
+
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -17,7 +19,7 @@ import { $t } from '#/locales';
 defineOptions({ name: 'TaskJobEditorDrawer' });
 
 const props = defineProps<{
-  groups: JobCenterApi.ExecutorGroupOption[];
+  environments: AgentManagerApi.RuntimeEnvironmentOption[];
   job?: JobCenterApi.Job;
   jobs: JobCenterApi.JobOption[];
 }>();
@@ -42,9 +44,11 @@ const saving = ref(false);
 const errorMessage = ref('');
 const dependencyJobIds = ref<string[]>([]);
 const handlerParamsText = ref('{}');
+const agentSelectorText = ref('{}');
 
 function defaultForm(): JobCenterApi.JobSaveParams {
   return {
+    agentSelector: {},
     apiTriggerEnabled: false,
     blockStrategy: 'serial',
     code: '',
@@ -52,7 +56,7 @@ function defaultForm(): JobCenterApi.JobSaveParams {
     dependencies: [],
     description: '',
     enabled: true,
-    groupId: '',
+    environmentId: props.environments[0]?.id ?? '',
     handlerName: 'http',
     handlerParams: {},
     handlerType: 'http',
@@ -104,20 +108,20 @@ const handlerOptions = computed(() => {
     value,
   }));
 });
-const groupOptions = computed(() =>
-  props.groups
+const environmentOptions = computed(() =>
+  props.environments
     .filter(
       (item) =>
         !scriptHandlerSelected.value ||
         item.trustedExecution ||
-        item.id === formState.value.groupId,
+        item.id === formState.value.environmentId,
     )
     .map((item) => ({
       disabled: scriptHandlerSelected.value && !item.trustedExecution,
       label:
         scriptHandlerSelected.value && !item.trustedExecution
-          ? $t('task-center.executorGroups.untrusted', { name: item.name })
-          : item.name,
+          ? $t('task-center.jobs.untrustedEnvironment', { name: item.name })
+          : `${item.name} (${item.code})`,
       value: item.id,
     })),
 );
@@ -127,6 +131,7 @@ async function loadDetail() {
   errorMessage.value = '';
   dependencyJobIds.value = [];
   handlerParamsText.value = '{}';
+  agentSelectorText.value = '{}';
   formState.value = defaultForm();
   if (!props.job) return;
   loading.value = true;
@@ -139,6 +144,7 @@ async function loadDetail() {
     };
     dependencyJobIds.value = detail.dependencies.map((item) => item.jobId);
     handlerParamsText.value = JSON.stringify(detail.handlerParams || {}, null, 2);
+    agentSelectorText.value = JSON.stringify(detail.agentSelector || {}, null, 2);
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
@@ -174,19 +180,22 @@ async function submit() {
       return;
     }
     if (scriptHandlerSelected.value) {
-      const group = props.groups.find((item) => item.id === formState.value.groupId);
+      const environment = props.environments.find(
+        (item) => item.id === formState.value.environmentId,
+      );
       if (scriptPermissionMissing.value) {
         message.warning($t('task-center.validation.scriptPermission'));
         activeTab.value = 'execution';
         return;
       }
-      if (!group?.trustedExecution) {
+      if (!environment?.trustedExecution) {
         message.warning($t('task-center.validation.trustedExecution'));
         activeTab.value = 'execution';
         return;
       }
     }
     let handlerParams: Record<string, unknown>;
+    let agentSelector: Record<string, string>;
     try {
       const parsed = JSON.parse(handlerParamsText.value || '{}');
       if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
@@ -196,10 +205,27 @@ async function submit() {
       activeTab.value = 'execution';
       return;
     }
+    try {
+      const parsed = JSON.parse(agentSelectorText.value || '{}');
+      if (
+        !parsed ||
+        Array.isArray(parsed) ||
+        typeof parsed !== 'object' ||
+        Object.values(parsed).some((value) => typeof value !== 'string')
+      ) {
+        throw new Error();
+      }
+      agentSelector = parsed;
+    } catch {
+      message.warning($t('task-center.validation.agentSelector'));
+      activeTab.value = 'execution';
+      return;
+    }
 
     saving.value = true;
     await saveJobApi({
       ...formState.value,
+      agentSelector,
       dependencies: dependencyJobIds.value.map((jobId) => ({ condition: 'success', jobId })),
       handlerName: formState.value.handlerType,
       handlerParams,
@@ -241,14 +267,14 @@ async function submit() {
               <a-input v-model:value="formState.code" :disabled="Boolean(job)" />
             </a-form-item>
             <a-form-item
-              :label="$t('task-center.jobs.executorGroup')"
-              name="groupId"
-              :rules="[{ required: true, message: $t('task-center.validation.group') }]"
+              :label="$t('task-center.jobs.environment')"
+              name="environmentId"
+              :rules="[{ required: true, message: $t('task-center.validation.environment') }]"
             >
               <a-select
-                v-model:value="formState.groupId"
+                v-model:value="formState.environmentId"
                 :disabled="scriptPermissionMissing"
-                :options="groupOptions"
+                :options="environmentOptions"
               />
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.description')">
@@ -317,6 +343,12 @@ async function submit() {
             />
             <a-form-item :label="$t('task-center.jobs.parameters')">
               <a-textarea v-model:value="handlerParamsText" :rows="4" placeholder="{}" />
+            </a-form-item>
+            <a-form-item :label="$t('task-center.jobs.agentSelector')">
+              <a-textarea v-model:value="agentSelectorText" :rows="3" placeholder="{}" />
+              <div class="text-xs text-muted-foreground">
+                {{ $t('task-center.jobs.agentSelectorHint') }}
+              </div>
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.routeStrategy')">
               <a-select

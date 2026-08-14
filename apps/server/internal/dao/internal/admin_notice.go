@@ -27,6 +27,9 @@ type AdminNoticeColumns struct {
 	Content     string //
 	Type        string // 类型(1通知 2公告)
 	Status      string //
+	TargetType  string // 接收范围(all全部 users指定用户)
+	TargetIds   string // 指定接收用户ID数组
+	PublishedAt string //
 	Sort        string //
 	Remark      string //
 	CreatedBy   string //
@@ -35,9 +38,6 @@ type AdminNoticeColumns struct {
 	CreatedAt   string //
 	UpdatedAt   string //
 	DeletedAt   string //
-	TargetType  string // 接收范围(all全部 users指定用户)
-	TargetIds   string // 指定接收用户ID数组
-	PublishedAt string //
 }
 
 // adminNoticeColumns holds the columns for the table admin_notice.
@@ -48,6 +48,9 @@ var adminNoticeColumns = AdminNoticeColumns{
 	Content:     "content",
 	Type:        "type",
 	Status:      "status",
+	TargetType:  "target_type",
+	TargetIds:   "target_ids",
+	PublishedAt: "published_at",
 	Sort:        "sort",
 	Remark:      "remark",
 	CreatedBy:   "created_by",
@@ -56,9 +59,6 @@ var adminNoticeColumns = AdminNoticeColumns{
 	CreatedAt:   "created_at",
 	UpdatedAt:   "updated_at",
 	DeletedAt:   "deleted_at",
-	TargetType:  "target_type",
-	TargetIds:   "target_ids",
-	PublishedAt: "published_at",
 }
 
 // NewAdminNoticeDao creates and returns a new DAO object for table data access.

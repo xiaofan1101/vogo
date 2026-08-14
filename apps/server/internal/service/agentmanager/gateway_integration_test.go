@@ -34,7 +34,10 @@ func (fakeProvider) Authenticate(_ context.Context, bearer, claimedAgentID strin
 	if bearer != "test-token" {
 		return agentmodel.Identity{}, publicAuthError("invalid token")
 	}
-	return agentmodel.Identity{TenantId: "tenant-a", AgentType: agentmodel.AgentTypeTask, AgentId: claimedAgentID}, nil
+	return agentmodel.Identity{
+		TenantId: "tenant-a", RuntimeEnvironmentId: 1, EnvironmentCode: "default",
+		AgentType: agentmodel.AgentTypeTask, AgentId: claimedAgentID,
+	}, nil
 }
 
 func (fakeProvider) Reauthenticate(_ context.Context, _ agentmodel.Identity) error { return nil }
@@ -47,7 +50,7 @@ func (fakeProvider) Handle(_ context.Context, _ agentmodel.Identity, message Mes
 	return map[string]any{"received": message.Type}, nil, nil
 }
 
-func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV3(t *testing.T) {
+func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV4(t *testing.T) {
 	files := writeTestCertificates(t)
 	t.Setenv("VOGO_AGENT_MANAGER_ENABLED", "true")
 	t.Setenv("VOGO_AGENT_MANAGER_ADDRESS", "127.0.0.1:0")
@@ -56,6 +59,8 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV3(t *testing.T
 	t.Setenv("VOGO_AGENT_MANAGER_CLIENT_CA_FILE", files.caCert)
 
 	service := New()
+	service.certificateVerifier = func(context.Context, agentmodel.Identity, *x509.Certificate) error { return nil }
+	service.certificateStateVerifier = func(context.Context, agentmodel.Identity) error { return nil }
 	if err := service.RegisterProvider(fakeProvider{}); err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +88,7 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV3(t *testing.T
 		"Authorization":            []string{"Bearer test-token"},
 		"X-Agent-ID":               []string{"agent-a"},
 		"X-Agent-Type":             []string{agentmodel.AgentTypeTask},
+		"X-Agent-Environment":      []string{"default"},
 		"X-Agent-Protocol-Version": []string{agentmodel.ProtocolVersion},
 	}
 
@@ -136,13 +142,13 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV3(t *testing.T
 		t.Fatal(err)
 	}
 	if result.ID != request.ID || result.Type != agentmodel.MessageRegister+".result" || result.Error != nil {
-		t.Fatalf("unexpected protocol v3 response: %#v", result)
+		t.Fatalf("unexpected protocol v4 response: %#v", result)
 	}
 }
 
 func TestGatewayRejectsCertificateForSameAgentInAnotherTenant(t *testing.T) {
-	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/task/agent-a"}}}
-	if certificateMatchesAgent(certificate, "tenant-b", agentmodel.AgentTypeTask, "agent-a") {
+	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/task/agent-a"}}}
+	if certificateMatchesAgent(certificate, "tenant-b", "default", agentmodel.AgentTypeTask, "agent-a") {
 		t.Fatal("a certificate for another tenant must not satisfy the mTLS identity check")
 	}
 }
@@ -210,7 +216,7 @@ func writeLeafCertificate(t *testing.T, directory, name, commonName, agentType s
 		template.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
 	} else {
 		template.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
-		template.URIs = []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/" + agentType + "/" + commonName}}
+		template.URIs = []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/" + agentType + "/" + commonName}}
 	}
 	certificateDER, err := x509.CreateCertificate(rand.Reader, template, ca, &key.PublicKey, caKey)
 	if err != nil {

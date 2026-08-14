@@ -26,7 +26,7 @@ type ConfigEnvironmentColumns struct {
 	AppId           string //
 	Code            string //
 	Name            string //
-	RequireApproval string //
+	RequireApproval string // 发布是否必须由另一名管理员审批
 	Status          string //
 	Sort            string //
 	CreatedBy       string //

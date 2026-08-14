@@ -5,18 +5,20 @@ import (
 	"fmt"
 )
 
-const Version = "3"
+const Version = "4"
 
 type Channel string
 
 const (
-	ChannelControl Channel = "control"
-	ChannelTask    Channel = "task"
-	ChannelReport  Channel = "report"
-	ChannelLog     Channel = "log"
+	ChannelControl    Channel = "control"
+	ChannelTask       Channel = "task"
+	ChannelReport     Channel = "report"
+	ChannelLog        Channel = "log"
+	ChannelConfig     Channel = "config"
+	ChannelDiagnostic Channel = "diagnostic"
 )
 
-var Channels = []Channel{ChannelControl, ChannelTask, ChannelReport, ChannelLog}
+var Channels = []Channel{ChannelControl, ChannelTask, ChannelReport, ChannelLog, ChannelConfig, ChannelDiagnostic}
 
 type Envelope struct {
 	ID      string          `json:"id"`

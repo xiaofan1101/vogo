@@ -19,9 +19,12 @@ type AdminUser struct {
 	Avatar                  string      `json:"avatar"                   orm:"avatar"                   description:"头像"`
 	Email                   string      `json:"email"                    orm:"email"                    description:"邮箱"`
 	Phone                   string      `json:"phone"                    orm:"phone"                    description:"手机号"`
+	NotificationPreferences *gjson.Json `json:"notification_preferences" orm:"notification_preferences" description:"站内消息推送偏好"`
 	Gender                  int         `json:"gender"                   orm:"gender"                   description:"性别(0未知 1男 2女)"`
 	DeptId                  int64       `json:"dept_id"                  orm:"dept_id"                  description:"部门ID"`
 	PostIds                 string      `json:"post_ids"                 orm:"post_ids"                 description:"岗位ID列表(逗号分隔)"`
+	ValidFrom               *gtime.Time `json:"valid_from"               orm:"valid_from"               description:"账号生效时间"`
+	ValidUntil              *gtime.Time `json:"valid_until"              orm:"valid_until"              description:"账号失效时间"`
 	Status                  int         `json:"status"                   orm:"status"                   description:""`
 	Sort                    int         `json:"sort"                     orm:"sort"                     description:""`
 	Remark                  string      `json:"remark"                   orm:"remark"                   description:""`
@@ -32,7 +35,4 @@ type AdminUser struct {
 	UpdatedAt               *gtime.Time `json:"updated_at"               orm:"updated_at"               description:""`
 	DeletedAt               *gtime.Time `json:"deleted_at"               orm:"deleted_at"               description:""`
 	MustChangePassword      bool        `json:"must_change_password"     orm:"must_change_password"     description:"是否要求用户下次登录后先修改密码"`
-	NotificationPreferences *gjson.Json `json:"notification_preferences" orm:"notification_preferences" description:"站内消息推送偏好"`
-	ValidFrom               *gtime.Time `json:"valid_from"               orm:"valid_from"               description:"账号生效时间"`
-	ValidUntil              *gtime.Time `json:"valid_until"              orm:"valid_until"              description:"账号失效时间"`
 }

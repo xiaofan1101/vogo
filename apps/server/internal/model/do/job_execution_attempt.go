@@ -22,7 +22,7 @@ type JobExecutionAttempt struct {
 	RetryOf         any         //
 	Status          any         //
 	AvailableAt     *gtime.Time //
-	LeaseToken      any         //
+	LeaseToken      any         // 数据库单调递增 fencing token；Agent 协议以 opaque string 传输
 	LeaseExpiresAt  *gtime.Time //
 	DispatchedAt    *gtime.Time //
 	AcknowledgedAt  *gtime.Time //

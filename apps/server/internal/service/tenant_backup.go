@@ -23,6 +23,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/jobpayload"
 	"vogo/utility"
 )
@@ -43,11 +44,12 @@ type restoredTenantMetadata struct {
 }
 
 type tenantRestoreRewriter struct {
-	oldTenantId   string
-	newTenantId   string
-	nextId        func() int64
-	idMaps        map[string]map[string]interface{}
-	jobPayloadKey []byte
+	oldTenantId    string
+	newTenantId    string
+	nextId         func() int64
+	idMaps         map[string]map[string]interface{}
+	jobPayloadKey  []byte
+	agentSecretKey []byte
 }
 
 type tenantBackupStorageResult struct {
@@ -117,30 +119,45 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"tenant_contract": {
 		"order_id": "tenant_order",
 	},
-	"job_agent": {
-		"executor_group_id": "job_executor_group",
+	"agent_configuration": {
+		"runtime_environment_id": "agent_runtime_environment",
+	},
+	"agent_node": {
+		"runtime_environment_id": "agent_runtime_environment",
+	},
+	"agent_certificate_authority": {
+		"runtime_environment_id": "agent_runtime_environment",
+	},
+	"agent_node_certificate": {
+		"runtime_environment_id":   "agent_runtime_environment",
+		"node_id":                  "agent_node",
+		"certificate_authority_id": "agent_certificate_authority",
+	},
+	"agent_diagnostic_sample": {
+		"runtime_environment_id": "agent_runtime_environment",
+		"node_id":                "agent_node",
 	},
 	"job_definition": {
-		"executor_group_id": "job_executor_group",
+		"runtime_environment_id": "agent_runtime_environment",
 	},
 	"job_dependency": {
 		"parent_job_id": "job_definition",
 		"child_job_id":  "job_definition",
 	},
 	"job_execution": {
-		"job_id":              "job_definition",
-		"executor_group_id":   "job_executor_group",
-		"parent_execution_id": "job_execution",
+		"job_id":                 "job_definition",
+		"runtime_environment_id": "agent_runtime_environment",
+		"parent_execution_id":    "job_execution",
 	},
 	"job_execution_shard": {
 		"execution_id":       "job_execution",
-		"preferred_agent_id": "job_agent",
-		"assigned_agent_id":  "job_agent",
+		"preferred_agent_id": "agent_node",
+		"assigned_agent_id":  "agent_node",
 	},
 	"job_execution_attempt": {
 		"execution_id": "job_execution",
 		"shard_id":     "job_execution_shard",
-		"agent_id":     "job_agent",
+		"agent_id":     "agent_node",
 		"retry_of":     "job_execution_attempt",
 	},
 	"job_log_chunk": {
@@ -577,6 +594,10 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		if err != nil {
 			return err
 		}
+		rewriter.agentSecretKey, err = agentsecret.ResolveKey(ctx)
+		if err != nil {
+			return err
+		}
 		publicTables, err = rewriter.rewriteTableSet(snapshot.PublicTables, tenantBackupPublicArrayTables)
 		if err != nil {
 			return err
@@ -752,7 +773,7 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 			return nil, err
 		}
 		rowsByTable[table] = rows
-		if err = r.decryptSourceJobPayloads(table, rows); err != nil {
+		if err = r.decryptSourceSensitivePayloads(table, rows); err != nil {
 			return nil, err
 		}
 		r.registerRows(table, rows)
@@ -770,7 +791,7 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 			continue
 		}
 		r.rewriteReferences(table, rows)
-		if err := r.encryptTargetJobPayloads(table, rows); err != nil {
+		if err := r.encryptTargetSensitivePayloads(table, rows); err != nil {
 			return nil, err
 		}
 		raw, err := json.Marshal(rows)
@@ -787,12 +808,12 @@ func (r *tenantRestoreRewriter) rewriteRows(table string, rawRows json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	if err = r.decryptSourceJobPayloads(table, rows); err != nil {
+	if err = r.decryptSourceSensitivePayloads(table, rows); err != nil {
 		return nil, err
 	}
 	r.registerRows(table, rows)
 	r.rewriteReferences(table, rows)
-	if err = r.encryptTargetJobPayloads(table, rows); err != nil {
+	if err = r.encryptTargetSensitivePayloads(table, rows); err != nil {
 		return nil, err
 	}
 	return json.Marshal(rows)
@@ -852,7 +873,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				row["callback_id"] = restoreUniqueText(callbackId, r.newTenantId, 192)
 			}
 		}
-		if table == "job_agent" {
+		if table == "agent_node" {
 			credentialID := fmt.Sprintf("%s:%v", r.newTenantId, row["id"])
 			tokenDigest := sha256.Sum256([]byte("vogo:restored-agent-token:" + credentialID))
 			secretDigest := sha256.Sum256([]byte("vogo:invalid-restored-agent-secret:" + credentialID))
@@ -861,6 +882,17 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			row["status"] = "pending"
 			row["available_slots"] = 0
 			row["credential_expires_at"] = nil
+			row["certificate_fingerprint"] = ""
+		}
+		if table == "agent_node_certificate" {
+			row["status"] = "revoked"
+			row["revoked_at"] = time.Now().UTC().Format(time.RFC3339)
+		}
+		if table == "agent_configuration" {
+			settings := restoreJSONObject(row["settings"])
+			delete(settings, agentsecret.ConfigurationSecretSettingsKey)
+			row["settings"] = settings
+			row["status"] = "disabled"
 		}
 		if table == "job_definition" {
 			row["api_trigger_enabled"] = false
@@ -906,7 +938,21 @@ func restoreJobExecutionActive(status string) bool {
 	}
 }
 
-func (r *tenantRestoreRewriter) decryptSourceJobPayloads(table string, rows []map[string]interface{}) error {
+func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, rows []map[string]interface{}) error {
+	if table == "agent_certificate_authority" && len(r.agentSecretKey) > 0 {
+		for _, row := range rows {
+			entityID := restoreInt64(row["id"])
+			envelope, err := restoreAgentSecretEnvelope(row["private_key_ciphertext"])
+			if err != nil {
+				return fmt.Errorf("decrypt source Agent CA %d: %w", entityID, err)
+			}
+			plain, err := agentsecret.Decrypt(r.agentSecretKey, r.oldTenantId, entityID, agentsecret.PurposeCAPrivateKey, envelope)
+			if err != nil {
+				return fmt.Errorf("decrypt source Agent CA %d: %w", entityID, err)
+			}
+			row["private_key_ciphertext"] = string(plain)
+		}
+	}
 	if len(r.jobPayloadKey) == 0 {
 		return nil
 	}
@@ -953,7 +999,17 @@ func (r *tenantRestoreRewriter) decryptSourceJobPayloads(table string, rows []ma
 	return nil
 }
 
-func (r *tenantRestoreRewriter) encryptTargetJobPayloads(table string, rows []map[string]interface{}) error {
+func (r *tenantRestoreRewriter) encryptTargetSensitivePayloads(table string, rows []map[string]interface{}) error {
+	if table == "agent_certificate_authority" && len(r.agentSecretKey) > 0 {
+		for _, row := range rows {
+			entityID := restoreInt64(row["id"])
+			envelope, err := agentsecret.Encrypt(r.agentSecretKey, r.newTenantId, entityID, agentsecret.PurposeCAPrivateKey, []byte(stringFromJSON(row["private_key_ciphertext"])))
+			if err != nil {
+				return err
+			}
+			row["private_key_ciphertext"] = envelope
+		}
+	}
 	if len(r.jobPayloadKey) == 0 {
 		return nil
 	}
@@ -1010,6 +1066,18 @@ func (r *tenantRestoreRewriter) encryptTargetJobPayloads(table string, rows []ma
 		}
 	}
 	return nil
+}
+
+func restoreAgentSecretEnvelope(value interface{}) (agentsecret.Envelope, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return agentsecret.Envelope{}, err
+	}
+	var envelope agentsecret.Envelope
+	if err = json.Unmarshal(raw, &envelope); err != nil {
+		return envelope, err
+	}
+	return envelope, nil
 }
 
 func restoreJSONObject(value interface{}) map[string]interface{} {

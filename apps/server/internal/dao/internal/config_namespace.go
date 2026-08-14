@@ -27,7 +27,7 @@ type ConfigNamespaceColumns struct {
 	ClusterId            string //
 	Name                 string //
 	Format               string //
-	IsPublic             string //
+	IsPublic             string // 是否允许同租户其他应用关联
 	CurrentReleaseId     string //
 	CurrentGrayReleaseId string //
 	DraftVersion         string //

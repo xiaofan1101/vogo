@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/security/safelog"
 )
 
 const taskCenterInternalErrorMessage = "系统内部错误，请稍后重试"
@@ -30,6 +31,11 @@ func ResponseHandler(r *ghttp.Request) {
 
 	// 已经有自定义响应内容，或明确要求无正文时，不再包装。
 	if shouldSkipResponseBody(r.Response.Status, r.Response.BufferLength()) {
+		if err := r.GetError(); err != nil {
+			if _, _, status, matched := taskCenterErrorResponse(r.URL.Path, err); matched {
+				logTaskCenterRequestError(r, err, status)
+			}
+		}
 		return
 	}
 
@@ -44,9 +50,7 @@ func ResponseHandler(r *ghttp.Request) {
 		if taskCode, taskMessage, taskStatus, matched := taskCenterErrorResponse(r.URL.Path, err); matched {
 			code, msg = taskCode, taskMessage
 			r.Response.Status = taskStatus
-			if taskStatus >= http.StatusInternalServerError {
-				g.Log().Errorf(r.GetCtx(), "任务中心请求失败 path=%s traceId=%s errorCode=%d", r.URL.Path, responseTraceId(r), taskCenterInternalLogCode(err))
-			}
+			logTaskCenterRequestError(r, err, taskStatus)
 		} else {
 			code = gerror.Code(err).Code()
 			if code == gcode.CodeNil.Code() {
@@ -81,6 +85,20 @@ func taskCenterInternalLogCode(err error) int {
 	return gerror.Code(err).Code()
 }
 
+func taskCenterLogDetail(err error) string {
+	return safelog.DiagnosticError(err)
+}
+
+func logTaskCenterRequestError(r *ghttp.Request, err error, status int) {
+	format := "任务与 Agent 管理请求失败 path=%s traceId=%s errorCode=%d error=%s"
+	args := []interface{}{r.URL.Path, responseTraceId(r), taskCenterInternalLogCode(err), taskCenterLogDetail(err)}
+	if status >= http.StatusInternalServerError {
+		g.Log().Errorf(r.GetCtx(), format, args...)
+		return
+	}
+	g.Log().Warningf(r.GetCtx(), format, args...)
+}
+
 func responseTraceId(r *ghttp.Request) string {
 	traceId := r.GetCtxVar(consts.CtxKeyTraceId).String()
 	if traceId == "" {
@@ -95,9 +113,16 @@ func taskCenterErrorResponse(path string, err error) (code int, message string, 
 	}
 	errorCode := gerror.Code(err).Code()
 	if isSafeClientErrorCode(errorCode) {
-		return errorCode, safeTaskCenterClientMessage(err.Error()), taskCenterHTTPStatus(errorCode), true
+		return errorCode, safeTaskCenterClientMessage(taskCenterClientErrorMessage(err)), taskCenterHTTPStatus(errorCode), true
 	}
 	return consts.CodeError, taskCenterInternalErrorMessage, http.StatusInternalServerError, true
+}
+
+func taskCenterClientErrorMessage(err error) string {
+	if current := gerror.Current(err); current != nil {
+		return current.Error()
+	}
+	return ""
 }
 
 func safeTaskCenterClientMessage(message string) string {
@@ -110,6 +135,7 @@ func safeTaskCenterClientMessage(message string) string {
 
 func isTaskCenterAPIPath(path string) bool {
 	return strings.HasPrefix(path, "/api/v1/admin/job-center/") || path == "/api/v1/admin/job-center" ||
+		strings.HasPrefix(path, "/api/v1/admin/agent-manager/") || path == "/api/v1/admin/agent-manager" ||
 		strings.HasPrefix(path, "/api/v1/job/v1/") || path == "/api/v1/job/v1"
 }
 

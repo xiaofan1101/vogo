@@ -34,6 +34,13 @@ type Store struct {
 	counter            atomic.Uint64
 }
 
+type Stats struct {
+	ActiveItems     int
+	ActiveBytes     int64
+	DeadLetterItems int
+	DeadLetterBytes int64
+}
+
 func Open(dir string, maxBytes, deadLetterMaxBytes int64) (*Store, error) {
 	if strings.TrimSpace(dir) == "" || maxBytes <= 0 || deadLetterMaxBytes <= 0 {
 		return nil, errors.New("spool directory and positive active/dead-letter capacities are required")
@@ -258,6 +265,31 @@ func (s *Store) DeadLetterEvicted() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.deadLetterEvicted
+}
+
+func (s *Store) Stats() (Stats, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	active, err := s.filesLocked()
+	if err != nil {
+		return Stats{}, err
+	}
+	deadLetters, err := filepath.Glob(filepath.Join(s.deadLetterDir, "*.json"))
+	if err != nil {
+		return Stats{}, fmt.Errorf("list spool dead-letter entries: %w", err)
+	}
+	var deadLetterBytes int64
+	for _, path := range deadLetters {
+		info, statErr := os.Stat(path)
+		if statErr != nil {
+			return Stats{}, fmt.Errorf("stat spool dead-letter entry: %w", statErr)
+		}
+		deadLetterBytes += info.Size()
+	}
+	return Stats{
+		ActiveItems: len(active), ActiveBytes: s.size,
+		DeadLetterItems: len(deadLetters), DeadLetterBytes: deadLetterBytes,
+	}, nil
 }
 
 func (s *Store) pruneDeadLettersLocked() error {

@@ -1,0 +1,94 @@
+package cmd
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestAgentRuntimeSchemaReplacesTaskExecutorTables(t *testing.T) {
+	shared := mustReadContractFile(t, "../../manifest/sql/shared.sql")
+	public := mustReadContractFile(t, "../../manifest/sql/public.sql")
+
+	for _, required := range []string{
+		"CREATE TABLE shared.agent_runtime_environment",
+		"CREATE TABLE shared.agent_node",
+		"CREATE TABLE shared.agent_configuration",
+		"CREATE TABLE shared.agent_certificate_authority",
+		"CREATE TABLE shared.agent_node_certificate",
+		"CREATE TABLE shared.agent_diagnostic_sample",
+		"runtime_environment_id bigint NOT NULL",
+		"agent_selector jsonb DEFAULT '{}'::jsonb NOT NULL",
+	} {
+		if !strings.Contains(shared, required) {
+			t.Fatalf("missing Agent runtime schema contract %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"CREATE TABLE shared.job_executor_group",
+		"CREATE TABLE shared.job_agent",
+		"executor_group_id",
+		"#/views/task-center/agents/index.vue",
+		"job-center:executor-group:",
+		"job-center:agent:",
+	} {
+		if strings.Contains(shared, forbidden) {
+			t.Fatalf("legacy Task Center executor contract remains: %q", forbidden)
+		}
+	}
+
+	if !strings.Contains(public, "CREATE TABLE public.agent_identity_locator") {
+		t.Fatal("generic Agent identity locator is missing")
+	}
+	if strings.Contains(public, "job_agent_identity_locator") {
+		t.Fatal("Task-specific Agent locator must be removed")
+	}
+}
+
+func TestAgentManagerMenusCoverRuntimeNodesConfigurationAndDiagnostics(t *testing.T) {
+	shared := mustReadContractFile(t, "../../manifest/sql/shared.sql")
+	for _, required := range []string{
+		"'/agent-manager/environments'",
+		"'/agent-manager/nodes'",
+		"'/agent-manager/configuration'",
+		"'/agent-manager/diagnostics'",
+		"agent-manager:environment:list",
+		"agent-manager:node:list",
+		"agent-manager:configuration:list",
+		"agent-manager:diagnostic:list",
+	} {
+		if !strings.Contains(shared, required) {
+			t.Fatalf("missing Agent Manager menu or permission %q", required)
+		}
+	}
+}
+
+func TestAgentPrivateKeysAreCiphertextOnlyAtRest(t *testing.T) {
+	shared := strings.ToLower(mustReadContractFile(t, "../../manifest/sql/shared.sql"))
+	start := strings.Index(shared, "create table shared.agent_certificate_authority")
+	if start < 0 {
+		t.Fatal("Agent certificate authority table is missing")
+	}
+	end := strings.Index(shared[start:], ");")
+	if end < 0 {
+		t.Fatal("Agent certificate authority table is incomplete")
+	}
+	definition := shared[start : start+end]
+	if !strings.Contains(definition, "private_key_ciphertext") {
+		t.Fatal("encrypted CA private key column is missing")
+	}
+	for _, forbidden := range []string{"private_key_pem", "private_key_plaintext"} {
+		if strings.Contains(definition, forbidden) {
+			t.Fatalf("plaintext CA private key column is forbidden: %s", forbidden)
+		}
+	}
+}
+
+func mustReadContractFile(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}

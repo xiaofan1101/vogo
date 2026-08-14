@@ -26,7 +26,7 @@ type ConfigClusterColumns struct {
 	EnvironmentId string //
 	Code          string //
 	Name          string //
-	DataCenter    string //
+	DataCenter    string // 数据中心标识，空值表示默认数据中心
 	Status        string //
 	Sort          string //
 	CreatedBy     string //

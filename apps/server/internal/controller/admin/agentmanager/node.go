@@ -20,7 +20,7 @@ func (c *cAgentManager) NodeList(ctx context.Context, req *adminapi.NodeListReq)
 	for _, item := range data.Items {
 		items = append(items, adminapi.NodeItem{
 			Id: item.Id, EnvironmentId: item.RuntimeEnvironmentId, EnvironmentCode: item.EnvironmentCode,
-			EnvironmentName: item.EnvironmentName, AgentType: item.AgentType, AgentId: item.AgentId,
+			EnvironmentName: item.EnvironmentName, AgentType: item.AgentType, MachineId: item.MachineId, AgentId: item.AgentId,
 			Name: item.Name, Hostname: item.Hostname, Ip: item.Ip, Version: item.Version, Os: item.Os, Arch: item.Arch,
 			Labels: item.Labels, Capabilities: item.Capabilities, TotalSlots: item.TotalSlots,
 			AvailableSlots: item.AvailableSlots, ConfigRevision: item.ConfigRevision, Status: item.Status,
@@ -31,15 +31,9 @@ func (c *cAgentManager) NodeList(ctx context.Context, req *adminapi.NodeListReq)
 	return &adminapi.NodeListRes{Items: items, Total: data.Total}, nil
 }
 
-func (c *cAgentManager) NodeCredential(ctx context.Context, req *adminapi.NodeCredentialReq) (*adminapi.NodeCredentialRes, error) {
-	data, err := agentmanagerService.AgentManager().NodeCredential(ctx, agentmodel.NodeCredentialInput{
-		Id: req.Id, RuntimeEnvironmentId: req.EnvironmentId, AgentType: req.AgentType,
-		AgentId: req.AgentId, Name: req.Name, ExpiresAt: req.ExpiresAt,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &adminapi.NodeCredentialRes{Id: data.Id, TokenId: data.TokenId, Token: data.Token, CreatedAt: data.CreatedAt, ExpiresAt: data.ExpiresAt}, nil
+func (c *cAgentManager) NodeApprove(ctx context.Context, req *adminapi.NodeApproveReq) (*adminapi.NodeApproveRes, error) {
+	err := agentmanagerService.AgentManager().NodeApprove(ctx, agentmodel.NodeApproveInput{Id: req.Id})
+	return &adminapi.NodeApproveRes{}, err
 }
 
 func (c *cAgentManager) NodeStatus(ctx context.Context, req *adminapi.NodeStatusReq) (*adminapi.NodeStatusRes, error) {
@@ -55,23 +49,4 @@ func (c *cAgentManager) NodeDrain(ctx context.Context, req *adminapi.NodeDrainRe
 func (c *cAgentManager) NodeDelete(ctx context.Context, req *adminapi.NodeDeleteReq) (*adminapi.NodeDeleteRes, error) {
 	err := agentmanagerService.AgentManager().NodeDelete(ctx, req.Id)
 	return &adminapi.NodeDeleteRes{}, err
-}
-
-func (c *cAgentManager) NodeCertificateIssue(ctx context.Context, req *adminapi.NodeCertificateIssueReq) (*adminapi.NodeCertificateIssueRes, error) {
-	data, err := agentmanagerService.AgentManager().NodeCertificateIssue(ctx, agentmodel.NodeCertificateIssueInput{
-		NodeId: req.NodeId, CertificateAuthorityId: req.CertificateAuthorityId, ValidityDays: req.ValidityDays,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &adminapi.NodeCertificateIssueRes{
-		CertificateId: data.CertificateId, CertificatePem: data.CertificatePem,
-		PrivateKeyPem: data.PrivateKeyPem, Fingerprint: data.Fingerprint,
-		SerialNumber: data.SerialNumber, NotAfter: data.NotAfter,
-	}, nil
-}
-
-func (c *cAgentManager) NodeCertificateRevoke(ctx context.Context, req *adminapi.NodeCertificateRevokeReq) (*adminapi.NodeCertificateRevokeRes, error) {
-	err := agentmanagerService.AgentManager().NodeCertificateRevoke(ctx, agentmodel.NodeCertificateRevokeInput{CertificateId: req.CertificateId})
-	return &adminapi.NodeCertificateRevokeRes{}, err
 }

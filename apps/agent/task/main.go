@@ -44,7 +44,13 @@ func main() {
 		fmt.Println("healthy")
 		return
 	}
-	api, err := client.New(cfg.Server, cfg.Agent.Environment, cfg.Agent.ID)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := client.EnsureCredentials(ctx, cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID); err != nil {
+		logger.Error("enroll Agent credentials failed", "error", err)
+		os.Exit(1)
+	}
+	api, err := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID)
 	if err != nil {
 		logger.Error("create scheduler client failed", "error", err)
 		os.Exit(1)
@@ -72,8 +78,6 @@ func main() {
 		logger.Error("create agent manager failed", "error", err)
 		os.Exit(1)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	if err := manager.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("agent stopped", "error", err)
 		os.Exit(1)
@@ -93,11 +97,18 @@ func buildRegistry(cfg config.Config) (*executor.Registry, error) {
 }
 
 func healthCheck(cfg config.Config) error {
-	if _, err := cfg.TokenProvider()(); err != nil {
-		return err
-	}
-	if _, err := client.New(cfg.Server, cfg.Agent.Environment, cfg.Agent.ID); err != nil {
-		return err
+	_, tokenErr := cfg.TokenProvider()()
+	_, clientErr := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID)
+	if tokenErr != nil || clientErr != nil {
+		if !cfg.Server.AutomaticEnrollmentConfigured() {
+			if tokenErr != nil {
+				return tokenErr
+			}
+			return clientErr
+		}
+		if err := client.ValidateEnrollmentConfiguration(cfg.Server, cfg.Agent.TenantID, cfg.Agent.MachineID, cfg.Agent.ID); err != nil {
+			return err
+		}
 	}
 	if _, err := buildRegistry(cfg); err != nil {
 		return err

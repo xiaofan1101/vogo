@@ -14,6 +14,35 @@ function leafKeys(value: unknown, prefix = ''): string[] {
 }
 
 describe('agent manager architecture contract', () => {
+  it('provisions nodes by automatic configuration enrollment instead of node-page credentials', () => {
+    const api = source('src/api/agent-manager/index.ts');
+    const nodes = source('src/views/agent-manager/nodes/index.vue');
+    const configuration = source('src/views/agent-manager/configuration/index.vue');
+
+    expect(api).toContain('issueAgentEnrollmentTicketApi');
+    expect(api).not.toContain('generateAgentNodeCredentialApi');
+    expect(api).not.toContain('issueAgentNodeCertificateApi');
+    expect(nodes).not.toContain('nodes/credential');
+    expect(nodes).not.toContain('issueCertificate');
+    expect(configuration).toContain('certificateValidityDays');
+    expect(configuration).toContain('certificateAuthorityId');
+    expect(configuration).toContain(':max="3650"');
+  });
+
+  it('keeps Task execution policy out of common Agent configuration', () => {
+    const api = source('src/api/agent-manager/index.ts');
+    const configuration = source('src/views/agent-manager/configuration/index.vue');
+    for (const field of [
+      'blockStrategy',
+      'maxConcurrency',
+      'routeStrategy',
+      'settingsText',
+      'trustedExecution',
+    ]) {
+      expect(configuration).not.toContain(field);
+    }
+    expect(api).not.toContain('trustedExecution: boolean');
+  });
   it('uses dedicated APIs and four nested management pages', () => {
     const api = source('src/api/agent-manager/index.ts');
     for (const endpoint of [
@@ -58,30 +87,39 @@ describe('agent manager architecture contract', () => {
       expect(api).toContain(`'${channel}'`);
     }
     expect(page).toContain('agent-manager:connection:list');
-    expect(page).toContain('`${item.environmentId}:${item.agentType}:${item.agentId}`');
+    expect(page).toContain(
+      '`${item.environmentId}:${item.machineId}:${item.agentType}:${item.agentId}`',
+    );
     expect(page).toContain('total: 6');
   });
 
-  it('keeps CA private keys write-only and one-time node secrets ephemeral', () => {
+  it('keeps CA private keys write-only and the displayed enrollment token ephemeral', () => {
     const configuration = source('src/views/agent-manager/configuration/index.vue');
     const nodes = source('src/views/agent-manager/nodes/index.vue');
     expect(configuration).toContain('privateKeyPem');
     expect(configuration).toContain('certificatePem');
     expect(configuration).not.toContain('record.privateKeyPem');
     expect(configuration).not.toContain('privateKeyCiphertext');
-    expect(nodes).toContain('credentialResult.value = undefined');
-    expect(nodes).toContain('certificateResult.value = undefined');
-    expect(nodes).toContain('agent-manager.nodes.secretOnce');
-    expect(nodes).toContain('agent-manager.nodes.certificateOnce');
+    expect(configuration).toContain("enrollmentTicket.value = ''");
+    expect(configuration).toContain('agent-manager.configuration.enrollmentTicketOnce');
+    expect(nodes).not.toContain('privateKeyPem');
+    expect(nodes).not.toContain('bearerToken');
+  });
+
+  it('uses machine and agent instance identities and explicitly approves ticketless nodes', () => {
+    const api = source('src/api/agent-manager/index.ts');
+    const nodes = source('src/views/agent-manager/nodes/index.vue');
+    expect(api).toContain('machineId: string');
+    expect(api).toContain('approveAgentNodeApi');
+    expect(nodes).toContain('agent-manager:node:approve');
+    expect(nodes).toContain("record.status === 'pending'");
+    expect(nodes).toContain('record.machineId');
   });
 
   it('wires configuration acknowledgement and performance diagnostics UI contracts', () => {
     const api = source('src/api/agent-manager/index.ts');
-    const configuration = source('src/views/agent-manager/configuration/index.vue');
     const diagnostics = source('src/views/agent-manager/diagnostics/index.vue');
     expect(api).toContain('configRevision: string');
-    expect(configuration).toContain('diagnosticIntervalSeconds');
-    expect(configuration).toContain('diagnosticRetentionDays');
     for (const metric of [
       'cpuPercent',
       'memoryBytes',

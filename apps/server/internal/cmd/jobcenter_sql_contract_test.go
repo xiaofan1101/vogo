@@ -17,7 +17,7 @@ func TestAgentRuntimeAndJobCenterSchemasAreTenantScoped(t *testing.T) {
 			t.Assert(strings.Contains(publicSQL, "CREATE TABLE public."+table), true)
 		}
 		for _, table := range []string{
-			"agent_runtime_environment", "agent_configuration", "agent_node",
+			"agent_runtime_environment", "agent_configuration", "agent_enrollment_ticket", "agent_node",
 			"agent_certificate_authority", "agent_node_certificate", "agent_diagnostic_sample",
 			"job_definition", "job_dependency", "job_execution", "job_execution_shard",
 			"job_execution_attempt", "job_log_chunk", "job_alert_rule", "job_alert_event",
@@ -81,14 +81,20 @@ func TestAgentManagerAndJobCenterMenusAreSeeded(t *testing.T) {
 			"#/views/agent-manager/nodes/index.vue",
 			"#/views/agent-manager/configuration/index.vue",
 			"#/views/agent-manager/diagnostics/index.vue",
-			"'agent-manager:environment:manage'", "'agent-manager:node:credential'",
+			"'agent-manager:environment:manage'", "'agent-manager:node:list'",
 			"'agent-manager:configuration:manage'", "'agent-manager:ca:manage'",
 			"'agent-manager:diagnostic:list'", "'job-center:job:script'",
 			"'JobCenterAlertList', '查看告警规则与投递记录'",
+			"'JobCenterConfiguration', 'Task Agent 配置', '/task-center/configuration'",
+			"#/views/task-center/configuration/index.vue",
+			"'job-center:configuration:list'", "'job-center:configuration:manage'",
 		} {
 			t.Assert(strings.Contains(sharedSQL, required), true)
 		}
-		for _, removed := range []string{"#/views/task-center/agents/index.vue", "'job-center:agent:", "'job-center:executor-group:"} {
+		for _, removed := range []string{
+			"#/views/task-center/agents/index.vue", "'job-center:agent:", "'job-center:executor-group:",
+			"'agent-manager:node:credential'", "'agent-manager:node:certificate'",
+		} {
 			t.Assert(strings.Contains(sharedSQL, removed), false)
 		}
 	})

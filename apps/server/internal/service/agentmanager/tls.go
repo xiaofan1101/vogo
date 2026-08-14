@@ -13,10 +13,12 @@ func loadMutualTLSConfig(config Config) (*tls.Config, error) {
 	}
 	return &tls.Config{
 		Certificates: []tls.Certificate{certificate},
-		// Tenant/environment CA roots are stored in the database. TLS still
-		// requires proof of possession of a client key; the HTTP upgrade handler
-		// verifies the presented chain against the authenticated environment CA.
-		ClientAuth: tls.RequireAnyClientCert,
+		// Tenant/environment CA roots are stored in the database. The TLS layer
+		// requests a client certificate so the enrollment endpoint can bootstrap
+		// without one. Every WebSocket upgrade separately requires proof of the
+		// client key and verifies the chain against the authenticated environment
+		// CA before any protocol message is handled.
+		ClientAuth: tls.RequestClientCert,
 		MinVersion: tls.VersionTLS13,
 		NextProtos: []string{"http/1.1"},
 	}, nil

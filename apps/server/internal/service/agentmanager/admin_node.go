@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -15,8 +14,6 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	coreService "vogo/internal/service"
-	"vogo/internal/service/jobcenter"
-	"vogo/utility"
 )
 
 func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) (*agentmodel.NodeListOutput, error) {
@@ -29,7 +26,8 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=n.tenant_id AND e.id=n.runtime_environment_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.deleted_at IS NULL")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where("n.agent_id ILIKE ? OR n.name ILIKE ? OR n.hostname ILIKE ?", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
+		model = model.Where("n.machine_id ILIKE ? OR n.agent_id ILIKE ? OR n.name ILIKE ? OR n.hostname ILIKE ?",
+			"%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
 	}
 	if input.RuntimeEnvironmentId > 0 {
 		model = model.Where("n.runtime_environment_id", input.RuntimeEnvironmentId)
@@ -66,7 +64,7 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		items = append(items, agentmodel.NodeItem{
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
-			AgentType: row.AgentType, AgentId: row.AgentId, Name: row.Name, Hostname: row.Hostname,
+			AgentType: row.AgentType, MachineId: row.MachineId, AgentId: row.AgentId, Name: row.Name, Hostname: row.Hostname,
 			Ip: row.Ip, Version: row.Version, Os: row.Os, Arch: row.Arch, Labels: labels,
 			Capabilities: capabilities, TotalSlots: row.TotalSlots, AvailableSlots: row.AvailableSlots,
 			ConfigRevision: row.ConfigRevision, Status: row.Status, RegisteredAt: formatDBTime(row.RegisteredAt),
@@ -75,115 +73,6 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		})
 	}
 	return &agentmodel.NodeListOutput{Items: items, Total: total}, nil
-}
-
-func (s *Service) NodeCredential(ctx context.Context, input agentmodel.NodeCredentialInput) (*agentmodel.NodeCredentialOutput, error) {
-	if err := requireAllDataScope(ctx); err != nil {
-		return nil, err
-	}
-	if err := validateNodeCredentialInput(input); err != nil {
-		return nil, err
-	}
-	tenantID := tenantIDFromContext(ctx)
-	credential, err := jobcenter.GenerateCredential(jobcenter.AgentTokenPrefix)
-	if err != nil {
-		return nil, err
-	}
-	expiresAt, err := parseOptionalTime(input.ExpiresAt, "凭证过期时间")
-	if err != nil {
-		return nil, err
-	}
-	now := gtime.Now()
-	output := &agentmodel.NodeCredentialOutput{
-		TokenId: credential.TokenID, Token: credential.Token, CreatedAt: formatDBTime(now),
-		ExpiresAt: formatDBTime(expiresAt),
-	}
-	var disconnect *agentmodel.Identity
-	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		if input.Id == 0 {
-			var environment entity.AgentRuntimeEnvironment
-			if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-				Where(do.AgentRuntimeEnvironment{Id: input.RuntimeEnvironmentId, TenantId: tenantID, Status: "enabled"}).
-				Where("deleted_at IS NULL").LockUpdate().Scan(&environment)); err != nil {
-				return err
-			}
-			if environment.Id == 0 {
-				return adminBusinessError("运行环境不存在或未启用")
-			}
-			configuration, err := lockEnabledConfiguration(txCtx, tx, tenantID, input.RuntimeEnvironmentId, input.AgentType)
-			if err != nil {
-				return err
-			}
-			if err = validateTrustedCredentialPermission(ctx, configuration.TrustedExecution); err != nil {
-				return err
-			}
-			input.Id = utility.GenID()
-			if _, err = tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Data(do.AgentNode{
-				Id: input.Id, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
-				AgentType: input.AgentType, AgentId: input.AgentId, Name: input.Name,
-				TokenId: credential.TokenID, SecretHash: credential.SecretHash,
-				Labels: emptyJSONObject(), Capabilities: emptyJSONArray(), TotalSlots: 1, AvailableSlots: 0,
-				Status: "pending", CredentialExpiresAt: expiresAt, CreatedBy: userIDFromContext(ctx), UpdatedBy: userIDFromContext(ctx),
-			}).Insert(); err != nil {
-				return err
-			}
-			if _, err = tx.ExecContext(txCtx, `INSERT INTO public.agent_identity_locator
-				(token_id,tenant_id,runtime_environment_id,node_id,agent_type,status,created_at,updated_at)
-				VALUES($1,$2,$3,$4,$5,'active',NOW(),NOW())`,
-				credential.TokenID, tenantID, input.RuntimeEnvironmentId, input.Id, input.AgentType); err != nil {
-				return err
-			}
-			output.Id = input.Id
-			return nil
-		}
-
-		var node entity.AgentNode
-		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
-			return err
-		}
-		if node.Id == 0 {
-			return adminBusinessError("Agent 节点不存在")
-		}
-		if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
-			return err
-		}
-		configuration, err := lockEnabledConfiguration(txCtx, tx, tenantID, node.RuntimeEnvironmentId, node.AgentType)
-		if err != nil {
-			return err
-		}
-		if err = validateTrustedCredentialPermission(ctx, configuration.TrustedExecution); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(txCtx, "DELETE FROM public.agent_identity_locator WHERE token_id=$1 AND tenant_id=$2", node.TokenId, tenantID); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(txCtx, `INSERT INTO public.agent_identity_locator
-			(token_id,tenant_id,runtime_environment_id,node_id,agent_type,status,created_at,updated_at)
-			VALUES($1,$2,$3,$4,$5,'active',NOW(),NOW())`,
-			credential.TokenID, tenantID, node.RuntimeEnvironmentId, node.Id, node.AgentType); err != nil {
-			return err
-		}
-		if _, err = tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).Data(do.AgentNode{
-			TokenId: credential.TokenID, SecretHash: credential.SecretHash, CredentialExpiresAt: expiresAt,
-			Status: "offline", AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx),
-		}).Update(); err != nil {
-			return err
-		}
-		output.Id = node.Id
-		disconnect = &agentmodel.Identity{
-			TenantId: tenantID, RuntimeEnvironmentId: node.RuntimeEnvironmentId,
-			AgentType: node.AgentType, AgentId: node.AgentId,
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	if disconnect != nil {
-		s.registry.Disconnect(disconnect.TenantId, disconnect.RuntimeEnvironmentId, disconnect.AgentType, disconnect.AgentId)
-	}
-	return output, nil
 }
 
 func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInput) error {
@@ -209,6 +98,9 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 			if node.Status == "revoked" {
 				return adminBusinessError("已撤销的 Agent 节点不能重新启用，请重新创建凭证")
 			}
+			if node.Status == "pending" {
+				return adminBusinessError("待审核 Agent 必须通过批准操作启用")
+			}
 			status, locatorStatus = "offline", "active"
 		} else if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
 			return err
@@ -227,6 +119,67 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 		s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
 	}
 	return err
+}
+
+func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveInput) error {
+	if err := requireAllDataScope(ctx); err != nil {
+		return err
+	}
+	if err := ensurePositiveID(input.Id, "Agent 节点 ID"); err != nil {
+		return err
+	}
+	tenantID := tenantIDFromContext(ctx)
+	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		var node entity.AgentNode
+		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
+			return err
+		}
+		if node.Id == 0 {
+			return adminBusinessError("Agent 节点不存在")
+		}
+		if node.Status != "pending" {
+			return adminBusinessError("只有待审核 Agent 节点可以批准")
+		}
+		if node.CredentialExpiresAt == nil || !node.CredentialExpiresAt.After(gtime.Now()) {
+			return adminBusinessError("Agent 节点凭证已过期，请让 Agent 重新接入")
+		}
+		var trust struct {
+			Count int `json:"count"`
+		}
+		if err := tx.Ctx(txCtx).Raw(`
+			SELECT COUNT(*) AS count
+			  FROM agent_node_certificate nc
+			  JOIN agent_certificate_authority ca
+			    ON ca.tenant_id=nc.tenant_id AND ca.id=nc.certificate_authority_id
+			   AND ca.status='enabled' AND ca.deleted_at IS NULL
+			  JOIN agent_configuration c
+			    ON c.tenant_id=nc.tenant_id AND c.runtime_environment_id=nc.runtime_environment_id
+			   AND c.agent_type=$3 AND c.status='enabled' AND c.deleted_at IS NULL
+			 WHERE nc.tenant_id=$1 AND nc.node_id=$2 AND nc.status='enabled'
+			   AND nc.not_before<=NOW() AND nc.not_after>NOW() AND nc.deleted_at IS NULL
+		`, tenantID, node.Id, node.AgentType).Scan(&trust); err != nil {
+			return err
+		}
+		if trust.Count != 1 {
+			return adminBusinessError("Agent 证书、CA 或配置已失效，请让 Agent 重新接入")
+		}
+		if _, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{Id: node.Id, TenantId: tenantID, Status: "pending"}).
+			Data(do.AgentNode{Status: "offline", AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(txCtx, `UPDATE public.agent_identity_locator
+			SET status='active',updated_at=NOW() WHERE token_id=$1 AND tenant_id=$2 AND node_id=$3 AND status='disabled'`,
+			node.TokenId, tenantID, node.Id)
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return adminBusinessError("Agent 身份定位记录无效，请让 Agent 重新接入")
+		}
+		return nil
+	})
 }
 
 func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput) error {
@@ -301,55 +254,6 @@ func (s *Service) NodeDelete(ctx context.Context, id int64) error {
 		s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
 	}
 	return err
-}
-
-func validateNodeCredentialInput(input agentmodel.NodeCredentialInput) error {
-	if input.Id > 0 {
-		if strings.TrimSpace(input.ExpiresAt) != "" {
-			_, err := parseOptionalTime(input.ExpiresAt, "凭证过期时间")
-			return err
-		}
-		return nil
-	}
-	if input.RuntimeEnvironmentId <= 0 || input.AgentType != agentmodel.AgentTypeTask {
-		return adminInputError("运行环境或 Agent 类型无效")
-	}
-	if !safeEnvelopeIDPattern.MatchString(strings.TrimSpace(input.AgentId)) {
-		return adminInputError("Agent ID 只能使用 1-128 位 ASCII 字母、数字、点、下划线、冒号和短横线")
-	}
-	if len([]rune(strings.TrimSpace(input.Name))) > 128 {
-		return adminInputError("Agent 名称不能超过 128 个字符")
-	}
-	_, err := parseOptionalTime(input.ExpiresAt, "凭证过期时间")
-	return err
-}
-
-func parseOptionalTime(value, name string) (*gtime.Time, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return nil, nil
-	}
-	parsed, err := time.Parse(time.RFC3339, value)
-	if err != nil {
-		return nil, adminInputError(name + "必须为 RFC3339 时间")
-	}
-	if !parsed.After(time.Now()) {
-		return nil, adminInputError(name + "必须晚于当前时间")
-	}
-	return gtime.New(parsed), nil
-}
-
-func lockEnabledConfiguration(ctx context.Context, tx gdb.TX, tenantID string, environmentID int64, agentType string) (*entity.AgentConfiguration, error) {
-	var row entity.AgentConfiguration
-	if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
-		Where(do.AgentConfiguration{TenantId: tenantID, RuntimeEnvironmentId: environmentID, AgentType: agentType, Status: "enabled"}).
-		Where("deleted_at IS NULL").LockUpdate().Scan(&row)); err != nil {
-		return nil, err
-	}
-	if row.Id == 0 {
-		return nil, adminBusinessError("Agent 配置不存在或未启用")
-	}
-	return &row, nil
 }
 
 func validateTrustedCredentialPermission(ctx context.Context, trusted bool) error {

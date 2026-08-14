@@ -105,6 +105,7 @@ func (s *Service) Start(ctx context.Context) error {
 		return gerror.Wrap(err, "Agent Manager 监听端口失败")
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc(enrollmentPath, s.handleEnrollment)
 	mux.HandleFunc(websocketPathPrefix, s.handleWebSocket)
 	server := &http.Server{
 		Handler:           mux,
@@ -188,6 +189,8 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 	}
 	agentType := strings.TrimSpace(request.Header.Get("X-Agent-Type"))
 	agentID := strings.TrimSpace(request.Header.Get("X-Agent-ID"))
+	machineID := strings.TrimSpace(request.Header.Get("X-Agent-Machine-ID"))
+	tenantID := strings.TrimSpace(request.Header.Get("X-Agent-Tenant-ID"))
 	environment := strings.TrimSpace(request.Header.Get("X-Agent-Environment"))
 	if request.Header.Get("Origin") != "" {
 		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "browser_origin", nil)
@@ -204,7 +207,8 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 		http.Error(response, "agent protocol upgrade required", http.StatusUpgradeRequired)
 		return
 	}
-	if !safeEnvelopeIDPattern.MatchString(environment) || !safeEnvelopeIDPattern.MatchString(agentType) || !safeEnvelopeIDPattern.MatchString(agentID) {
+	if tenantID == "" || !safeEnvelopeIDPattern.MatchString(environment) || !safeEnvelopeIDPattern.MatchString(machineID) ||
+		!safeEnvelopeIDPattern.MatchString(agentType) || !safeEnvelopeIDPattern.MatchString(agentID) {
 		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "invalid_agent_identity", nil)
 		http.Error(response, "invalid agent identity", http.StatusBadRequest)
 		return
@@ -228,8 +232,9 @@ func (s *Service) handleWebSocket(response http.ResponseWriter, request *http.Re
 		return
 	}
 	certificate := request.TLS.PeerCertificates[0]
-	if identity.AgentType != agentType || identity.AgentId != agentID || identity.EnvironmentCode != environment ||
-		!certificateMatchesAgent(certificate, identity.TenantId, identity.EnvironmentCode, identity.AgentType, identity.AgentId) {
+	if identity.TenantId != tenantID || identity.MachineId != machineID || identity.AgentType != agentType ||
+		identity.AgentId != agentID || identity.EnvironmentCode != environment ||
+		!certificateMatchesAgent(certificate, identity.TenantId, identity.EnvironmentCode, identity.MachineId, identity.AgentType, identity.AgentId) {
 		logAgentHandshakeFailure(request, channel, agentType, agentID, environment, "certificate_identity_mismatch", nil)
 		http.Error(response, "client certificate identity mismatch", http.StatusForbidden)
 		return

@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	Version                  = "4"
+	Version                  = "1"
 	MaxAgentSlots            = 1000
 	MaxControlCommands       = MaxAgentSlots + 1
 	MaxLogChunkBytes         = 64 * 1024

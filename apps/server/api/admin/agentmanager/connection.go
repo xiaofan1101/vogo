@@ -11,6 +11,7 @@ type ChannelItem struct {
 }
 
 type ConnectionItem struct {
+	MachineId              string        `json:"machineId"`
 	AgentId                string        `json:"agentId"`
 	AgentType              string        `json:"agentType"`
 	EnvironmentId          int64         `json:"environmentId,string"`

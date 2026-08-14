@@ -14,7 +14,6 @@ import (
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
-	coreService "vogo/internal/service"
 	"vogo/utility"
 )
 
@@ -125,15 +124,12 @@ func (s *Service) PlatformRuntimeEnvironmentList(ctx context.Context, input agen
 func (s *Service) RuntimeEnvironmentOptions(ctx context.Context) ([]agentmodel.RuntimeEnvironmentOption, error) {
 	tenantID := tenantIDFromContext(ctx)
 	var rows []struct {
-		Id               int64  `json:"id"`
-		Code             string `json:"code"`
-		Name             string `json:"name"`
-		IsDefault        bool   `json:"is_default"`
-		TrustedExecution bool   `json:"trusted_execution"`
+		Id        int64  `json:"id"`
+		Code      string `json:"code"`
+		Name      string `json:"name"`
+		IsDefault bool   `json:"is_default"`
 	}
-	if err := dao.AgentRuntimeEnvironment.Ctx(ctx).As("e").
-		Fields("e.id,e.code,e.name,e.is_default,COALESCE(c.trusted_execution,false) AS trusted_execution").
-		LeftJoin(dao.AgentConfiguration.Table()+" c", "c.tenant_id=e.tenant_id AND c.runtime_environment_id=e.id AND c.agent_type='task' AND c.status='enabled' AND c.deleted_at IS NULL").
+	if err := dao.AgentRuntimeEnvironment.Ctx(ctx).As("e").Fields("e.id,e.code,e.name,e.is_default").
 		Where("e.tenant_id", tenantID).Where("e.status", "enabled").Where("e.deleted_at IS NULL").
 		Order("e.is_default DESC,e.created_at ASC").Scan(&rows); err != nil {
 		return nil, err
@@ -141,7 +137,7 @@ func (s *Service) RuntimeEnvironmentOptions(ctx context.Context) ([]agentmodel.R
 	items := make([]agentmodel.RuntimeEnvironmentOption, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, agentmodel.RuntimeEnvironmentOption{
-			Id: row.Id, Code: row.Code, Name: row.Name, IsDefault: row.IsDefault, TrustedExecution: row.TrustedExecution,
+			Id: row.Id, Code: row.Code, Name: row.Name, IsDefault: row.IsDefault,
 		})
 	}
 	return items, nil
@@ -388,12 +384,16 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 		if err != nil {
 			return nil, err
 		}
+		_, authorityID, validityDays, err := splitEnrollmentSettings(settings)
+		if err != nil {
+			return nil, err
+		}
 		items = append(items, agentmodel.ConfigurationItem{
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId, EnvironmentCode: row.EnvironmentCode,
-			EnvironmentName: row.EnvironmentName, AgentType: row.AgentType, RouteStrategy: row.RouteStrategy,
-			BlockStrategy: row.BlockStrategy, MaxConcurrency: row.MaxConcurrency, TrustedExecution: row.TrustedExecution,
-			Settings: settings, SecretSettings: summarizeSecretSettings(secretSettings),
-			Revision: row.Revision, Status: row.Status, UpdatedAt: formatDBTime(row.UpdatedAt),
+			EnvironmentName: row.EnvironmentName, AgentType: row.AgentType,
+			CertificateAuthorityId: authorityID, CertificateValidityDays: validityDays,
+			SecretSettings: summarizeSecretSettings(secretSettings),
+			Revision:       row.Revision, Status: row.Status, UpdatedAt: formatDBTime(row.UpdatedAt),
 		})
 	}
 	return &agentmodel.ConfigurationListOutput{Items: items, Total: total}, nil
@@ -405,15 +405,6 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 	}
 	if err := validateConfigurationInput(input); err != nil {
 		return 0, err
-	}
-	if input.TrustedExecution {
-		allowed, err := coreService.Menu().HasAnyAccessCode(ctx, userIDFromContext(ctx), []string{"job-center:job:script"})
-		if err != nil {
-			return 0, err
-		}
-		if !allowed {
-			return 0, adminPermissionError("启用可信执行需要脚本任务管理权限")
-		}
 	}
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
@@ -427,9 +418,6 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 	}
 	requestedID := input.Id
 	configurationID := utility.GenID()
-	if input.Settings == nil {
-		input.Settings = map[string]any{}
-	}
 	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var environment entity.AgentRuntimeEnvironment
 		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
@@ -438,6 +426,16 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		}
 		if environment.Id == 0 {
 			return adminBusinessError("运行环境不存在")
+		}
+		var authority entity.AgentCertificateAuthority
+		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+			Where(do.AgentCertificateAuthority{Id: input.CertificateAuthorityId, TenantId: tenantID,
+				RuntimeEnvironmentId: input.RuntimeEnvironmentId, Status: "enabled"}).
+			Where("deleted_at IS NULL").Scan(&authority)); err != nil {
+			return err
+		}
+		if authority.Id == 0 {
+			return adminBusinessError("客户端证书 CA 不存在、未启用或不属于该运行环境")
 		}
 		var existing entity.AgentConfiguration
 		query := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Where(do.AgentConfiguration{TenantId: tenantID}).Where("deleted_at IS NULL")
@@ -451,18 +449,6 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		}
 		if existing.Id > 0 && (existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId || existing.AgentType != input.AgentType) {
 			return adminBusinessError("已有 Agent 配置的运行环境和类型不能修改")
-		}
-		if existing.Id > 0 && existing.TrustedExecution && !input.TrustedExecution {
-			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
-				Where(do.JobDefinition{TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId}).
-				WhereIn("handler_type", []string{"command", "shell", "python", "nodejs", "php", "powershell"}).
-				Where("deleted_at IS NULL").Count()
-			if err != nil {
-				return err
-			}
-			if count > 0 {
-				return adminBusinessError("运行环境仍有脚本或命令任务，不能关闭可信执行")
-			}
 		}
 		if existing.Id > 0 && existing.Status == "enabled" && status == "disabled" {
 			if err := ensureNoActiveEnvironmentExecutions(txCtx, tx, tenantID, input.RuntimeEnvironmentId); err != nil {
@@ -482,6 +468,13 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		if err != nil {
 			return err
 		}
+		publicSettings, _, _, err := splitEnrollmentSettings(existingSettings)
+		if err != nil {
+			return err
+		}
+		if existing.Id == 0 {
+			publicSettings = map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}
+		}
 		secretInput := input.SecretSettings
 		if secretInput == nil {
 			secretInput = make([]agentmodel.SecretSettingSaveInput, 0)
@@ -500,16 +493,17 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		if err != nil {
 			return err
 		}
-		if err = validateSecretSettingCollisions(input.Settings, summarizeSecretSettings(storedSecrets)); err != nil {
+		managedSettings := storeEnrollmentSettings(publicSettings, input.CertificateAuthorityId, input.CertificateValidityDays)
+		if err = validateSecretSettingCollisions(publicSettings, summarizeSecretSettings(storedSecrets)); err != nil {
 			return err
 		}
-		settings := gjson.New(storeSecretSettings(input.Settings, storedSecrets))
+		settings := gjson.New(storeSecretSettings(managedSettings, storedSecrets))
 		if existing.Id == 0 {
 			input.Id = configurationID
 			_, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).Data(do.AgentConfiguration{
 				Id: input.Id, TenantId: tenantID, RuntimeEnvironmentId: input.RuntimeEnvironmentId,
-				AgentType: input.AgentType, RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
-				MaxConcurrency: input.MaxConcurrency, TrustedExecution: input.TrustedExecution, Settings: settings,
+				AgentType: input.AgentType, RouteStrategy: "round_robin", BlockStrategy: "serial",
+				MaxConcurrency: 100, TrustedExecution: false, Settings: settings,
 				Revision: 1, Status: status, CreatedBy: userID, UpdatedBy: userID,
 			}).Insert()
 			return err
@@ -517,8 +511,6 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		input.Id = existing.Id
 		_, err = tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{Id: existing.Id, TenantId: tenantID}).Data(do.AgentConfiguration{
-			RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
-			MaxConcurrency: input.MaxConcurrency, TrustedExecution: input.TrustedExecution,
 			Settings: settings, Revision: existing.Revision + 1, Status: status, UpdatedBy: userID,
 		}).Update()
 		return err
@@ -530,63 +522,10 @@ func validateConfigurationInput(input agentmodel.ConfigurationSaveInput) error {
 	if input.RuntimeEnvironmentId <= 0 || input.AgentType != agentmodel.AgentTypeTask {
 		return adminInputError("Agent 配置的运行环境或类型无效")
 	}
-	if !allowedRouteStrategy(input.RouteStrategy) || !allowedBlockStrategy(input.BlockStrategy) {
-		return adminInputError("Agent 路由或阻塞策略无效")
-	}
-	if input.MaxConcurrency < 1 || input.MaxConcurrency > 100000 {
-		return adminInputError("Agent 最大并发必须在 1 到 100000 之间")
-	}
-	if input.Settings == nil {
-		input.Settings = map[string]any{}
-	}
-	raw, err := json.Marshal(input.Settings)
-	if err != nil || len(raw) > 64*1024 {
-		return adminInputError("Agent 配置必须是不超过 64 KiB 的 JSON 对象")
-	}
-	if value, ok := integerSetting(input.Settings, "diagnosticIntervalSeconds"); ok && (value < 5 || value > 3600) {
-		return adminInputError("诊断上报间隔必须在 5 到 3600 秒之间")
-	}
-	if value, ok := integerSetting(input.Settings, "diagnosticRetentionDays"); ok && (value < 1 || value > 365) {
-		return adminInputError("诊断数据保留天数必须在 1 到 365 之间")
+	if input.CertificateAuthorityId <= 0 || input.CertificateValidityDays < 1 || input.CertificateValidityDays > maxCertificateValidityDays {
+		return adminInputError("客户端证书 CA 或证书有效期无效")
 	}
 	return nil
-}
-
-func integerSetting(settings map[string]any, key string) (int, bool) {
-	value, exists := settings[key]
-	if !exists {
-		return 0, false
-	}
-	switch typed := value.(type) {
-	case int:
-		return typed, true
-	case float64:
-		if typed == float64(int(typed)) {
-			return int(typed), true
-		}
-	case json.Number:
-		parsed, err := typed.Int64()
-		return int(parsed), err == nil
-	}
-	return 0, true
-}
-
-func allowedRouteStrategy(value string) bool {
-	switch value {
-	case "first", "last", "round_robin", "random", "consistent_hash", "lfu", "lru", "failover", "busyover", "sharding_broadcast":
-		return true
-	default:
-		return false
-	}
-}
-
-func allowedBlockStrategy(value string) bool {
-	switch value {
-	case "serial", "discard_later", "cover_early":
-		return true
-	default:
-		return false
-	}
 }
 
 func jsonObject(value *gjson.Json) (map[string]any, error) {

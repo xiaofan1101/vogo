@@ -58,6 +58,7 @@ var tenantScopedTables = []string{
 	"config_instance",
 	"agent_runtime_environment",
 	"agent_configuration",
+	"agent_enrollment_ticket",
 	"agent_node",
 	"agent_certificate_authority",
 	"agent_node_certificate",

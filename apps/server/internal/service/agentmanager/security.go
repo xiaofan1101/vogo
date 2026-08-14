@@ -20,14 +20,15 @@ const internalWireErrorMessage = "系统内部错误，请稍后重试"
 
 var safeEnvelopeIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
-func certificateMatchesAgent(certificate *x509.Certificate, tenantID, environment, agentType, agentID string) bool {
-	if certificate == nil || strings.TrimSpace(tenantID) == "" || strings.TrimSpace(environment) == "" || strings.TrimSpace(agentType) == "" || strings.TrimSpace(agentID) == "" {
+func certificateMatchesAgent(certificate *x509.Certificate, tenantID, environment, machineID, agentType, agentID string) bool {
+	if certificate == nil || strings.TrimSpace(tenantID) == "" || strings.TrimSpace(environment) == "" ||
+		strings.TrimSpace(machineID) == "" || strings.TrimSpace(agentType) == "" || strings.TrimSpace(agentID) == "" {
 		return false
 	}
 	expectedTenantURI := (&url.URL{
 		Scheme: "spiffe",
 		Host:   "vogo",
-		Path:   "/tenant/" + tenantID + "/environment/" + environment + "/agent/" + agentType + "/" + agentID,
+		Path:   "/tenant/" + tenantID + "/environment/" + environment + "/machine/" + machineID + "/agent/" + agentType + "/" + agentID,
 	}).String()
 	for _, uri := range certificate.URIs {
 		if uri == nil {

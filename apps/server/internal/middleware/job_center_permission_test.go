@@ -12,12 +12,15 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 		codes  []string
 	}{
 		{http.MethodGet, "/admin/job-center/overview", []string{"job-center:overview:view"}},
+		{http.MethodGet, "/admin/job-center/agent-configurations", []string{"job-center:configuration:list"}},
+		{http.MethodPost, "/admin/job-center/agent-configurations/save", []string{"job-center:configuration:manage"}},
 		{http.MethodGet, "/admin/agent-manager/environments", []string{"agent-manager:environment:list"}},
 		{http.MethodGet, "/admin/agent-manager/nodes", []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
-		{http.MethodPost, "/admin/agent-manager/nodes/credential", []string{"agent-manager:node:credential"}},
 		{http.MethodPost, "/admin/agent-manager/nodes/delete", []string{"agent-manager:node:delete"}},
 		{http.MethodGet, "/admin/agent-manager/configurations", []string{"agent-manager:configuration:list", "agent-manager:configuration:manage"}},
-		{http.MethodGet, "/admin/agent-manager/certificate-authorities", []string{"agent-manager:configuration:list", "agent-manager:ca:manage", "agent-manager:node:certificate"}},
+		{http.MethodPost, "/admin/agent-manager/configurations/enrollment-ticket", []string{"agent-manager:configuration:manage"}},
+		{http.MethodPost, "/admin/agent-manager/nodes/approve", []string{"agent-manager:node:approve"}},
+		{http.MethodGet, "/admin/agent-manager/certificate-authorities", []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:ca:manage"}},
 		{http.MethodGet, "/admin/agent-manager/diagnostics", []string{"agent-manager:diagnostic:list"}},
 		{http.MethodGet, "/admin/job-center/jobs", []string{"job-center:job:list"}},
 		{http.MethodGet, "/admin/job-center/jobs/detail", []string{"job-center:job:edit"}},
@@ -73,7 +76,6 @@ func TestRuntimeEnvironmentOptionsAllowEveryPageConsumer(t *testing.T) {
 		"agent-manager:environment:list", "agent-manager:node:list",
 		"agent-manager:configuration:list", "agent-manager:configuration:manage",
 		"agent-manager:ca:manage", "agent-manager:diagnostic:list",
-		"job-center:job:list", "job-center:job:add", "job-center:job:edit",
 	} {
 		found := false
 		for _, code := range codes {
@@ -84,6 +86,24 @@ func TestRuntimeEnvironmentOptionsAllowEveryPageConsumer(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("runtime environment options permissions missing %q: %#v", expected, codes)
+		}
+	}
+}
+
+func TestTaskEnvironmentOptionsAllowConfigurationAndJobConsumers(t *testing.T) {
+	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/job-center/environments/options", false)
+	if !ok {
+		t.Fatal("Task environment options permission rule is missing")
+	}
+	for _, expected := range []string{
+		"job-center:configuration:list", "job-center:job:list", "job-center:job:add", "job-center:job:edit",
+	} {
+		found := false
+		for _, code := range codes {
+			found = found || code == expected
+		}
+		if !found {
+			t.Fatalf("Task environment options permissions missing %q: %#v", expected, codes)
 		}
 	}
 }

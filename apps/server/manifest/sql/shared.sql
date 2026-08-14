@@ -821,18 +821,47 @@ CREATE TABLE shared.agent_configuration (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     CONSTRAINT agent_configuration_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_agent_configuration_type CHECK (agent_type IN ('task')),
+    CONSTRAINT chk_agent_configuration_type CHECK (agent_type ~ '^[a-z][a-z0-9_-]{0,31}$'),
     CONSTRAINT chk_agent_configuration_route CHECK (route_strategy IN ('first', 'last', 'round_robin', 'random', 'consistent_hash', 'lfu', 'lru', 'failover', 'busyover', 'sharding_broadcast')),
     CONSTRAINT chk_agent_configuration_block CHECK (block_strategy IN ('serial', 'discard_later', 'cover_early')),
     CONSTRAINT chk_agent_configuration_limits CHECK (max_concurrency > 0 AND revision > 0),
     CONSTRAINT chk_agent_configuration_json CHECK (jsonb_typeof(settings) = 'object'),
     CONSTRAINT chk_agent_configuration_status CHECK (status IN ('disabled', 'enabled'))
 );
+-- shared.agent_enrollment_ticket
+CREATE TABLE shared.agent_enrollment_ticket (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    runtime_environment_id bigint NOT NULL,
+    configuration_id bigint NOT NULL,
+    token_hash character varying(64) NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    status character varying(16) DEFAULT 'issued'::character varying NOT NULL,
+    used_at timestamp with time zone,
+    used_machine_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    used_agent_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT agent_enrollment_ticket_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_agent_enrollment_ticket_hash CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT chk_agent_enrollment_ticket_usage CHECK (
+        (status = 'consumed' AND used_at IS NOT NULL
+            AND used_machine_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
+            AND used_agent_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$')
+        OR (status <> 'consumed' AND used_machine_id = '' AND used_agent_id = '')
+    ),
+    CONSTRAINT chk_agent_enrollment_ticket_status CHECK (status IN ('issued', 'consumed', 'revoked', 'expired'))
+);
 -- shared.agent_node
 CREATE TABLE shared.agent_node (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     runtime_environment_id bigint NOT NULL,
+    machine_id character varying(128) NOT NULL,
     agent_type character varying(32) NOT NULL,
     agent_id character varying(128) NOT NULL,
     name character varying(128) DEFAULT ''::character varying NOT NULL,
@@ -860,7 +889,9 @@ CREATE TABLE shared.agent_node (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     CONSTRAINT agent_node_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_agent_node_type CHECK (agent_type IN ('task')),
+    CONSTRAINT chk_agent_node_machine_id CHECK (machine_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
+    CONSTRAINT chk_agent_node_type CHECK (agent_type ~ '^[a-z][a-z0-9_-]{0,31}$'),
+    CONSTRAINT chk_agent_node_agent_id CHECK (agent_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
     CONSTRAINT chk_agent_node_slots CHECK (total_slots > 0 AND available_slots >= 0 AND available_slots <= total_slots),
     CONSTRAINT chk_agent_node_labels CHECK (jsonb_typeof(labels) = 'object'),
     CONSTRAINT chk_agent_node_capabilities CHECK (jsonb_typeof(capabilities) = 'array'),
@@ -1190,10 +1221,15 @@ CREATE INDEX idx_agent_runtime_environment_status ON shared.agent_runtime_enviro
 -- shared.agent_configuration indexes
 CREATE UNIQUE INDEX uk_agent_configuration_scope ON shared.agent_configuration USING btree (tenant_id, runtime_environment_id, agent_type) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_configuration_status ON shared.agent_configuration USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
+-- shared.agent_enrollment_ticket indexes
+CREATE UNIQUE INDEX uk_agent_enrollment_ticket_token_hash ON shared.agent_enrollment_ticket USING btree (token_hash) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_enrollment_ticket_configuration ON shared.agent_enrollment_ticket USING btree (tenant_id, configuration_id, status, expires_at) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_enrollment_ticket_expiry ON shared.agent_enrollment_ticket USING btree (tenant_id, status, expires_at) WHERE (status = 'issued' AND deleted_at IS NULL);
 -- shared.agent_node indexes
 CREATE UNIQUE INDEX uk_agent_node_identity ON shared.agent_node USING btree (tenant_id, runtime_environment_id, agent_type, agent_id) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_agent_node_token_id ON shared.agent_node USING btree (tenant_id, token_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_node_environment_status ON shared.agent_node USING btree (tenant_id, runtime_environment_id, agent_type, status) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_agent_node_machine ON shared.agent_node USING btree (tenant_id, runtime_environment_id, machine_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_agent_node_last_seen ON shared.agent_node USING btree (tenant_id, last_seen_at) WHERE (deleted_at IS NULL);
 -- shared.agent_certificate_authority indexes
 CREATE UNIQUE INDEX uk_agent_certificate_authority_name ON shared.agent_certificate_authority USING btree (tenant_id, runtime_environment_id, name) WHERE (deleted_at IS NULL);
@@ -1520,6 +1556,9 @@ ALTER TABLE shared.agent_runtime_environment FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.agent_configuration ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_agent_configuration ON shared.agent_configuration USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.agent_configuration FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.agent_enrollment_ticket ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_agent_enrollment_ticket ON shared.agent_enrollment_ticket USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.agent_enrollment_ticket FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.agent_node ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_agent_node ON shared.agent_node USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.agent_node FORCE ROW LEVEL SECURITY;
@@ -1558,7 +1597,10 @@ CREATE POLICY tenant_isolation_job_alert_event ON shared.job_alert_event USING (
 ALTER TABLE shared.job_alert_event FORCE ROW LEVEL SECURITY;
 COMMENT ON TABLE shared.agent_runtime_environment IS '租户隔离的 Agent 运行环境';
 COMMENT ON TABLE shared.agent_configuration IS '运行环境下按 Agent 类型生效的服务端配置';
+COMMENT ON TABLE shared.agent_enrollment_ticket IS '短期一次性 Agent 接入票据，仅保存摘要并在首次身份绑定时消费';
 COMMENT ON TABLE shared.agent_node IS '通用 Agent 节点、运行状态与凭证哈希';
+COMMENT ON COLUMN shared.agent_node.machine_id IS '宿主机器稳定标识，同一机器上的不同 Agent 实例共享';
+COMMENT ON COLUMN shared.agent_node.agent_id IS '具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例';
 COMMENT ON COLUMN shared.agent_node.secret_hash IS '完整 Bearer token 的 SHA-256 哈希，不保存明文凭证';
 COMMENT ON TABLE shared.agent_certificate_authority IS '运行环境 mTLS CA；私钥仅保存 AES-GCM 密文';
 COMMENT ON TABLE shared.agent_node_certificate IS '由环境 CA 签发的 Agent 节点证书';
@@ -1763,8 +1805,9 @@ VALUES
   (1400, 'default', 0, 1, '0/', 'JobCenter', '任务中心', '/task-center', '', 'lucide:workflow', 1, '', '/task-center/overview', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1401, 'default', 1400, 2, '0/1400/', 'JobCenterOverview', '任务概览', '/task-center/overview', '#/views/task-center/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1402, 'default', 1400, 2, '0/1400/', 'JobCenterJobs', '任务管理', '/task-center/jobs', '#/views/task-center/jobs/index.vue', 'lucide:list-checks', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1404, 'default', 1400, 2, '0/1400/', 'JobCenterExecutions', '执行记录', '/task-center/executions', '#/views/task-center/executions/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1405, 'default', 1400, 2, '0/1400/', 'JobCenterAlerts', '告警规则', '/task-center/alerts', '#/views/task-center/alerts/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1403, 'default', 1400, 2, '0/1400/', 'JobCenterConfiguration', 'Task Agent 配置', '/task-center/configuration', '#/views/task-center/configuration/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1404, 'default', 1400, 2, '0/1400/', 'JobCenterExecutions', '执行记录', '/task-center/executions', '#/views/task-center/executions/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1405, 'default', 1400, 2, '0/1400/', 'JobCenterAlerts', '告警规则', '/task-center/alerts', '#/views/task-center/alerts/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1500, 'default', 0, 1, '0/', 'AgentManager', 'Agent 管理', '/agent-manager', '', 'lucide:network', 1, '', '/agent-manager/environments', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1501, 'default', 1500, 2, '0/1500/', 'AgentRuntimeEnvironments', '运行环境', '/agent-manager/environments', '#/views/agent-manager/environments/index.vue', 'lucide:boxes', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1502, 'default', 1500, 2, '0/1500/', 'AgentNodes', 'Agent 节点', '/agent-manager/nodes', '#/views/agent-manager/nodes/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1956,6 +1999,8 @@ VALUES
   (14025, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobTrigger', '触发任务', '', '', '', 3, 'job-center:job:trigger', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14026, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobCredential', '管理 API 触发凭证', '', '', '', 3, 'job-center:job:credential', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14027, 'default', 1402, 3, '0/1400/1402/', 'JobCenterJobScript', '管理脚本任务', '', '', '', 3, 'job-center:job:script', '', FALSE, FALSE, 1, 7, '允许在可信运行环境的 Task Agent 中运行命令与脚本，属于高风险权限', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14030, 'default', 1403, 3, '0/1400/1403/', 'JobCenterConfigurationList', '查看 Task Agent 配置', '', '', '', 3, 'job-center:configuration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (14031, 'default', 1403, 3, '0/1400/1403/', 'JobCenterConfigurationManage', '管理 Task Agent 配置', '', '', '', 3, 'job-center:configuration:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14040, 'default', 1404, 3, '0/1400/1404/', 'JobCenterExecutionList', '查看执行记录', '', '', '', 3, 'job-center:execution:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14041, 'default', 1404, 3, '0/1400/1404/', 'JobCenterExecutionCancel', '取消执行', '', '', '', 3, 'job-center:execution:cancel', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14042, 'default', 1404, 3, '0/1400/1404/', 'JobCenterExecutionRetry', '重试执行', '', '', '', 3, 'job-center:execution:retry', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1964,11 +2009,10 @@ VALUES
   (15010, 'default', 1501, 3, '0/1500/1501/', 'AgentEnvironmentList', '查看运行环境', '', '', '', 3, 'agent-manager:environment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15011, 'default', 1501, 3, '0/1500/1501/', 'AgentEnvironmentManage', '管理运行环境', '', '', '', 3, 'agent-manager:environment:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15020, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeList', '查看 Agent 节点', '', '', '', 3, 'agent-manager:node:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (15021, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeCredential', '管理 Agent 凭证', '', '', '', 3, 'agent-manager:node:credential', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (15021, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeApprove', '批准 Agent 节点接入', '', '', '', 3, 'agent-manager:node:approve', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15022, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeStatus', '启停 Agent 节点', '', '', '', 3, 'agent-manager:node:status', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15023, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeDrain', '排空 Agent 节点', '', '', '', 3, 'agent-manager:node:drain', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15024, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeDelete', '删除 Agent 节点', '', '', '', 3, 'agent-manager:node:delete', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (15025, 'default', 1502, 3, '0/1500/1502/', 'AgentNodeCertificate', '签发 Agent 证书', '', '', '', 3, 'agent-manager:node:certificate', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15026, 'default', 1502, 3, '0/1500/1502/', 'AgentConnectionList', '查看 Agent 连接', '', '', '', 3, 'agent-manager:connection:list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15030, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationList', '查看 Agent 配置', '', '', '', 3, 'agent-manager:configuration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15031, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationManage', '管理 Agent 配置', '', '', '', 3, 'agent-manager:configuration:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2193,6 +2237,7 @@ VALUES
   (17000, 'default', 1, 1400, NOW()),
   (17001, 'default', 1, 1401, NOW()),
   (17002, 'default', 1, 1402, NOW()),
+  (17003, 'default', 1, 1403, NOW()),
   (17004, 'default', 1, 1404, NOW()),
   (17005, 'default', 1, 1405, NOW()),
   (17010, 'default', 1, 14010, NOW()),
@@ -2204,6 +2249,8 @@ VALUES
   (17025, 'default', 1, 14025, NOW()),
   (17026, 'default', 1, 14026, NOW()),
   (17027, 'default', 1, 14027, NOW()),
+  (17030, 'default', 1, 14030, NOW()),
+  (17031, 'default', 1, 14031, NOW()),
   (17040, 'default', 1, 14040, NOW()),
   (17041, 'default', 1, 14041, NOW()),
   (17042, 'default', 1, 14042, NOW()),
@@ -2221,7 +2268,6 @@ VALUES
   (18022, 'default', 1, 15022, NOW()),
   (18023, 'default', 1, 15023, NOW()),
   (18024, 'default', 1, 15024, NOW()),
-  (18025, 'default', 1, 15025, NOW()),
   (18026, 'default', 1, 15026, NOW()),
   (18030, 'default', 1, 15030, NOW()),
   (18031, 'default', 1, 15031, NOW()),

@@ -20,7 +20,7 @@ FROM alpine:3.22
 RUN apk add --no-cache ca-certificates tzdata tini bash python3 nodejs php84 \
     && addgroup -S -g 10001 agent \
     && adduser -S -D -H -u 10001 -G agent agent \
-    && mkdir -p /app/data/workspace /etc/vogo-agent \
+    && mkdir -p /app/data/task/workspace /etc/vogo-agent \
     && chown -R agent:agent /app/data /etc/vogo-agent
 
 COPY --from=builder /out/vogo-agent-task /app/vogo-agent-task

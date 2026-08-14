@@ -11,6 +11,7 @@ import {
   getAgentConfigurationsApi,
   getCertificateAuthoritiesApi,
   getRuntimeEnvironmentOptionsApi,
+  issueAgentEnrollmentTicketApi,
   saveAgentConfigurationApi,
   saveCertificateAuthorityApi,
   setCertificateAuthorityStatusApi,
@@ -29,8 +30,8 @@ const canViewConfigurations = computed(() =>
 const canViewAuthorities = computed(() =>
   hasAccessByCodes([
     'agent-manager:configuration:list',
+    'agent-manager:configuration:manage',
     'agent-manager:ca:manage',
-    'agent-manager:node:certificate',
   ]),
 );
 const canViewPage = computed(() => canViewConfigurations.value || canViewAuthorities.value);
@@ -40,27 +41,29 @@ const saving = ref(false);
 const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
 const configurations = ref<AgentManagerApi.AgentConfiguration[]>([]);
 const authorities = ref<AgentManagerApi.CertificateAuthority[]>([]);
+const configurationAuthorities = ref<AgentManagerApi.CertificateAuthority[]>([]);
 const configurationEditorOpen = ref(false);
+const enrollmentTicketOpen = ref(false);
+const enrollmentTicket = ref('');
+const enrollmentTicketExpiresAt = ref('');
+const enrollmentTicketValidityMinutes = ref(30);
+const enrollmentTicketConfiguration = ref<AgentManagerApi.AgentConfiguration>();
 const authorityEditorOpen = ref(false);
 const editingConfiguration = ref<AgentManagerApi.AgentConfiguration>();
 const editingAuthority = ref<AgentManagerApi.CertificateAuthority>();
 const configurationFormRef = ref();
 const authorityFormRef = ref();
-const settingsText = ref('{}');
 const configurationPagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const authorityPagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const configurationFilter = reactive({ environmentId: undefined as string | undefined });
 const authorityFilter = reactive({ environmentId: undefined as string | undefined });
 const configurationForm = reactive<AgentManagerApi.ConfigurationSaveParams>({
   agentType: 'task',
-  blockStrategy: 'serial',
+  certificateAuthorityId: '',
+  certificateValidityDays: 90,
   enabled: true,
   environmentId: '',
-  maxConcurrency: 100,
-  routeStrategy: 'round_robin',
   secretSettings: [],
-  settings: {},
-  trustedExecution: false,
 });
 const authorityForm = reactive<AgentManagerApi.CertificateAuthoritySaveParams>({
   certificatePem: '',
@@ -73,16 +76,20 @@ const authorityForm = reactive<AgentManagerApi.CertificateAuthoritySaveParams>({
 const environmentOptions = computed(() =>
   environments.value.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
 );
+const configurationAuthorityOptions = computed(() =>
+  configurationAuthorities.value.map((item) => ({ label: item.name, value: item.id })),
+);
 const configurationColumns = computed(() => [
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 220 },
   { dataIndex: 'agentType', title: $t('agent-manager.common.agentType'), width: 110 },
-  { dataIndex: 'routeStrategy', title: $t('agent-manager.configuration.route'), width: 150 },
-  { dataIndex: 'blockStrategy', title: $t('agent-manager.configuration.block'), width: 150 },
-  { dataIndex: 'maxConcurrency', title: $t('agent-manager.configuration.concurrency'), width: 130 },
-  { dataIndex: 'trustedExecution', title: $t('agent-manager.configuration.trusted'), width: 130 },
+  {
+    dataIndex: 'certificateValidityDays',
+    title: $t('agent-manager.configuration.certificateValidity'),
+    width: 150,
+  },
   { dataIndex: 'revision', title: $t('agent-manager.configuration.revision'), width: 100 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
-  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 100 },
+  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
 ]);
 const authorityColumns = computed(() => [
   { dataIndex: 'name', title: $t('agent-manager.ca.name'), width: 220 },
@@ -145,63 +152,92 @@ function configurationEnvironmentChanged() {
   loadConfigurations();
 }
 
+async function loadConfigurationAuthorities(environmentId: string) {
+  if (!environmentId) {
+    configurationAuthorities.value = [];
+    return;
+  }
+  const data = await getCertificateAuthoritiesApi({
+    environmentId,
+    page: 1,
+    pageSize: 200,
+    status: 'enabled',
+  });
+  configurationAuthorities.value = data.items;
+}
+
+async function configurationFormEnvironmentChanged() {
+  configurationForm.certificateAuthorityId = '';
+  await loadConfigurationAuthorities(configurationForm.environmentId);
+}
+
 function authorityEnvironmentChanged() {
   authorityPagination.current = 1;
   loadAuthorities();
 }
 
-function editConfiguration(item?: AgentManagerApi.AgentConfiguration) {
+async function editConfiguration(item?: AgentManagerApi.AgentConfiguration) {
   editingConfiguration.value = item;
   Object.assign(configurationForm, {
     agentType: 'task',
-    blockStrategy: item?.blockStrategy ?? 'serial',
+    certificateAuthorityId: item?.certificateAuthorityId ?? '',
+    certificateValidityDays: item?.certificateValidityDays ?? 90,
     enabled: item ? item.status === 'enabled' : true,
     environmentId: item?.environmentId ?? environments.value[0]?.id ?? '',
     id: item?.id,
-    maxConcurrency: item?.maxConcurrency ?? 100,
-    routeStrategy: item?.routeStrategy ?? 'round_robin',
     secretSettings: (item?.secretSettings ?? []).map((secret) => ({
       ...secret,
       authConfig: {},
       value: '',
     })),
-    settings: item?.settings ?? {},
-    trustedExecution: item?.trustedExecution ?? false,
   });
-  settingsText.value = JSON.stringify(
-    item?.settings ?? {
-      diagnosticIntervalSeconds: 30,
-      diagnosticRetentionDays: 30,
-    },
-    null,
-    2,
-  );
+  await loadConfigurationAuthorities(configurationForm.environmentId);
   configurationEditorOpen.value = true;
+}
+
+function openEnrollmentTicket(item: AgentManagerApi.AgentConfiguration) {
+  enrollmentTicket.value = '';
+  enrollmentTicketExpiresAt.value = '';
+  enrollmentTicketValidityMinutes.value = 30;
+  enrollmentTicketConfiguration.value = item;
+  enrollmentTicketOpen.value = true;
+}
+
+async function issueEnrollmentTicket() {
+  const configuration = enrollmentTicketConfiguration.value;
+  if (!configuration) return;
+  const result = await issueAgentEnrollmentTicketApi(
+    configuration.id,
+    enrollmentTicketValidityMinutes.value,
+  );
+  enrollmentTicket.value = result.token;
+  enrollmentTicketExpiresAt.value = result.expiresAt;
+}
+
+async function copyEnrollmentTicket() {
+  if (!enrollmentTicket.value) return;
+  await navigator.clipboard.writeText(enrollmentTicket.value);
+  message.success($t('agent-manager.common.copied'));
+}
+
+function closeEnrollmentTicket(open: boolean) {
+  if (!open) {
+    enrollmentTicket.value = '';
+    enrollmentTicketExpiresAt.value = '';
+    enrollmentTicketConfiguration.value = undefined;
+  }
 }
 
 async function saveConfiguration() {
   await configurationFormRef.value?.validateFields();
-  let settings: Record<string, unknown>;
-  try {
-    const parsed = JSON.parse(settingsText.value || '{}');
-    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
-    settings = parsed;
-  } catch {
-    message.warning($t('agent-manager.configuration.invalidSettings'));
-    return;
-  }
   const secretValidation = validateSecretSettings(configurationForm.secretSettings);
   if (secretValidation) {
     message.warning($t(`agent-manager.secret.validation.${secretValidation}`));
     return;
   }
-  if (configurationForm.secretSettings.some((item) => Object.hasOwn(settings, item.key))) {
-    message.warning($t('agent-manager.secret.validation.publicCollision'));
-    return;
-  }
   saving.value = true;
   try {
-    await saveAgentConfigurationApi({ ...configurationForm, settings });
+    await saveAgentConfigurationApi({ ...configurationForm });
     message.success($t('agent-manager.common.saved'));
     configurationEditorOpen.value = false;
     await Promise.all([loadConfigurations(), loadEnvironments()]);
@@ -316,20 +352,12 @@ onMounted(async () => {
               <template v-else-if="column.dataIndex === 'agentType'">
                 <a-tag>{{ record.agentType }}</a-tag>
               </template>
-              <template v-else-if="column.dataIndex === 'routeStrategy'">
-                {{ $t(`agent-manager.route.${record.routeStrategy}`) }}
-              </template>
-              <template v-else-if="column.dataIndex === 'blockStrategy'">
-                {{ $t(`agent-manager.block.${record.blockStrategy}`) }}
-              </template>
-              <template v-else-if="column.dataIndex === 'trustedExecution'">
-                <a-tag :color="record.trustedExecution ? 'orange' : 'default'">
-                  {{
-                    record.trustedExecution
-                      ? $t('agent-manager.common.yes')
-                      : $t('agent-manager.common.no')
-                  }}
-                </a-tag>
+              <template v-else-if="column.dataIndex === 'certificateValidityDays'">
+                {{
+                  $t('agent-manager.configuration.validityDaysValue', {
+                    days: record.certificateValidityDays,
+                  })
+                }}
               </template>
               <template v-else-if="column.dataIndex === 'status'">
                 <a-tag :color="record.status === 'enabled' ? 'green' : 'default'">
@@ -337,14 +365,25 @@ onMounted(async () => {
                 </a-tag>
               </template>
               <template v-else-if="column.key === 'action'">
-                <a-button
-                  v-access:code="'agent-manager:configuration:manage'"
-                  size="small"
-                  type="link"
-                  @click="editConfiguration(record)"
-                >
-                  {{ $t('agent-manager.common.edit') }}
-                </a-button>
+                <a-space :size="2">
+                  <a-button
+                    v-access:code="'agent-manager:configuration:manage'"
+                    size="small"
+                    type="link"
+                    @click="editConfiguration(record)"
+                  >
+                    {{ $t('agent-manager.common.edit') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'agent-manager:configuration:manage'"
+                    :disabled="record.status !== 'enabled'"
+                    size="small"
+                    type="link"
+                    @click="openEnrollmentTicket(record)"
+                  >
+                    {{ $t('agent-manager.configuration.issueEnrollmentTicket') }}
+                  </a-button>
+                </a-space>
               </template>
             </template>
           </a-table>
@@ -463,52 +502,36 @@ onMounted(async () => {
             v-model:value="configurationForm.environmentId"
             :disabled="Boolean(editingConfiguration)"
             :options="environmentOptions"
+            @change="configurationFormEnvironmentChanged"
           />
         </a-form-item>
         <a-form-item :label="$t('agent-manager.common.agentType')">
           <a-input value="task" disabled />
         </a-form-item>
-        <a-form-item :label="$t('agent-manager.configuration.route')">
+        <a-form-item
+          :label="$t('agent-manager.configuration.certificateAuthority')"
+          name="certificateAuthorityId"
+          :rules="[{ required: true }]"
+        >
           <a-select
-            v-model:value="configurationForm.routeStrategy"
-            :options="
-              [
-                'first',
-                'last',
-                'round_robin',
-                'random',
-                'consistent_hash',
-                'lfu',
-                'lru',
-                'failover',
-                'busyover',
-                'sharding_broadcast',
-              ].map((value) => ({ label: $t(`agent-manager.route.${value}`), value }))
-            "
+            v-model:value="configurationForm.certificateAuthorityId"
+            :not-found-content="$t('agent-manager.configuration.noAvailableAuthority')"
+            :options="configurationAuthorityOptions"
           />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.configuration.block')">
-          <a-select
-            v-model:value="configurationForm.blockStrategy"
-            :options="
-              ['serial', 'discard_later', 'cover_early'].map((value) => ({
-                label: $t(`agent-manager.block.${value}`),
-                value,
-              }))
-            "
-          />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.configuration.concurrency')">
-          <a-input-number v-model:value="configurationForm.maxConcurrency" :min="1" :max="100000" />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.configuration.trusted')">
-          <a-switch v-model:checked="configurationForm.trustedExecution" />
           <div class="text-xs text-muted-foreground">
-            {{ $t('agent-manager.configuration.trustedHint') }}
+            {{ $t('agent-manager.configuration.certificateAuthorityHint') }}
           </div>
         </a-form-item>
-        <a-form-item :label="$t('agent-manager.configuration.settings')">
-          <a-textarea v-model:value="settingsText" :rows="6" />
+        <a-form-item
+          :label="$t('agent-manager.configuration.certificateValidity')"
+          name="certificateValidityDays"
+          :rules="[{ required: true }]"
+        >
+          <a-input-number
+            v-model:value="configurationForm.certificateValidityDays"
+            :max="3650"
+            :min="1"
+          />
         </a-form-item>
         <a-divider orientation="left">{{ $t('agent-manager.secret.title') }}</a-divider>
         <SecretSettingsEditor v-model="configurationForm.secretSettings" />
@@ -565,6 +588,49 @@ onMounted(async () => {
         </a-form-item>
         <a-form-item :label="$t('agent-manager.common.status')">
           <a-switch v-model:checked="authorityForm.enabled" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="enrollmentTicketOpen"
+      :footer="enrollmentTicket ? null : undefined"
+      :title="$t('agent-manager.configuration.enrollmentTicket')"
+      width="760px"
+      @after-open-change="closeEnrollmentTicket"
+      @ok="issueEnrollmentTicket"
+    >
+      <template v-if="enrollmentTicket">
+        <a-alert
+          class="mb-4"
+          :description="$t('agent-manager.configuration.enrollmentTicketHint')"
+          :message="$t('agent-manager.configuration.enrollmentTicketOnce')"
+          show-icon
+          type="warning"
+        />
+        <a-input-group compact>
+          <a-input :value="enrollmentTicket" readonly style="width: calc(100% - 90px)" />
+          <a-button style="width: 90px" @click="copyEnrollmentTicket">
+            {{ $t('agent-manager.common.copy') }}
+          </a-button>
+        </a-input-group>
+        <div class="mt-3 text-sm text-muted-foreground">
+          {{
+            $t('agent-manager.configuration.enrollmentTicketExpiresAt', {
+              value: enrollmentTicketExpiresAt,
+            })
+          }}
+        </div>
+      </template>
+      <a-form v-else :label-col="{ span: 8 }">
+        <a-alert
+          class="mb-4"
+          :message="$t('agent-manager.configuration.enrollmentTicketIssueHint')"
+          show-icon
+          type="info"
+        />
+        <a-form-item :label="$t('agent-manager.configuration.enrollmentTicketValidity')">
+          <a-input-number v-model:value="enrollmentTicketValidityMinutes" :max="43200" :min="1" />
         </a-form-item>
       </a-form>
     </a-modal>

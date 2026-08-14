@@ -25,6 +25,25 @@
     "title": "任务概览",
     "todayExecutions": "今日执行"
   },
+  "configuration": {
+    "block": "默认阻塞策略",
+    "concurrency": "最大并发",
+    "description": "按运行环境管理仅属于任务执行的默认策略、可信执行和 Task Agent 远程配置",
+    "edit": "编辑 Task Agent 配置",
+    "environment": "运行环境",
+    "invalidSettings": "远程配置必须是有效的 JSON 对象",
+    "no": "否",
+    "reservedSettings": "远程配置不能使用 __vogo 开头的 Server 保留字段",
+    "revision": "配置版本",
+    "route": "默认路由策略",
+    "saved": "Task Agent 配置已保存",
+    "settings": "远程配置（JSON）",
+    "settingsHint": "由 Server 通过配置长连接下发给 Task Agent；可配置 diagnosticIntervalSeconds（5–3600）和 diagnosticRetentionDays（1–365）。",
+    "title": "Task Agent 配置",
+    "trusted": "可信执行",
+    "trustedHint": "开启后允许此运行环境执行命令和脚本任务，请确保 Task Agent 运行在隔离环境中。",
+    "yes": "是"
+  },
   "jobs": {
     "add": "新增任务",
     "alertRule": "告警规则",

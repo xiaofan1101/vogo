@@ -2,7 +2,14 @@ server:
   # Dedicated Agent gateway. The task Agent opens six independent connections
   # below /api/v1/agent/ws/{control,task,report,log,config,diagnostic}.
   url: "wss://scheduler.example.com:8443"
-  # Use a mounted 0600 token file. The unified launcher rejects ambient tokens.
+  # Optional one-time ticket issued in Agent Configuration. Mount it as a 0600
+  # bootstrap secret. With it, first enrollment is immediately usable; without
+  # it, the node registers as pending until an administrator approves it.
+  # The Agent deletes this file after successful consumption when writable;
+  # Server-side consumption still protects read-only Secret/image mounts.
+  enrollmentTokenFile: "credentials/enrollment-token"
+  # Created by the Agent after automatic enrollment. The unified launcher
+  # rejects ambient tokens, so keep this as a private writable file path.
   bearerTokenFile: "credentials/bearer-token"
   reconnectMin: 100ms
   reconnectMax: 5s
@@ -12,15 +19,22 @@ server:
   maxMessageBytes: 4194304
   tls:
     caFile: "credentials/ca.crt"
-    # mTLS is mandatory. URI SAN:
-    # spiffe://vogo/tenant/<tenant>/environment/<environment>/agent/task/<agent.id>.
+    # The Agent writes certFile/keyFile after generating its private key locally
+    # and receiving the signed certificate. mTLS is mandatory after enrollment.
+    # URI SAN:
+    # spiffe://vogo/tenant/<tenant>/environment/<environment>/machine/<machine-id>/agent/task/<agent-id>.
     certFile: "credentials/client.crt"
     keyFile: "credentials/client.key"
     serverName: "scheduler.example.com"
 
 agent:
-  id: "agent-example-01"
+  # Tenant and runtime environment are explicit enrollment boundaries.
+  tenantId: "default"
   environment: "default"
+  # Omit machineId/id to create stable local IDs. All Agent types on one host
+  # must share machineIdFile, while every Agent instance uses its own idFile.
+  machineIdFile: "../../data/machine-id"
+  idFile: "../../data/task/agent-id"
   labels:
     region: "local"
   # Protocol range: 1..1000, matching heartbeat and lease-renewal batches.

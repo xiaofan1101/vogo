@@ -5,12 +5,12 @@ import { useAccess } from '@vben/access';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { type AgentManagerApi, getRuntimeEnvironmentOptionsApi } from '#/api/agent-manager';
 import {
   deleteJobApi,
   generateJobApiCredentialApi,
   getJobOptionsApi,
   getJobsApi,
+  getTaskEnvironmentOptionsApi,
   type JobCenterApi,
   type JobStatus,
   setJobStatusApi,
@@ -32,7 +32,7 @@ const loading = ref(false);
 const errorMessage = ref('');
 const jobs = ref<JobCenterApi.Job[]>([]);
 const referenceJobs = ref<JobCenterApi.JobOption[]>([]);
-const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
+const environments = ref<JobCenterApi.TaskEnvironmentOption[]>([]);
 const currentJob = ref<JobCenterApi.Job>();
 const editorOpen = ref(false);
 const alertRuleOpen = ref(false);
@@ -57,7 +57,7 @@ const columns = computed(() => [
 ]);
 
 async function loadEnvironments() {
-  environments.value = (await getRuntimeEnvironmentOptionsApi()).items;
+  environments.value = (await getTaskEnvironmentOptionsApi()).items;
 }
 
 async function loadReferenceJobs() {

@@ -8,6 +8,7 @@ type NodeItem struct {
 	EnvironmentCode        string            `json:"environmentCode"`
 	EnvironmentName        string            `json:"environmentName"`
 	AgentType              string            `json:"agentType"`
+	MachineId              string            `json:"machineId"`
 	AgentId                string            `json:"agentId"`
 	Name                   string            `json:"name"`
 	Hostname               string            `json:"hostname"`
@@ -41,29 +42,17 @@ type NodeListRes struct {
 	Total int        `json:"total"`
 }
 
-type NodeCredentialReq struct {
-	g.Meta        `path:"/nodes/credential" method:"post" tags:"Agent 管理" summary:"创建或轮换 Agent 凭证"`
-	Id            int64  `json:"id,string"`
-	EnvironmentId int64  `json:"environmentId,string"`
-	AgentType     string `json:"agentType" v:"in:task"`
-	AgentId       string `json:"agentId"`
-	Name          string `json:"name"`
-	ExpiresAt     string `json:"expiresAt"`
-}
-type NodeCredentialRes struct {
-	Id        int64  `json:"id,string"`
-	TokenId   string `json:"tokenId"`
-	Token     string `json:"token"`
-	CreatedAt string `json:"createdAt"`
-	ExpiresAt string `json:"expiresAt"`
-}
-
 type NodeStatusReq struct {
 	g.Meta  `path:"/nodes/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 节点"`
 	Id      int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
 	Enabled bool  `json:"enabled"`
 }
 type NodeStatusRes struct{}
+type NodeApproveReq struct {
+	g.Meta `path:"/nodes/approve" method:"post" tags:"Agent 管理" summary:"批准待审核 Agent 节点"`
+	Id     int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
+}
+type NodeApproveRes struct{}
 type NodeDrainReq struct {
 	g.Meta   `path:"/nodes/drain" method:"post" tags:"Agent 管理" summary:"排空或恢复 Agent 节点"`
 	Id       int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
@@ -75,24 +64,3 @@ type NodeDeleteReq struct {
 	Id     int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
 }
 type NodeDeleteRes struct{}
-
-type NodeCertificateIssueReq struct {
-	g.Meta                 `path:"/nodes/certificates/issue" method:"post" tags:"Agent 管理" summary:"签发 Agent mTLS 证书"`
-	NodeId                 int64 `json:"nodeId,string" v:"required#Agent 节点 ID 不能为空"`
-	CertificateAuthorityId int64 `json:"certificateAuthorityId,string" v:"required#CA ID 不能为空"`
-	ValidityDays           int   `json:"validityDays" d:"90" v:"min:1|max:825"`
-}
-type NodeCertificateIssueRes struct {
-	CertificateId  int64  `json:"certificateId,string"`
-	CertificatePem string `json:"certificatePem"`
-	PrivateKeyPem  string `json:"privateKeyPem"`
-	Fingerprint    string `json:"fingerprint"`
-	SerialNumber   string `json:"serialNumber"`
-	NotAfter       string `json:"notAfter"`
-}
-
-type NodeCertificateRevokeReq struct {
-	g.Meta        `path:"/nodes/certificates/revoke" method:"post" tags:"Agent 管理" summary:"吊销 Agent mTLS 证书"`
-	CertificateId int64 `json:"certificateId,string" v:"required#Agent 证书 ID 不能为空"`
-}
-type NodeCertificateRevokeRes struct{}

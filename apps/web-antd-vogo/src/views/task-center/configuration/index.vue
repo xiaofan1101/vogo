@@ -1,0 +1,265 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message } from 'ant-design-vue';
+
+import {
+  getTaskAgentConfigurationsApi,
+  getTaskEnvironmentOptionsApi,
+  type JobCenterApi,
+  saveTaskAgentConfigurationApi,
+} from '#/api/job-center';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'TaskCenterConfiguration' });
+
+const loading = ref(false);
+const saving = ref(false);
+const editorOpen = ref(false);
+const defaultTaskSettings = {
+  diagnosticIntervalSeconds: 30,
+  diagnosticRetentionDays: 30,
+};
+const configurations = ref<JobCenterApi.TaskAgentConfiguration[]>([]);
+const environments = ref<JobCenterApi.TaskEnvironmentOption[]>([]);
+const editing = ref<JobCenterApi.TaskAgentConfiguration>();
+const settingsText = ref(JSON.stringify(defaultTaskSettings, null, 2));
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const filters = reactive({ environmentId: undefined as string | undefined });
+const form = reactive<JobCenterApi.TaskAgentConfigurationSaveParams>({
+  blockStrategy: 'serial',
+  id: '',
+  maxConcurrency: 100,
+  routeStrategy: 'round_robin',
+  settings: defaultTaskSettings,
+  trustedExecution: false,
+});
+
+const environmentOptions = computed(() =>
+  environments.value.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
+);
+const columns = computed(() => [
+  { dataIndex: 'environmentName', title: $t('task-center.configuration.environment'), width: 220 },
+  { dataIndex: 'routeStrategy', title: $t('task-center.configuration.route'), width: 160 },
+  { dataIndex: 'blockStrategy', title: $t('task-center.configuration.block'), width: 160 },
+  { dataIndex: 'maxConcurrency', title: $t('task-center.configuration.concurrency'), width: 130 },
+  { dataIndex: 'trustedExecution', title: $t('task-center.configuration.trusted'), width: 130 },
+  { dataIndex: 'revision', title: $t('task-center.configuration.revision'), width: 110 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
+  { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 100 },
+]);
+
+async function loadEnvironments() {
+  environments.value = (await getTaskEnvironmentOptionsApi()).items;
+}
+
+async function loadConfigurations() {
+  loading.value = true;
+  try {
+    const data = await getTaskAgentConfigurationsApi({
+      environmentId: filters.environmentId,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    configurations.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function search() {
+  pagination.current = 1;
+  loadConfigurations();
+}
+
+function tableChange(page: { current: number; pageSize: number }) {
+  pagination.current = page.current;
+  pagination.pageSize = page.pageSize;
+  loadConfigurations();
+}
+
+function editConfiguration(item: JobCenterApi.TaskAgentConfiguration) {
+  editing.value = item;
+  Object.assign(form, {
+    blockStrategy: item.blockStrategy,
+    id: item.id,
+    maxConcurrency: item.maxConcurrency,
+    routeStrategy: item.routeStrategy,
+    settings: item.settings,
+    trustedExecution: item.trustedExecution,
+  });
+  settingsText.value = JSON.stringify(item.settings, null, 2);
+  editorOpen.value = true;
+}
+
+async function saveConfiguration() {
+  let settings: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(settingsText.value || '{}');
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
+    settings = parsed;
+  } catch {
+    message.warning($t('task-center.configuration.invalidSettings'));
+    return;
+  }
+  if (Object.keys(settings).some((key) => key.startsWith('__vogo'))) {
+    message.warning($t('task-center.configuration.reservedSettings'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await saveTaskAgentConfigurationApi({ ...form, settings });
+    message.success($t('task-center.configuration.saved'));
+    editorOpen.value = false;
+    await Promise.all([loadConfigurations(), loadEnvironments()]);
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadEnvironments(), loadConfigurations()]);
+});
+</script>
+
+<template>
+  <div class="p-4">
+    <div class="mb-4">
+      <h1 class="text-xl font-semibold">{{ $t('task-center.configuration.title') }}</h1>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {{ $t('task-center.configuration.description') }}
+      </p>
+    </div>
+
+    <a-card class="mb-4">
+      <a-form layout="inline">
+        <a-form-item :label="$t('task-center.configuration.environment')">
+          <a-select
+            v-model:value="filters.environmentId"
+            :options="environmentOptions"
+            allow-clear
+            style="width: 260px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="search">{{ $t('task-center.common.search') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <a-card>
+      <a-table
+        :columns="columns"
+        :data-source="configurations"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('task-center.common.total', { total }),
+          total: pagination.total,
+        }"
+        :scroll="{ x: 1150 }"
+        row-key="id"
+        @change="tableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'environmentName'">
+            <div class="font-medium">{{ record.environmentName }}</div>
+            <div class="font-mono text-xs text-muted-foreground">{{ record.environmentCode }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'routeStrategy'">
+            {{ $t(`task-center.options.route.${record.routeStrategy}`) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'blockStrategy'">
+            {{ $t(`task-center.options.block.${record.blockStrategy}`) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'trustedExecution'">
+            <a-tag :color="record.trustedExecution ? 'orange' : 'default'">
+              {{
+                record.trustedExecution
+                  ? $t('task-center.configuration.yes')
+                  : $t('task-center.configuration.no')
+              }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-tag :color="record.status === 'enabled' ? 'green' : 'default'">
+              {{ $t(`task-center.status.${record.status}`) }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button
+              v-access:code="'job-center:configuration:manage'"
+              size="small"
+              type="link"
+              @click="editConfiguration(record)"
+            >
+              {{ $t('task-center.configuration.edit') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal
+      v-model:open="editorOpen"
+      :confirm-loading="saving"
+      :title="$t('task-center.configuration.edit')"
+      width="760px"
+      @ok="saveConfiguration"
+    >
+      <a-form :label-col="{ span: 7 }" :model="form">
+        <a-form-item :label="$t('task-center.configuration.environment')">
+          <a-input :value="editing?.environmentName" disabled />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.configuration.route')">
+          <a-select
+            v-model:value="form.routeStrategy"
+            :options="
+              [
+                'first',
+                'last',
+                'round_robin',
+                'random',
+                'consistent_hash',
+                'lfu',
+                'lru',
+                'failover',
+                'busyover',
+                'sharding_broadcast',
+              ].map((value) => ({ label: $t(`task-center.options.route.${value}`), value }))
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.configuration.block')">
+          <a-select
+            v-model:value="form.blockStrategy"
+            :options="
+              ['serial', 'discard_later', 'cover_early'].map((value) => ({
+                label: $t(`task-center.options.block.${value}`),
+                value,
+              }))
+            "
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.configuration.concurrency')">
+          <a-input-number v-model:value="form.maxConcurrency" :max="100000" :min="1" />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.configuration.trusted')">
+          <a-switch v-model:checked="form.trustedExecution" />
+          <div class="text-xs text-muted-foreground">
+            {{ $t('task-center.configuration.trustedHint') }}
+          </div>
+        </a-form-item>
+        <a-form-item :label="$t('task-center.configuration.settings')">
+          <a-textarea v-model:value="settingsText" :rows="10" class="font-mono" />
+          <div class="text-xs text-muted-foreground">
+            {{ $t('task-center.configuration.settingsHint') }}
+          </div>
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

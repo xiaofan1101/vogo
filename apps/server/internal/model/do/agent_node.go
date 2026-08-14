@@ -16,11 +16,12 @@ type AgentNode struct {
 	Id                     any         //
 	TenantId               any         //
 	RuntimeEnvironmentId   any         //
+	MachineId              any         //
 	AgentType              any         //
 	AgentId                any         //
 	Name                   any         //
 	TokenId                any         //
-	SecretHash             any         // 完整 Bearer token 的 SHA-256 哈希，不保存明文凭证
+	SecretHash             any         //
 	Hostname               any         //
 	Ip                     any         //
 	Version                any         //

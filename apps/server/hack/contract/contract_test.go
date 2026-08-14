@@ -53,6 +53,17 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 	})
 }
 
+func TestAllGeneratedEndpointsUseV1Namespace(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		spec, err := Generate(projectRoot(t))
+		t.AssertNil(err)
+
+		for _, endpoint := range spec.Endpoints {
+			t.Assert(strings.HasPrefix(endpoint.Path, "/api/v1/"), true)
+		}
+	})
+}
+
 func TestRenderOpenAPIContainsGeneratedPaths(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		spec, err := Generate(projectRoot(t))

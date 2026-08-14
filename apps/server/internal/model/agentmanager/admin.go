@@ -35,11 +35,10 @@ type RuntimeEnvironmentListOutput struct {
 }
 
 type RuntimeEnvironmentOption struct {
-	Id               int64
-	Code             string
-	Name             string
-	IsDefault        bool
-	TrustedExecution bool
+	Id        int64
+	Code      string
+	Name      string
+	IsDefault bool
 }
 
 type RuntimeEnvironmentSaveInput struct {
@@ -79,20 +78,17 @@ type ConfigurationListInput struct {
 }
 
 type ConfigurationItem struct {
-	Id                   int64
-	RuntimeEnvironmentId int64
-	EnvironmentCode      string
-	EnvironmentName      string
-	AgentType            string
-	RouteStrategy        string
-	BlockStrategy        string
-	MaxConcurrency       int
-	TrustedExecution     bool
-	Settings             map[string]any
-	SecretSettings       []SecretSettingItem
-	Revision             int64
-	Status               string
-	UpdatedAt            string
+	Id                      int64
+	RuntimeEnvironmentId    int64
+	EnvironmentCode         string
+	EnvironmentName         string
+	AgentType               string
+	CertificateAuthorityId  int64
+	CertificateValidityDays int
+	SecretSettings          []SecretSettingItem
+	Revision                int64
+	Status                  string
+	UpdatedAt               string
 }
 
 type SecretSettingItem struct {
@@ -133,16 +129,18 @@ type ConfigurationListOutput struct {
 }
 
 type ConfigurationSaveInput struct {
-	Id                   int64
-	RuntimeEnvironmentId int64
-	AgentType            string
-	RouteStrategy        string
-	BlockStrategy        string
-	MaxConcurrency       int
-	TrustedExecution     bool
-	Settings             map[string]any
-	SecretSettings       []SecretSettingSaveInput
-	Enabled              bool
+	Id                      int64
+	RuntimeEnvironmentId    int64
+	AgentType               string
+	CertificateAuthorityId  int64
+	CertificateValidityDays int
+	SecretSettings          []SecretSettingSaveInput
+	Enabled                 bool
+}
+
+type EnrollmentTicketOutput struct {
+	Token     string
+	ExpiresAt string
 }
 
 type NodeListInput struct {
@@ -159,6 +157,7 @@ type NodeItem struct {
 	EnvironmentCode        string
 	EnvironmentName        string
 	AgentType              string
+	MachineId              string
 	AgentId                string
 	Name                   string
 	Hostname               string
@@ -184,26 +183,13 @@ type NodeListOutput struct {
 	Total int
 }
 
-type NodeCredentialInput struct {
-	Id                   int64
-	RuntimeEnvironmentId int64
-	AgentType            string
-	AgentId              string
-	Name                 string
-	ExpiresAt            string
-}
-
-type NodeCredentialOutput struct {
-	Id        int64
-	TokenId   string
-	Token     string
-	CreatedAt string
-	ExpiresAt string
-}
-
 type NodeStatusInput struct {
 	Id      int64
 	Enabled bool
+}
+
+type NodeApproveInput struct {
+	Id int64
 }
 
 type NodeDrainInput struct {
@@ -250,25 +236,6 @@ type CertificateAuthoritySaveInput struct {
 type CertificateAuthorityStatusInput struct {
 	Id      int64
 	Enabled bool
-}
-
-type NodeCertificateIssueInput struct {
-	NodeId                 int64
-	CertificateAuthorityId int64
-	ValidityDays           int
-}
-
-type NodeCertificateIssueOutput struct {
-	CertificateId  int64
-	CertificatePem string
-	PrivateKeyPem  string
-	Fingerprint    string
-	SerialNumber   string
-	NotAfter       string
-}
-
-type NodeCertificateRevokeInput struct {
-	CertificateId int64
 }
 
 type DiagnosticListInput struct {

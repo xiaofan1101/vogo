@@ -61,7 +61,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 			Where("deleted_at IS NULL").Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
-		if agent.Id == 0 || agent.Status == "revoked" || agent.Status == "disabled" ||
+		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "revoked" || agent.Status == "disabled" ||
 			(agent.CredentialExpiresAt != nil && !agent.CredentialExpiresAt.After(gtime.Now())) ||
 			!VerifyCredential(bearer, agent.SecretHash) {
 			return credentialError("Agent 凭证无效")
@@ -85,7 +85,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 			return credentialError("Task Agent 配置不存在或未启用")
 		}
 		identity = jobmodel.AgentIdentity{
-			TenantId: locator.TenantId, AgentRecordId: agent.Id, AgentId: agent.AgentId,
+			TenantId: locator.TenantId, AgentRecordId: agent.Id, MachineId: agent.MachineId, AgentId: agent.AgentId,
 			RuntimeEnvironmentId: environment.Id, EnvironmentCode: environment.Code, Status: agent.Status,
 		}
 		return nil
@@ -161,7 +161,7 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 			Where("deleted_at IS NULL").LockUpdate().Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
-		if agent.Id == 0 || agent.Status == "disabled" || agent.Status == "revoked" {
+		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "disabled" || agent.Status == "revoked" {
 			return credentialError("Agent 已停用或不存在")
 		}
 		activeAttempts, countErr := countAgentActiveAttempts(txCtx, tx, identity.TenantId, identity.AgentRecordId)
@@ -203,7 +203,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 			Where("deleted_at IS NULL").LockUpdate().Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
-		if agent.Id == 0 || agent.Status == "disabled" || agent.Status == "revoked" {
+		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "disabled" || agent.Status == "revoked" {
 			return credentialError("Agent 已停用或不存在")
 		}
 		activeAttempts, countErr := countAgentActiveAttempts(txCtx, tx, identity.TenantId, identity.AgentRecordId)

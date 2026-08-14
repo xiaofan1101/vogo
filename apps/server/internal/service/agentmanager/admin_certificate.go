@@ -4,10 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -253,142 +250,6 @@ func (s *Service) CertificateAuthorityDelete(ctx context.Context, id int64) erro
 	})
 }
 
-func (s *Service) NodeCertificateIssue(ctx context.Context, input agentmodel.NodeCertificateIssueInput) (*agentmodel.NodeCertificateIssueOutput, error) {
-	if err := requireAllDataScope(ctx); err != nil {
-		return nil, err
-	}
-	if input.NodeId <= 0 || input.CertificateAuthorityId <= 0 || input.ValidityDays < 1 || input.ValidityDays > 825 {
-		return nil, adminInputError("Agent 证书签发参数无效")
-	}
-	key, err := s.encryptionKey(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tenantID := tenantIDFromContext(ctx)
-	userID := userIDFromContext(ctx)
-	var output *agentmodel.NodeCertificateIssueOutput
-	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		var node entity.AgentNode
-		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: input.NodeId, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
-			return err
-		}
-		if node.Id == 0 || node.Status == "revoked" {
-			return adminBusinessError("Agent 节点不存在或已撤销")
-		}
-		var environment entity.AgentRuntimeEnvironment
-		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: node.RuntimeEnvironmentId, TenantId: tenantID, Status: "enabled"}).
-			Where("deleted_at IS NULL").Scan(&environment)); err != nil {
-			return err
-		}
-		if environment.Id == 0 {
-			return adminBusinessError("运行环境不存在或未启用")
-		}
-		var authority entity.AgentCertificateAuthority
-		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: input.CertificateAuthorityId, TenantId: tenantID,
-				RuntimeEnvironmentId: node.RuntimeEnvironmentId, Status: "enabled"}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&authority)); err != nil {
-			return err
-		}
-		if authority.Id == 0 {
-			return adminBusinessError("CA 不存在、未启用或不属于该运行环境")
-		}
-		caCertificate, _, err := parseCACertificate(authority.CertificatePem)
-		if err != nil {
-			return err
-		}
-		envelope, err := decodeSecretEnvelope(authority.PrivateKeyCiphertext)
-		if err != nil {
-			return err
-		}
-		plain, err := agentsecret.Decrypt(key, tenantID, authority.Id, agentsecret.PurposeCAPrivateKey, envelope)
-		if err != nil {
-			return err
-		}
-		caSigner, err := parsePrivateKey(string(plain))
-		if err != nil {
-			return err
-		}
-		issued, err := issueNodeCertificate(caCertificate, caSigner, tenantID, environment.Code, node.AgentType, node.AgentId, input.ValidityDays)
-		if err != nil {
-			return err
-		}
-		now := gtime.Now()
-		if _, err = tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
-			Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: node.Id, Status: "enabled"}).Where("deleted_at IS NULL").
-			Data(do.AgentNodeCertificate{Status: "revoked", RevokedAt: now, UpdatedBy: userID}).Update(); err != nil {
-			return err
-		}
-		certificateID := utility.GenID()
-		if _, err = tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).Data(do.AgentNodeCertificate{
-			Id: certificateID, TenantId: tenantID, RuntimeEnvironmentId: node.RuntimeEnvironmentId,
-			NodeId: node.Id, CertificateAuthorityId: authority.Id, CertificatePem: issued.CertificatePEM,
-			Fingerprint: issued.Fingerprint, SerialNumber: issued.SerialNumber,
-			NotBefore: gtime.New(issued.NotBefore), NotAfter: gtime.New(issued.NotAfter), Status: "enabled",
-			CreatedBy: userID, UpdatedBy: userID,
-		}).Insert(); err != nil {
-			return err
-		}
-		if _, err = tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).
-			Data(do.AgentNode{CertificateFingerprint: issued.Fingerprint, UpdatedBy: userID}).Update(); err != nil {
-			return err
-		}
-		output = &agentmodel.NodeCertificateIssueOutput{
-			CertificateId: certificateID, CertificatePem: issued.CertificatePEM, PrivateKeyPem: issued.PrivateKeyPEM,
-			Fingerprint: issued.Fingerprint, SerialNumber: issued.SerialNumber,
-			NotAfter: issued.NotAfter.UTC().Format(time.RFC3339Nano),
-		}
-		return nil
-	})
-	return output, err
-}
-
-func (s *Service) NodeCertificateRevoke(ctx context.Context, input agentmodel.NodeCertificateRevokeInput) error {
-	if err := requireAllDataScope(ctx); err != nil {
-		return err
-	}
-	if err := ensurePositiveID(input.CertificateId, "Agent 证书 ID"); err != nil {
-		return err
-	}
-	tenantID := tenantIDFromContext(ctx)
-	var identity agentmodel.Identity
-	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		var certificate entity.AgentNodeCertificate
-		if err := normalizeOptionalScan(tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
-			Where(do.AgentNodeCertificate{Id: input.CertificateId, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&certificate)); err != nil {
-			return err
-		}
-		if certificate.Id == 0 || certificate.Status != "enabled" {
-			return adminBusinessError("Agent 证书不存在或已吊销")
-		}
-		var node entity.AgentNode
-		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: certificate.NodeId, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
-			return err
-		}
-		now := gtime.Now()
-		if _, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
-			Where(do.AgentNodeCertificate{Id: certificate.Id, TenantId: tenantID}).
-			Data(do.AgentNodeCertificate{Status: "revoked", RevokedAt: now, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
-			return err
-		}
-		if node.Id > 0 && node.CertificateFingerprint == certificate.Fingerprint {
-			if _, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).
-				Data(do.AgentNode{CertificateFingerprint: "", Status: "offline", AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
-				return err
-			}
-			identity = agentmodel.Identity{TenantId: tenantID, RuntimeEnvironmentId: node.RuntimeEnvironmentId, AgentType: node.AgentType, AgentId: node.AgentId}
-		}
-		return nil
-	})
-	if err == nil && identity.AgentId != "" {
-		s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
-	}
-	return err
-}
-
 func parseCACertificate(value string) (*x509.Certificate, string, error) {
 	block, rest := pem.Decode([]byte(strings.TrimSpace(value)))
 	if block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
@@ -445,17 +306,15 @@ func decodeSecretEnvelope(value *gjson.Json) (agentsecret.Envelope, error) {
 
 type issuedCertificate struct {
 	CertificatePEM string
-	PrivateKeyPEM  string
 	Fingerprint    string
 	SerialNumber   string
 	NotBefore      time.Time
 	NotAfter       time.Time
 }
 
-func issueNodeCertificate(ca *x509.Certificate, signer crypto.Signer, tenantID, environment, agentType, agentID string, validityDays int) (*issuedCertificate, error) {
-	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, err
+func issueNodeCertificateForPublicKey(ca *x509.Certificate, signer crypto.Signer, publicKey any, tenantID, environment, machineID, agentType, agentID string, validityDays int) (*issuedCertificate, error) {
+	if ca == nil || signer == nil || publicKey == nil || validityDays < 1 || validityDays > maxCertificateValidityDays {
+		return nil, adminInputError("Agent 证书签发参数无效")
 	}
 	serialLimit := new(big.Int).Lsh(big.NewInt(1), 128)
 	serial, err := rand.Int(rand.Reader, serialLimit)
@@ -473,14 +332,14 @@ func issueNodeCertificate(ca *x509.Certificate, signer crypto.Signer, tenantID, 
 	if !notAfter.After(notBefore) {
 		return nil, adminBusinessError("CA 剩余有效期不足")
 	}
-	identityURI := &url.URL{Scheme: "spiffe", Host: "vogo", Path: "/tenant/" + tenantID + "/environment/" + environment + "/agent/" + agentType + "/" + agentID}
+	identityURI := &url.URL{Scheme: "spiffe", Host: "vogo", Path: "/tenant/" + tenantID + "/environment/" + environment + "/machine/" + machineID + "/agent/" + agentType + "/" + agentID}
 	template := &x509.Certificate{
 		SerialNumber: serial, Subject: pkix.Name{CommonName: agentID},
 		NotBefore: notBefore, NotAfter: notAfter,
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 		URIs: []*url.URL{identityURI}, BasicConstraintsValid: true,
 	}
-	der, err := x509.CreateCertificate(rand.Reader, template, ca, &privateKey.PublicKey, signer)
+	der, err := x509.CreateCertificate(rand.Reader, template, ca, publicKey, signer)
 	if err != nil {
 		return nil, err
 	}
@@ -488,15 +347,8 @@ func issueNodeCertificate(ca *x509.Certificate, signer crypto.Signer, tenantID, 
 	if err != nil {
 		return nil, err
 	}
-	privateDER, err := x509.MarshalPKCS8PrivateKey(privateKey)
-	if err != nil {
-		return nil, err
-	}
 	return &issuedCertificate{
 		CertificatePEM: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
-		PrivateKeyPEM:  string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER})),
 		Fingerprint:    x509Fingerprint(certificate), SerialNumber: serial.String(), NotBefore: notBefore, NotAfter: notAfter,
 	}, nil
 }
-
-var _ crypto.Signer = (*rsa.PrivateKey)(nil)

@@ -122,6 +122,10 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	if err != nil {
 		return nil, err
 	}
+	settings, _, _, err = splitEnrollmentSettings(settings)
+	if err != nil {
+		return nil, err
+	}
 	if storedSecrets != nil {
 		masterKey, keyErr := s.encryptionKey(ctx)
 		if keyErr != nil {

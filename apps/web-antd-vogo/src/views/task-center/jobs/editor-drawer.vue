@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { AgentManagerApi } from '#/api/agent-manager';
-
 import { computed, ref, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -19,7 +17,7 @@ import { $t } from '#/locales';
 defineOptions({ name: 'TaskJobEditorDrawer' });
 
 const props = defineProps<{
-  environments: AgentManagerApi.RuntimeEnvironmentOption[];
+  environments: JobCenterApi.TaskEnvironmentOption[];
   job?: JobCenterApi.Job;
   jobs: JobCenterApi.JobOption[];
 }>();

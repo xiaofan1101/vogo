@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	ProtocolVersion = "4"
+	ProtocolVersion = "1"
 	AgentTypeTask   = "task"
 )
 
@@ -52,6 +52,7 @@ type Identity struct {
 	TenantId               string
 	RuntimeEnvironmentId   int64
 	EnvironmentCode        string
+	MachineId              string
 	AgentType              string
 	AgentId                string
 	BearerToken            string `json:"-"`
@@ -71,6 +72,7 @@ type Outbound struct {
 type ConnectionSnapshot struct {
 	TenantId               string            `json:"tenantId"`
 	AgentType              string            `json:"agentType"`
+	MachineId              string            `json:"machineId"`
 	AgentId                string            `json:"agentId"`
 	RuntimeEnvironmentId   int64             `json:"runtimeEnvironmentId"`
 	EnvironmentCode        string            `json:"environmentCode"`

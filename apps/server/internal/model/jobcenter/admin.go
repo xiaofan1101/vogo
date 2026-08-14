@@ -7,6 +7,49 @@ type PageInput struct {
 	PageSize int
 }
 
+type TaskEnvironmentOption struct {
+	Id               int64
+	Code             string
+	Name             string
+	IsDefault        bool
+	TrustedExecution bool
+}
+
+type TaskAgentConfigurationListInput struct {
+	PageInput
+	EnvironmentId int64
+	Status        string
+}
+
+type TaskAgentConfigurationItem struct {
+	Id               int64
+	EnvironmentId    int64
+	EnvironmentCode  string
+	EnvironmentName  string
+	RouteStrategy    string
+	BlockStrategy    string
+	MaxConcurrency   int
+	TrustedExecution bool
+	Settings         map[string]any
+	Revision         int64
+	Status           string
+	UpdatedAt        string
+}
+
+type TaskAgentConfigurationListOutput struct {
+	Items []TaskAgentConfigurationItem
+	Total int
+}
+
+type TaskAgentConfigurationSaveInput struct {
+	Id               int64
+	RouteStrategy    string
+	BlockStrategy    string
+	MaxConcurrency   int
+	TrustedExecution bool
+	Settings         map[string]any
+}
+
 type CredentialOutput struct {
 	Id        int64
 	TokenId   string

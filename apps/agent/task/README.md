@@ -7,9 +7,15 @@ drains gracefully on `SIGTERM`.
 
 ## Run
 
-Copy `manifest/config/config.example.yaml` to a private configuration file and
-mount the bearer token and mandatory mTLS files separately. Never commit runtime
-credentials.
+Copy `manifest/config/config.example.yaml` to a private configuration file.
+Create the runtime environment and CA in Agent Management, then select that CA
+and the certificate validity in Agent Configuration. For unattended approved
+enrollment, issue a one-time ticket and mount it as the 0600
+`enrollmentTokenFile`. If no ticket is mounted, the Agent registers as
+`pending` and an administrator must approve it on the Agent Nodes page. The configured
+client key, client certificate, and node Bearer Token paths are output paths on
+first startup; the Agent creates them automatically and never sends its private
+key to Server. Never commit runtime credentials.
 
 ```bash
 go run . -config manifest/config/config.yaml
@@ -17,18 +23,31 @@ go run . -version
 go run . -config manifest/config/config.yaml -health-check
 ```
 
-The container image creates `/app/data/workspace` for the unprivileged `agent`
-user. Container deployments should set `agent.dataDir: /app/data` (and either
-omit `handlers.workspaceRoot` or set it to `/app/data/workspace`) and mount only
-the intended task volume there.
+The container image creates `/app/data/task/workspace` for the unprivileged
+`agent` user. Container deployments should persist `/app/data` and set
+`agent.dataDir: /app/data/task`, `agent.machineIdFile: /app/data/machine-id`, and
+`agent.idFile: /app/data/task/agent-id`. Omit `handlers.workspaceRoot` or set it
+to `/app/data/task/workspace`, and mount only the intended task volume there.
+Future Agent types can use sibling data directories while sharing the same
+machine identity file.
 
-The public protocol is v4 and uses six independent WSS connections:
+Before opening WebSockets, an Agent without usable credentials calls
+`POST /api/v1/agent/enroll` over TLS server authentication. It generates an
+ECDSA P-256 key and CSR locally; Server automatically creates the node and signs
+the certificate for the validity configured in the UI. After successful use,
+the Agent removes a writable ticket file; a read-only image/Secret mount may
+retain the file, but Server-side atomic consumption makes it unusable. An existing node may
+renew only with the same public key. When the certificate enters its renewal
+window, renewal occurs on the next Agent startup.
+
+The public protocol is v1 and uses six independent WSS connections:
 `control`, `task`, `report`, `log`, `config`, and `diagnostic`, below
 `/api/v1/agent/ws/{channel}`. Every connection requires the bearer token plus a
 client certificate signed by the configured CA; its URI SAN must be
-`spiffe://vogo/tenant/<tenant-id>/environment/<environment-code>/agent/task/<agent.id>`
-so the tenant, runtime environment, Agent type and Agent identity are
-cryptographically bound. Every request also sends `X-Agent-Environment`.
+`spiffe://vogo/tenant/<tenant-id>/environment/<environment-code>/machine/<machine-id>/agent/task/<agent-id>`
+so the tenant, runtime environment, machine, Agent type and Agent instance are
+cryptographically bound. Every request also sends `X-Agent-Tenant-ID`,
+`X-Agent-Environment`, and `X-Agent-Machine-ID`.
 The Agent refuses plaintext WS, omitted client credentials, disabled server
 verification, and TLS older than 1.3. All execution IDs and the monotonic lease
 token remain JSON strings, and the current lease token must match on start,

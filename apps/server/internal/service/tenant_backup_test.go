@@ -172,6 +172,25 @@ func TestTenantRestoreRewriterInvalidatesClonedJobCredentials(t *testing.T) {
 	}
 }
 
+func TestTenantRestoreRewriterRevokesEnrollmentTickets(t *testing.T) {
+	seq := int64(5000)
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
+	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+		"agent_runtime_environment": json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
+		"agent_configuration":       json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","runtime_environment_id":11}]`),
+		"agent_enrollment_ticket":   json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","runtime_environment_id":11,"configuration_id":12,"status":"consumed","used_at":"2026-08-14T00:00:00Z","used_machine_id":"machine-a","used_agent_id":"agent-a"}]`),
+	}, tenantScopedTableNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket := decodeTestRestoreRows(t, rewritten["agent_enrollment_ticket"])[0]
+	if ticket["tenant_id"] != "tenant_b" || ticket["runtime_environment_id"] != float64(5001) ||
+		ticket["configuration_id"] != float64(5002) || ticket["status"] != "revoked" ||
+		ticket["used_at"] != nil || ticket["used_machine_id"] != "" || ticket["used_agent_id"] != "" {
+		t.Fatalf("restored enrollment ticket was not revoked and detached from its prior identity: %#v", ticket)
+	}
+}
+
 func TestTenantRestoreRewriterReencryptsCAPrivateKeyForTargetAAD(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
 	privateKey := []byte("-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----")

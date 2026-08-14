@@ -34,7 +34,7 @@ func (c *cAgentManager) RuntimeEnvironmentOptions(ctx context.Context, _ *admina
 	items := make([]adminapi.RuntimeEnvironmentOption, 0, len(data))
 	for _, item := range data {
 		items = append(items, adminapi.RuntimeEnvironmentOption{
-			Id: item.Id, Code: item.Code, Name: item.Name, IsDefault: item.IsDefault, TrustedExecution: item.TrustedExecution,
+			Id: item.Id, Code: item.Code, Name: item.Name, IsDefault: item.IsDefault,
 		})
 	}
 	return &adminapi.RuntimeEnvironmentOptionsRes{Items: items}, nil

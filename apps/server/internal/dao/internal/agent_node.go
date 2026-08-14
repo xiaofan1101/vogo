@@ -24,11 +24,12 @@ type AgentNodeColumns struct {
 	Id                     string //
 	TenantId               string //
 	RuntimeEnvironmentId   string //
+	MachineId              string //
 	AgentType              string //
 	AgentId                string //
 	Name                   string //
 	TokenId                string //
-	SecretHash             string // 完整 Bearer token 的 SHA-256 哈希，不保存明文凭证
+	SecretHash             string //
 	Hostname               string //
 	Ip                     string //
 	Version                string //
@@ -57,6 +58,7 @@ var agentNodeColumns = AgentNodeColumns{
 	Id:                     "id",
 	TenantId:               "tenant_id",
 	RuntimeEnvironmentId:   "runtime_environment_id",
+	MachineId:              "machine_id",
 	AgentType:              "agent_type",
 	AgentId:                "agent_id",
 	Name:                   "name",

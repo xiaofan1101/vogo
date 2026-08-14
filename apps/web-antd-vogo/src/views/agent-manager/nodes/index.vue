@@ -7,14 +7,12 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   type AgentManagerApi,
+  approveAgentNodeApi,
   deleteAgentNodeApi,
   drainAgentNodeApi,
-  generateAgentNodeCredentialApi,
   getAgentConnectionsApi,
   getAgentNodesApi,
-  getCertificateAuthoritiesApi,
   getRuntimeEnvironmentOptionsApi,
-  issueAgentNodeCertificateApi,
   setAgentNodeStatusApi,
 } from '#/api/agent-manager';
 import { $t } from '#/locales';
@@ -23,13 +21,10 @@ defineOptions({ name: 'AgentNodes' });
 
 const { hasAccessByCodes } = useAccess();
 const canViewConnections = computed(() => hasAccessByCodes(['agent-manager:connection:list']));
-const canIssueCertificates = computed(() => hasAccessByCodes(['agent-manager:node:certificate']));
 
 const loading = ref(false);
-const submitting = ref(false);
 const items = ref<AgentManagerApi.AgentNode[]>([]);
 const environments = ref<AgentManagerApi.RuntimeEnvironmentOption[]>([]);
-const authorities = ref<AgentManagerApi.CertificateAuthority[]>([]);
 const connections = ref<AgentManagerApi.AgentConnection[]>([]);
 const errorMessage = ref('');
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
@@ -39,52 +34,23 @@ const filters = reactive({
   status: undefined as AgentManagerApi.NodeStatus | undefined,
 });
 
-const credentialOpen = ref(false);
-const credentialFormRef = ref();
-const credentialResult = ref<AgentManagerApi.NodeCredentialResult>();
-const credentialExpiresAt = ref('');
-const credentialForm = reactive<AgentManagerApi.NodeCredentialParams>({
-  agentId: '',
-  agentType: 'task',
-  environmentId: '',
-  name: '',
-});
-
-const certificateOpen = ref(false);
-const certificateResultOpen = ref(false);
-const certificateResult = ref<AgentManagerApi.NodeCertificateResult>();
-const certificateFormRef = ref();
-const certificateForm = reactive({
-  certificateAuthorityId: '',
-  nodeId: '',
-  validityDays: 90,
-});
-
 const environmentOptions = computed(() =>
   environments.value.map((item) => ({
     label: `${item.name} (${item.code})`,
     value: item.id,
   })),
 );
-const authorityOptions = computed(() =>
-  authorities.value
-    .filter((item) => item.status === 'enabled')
-    .map((item) => ({
-      disabled: item.environmentId !== selectedNode.value?.environmentId,
-      label: `${item.name} (${item.environmentName})`,
-      value: item.id,
-    })),
-);
-const selectedNode = computed(() => items.value.find((item) => item.id === certificateForm.nodeId));
 const connectionMap = computed(() => {
   const result = new Map<string, AgentManagerApi.AgentConnection>();
   for (const item of connections.value) {
-    result.set(`${item.environmentId}:${item.agentType}:${item.agentId}`, item);
+    result.set(`${item.environmentId}:${item.machineId}:${item.agentType}:${item.agentId}`, item);
   }
   return result;
 });
 const columns = computed(() => [
   { dataIndex: 'name', title: $t('agent-manager.nodes.name'), width: 230 },
+  { dataIndex: 'machineId', title: $t('agent-manager.nodes.machineId'), width: 220 },
+  { dataIndex: 'agentId', title: $t('agent-manager.nodes.agentId'), width: 220 },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 190 },
   { dataIndex: 'runtime', title: $t('agent-manager.nodes.runtime'), width: 210 },
   { dataIndex: 'labels', title: $t('agent-manager.nodes.labels'), width: 260 },
@@ -93,11 +59,13 @@ const columns = computed(() => [
   { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 150 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.lastSeen'), width: 190 },
-  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 390 },
+  { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 210 },
 ]);
 
 function connectionFor(node: AgentManagerApi.AgentNode) {
-  return connectionMap.value.get(`${node.environmentId}:${node.agentType}:${node.agentId}`);
+  return connectionMap.value.get(
+    `${node.environmentId}:${node.machineId}:${node.agentType}:${node.agentId}`,
+  );
 }
 
 function statusColor(status: AgentManagerApi.NodeStatus) {
@@ -113,9 +81,6 @@ function statusColor(status: AgentManagerApi.NodeStatus) {
 
 async function loadOptions() {
   environments.value = (await getRuntimeEnvironmentOptionsApi()).items;
-  if (canIssueCertificates.value) {
-    authorities.value = (await getCertificateAuthoritiesApi({ page: 1, pageSize: 100 })).items;
-  }
 }
 
 async function loadData() {
@@ -167,100 +132,25 @@ function tableChange(page: { current: number; pageSize: number }) {
   loadData();
 }
 
-function createCredential() {
-  credentialResult.value = undefined;
-  credentialExpiresAt.value = '';
-  Object.assign(credentialForm, {
-    agentId: '',
-    agentType: 'task',
-    environmentId: environments.value[0]?.id ?? '',
-    id: undefined,
-    name: '',
-  });
-  credentialOpen.value = true;
-}
-
-function rotateCredential(node: AgentManagerApi.AgentNode) {
-  Modal.confirm({
-    content: $t('agent-manager.nodes.rotateConfirm', { name: node.name || node.agentId }),
-    title: $t('agent-manager.nodes.credential'),
-    async onOk() {
-      credentialResult.value = await generateAgentNodeCredentialApi({ id: node.id });
-      credentialExpiresAt.value = '';
-      credentialOpen.value = true;
-      await loadData();
-    },
-  });
-}
-
-async function submitCredential() {
-  await credentialFormRef.value?.validateFields();
-  submitting.value = true;
-  try {
-    credentialResult.value = await generateAgentNodeCredentialApi({
-      ...credentialForm,
-      expiresAt: credentialExpiresAt.value
-        ? new Date(credentialExpiresAt.value).toISOString()
-        : undefined,
-    });
-    await loadData();
-  } finally {
-    submitting.value = false;
-  }
-}
-
-function closeCredential(open: boolean) {
-  if (!open) {
-    credentialResult.value = undefined;
-    credentialForm.agentId = '';
-    credentialForm.name = '';
-  }
-}
-
-async function copy(value?: string) {
-  if (!value) return;
-  await navigator.clipboard.writeText(value);
-  message.success($t('agent-manager.common.copied'));
-}
-
-function issueCertificate(node: AgentManagerApi.AgentNode) {
-  certificateResult.value = undefined;
-  Object.assign(certificateForm, {
-    certificateAuthorityId:
-      authorities.value.find(
-        (item) => item.environmentId === node.environmentId && item.status === 'enabled',
-      )?.id ?? '',
-    nodeId: node.id,
-    validityDays: 90,
-  });
-  certificateOpen.value = true;
-}
-
-async function submitCertificate() {
-  await certificateFormRef.value?.validateFields();
-  submitting.value = true;
-  try {
-    certificateResult.value = await issueAgentNodeCertificateApi(
-      certificateForm.nodeId,
-      certificateForm.certificateAuthorityId,
-      certificateForm.validityDays,
-    );
-    certificateOpen.value = false;
-    certificateResultOpen.value = true;
-    await loadData();
-  } finally {
-    submitting.value = false;
-  }
-}
-
-function closeCertificateResult(open: boolean) {
-  if (!open) certificateResult.value = undefined;
-}
-
 async function changeStatus(node: AgentManagerApi.AgentNode, enabled: boolean) {
   await setAgentNodeStatusApi(node.id, enabled);
   message.success($t('agent-manager.common.statusChanged'));
   await loadData();
+}
+
+function approve(node: AgentManagerApi.AgentNode) {
+  Modal.confirm({
+    content: $t('agent-manager.nodes.approveConfirm', {
+      agentId: node.agentId,
+      machineId: node.machineId,
+    }),
+    title: $t('agent-manager.nodes.approve'),
+    async onOk() {
+      await approveAgentNodeApi(node.id);
+      message.success($t('agent-manager.nodes.approved'));
+      await loadData();
+    },
+  });
 }
 
 async function changeDrain(node: AgentManagerApi.AgentNode, draining: boolean) {
@@ -301,13 +191,6 @@ onMounted(async () => {
       <a-space>
         <a-button :loading="loading" @click="loadData">
           {{ $t('agent-manager.common.refresh') }}
-        </a-button>
-        <a-button
-          v-access:code="'agent-manager:node:credential'"
-          type="primary"
-          @click="createCredential"
-        >
-          {{ $t('agent-manager.nodes.create') }}
         </a-button>
       </a-space>
     </div>
@@ -368,7 +251,13 @@ onMounted(async () => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'name'">
             <div class="font-medium">{{ record.name || record.agentId }}</div>
-            <div class="font-mono text-xs text-muted-foreground">{{ record.agentId }}</div>
+            <div class="text-xs text-muted-foreground">{{ record.agentType }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'machineId'">
+            <span class="font-mono text-xs">{{ record.machineId }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'agentId'">
+            <span class="font-mono text-xs">{{ record.agentId }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'environmentName'">
             <div>{{ record.environmentName }}</div>
@@ -418,12 +307,21 @@ onMounted(async () => {
           <template v-else-if="column.key === 'action'">
             <a-space :size="2">
               <a-switch
-                v-if="record.status !== 'revoked'"
+                v-if="!['pending', 'revoked'].includes(record.status)"
                 v-access:code="'agent-manager:node:status'"
                 :checked="record.status !== 'disabled'"
                 size="small"
                 @change="(checked: boolean) => changeStatus(record, checked)"
               />
+              <a-button
+                v-if="record.status === 'pending'"
+                v-access:code="'agent-manager:node:approve'"
+                size="small"
+                type="link"
+                @click="approve(record)"
+              >
+                {{ $t('agent-manager.nodes.approve') }}
+              </a-button>
               <a-button
                 v-if="!['disabled', 'pending', 'revoked'].includes(record.status)"
                 v-access:code="'agent-manager:node:drain'"
@@ -436,22 +334,6 @@ onMounted(async () => {
                     ? $t('agent-manager.nodes.resume')
                     : $t('agent-manager.nodes.drain')
                 }}
-              </a-button>
-              <a-button
-                v-access:code="'agent-manager:node:credential'"
-                size="small"
-                type="link"
-                @click="rotateCredential(record)"
-              >
-                {{ $t('agent-manager.nodes.credential') }}
-              </a-button>
-              <a-button
-                v-access:code="'agent-manager:node:certificate'"
-                size="small"
-                type="link"
-                @click="issueCertificate(record)"
-              >
-                {{ $t('agent-manager.nodes.issueCertificate') }}
               </a-button>
               <a-button
                 v-access:code="'agent-manager:node:delete'"
@@ -467,114 +349,5 @@ onMounted(async () => {
         </template>
       </a-table>
     </a-card>
-
-    <a-modal
-      v-model:open="credentialOpen"
-      :confirm-loading="submitting"
-      :footer="credentialResult ? null : undefined"
-      :title="$t('agent-manager.nodes.credential')"
-      width="680px"
-      @after-open-change="closeCredential"
-      @ok="submitCredential"
-    >
-      <template v-if="credentialResult">
-        <a-alert
-          class="mb-4"
-          :message="$t('agent-manager.nodes.secretOnce')"
-          show-icon
-          type="warning"
-        />
-        <a-input-group compact>
-          <a-input :value="credentialResult.token" readonly style="width: calc(100% - 90px)" />
-          <a-button style="width: 90px" @click="copy(credentialResult.token)">
-            {{ $t('agent-manager.common.copy') }}
-          </a-button>
-        </a-input-group>
-        <div class="mt-3 text-sm text-muted-foreground">
-          {{
-            credentialResult.expiresAt
-              ? $t('agent-manager.nodes.expiresAtValue', { value: credentialResult.expiresAt })
-              : $t('agent-manager.nodes.longLived')
-          }}
-        </div>
-      </template>
-      <a-form v-else ref="credentialFormRef" :label-col="{ span: 6 }" :model="credentialForm">
-        <a-form-item
-          :label="$t('agent-manager.common.environment')"
-          name="environmentId"
-          :rules="[{ required: true }]"
-        >
-          <a-select v-model:value="credentialForm.environmentId" :options="environmentOptions" />
-        </a-form-item>
-        <a-form-item
-          :label="$t('agent-manager.nodes.agentId')"
-          name="agentId"
-          :rules="[{ required: true }, { pattern: /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/ }]"
-        >
-          <a-input v-model:value="credentialForm.agentId" />
-        </a-form-item>
-        <a-form-item
-          :label="$t('agent-manager.nodes.name')"
-          name="name"
-          :rules="[{ required: true }]"
-        >
-          <a-input v-model:value="credentialForm.name" :maxlength="128" />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.nodes.expiresAt')">
-          <a-input v-model:value="credentialExpiresAt" type="datetime-local" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      v-model:open="certificateOpen"
-      :confirm-loading="submitting"
-      :title="$t('agent-manager.nodes.issueCertificate')"
-      @ok="submitCertificate"
-    >
-      <a-form ref="certificateFormRef" :label-col="{ span: 7 }" :model="certificateForm">
-        <a-form-item :label="$t('agent-manager.nodes.node')">
-          <a-input :value="selectedNode?.name || selectedNode?.agentId" disabled />
-        </a-form-item>
-        <a-form-item
-          :label="$t('agent-manager.nodes.ca')"
-          name="certificateAuthorityId"
-          :rules="[{ required: true }]"
-        >
-          <a-select
-            v-model:value="certificateForm.certificateAuthorityId"
-            :options="authorityOptions"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.nodes.validityDays')">
-          <a-input-number v-model:value="certificateForm.validityDays" :max="825" :min="1" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      v-model:open="certificateResultOpen"
-      :footer="null"
-      :title="$t('agent-manager.nodes.certificateResult')"
-      width="780px"
-      @after-open-change="closeCertificateResult"
-    >
-      <a-alert
-        class="mb-4"
-        :message="$t('agent-manager.nodes.certificateOnce')"
-        show-icon
-        type="warning"
-      />
-      <div class="mb-2 font-medium">{{ $t('agent-manager.nodes.certificatePem') }}</div>
-      <a-textarea :rows="8" :value="certificateResult?.certificatePem" readonly />
-      <a-button class="mt-2" @click="copy(certificateResult?.certificatePem)">
-        {{ $t('agent-manager.common.copy') }}
-      </a-button>
-      <div class="mb-2 mt-4 font-medium">{{ $t('agent-manager.nodes.privateKeyPem') }}</div>
-      <a-textarea :rows="8" :value="certificateResult?.privateKeyPem" readonly />
-      <a-button class="mt-2" @click="copy(certificateResult?.privateKeyPem)">
-        {{ $t('agent-manager.common.copy') }}
-      </a-button>
-    </a-modal>
   </div>
 </template>

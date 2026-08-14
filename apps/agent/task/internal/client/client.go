@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"os"
@@ -36,14 +35,16 @@ const (
 	messageDiagnosticReport = "diagnostic.report"
 )
 
-func New(cfg config.ServerConfig, environment, agentID string) (*Client, error) {
+func New(cfg config.ServerConfig, tenantID, environment, machineID, agentID string) (*Client, error) {
 	tlsConfig, err := buildTLSConfig(cfg.TLS)
 	if err != nil {
 		return nil, err
 	}
 	connection, err := transport.New(transport.Config{
 		URL:             cfg.URL,
+		TenantID:        tenantID,
 		Environment:     environment,
+		MachineID:       machineID,
 		AgentID:         agentID,
 		AgentType:       "task",
 		ProtocolVersion: protocol.Version,
@@ -158,22 +159,16 @@ func buildTLSConfig(cfg config.TLSConfig) (*tls.Config, error) {
 	if strings.TrimSpace(cfg.CAFile) == "" || strings.TrimSpace(cfg.CertFile) == "" || strings.TrimSpace(cfg.KeyFile) == "" {
 		return nil, errors.New("mTLS caFile, certFile and keyFile are required")
 	}
-	raw, err := os.ReadFile(cfg.CAFile)
+	result, err := buildServerTLSConfig(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("read TLS CA file: %w", err)
-	}
-	rootCAs := x509.NewCertPool()
-	if !rootCAs.AppendCertsFromPEM(raw) {
-		return nil, errors.New("TLS CA file contains no certificates")
+		return nil, err
 	}
 	certificate, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
 	if err != nil {
 		return nil, fmt.Errorf("load TLS client certificate: %w", err)
 	}
-	return &tls.Config{
-		MinVersion: tls.VersionTLS13, ServerName: strings.TrimSpace(cfg.ServerName),
-		RootCAs: rootCAs, Certificates: []tls.Certificate{certificate},
-	}, nil
+	result.Certificates = []tls.Certificate{certificate}
+	return result, nil
 }
 
 func serverTokenProvider(cfg config.ServerConfig) func() (string, error) {

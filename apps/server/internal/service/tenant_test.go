@@ -161,6 +161,7 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 			"config_instance",
 			"agent_runtime_environment",
 			"agent_configuration",
+			"agent_enrollment_ticket",
 			"agent_node",
 			"agent_certificate_authority",
 			"agent_node_certificate",
@@ -190,7 +191,7 @@ func TestTenantScopedTablesIncludeFeatureTables(t *testing.T) {
 
 func TestJobCenterTenantMigrationTablesStayTenantScoped(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(len(tenantJobCenterTables), 14)
+		t.Assert(len(tenantJobCenterTables), 15)
 		seen := map[string]bool{}
 		for _, table := range tenantJobCenterTables {
 			t.Assert(seen[table], false)

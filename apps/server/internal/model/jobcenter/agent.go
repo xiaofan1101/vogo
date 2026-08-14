@@ -5,6 +5,7 @@ import "encoding/json"
 type AgentIdentity struct {
 	TenantId             string
 	AgentRecordId        int64
+	MachineId            string
 	AgentId              string
 	RuntimeEnvironmentId int64
 	EnvironmentCode      string

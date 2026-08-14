@@ -31,7 +31,9 @@ const (
 
 type Config struct {
 	URL             string
+	TenantID        string
 	Environment     string
+	MachineID       string
 	AgentID         string
 	AgentType       string
 	ProtocolVersion string
@@ -236,7 +238,9 @@ func (c *Client) dial(ctx context.Context, channel protocol.Channel) (*websocket
 	}
 	header := make(http.Header)
 	header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
+	header.Set("X-Agent-Tenant-ID", c.config.TenantID)
 	header.Set("X-Agent-ID", c.config.AgentID)
+	header.Set("X-Agent-Machine-ID", c.config.MachineID)
 	header.Set("X-Agent-Type", c.config.AgentType)
 	header.Set("X-Agent-Environment", c.config.Environment)
 	header.Set("X-Agent-Protocol-Version", c.config.ProtocolVersion)
@@ -394,8 +398,12 @@ func validateConfig(config *Config) (*url.URL, error) {
 	if err := protocol.ValidateAgentID(config.AgentID); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(config.Environment) == "" || strings.TrimSpace(config.AgentType) == "" || strings.TrimSpace(config.ProtocolVersion) == "" {
-		return nil, errors.New("agent environment, type and protocol version are required")
+	if strings.TrimSpace(config.TenantID) == "" || strings.TrimSpace(config.Environment) == "" ||
+		strings.TrimSpace(config.AgentType) == "" || strings.TrimSpace(config.ProtocolVersion) == "" {
+		return nil, errors.New("agent tenant, environment, type and protocol version are required")
+	}
+	if err := protocol.ValidateAgentID(config.MachineID); err != nil {
+		return nil, fmt.Errorf("invalid machine ID: %w", err)
 	}
 	if config.Token == nil {
 		return nil, errors.New("bearer token provider is required")
@@ -410,7 +418,7 @@ func validateConfig(config *Config) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse mTLS client certificate: %w", err)
 	}
-	if !certificateMatchesAgent(leaf, config.Environment, config.AgentType, config.AgentID) {
+	if !certificateMatchesAgent(leaf, config.TenantID, config.Environment, config.MachineID, config.AgentType, config.AgentID) {
 		return nil, errors.New("mTLS client certificate must use tenant, environment and type-bound Vogo SPIFFE identity for the agent")
 	}
 	if config.TLSConfig.InsecureSkipVerify {
@@ -457,11 +465,13 @@ func validateConfig(config *Config) (*url.URL, error) {
 	return base, nil
 }
 
-func certificateMatchesAgent(certificate *x509.Certificate, environment, agentType, agentID string) bool {
+func certificateMatchesAgent(certificate *x509.Certificate, tenantID, environment, machineID, agentType, agentID string) bool {
+	tenantID = strings.TrimSpace(tenantID)
 	environment = strings.TrimSpace(environment)
+	machineID = strings.TrimSpace(machineID)
 	agentType = strings.TrimSpace(agentType)
 	agentID = strings.TrimSpace(agentID)
-	if certificate == nil || environment == "" || agentType == "" || agentID == "" {
+	if certificate == nil || tenantID == "" || environment == "" || machineID == "" || agentType == "" || agentID == "" {
 		return false
 	}
 	for _, uri := range certificate.URIs {
@@ -469,8 +479,9 @@ func certificateMatchesAgent(certificate *x509.Certificate, environment, agentTy
 			continue
 		}
 		segments := strings.Split(strings.Trim(uri.Path, "/"), "/")
-		if len(segments) == 7 && segments[0] == "tenant" && segments[1] != "" && segments[2] == "environment" &&
-			segments[3] == environment && segments[4] == "agent" && segments[5] == agentType && segments[6] == agentID {
+		if len(segments) == 9 && segments[0] == "tenant" && segments[1] == tenantID && segments[2] == "environment" &&
+			segments[3] == environment && segments[4] == "machine" && segments[5] == machineID &&
+			segments[6] == "agent" && segments[7] == agentType && segments[8] == agentID {
 			return true
 		}
 	}

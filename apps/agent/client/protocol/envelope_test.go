@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestEnvelopeV4WireContract(t *testing.T) {
+func TestEnvelopeV1WireContract(t *testing.T) {
 	raw, err := json.Marshal(Envelope{
 		ID:      "request-1",
 		Type:    "heartbeat.result",
@@ -18,9 +18,9 @@ func TestEnvelopeV4WireContract(t *testing.T) {
 	}
 	const want = `{"id":"request-1","type":"heartbeat.result","payload":{"accepted":true},"error":{"code":30001,"message":"lease expired","retryable":false}}`
 	if string(raw) != want {
-		t.Fatalf("unexpected v3 envelope: got=%s want=%s", raw, want)
+		t.Fatalf("unexpected v1 envelope: got=%s want=%s", raw, want)
 	}
-	if Version != "4" {
+	if Version != "1" {
 		t.Fatalf("unexpected protocol version %q", Version)
 	}
 }

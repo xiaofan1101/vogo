@@ -35,7 +35,8 @@ func (p *TaskProvider) Reauthenticate(ctx context.Context, identity agentmodel.I
 	if err != nil {
 		return err
 	}
-	if current.TenantId != identity.TenantId || current.RuntimeEnvironmentId != identity.RuntimeEnvironmentId || current.AgentRecordId != identity.AgentRecordId || current.AgentId != identity.AgentId {
+	if current.TenantId != identity.TenantId || current.RuntimeEnvironmentId != identity.RuntimeEnvironmentId ||
+		current.AgentRecordId != identity.AgentRecordId || current.MachineId != identity.MachineId || current.AgentId != identity.AgentId {
 		return publicAuthError("Agent 凭证已失效")
 	}
 	return nil
@@ -53,7 +54,7 @@ func (p *TaskProvider) Authenticate(ctx context.Context, bearer, claimedAgentID 
 		return agentmodel.Identity{}, publicAuthError("Agent 凭证与 Agent ID 不匹配")
 	}
 	return agentmodel.Identity{
-		TenantId: identity.TenantId, AgentType: agentmodel.AgentTypeTask, AgentId: identity.AgentId,
+		TenantId: identity.TenantId, AgentType: agentmodel.AgentTypeTask, MachineId: identity.MachineId, AgentId: identity.AgentId,
 		BearerToken: bearer, RuntimeEnvironmentId: identity.RuntimeEnvironmentId, EnvironmentCode: identity.EnvironmentCode,
 		AgentRecordId: identity.AgentRecordId, Status: identity.Status,
 	}, nil

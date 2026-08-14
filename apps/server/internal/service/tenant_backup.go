@@ -122,6 +122,10 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"agent_configuration": {
 		"runtime_environment_id": "agent_runtime_environment",
 	},
+	"agent_enrollment_ticket": {
+		"runtime_environment_id": "agent_runtime_environment",
+		"configuration_id":       "agent_configuration",
+	},
 	"agent_node": {
 		"runtime_environment_id": "agent_runtime_environment",
 	},
@@ -883,6 +887,12 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			row["available_slots"] = 0
 			row["credential_expires_at"] = nil
 			row["certificate_fingerprint"] = ""
+		}
+		if table == "agent_enrollment_ticket" {
+			row["status"] = "revoked"
+			row["used_at"] = nil
+			row["used_machine_id"] = ""
+			row["used_agent_id"] = ""
 		}
 		if table == "agent_node_certificate" {
 			row["status"] = "revoked"

@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const Version = "4"
+const Version = "1"
 
 type Channel string
 

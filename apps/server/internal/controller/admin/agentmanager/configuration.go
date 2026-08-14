@@ -30,10 +30,11 @@ func (c *cAgentManager) ConfigurationList(ctx context.Context, req *adminapi.Con
 		items = append(items, adminapi.ConfigurationItem{
 			Id: item.Id, RuntimeEnvironmentId: item.RuntimeEnvironmentId,
 			EnvironmentCode: item.EnvironmentCode, EnvironmentName: item.EnvironmentName,
-			AgentType: item.AgentType, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
-			MaxConcurrency: item.MaxConcurrency, TrustedExecution: item.TrustedExecution,
-			Settings: item.Settings, SecretSettings: secretSettings,
-			Revision: item.Revision, Status: item.Status, UpdatedAt: item.UpdatedAt,
+			AgentType:               item.AgentType,
+			CertificateAuthorityId:  item.CertificateAuthorityId,
+			CertificateValidityDays: item.CertificateValidityDays,
+			SecretSettings:          secretSettings,
+			Revision:                item.Revision, Status: item.Status, UpdatedAt: item.UpdatedAt,
 		})
 	}
 	return &adminapi.ConfigurationListRes{Items: items, Total: data.Total}, nil
@@ -54,11 +55,19 @@ func (c *cAgentManager) ConfigurationSave(ctx context.Context, req *adminapi.Con
 	}
 	id, err := agentmanagerService.AgentManager().ConfigurationSave(ctx, agentmodel.ConfigurationSaveInput{
 		Id: req.Id, RuntimeEnvironmentId: req.EnvironmentId, AgentType: req.AgentType,
-		RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy,
-		MaxConcurrency: req.MaxConcurrency, TrustedExecution: req.TrustedExecution,
-		Settings: req.Settings, SecretSettings: secretSettings, Enabled: req.Enabled,
+		CertificateAuthorityId:  req.CertificateAuthorityId,
+		CertificateValidityDays: req.CertificateValidityDays,
+		SecretSettings:          secretSettings, Enabled: req.Enabled,
 	})
 	return &adminapi.ConfigurationSaveRes{Id: id}, err
+}
+
+func (c *cAgentManager) ConfigurationEnrollmentTicket(ctx context.Context, req *adminapi.ConfigurationEnrollmentTicketReq) (*adminapi.ConfigurationEnrollmentTicketRes, error) {
+	ticket, err := agentmanagerService.AgentManager().ConfigurationEnrollmentTicket(ctx, req.Id, req.ValidityMinutes)
+	if err != nil {
+		return nil, err
+	}
+	return &adminapi.ConfigurationEnrollmentTicketRes{Token: ticket.Token, ExpiresAt: ticket.ExpiresAt}, nil
 }
 
 func (c *cAgentManager) CertificateAuthorityList(ctx context.Context, req *adminapi.CertificateAuthorityListReq) (*adminapi.CertificateAuthorityListRes, error) {

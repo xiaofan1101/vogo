@@ -61,14 +61,14 @@ func (s *Service) loadTrustedCertificate(ctx context.Context, identity agentmode
 			  JOIN agent_node n
 			    ON n.tenant_id=nc.tenant_id AND n.id=nc.node_id
 			   AND n.runtime_environment_id=nc.runtime_environment_id
-			   AND n.agent_type=$5 AND n.agent_id=$6
+			   AND n.machine_id=$5 AND n.agent_type=$6 AND n.agent_id=$7
 			   AND n.certificate_fingerprint=$4
-			   AND n.status NOT IN ('disabled','revoked') AND n.deleted_at IS NULL
+			   AND n.status NOT IN ('pending','disabled','revoked') AND n.deleted_at IS NULL
 			 WHERE nc.tenant_id=$1 AND nc.runtime_environment_id=$2 AND nc.node_id=$3
 			   AND nc.fingerprint=$4 AND nc.status='enabled' AND nc.deleted_at IS NULL
 			   AND nc.not_before<=NOW() AND nc.not_after>NOW()
 		`, identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentRecordId,
-			strings.ToUpper(strings.TrimSpace(fingerprint)), identity.AgentType, identity.AgentId).Scan(&row))
+			strings.ToUpper(strings.TrimSpace(fingerprint)), identity.MachineId, identity.AgentType, identity.AgentId).Scan(&row))
 	})
 	if err != nil {
 		return row, err

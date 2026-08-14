@@ -89,6 +89,68 @@ handlers:
 	}
 }
 
+func TestLoadResolvesAutomaticEnrollmentCredentialPaths(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "agent.yaml")
+	raw := []byte(`
+server:
+  url: wss://scheduler.example.test
+  enrollmentTokenFile: ./credentials/enrollment-token
+  bearerTokenFile: ./credentials/bearer-token
+  tls:
+    caFile: ./credentials/ca.crt
+    certFile: ./credentials/client.crt
+    keyFile: ./credentials/client.key
+agent:
+  tenantId: tenant-a
+  environment: default
+  machineIdFile: ./identity/machine-id
+  idFile: ./identity/task-agent-id
+handlers:
+  enabled: [command]
+  allowedCommands: [sh]
+`)
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VOGO_AGENT_BEARER_TOKEN", "")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(dir, "credentials", "enrollment-token")
+	if cfg.Server.EnrollmentTokenFile != want {
+		t.Fatalf("enrollment token path=%q want=%q", cfg.Server.EnrollmentTokenFile, want)
+	}
+	if !cfg.Server.AutomaticEnrollmentConfigured() {
+		t.Fatal("automatic enrollment should be configured")
+	}
+	if cfg.Agent.MachineID == "" || cfg.Agent.ID == "" || cfg.Agent.MachineID == cfg.Agent.ID {
+		t.Fatalf("durable machine/agent identities were not generated: machine=%q agent=%q", cfg.Agent.MachineID, cfg.Agent.ID)
+	}
+	firstMachine, firstAgent := cfg.Agent.MachineID, cfg.Agent.ID
+	cfg, err = Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Agent.MachineID != firstMachine || cfg.Agent.ID != firstAgent {
+		t.Fatalf("durable identities changed across loads: machine=%q agent=%q", cfg.Agent.MachineID, cfg.Agent.ID)
+	}
+}
+
+func TestValidateAllowsTicketlessPendingEnrollment(t *testing.T) {
+	cfg := Default()
+	cfg.Server.URL = "wss://scheduler.example.test"
+	cfg.Server.BearerTokenFile = "credentials/bearer-token"
+	cfg.Server.TLS = TLSConfig{CAFile: "ca.crt", CertFile: "client.crt", KeyFile: "client.key"}
+	cfg.Agent.TenantID = "tenant-a"
+	cfg.Agent.MachineID = "machine-a"
+	cfg.Agent.ID = "task-a"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("ticketless pending enrollment configuration was rejected: %v", err)
+	}
+}
+
 func TestEnvironmentTokenOverridesConfiguredTokenFile(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "mounted-token"), []byte("file-token"), 0o600); err != nil {

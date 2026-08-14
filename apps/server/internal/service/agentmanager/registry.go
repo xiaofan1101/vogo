@@ -154,7 +154,7 @@ func (r *Registry) List(tenantID string) []agentmodel.ConnectionSnapshot {
 			break
 		}
 		snapshot := agentmodel.ConnectionSnapshot{
-			TenantId: identity.TenantId, AgentType: identity.AgentType, AgentId: identity.AgentId,
+			TenantId: identity.TenantId, AgentType: identity.AgentType, MachineId: identity.MachineId, AgentId: identity.AgentId,
 			RuntimeEnvironmentId: identity.RuntimeEnvironmentId, EnvironmentCode: identity.EnvironmentCode,
 			CertificateSubject:     identity.CertificateSubject,
 			CertificateFingerprint: identity.CertificateFingerprint,

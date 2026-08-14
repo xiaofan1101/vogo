@@ -25,6 +25,25 @@
     "title": "Overview",
     "todayExecutions": "Today's executions"
   },
+  "configuration": {
+    "block": "Default Block Strategy",
+    "concurrency": "Max Concurrency",
+    "description": "Manage task-only defaults, trusted execution, and Task Agent remote settings by runtime environment",
+    "edit": "Edit Task Agent Configuration",
+    "environment": "Runtime Environment",
+    "invalidSettings": "Remote settings must be a valid JSON object",
+    "no": "No",
+    "reservedSettings": "Remote settings cannot use Server-reserved keys beginning with __vogo",
+    "revision": "Configuration Revision",
+    "route": "Default Route Strategy",
+    "saved": "Task Agent configuration saved",
+    "settings": "Remote Settings (JSON)",
+    "settingsHint": "Delivered by the Server over the configuration channel. Supported diagnostics include diagnosticIntervalSeconds (5–3600) and diagnosticRetentionDays (1–365).",
+    "title": "Task Agent Configuration",
+    "trusted": "Trusted Execution",
+    "trustedHint": "Allows command and script jobs in this runtime environment. Run the Task Agent inside an isolated execution boundary.",
+    "yes": "Yes"
+  },
   "jobs": {
     "add": "New job",
     "alertRule": "Alert rules",

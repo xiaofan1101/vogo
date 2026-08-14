@@ -54,17 +54,22 @@ export VOGO_AGENT_CONFIG_DIR=/absolute/path/to/agent-config
   时，需要在该运行时配置中启用 `agentManager.enabled`，并提供 Agent 网关 Server 证书、
   Server 私钥和 `agentManager.encryption` 主密钥来源。客户端 CA 在 Agent 管理 UI 中按运行环境保存。
 - `VOGO_AGENT_CONFIG_DIR` 中按 Agent 名称放置配置。例如
-  `vogo-agent-task` 对应 `task.yaml`。Bearer Token、Client 证书和 Client 私钥应由
-  配置引用运行时挂载的文件，不能放入发布目录。启动任何进程前，脚本会对每个 Agent
-  执行一次 `-health-check`，验证配置、mTLS 文件、Token 文件及工作目录可写性。
+  `vogo-agent-task` 对应 `task.yaml`。首次启动前挂载 Server CA 与 UI 生成的
+  可选的一次性 `enrollmentTokenFile`；Bearer Token、Client 证书和 Client 私钥由 Agent 自动接入后写入
+  配置指定的私有文件，不能放入发布目录。启动任何进程前，脚本会对每个 Agent
+  执行一次 `-health-check`，验证自动接入或现有 mTLS 配置、Token 文件及工作目录可写性。
+  未挂载接入票据时节点会以 `pending` 注册，需要管理员批准；票据接入则直接可用。
+  同一机器上的所有 Agent 配置应指向同一个 `machineIdFile`，每个 Agent 实例则必须使用
+  独立的 `idFile` 和数据目录。
 - 统一启动器拒绝继承 `VOGO_AGENT_BEARER_TOKEN`，避免同一环境中的 Server 与前端进程获得 Agent 明文凭证；统一运行必须使用每个 Agent 配置引用的独立 `bearerTokenFile`。
 - `VOGO_FRONTEND_PORT` 可覆盖前端预览端口，默认 `4173`。
 - `VOGO_RELEASE_DIR` 和 `VOGO_RUNTIME_DIR` 可覆盖构建与运行状态目录。
 
-脚本不会生成 CA、证书、私钥或 Agent Token，也不会将
+脚本自身不会生成 CA、证书、私钥或 Agent Token，也不会将
 `apps/server/manifest/config` 和 Agent 私有配置复制到发布包。这是有意的安全边界：
-CA、节点证书和 Token 的签发、轮换、吊销由 Agent 管理 UI 负责，但一次性返回的 Token 和
-私钥仍必须由部署环境安全保存和挂载。缺少 Server 或 Agent 运行配置时，
+CA、证书有效期和接入令牌由 Agent 管理 UI 负责；Task Agent 在本地生成私钥，Server 根据
+CSR 自动签发证书并返回节点专属 Token。接入令牌和 Agent 生成的凭据仍必须由部署环境安全保存。
+缺少 Server 或 Agent 运行配置时，
 `run` 会在启动前失败并报告所需路径。
 
 前端由 Vite Preview 监听 `127.0.0.1`，并使用 `apps/web-antd-vogo/vite.config.ts`

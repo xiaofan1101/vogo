@@ -36,7 +36,7 @@ func (fakeProvider) Authenticate(_ context.Context, bearer, claimedAgentID strin
 	}
 	return agentmodel.Identity{
 		TenantId: "tenant-a", RuntimeEnvironmentId: 1, EnvironmentCode: "default",
-		AgentType: agentmodel.AgentTypeTask, AgentId: claimedAgentID,
+		MachineId: "machine-a", AgentType: agentmodel.AgentTypeTask, AgentId: claimedAgentID,
 	}, nil
 }
 
@@ -50,7 +50,7 @@ func (fakeProvider) Handle(_ context.Context, _ agentmodel.Identity, message Mes
 	return map[string]any{"received": message.Type}, nil, nil
 }
 
-func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV4(t *testing.T) {
+func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV1(t *testing.T) {
 	files := writeTestCertificates(t)
 	t.Setenv("VOGO_AGENT_MANAGER_ENABLED", "true")
 	t.Setenv("VOGO_AGENT_MANAGER_ADDRESS", "127.0.0.1:0")
@@ -87,6 +87,8 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV4(t *testing.T
 	headers := http.Header{
 		"Authorization":            []string{"Bearer test-token"},
 		"X-Agent-ID":               []string{"agent-a"},
+		"X-Agent-Machine-ID":       []string{"machine-a"},
+		"X-Agent-Tenant-ID":        []string{"tenant-a"},
 		"X-Agent-Type":             []string{agentmodel.AgentTypeTask},
 		"X-Agent-Environment":      []string{"default"},
 		"X-Agent-Protocol-Version": []string{agentmodel.ProtocolVersion},
@@ -96,6 +98,32 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV4(t *testing.T
 	if connection, _, dialErr := withoutClientCertificate.Dial(baseURL, headers); dialErr == nil {
 		_ = connection.Close()
 		t.Fatal("gateway accepted a client without a certificate")
+	}
+
+	enrollmentClient := &http.Client{
+		Timeout: time.Second,
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{
+			RootCAs: rootCAs, MinVersion: tls.VersionTLS13,
+		}},
+	}
+	enrollmentRequest, err := http.NewRequest(http.MethodPost, "https://"+service.Address()+enrollmentPath, strings.NewReader(`{"csrPem":"invalid"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	enrollmentRequest.Header.Set("Content-Type", "application/json")
+	enrollmentRequest.Header.Set("X-Agent-ID", "agent-a")
+	enrollmentRequest.Header.Set("X-Agent-Machine-ID", "machine-a")
+	enrollmentRequest.Header.Set("X-Agent-Tenant-ID", "tenant-a")
+	enrollmentRequest.Header.Set("X-Agent-Type", agentmodel.AgentTypeTask)
+	enrollmentRequest.Header.Set("X-Agent-Environment", "default")
+	enrollmentRequest.Header.Set("X-Agent-Protocol-Version", agentmodel.ProtocolVersion)
+	enrollmentResponse, err := enrollmentClient.Do(enrollmentRequest)
+	if err != nil {
+		t.Fatalf("automatic enrollment endpoint must be reachable before a client certificate exists: %v", err)
+	}
+	_ = enrollmentResponse.Body.Close()
+	if enrollmentResponse.StatusCode != http.StatusBadRequest {
+		t.Fatalf("ticketless enrollment request status=%d, want %d", enrollmentResponse.StatusCode, http.StatusBadRequest)
 	}
 
 	wrongClient := loadClientCertificate(t, files.wrongClientCert, files.wrongClientKey)
@@ -142,13 +170,13 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV4(t *testing.T
 		t.Fatal(err)
 	}
 	if result.ID != request.ID || result.Type != agentmodel.MessageRegister+".result" || result.Error != nil {
-		t.Fatalf("unexpected protocol v4 response: %#v", result)
+		t.Fatalf("unexpected protocol v1 response: %#v", result)
 	}
 }
 
 func TestGatewayRejectsCertificateForSameAgentInAnotherTenant(t *testing.T) {
-	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/task/agent-a"}}}
-	if certificateMatchesAgent(certificate, "tenant-b", "default", agentmodel.AgentTypeTask, "agent-a") {
+	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/machine/machine-a/agent/task/agent-a"}}}
+	if certificateMatchesAgent(certificate, "tenant-b", "default", "machine-a", agentmodel.AgentTypeTask, "agent-a") {
 		t.Fatal("a certificate for another tenant must not satisfy the mTLS identity check")
 	}
 }
@@ -216,7 +244,7 @@ func writeLeafCertificate(t *testing.T, directory, name, commonName, agentType s
 		template.IPAddresses = []net.IP{net.ParseIP("127.0.0.1")}
 	} else {
 		template.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
-		template.URIs = []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/" + agentType + "/" + commonName}}
+		template.URIs = []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/machine/machine-a/agent/" + agentType + "/" + commonName}}
 	}
 	certificateDER, err := x509.CreateCertificate(rand.Reader, template, ca, &key.PublicKey, caKey)
 	if err != nil {

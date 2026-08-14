@@ -19,6 +19,8 @@ import (
 func TestHealthCheckValidatesCredentialsAndWritableDataDirectory(t *testing.T) {
 	cfg := validHealthCheckConfig(t)
 	cfg.Server.BearerToken = "test-token"
+	cfg.Agent.TenantID = "tenant-a"
+	cfg.Agent.MachineID = "machine-a"
 	cfg.Agent.ID = "agent-a"
 	cfg.Agent.Environment = "default"
 	cfg.Agent.DataDir = t.TempDir()
@@ -34,6 +36,8 @@ func TestHealthCheckValidatesCredentialsAndWritableDataDirectory(t *testing.T) {
 func TestHealthCheckRejectsMissingEnabledRuntime(t *testing.T) {
 	cfg := validHealthCheckConfig(t)
 	cfg.Server.BearerToken = "test-token"
+	cfg.Agent.TenantID = "tenant-a"
+	cfg.Agent.MachineID = "machine-a"
 	cfg.Agent.ID = "agent-a"
 	cfg.Agent.DataDir = t.TempDir()
 	cfg.Handlers.Enabled = []string{"nodejs"}
@@ -65,7 +69,7 @@ func writeHealthCheckPKI(t *testing.T, directory string) (string, string, string
 		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true,
 		KeyUsage:    x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
-		URIs:        []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/agent/task/agent-a"}},
+		URIs:        []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/default/machine/machine-a/agent/task/agent-a"}},
 	}
 	raw, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {

@@ -64,6 +64,43 @@ export namespace JobCenterApi {
     todaySuccessCount: number;
   }
 
+  export interface TaskEnvironmentOption {
+    code: string;
+    id: string;
+    isDefault: boolean;
+    name: string;
+    trustedExecution: boolean;
+  }
+
+  export interface TaskAgentConfiguration {
+    blockStrategy: Exclude<BlockStrategy, 'inherit'>;
+    environmentCode: string;
+    environmentId: string;
+    environmentName: string;
+    id: string;
+    maxConcurrency: number;
+    revision: string;
+    routeStrategy: Exclude<RouteStrategy, 'inherit'>;
+    settings: Record<string, unknown>;
+    status: JobStatus;
+    trustedExecution: boolean;
+    updatedAt: string;
+  }
+
+  export interface TaskAgentConfigurationListParams extends PageParams {
+    environmentId?: string;
+    status?: JobStatus;
+  }
+
+  export interface TaskAgentConfigurationSaveParams {
+    blockStrategy: TaskAgentConfiguration['blockStrategy'];
+    id: string;
+    maxConcurrency: number;
+    routeStrategy: TaskAgentConfiguration['routeStrategy'];
+    settings: Record<string, unknown>;
+    trustedExecution: boolean;
+  }
+
   export interface JobDependency {
     condition: 'completed' | 'failure' | 'success';
     jobId: string;
@@ -280,6 +317,8 @@ export namespace JobCenterApi {
 }
 
 const endpoints = {
+  agentConfigurations: '/admin/job-center/agent-configurations',
+  agentConfigurationsSave: '/admin/job-center/agent-configurations/save',
   alertRules: '/admin/job-center/alert-rules',
   alertRulesDelete: '/admin/job-center/alert-rules/delete',
   alertRulesSave: '/admin/job-center/alert-rules/save',
@@ -300,10 +339,32 @@ const endpoints = {
   jobStatus: '/admin/job-center/jobs/status',
   jobTrigger: '/admin/job-center/jobs/trigger',
   overview: '/admin/job-center/overview',
+  taskEnvironmentOptions: '/admin/job-center/environments/options',
 } as const;
 
 export async function getJobCenterOverviewApi() {
   return requestClient.get<JobCenterApi.OverviewResult>(endpoints.overview);
+}
+
+export async function getTaskEnvironmentOptionsApi() {
+  return requestClient.get<{ items: JobCenterApi.TaskEnvironmentOption[] }>(
+    endpoints.taskEnvironmentOptions,
+  );
+}
+
+export async function getTaskAgentConfigurationsApi(
+  params: JobCenterApi.TaskAgentConfigurationListParams = {},
+) {
+  return requestClient.get<JobCenterApi.PageResult<JobCenterApi.TaskAgentConfiguration>>(
+    endpoints.agentConfigurations,
+    { params },
+  );
+}
+
+export async function saveTaskAgentConfigurationApi(
+  data: JobCenterApi.TaskAgentConfigurationSaveParams,
+) {
+  return requestClient.post(endpoints.agentConfigurationsSave, data);
 }
 
 export async function getJobsApi(params: JobCenterApi.JobListParams) {

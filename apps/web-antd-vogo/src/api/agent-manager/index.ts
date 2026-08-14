@@ -48,7 +48,6 @@ export namespace AgentManagerApi {
     id: string;
     isDefault: boolean;
     name: string;
-    trustedExecution: boolean;
   }
 
   export interface RuntimeEnvironmentListParams extends PageParams {
@@ -74,28 +73,15 @@ export namespace AgentManagerApi {
 
   export interface AgentConfiguration {
     agentType: AgentType;
-    blockStrategy: 'cover_early' | 'discard_later' | 'serial';
+    certificateAuthorityId: string;
+    certificateValidityDays: number;
     environmentCode: string;
     environmentId: string;
     environmentName: string;
     id: string;
-    maxConcurrency: number;
     revision: string;
-    routeStrategy:
-      | 'busyover'
-      | 'consistent_hash'
-      | 'failover'
-      | 'first'
-      | 'last'
-      | 'lfu'
-      | 'lru'
-      | 'random'
-      | 'round_robin'
-      | 'sharding_broadcast';
-    settings: Record<string, unknown>;
     secretSettings: SecretSetting[];
     status: EnabledStatus;
-    trustedExecution: boolean;
     updatedAt: string;
   }
 
@@ -127,15 +113,12 @@ export namespace AgentManagerApi {
 
   export interface ConfigurationSaveParams {
     agentType: AgentType;
-    blockStrategy: AgentConfiguration['blockStrategy'];
+    certificateAuthorityId: string;
+    certificateValidityDays: number;
     enabled: boolean;
     environmentId: string;
     id?: string;
-    maxConcurrency: number;
-    routeStrategy: AgentConfiguration['routeStrategy'];
-    settings: Record<string, unknown>;
     secretSettings: SecretSettingSaveParams[];
-    trustedExecution: boolean;
   }
 
   export interface CertificateAuthority {
@@ -185,6 +168,7 @@ export namespace AgentManagerApi {
     ip: string;
     labels: Record<string, string>;
     lastSeenAt: string;
+    machineId: string;
     name: string;
     os: string;
     registeredAt: string;
@@ -199,32 +183,6 @@ export namespace AgentManagerApi {
     environmentId?: string;
     keyword?: string;
     status?: NodeStatus;
-  }
-
-  export interface NodeCredentialParams {
-    agentId?: string;
-    agentType?: AgentType;
-    environmentId?: string;
-    expiresAt?: string;
-    id?: string;
-    name?: string;
-  }
-
-  export interface NodeCredentialResult {
-    createdAt: string;
-    expiresAt: string;
-    id: string;
-    token: string;
-    tokenId: string;
-  }
-
-  export interface NodeCertificateResult {
-    certificateId: string;
-    certificatePem: string;
-    fingerprint: string;
-    notAfter: string;
-    privateKeyPem: string;
-    serialNumber: string;
   }
 
   export interface ChannelConnection {
@@ -242,6 +200,7 @@ export namespace AgentManagerApi {
     channels: ChannelConnection[];
     environmentCode: string;
     environmentId: string;
+    machineId: string;
     protocolVersion: string;
     serverNode: string;
   }
@@ -359,6 +318,13 @@ export function saveAgentConfigurationApi(data: AgentManagerApi.ConfigurationSav
   return requestClient.post<{ id: string }>(`${prefix}/configurations/save`, data);
 }
 
+export function issueAgentEnrollmentTicketApi(id: string, validityMinutes: number) {
+  return requestClient.post<{ expiresAt: string; token: string }>(
+    `${prefix}/configurations/enrollment-ticket`,
+    { id, validityMinutes },
+  );
+}
+
 export function getCertificateAuthoritiesApi(
   params: AgentManagerApi.CertificateAuthorityListParams = {},
 ) {
@@ -387,15 +353,12 @@ export function getAgentNodesApi(params: AgentManagerApi.NodeListParams = {}) {
   );
 }
 
-export function generateAgentNodeCredentialApi(data: AgentManagerApi.NodeCredentialParams) {
-  return requestClient.post<AgentManagerApi.NodeCredentialResult>(
-    `${prefix}/nodes/credential`,
-    data,
-  );
-}
-
 export function setAgentNodeStatusApi(id: string, enabled: boolean) {
   return requestClient.post(`${prefix}/nodes/status`, { enabled, id });
+}
+
+export function approveAgentNodeApi(id: string) {
+  return requestClient.post(`${prefix}/nodes/approve`, { id });
 }
 
 export function drainAgentNodeApi(id: string, draining: boolean) {
@@ -404,21 +367,6 @@ export function drainAgentNodeApi(id: string, draining: boolean) {
 
 export function deleteAgentNodeApi(id: string) {
   return requestClient.post(`${prefix}/nodes/delete`, { id });
-}
-
-export function issueAgentNodeCertificateApi(
-  nodeId: string,
-  certificateAuthorityId: string,
-  validityDays: number,
-) {
-  return requestClient.post<AgentManagerApi.NodeCertificateResult>(
-    `${prefix}/nodes/certificates/issue`,
-    { certificateAuthorityId, nodeId, validityDays },
-  );
-}
-
-export function revokeAgentNodeCertificateApi(certificateId: string) {
-  return requestClient.post(`${prefix}/nodes/certificates/revoke`, { certificateId });
 }
 
 export function getAgentConnectionsApi() {

@@ -41,7 +41,7 @@
         },
         "summary": "mTLS CA 列表",
         "tags": ["Agent 管理"],
-        "x-permission": "agent-manager:configuration:list,agent-manager:ca:manage,agent-manager:node:certificate"
+        "x-permission": "agent-manager:configuration:list,agent-manager:configuration:manage,agent-manager:ca:manage"
       }
     },
     "/api/v1/admin/agent-manager/certificate-authorities/delete": {
@@ -94,6 +94,19 @@
         "summary": "Agent 配置列表",
         "tags": ["Agent 管理"],
         "x-permission": "agent-manager:configuration:list,agent-manager:configuration:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/configurations/enrollment-ticket": {
+      "post": {
+        "operationId": "ConfigurationEnrollmentTicket",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "签发一次性 Agent 接入票据",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:manage"
       }
     },
     "/api/v1/admin/agent-manager/configurations/save": {
@@ -200,43 +213,17 @@
         "x-permission": "agent-manager:node:list,agent-manager:diagnostic:list"
       }
     },
-    "/api/v1/admin/agent-manager/nodes/certificates/issue": {
+    "/api/v1/admin/agent-manager/nodes/approve": {
       "post": {
-        "operationId": "NodeCertificateIssue",
+        "operationId": "NodeApprove",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "签发 Agent mTLS 证书",
+        "summary": "批准待审核 Agent 节点",
         "tags": ["Agent 管理"],
-        "x-permission": "agent-manager:node:certificate"
-      }
-    },
-    "/api/v1/admin/agent-manager/nodes/certificates/revoke": {
-      "post": {
-        "operationId": "NodeCertificateRevoke",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "吊销 Agent mTLS 证书",
-        "tags": ["Agent 管理"],
-        "x-permission": "agent-manager:node:certificate"
-      }
-    },
-    "/api/v1/admin/agent-manager/nodes/credential": {
-      "post": {
-        "operationId": "NodeCredential",
-        "responses": {
-          "200": {
-            "description": "ok"
-          }
-        },
-        "summary": "创建或轮换 Agent 凭证",
-        "tags": ["Agent 管理"],
-        "x-permission": "agent-manager:node:credential"
+        "x-permission": "agent-manager:node:approve"
       }
     },
     "/api/v1/admin/agent-manager/nodes/delete": {
@@ -1459,6 +1446,32 @@
         "summary": "获取数据库表列表",
         "tags": ["代码生成"],
         "x-permission": "dev:gen:list"
+      }
+    },
+    "/api/v1/admin/job-center/agent-configurations": {
+      "get": {
+        "operationId": "TaskAgentConfigurationList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Task Agent 配置列表",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:configuration:list"
+      }
+    },
+    "/api/v1/admin/job-center/agent-configurations/save": {
+      "post": {
+        "operationId": "TaskAgentConfigurationSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存 Task Agent 配置",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:configuration:manage"
       }
     },
     "/api/v1/admin/job-center/alert-events": {

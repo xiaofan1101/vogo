@@ -3,20 +3,17 @@ package agentmanager
 import "github.com/gogf/gf/v2/frame/g"
 
 type ConfigurationItem struct {
-	Id                   int64               `json:"id,string"`
-	RuntimeEnvironmentId int64               `json:"environmentId,string"`
-	EnvironmentCode      string              `json:"environmentCode"`
-	EnvironmentName      string              `json:"environmentName"`
-	AgentType            string              `json:"agentType"`
-	RouteStrategy        string              `json:"routeStrategy"`
-	BlockStrategy        string              `json:"blockStrategy"`
-	MaxConcurrency       int                 `json:"maxConcurrency"`
-	TrustedExecution     bool                `json:"trustedExecution"`
-	Settings             map[string]any      `json:"settings"`
-	SecretSettings       []SecretSettingItem `json:"secretSettings"`
-	Revision             int64               `json:"revision,string"`
-	Status               string              `json:"status"`
-	UpdatedAt            string              `json:"updatedAt"`
+	Id                      int64               `json:"id,string"`
+	RuntimeEnvironmentId    int64               `json:"environmentId,string"`
+	EnvironmentCode         string              `json:"environmentCode"`
+	EnvironmentName         string              `json:"environmentName"`
+	AgentType               string              `json:"agentType"`
+	CertificateAuthorityId  int64               `json:"certificateAuthorityId,string"`
+	CertificateValidityDays int                 `json:"certificateValidityDays"`
+	SecretSettings          []SecretSettingItem `json:"secretSettings"`
+	Revision                int64               `json:"revision,string"`
+	Status                  string              `json:"status"`
+	UpdatedAt               string              `json:"updatedAt"`
 }
 
 type SecretSettingItem struct {
@@ -62,20 +59,28 @@ type ConfigurationListRes struct {
 }
 
 type ConfigurationSaveReq struct {
-	g.Meta           `path:"/configurations/save" method:"post" tags:"Agent 管理" summary:"保存 Agent 配置"`
-	Id               int64                    `json:"id,string"`
-	EnvironmentId    int64                    `json:"environmentId,string" v:"required#运行环境 ID 不能为空"`
-	AgentType        string                   `json:"agentType" v:"required|in:task#Agent 类型不能为空|Agent 类型不合法"`
-	RouteStrategy    string                   `json:"routeStrategy" v:"required|in:first,last,round_robin,random,consistent_hash,lfu,lru,failover,busyover,sharding_broadcast"`
-	BlockStrategy    string                   `json:"blockStrategy" v:"required|in:serial,discard_later,cover_early"`
-	MaxConcurrency   int                      `json:"maxConcurrency" v:"min:1|max:100000"`
-	TrustedExecution bool                     `json:"trustedExecution"`
-	Settings         map[string]any           `json:"settings"`
-	SecretSettings   []SecretSettingSaveInput `json:"secretSettings"`
-	Enabled          bool                     `json:"enabled"`
+	g.Meta                  `path:"/configurations/save" method:"post" tags:"Agent 管理" summary:"保存 Agent 配置"`
+	Id                      int64                    `json:"id,string"`
+	EnvironmentId           int64                    `json:"environmentId,string" v:"required#运行环境 ID 不能为空"`
+	AgentType               string                   `json:"agentType" v:"required|in:task#Agent 类型不能为空|Agent 类型不合法"`
+	CertificateAuthorityId  int64                    `json:"certificateAuthorityId,string" v:"required#客户端证书 CA 不能为空"`
+	CertificateValidityDays int                      `json:"certificateValidityDays" d:"90" v:"min:1|max:3650#证书有效期不能少于 1 天|证书有效期不能超过 3650 天"`
+	SecretSettings          []SecretSettingSaveInput `json:"secretSettings"`
+	Enabled                 bool                     `json:"enabled"`
 }
 type ConfigurationSaveRes struct {
 	Id int64 `json:"id,string"`
+}
+
+type ConfigurationEnrollmentTicketReq struct {
+	g.Meta          `path:"/configurations/enrollment-ticket" method:"post" tags:"Agent 管理" summary:"签发一次性 Agent 接入票据"`
+	Id              int64 `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
+	ValidityMinutes int   `json:"validityMinutes" d:"30" v:"min:1|max:43200#票据有效期不能少于 1 分钟|票据有效期不能超过 43200 分钟"`
+}
+
+type ConfigurationEnrollmentTicketRes struct {
+	Token     string `json:"token"`
+	ExpiresAt string `json:"expiresAt"`
 }
 
 type CertificateAuthorityItem struct {

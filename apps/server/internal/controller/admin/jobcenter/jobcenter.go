@@ -16,6 +16,50 @@ var JobCenter = cJobCenter{}
 
 type cJobCenter struct{}
 
+func (c *cJobCenter) TaskEnvironmentOptions(ctx context.Context, _ *v1.TaskEnvironmentOptionsReq) (*v1.TaskEnvironmentOptionsRes, error) {
+	data, err := jobcenterService.JobCenter().TaskEnvironmentOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TaskEnvironmentOption, 0, len(data))
+	for _, item := range data {
+		items = append(items, v1.TaskEnvironmentOption{
+			Id: item.Id, Code: item.Code, Name: item.Name,
+			IsDefault: item.IsDefault, TrustedExecution: item.TrustedExecution,
+		})
+	}
+	return &v1.TaskEnvironmentOptionsRes{Items: items}, nil
+}
+
+func (c *cJobCenter) TaskAgentConfigurationList(ctx context.Context, req *v1.TaskAgentConfigurationListReq) (*v1.TaskAgentConfigurationListRes, error) {
+	data, err := jobcenterService.JobCenter().TaskAgentConfigurationList(ctx, jobmodel.TaskAgentConfigurationListInput{
+		PageInput:     jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
+		EnvironmentId: req.EnvironmentId, Status: req.Status,
+	})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TaskAgentConfigurationItem, 0, len(data.Items))
+	for _, item := range data.Items {
+		items = append(items, v1.TaskAgentConfigurationItem{
+			Id: item.Id, EnvironmentId: item.EnvironmentId,
+			EnvironmentCode: item.EnvironmentCode, EnvironmentName: item.EnvironmentName,
+			RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
+			MaxConcurrency: item.MaxConcurrency, TrustedExecution: item.TrustedExecution,
+			Settings: item.Settings, Revision: item.Revision, Status: item.Status, UpdatedAt: item.UpdatedAt,
+		})
+	}
+	return &v1.TaskAgentConfigurationListRes{Items: items, Total: data.Total}, nil
+}
+
+func (c *cJobCenter) TaskAgentConfigurationSave(ctx context.Context, req *v1.TaskAgentConfigurationSaveReq) (*v1.TaskAgentConfigurationSaveRes, error) {
+	err := jobcenterService.JobCenter().TaskAgentConfigurationSave(ctx, jobmodel.TaskAgentConfigurationSaveInput{
+		Id: req.Id, RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy,
+		MaxConcurrency: req.MaxConcurrency, TrustedExecution: req.TrustedExecution, Settings: req.Settings,
+	})
+	return &v1.TaskAgentConfigurationSaveRes{}, err
+}
+
 func (c *cJobCenter) Overview(ctx context.Context, _ *v1.OverviewReq) (*v1.OverviewRes, error) {
 	data, err := jobcenterService.JobCenter().Overview(ctx)
 	if err != nil {

@@ -33,11 +33,10 @@ type RuntimeEnvironmentListRes struct {
 }
 
 type RuntimeEnvironmentOption struct {
-	Id               int64  `json:"id,string"`
-	Code             string `json:"code"`
-	Name             string `json:"name"`
-	IsDefault        bool   `json:"isDefault"`
-	TrustedExecution bool   `json:"trustedExecution"`
+	Id        int64  `json:"id,string"`
+	Code      string `json:"code"`
+	Name      string `json:"name"`
+	IsDefault bool   `json:"isDefault"`
 }
 
 type RuntimeEnvironmentOptionsReq struct {

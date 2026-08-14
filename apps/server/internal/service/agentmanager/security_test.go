@@ -19,8 +19,8 @@ import (
 )
 
 func TestCertificateIdentityRequiresTenantAndTypeBoundSPIFFEURI(t *testing.T) {
-	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/production/agent/task/agent-a"}}}
-	if !certificateMatchesAgent(certificate, "tenant-a", "production", agentmodel.AgentTypeTask, "agent-a") {
+	certificate := &x509.Certificate{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/production/machine/machine-a/agent/task/agent-a"}}}
+	if !certificateMatchesAgent(certificate, "tenant-a", "production", "machine-a", agentmodel.AgentTypeTask, "agent-a") {
 		t.Fatalf("valid tenant-and-type-bound certificate identity was rejected: %#v", certificate)
 	}
 	for _, certificate := range []*x509.Certificate{
@@ -33,8 +33,9 @@ func TestCertificateIdentityRequiresTenantAndTypeBoundSPIFFEURI(t *testing.T) {
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/other/agent/task/agent-a"}}},
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/agent/other/agent-a"}}},
 		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/other/agent/task/agent-a"}}},
+		{URIs: []*url.URL{{Scheme: "spiffe", Host: "vogo", Path: "/tenant/tenant-a/environment/production/machine/other/agent/task/agent-a"}}},
 	} {
-		if certificateMatchesAgent(certificate, "tenant-a", "production", agentmodel.AgentTypeTask, "agent-a") {
+		if certificateMatchesAgent(certificate, "tenant-a", "production", "machine-a", agentmodel.AgentTypeTask, "agent-a") {
 			t.Fatalf("unbound certificate identity was accepted: %#v", certificate)
 		}
 	}

@@ -7,14 +7,38 @@ const appRoot = join(process.cwd(), 'apps/web-antd-vogo');
 const source = (path: string) => readFileSync(join(appRoot, path), 'utf8');
 
 describe('job center frontend contract', () => {
-  it('keeps Task Center focused on jobs, executions, and alerts', () => {
+  it('keeps Task Center focused on Task Agent configuration, jobs, executions, and alerts', () => {
     const routes = source('src/router/routes/modules/task-center.ts');
-    for (const child of ['overview', 'jobs', 'executions', 'alerts']) {
+    for (const child of ['overview', 'jobs', 'configuration', 'executions', 'alerts']) {
       expect(routes).toContain(`path: '/task-center/${child}'`);
       expect(routes).toContain(`#/views/task-center/${child}/index.vue`);
     }
     expect(routes).not.toContain('/task-center/agents');
     expect(source('src/api/job-center/index.ts')).not.toMatch(/executor[-_ ]?group/i);
+  });
+
+  it('owns Task Agent execution defaults and remote configuration', () => {
+    const api = source('src/api/job-center/index.ts');
+    const page = source('src/views/task-center/configuration/index.vue');
+    for (const endpoint of [
+      '/admin/job-center/agent-configurations',
+      '/admin/job-center/agent-configurations/save',
+      '/admin/job-center/environments/options',
+    ]) {
+      expect(api).toContain(endpoint);
+    }
+    for (const field of [
+      'blockStrategy',
+      'maxConcurrency',
+      'routeStrategy',
+      'settingsText',
+      'trustedExecution',
+    ]) {
+      expect(page).toContain(field);
+    }
+    expect(page).toContain(`v-access:code="'job-center:configuration:manage'"`);
+    expect(page).toContain('diagnosticIntervalSeconds');
+    expect(page).toContain('diagnosticRetentionDays');
   });
 
   it('uses runtime environments and Agent label selectors for job routing', () => {
@@ -23,7 +47,7 @@ describe('job center frontend contract', () => {
     const editor = source('src/views/task-center/jobs/editor-drawer.vue');
     expect(api).toContain('environmentId: string');
     expect(api).toContain('agentSelector: Record<string, string>');
-    expect(jobs).toContain('getRuntimeEnvironmentOptionsApi');
+    expect(jobs).toContain('getTaskEnvironmentOptionsApi');
     expect(jobs).toContain('filters.environmentId');
     expect(editor).toContain('formState.value.environmentId');
     expect(editor).toContain('agentSelectorText');

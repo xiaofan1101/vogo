@@ -13,12 +13,18 @@ func TestAgentRuntimeSchemaReplacesTaskExecutorTables(t *testing.T) {
 	for _, required := range []string{
 		"CREATE TABLE shared.agent_runtime_environment",
 		"CREATE TABLE shared.agent_node",
+		"CREATE TABLE shared.agent_enrollment_ticket",
 		"CREATE TABLE shared.agent_configuration",
 		"CREATE TABLE shared.agent_certificate_authority",
 		"CREATE TABLE shared.agent_node_certificate",
 		"CREATE TABLE shared.agent_diagnostic_sample",
 		"runtime_environment_id bigint NOT NULL",
 		"agent_selector jsonb DEFAULT '{}'::jsonb NOT NULL",
+		"machine_id character varying(128) NOT NULL",
+		"chk_agent_enrollment_ticket_status CHECK (status IN ('issued', 'consumed', 'revoked', 'expired'))",
+		"CREATE UNIQUE INDEX uk_agent_enrollment_ticket_token_hash",
+		"ALTER TABLE shared.agent_enrollment_ticket ENABLE ROW LEVEL SECURITY",
+		"ALTER TABLE shared.agent_enrollment_ticket FORCE ROW LEVEL SECURITY",
 	} {
 		if !strings.Contains(shared, required) {
 			t.Fatalf("missing Agent runtime schema contract %q", required)
@@ -60,6 +66,67 @@ func TestAgentManagerMenusCoverRuntimeNodesConfigurationAndDiagnostics(t *testin
 		if !strings.Contains(shared, required) {
 			t.Fatalf("missing Agent Manager menu or permission %q", required)
 		}
+	}
+}
+
+func TestAgentEnrollmentReplacesManualNodeProvisioning(t *testing.T) {
+	cmd := mustReadContractFile(t, "cmd.go")
+	for _, required := range []string{
+		`group.Bind(admin.AgentManager.ConfigurationEnrollmentTicket)`,
+		`group.Bind(admin.AgentManager.NodeApprove)`,
+	} {
+		if !strings.Contains(cmd, required) {
+			t.Fatalf("missing automatic Agent enrollment route %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		`group.Bind(admin.AgentManager.NodeCredential)`,
+		`group.Bind(admin.AgentManager.NodeCertificateIssue)`,
+		`group.Bind(admin.AgentManager.NodeCertificateRevoke)`,
+	} {
+		if strings.Contains(cmd, forbidden) {
+			t.Fatalf("manual Agent provisioning route remains mounted: %q", forbidden)
+		}
+	}
+}
+
+func TestAgentEnrollmentUsesOneTimeTicketsAndExplicitApproval(t *testing.T) {
+	api := mustReadContractFile(t, "../../api/admin/agentmanager/configuration.go")
+	nodeAPI := mustReadContractFile(t, "../../api/admin/agentmanager/node.go")
+	permissions := mustReadContractFile(t, "../middleware/permission.go")
+	shared := mustReadContractFile(t, "../../manifest/sql/shared.sql")
+	for _, required := range []string{
+		"ConfigurationEnrollmentTicketReq",
+		"ValidityMinutes",
+		"ExpiresAt",
+		"NodeApproveReq",
+		`POST /admin/agent-manager/nodes/approve`,
+		"agent-manager:node:approve",
+		"'AgentNodeApprove'",
+	} {
+		combined := api + nodeAPI + permissions + shared
+		if !strings.Contains(combined, required) {
+			t.Fatalf("missing one-time enrollment or approval contract %q", required)
+		}
+	}
+	for _, forbidden := range []string{"EnrollmentTokenConfigured", "ConfigurationEnrollmentTokenReq"} {
+		if strings.Contains(api, forbidden) {
+			t.Fatalf("reusable enrollment token contract remains: %q", forbidden)
+		}
+	}
+}
+
+func TestCommonAgentConfigurationExcludesTaskExecutionPolicy(t *testing.T) {
+	api := mustReadContractFile(t, "../../api/admin/agentmanager/configuration.go")
+	for _, forbidden := range []string{
+		"RouteStrategy", "BlockStrategy", "MaxConcurrency", "TrustedExecution", `json:"settings"`,
+	} {
+		if strings.Contains(api, forbidden) {
+			t.Fatalf("Task-only field remains in common Agent configuration API: %q", forbidden)
+		}
+	}
+	if !strings.Contains(api, "max:3650") {
+		t.Fatal("Agent certificate validity must allow up to ten years (3650 days)")
 	}
 }
 

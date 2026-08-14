@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	clientidentity "vogo-agent-client/identity"
 	"vogo-task-agent/internal/protocol"
 
 	"gopkg.in/yaml.v3"
@@ -25,16 +26,17 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	URL             string        `yaml:"url"`
-	BearerToken     string        `yaml:"bearerToken"`
-	BearerTokenFile string        `yaml:"bearerTokenFile"`
-	ReconnectMin    time.Duration `yaml:"reconnectMin"`
-	ReconnectMax    time.Duration `yaml:"reconnectMax"`
-	PingInterval    time.Duration `yaml:"pingInterval"`
-	PongTimeout     time.Duration `yaml:"pongTimeout"`
-	WriteTimeout    time.Duration `yaml:"writeTimeout"`
-	MaxMessageBytes int64         `yaml:"maxMessageBytes"`
-	TLS             TLSConfig     `yaml:"tls"`
+	URL                 string        `yaml:"url"`
+	BearerToken         string        `yaml:"bearerToken"`
+	BearerTokenFile     string        `yaml:"bearerTokenFile"`
+	EnrollmentTokenFile string        `yaml:"enrollmentTokenFile"`
+	ReconnectMin        time.Duration `yaml:"reconnectMin"`
+	ReconnectMax        time.Duration `yaml:"reconnectMax"`
+	PingInterval        time.Duration `yaml:"pingInterval"`
+	PongTimeout         time.Duration `yaml:"pongTimeout"`
+	WriteTimeout        time.Duration `yaml:"writeTimeout"`
+	MaxMessageBytes     int64         `yaml:"maxMessageBytes"`
+	TLS                 TLSConfig     `yaml:"tls"`
 }
 
 type TLSConfig struct {
@@ -45,7 +47,11 @@ type TLSConfig struct {
 }
 
 type AgentConfig struct {
+	TenantID           string            `yaml:"tenantId"`
+	MachineID          string            `yaml:"machineId"`
+	MachineIDFile      string            `yaml:"machineIdFile"`
 	ID                 string            `yaml:"id"`
+	IDFile             string            `yaml:"idFile"`
 	Environment        string            `yaml:"environment"`
 	Labels             map[string]string `yaml:"labels"`
 	Slots              int               `yaml:"slots"`
@@ -83,6 +89,8 @@ func Default() Config {
 			WriteTimeout: 10 * time.Second, MaxMessageBytes: 4 * 1024 * 1024,
 		},
 		Agent: AgentConfig{
+			TenantID:           "default",
+			MachineID:          "machine-local",
 			Environment:        "default",
 			Slots:              1,
 			DataDir:            "./data",
@@ -106,6 +114,10 @@ func Default() Config {
 
 func Load(path string) (Config, error) {
 	cfg := Default()
+	// File-based deployments must not inherit development identities. When the
+	// YAML omits them, stable IDs are generated into the configured files.
+	cfg.Agent.MachineID = ""
+	cfg.Agent.ID = ""
 	file, err := os.Open(path)
 	if err != nil {
 		return Config{}, fmt.Errorf("open agent config: %w", err)
@@ -118,12 +130,17 @@ func Load(path string) (Config, error) {
 	}
 	if token := strings.TrimSpace(os.Getenv(bearerTokenEnv)); token != "" {
 		cfg.Server.BearerToken = token
-		cfg.Server.BearerTokenFile = ""
+		if strings.TrimSpace(cfg.Server.EnrollmentTokenFile) == "" {
+			cfg.Server.BearerTokenFile = ""
+		}
 	}
 	if strings.TrimSpace(cfg.Handlers.WorkspaceRoot) == "" {
 		cfg.Handlers.WorkspaceRoot = filepath.Join(cfg.Agent.DataDir, "workspace")
 	}
 	resolveRelativePaths(filepath.Dir(path), &cfg)
+	if err := resolveAgentIdentity(&cfg); err != nil {
+		return Config{}, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -135,11 +152,14 @@ func (c Config) Validate() error {
 	if err != nil || parsed.Host == "" || parsed.Scheme != "wss" {
 		return errors.New("server.url must be an absolute WSS URL")
 	}
-	if strings.TrimSpace(c.Server.BearerToken) == "" && strings.TrimSpace(c.Server.BearerTokenFile) == "" {
-		return errors.New("server bearer token or bearerTokenFile is required")
+	if strings.TrimSpace(c.Server.BearerToken) == "" && !c.Server.AutomaticEnrollmentConfigured() {
+		return errors.New("server bearer token or automatic enrollment credential paths are required")
 	}
 	if strings.TrimSpace(c.Server.BearerToken) != "" && strings.TrimSpace(c.Server.BearerTokenFile) != "" {
 		return errors.New("configure only one of server.bearerToken or server.bearerTokenFile")
+	}
+	if c.Server.AutomaticEnrollmentConfigured() && (strings.TrimSpace(c.Server.BearerToken) != "" || strings.TrimSpace(c.Server.BearerTokenFile) == "") {
+		return errors.New("automatic enrollment requires bearerTokenFile and does not support inline bearerToken")
 	}
 	if strings.TrimSpace(c.Server.TLS.CAFile) == "" || strings.TrimSpace(c.Server.TLS.CertFile) == "" || strings.TrimSpace(c.Server.TLS.KeyFile) == "" {
 		return errors.New("tls.caFile, tls.certFile and tls.keyFile are required for mTLS")
@@ -147,6 +167,12 @@ func (c Config) Validate() error {
 	if c.Server.ReconnectMin <= 0 || c.Server.ReconnectMax < c.Server.ReconnectMin || c.Server.PingInterval <= 0 ||
 		c.Server.PongTimeout <= c.Server.PingInterval || c.Server.WriteTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
 		return errors.New("server WebSocket timing, reconnect and message limits are invalid")
+	}
+	if strings.TrimSpace(c.Agent.TenantID) == "" {
+		return errors.New("agent.tenantId is required")
+	}
+	if err := protocol.ValidateAgentID(c.Agent.MachineID); err != nil {
+		return fmt.Errorf("invalid agent.machineId: %w", err)
 	}
 	if err := protocol.ValidateAgentID(c.Agent.ID); err != nil {
 		return err
@@ -231,10 +257,13 @@ func (c Config) TokenProvider() func() (string, error) {
 func resolveRelativePaths(base string, cfg *Config) {
 	for _, item := range []*string{
 		&cfg.Server.BearerTokenFile,
+		&cfg.Server.EnrollmentTokenFile,
 		&cfg.Server.TLS.CAFile,
 		&cfg.Server.TLS.CertFile,
 		&cfg.Server.TLS.KeyFile,
 		&cfg.Agent.DataDir,
+		&cfg.Agent.MachineIDFile,
+		&cfg.Agent.IDFile,
 		&cfg.Handlers.WorkspaceRoot,
 	} {
 		value := strings.TrimSpace(*item)
@@ -242,6 +271,39 @@ func resolveRelativePaths(base string, cfg *Config) {
 			*item = filepath.Clean(filepath.Join(base, value))
 		}
 	}
+}
+
+func (c ServerConfig) AutomaticEnrollmentConfigured() bool {
+	return strings.TrimSpace(c.BearerTokenFile) != "" && strings.TrimSpace(c.TLS.CAFile) != "" &&
+		strings.TrimSpace(c.TLS.CertFile) != "" && strings.TrimSpace(c.TLS.KeyFile) != ""
+}
+
+func resolveAgentIdentity(cfg *Config) error {
+	if strings.TrimSpace(cfg.Agent.MachineID) == "" {
+		path := strings.TrimSpace(cfg.Agent.MachineIDFile)
+		if path == "" {
+			path = filepath.Join(filepath.Dir(cfg.Agent.DataDir), "machine-id")
+			cfg.Agent.MachineIDFile = path
+		}
+		value, err := clientidentity.LoadOrCreate(path, "machine")
+		if err != nil {
+			return fmt.Errorf("load machine identity: %w", err)
+		}
+		cfg.Agent.MachineID = value
+	}
+	if strings.TrimSpace(cfg.Agent.ID) == "" {
+		path := strings.TrimSpace(cfg.Agent.IDFile)
+		if path == "" {
+			path = filepath.Join(cfg.Agent.DataDir, "agent-id")
+			cfg.Agent.IDFile = path
+		}
+		value, err := clientidentity.LoadOrCreate(path, "task")
+		if err != nil {
+			return fmt.Errorf("load Task Agent identity: %w", err)
+		}
+		cfg.Agent.ID = value
+	}
+	return nil
 }
 
 // EffectiveWorkspaceRoot returns the configured workspace or its data-directory default.

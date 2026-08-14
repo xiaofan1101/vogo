@@ -50,7 +50,7 @@ func toAPIConnection(snapshot agentmodel.ConnectionSnapshot) adminapi.Connection
 		})
 	}
 	return adminapi.ConnectionItem{
-		AgentId: snapshot.AgentId, AgentType: snapshot.AgentType,
+		AgentId: snapshot.AgentId, MachineId: snapshot.MachineId, AgentType: snapshot.AgentType,
 		EnvironmentId: snapshot.RuntimeEnvironmentId, EnvironmentCode: snapshot.EnvironmentCode,
 		ProtocolVersion: snapshot.ProtocolVersion, ServerNode: snapshot.ServerNode,
 		CertificateFingerprint: snapshot.CertificateFingerprint, Channels: channels,

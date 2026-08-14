@@ -18,7 +18,7 @@ func (c *cAgentManager) RuntimeEnvironmentList(ctx context.Context, req *adminap
 	items := make([]adminapi.RuntimeEnvironmentItem, 0, len(data.Items))
 	for _, item := range data.Items {
 		items = append(items, adminapi.RuntimeEnvironmentItem{
-			Id: item.Id, Code: item.Code, Name: item.Name, Description: item.Description,
+			Id: item.Id, TenantId: item.TenantId, Code: item.Code, Name: item.Name, Description: item.Description,
 			IsDefault: item.IsDefault, Status: item.Status, NodeCount: item.NodeCount,
 			OnlineCount: item.OnlineCount, UpdatedAt: item.UpdatedAt,
 		})
@@ -55,4 +55,61 @@ func (c *cAgentManager) RuntimeEnvironmentStatus(ctx context.Context, req *admin
 func (c *cAgentManager) RuntimeEnvironmentDelete(ctx context.Context, req *adminapi.RuntimeEnvironmentDeleteReq) (*adminapi.RuntimeEnvironmentDeleteRes, error) {
 	err := agentmanagerService.AgentManager().RuntimeEnvironmentDelete(ctx, req.Id)
 	return &adminapi.RuntimeEnvironmentDeleteRes{}, err
+}
+
+func (c *cAgentManager) PlatformTenantOptions(ctx context.Context, req *adminapi.PlatformTenantOptionsReq) (*adminapi.PlatformTenantOptionsRes, error) {
+	_ = req
+	data, err := agentmanagerService.AgentManager().PlatformTenantOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]adminapi.PlatformTenantOption, 0, len(data))
+	for _, item := range data {
+		items = append(items, adminapi.PlatformTenantOption{Id: item.Id, Name: item.Name, Status: item.Status})
+	}
+	return &adminapi.PlatformTenantOptionsRes{Items: items}, nil
+}
+
+func (c *cAgentManager) PlatformRuntimeEnvironmentList(ctx context.Context, req *adminapi.PlatformRuntimeEnvironmentListReq) (*adminapi.PlatformRuntimeEnvironmentListRes, error) {
+	data, err := agentmanagerService.AgentManager().PlatformRuntimeEnvironmentList(ctx, agentmodel.PlatformRuntimeEnvironmentListInput{
+		TenantId: req.TenantId,
+		RuntimeEnvironmentListInput: agentmodel.RuntimeEnvironmentListInput{
+			PageInput: agentmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, Status: req.Status,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]adminapi.RuntimeEnvironmentItem, 0, len(data.Items))
+	for _, item := range data.Items {
+		items = append(items, adminapi.RuntimeEnvironmentItem{
+			Id: item.Id, TenantId: item.TenantId, Code: item.Code, Name: item.Name, Description: item.Description,
+			IsDefault: item.IsDefault, Status: item.Status, NodeCount: item.NodeCount,
+			OnlineCount: item.OnlineCount, UpdatedAt: item.UpdatedAt,
+		})
+	}
+	return &adminapi.PlatformRuntimeEnvironmentListRes{Items: items, Total: data.Total}, nil
+}
+
+func (c *cAgentManager) PlatformRuntimeEnvironmentSave(ctx context.Context, req *adminapi.PlatformRuntimeEnvironmentSaveReq) (*adminapi.PlatformRuntimeEnvironmentSaveRes, error) {
+	id, err := agentmanagerService.AgentManager().PlatformRuntimeEnvironmentSave(ctx, agentmodel.PlatformRuntimeEnvironmentSaveInput{
+		TenantId: req.TenantId,
+		RuntimeEnvironmentSaveInput: agentmodel.RuntimeEnvironmentSaveInput{
+			Id: req.Id, Code: req.Code, Name: req.Name, Description: req.Description, Enabled: req.Enabled,
+		},
+	})
+	return &adminapi.PlatformRuntimeEnvironmentSaveRes{Id: id}, err
+}
+
+func (c *cAgentManager) PlatformRuntimeEnvironmentStatus(ctx context.Context, req *adminapi.PlatformRuntimeEnvironmentStatusReq) (*adminapi.PlatformRuntimeEnvironmentStatusRes, error) {
+	err := agentmanagerService.AgentManager().PlatformRuntimeEnvironmentStatus(ctx, agentmodel.PlatformRuntimeEnvironmentStatusInput{
+		TenantId:                      req.TenantId,
+		RuntimeEnvironmentStatusInput: agentmodel.RuntimeEnvironmentStatusInput{Id: req.Id, Enabled: req.Enabled},
+	})
+	return &adminapi.PlatformRuntimeEnvironmentStatusRes{}, err
+}
+
+func (c *cAgentManager) PlatformRuntimeEnvironmentDelete(ctx context.Context, req *adminapi.PlatformRuntimeEnvironmentDeleteReq) (*adminapi.PlatformRuntimeEnvironmentDeleteRes, error) {
+	err := agentmanagerService.AgentManager().PlatformRuntimeEnvironmentDelete(ctx, req.TenantId, req.Id)
+	return &adminapi.PlatformRuntimeEnvironmentDeleteRes{}, err
 }

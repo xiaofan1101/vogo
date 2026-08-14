@@ -19,6 +19,7 @@
     "search": "Search",
     "status": "Status",
     "statusChanged": "Status updated",
+    "tenant": "Tenant",
     "updatedAt": "Updated At",
     "yes": "Yes"
   },
@@ -33,6 +34,7 @@
     "edit": "Edit Runtime Environment",
     "name": "Environment Name",
     "nodes": "Online / Nodes",
+    "selectTenant": "Select the tenant that owns this runtime environment",
     "title": "Runtime Environments"
   },
   "nodes": {

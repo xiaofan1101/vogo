@@ -19,6 +19,7 @@
     "search": "搜索",
     "status": "状态",
     "statusChanged": "状态已更新",
+    "tenant": "租户",
     "updatedAt": "更新时间",
     "yes": "是"
   },
@@ -33,6 +34,7 @@
     "edit": "编辑运行环境",
     "name": "环境名称",
     "nodes": "在线 / 节点",
+    "selectTenant": "请选择运行环境所属租户",
     "title": "运行环境"
   },
   "nodes": {

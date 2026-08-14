@@ -14,6 +14,7 @@ type GetUserInfoReq struct {
 // GetUserInfoRes 用户信息响应
 type GetUserInfoRes struct {
 	UserId             int64    `json:"userId,string"`
+	TenantId           string   `json:"tenantId"`
 	Username           string   `json:"username"`
 	RealName           string   `json:"realName"`
 	Avatar             string   `json:"avatar"`

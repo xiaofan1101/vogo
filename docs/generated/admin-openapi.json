@@ -2176,6 +2176,71 @@
         "x-permission": "monitor:oper-log:list"
       }
     },
+    "/api/v1/admin/platform/agent-manager/environments": {
+      "get": {
+        "operationId": "PlatformRuntimeEnvironmentList",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "平台运行环境列表",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:list"
+      }
+    },
+    "/api/v1/admin/platform/agent-manager/environments/delete": {
+      "post": {
+        "operationId": "PlatformRuntimeEnvironmentDelete",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "平台删除运行环境",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/platform/agent-manager/environments/save": {
+      "post": {
+        "operationId": "PlatformRuntimeEnvironmentSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "平台保存运行环境",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/platform/agent-manager/environments/status": {
+      "post": {
+        "operationId": "PlatformRuntimeEnvironmentStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "平台启停运行环境",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/platform/agent-manager/tenants/options": {
+      "get": {
+        "operationId": "PlatformTenantOptions",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "平台运行环境租户选项",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:list,agent-manager:environment:manage"
+      }
+    },
     "/api/v1/admin/platform/audit/list": {
       "get": {
         "operationId": "PlatformAuditList",

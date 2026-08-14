@@ -63,6 +63,23 @@ func TestAgentManagerMenusCoverRuntimeNodesConfigurationAndDiagnostics(t *testin
 	}
 }
 
+func TestPlatformAgentRuntimeEnvironmentRoutesAreMountedSeparately(t *testing.T) {
+	cmd := mustReadContractFile(t, "cmd.go")
+	for _, required := range []string{
+		`group.Group("/platform"`,
+		`group.Group("/agent-manager"`,
+		`group.Bind(admin.AgentManager.PlatformTenantOptions)`,
+		`group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentList)`,
+		`group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentSave)`,
+		`group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentStatus)`,
+		`group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentDelete)`,
+	} {
+		if !strings.Contains(cmd, required) {
+			t.Fatalf("missing platform Agent runtime route %q", required)
+		}
+	}
+}
+
 func TestAgentPrivateKeysAreCiphertextOnlyAtRest(t *testing.T) {
 	shared := strings.ToLower(mustReadContractFile(t, "../../manifest/sql/shared.sql"))
 	start := strings.Index(shared, "create table shared.agent_certificate_authority")

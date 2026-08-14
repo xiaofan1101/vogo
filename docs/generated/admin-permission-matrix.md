@@ -163,6 +163,11 @@
 | `POST` | `/api/v1/admin/oper-log/clean` | `monitor:oper-log:clean` |
 | `POST` | `/api/v1/admin/oper-log/delete` | `monitor:oper-log:delete` |
 | `GET` | `/api/v1/admin/oper-log/list` | `monitor:oper-log:list` |
+| `GET` | `/api/v1/admin/platform/agent-manager/environments` | `agent-manager:environment:list` |
+| `POST` | `/api/v1/admin/platform/agent-manager/environments/delete` | `agent-manager:environment:manage` |
+| `POST` | `/api/v1/admin/platform/agent-manager/environments/save` | `agent-manager:environment:manage` |
+| `POST` | `/api/v1/admin/platform/agent-manager/environments/status` | `agent-manager:environment:manage` |
+| `GET` | `/api/v1/admin/platform/agent-manager/tenants/options` | `agent-manager:environment:list,agent-manager:environment:manage` |
 | `GET` | `/api/v1/admin/platform/audit/list` | `platform:audit:list` |
 | `GET` | `/api/v1/admin/platform/backup/download` | `tenant:backup:download` |
 | `POST` | `/api/v1/admin/platform/backup/export` | `tenant:backup:export` |

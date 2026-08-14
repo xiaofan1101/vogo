@@ -9,6 +9,7 @@ type PageReq struct {
 
 type RuntimeEnvironmentItem struct {
 	Id          int64  `json:"id,string"`
+	TenantId    string `json:"tenantId"`
 	Code        string `json:"code"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -72,3 +73,61 @@ type RuntimeEnvironmentDeleteReq struct {
 	Id     int64 `json:"id,string" v:"required#运行环境 ID 不能为空"`
 }
 type RuntimeEnvironmentDeleteRes struct{}
+
+type PlatformTenantOption struct {
+	Id     string `json:"id"`
+	Name   string `json:"name"`
+	Status int    `json:"status"`
+}
+
+type PlatformTenantOptionsReq struct {
+	g.Meta `path:"/tenants/options" method:"get" tags:"Agent 管理" summary:"平台运行环境租户选项"`
+}
+
+type PlatformTenantOptionsRes struct {
+	Items []PlatformTenantOption `json:"items"`
+}
+
+type PlatformRuntimeEnvironmentListReq struct {
+	g.Meta   `path:"/environments" method:"get" tags:"Agent 管理" summary:"平台运行环境列表"`
+	TenantId string `json:"tenantId" v:"required#请选择租户"`
+	PageReq
+	Keyword string `json:"keyword"`
+	Status  string `json:"status" v:"in:disabled,enabled"`
+}
+
+type PlatformRuntimeEnvironmentListRes struct {
+	Items []RuntimeEnvironmentItem `json:"items"`
+	Total int                      `json:"total"`
+}
+
+type PlatformRuntimeEnvironmentSaveReq struct {
+	g.Meta      `path:"/environments/save" method:"post" tags:"Agent 管理" summary:"平台保存运行环境"`
+	TenantId    string `json:"tenantId" v:"required#请选择租户"`
+	Id          int64  `json:"id,string"`
+	Code        string `json:"code" v:"required|regex:^[a-z0-9][a-z0-9_-]{0,63}$#环境编码不能为空|环境编码只能包含小写字母、数字、下划线和短横线"`
+	Name        string `json:"name" v:"required|length:1,128#环境名称不能为空|环境名称不能超过128个字符"`
+	Description string `json:"description" v:"length:0,2000#环境描述不能超过2000个字符"`
+	Enabled     bool   `json:"enabled"`
+}
+
+type PlatformRuntimeEnvironmentSaveRes struct {
+	Id int64 `json:"id,string"`
+}
+
+type PlatformRuntimeEnvironmentStatusReq struct {
+	g.Meta   `path:"/environments/status" method:"post" tags:"Agent 管理" summary:"平台启停运行环境"`
+	TenantId string `json:"tenantId" v:"required#请选择租户"`
+	Id       int64  `json:"id,string" v:"required#运行环境 ID 不能为空"`
+	Enabled  bool   `json:"enabled"`
+}
+
+type PlatformRuntimeEnvironmentStatusRes struct{}
+
+type PlatformRuntimeEnvironmentDeleteReq struct {
+	g.Meta   `path:"/environments/delete" method:"post" tags:"Agent 管理" summary:"平台删除运行环境"`
+	TenantId string `json:"tenantId" v:"required#请选择租户"`
+	Id       int64  `json:"id,string" v:"required#运行环境 ID 不能为空"`
+}
+
+type PlatformRuntimeEnvironmentDeleteRes struct{}

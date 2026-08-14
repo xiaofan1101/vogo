@@ -12,6 +12,11 @@ interface UserInfo extends BasicUserInfo {
   homePath: string;
 
   /**
+   * 当前登录租户 ID；default 表示平台租户
+   */
+  tenantId: string;
+
+  /**
    * accessToken
    */
   token: string;

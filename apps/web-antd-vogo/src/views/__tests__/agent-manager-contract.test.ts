@@ -35,6 +35,22 @@ describe('agent manager architecture contract', () => {
     }
   });
 
+  it('uses explicit platform tenant APIs without exposing tenant selection to tenant admins', () => {
+    const api = source('src/api/agent-manager/index.ts');
+    const environments = source('src/views/agent-manager/environments/index.vue');
+    const userTypes = source('../../packages/types/src/user.ts');
+
+    expect(api).toContain("const platformPrefix = '/admin/platform/agent-manager'");
+    expect(api).toContain('getPlatformTenantOptionsApi');
+    expect(api).toContain('getPlatformRuntimeEnvironmentsApi');
+    expect(api).toContain('savePlatformRuntimeEnvironmentApi');
+    expect(environments).toContain("userStore.userInfo?.tenantId === 'default'");
+    expect(environments).toContain('v-if="isPlatformTenant"');
+    expect(environments).toContain('getPlatformTenantOptionsApi');
+    expect(environments).toContain('getRuntimeEnvironmentsApi');
+    expect(userTypes).toContain('tenantId: string');
+  });
+
   it('models six isolated channels and scopes live connections by environment', () => {
     const api = source('src/api/agent-manager/index.ts');
     const page = source('src/views/agent-manager/nodes/index.vue');

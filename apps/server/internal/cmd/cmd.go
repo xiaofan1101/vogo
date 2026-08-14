@@ -371,6 +371,13 @@ var (
 						// 平台控制面新路径（旧 /tenant 和 /gen 暂保留兼容）
 						group.Group("/platform", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)
+							group.Group("/agent-manager", func(group *ghttp.RouterGroup) {
+								group.Bind(admin.AgentManager.PlatformTenantOptions)
+								group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentList)
+								group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentSave)
+								group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentStatus)
+								group.Bind(admin.AgentManager.PlatformRuntimeEnvironmentDelete)
+							})
 							group.Group("/gen", func(group *ghttp.RouterGroup) {
 								group.Bind(admin.Gen.SchemaList)
 								group.Bind(admin.Gen.TableList)

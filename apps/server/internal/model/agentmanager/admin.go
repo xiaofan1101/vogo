@@ -11,8 +11,14 @@ type RuntimeEnvironmentListInput struct {
 	Status  string
 }
 
+type PlatformRuntimeEnvironmentListInput struct {
+	RuntimeEnvironmentListInput
+	TenantId string
+}
+
 type RuntimeEnvironmentItem struct {
 	Id          int64
+	TenantId    string
 	Code        string
 	Name        string
 	Description string
@@ -44,9 +50,25 @@ type RuntimeEnvironmentSaveInput struct {
 	Enabled     bool
 }
 
+type PlatformRuntimeEnvironmentSaveInput struct {
+	RuntimeEnvironmentSaveInput
+	TenantId string
+}
+
 type RuntimeEnvironmentStatusInput struct {
 	Id      int64
 	Enabled bool
+}
+
+type PlatformRuntimeEnvironmentStatusInput struct {
+	RuntimeEnvironmentStatusInput
+	TenantId string
+}
+
+type PlatformTenantOption struct {
+	Id     string
+	Name   string
+	Status int
 }
 
 type ConfigurationListInput struct {

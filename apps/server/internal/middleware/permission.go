@@ -47,6 +47,11 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/agent-manager/certificate-authorities/delete": {codes: []string{"agent-manager:ca:manage"}},
 	"GET /admin/agent-manager/diagnostics":                     {codes: []string{"agent-manager:diagnostic:list"}},
 	"GET /admin/agent-manager/connections":                     {codes: []string{"agent-manager:connection:list"}},
+	"GET /admin/platform/agent-manager/tenants/options":        {codes: []string{"agent-manager:environment:list", "agent-manager:environment:manage"}},
+	"GET /admin/platform/agent-manager/environments":           {codes: []string{"agent-manager:environment:list"}},
+	"POST /admin/platform/agent-manager/environments/save":     {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/platform/agent-manager/environments/status":   {codes: []string{"agent-manager:environment:manage"}},
+	"POST /admin/platform/agent-manager/environments/delete":   {codes: []string{"agent-manager:environment:manage"}},
 
 	"GET /admin/user/list":            {codes: []string{"system:user:list"}},
 	"POST /admin/user/edit":           {createCode: "system:user:add", updateCode: "system:user:edit"},

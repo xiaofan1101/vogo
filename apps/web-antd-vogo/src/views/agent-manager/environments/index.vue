@@ -1,32 +1,43 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useUserStore } from '@vben/stores';
+
 import { message, Modal } from 'ant-design-vue';
 
 import {
   type AgentManagerApi,
+  deletePlatformRuntimeEnvironmentApi,
   deleteRuntimeEnvironmentApi,
+  getPlatformRuntimeEnvironmentsApi,
+  getPlatformTenantOptionsApi,
   getRuntimeEnvironmentsApi,
+  savePlatformRuntimeEnvironmentApi,
   saveRuntimeEnvironmentApi,
+  setPlatformRuntimeEnvironmentStatusApi,
   setRuntimeEnvironmentStatusApi,
 } from '#/api/agent-manager';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'AgentRuntimeEnvironments' });
 
+const userStore = useUserStore();
+const isPlatformTenant = computed(() => userStore.userInfo?.tenantId === 'default');
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
 const items = ref<AgentManagerApi.RuntimeEnvironment[]>([]);
 const editorOpen = ref(false);
 const editing = ref<AgentManagerApi.RuntimeEnvironment>();
+const tenantOptions = ref<AgentManagerApi.PlatformTenantOption[]>([]);
+const selectedTenantId = ref<string>();
 const formRef = ref();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   keyword: '',
   status: undefined as AgentManagerApi.EnabledStatus | undefined,
 });
-const formState = reactive<AgentManagerApi.RuntimeEnvironmentSaveParams>({
+const formState = reactive<AgentManagerApi.RuntimeEnvironmentSaveParams & { tenantId?: string }>({
   code: '',
   description: '',
   enabled: true,
@@ -42,16 +53,36 @@ const columns = computed(() => [
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
 ]);
 
+async function loadPlatformTenants() {
+  if (!isPlatformTenant.value) return;
+  const data = await getPlatformTenantOptionsApi();
+  tenantOptions.value = data.items;
+  if (!tenantOptions.value.some((item) => item.id === selectedTenantId.value)) {
+    selectedTenantId.value = tenantOptions.value[0]?.id;
+  }
+}
+
 async function loadData() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const data = await getRuntimeEnvironmentsApi({
+    const params = {
       keyword: filters.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: filters.status,
-    });
+    };
+    if (isPlatformTenant.value && !selectedTenantId.value) {
+      items.value = [];
+      pagination.total = 0;
+      return;
+    }
+    const data = isPlatformTenant.value
+      ? await getPlatformRuntimeEnvironmentsApi({
+          ...params,
+          tenantId: selectedTenantId.value!,
+        })
+      : await getRuntimeEnvironmentsApi(params);
     items.value = data.items;
     pagination.total = data.total;
   } catch {
@@ -72,6 +103,11 @@ function reset() {
   search();
 }
 
+function changeTenant() {
+  pagination.current = 1;
+  loadData();
+}
+
 function openEditor(item?: AgentManagerApi.RuntimeEnvironment) {
   editing.value = item;
   Object.assign(formState, {
@@ -80,6 +116,7 @@ function openEditor(item?: AgentManagerApi.RuntimeEnvironment) {
     enabled: item ? item.status === 'enabled' : true,
     id: item?.id,
     name: item?.name ?? '',
+    tenantId: item?.tenantId || selectedTenantId.value,
   });
   editorOpen.value = true;
 }
@@ -88,7 +125,21 @@ async function save() {
   await formRef.value?.validateFields();
   saving.value = true;
   try {
-    await saveRuntimeEnvironmentApi({ ...formState });
+    const payload: AgentManagerApi.RuntimeEnvironmentSaveParams = {
+      code: formState.code,
+      description: formState.description,
+      enabled: formState.enabled,
+      id: formState.id,
+      name: formState.name,
+    };
+    if (isPlatformTenant.value) {
+      const tenantId = formState.tenantId;
+      if (!tenantId) return;
+      await savePlatformRuntimeEnvironmentApi({ ...payload, tenantId });
+      selectedTenantId.value = tenantId;
+    } else {
+      await saveRuntimeEnvironmentApi(payload);
+    }
     message.success($t('agent-manager.common.saved'));
     editorOpen.value = false;
     await loadData();
@@ -98,7 +149,11 @@ async function save() {
 }
 
 async function changeStatus(item: AgentManagerApi.RuntimeEnvironment, enabled: boolean) {
-  await setRuntimeEnvironmentStatusApi(item.id, enabled);
+  if (isPlatformTenant.value) {
+    await setPlatformRuntimeEnvironmentStatusApi(item.tenantId, item.id, enabled);
+  } else {
+    await setRuntimeEnvironmentStatusApi(item.id, enabled);
+  }
   message.success($t('agent-manager.common.statusChanged'));
   await loadData();
 }
@@ -108,7 +163,11 @@ function remove(item: AgentManagerApi.RuntimeEnvironment) {
     content: $t('agent-manager.environments.deleteConfirm', { name: item.name }),
     title: $t('agent-manager.environments.delete'),
     async onOk() {
-      await deleteRuntimeEnvironmentApi(item.id);
+      if (isPlatformTenant.value) {
+        await deletePlatformRuntimeEnvironmentApi(item.tenantId, item.id);
+      } else {
+        await deleteRuntimeEnvironmentApi(item.id);
+      }
       message.success($t('agent-manager.common.deleted'));
       await loadData();
     },
@@ -121,7 +180,10 @@ function tableChange(page: { current: number; pageSize: number }) {
   loadData();
 }
 
-onMounted(loadData);
+onMounted(async () => {
+  await loadPlatformTenants();
+  await loadData();
+});
 </script>
 
 <template>
@@ -135,6 +197,7 @@ onMounted(loadData);
       </div>
       <a-button
         v-access:code="'agent-manager:environment:manage'"
+        :disabled="isPlatformTenant && !selectedTenantId"
         type="primary"
         @click="openEditor()"
       >
@@ -144,6 +207,18 @@ onMounted(loadData);
 
     <a-card class="mb-4">
       <a-form layout="inline">
+        <a-form-item v-if="isPlatformTenant" :label="$t('agent-manager.common.tenant')">
+          <a-select
+            v-model:value="selectedTenantId"
+            :options="
+              tenantOptions.map((item) => ({ label: `${item.name} (${item.id})`, value: item.id }))
+            "
+            :placeholder="$t('agent-manager.environments.selectTenant')"
+            show-search
+            style="width: 260px"
+            @change="changeTenant"
+          />
+        </a-form-item>
         <a-form-item :label="$t('agent-manager.common.keyword')">
           <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
         </a-form-item>
@@ -249,6 +324,22 @@ onMounted(loadData);
       @ok="save"
     >
       <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState">
+        <a-form-item
+          v-if="isPlatformTenant"
+          :label="$t('agent-manager.common.tenant')"
+          name="tenantId"
+          :rules="[{ required: true, message: $t('agent-manager.environments.selectTenant') }]"
+        >
+          <a-select
+            v-model:value="formState.tenantId"
+            :disabled="Boolean(editing)"
+            :options="
+              tenantOptions.map((item) => ({ label: `${item.name} (${item.id})`, value: item.id }))
+            "
+            :placeholder="$t('agent-manager.environments.selectTenant')"
+            show-search
+          />
+        </a-form-item>
         <a-form-item
           :label="$t('agent-manager.environments.code')"
           name="code"

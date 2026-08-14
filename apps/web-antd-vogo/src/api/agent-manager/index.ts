@@ -33,7 +33,14 @@ export namespace AgentManagerApi {
     nodeCount: number;
     onlineCount: number;
     status: EnabledStatus;
+    tenantId: string;
     updatedAt: string;
+  }
+
+  export interface PlatformTenantOption {
+    id: string;
+    name: string;
+    status: number;
   }
 
   export interface RuntimeEnvironmentOption {
@@ -55,6 +62,14 @@ export namespace AgentManagerApi {
     enabled: boolean;
     id?: string;
     name: string;
+  }
+
+  export interface PlatformRuntimeEnvironmentListParams extends RuntimeEnvironmentListParams {
+    tenantId: string;
+  }
+
+  export interface PlatformRuntimeEnvironmentSaveParams extends RuntimeEnvironmentSaveParams {
+    tenantId: string;
   }
 
   export interface AgentConfiguration {
@@ -267,6 +282,7 @@ export namespace AgentManagerApi {
 }
 
 const prefix = '/admin/agent-manager';
+const platformPrefix = '/admin/platform/agent-manager';
 
 export function getRuntimeEnvironmentsApi(
   params: AgentManagerApi.RuntimeEnvironmentListParams = {},
@@ -293,6 +309,43 @@ export function setRuntimeEnvironmentStatusApi(id: string, enabled: boolean) {
 
 export function deleteRuntimeEnvironmentApi(id: string) {
   return requestClient.post(`${prefix}/environments/delete`, { id });
+}
+
+export function getPlatformTenantOptionsApi() {
+  return requestClient.get<{ items: AgentManagerApi.PlatformTenantOption[] }>(
+    `${platformPrefix}/tenants/options`,
+  );
+}
+
+export function getPlatformRuntimeEnvironmentsApi(
+  params: AgentManagerApi.PlatformRuntimeEnvironmentListParams,
+) {
+  return requestClient.get<AgentManagerApi.PageResult<AgentManagerApi.RuntimeEnvironment>>(
+    `${platformPrefix}/environments`,
+    { params },
+  );
+}
+
+export function savePlatformRuntimeEnvironmentApi(
+  data: AgentManagerApi.PlatformRuntimeEnvironmentSaveParams,
+) {
+  return requestClient.post<{ id: string }>(`${platformPrefix}/environments/save`, data);
+}
+
+export function setPlatformRuntimeEnvironmentStatusApi(
+  tenantId: string,
+  id: string,
+  enabled: boolean,
+) {
+  return requestClient.post(`${platformPrefix}/environments/status`, {
+    enabled,
+    id,
+    tenantId,
+  });
+}
+
+export function deletePlatformRuntimeEnvironmentApi(tenantId: string, id: string) {
+  return requestClient.post(`${platformPrefix}/environments/delete`, { id, tenantId });
 }
 
 export function getAgentConfigurationsApi(params: AgentManagerApi.ConfigurationListParams = {}) {

@@ -147,6 +147,28 @@ func TestPlatformControlPathRequiresDefaultTenant(t *testing.T) {
 		t.Assert(canAccessPlatformControlPath("default", "/admin/tenant/list"), true)
 		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/tenant/list"), false)
 		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/gen/list"), false)
+		t.Assert(isPlatformControlPath("/admin/platform/agent-manager/environments"), true)
+		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/platform/agent-manager/environments"), false)
+	})
+}
+
+func TestPlatformRuntimeEnvironmentRoutesReuseAgentManagerPermissions(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		for _, tc := range []struct {
+			method string
+			path   string
+			code   string
+		}{
+			{http.MethodGet, "/admin/platform/agent-manager/tenants/options", "agent-manager:environment:list"},
+			{http.MethodGet, "/admin/platform/agent-manager/environments", "agent-manager:environment:list"},
+			{http.MethodPost, "/admin/platform/agent-manager/environments/save", "agent-manager:environment:manage"},
+			{http.MethodPost, "/admin/platform/agent-manager/environments/status", "agent-manager:environment:manage"},
+			{http.MethodPost, "/admin/platform/agent-manager/environments/delete", "agent-manager:environment:manage"},
+		} {
+			codes, ok := permissionCodesForRoute(tc.method, tc.path, false)
+			t.Assert(ok, true)
+			t.AssertIN(tc.code, codes)
+		}
 	})
 }
 

@@ -139,6 +139,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 
 	return &v1.GetUserInfoRes{
 		UserId:             user.Id,
+		TenantId:           tenantId,
 		Username:           user.Username,
 		RealName:           user.RealName,
 		Avatar:             user.Avatar,

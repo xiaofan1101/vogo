@@ -1,22 +1,19 @@
 {
   "name": "@vben/node-utils",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
   "homepage": "https://github.com/vbenjs/vue-vben-admin",
   "bugs": "https://github.com/vbenjs/vue-vben-admin/issues",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vbenjs/vue-vben-admin.git",
     "directory": "internal/node-utils"
   },
-  "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "stub": "node ./scripts/build.mjs"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -26,6 +23,9 @@
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
     }
+  },
+  "scripts": {
+    "stub": "node ./scripts/build.mjs"
   },
   "dependencies": {
     "@changesets/git": "catalog:",

@@ -6,6 +6,7 @@ import type {
   FormFieldOptions,
   FormItemDependencies,
   FormValidationResult,
+  FormValuePatch,
   FormValueSnapshot,
   VbenFormAdapterOptions,
   VbenFormProps,
@@ -99,7 +100,15 @@ describe('form public types', () => {
         rawValues: Readonly<AccountFormValues>;
         values: AccountFormValues;
       }>();
-      expectTypeOf(typedFormApi.setValues).parameter(0).toEqualTypeOf<Partial<AccountFormValues>>();
+      expectTypeOf(typedFormApi.setValues)
+        .parameter(0)
+        .toEqualTypeOf<FormValuePatch<AccountFormValues>>();
+      expectTypeOf<FormValuePatch<AccountFormValues>['profile']>().toEqualTypeOf<
+        undefined | { nickname?: string }
+      >();
+      expectTypeOf<FormValuePatch<AccountFormValues>['roles']>().toEqualTypeOf<
+        string[] | undefined
+      >();
       expectTypeOf(typedFormApi.form.values).toEqualTypeOf<AccountFormValues>();
       expectTypeOf(contextApi.getFieldValue('email')).toEqualTypeOf<string>();
       expectTypeOf(contextApi.useSelector((state) => state.values.profile.nickname)).toEqualTypeOf<

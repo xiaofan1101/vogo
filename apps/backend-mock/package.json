@@ -1,8 +1,8 @@
 {
   "name": "@vben/backend-mock",
-  "version": "5.7.0",
-  "description": "",
+  "version": "5.8.0",
   "private": true,
+  "description": "",
   "license": "MIT",
   "author": "",
   "scripts": {

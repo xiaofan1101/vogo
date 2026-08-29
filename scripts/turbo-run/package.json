@@ -1,18 +1,15 @@
 {
   "name": "@vben/turbo-run",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
   "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "stub": "pnpm exec tsdown"
+  "bin": {
+    "turbo-run": "./bin/turbo-run.mjs"
   },
   "files": [
     "dist"
   ],
-  "bin": {
-    "turbo-run": "./bin/turbo-run.mjs"
-  },
+  "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "exports": {
@@ -20,6 +17,9 @@
       "default": "./dist/index.mjs"
     },
     "./package.json": "./package.json"
+  },
+  "scripts": {
+    "stub": "pnpm exec tsdown"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",

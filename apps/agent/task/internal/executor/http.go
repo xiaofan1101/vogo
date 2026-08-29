@@ -23,13 +23,16 @@ type HTTPOptions struct {
 	AllowedCIDRs     []string
 	Resolver         resolver
 	RoundTripper     http.RoundTripper
+	Runtime          RuntimeLimits
+	Secrets          map[string]string
 }
 
 type HTTPPayload struct {
-	URL     string            `json:"url"`
-	Method  string            `json:"method,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Body    string            `json:"body,omitempty"`
+	URL           string            `json:"url"`
+	Method        string            `json:"method,omitempty"`
+	Headers       map[string]string `json:"headers,omitempty"`
+	Body          string            `json:"body,omitempty"`
+	SecretHeaders map[string]string `json:"secretHeaders,omitempty"`
 }
 
 type httpHandler struct {
@@ -37,6 +40,8 @@ type httpHandler struct {
 	resolver         resolver
 	allowed          []*net.IPNet
 	maxResponseBytes int64
+	runtime          RuntimeLimits
+	secrets          map[string]string
 }
 
 func NewHTTPHandler(options HTTPOptions) (Handler, error) {
@@ -49,7 +54,10 @@ func NewHTTPHandler(options HTTPOptions) (Handler, error) {
 	if options.Resolver == nil {
 		options.Resolver = net.DefaultResolver
 	}
-	handler := &httpHandler{resolver: options.Resolver, maxResponseBytes: options.MaxResponseBytes}
+	handler := &httpHandler{
+		resolver: options.Resolver, maxResponseBytes: options.MaxResponseBytes,
+		runtime: normalizeRuntimeLimits(options.Runtime), secrets: cloneSecrets(options.Secrets),
+	}
 	for _, raw := range options.AllowedCIDRs {
 		_, network, err := net.ParseCIDR(strings.TrimSpace(raw))
 		if err != nil {
@@ -82,6 +90,9 @@ func NewHTTPHandler(options HTTPOptions) (Handler, error) {
 }
 
 func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Logger) Result {
+	if len(task.Payload) > h.runtime.MaxPayloadBytes {
+		return Result{ExitCode: -1, Error: "task payload exceeds the configured runtime limit"}
+	}
 	shardIndex, shardTotal, err := taskShardCoordinates(task)
 	if err != nil {
 		return Result{ExitCode: -1, Error: err.Error()}
@@ -113,11 +124,26 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 		}
 		req.Header.Set(key, value)
 	}
+	for key, secretKey := range payload.SecretHeaders {
+		lower := strings.ToLower(strings.TrimSpace(key))
+		if lower == "host" || lower == "connection" || lower == "proxy-authorization" ||
+			lower == "x-vogo-shard-index" || lower == "x-vogo-shard-total" {
+			return Result{ExitCode: -1, Error: fmt.Sprintf("HTTP header %q is not allowed", key)}
+		}
+		if req.Header.Get(key) != "" {
+			return Result{ExitCode: -1, Error: "HTTP plain and secret headers contain the same header"}
+		}
+		value, exists := h.secrets[strings.TrimSpace(secretKey)]
+		if !exists || strings.ContainsAny(value, "\r\n") {
+			return Result{ExitCode: -1, Error: "requested runtime secret is unavailable"}
+		}
+		req.Header.Set(key, value)
+	}
 	req.Header.Set("X-Vogo-Shard-Index", strconv.Itoa(shardIndex))
 	req.Header.Set("X-Vogo-Shard-Total", strconv.Itoa(shardTotal))
 	response, err := h.client.Do(req)
 	if err != nil {
-		return Result{ExitCode: -1, Error: fmt.Sprintf("execute HTTP request: %v", err), Retryable: true}
+		return Result{ExitCode: -1, Error: fmt.Sprintf("execute HTTP request: %v", safeHTTPError(err)), Retryable: true}
 	}
 	defer response.Body.Close()
 	raw, readErr := io.ReadAll(io.LimitReader(response.Body, h.maxResponseBytes+1))
@@ -137,6 +163,17 @@ func (h *httpHandler) Run(ctx context.Context, task protocol.TaskSpec, logger Lo
 		result.Retryable = response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500
 	}
 	return result
+}
+
+func safeHTTPError(err error) error {
+	var requestError *url.Error
+	if errors.As(err, &requestError) && requestError.Err != nil {
+		// url.Error includes the complete task-supplied URL, whose query may
+		// contain credentials. Preserve the underlying third-party error while
+		// excluding that untrusted URL from logs and completion records.
+		return requestError.Err
+	}
+	return err
 }
 
 func (h *httpHandler) validateTarget(ctx context.Context, target *url.URL) error {

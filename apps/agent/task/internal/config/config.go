@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,75 +11,100 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agentbundle "vogo-agent-bundle"
 	clientidentity "vogo-agent-client/identity"
 	"vogo-task-agent/internal/protocol"
 
-	"gopkg.in/yaml.v3"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcfg"
+	"github.com/gogf/gf/v2/os/gres"
+	"github.com/gogf/gf/v2/util/gconv"
 )
 
-const bearerTokenEnv = "VOGO_AGENT_BEARER_TOKEN"
+const (
+	baseConfigResource = "manifest/config/config.yaml"
+	serverCAResource   = "resource/certs/server-ca.crt"
+)
 
 type Config struct {
-	Server   ServerConfig  `yaml:"server"`
-	Agent    AgentConfig   `yaml:"agent"`
-	Handlers HandlerConfig `yaml:"handlers"`
-	HTTP     HTTPConfig    `yaml:"http"`
+	Server   ServerConfig  `json:"server" yaml:"server"`
+	Agent    AgentConfig   `json:"agent" yaml:"agent"`
+	Handlers HandlerConfig `json:"handlers" yaml:"handlers"`
+	HTTP     HTTPConfig    `json:"http" yaml:"http"`
+	Runtime  RuntimeConfig `json:"runtime" yaml:"runtime"`
+	Logger   LoggerConfig  `json:"logger" yaml:"logger"`
 }
 
 type ServerConfig struct {
-	URL                 string        `yaml:"url"`
-	BearerToken         string        `yaml:"bearerToken"`
-	BearerTokenFile     string        `yaml:"bearerTokenFile"`
-	EnrollmentTokenFile string        `yaml:"enrollmentTokenFile"`
-	ReconnectMin        time.Duration `yaml:"reconnectMin"`
-	ReconnectMax        time.Duration `yaml:"reconnectMax"`
-	PingInterval        time.Duration `yaml:"pingInterval"`
-	PongTimeout         time.Duration `yaml:"pongTimeout"`
-	WriteTimeout        time.Duration `yaml:"writeTimeout"`
-	MaxMessageBytes     int64         `yaml:"maxMessageBytes"`
-	TLS                 TLSConfig     `yaml:"tls"`
+	URL             string        `json:"url" yaml:"url"`
+	BearerToken     string        `json:"-" yaml:"-"`
+	BearerTokenFile string        `json:"bearerTokenFile" yaml:"bearerTokenFile"`
+	EnrollmentToken string        `json:"-" yaml:"-"`
+	ReconnectMin    time.Duration `json:"reconnectMin" yaml:"reconnectMin"`
+	ReconnectMax    time.Duration `json:"reconnectMax" yaml:"reconnectMax"`
+	PingInterval    time.Duration `json:"pingInterval" yaml:"pingInterval"`
+	PongTimeout     time.Duration `json:"pongTimeout" yaml:"pongTimeout"`
+	WriteTimeout    time.Duration `json:"writeTimeout" yaml:"writeTimeout"`
+	MaxMessageBytes int64         `json:"maxMessageBytes" yaml:"maxMessageBytes"`
+	TLS             TLSConfig     `json:"tls" yaml:"tls"`
 }
 
 type TLSConfig struct {
-	CAFile     string `yaml:"caFile"`
-	CertFile   string `yaml:"certFile"`
-	KeyFile    string `yaml:"keyFile"`
-	ServerName string `yaml:"serverName"`
+	CAPEM      []byte `json:"-" yaml:"-"`
+	CertFile   string `json:"certFile" yaml:"certFile"`
+	KeyFile    string `json:"keyFile" yaml:"keyFile"`
+	ServerName string `json:"serverName" yaml:"serverName"`
 }
 
 type AgentConfig struct {
-	TenantID           string            `yaml:"tenantId"`
-	MachineID          string            `yaml:"machineId"`
-	MachineIDFile      string            `yaml:"machineIdFile"`
-	ID                 string            `yaml:"id"`
-	IDFile             string            `yaml:"idFile"`
-	Environment        string            `yaml:"environment"`
-	Labels             map[string]string `yaml:"labels"`
-	Slots              int               `yaml:"slots"`
-	DataDir            string            `yaml:"dataDir"`
-	HeartbeatInterval  time.Duration     `yaml:"heartbeatInterval"`
-	PollTimeout        time.Duration     `yaml:"pollTimeout"`
-	LeaseRenewInterval time.Duration     `yaml:"leaseRenewInterval"`
-	ShutdownTimeout    time.Duration     `yaml:"shutdownTimeout"`
-	LogChunkBytes      int               `yaml:"logChunkBytes"`
-	SpoolMaxBytes      int64             `yaml:"spoolMaxBytes"`
-	CompletionMaxBytes int64             `yaml:"completionMaxBytes"`
-	DeadLetterMaxBytes int64             `yaml:"deadLetterMaxBytes"`
-	Capabilities       []string          `yaml:"capabilities"`
+	TenantID           string            `json:"-" yaml:"-"`
+	MachineID          string            `json:"machineId" yaml:"machineId"`
+	MachineIDFile      string            `json:"machineIdFile" yaml:"machineIdFile"`
+	ID                 string            `json:"id" yaml:"id"`
+	IDFile             string            `json:"idFile" yaml:"idFile"`
+	Environment        string            `json:"-" yaml:"-"`
+	Labels             map[string]string `json:"labels" yaml:"labels"`
+	Slots              int               `json:"slots" yaml:"slots"`
+	DataDir            string            `json:"dataDir" yaml:"dataDir"`
+	HeartbeatInterval  time.Duration     `json:"heartbeatInterval" yaml:"heartbeatInterval"`
+	PollTimeout        time.Duration     `json:"pollTimeout" yaml:"pollTimeout"`
+	LeaseRenewInterval time.Duration     `json:"leaseRenewInterval" yaml:"leaseRenewInterval"`
+	ShutdownTimeout    time.Duration     `json:"shutdownTimeout" yaml:"shutdownTimeout"`
+	LogChunkBytes      int               `json:"logChunkBytes" yaml:"logChunkBytes"`
+	SpoolMaxBytes      int64             `json:"spoolMaxBytes" yaml:"spoolMaxBytes"`
+	CompletionMaxBytes int64             `json:"completionMaxBytes" yaml:"completionMaxBytes"`
+	DeadLetterMaxBytes int64             `json:"deadLetterMaxBytes" yaml:"deadLetterMaxBytes"`
+	Capabilities       []string          `json:"capabilities" yaml:"capabilities"`
 }
 
 type HandlerConfig struct {
-	Enabled         []string      `yaml:"enabled"`
-	AllowedCommands []string      `yaml:"allowedCommands"`
-	WorkspaceRoot   string        `yaml:"workspaceRoot"`
-	MaxOutputBytes  int           `yaml:"maxOutputBytes"`
-	KillGrace       time.Duration `yaml:"killGrace"`
+	Enabled         []string      `json:"enabled" yaml:"enabled"`
+	AllowedCommands []string      `json:"allowedCommands" yaml:"allowedCommands"`
+	WorkspaceRoot   string        `json:"workspaceRoot" yaml:"workspaceRoot"`
+	MaxOutputBytes  int           `json:"maxOutputBytes" yaml:"maxOutputBytes"`
+	KillGrace       time.Duration `json:"killGrace" yaml:"killGrace"`
 }
 
 type HTTPConfig struct {
-	Timeout          time.Duration `yaml:"timeout"`
-	MaxResponseBytes int64         `yaml:"maxResponseBytes"`
-	AllowedCIDRs     []string      `yaml:"allowedCidrs"`
+	Timeout          time.Duration `json:"timeout" yaml:"timeout"`
+	MaxResponseBytes int64         `json:"maxResponseBytes" yaml:"maxResponseBytes"`
+	AllowedCIDRs     []string      `json:"allowedCidrs" yaml:"allowedCidrs"`
+}
+
+type RuntimeConfig struct {
+	MaxExecutionSeconds     int `json:"maxExecutionSeconds" yaml:"maxExecutionSeconds"`
+	MaxPayloadBytes         int `json:"maxPayloadBytes" yaml:"maxPayloadBytes"`
+	MaxArguments            int `json:"maxArguments" yaml:"maxArguments"`
+	MaxEnvironmentVariables int `json:"maxEnvironmentVariables" yaml:"maxEnvironmentVariables"`
+}
+
+type LoggerConfig struct {
+	Path                 string        `json:"path" yaml:"path"`
+	RotateSize           int64         `json:"rotateSize" yaml:"rotateSize"`
+	RotateBackupLimit    int           `json:"rotateBackupLimit" yaml:"rotateBackupLimit"`
+	RotateBackupExpire   time.Duration `json:"rotateBackupExpire" yaml:"rotateBackupExpire"`
+	RotateBackupCompress int           `json:"rotateBackupCompress" yaml:"rotateBackupCompress"`
 }
 
 func Default() Config {
@@ -109,40 +135,100 @@ func Default() Config {
 			KillGrace:      2 * time.Second,
 		},
 		HTTP: HTTPConfig{Timeout: 30 * time.Second, MaxResponseBytes: 1024 * 1024},
+		Runtime: RuntimeConfig{
+			MaxExecutionSeconds: 24 * 60 * 60, MaxPayloadBytes: 4 * 1024 * 1024,
+			MaxArguments: 1024, MaxEnvironmentVariables: 256,
+		},
+		Logger: LoggerConfig{
+			Path: "./data/logs", RotateSize: 20 * 1024 * 1024, RotateBackupLimit: 10,
+			RotateBackupExpire: 7 * 24 * time.Hour, RotateBackupCompress: 6,
+		},
 	}
 }
 
-func Load(path string) (Config, error) {
-	cfg := Default()
-	// File-based deployments must not inherit development identities. When the
-	// YAML omits them, stable IDs are generated into the configured files.
-	cfg.Agent.MachineID = ""
-	cfg.Agent.ID = ""
-	file, err := os.Open(path)
+// Load reads the immutable base configuration and Server trust root from
+// GoFrame resources, then overlays the tenant bootstrap data appended to the
+// executable. No external Agent configuration file is consulted.
+func Load(ctx context.Context, executablePath string) (Config, error) {
+	base := gres.GetContent(baseConfigResource)
+	if len(base) == 0 {
+		return Config{}, gerror.Newf("embedded Agent base configuration %q is missing", baseConfigResource)
+	}
+	serverCA := gres.GetContent(serverCAResource)
+	if len(serverCA) == 0 {
+		return Config{}, gerror.Newf("embedded Server CA %q is missing", serverCAResource)
+	}
+	file, err := os.Open(executablePath)
 	if err != nil {
-		return Config{}, fmt.Errorf("open agent config: %w", err)
+		return Config{}, gerror.Wrap(err, "open Agent executable")
 	}
 	defer file.Close()
-	decoder := yaml.NewDecoder(file)
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&cfg); err != nil {
-		return Config{}, fmt.Errorf("decode agent config: %w", err)
+	info, err := file.Stat()
+	if err != nil {
+		return Config{}, gerror.Wrap(err, "stat Agent executable")
 	}
-	if token := strings.TrimSpace(os.Getenv(bearerTokenEnv)); token != "" {
-		cfg.Server.BearerToken = token
-		if strings.TrimSpace(cfg.Server.EnrollmentTokenFile) == "" {
-			cfg.Server.BearerTokenFile = ""
+	bootstrap, _, err := agentbundle.Read(file, info.Size())
+	if err != nil {
+		return Config{}, gerror.Wrap(err, "read Agent bootstrap footer")
+	}
+	return LoadContent(ctx, base, serverCA, bootstrap, filepath.Dir(executablePath))
+}
+
+// LoadContent is the deterministic configuration assembly boundary used by
+// Load and tests. Values which identify a tenant installation are accepted
+// only from the Server-generated download footer, never from the base resource.
+func LoadContent(ctx context.Context, base, serverCA []byte, bootstrap agentbundle.BootstrapConfig, executableDir string) (Config, error) {
+	adapter, err := gcfg.NewAdapterContent(string(base))
+	if err != nil {
+		return Config{}, gerror.Wrap(err, "decode embedded Agent base configuration")
+	}
+	for _, path := range []string{"agent.tenantId", "agent.environment", "server.bearerToken", "server.enrollmentToken", "server.enrollmentTokenFile", "server.tls.caFile"} {
+		value, getErr := adapter.Get(ctx, path)
+		if getErr != nil {
+			return Config{}, gerror.Wrapf(getErr, "read forbidden static configuration %q", path)
+		}
+		if value != nil {
+			return Config{}, gerror.Newf("%s must be supplied by the Agent bundle or embedded trust resource", path)
 		}
 	}
+	data, err := adapter.Data(ctx)
+	if err != nil {
+		return Config{}, gerror.Wrap(err, "read embedded Agent base configuration")
+	}
+	cfg := Default()
+	// Packaged deployments must not inherit development identities. When the
+	// embedded base omits them, stable IDs are generated into local data files.
+	cfg.Agent.MachineID = ""
+	cfg.Agent.ID = ""
+	if err = gconv.Struct(data, &cfg); err != nil {
+		return Config{}, gerror.Wrap(err, "map embedded Agent base configuration")
+	}
+	cfg.Agent.TenantID = bootstrap.TenantID
+	cfg.Agent.Environment = bootstrap.Environment
+	cfg.Server.EnrollmentToken = bootstrap.EnrollmentToken
+	cfg.Server.TLS.CAPEM = append([]byte(nil), serverCA...)
 	if strings.TrimSpace(cfg.Handlers.WorkspaceRoot) == "" {
 		cfg.Handlers.WorkspaceRoot = filepath.Join(cfg.Agent.DataDir, "workspace")
 	}
-	resolveRelativePaths(filepath.Dir(path), &cfg)
+	resolveRelativePaths(executableDir, &cfg)
 	if err := resolveAgentIdentity(&cfg); err != nil {
 		return Config{}, err
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
+	}
+	// Reuse the same immutable content adapter for GoFrame components such as
+	// glog. The dynamic secret-bearing footer is deliberately not exposed via
+	// the global configuration registry.
+	g.Cfg().SetAdapter(adapter)
+	loggerConfig := g.Log().GetConfig()
+	loggerConfig.Path = cfg.Logger.Path
+	loggerConfig.RotateSize = cfg.Logger.RotateSize
+	loggerConfig.RotateBackupLimit = cfg.Logger.RotateBackupLimit
+	loggerConfig.RotateBackupExpire = cfg.Logger.RotateBackupExpire
+	loggerConfig.RotateBackupCompress = cfg.Logger.RotateBackupCompress
+	if err = g.Log().SetConfig(loggerConfig); err != nil {
+		return Config{}, gerror.Wrap(err, "configure embedded Agent log path")
 	}
 	return cfg, nil
 }
@@ -152,17 +238,11 @@ func (c Config) Validate() error {
 	if err != nil || parsed.Host == "" || parsed.Scheme != "wss" {
 		return errors.New("server.url must be an absolute WSS URL")
 	}
-	if strings.TrimSpace(c.Server.BearerToken) == "" && !c.Server.AutomaticEnrollmentConfigured() {
-		return errors.New("server bearer token or automatic enrollment credential paths are required")
-	}
 	if strings.TrimSpace(c.Server.BearerToken) != "" && strings.TrimSpace(c.Server.BearerTokenFile) != "" {
 		return errors.New("configure only one of server.bearerToken or server.bearerTokenFile")
 	}
-	if c.Server.AutomaticEnrollmentConfigured() && (strings.TrimSpace(c.Server.BearerToken) != "" || strings.TrimSpace(c.Server.BearerTokenFile) == "") {
-		return errors.New("automatic enrollment requires bearerTokenFile and does not support inline bearerToken")
-	}
-	if strings.TrimSpace(c.Server.TLS.CAFile) == "" || strings.TrimSpace(c.Server.TLS.CertFile) == "" || strings.TrimSpace(c.Server.TLS.KeyFile) == "" {
-		return errors.New("tls.caFile, tls.certFile and tls.keyFile are required for mTLS")
+	if !c.Server.AutomaticEnrollmentConfigured() {
+		return errors.New("embedded Server CA and writable bearerTokenFile, certFile and keyFile paths are required")
 	}
 	if c.Server.ReconnectMin <= 0 || c.Server.ReconnectMax < c.Server.ReconnectMin || c.Server.PingInterval <= 0 ||
 		c.Server.PongTimeout <= c.Server.PingInterval || c.Server.WriteTimeout <= 0 || c.Server.MaxMessageBytes <= 0 {
@@ -229,6 +309,16 @@ func (c Config) Validate() error {
 	if c.HTTP.Timeout <= 0 || c.HTTP.MaxResponseBytes <= 0 || c.HTTP.MaxResponseBytes > protocol.MaxHTTPResponseBytes {
 		return errors.New("HTTP handler limits must be positive and fit the completion protocol")
 	}
+	if c.Runtime.MaxExecutionSeconds <= 0 || c.Runtime.MaxExecutionSeconds > 24*60*60 ||
+		c.Runtime.MaxPayloadBytes <= 0 || int64(c.Runtime.MaxPayloadBytes) > c.Server.MaxMessageBytes ||
+		c.Runtime.MaxArguments <= 0 || c.Runtime.MaxArguments > 1024 ||
+		c.Runtime.MaxEnvironmentVariables <= 0 || c.Runtime.MaxEnvironmentVariables > 256 {
+		return errors.New("runtime execution, payload, argument and environment limits must be positive and not exceed packaged safety bounds")
+	}
+	if strings.TrimSpace(c.Logger.Path) == "" || c.Logger.RotateSize <= 0 || c.Logger.RotateBackupLimit <= 0 ||
+		c.Logger.RotateBackupExpire <= 0 || c.Logger.RotateBackupCompress < 0 || c.Logger.RotateBackupCompress > 9 {
+		return errors.New("logger path and rolling log retention settings are invalid")
+	}
 	return nil
 }
 
@@ -257,14 +347,13 @@ func (c Config) TokenProvider() func() (string, error) {
 func resolveRelativePaths(base string, cfg *Config) {
 	for _, item := range []*string{
 		&cfg.Server.BearerTokenFile,
-		&cfg.Server.EnrollmentTokenFile,
-		&cfg.Server.TLS.CAFile,
 		&cfg.Server.TLS.CertFile,
 		&cfg.Server.TLS.KeyFile,
 		&cfg.Agent.DataDir,
 		&cfg.Agent.MachineIDFile,
 		&cfg.Agent.IDFile,
 		&cfg.Handlers.WorkspaceRoot,
+		&cfg.Logger.Path,
 	} {
 		value := strings.TrimSpace(*item)
 		if value != "" && !filepath.IsAbs(value) {
@@ -274,7 +363,7 @@ func resolveRelativePaths(base string, cfg *Config) {
 }
 
 func (c ServerConfig) AutomaticEnrollmentConfigured() bool {
-	return strings.TrimSpace(c.BearerTokenFile) != "" && strings.TrimSpace(c.TLS.CAFile) != "" &&
+	return strings.TrimSpace(c.BearerTokenFile) != "" && len(c.TLS.CAPEM) != 0 &&
 		strings.TrimSpace(c.TLS.CertFile) != "" && strings.TrimSpace(c.TLS.KeyFile) != ""
 }
 

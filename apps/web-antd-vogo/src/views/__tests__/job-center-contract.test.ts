@@ -65,6 +65,9 @@ describe('job center frontend contract', () => {
     expect(jobs).toContain('!isScriptJob(record) || canManageScripts');
     expect(executions).toContain("record.handlerType === 'http' || canManageScripts.value");
     expect(executions).toContain('v-if="canRetry(record)"');
+    const configuration = source('src/views/task-center/configuration/index.vue');
+    expect(configuration).toContain('canManageScripts');
+    expect(configuration).toContain('trustedExecutionPermissionMissing');
   });
 
   it('does not expose a non-functional custom handler name', () => {
@@ -81,6 +84,9 @@ describe('job center frontend contract', () => {
     expect(editor).not.toContain('formState.scheduleType');
     expect(jobs).toContain('record.apiTriggerEnabled');
     expect(jobs).not.toContain("record.triggerType === 'api'");
+    expect(jobs).toContain('triggerParamsText');
+    expect(jobs).toContain('JSON.parse(triggerParamsText.value');
+    expect(jobs).toContain('triggeringJob.value.id');
   });
 
   it('guards every mutating Task Center action with access codes', () => {
@@ -113,18 +119,51 @@ describe('job center frontend contract', () => {
     expect(alerts).toContain('formState.value.receivers = []');
   });
 
-  it('polls execution logs only while detail is open and renders final result', () => {
+  it('streams execution changes while detail is open and renders final result', () => {
     const detail = source('src/views/task-center/executions/detail-drawer.vue');
+    const api = source('src/api/job-center/index.ts');
     for (const contract of [
       'setInterval',
       'clearInterval',
       'onUnmounted',
       'getExecutionLogsApi',
-      'terminalGracePolls',
+      'getExecutionDetailApi',
+      'loadSnapshot',
+      'subscribeExecutionLogsApi',
+      'executionLogKey',
       'formattedResult',
     ]) {
       expect(detail).toContain(contract);
     }
+    expect(detail).not.toContain('terminalGracePolls');
+    expect(detail).not.toContain('terminalIdlePolls');
+    expect(detail).not.toContain('if (terminal.value) stopPolling()');
+    expect(detail).not.toContain('(terminal.value && !force)');
+    expect(detail).toContain('terminal.value = result.terminal && !result.hasMore');
+    expect(detail).toContain(':key="executionLogKey(item)"');
+    expect(detail).toContain(
+      '`${props.execution?.id}:${item.shardIndex}:${item.attemptNo}:${item.seq}`',
+    );
+    expect(detail).not.toContain('loadLogs();\n  timer = setInterval(loadLogs');
+    expect(api).toContain('/admin/job-center/executions/logs/stream');
+    expect(api).toContain("Accept: 'text/event-stream'");
+  });
+
+  it('allows each parent dependency to select its trigger condition', () => {
+    const editor = source('src/views/task-center/jobs/editor-drawer.vue');
+    expect(editor).toContain('dependencyConditionOptions');
+    expect(editor).toContain('dependency.condition');
+    expect(editor).toContain('dependency.jobId');
+    expect(editor).not.toContain(
+      "dependencies: dependencyJobIds.value.map((jobId) => ({ condition: 'success'",
+    );
+  });
+
+  it('keeps table headers reactive to runtime locale changes', () => {
+    const executions = source('src/views/task-center/executions/index.vue');
+    const events = source('src/views/task-center/alerts/events-panel.vue');
+    expect(executions).toContain('const columns = computed(() =>');
+    expect(events).toContain('const columns = computed(() =>');
   });
 
   it('wires alert delivery records and failed retry permission', () => {
@@ -135,6 +174,28 @@ describe('job center frontend contract', () => {
     expect(events).toContain("record.status === 'failed'");
     expect(events).toContain(`v-access:code="'job-center:alert:manage'"`);
     expect(events).not.toContain('record.payload');
+    expect(events).toContain('loadAllRules');
+    expect(events).not.toContain('pageSize: 200');
+  });
+
+  it('provides complete API trigger instructions and execution filters', () => {
+    const jobs = source('src/views/task-center/jobs/index.vue');
+    const executions = source('src/views/task-center/executions/index.vue');
+    expect(jobs).toContain('credentialCurl');
+    expect(jobs).toContain('/job/v1/trigger');
+    expect(jobs).toContain('requestId');
+    expect(executions).toContain('filters.triggerType');
+    expect(executions).toContain('startedRange');
+    expect(executions).toContain('startedFrom');
+    expect(executions).toContain('startedTo');
+  });
+
+  it('paginates alert rules instead of truncating them', () => {
+    const rules = source('src/views/task-center/alerts/rules-panel.vue');
+    expect(rules).toContain('const pagination = reactive');
+    expect(rules).toContain('@change="tableChange"');
+    expect(rules).not.toContain(':pagination="false"');
+    expect(rules).not.toContain('pageSize: 200');
   });
 
   it('ships Chinese and English Task Center translations without executor UI keys', () => {

@@ -24,6 +24,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	agentmodel "vogo/internal/model/agentmanager"
+	"vogo/internal/security/agentsecret"
 )
 
 type fakeProvider struct{}
@@ -59,6 +60,7 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV1(t *testing.T
 	t.Setenv("VOGO_AGENT_MANAGER_CLIENT_CA_FILE", files.caCert)
 
 	service := New()
+	service.encryptionMigrator = func(context.Context, agentsecret.Keyring) error { return nil }
 	service.certificateVerifier = func(context.Context, agentmodel.Identity, *x509.Certificate) error { return nil }
 	service.certificateStateVerifier = func(context.Context, agentmodel.Identity) error { return nil }
 	if err := service.RegisterProvider(fakeProvider{}); err != nil {
@@ -71,6 +73,9 @@ func TestGatewayRequiresMTLSRejectsBrowserOriginAndServesProtocolV1(t *testing.T
 			t.Skip("sandbox does not allow opening a loopback listener")
 		}
 		t.Fatal(err)
+	}
+	if service.Address() == "" && service.gatewayRuntimeStatus().Reason == "gateway_start_failed" {
+		t.Skip("sandbox does not allow opening a loopback listener")
 	}
 	defer func() {
 		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), time.Second)
@@ -217,6 +222,7 @@ func writeTestCertificates(t *testing.T) testCertificateFiles {
 	files := testCertificateFiles{caCert: filepath.Join(directory, "ca.crt")}
 	writePEM(t, files.caCert, "CERTIFICATE", caDER)
 	files.serverCert, files.serverKey = writeLeafCertificate(t, directory, "server", "vogo-agent-server", "", caCertificate, caKey, true)
+	appendPEM(t, files.serverCert, "CERTIFICATE", caDER)
 	files.clientCert, files.clientKey = writeLeafCertificate(t, directory, "client", "agent-a", agentmodel.AgentTypeTask, caCertificate, caKey, false)
 	files.wrongClientCert, files.wrongClientKey = writeLeafCertificate(t, directory, "wrong-client", "agent-b", agentmodel.AgentTypeTask, caCertificate, caKey, false)
 	files.wrongTypeClientCert, files.wrongTypeClientKey = writeLeafCertificate(t, directory, "wrong-type-client", "agent-a", "other", caCertificate, caKey, false)
@@ -265,6 +271,18 @@ func writePEM(t *testing.T, filePath, blockType string, bytes []byte) {
 	t.Helper()
 	encoded := pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: bytes})
 	if err := os.WriteFile(filePath, encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func appendPEM(t *testing.T, filePath, blockType string, bytes []byte) {
+	t.Helper()
+	file, err := os.OpenFile(filePath, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err = file.Write(pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: bytes})); err != nil {
 		t.Fatal(err)
 	}
 }

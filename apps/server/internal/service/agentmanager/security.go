@@ -104,7 +104,7 @@ func safeClientCode(code int) bool {
 		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||
 		code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() ||
 		code == gcode.CodeNotFound.Code() || code == gcode.CodeInvalidRequest.Code() ||
-		code == gcode.CodeBusinessValidationFailed.Code()
+		code == gcode.CodeBusinessValidationFailed.Code() || code == gcode.CodeServerBusy.Code()
 }
 
 func publicInputError(message string) error {
@@ -120,6 +120,10 @@ func publicInputWrap(message string, cause error) error {
 
 func publicAuthError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), message)
+}
+
+func publicAdmissionError(message string) error {
+	return gerror.NewCode(gcode.CodeServerBusy, message)
 }
 
 func responseEnvelope(request agentmodel.Envelope, payload any, responseError error) (agentmodel.Envelope, error) {

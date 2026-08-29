@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -56,11 +58,11 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 		Revision: 7,
 		Changed:  true,
 		Settings: map[string]any{
-			"diagnosticIntervalSeconds": float64(5), "diagnosticRetentionDays": float64(30),
-			"kmsValue": "decrypted-server-value",
+			"diagnosticIntervalSeconds": float64(5), "maxConcurrency": float64(1),
 		},
 	}
-	api.transportStats = protocol.TransportStats{ReconnectCount: 3, WebsocketRTTMs: 17}
+	rtt := int64(17)
+	api.transportStats = protocol.TransportStats{ReconnectCount: 3, WebsocketRTTMs: &rtt}
 	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
 	if err != nil {
 		t.Fatal(err)
@@ -72,11 +74,11 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 		t.Fatalf("remote configuration was not applied: revision=%d interval=%s", manager.configurationRevision.Load(), manager.currentDiagnosticInterval())
 	}
 	remoteSettings := manager.RemoteSettings()
-	if remoteSettings["kmsValue"] != "decrypted-server-value" {
-		t.Fatalf("Server-decrypted remote setting was not retained by the Agent: %#v", remoteSettings)
+	if remoteSettings["maxConcurrency"] != float64(1) {
+		t.Fatalf("current remote setting was not retained by the Agent: %#v", remoteSettings)
 	}
-	remoteSettings["kmsValue"] = "mutated"
-	if manager.RemoteSettings()["kmsValue"] != "decrypted-server-value" {
+	remoteSettings["maxConcurrency"] = float64(99)
+	if manager.RemoteSettings()["maxConcurrency"] != float64(1) {
 		t.Fatal("remote settings escaped without a defensive copy")
 	}
 	if _, err = manager.spool.Enqueue(protocol.LogChunk{AttemptID: "attempt-a", Seq: 1, Content: "queued"}); err != nil {
@@ -86,7 +88,7 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Goroutines <= 0 || report.SpoolBytes <= 0 || report.ReconnectCount != 3 || report.WebsocketRttMs != 17 {
+	if report.Goroutines <= 0 || report.SpoolBytes <= 0 || report.ReconnectCount != 3 || report.WebsocketRttMs == nil || *report.WebsocketRttMs != 17 {
 		t.Fatalf("diagnostic report is incomplete: %#v", report)
 	}
 	if err = manager.sendDiagnostic(context.Background()); err != nil {
@@ -96,6 +98,63 @@ func TestManagerAppliesRemoteConfigurationAndBuildsDiagnosticReport(t *testing.T
 	defer api.mu.Unlock()
 	if api.configCalls != 1 || api.diagnosticCalls != 1 || api.lastDiagnostic.CollectedAt == "" {
 		t.Fatalf("configuration/diagnostic channels were not used: config=%d diagnostic=%d report=%#v", api.configCalls, api.diagnosticCalls, api.lastDiagnostic)
+	}
+}
+
+func TestManagerCapsRemoteConcurrencyAtPackagedSlotsWithoutRejectingRevision(t *testing.T) {
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.configResponse = protocol.ConfigGetResponse{
+		Revision: 8,
+		Changed:  true,
+		Settings: map[string]any{"maxConcurrency": float64(100)},
+	}
+	options := testOptions(t, api, executor.NewEmptyRegistry())
+	options.Slots = 4
+	manager, err := NewManager(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err = manager.syncConfiguration(context.Background()); err != nil {
+		t.Fatalf("a cluster-wide concurrency ceiling above local capacity rejected the whole revision: %v", err)
+	}
+	if manager.configurationRevision.Load() != 8 {
+		t.Fatalf("capped remote concurrency did not advance revision: %d", manager.configurationRevision.Load())
+	}
+	if manager.currentSlotLimit() != 4 || manager.availableSlots() != 4 {
+		t.Fatalf("effective concurrency limit=%d available=%d want packaged slots=4", manager.currentSlotLimit(), manager.availableSlots())
+	}
+	report, err := manager.collectDiagnosticReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.HandlerMetrics["effectiveConcurrency"] != 4 || report.HandlerMetrics["packagedSlots"] != 4 {
+		t.Fatalf("diagnostics do not expose the capped concurrency contract: %#v", report.HandlerMetrics)
+	}
+}
+
+func TestManagerDoesNotPullUntilInitialRemoteConfigurationIsApplied(t *testing.T) {
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.configResponse = protocol.ConfigGetResponse{}
+	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer cancel()
+	_ = manager.Run(ctx)
+
+	api.mu.Lock()
+	defer api.mu.Unlock()
+	if api.configCalls == 0 {
+		t.Fatal("Agent did not attempt the required initial configuration synchronization")
+	}
+	if api.pullCalls != 0 {
+		t.Fatalf("Agent pulled %d times before any valid remote configuration revision was applied", api.pullCalls)
+	}
+	if api.lastHeartbeat.AvailableSlots != 0 {
+		t.Fatalf("Agent advertised %d available slots before initial configuration was applied", api.lastHeartbeat.AvailableSlots)
 	}
 }
 
@@ -113,6 +172,183 @@ func TestManagerRejectsInvalidRemoteDiagnosticIntervalWithoutAdvancingRevision(t
 	}
 	if manager.configurationRevision.Load() != 0 || manager.currentDiagnosticInterval() != 30*time.Second {
 		t.Fatalf("invalid remote configuration mutated state: revision=%d interval=%s", manager.configurationRevision.Load(), manager.currentDiagnosticInterval())
+	}
+}
+
+func TestManagerRejectsUnknownRemoteConfigurationField(t *testing.T) {
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.configResponse = protocol.ConfigGetResponse{
+		Revision: 2, Changed: true, Settings: map[string]any{"futureUnreviewedPolicy": true},
+	}
+	manager, err := NewManager(testOptions(t, api, executor.NewEmptyRegistry()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = manager.syncConfiguration(context.Background()); err == nil {
+		t.Fatal("unknown remote Task Agent field was accepted without an explicit implementation")
+	}
+	if manager.configurationRevision.Load() != 0 {
+		t.Fatal("rejected unknown setting advanced the live revision")
+	}
+}
+
+func TestManagerHotConfigurationAppliesConcurrencyRegistryAndHidesSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX test executable")
+	}
+	registry, err := executor.NewRegistry(executor.RegistryOptions{
+		Enabled: []string{"command", "http"}, AllowedCommands: []string{"/bin/echo"}, WorkspaceRoot: t.TempDir(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.configResponse = protocol.ConfigGetResponse{Revision: 9, Changed: true, Settings: map[string]any{
+		"maxConcurrency":           float64(2),
+		"handlers":                 map[string]any{"enabled": []any{"command"}, "allowedCommands": []any{"/bin/echo"}, "maxOutputBytes": float64(2048), "killGraceSeconds": float64(1)},
+		"http":                     map[string]any{"timeoutSeconds": float64(5), "maxResponseBytes": float64(4096), "allowedCidrs": []any{"127.0.0.0/8"}},
+		"runtime":                  map[string]any{"maxExecutionSeconds": float64(60), "maxPayloadBytes": float64(4096), "maxArguments": float64(8), "maxEnvironmentVariables": float64(4)},
+		protocol.RuntimeSecretsKey: map[string]any{"deployment-token": "do-not-return"},
+	}}
+	options := testOptions(t, api, registry)
+	options.Slots = 4
+	options.Capabilities = []string{"command", "http"}
+	manager, err := NewManager(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = manager.syncConfiguration(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if manager.currentSlotLimit() != 2 || manager.availableSlots() != 2 {
+		t.Fatalf("hot maximum concurrency was not applied: limit=%d available=%d", manager.currentSlotLimit(), manager.availableSlots())
+	}
+	if _, ok := registry.Get("http"); ok {
+		t.Fatal("hot handler disable was not applied")
+	}
+	if capabilities := manager.currentCapabilities(); len(capabilities) != 1 || capabilities[0] != "command" {
+		t.Fatalf("hot handler capability advertisement was not updated: %v", capabilities)
+	}
+	if _, exists := manager.RemoteSettings()[protocol.RuntimeSecretsKey]; exists {
+		t.Fatal("decrypted runtime secrets escaped through observable remote settings")
+	}
+
+	api.configResponse = protocol.ConfigGetResponse{Revision: 10, Changed: true, Settings: map[string]any{"server": map[string]any{"url": "wss://other"}}}
+	if err = manager.syncConfiguration(context.Background()); err == nil {
+		t.Fatal("immutable Server identity and transport settings were accepted as a hot update")
+	}
+	if manager.configurationRevision.Load() != 9 || manager.currentSlotLimit() != 2 {
+		t.Fatal("rejected hot update partially mutated live Agent state")
+	}
+}
+
+func TestInvalidControlCommandReturnsFailedAck(t *testing.T) {
+	manager, err := NewManager(testOptions(t, newFakeAPI(protocol.TaskSpec{}), executor.NewEmptyRegistry()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ack := manager.prepareCommandAck(protocol.Command{ID: "command-a", ValidationError: "wire payload is invalid"})
+	if ack.CommandID != "command-a" || ack.Status != protocol.CommandStatusFailed || strings.Contains(ack.Message, "wire payload") {
+		t.Fatalf("invalid control did not produce a sanitized failed ACK: %#v", ack)
+	}
+}
+
+func TestDiagnosticUsesRealQueueDepthOptionalMetricsAndHandlerOutcome(t *testing.T) {
+	api := newFakeAPI(protocol.TaskSpec{})
+	api.transportStats = protocol.TransportStats{QueueDepth: 4}
+	registry := executor.NewEmptyRegistry()
+	registry.Register("fake", fakeHandler{})
+	manager, err := NewManager(testOptions(t, api, registry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.commandAcks <- protocol.CommandAckRequest{CommandID: "queued-ack"}
+	lifecycle, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	manager.startTask(lifecycle, protocol.TaskSpec{
+		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
+		HandlerName: "fake", LeaseExpiresAt: time.Now().Add(time.Minute),
+	})
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		api.mu.Lock()
+		complete := api.completeCalls
+		api.mu.Unlock()
+		if complete > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	report, err := manager.collectDiagnosticReport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.QueueDepth != 5 {
+		t.Fatalf("queue depth=%d want transport(4)+command ACK(1)", report.QueueDepth)
+	}
+	if report.MemoryBytes != nil && *report.MemoryBytes <= 0 {
+		t.Fatalf("process RSS must be positive when available: %#v", report.MemoryBytes)
+	}
+	if !slices.Contains(report.UnavailableMetrics, "websocketRttMs") {
+		t.Fatalf("unsampled WebSocket RTT was not marked unavailable: %#v", report.UnavailableMetrics)
+	}
+	handlers, ok := report.HandlerMetrics["handlers"].(map[string]any)
+	if !ok {
+		t.Fatalf("handler metrics missing: %#v", report.HandlerMetrics)
+	}
+	fake, ok := handlers["fake"].(map[string]any)
+	if !ok || fake["succeeded"] != uint64(1) || fake["failed"] != uint64(0) || fake["totalDurationMs"].(int64) <= 0 {
+		t.Fatalf("handler outcome/duration metrics are incomplete: %#v", handlers)
+	}
+	empty, err := json.Marshal(protocol.DiagnosticReport{
+		CollectedAt:        time.Now().Format(time.RFC3339Nano),
+		UnavailableMetrics: []string{"cpuPercent", "memoryBytes", "diskFreeBytes", "openFds", "websocketRttMs"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(empty), `"cpuPercent":`) || strings.Contains(string(empty), `"memoryBytes":`) || strings.Contains(string(empty), `"openFds":`) {
+		t.Fatalf("unavailable metrics were serialized as fabricated zero values: %s", empty)
+	}
+	if !strings.Contains(string(empty), `"unavailableMetrics"`) {
+		t.Fatalf("unavailable metric metadata was not serialized: %s", empty)
+	}
+}
+
+func TestHandlerThirdPartyErrorUsesLoggerWithoutTaskPayload(t *testing.T) {
+	var output bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&output, nil))
+	api := newFakeAPI(protocol.TaskSpec{})
+	registry := executor.NewEmptyRegistry()
+	registry.Register("failure", failureHandler{})
+	options := testOptions(t, api, registry)
+	options.Logger = logger
+	manager, err := NewManager(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const payloadSecret = "payload-secret-must-not-be-logged"
+	manager.startTask(context.Background(), protocol.TaskSpec{
+		ExecutionID: "execution-a", JobID: "job-a", AttemptID: "attempt-a", LeaseToken: "lease-a",
+		HandlerName: "failure", Payload: json.RawMessage(`{"secret":"` + payloadSecret + `"}`),
+		LeaseExpiresAt: time.Now().Add(time.Minute),
+	})
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		api.mu.Lock()
+		complete := api.completeCalls
+		api.mu.Unlock()
+		if complete > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	manager.workers.Wait()
+	if !strings.Contains(output.String(), "third-party connection refused") {
+		t.Fatalf("original handler error did not reach the Agent logger: %s", output.String())
+	}
+	if strings.Contains(output.String(), payloadSecret) {
+		t.Fatalf("task payload leaked into Agent logger: %s", output.String())
 	}
 }
 
@@ -720,6 +956,12 @@ func (blockingHandler) Run(ctx context.Context, _ protocol.TaskSpec, _ executor.
 	return executor.Result{ExitCode: -1, Error: ctx.Err().Error()}
 }
 
+type failureHandler struct{}
+
+func (failureHandler) Run(context.Context, protocol.TaskSpec, executor.Logger) executor.Result {
+	return executor.Result{ExitCode: -1, Error: "third-party connection refused", Retryable: true}
+}
+
 type fakeAPI struct {
 	mu               sync.Mutex
 	task             protocol.TaskSpec
@@ -752,7 +994,10 @@ type fakeAPI struct {
 }
 
 func newFakeAPI(task protocol.TaskSpec) *fakeAPI {
-	return &fakeAPI{task: task, commandStream: make(chan protocol.Command, 16)}
+	return &fakeAPI{
+		task: task, commandStream: make(chan protocol.Command, 16),
+		configResponse: protocol.ConfigGetResponse{Revision: 1, Changed: true, Settings: map[string]any{}},
+	}
 }
 
 func (f *fakeAPI) Commands() <-chan protocol.Command { return f.commandStream }

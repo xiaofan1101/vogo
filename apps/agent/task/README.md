@@ -7,38 +7,52 @@ drains gracefully on `SIGTERM`.
 
 ## Run
 
-Copy `manifest/config/config.example.yaml` to a private configuration file.
 Create the runtime environment and CA in Agent Management, then select that CA
-and the certificate validity in Agent Configuration. For unattended approved
-enrollment, issue a one-time ticket and mount it as the 0600
-`enrollmentTokenFile`. If no ticket is mounted, the Agent registers as
-`pending` and an administrator must approve it on the Agent Nodes page. The configured
-client key, client certificate, and node Bearer Token paths are output paths on
-first startup; the Agent creates them automatically and never sends its private
-key to Server. Never commit runtime credentials.
+and certificate validity in Agent Configuration. Download the Task Agent for
+the required OS/architecture from the same page. Choose either a package with a
+one-time ticket (usable immediately after enrollment) or a package without one
+(the node remains `pending` until approved on the Agent Nodes page).
+
+There is no runtime `-config` option. GoFrame resources inside the executable
+hold the immutable shared SaaS gateway address, public Server root CA and safe
+runtime defaults. A bounded footer appended by Server holds only the tenant ID,
+runtime environment and optional one-time ticket. On startup the Agent loads
+those two layers, then generates stable machine/Agent IDs, its private key,
+client certificate and node Bearer Token below its local data directory. It
+never sends its private key to Server.
 
 ```bash
-go run . -config manifest/config/config.yaml
-go run . -version
-go run . -config manifest/config/config.yaml -health-check
+./vogo-agent-task -version
+./vogo-agent-task -health-check
+./vogo-agent-task
 ```
 
-The container image creates `/app/data/task/workspace` for the unprivileged
-`agent` user. Container deployments should persist `/app/data` and set
-`agent.dataDir: /app/data/task`, `agent.machineIdFile: /app/data/machine-id`, and
-`agent.idFile: /app/data/task/agent-id`. Omit `handlers.workspaceRoot` or set it
-to `/app/data/task/workspace`, and mount only the intended task volume there.
-Future Agent types can use sibling data directories while sharing the same
-machine identity file.
+The container image consumes a downloaded Linux binary instead of compiling
+source or mounting configuration. Put the download in an otherwise empty build
+context as `vogo-agent-task`, then run:
+
+```bash
+docker build \
+  -f /path/to/vogo/apps/agent/task/Dockerfile \
+  -t vogo-agent-task /path/to/download-directory
+docker run --read-only --tmpfs /tmp -v vogo-agent-data:/app/data vogo-agent-task
+```
+
+The image runs as the unprivileged `agent` user. Persist `/app/data`; it contains
+the shared machine ID, Task Agent ID, client key/certificate, Bearer Token,
+durable logs/completions and workspace. Future Agent types use sibling data
+directories while sharing the machine identity file.
 
 Before opening WebSockets, an Agent without usable credentials calls
 `POST /api/v1/agent/enroll` over TLS server authentication. It generates an
 ECDSA P-256 key and CSR locally; Server automatically creates the node and signs
-the certificate for the validity configured in the UI. After successful use,
-the Agent removes a writable ticket file; a read-only image/Secret mount may
-retain the file, but Server-side atomic consumption makes it unusable. An existing node may
-renew only with the same public key. When the certificate enters its renewal
-window, renewal occurs on the next Agent startup.
+the certificate for the validity configured in the UI. The one-time ticket
+remains part of the downloaded executable, but Server-side atomic consumption
+makes it unusable after enrollment. An existing node may renew only with the
+same public key. When the certificate enters its renewal window, renewal occurs
+while the Agent remains running. The new certificate and node token are written
+atomically, then all six purpose connections reconnect and load the certificate
+from disk during their next TLS handshake; the process does not restart.
 
 The public protocol is v1 and uses six independent WSS connections:
 `control`, `task`, `report`, `log`, `config`, and `diagnostic`, below
@@ -59,11 +73,36 @@ ID and has type `<request>.result`; a remote error is
 `report.{register,heartbeat,start,renew,complete}`, `task.poll`, `log.append`,
 `control.command.ack`, `config.get`, `diagnostic.report`, and the pushed
 `control.command`. Remote configuration is revisioned. The Task Agent currently
-applies `diagnosticIntervalSeconds` dynamically and retains the complete current
-remote settings snapshot for Agent-specific consumers. Sensitive values are
-decrypted by Server before this response; Task Agent contains no cloud KMS SDK
-or cloud credential configuration. Execution and security settings still
-require an explicit local consumer or a local configuration change and restart.
+hot-applies `diagnosticIntervalSeconds`, `maxConcurrency`,
+`handlers.{enabled,allowedCommands,maxOutputBytes,killGraceSeconds}`,
+`http.{timeoutSeconds,maxResponseBytes,allowedCidrs}`, and
+`runtime.{maxExecutionSeconds,maxPayloadBytes,maxArguments,maxEnvironmentVariables}`.
+`handlers.enabled` is the list of enabled handler names. Remote handler,
+command and runtime limits can only narrow the safety ceiling embedded in the
+binary; an update is validated and swapped as one unit. The environment
+`maxConcurrency` is the Server-wide dispatch ceiling across all Task Agents in
+that environment. One Agent uses the lower of that value and its packaged
+`agent.slots`, so remote configuration cannot expand local capacity. HTTP CIDRs
+are the deliberate Server-managed exception and replace the active CIDR list.
+Until the first valid remote configuration revision is applied, the Agent
+reports zero available slots and does not poll work. A later invalid or
+temporarily unavailable revision leaves the last valid policy active.
+
+Server-decrypted runtime secrets arrive only in the reserved
+`__vogoRuntimeSecrets` object. They stay in handler memory and are removed from
+the observable remote-settings snapshot. A process payload references them as
+`secretEnv: {"ENV_NAME":"secret-key"}`; an HTTP payload uses
+`secretHeaders: {"Authorization":"secret-key"}`. Secret values are never
+written by the configuration, diagnostic or error-logging paths. Trusted task
+code can read an explicitly mapped secret and could itself print or return it,
+so task definitions and log/result access remain security boundaries. Task
+Agent contains no cloud KMS SDK or cloud credential configuration.
+
+Server URL, CA/TLS paths, tenant/environment/machine/Agent identity, data,
+workspace, spool/completion and logger paths are immutable. A remote update
+that attempts to change one is rejected without partially mutating the running
+policy; changing these fields requires a newly packaged Agent or process
+restart, as appropriate.
 The Agent validates the registration timing response and renews leases no less
 frequently than one third of the server-provided lease TTL.
 `agent.slots` must be between 1 and 1000. This matches the heartbeat and lease
@@ -136,6 +175,21 @@ WebSocket RTT and per-handler counters. Reports contain no bearer tokens,
 certificate keys, task payloads, environment variables or log contents. The
 collection interval is controlled by the runtime-environment Task Agent
 configuration; Server applies a separate retention period and bounded cleanup.
+`queueDepth` is the live sum of WebSocket outbound/pending/push queues, mapped
+control commands and pending command acknowledgements; durable log and
+completion queues remain in their dedicated fields. Handler metrics include
+run, success/failure and total/maximum duration counters. CPU, process RSS,
+disk, open-FD and WebSocket RTT values are optional: when a platform or the
+current sampling point cannot provide one, the numeric field is omitted and
+its JSON field name is included in `unavailableMetrics` instead of fabricating
+zero.
+
+Malformed control payloads and unexpected control message types are recorded
+through the same GoFrame rolling logger as transport, TLS/enrollment and remote
+configuration failures. A syntactically valid envelope receives a sanitized
+failed command ACK; raw payloads and secret values are never logged. Invalid
+JSON that has no trustworthy envelope/command ID is logged and the affected
+connection is re-established, but cannot be acknowledged safely.
 
 The `command` handler is default-deny: it rejects every binary unless
 `handlers.allowedCommands` contains the exact command name or path. Script

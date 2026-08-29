@@ -16,6 +16,7 @@ import {
   setJobStatusApi,
   triggerJobApi,
 } from '#/api/job-center';
+import { apiBaseURL } from '#/api/request';
 import { $t } from '#/locales';
 
 import { statusColor, statusText } from '../shared';
@@ -36,8 +37,13 @@ const environments = ref<JobCenterApi.TaskEnvironmentOption[]>([]);
 const currentJob = ref<JobCenterApi.Job>();
 const editorOpen = ref(false);
 const alertRuleOpen = ref(false);
+const triggerOpen = ref(false);
+const triggering = ref(false);
+const triggeringJob = ref<JobCenterApi.Job>();
+const triggerParamsText = ref('{}');
 const credentialOpen = ref(false);
 const credential = ref<JobCenterApi.ApiCredentialResult>();
+const credentialJob = ref<JobCenterApi.Job>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   environmentId: undefined as string | undefined,
@@ -55,6 +61,25 @@ const columns = computed(() => [
   { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
 ]);
+const credentialEndpoint = computed(() => {
+  const base = apiBaseURL.replace(/\/+$/, '');
+  const prefix = /^https?:\/\//u.test(base)
+    ? base
+    : `${globalThis.location?.origin ?? ''}${base.startsWith('/') ? '' : '/'}${base}`;
+  return `${prefix}/job/v1/trigger`;
+});
+const credentialRequestBody = computed(() =>
+  JSON.stringify({ params: {}, requestId: globalThis.crypto.randomUUID() }, null, 2),
+);
+const credentialCurl = computed(() => {
+  if (!credential.value?.token) return '';
+  return [
+    `curl -X POST '${credentialEndpoint.value}'`,
+    `  -H 'Authorization: Bearer ${credential.value.token}'`,
+    `  -H 'Content-Type: application/json'`,
+    `  -d '${credentialRequestBody.value.replaceAll("'", "'\\''")}'`,
+  ].join(' \\\n');
+});
 
 async function loadEnvironments() {
   environments.value = (await getTaskEnvironmentOptionsApi()).items;
@@ -118,14 +143,34 @@ async function changeStatus(record: JobCenterApi.Job, enabled: boolean) {
 }
 
 function trigger(record: JobCenterApi.Job) {
-  Modal.confirm({
-    content: $t('task-center.jobs.triggerConfirm', { name: record.name }),
-    title: $t('task-center.jobs.trigger'),
-    async onOk() {
-      const result = await triggerJobApi(record.id, globalThis.crypto.randomUUID());
-      message.success($t('task-center.jobs.triggered', { id: result.executionId }));
-    },
-  });
+  triggeringJob.value = record;
+  triggerParamsText.value = '{}';
+  triggerOpen.value = true;
+}
+
+async function confirmTrigger() {
+  if (!triggeringJob.value) return;
+  let params: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(triggerParamsText.value || '{}');
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw new Error();
+    params = parsed;
+  } catch {
+    message.warning($t('task-center.validation.triggerParams'));
+    return;
+  }
+  triggering.value = true;
+  try {
+    const result = await triggerJobApi(
+      triggeringJob.value.id,
+      globalThis.crypto.randomUUID(),
+      params,
+    );
+    message.success($t('task-center.jobs.triggered', { id: result.executionId }));
+    triggerOpen.value = false;
+  } finally {
+    triggering.value = false;
+  }
 }
 
 function remove(record: JobCenterApi.Job) {
@@ -146,18 +191,28 @@ async function showApiCredential(record: JobCenterApi.Job) {
     title: $t('task-center.jobs.apiCredential'),
     async onOk() {
       credential.value = await generateJobApiCredentialApi(record.id);
+      credentialJob.value = record;
       credentialOpen.value = true;
     },
   });
 }
 
 function credentialOpenChanged(value: boolean) {
-  if (!value) credential.value = undefined;
+  if (!value) {
+    credential.value = undefined;
+    credentialJob.value = undefined;
+  }
 }
 
 async function copyCredential() {
   if (!credential.value?.token) return;
   await navigator.clipboard.writeText(credential.value.token);
+  message.success($t('task-center.common.copied'));
+}
+
+async function copyText(value: string) {
+  if (!value) return;
+  await navigator.clipboard.writeText(value);
   message.success($t('task-center.common.copied'));
 }
 
@@ -341,6 +396,23 @@ onMounted(async () => {
     <AlertRuleDrawer v-model:open="alertRuleOpen" :jobs="referenceJobs" />
 
     <a-modal
+      v-model:open="triggerOpen"
+      :confirm-loading="triggering"
+      :title="$t('task-center.jobs.trigger')"
+      @ok="confirmTrigger"
+    >
+      <a-alert
+        class="mb-4"
+        :message="$t('task-center.jobs.triggerConfirm', { name: triggeringJob?.name })"
+        show-icon
+        type="info"
+      />
+      <a-form-item :label="$t('task-center.jobs.triggerParams')">
+        <a-textarea v-model:value="triggerParamsText" :rows="8" class="font-mono" />
+      </a-form-item>
+    </a-modal>
+
+    <a-modal
       v-model:open="credentialOpen"
       :footer="null"
       :title="$t('task-center.jobs.apiCredential')"
@@ -359,6 +431,29 @@ onMounted(async () => {
           {{ $t('task-center.common.copy') }}
         </a-button>
       </a-input-group>
+      <a-descriptions class="mt-4" :column="1" bordered size="small">
+        <a-descriptions-item :label="$t('task-center.jobs.apiJob')">
+          {{ credentialJob?.name }} ({{ credentialJob?.code }})
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('task-center.jobs.apiEndpoint')">
+          <a-typography-text copyable>{{ credentialEndpoint }}</a-typography-text>
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('task-center.jobs.apiAuthorization')">
+          Authorization: Bearer &lt;token&gt;
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('task-center.jobs.apiRequestBody')">
+          <pre class="m-0 whitespace-pre-wrap">{{ credentialRequestBody }}</pre>
+        </a-descriptions-item>
+      </a-descriptions>
+      <div class="mt-4 flex items-center justify-between">
+        <strong>{{ $t('task-center.jobs.apiCurl') }}</strong>
+        <a-button size="small" @click="copyText(credentialCurl)">
+          {{ $t('task-center.common.copy') }}
+        </a-button>
+      </div>
+      <pre
+        class="mt-2 max-h-52 overflow-auto whitespace-pre-wrap rounded bg-black p-3 text-xs text-white"
+        >{{ credentialCurl }}</pre>
     </a-modal>
   </div>
 </template>

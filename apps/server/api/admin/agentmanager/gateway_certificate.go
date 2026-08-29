@@ -1,0 +1,40 @@
+package agentmanager
+
+import "github.com/gogf/gf/v2/frame/g"
+
+type PlatformGatewayCertificateStatusReq struct {
+	g.Meta `path:"/gateway-certificate" method:"get" tags:"Agent 管理" summary:"查询 Agent Gateway 服务端证书状态"`
+}
+
+type GatewayCertificateStatus struct {
+	Configured            bool   `json:"configured"`
+	Ready                 bool   `json:"ready"`
+	Running               bool   `json:"running"`
+	Address               string `json:"address,omitempty"`
+	Source                string `json:"source"`
+	Reason                string `json:"reason,omitempty"`
+	Fingerprint           string `json:"fingerprint,omitempty"`
+	RootFingerprint       string `json:"rootFingerprint,omitempty"`
+	ChainCertificateCount int    `json:"chainCertificateCount,omitempty"`
+	ChainVerified         bool   `json:"chainVerified"`
+	TrustStatus           string `json:"trustStatus,omitempty"`
+	TrustRequirement      string `json:"trustRequirement,omitempty"`
+	Subject               string `json:"subject,omitempty"`
+	NotBefore             string `json:"notBefore,omitempty"`
+	NotAfter              string `json:"notAfter,omitempty"`
+	UpdatedAt             string `json:"updatedAt,omitempty"`
+}
+
+type PlatformGatewayCertificateStatusRes struct {
+	GatewayCertificateStatus
+}
+
+type PlatformGatewayCertificateSaveReq struct {
+	g.Meta         `path:"/gateway-certificate/save" method:"post" tags:"Agent 管理" summary:"保存 Agent Gateway 服务端证书"`
+	CertificatePem string `json:"certificatePem" v:"required#服务端证书不能为空"`
+	PrivateKeyPem  string `json:"privateKeyPem" v:"required#服务端私钥不能为空"`
+}
+
+type PlatformGatewayCertificateSaveRes struct {
+	GatewayCertificateStatus
+}

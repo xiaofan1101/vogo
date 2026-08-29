@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,39 +10,35 @@ import (
 	"testing"
 	"time"
 
+	agentbundle "vogo-agent-bundle"
 	"vogo-task-agent/internal/protocol"
 )
 
-func TestLoadAppliesDefaultsAndEnvironmentToken(t *testing.T) {
+func TestLoadContentAppliesDefaultsAndFooterToken(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "agent.yaml")
 	raw := []byte(`
 server:
   url: wss://scheduler.example.test
+  bearerTokenFile: ./credentials/bearer-token
   tls:
-    caFile: ./ca.crt
     certFile: ./client.crt
     keyFile: ./client.key
 agent:
   id: agent-a
-  environment: default
   slots: 2
   dataDir: ./data
 handlers:
   enabled: [command, http]
   allowedCommands: [sh]
 `)
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VOGO_AGENT_BEARER_TOKEN", "environment-token")
-
-	cfg, err := Load(path)
+	cfg, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+		TenantID: "tenant-a", Environment: "default", EnrollmentToken: "one-time-ticket",
+	}, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Server.BearerToken != "environment-token" {
-		t.Fatalf("expected token from environment, got %q", cfg.Server.BearerToken)
+	if cfg.Server.EnrollmentToken != "one-time-ticket" {
+		t.Fatal("footer enrollment ticket was not applied")
 	}
 	if cfg.Agent.HeartbeatInterval != 10*time.Second || cfg.Agent.PollTimeout != 25*time.Second {
 		t.Fatalf("unexpected defaults: heartbeat=%s poll=%s", cfg.Agent.HeartbeatInterval, cfg.Agent.PollTimeout)
@@ -58,14 +55,13 @@ handlers:
 	}
 }
 
-func TestLoadResolvesExplicitWorkspaceRootRelativeToConfig(t *testing.T) {
+func TestLoadContentResolvesExplicitWorkspaceRootRelativeToExecutable(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "agent.yaml")
 	raw := []byte(`
 server:
   url: wss://scheduler.example.test
+  bearerTokenFile: ./credentials/bearer-token
   tls:
-    caFile: ./ca.crt
     certFile: ./client.crt
     keyFile: ./client.key
 agent:
@@ -75,12 +71,9 @@ handlers:
   allowedCommands: [sh]
   workspaceRoot: ./task-workspace
 `)
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VOGO_AGENT_BEARER_TOKEN", "environment-token")
-
-	cfg, err := Load(path)
+	cfg, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+		TenantID: "tenant-a", Environment: "default",
+	}, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,38 +82,29 @@ handlers:
 	}
 }
 
-func TestLoadResolvesAutomaticEnrollmentCredentialPaths(t *testing.T) {
+func TestLoadContentResolvesAutomaticEnrollmentCredentialPaths(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "agent.yaml")
 	raw := []byte(`
 server:
   url: wss://scheduler.example.test
-  enrollmentTokenFile: ./credentials/enrollment-token
   bearerTokenFile: ./credentials/bearer-token
   tls:
-    caFile: ./credentials/ca.crt
     certFile: ./credentials/client.crt
     keyFile: ./credentials/client.key
 agent:
-  tenantId: tenant-a
-  environment: default
   machineIdFile: ./identity/machine-id
   idFile: ./identity/task-agent-id
 handlers:
   enabled: [command]
   allowedCommands: [sh]
 `)
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VOGO_AGENT_BEARER_TOKEN", "")
-	cfg, err := Load(path)
+	bootstrap := agentbundle.BootstrapConfig{TenantID: "tenant-a", Environment: "default", EnrollmentToken: "ticket-a"}
+	cfg, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), bootstrap, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(dir, "credentials", "enrollment-token")
-	if cfg.Server.EnrollmentTokenFile != want {
-		t.Fatalf("enrollment token path=%q want=%q", cfg.Server.EnrollmentTokenFile, want)
+	if cfg.Server.EnrollmentToken != bootstrap.EnrollmentToken {
+		t.Fatal("footer ticket not retained in memory")
 	}
 	if !cfg.Server.AutomaticEnrollmentConfigured() {
 		t.Fatal("automatic enrollment should be configured")
@@ -129,7 +113,7 @@ handlers:
 		t.Fatalf("durable machine/agent identities were not generated: machine=%q agent=%q", cfg.Agent.MachineID, cfg.Agent.ID)
 	}
 	firstMachine, firstAgent := cfg.Agent.MachineID, cfg.Agent.ID
-	cfg, err = Load(path)
+	cfg, err = LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), bootstrap, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +126,7 @@ func TestValidateAllowsTicketlessPendingEnrollment(t *testing.T) {
 	cfg := Default()
 	cfg.Server.URL = "wss://scheduler.example.test"
 	cfg.Server.BearerTokenFile = "credentials/bearer-token"
-	cfg.Server.TLS = TLSConfig{CAFile: "ca.crt", CertFile: "client.crt", KeyFile: "client.key"}
+	cfg.Server.TLS = TLSConfig{CAPEM: []byte(testRootCertificatePEM), CertFile: "client.crt", KeyFile: "client.key"}
 	cfg.Agent.TenantID = "tenant-a"
 	cfg.Agent.MachineID = "machine-a"
 	cfg.Agent.ID = "task-a"
@@ -151,36 +135,21 @@ func TestValidateAllowsTicketlessPendingEnrollment(t *testing.T) {
 	}
 }
 
-func TestEnvironmentTokenOverridesConfiguredTokenFile(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "mounted-token"), []byte("file-token"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "agent.yaml")
+func TestLoadContentRejectsStaticBearerToken(t *testing.T) {
 	raw := []byte(`
 server:
   url: wss://scheduler.example.test
-  bearerTokenFile: ./mounted-token
+
+  bearerToken: must-not-be-embedded
   tls:
-    caFile: ./ca.crt
     certFile: ./client.crt
     keyFile: ./client.key
-agent:
-  id: agent-a
-handlers:
-  enabled: [command]
-  allowedCommands: [sh]
 `)
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VOGO_AGENT_BEARER_TOKEN", "environment-token")
-	cfg, err := Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := cfg.TokenProvider()(); err != nil || got != "environment-token" {
-		t.Fatalf("environment token did not override token file: got=%q err=%v", got, err)
+	_, err := LoadContent(context.Background(), raw, []byte(testRootCertificatePEM), agentbundle.BootstrapConfig{
+		TenantID: "tenant-a", Environment: "default",
+	}, t.TempDir())
+	if err == nil {
+		t.Fatal("long-lived bearer token was accepted in the immutable base configuration")
 	}
 }
 
@@ -200,7 +169,7 @@ func TestValidateRejectsIncompleteMutualTLSAndUnsafeDurations(t *testing.T) {
 func TestValidateRejectsInvalidDurableQueueCapacities(t *testing.T) {
 	cfg := Default()
 	cfg.Server.URL = "wss://scheduler.example.test"
-	cfg.Server.BearerToken = "token"
+	cfg.Server.BearerTokenFile = "bearer-token"
 	cfg.Agent.ID = "agent-a"
 	cfg.Agent.CompletionMaxBytes = 0
 	if err := cfg.Validate(); err == nil {
@@ -228,8 +197,8 @@ func TestValidateRejectsLogChunksAboveProtocolLimit(t *testing.T) {
 func TestValidateRejectsHandlerOutputAboveCompletionProtocolLimit(t *testing.T) {
 	cfg := Default()
 	cfg.Server.URL = "wss://scheduler.example.test"
-	cfg.Server.BearerToken = "token"
-	cfg.Server.TLS = TLSConfig{CAFile: "ca.crt", CertFile: "client.crt", KeyFile: "client.key"}
+	cfg.Server.BearerTokenFile = "bearer-token"
+	cfg.Server.TLS = TLSConfig{CAPEM: []byte(testRootCertificatePEM), CertFile: "client.crt", KeyFile: "client.key"}
 	cfg.Agent.ID = "agent-a"
 	cfg.Handlers.MaxOutputBytes = protocol.MaxProcessOutputBytes + 1
 	if err := cfg.Validate(); err == nil {
@@ -260,8 +229,8 @@ func TestValidateRejectsSlotsAboveProtocolLimit(t *testing.T) {
 func TestValidateAgentIDMatchesServerHeaderContract(t *testing.T) {
 	base := Default()
 	base.Server.URL = "wss://scheduler.example.test"
-	base.Server.BearerToken = "token"
-	base.Server.TLS = TLSConfig{CAFile: "ca.crt", CertFile: "client.crt", KeyFile: "client.key"}
+	base.Server.BearerTokenFile = "bearer-token"
+	base.Server.TLS = TLSConfig{CAPEM: []byte(testRootCertificatePEM), CertFile: "client.crt", KeyFile: "client.key"}
 	for _, invalid := range []string{"", "任务Agent", "agent one", strings.Repeat("a", 129)} {
 		cfg := base
 		cfg.Agent.ID = invalid
@@ -381,5 +350,37 @@ func TestValidateRejectsCommandHandlerWithoutAllowlist(t *testing.T) {
 
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("command handler without an allowlist must not start or advertise command capability")
+	}
+}
+
+func TestValidateRejectsRuntimeLimitsAbovePackagedSafetyBounds(t *testing.T) {
+	base := Default()
+	base.Server.URL = "wss://scheduler.example.test"
+	base.Server.BearerTokenFile = "data/bearer-token"
+	base.Server.TLS.CAPEM = []byte("test-ca")
+	base.Server.TLS.CertFile = "data/client.crt"
+	base.Server.TLS.KeyFile = "data/client.key"
+	base.Agent.ID = "agent-a"
+	for name, mutate := range map[string]func(*Config){
+		"execution":   func(value *Config) { value.Runtime.MaxExecutionSeconds = 24*60*60 + 1 },
+		"payload":     func(value *Config) { value.Runtime.MaxPayloadBytes = int(value.Server.MaxMessageBytes) + 1 },
+		"arguments":   func(value *Config) { value.Runtime.MaxArguments = 1025 },
+		"environment": func(value *Config) { value.Runtime.MaxEnvironmentVariables = 257 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			configuration := base
+			mutate(&configuration)
+			if err := configuration.Validate(); err == nil {
+				t.Fatal("runtime limit above the packaged safety bound was accepted")
+			}
+		})
+	}
+}
+
+func TestDefaultLoggerUsesBoundedRollingRetention(t *testing.T) {
+	logger := Default().Logger
+	if logger.RotateSize <= 0 || logger.RotateBackupLimit <= 0 || logger.RotateBackupExpire <= 0 ||
+		logger.RotateBackupCompress < 0 || logger.RotateBackupCompress > 9 {
+		t.Fatalf("Agent errors would not use bounded rolling logs: %#v", logger)
 	}
 }

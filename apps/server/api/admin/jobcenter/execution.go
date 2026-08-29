@@ -118,3 +118,10 @@ type ExecutionLogsRes struct {
 	HasMore    bool               `json:"hasMore"`
 	Terminal   bool               `json:"terminal"`
 }
+
+type ExecutionLogStreamReq struct {
+	g.Meta      `path:"/executions/logs/stream" method:"get" tags:"任务中心" summary:"订阅执行日志和状态变化"`
+	ExecutionId int64 `json:"executionId,string" v:"required#执行记录 ID 不能为空"`
+}
+
+type ExecutionLogStreamRes struct{}

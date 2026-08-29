@@ -3,6 +3,7 @@ package jobcenter
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/gogf/gf/v2/frame/g"
 
@@ -214,6 +215,37 @@ func (c *cJobCenter) ExecutionLogs(ctx context.Context, req *v1.ExecutionLogsReq
 		items = append(items, v1.ExecutionLogItem{Seq: item.Seq, ShardIndex: item.ShardIndex, AttemptNo: item.AttemptNo, Stream: item.Stream, Level: item.Level, Content: item.Content, LoggedAt: item.LoggedAt})
 	}
 	return &v1.ExecutionLogsRes{Items: items, NextCursor: data.NextCursor, HasMore: data.HasMore, Terminal: data.Terminal}, nil
+}
+
+func (c *cJobCenter) ExecutionLogStream(ctx context.Context, req *v1.ExecutionLogStreamReq) (*v1.ExecutionLogStreamRes, error) {
+	events, unsubscribe, err := jobcenterService.JobCenter().SubscribeExecutionLogs(ctx, req.ExecutionId)
+	if err != nil {
+		return nil, err
+	}
+	defer unsubscribe()
+
+	r := g.RequestFromCtx(ctx)
+	r.Response.Header().Set("Content-Type", "text/event-stream")
+	r.Response.Header().Set("Cache-Control", "no-cache")
+	r.Response.Header().Set("Connection", "keep-alive")
+	r.Response.Header().Set("X-Accel-Buffering", "no")
+	heartbeat := time.NewTicker(10 * time.Second)
+	defer heartbeat.Stop()
+	r.Response.Write("event: snapshot\ndata: {}\n\n")
+	r.Response.Flush()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return &v1.ExecutionLogStreamRes{}, nil
+		case <-events:
+			r.Response.Write("event: snapshot\ndata: {}\n\n")
+			r.Response.Flush()
+		case <-heartbeat.C:
+			r.Response.Write("event: snapshot\ndata: {}\n\n")
+			r.Response.Flush()
+		}
+	}
 }
 
 func (c *cJobCenter) AlertRuleList(ctx context.Context, req *v1.AlertRuleListReq) (*v1.AlertRuleListRes, error) {

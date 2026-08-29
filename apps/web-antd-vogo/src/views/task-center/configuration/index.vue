@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message } from 'ant-design-vue';
 
 import {
@@ -13,6 +15,8 @@ import { $t } from '#/locales';
 
 defineOptions({ name: 'TaskCenterConfiguration' });
 
+const { hasAccessByCodes } = useAccess();
+const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
 const loading = ref(false);
 const saving = ref(false);
 const editorOpen = ref(false);
@@ -34,6 +38,9 @@ const form = reactive<JobCenterApi.TaskAgentConfigurationSaveParams>({
   settings: defaultTaskSettings,
   trustedExecution: false,
 });
+const trustedExecutionPermissionMissing = computed(
+  () => !canManageScripts.value && !editing.value?.trustedExecution,
+);
 
 const environmentOptions = computed(() =>
   environments.value.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
@@ -94,6 +101,14 @@ function editConfiguration(item: JobCenterApi.TaskAgentConfiguration) {
 }
 
 async function saveConfiguration() {
+  if (
+    form.trustedExecution &&
+    !editing.value?.trustedExecution &&
+    trustedExecutionPermissionMissing.value
+  ) {
+    message.warning($t('task-center.configuration.trustedPermissionRequired'));
+    return;
+  }
   let settings: Record<string, unknown>;
   try {
     const parsed = JSON.parse(settingsText.value || '{}');
@@ -248,9 +263,15 @@ onMounted(async () => {
           <a-input-number v-model:value="form.maxConcurrency" :max="100000" :min="1" />
         </a-form-item>
         <a-form-item :label="$t('task-center.configuration.trusted')">
-          <a-switch v-model:checked="form.trustedExecution" />
+          <a-switch
+            v-model:checked="form.trustedExecution"
+            :disabled="trustedExecutionPermissionMissing && !form.trustedExecution"
+          />
           <div class="text-xs text-muted-foreground">
             {{ $t('task-center.configuration.trustedHint') }}
+          </div>
+          <div v-if="trustedExecutionPermissionMissing" class="text-xs text-red-500">
+            {{ $t('task-center.configuration.trustedPermissionRequired') }}
           </div>
         </a-form-item>
         <a-form-item :label="$t('task-center.configuration.settings')">

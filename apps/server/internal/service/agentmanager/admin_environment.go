@@ -408,7 +408,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 	}
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
-	masterKey, err := s.encryptionKey(ctx)
+	keyring, err := s.encryptionKeyring(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -431,7 +431,7 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: input.CertificateAuthorityId, TenantId: tenantID,
 				RuntimeEnvironmentId: input.RuntimeEnvironmentId, Status: "enabled"}).
-			Where("deleted_at IS NULL").Scan(&authority)); err != nil {
+			Where("deleted_at IS NULL").LockUpdate().Scan(&authority)); err != nil {
 			return err
 		}
 		if authority.Id == 0 {
@@ -475,21 +475,11 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		if existing.Id == 0 {
 			publicSettings = map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}
 		}
-		secretInput := input.SecretSettings
-		if secretInput == nil {
-			secretInput = make([]agentmodel.SecretSettingSaveInput, 0)
-			for _, item := range summarizeSecretSettings(existingSecrets) {
-				secretInput = append(secretInput, agentmodel.SecretSettingSaveInput{
-					Key: item.Key, Provider: item.Provider, Ciphertext: item.Ciphertext, KeyId: item.KeyId,
-					Region: item.Region, Endpoint: item.Endpoint, VaultUrl: item.VaultUrl,
-					KeyVersion: item.KeyVersion, Algorithm: item.Algorithm, AuthMethod: item.AuthMethod,
-				})
-			}
-		}
 		if existing.Id > 0 {
 			configurationID = existing.Id
 		}
-		storedSecrets, err := prepareSecretSettings(masterKey, tenantID, configurationID, secretInput, existingSecrets)
+		storedSecrets, err := applySecretSettingsModeWithKeyring(keyring, tenantID, configurationID,
+			input.SecretSettingsMode, input.SecretSettings, existingSecrets)
 		if err != nil {
 			return err
 		}

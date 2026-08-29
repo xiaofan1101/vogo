@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -28,6 +28,7 @@ const editorOpen = ref(false);
 const current = ref<JobCenterApi.AlertRule>();
 const formRef = ref();
 const legacyMultipleChannels = ref(false);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 
 function defaultForm(): JobCenterApi.AlertRuleSaveParams {
   return {
@@ -93,12 +94,23 @@ async function loadData() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    rules.value = (await getAlertRulesApi({ page: 1, pageSize: 200 })).items;
+    const result = await getAlertRulesApi({
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    rules.value = result.items;
+    pagination.total = result.total;
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   } finally {
     loading.value = false;
   }
+}
+
+function tableChange(page: { current: number; pageSize: number }) {
+  pagination.current = page.current;
+  pagination.pageSize = page.pageSize;
+  loadData();
 }
 
 onMounted(loadData);
@@ -184,9 +196,16 @@ function remove(record: JobCenterApi.AlertRule) {
       ]"
       :data-source="rules"
       :loading="loading"
-      :pagination="false"
+      :pagination="{
+        current: pagination.current,
+        pageSize: pagination.pageSize,
+        showSizeChanger: true,
+        showTotal: (total: number) => $t('task-center.common.total', { total }),
+        total: pagination.total,
+      }"
       row-key="id"
       size="small"
+      @change="tableChange"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'jobId'">

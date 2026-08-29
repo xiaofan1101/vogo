@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"path"
@@ -21,6 +20,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"vogo-agent-client/logging"
 	"vogo-agent-client/protocol"
 )
 
@@ -46,20 +46,21 @@ type Config struct {
 	PongTimeout     time.Duration
 	WriteTimeout    time.Duration
 	MaxMessageBytes int64
-	Logger          *slog.Logger
+	Logger          logging.Logger
 	Dialer          *websocket.Dialer
 	Jitter          func(time.Duration) time.Duration
 }
 
 type Client struct {
-	config         Config
-	base           *url.URL
-	states         map[protocol.Channel]*channelState
-	start          sync.Once
-	mu             sync.RWMutex
-	active         bool
-	reconnectCount atomic.Uint64
-	websocketRTTMs atomic.Int64
+	config          Config
+	base            *url.URL
+	states          map[protocol.Channel]*channelState
+	start           sync.Once
+	mu              sync.RWMutex
+	active          bool
+	reconnectCount  atomic.Uint64
+	websocketRTTMs  atomic.Int64
+	websocketRTTSet atomic.Bool
 }
 
 type channelState struct {
@@ -67,12 +68,15 @@ type channelState struct {
 	outgoing  chan outbound
 	cancel    chan string
 	pushes    chan protocol.Envelope
+	reconnect chan struct{}
+	pending   atomic.Int64
 	connected bool
 }
 
 type Stats struct {
 	ReconnectCount int64
-	WebsocketRTTMs int64
+	WebsocketRTTMs *int64
+	QueueDepth     int
 }
 
 type outbound struct {
@@ -99,6 +103,8 @@ type readResult struct {
 
 type connectionError struct{ cause error }
 
+var errReconnectRequested = errors.New("websocket reconnect requested")
+
 func (e *connectionError) Error() string   { return fmt.Sprintf("websocket transport: %v", e.cause) }
 func (e *connectionError) Unwrap() error   { return e.cause }
 func (e *connectionError) Permanent() bool { return false }
@@ -116,7 +122,7 @@ func New(config Config) (*Client, error) {
 		}
 		client.states[channel] = &channelState{
 			channel: channel, outgoing: make(chan outbound, queueSize), cancel: make(chan string, queueSize),
-			pushes: make(chan protocol.Envelope, queueSize),
+			pushes: make(chan protocol.Envelope, queueSize), reconnect: make(chan struct{}, 1),
 		}
 	}
 	return client, nil
@@ -195,7 +201,29 @@ func (c *Client) Pushes(channel protocol.Channel) <-chan protocol.Envelope {
 }
 
 func (c *Client) Stats() Stats {
-	return Stats{ReconnectCount: int64(c.reconnectCount.Load()), WebsocketRTTMs: c.websocketRTTMs.Load()}
+	queueDepth := 0
+	for _, state := range c.states {
+		queueDepth += len(state.outgoing) + len(state.cancel) + len(state.pushes) + int(state.pending.Load())
+	}
+	var websocketRTT *int64
+	if c.websocketRTTSet.Load() {
+		value := c.websocketRTTMs.Load()
+		websocketRTT = &value
+	}
+	return Stats{ReconnectCount: int64(c.reconnectCount.Load()), WebsocketRTTMs: websocketRTT, QueueDepth: queueDepth}
+}
+
+// Reconnect closes every purpose-specific connection so the next TLS
+// handshake reloads rotated credentials. Queued requests stay in their own
+// channel queues and callers already in flight receive a retryable connection
+// error; no Agent process restart is required.
+func (c *Client) Reconnect() {
+	for _, state := range c.states {
+		select {
+		case state.reconnect <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func (s *channelState) run(ctx context.Context, client *Client) {
@@ -204,7 +232,7 @@ func (s *channelState) run(ctx context.Context, client *Client) {
 		connection, _, err := client.dial(ctx, s.channel)
 		if err != nil {
 			client.config.Logger.Warn("agent websocket connection failed", "channel", s.channel, "error", err)
-			if !wait(ctx, client.config.Jitter(backoff)) {
+			if !waitForReconnect(ctx, s.reconnect, client.config.Jitter(backoff)) {
 				return
 			}
 			backoff = nextBackoff(backoff, client.config.ReconnectMax)
@@ -217,7 +245,7 @@ func (s *channelState) run(ctx context.Context, client *Client) {
 		backoff = client.config.ReconnectMin
 		err = s.serve(ctx, connection, client)
 		_ = connection.Close()
-		if ctx.Err() == nil && err != nil {
+		if ctx.Err() == nil && err != nil && !errors.Is(err, errReconnectRequested) {
 			client.config.Logger.Warn("agent websocket disconnected", "channel", s.channel, "error", err)
 		}
 	}
@@ -259,6 +287,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 				rtt = 0
 			}
 			client.websocketRTTMs.Store(rtt)
+			client.websocketRTTSet.Store(true)
 		}
 		return connection.SetReadDeadline(time.Now().Add(config.PongTimeout))
 	})
@@ -269,7 +298,10 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 	ticker := time.NewTicker(config.PingInterval)
 	defer ticker.Stop()
 	pending := make(map[string]pendingCall)
-	defer failPending(pending, &connectionError{cause: errors.New("connection closed")})
+	defer func() {
+		failPending(pending, &connectionError{cause: errors.New("connection closed")})
+		s.pending.Store(0)
+	}()
 	for {
 		outgoing := (<-chan outbound)(s.outgoing)
 		if len(pending) >= cap(s.outgoing) {
@@ -280,8 +312,13 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 			deadline := time.Now().Add(config.WriteTimeout)
 			_ = connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "shutdown"), deadline)
 			return ctx.Err()
+		case <-s.reconnect:
+			deadline := time.Now().Add(config.WriteTimeout)
+			_ = connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseServiceRestart, "credential rotation"), deadline)
+			return errReconnectRequested
 		case id := <-s.cancel:
 			delete(pending, id)
+			s.pending.Store(int64(len(pending)))
 		case request := <-outgoing:
 			if err := request.ctx.Err(); err != nil {
 				deliver(request.result, callResult{err: err})
@@ -299,6 +336,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 			pending[request.envelope.ID] = pendingCall{
 				expectedType: request.envelope.Type + ".result", result: request.result, ctx: request.ctx,
 			}
+			s.pending.Store(int64(len(pending)))
 		case result := <-incoming:
 			if result.err != nil {
 				return result.err
@@ -319,6 +357,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 				continue
 			}
 			delete(pending, result.envelope.ID)
+			s.pending.Store(int64(len(pending)))
 			if result.envelope.Type != call.expectedType {
 				deliver(call.result, callResult{err: fmt.Errorf("unexpected websocket response type %q", result.envelope.Type)})
 				continue
@@ -334,6 +373,7 @@ func (s *channelState) serve(ctx context.Context, connection *websocket.Conn, cl
 					delete(pending, id)
 				}
 			}
+			s.pending.Store(int64(len(pending)))
 			deadline := time.Now().Add(config.WriteTimeout)
 			pingSentAt.Store(time.Now().UnixNano())
 			if err := connection.WriteControl(websocket.PingMessage, nil, deadline); err != nil {
@@ -446,7 +486,7 @@ func validateConfig(config *Config) (*url.URL, error) {
 		config.MaxMessageBytes = defaultMaxMessageBytes
 	}
 	if config.Logger == nil {
-		config.Logger = slog.Default()
+		config.Logger = logging.Default()
 	}
 	if config.Dialer == nil {
 		dialer := *websocket.DefaultDialer
@@ -526,6 +566,7 @@ func deliver(target chan<- callResult, result callResult) {
 
 func decodeStrict(raw []byte, target any) error {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return err
 	}
@@ -554,12 +595,14 @@ func requestID() string {
 	return hex.EncodeToString(raw)
 }
 
-func wait(ctx context.Context, delay time.Duration) bool {
+func waitForReconnect(ctx context.Context, reconnect <-chan struct{}, delay time.Duration) bool {
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
 		return false
+	case <-reconnect:
+		return true
 	case <-timer.C:
 		return true
 	}

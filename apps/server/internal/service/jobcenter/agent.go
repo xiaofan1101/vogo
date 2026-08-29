@@ -455,7 +455,8 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 	if err := validateAgentLogChunks(input.Chunks, effectiveAgentLogChunkBytes(s.runtimeConfig().LogChunkMaxBytes)); err != nil {
 		return err
 	}
-	return s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+	executionIds := make(map[int64]struct{}, len(input.Chunks))
+	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		for _, chunk := range input.Chunks {
 			var attempt entity.JobExecutionAttempt
 			if scanErr := optionalScanError(tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
@@ -492,9 +493,17 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 				int64(chunk.Seq), chunk.Stream, chunk.Content, loggedAt); execErr != nil {
 				return execErr
 			}
+			executionIds[chunk.ExecutionId] = struct{}{}
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for executionId := range executionIds {
+		s.notifyExecutionLogs(identity.TenantId, executionId)
+	}
+	return nil
 }
 
 func (s *Service) AgentComplete(ctx context.Context, identity jobmodel.AgentIdentity, input jobmodel.AgentCompleteInput) error {

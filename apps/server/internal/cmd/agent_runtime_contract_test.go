@@ -72,7 +72,7 @@ func TestAgentManagerMenusCoverRuntimeNodesConfigurationAndDiagnostics(t *testin
 func TestAgentEnrollmentReplacesManualNodeProvisioning(t *testing.T) {
 	cmd := mustReadContractFile(t, "cmd.go")
 	for _, required := range []string{
-		`group.Bind(admin.AgentManager.ConfigurationEnrollmentTicket)`,
+		`group.Bind(admin.AgentManager.ConfigurationPackage)`,
 		`group.Bind(admin.AgentManager.NodeApprove)`,
 	} {
 		if !strings.Contains(cmd, required) {
@@ -93,25 +93,62 @@ func TestAgentEnrollmentReplacesManualNodeProvisioning(t *testing.T) {
 func TestAgentEnrollmentUsesOneTimeTicketsAndExplicitApproval(t *testing.T) {
 	api := mustReadContractFile(t, "../../api/admin/agentmanager/configuration.go")
 	nodeAPI := mustReadContractFile(t, "../../api/admin/agentmanager/node.go")
+	controller := mustReadContractFile(t, "../controller/admin/agentmanager/configuration.go")
+	cmd := mustReadContractFile(t, "cmd.go")
 	permissions := mustReadContractFile(t, "../middleware/permission.go")
+	packageService := mustReadContractFile(t, "../service/agentmanager/package.go")
 	shared := mustReadContractFile(t, "../../manifest/sql/shared.sql")
 	for _, required := range []string{
-		"ConfigurationEnrollmentTicketReq",
+		"ConfigurationPackageReq",
+		`POST /admin/agent-manager/configurations/package`,
+		`v:"in:pending,ticket#激活方式无效"`,
 		"ValidityMinutes",
-		"ExpiresAt",
 		"NodeApproveReq",
 		`POST /admin/agent-manager/nodes/approve`,
 		"agent-manager:node:approve",
 		"'AgentNodeApprove'",
+		"ConfigurationEnrollmentTicket(ctx",
 	} {
-		combined := api + nodeAPI + permissions + shared
+		combined := api + nodeAPI + permissions + packageService + shared
 		if !strings.Contains(combined, required) {
 			t.Fatalf("missing one-time enrollment or approval contract %q", required)
 		}
 	}
-	for _, forbidden := range []string{"EnrollmentTokenConfigured", "ConfigurationEnrollmentTokenReq"} {
-		if strings.Contains(api, forbidden) {
-			t.Fatalf("reusable enrollment token contract remains: %q", forbidden)
+	publicSurface := api + controller + cmd + permissions
+	for _, forbidden := range []string{
+		"EnrollmentTokenConfigured",
+		"ConfigurationEnrollmentTokenReq",
+		"ConfigurationEnrollmentTicketReq",
+		"ConfigurationEnrollmentTicketRes",
+		`/configurations/enrollment-ticket`,
+		`group.Bind(admin.AgentManager.ConfigurationEnrollmentTicket)`,
+	} {
+		if strings.Contains(publicSurface, forbidden) {
+			t.Fatalf("standalone plaintext enrollment ticket contract remains: %q", forbidden)
+		}
+	}
+}
+
+func TestAgentPackageAppendsOnlyTenantBootstrapData(t *testing.T) {
+	api := mustReadContractFile(t, "../../api/admin/agentmanager/configuration.go")
+	controller := mustReadContractFile(t, "../controller/admin/agentmanager/configuration.go")
+	service := mustReadContractFile(t, "../service/agentmanager/package.go")
+	permissions := mustReadContractFile(t, "../middleware/permission.go")
+	shared := mustReadContractFile(t, "../../manifest/sql/shared.sql")
+	combined := api + controller + service + permissions + shared
+	for _, required := range []string{
+		"ConfigurationPackageReq", "ConfigurationPackage(ctx", "agentbundle.Pack",
+		"TenantID:", "Environment:", "EnrollmentToken:",
+		"agent-manager:configuration:package", "'AgentConfigurationPackage'",
+		`Header().Set("Cache-Control", "no-store")`,
+	} {
+		if !strings.Contains(combined, required) {
+			t.Fatalf("missing Agent package contract %q", required)
+		}
+	}
+	for _, forbidden := range []string{"MachineID:", "AgentID:", "BearerToken:", "PrivateKey:"} {
+		if strings.Contains(service, forbidden) {
+			t.Fatalf("runtime-generated identity or credential leaked into package footer: %q", forbidden)
 		}
 	}
 }

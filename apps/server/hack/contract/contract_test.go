@@ -53,6 +53,30 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 	})
 }
 
+func TestGenerateIncludesBlankIdentifierControllerMethods(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		spec, err := Generate(projectRoot(t))
+		t.AssertNil(err)
+
+		cases := []struct {
+			method  string
+			path    string
+			request string
+		}{
+			{method: "GET", path: "/api/v1/admin/agent-manager/environments/options", request: "RuntimeEnvironmentOptionsReq"},
+			{method: "GET", path: "/api/v1/admin/platform/agent-manager/gateway-certificate", request: "PlatformGatewayCertificateStatusReq"},
+			{method: "GET", path: "/api/v1/admin/job-center/overview", request: "OverviewReq"},
+			{method: "GET", path: "/api/v1/admin/job-center/environments/options", request: "TaskEnvironmentOptionsReq"},
+			{method: "GET", path: "/api/v1/admin/job-center/jobs/options", request: "JobOptionsReq"},
+		}
+
+		for _, testCase := range cases {
+			endpoint := findEndpoint(spec.Endpoints, testCase.method, testCase.path)
+			t.Assert(endpoint.Request, testCase.request)
+		}
+	})
+}
+
 func TestAllGeneratedEndpointsUseV1Namespace(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		spec, err := Generate(projectRoot(t))

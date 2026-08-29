@@ -25,6 +25,7 @@ import (
 
 	"vogo/internal/consts"
 	agentmodel "vogo/internal/model/agentmanager"
+	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/safelog"
 	coreService "vogo/internal/service"
 )
@@ -32,17 +33,31 @@ import (
 const websocketPathPrefix = "/api/v1/agent/ws/"
 
 type Service struct {
-	mu                       sync.RWMutex
-	secretMu                 sync.Mutex
-	secretKey                []byte
-	providers                map[string]Provider
-	registry                 *Registry
-	server                   *http.Server
-	listener                 net.Listener
-	config                   Config
-	started                  bool
-	certificateVerifier      func(context.Context, agentmodel.Identity, *x509.Certificate) error
-	certificateStateVerifier func(context.Context, agentmodel.Identity) error
+	mu                              sync.RWMutex
+	secretMu                        sync.Mutex
+	gatewaySaveMu                   sync.Mutex
+	secretKeys                      agentsecret.Keyring
+	providers                       map[string]Provider
+	registry                        *Registry
+	server                          *http.Server
+	listener                        net.Listener
+	config                          Config
+	started                         bool
+	gatewayEnabled                  bool
+	gatewayInitialized              bool
+	gatewayContext                  context.Context
+	gatewayStartReason              string
+	gatewayListen                   func(string, string) (net.Listener, error)
+	gatewayTLSLoader                func(context.Context, Config) (*tls.Config, error)
+	encryptionMigrator              func(context.Context, agentsecret.Keyring) error
+	gatewayRecordLoader             func(context.Context) (gatewayCertificateRecord, bool, error)
+	gatewayRecordRotator            func(context.Context, gatewayCertificateRecord, gatewayCertificateRecord) (bool, error)
+	gatewayCertificate              *tls.Certificate
+	gatewayCertificateSource        string
+	gatewayCertificateRecordVersion string
+	certificateVerifier             func(context.Context, agentmodel.Identity, *x509.Certificate) error
+	certificateStateVerifier        func(context.Context, agentmodel.Identity) error
+	enrollmentLimiter               *enrollmentRateLimiter
 }
 
 var agentManager = New()
@@ -52,7 +67,15 @@ func AgentManager() *Service {
 }
 
 func New() *Service {
-	service := &Service{providers: make(map[string]Provider), registry: NewRegistry(serverNodeName())}
+	service := &Service{
+		providers: make(map[string]Provider), registry: NewRegistry(serverNodeName()),
+		enrollmentLimiter: newEnrollmentRateLimiter(defaultEnrollmentRate, time.Minute),
+		gatewayListen:     net.Listen,
+	}
+	service.gatewayTLSLoader = service.loadManagedMutualTLSConfig
+	service.encryptionMigrator = service.migrateAgentManagerEncryptionKeyring
+	service.gatewayRecordLoader = loadGatewayCertificateRecord
+	service.gatewayRecordRotator = rotateGatewayCertificateRecord
 	service.certificateVerifier = service.verifyClientCertificate
 	service.certificateStateVerifier = service.verifyClientCertificateState
 	return service
@@ -64,7 +87,7 @@ func (s *Service) RegisterProvider(provider Provider) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.started {
+	if s.gatewayInitialized {
 		return gerror.New("Agent Manager 启动后不能注册 Provider")
 	}
 	agentType := strings.TrimSpace(provider.AgentType())
@@ -80,30 +103,91 @@ func (s *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err = s.encryptionKey(ctx); err != nil {
-		return err
-	}
 	if !config.Enabled {
 		return nil
 	}
-	tlsConfig, err := loadMutualTLSConfig(config)
+	keyring, err := s.encryptionKeyring(ctx)
 	if err != nil {
 		return err
 	}
+	_, gatewayLoadErr := s.gatewayTLSLoader(ctx, config)
+	if err = s.encryptionMigrator(ctx, keyring); err != nil {
+		return err
+	}
 	s.mu.Lock()
-	if s.started {
+	if s.gatewayInitialized {
 		s.mu.Unlock()
-		return gerror.New("Agent Manager 已启动")
+		return gerror.New("Agent Manager 已初始化")
 	}
 	if len(s.providers) == 0 {
 		s.mu.Unlock()
 		return gerror.New("Agent Manager 没有已注册的 Provider")
 	}
-	listener, err := net.Listen("tcp", config.Address)
+	s.config = config
+	s.enrollmentLimiter = newEnrollmentRateLimiter(config.EnrollmentRate, time.Minute)
+	s.gatewayEnabled = true
+	s.gatewayInitialized = true
+	s.gatewayContext = ctx
+	s.gatewayStartReason = ""
+	s.mu.Unlock()
+
+	go s.diagnosticMaintenanceLoop(ctx)
+	go s.gatewayCertificateRefreshLoop(ctx, gatewayCertificateRefreshInterval)
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), config.ShutdownPeriod)
+		defer cancel()
+		if stopErr := s.Stop(shutdownCtx); stopErr != nil {
+			g.Log().Warningf(context.Background(), "Agent Manager 停止失败 error=%s", agentManagerLogDetail(stopErr))
+		}
+	}()
+
+	if gatewayLoadErr != nil {
+		reason := "certificate_unavailable"
+		if errors.Is(gatewayLoadErr, errGatewayCertificateMissing) {
+			reason = "certificate_missing"
+			g.Log().Warningf(ctx, "Agent Manager 网关等待平台管理员配置服务端 fullchain 证书 error=%s", agentManagerLogDetail(gatewayLoadErr))
+		} else {
+			g.Log().Errorf(ctx, "Agent Manager 网关证书加载失败，管理端保持可用 error=%s", agentManagerLogDetail(gatewayLoadErr))
+		}
+		s.setGatewayStartFailure(reason)
+		return nil
+	}
+	if err = s.startGateway(); err != nil {
+		g.Log().Errorf(ctx, "Agent Manager 网关启动失败，管理端保持可用 error=%s", agentManagerLogDetail(err))
+		return nil
+	}
+	return nil
+}
+
+func (s *Service) startGateway() error {
+	s.mu.Lock()
+	if !s.gatewayInitialized || !s.gatewayEnabled {
+		s.mu.Unlock()
+		return gerror.New("Agent Manager 网关尚未初始化或已禁用")
+	}
+	if s.started {
+		s.mu.Unlock()
+		return nil
+	}
+	if s.gatewayCertificate == nil {
+		s.gatewayStartReason = "certificate_missing"
+		s.mu.Unlock()
+		return errGatewayCertificateMissing
+	}
+	if s.gatewayContext == nil || s.gatewayContext.Err() != nil {
+		s.gatewayStartReason = "gateway_context_closed"
+		s.mu.Unlock()
+		return gerror.New("Agent Manager 网关生命周期已结束")
+	}
+	config := s.config
+	listener, err := s.gatewayListen("tcp", config.Address)
 	if err != nil {
+		s.gatewayStartReason = "gateway_start_failed"
 		s.mu.Unlock()
 		return gerror.Wrap(err, "Agent Manager 监听端口失败")
 	}
+	tlsConfig := managedMutualTLSConfig(s.gatewayCertificateForHandshake)
 	mux := http.NewServeMux()
 	mux.HandleFunc(enrollmentPath, s.handleEnrollment)
 	mux.HandleFunc(websocketPathPrefix, s.handleWebSocket)
@@ -113,40 +197,54 @@ func (s *Service) Start(ctx context.Context) error {
 		IdleTimeout:       config.ReadTimeout,
 		TLSConfig:         tlsConfig,
 	}
-	s.config = config
 	s.listener = listener
 	s.server = server
 	s.started = true
+	s.gatewayStartReason = ""
+	serveContext := s.gatewayContext
 	s.mu.Unlock()
 
 	tlsListener := tls.NewListener(listener, tlsConfig)
 	go func() {
 		serveErr := server.Serve(tlsListener)
 		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			g.Log().Errorf(ctx, "Agent Manager WSS 服务异常退出 error=%s", agentManagerLogDetail(serveErr))
+			g.Log().Errorf(serveContext, "Agent Manager WSS 服务异常退出 error=%s", agentManagerLogDetail(serveErr))
+			s.markGatewayServeFailure(server)
 		}
 	}()
-	go s.diagnosticMaintenanceLoop(ctx)
-	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), config.ShutdownPeriod)
-		defer cancel()
-		if stopErr := s.Stop(shutdownCtx); stopErr != nil {
-			g.Log().Warningf(context.Background(), "Agent Manager 停止失败 error=%s", agentManagerLogDetail(stopErr))
-		}
-	}()
-	g.Log().Infof(ctx, "Agent Manager mTLS WebSocket 网关已启动 address=%s protocol=%s", listener.Addr().String(), agentmodel.ProtocolVersion)
+	g.Log().Infof(serveContext, "Agent Manager mTLS WebSocket 网关已启动 address=%s protocol=%s", listener.Addr().String(), agentmodel.ProtocolVersion)
 	return nil
+}
+
+func (s *Service) setGatewayStartFailure(reason string) {
+	s.mu.Lock()
+	s.gatewayStartReason = strings.TrimSpace(reason)
+	s.mu.Unlock()
+}
+
+func (s *Service) markGatewayServeFailure(server *http.Server) {
+	s.mu.Lock()
+	if s.server == server {
+		s.started = false
+		s.server = nil
+		s.listener = nil
+		s.gatewayStartReason = "gateway_serve_failed"
+	}
+	s.mu.Unlock()
 }
 
 func (s *Service) Stop(ctx context.Context) error {
 	s.mu.Lock()
-	if !s.started {
+	if !s.gatewayInitialized && !s.started {
 		s.mu.Unlock()
 		return nil
 	}
 	server := s.server
 	s.started = false
+	s.gatewayEnabled = false
+	s.gatewayInitialized = false
+	s.gatewayContext = nil
+	s.gatewayStartReason = "gateway_stopped"
 	s.server = nil
 	s.listener = nil
 	s.mu.Unlock()

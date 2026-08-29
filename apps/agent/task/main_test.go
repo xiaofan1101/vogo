@@ -51,9 +51,14 @@ func validHealthCheckConfig(t *testing.T) config.Config {
 	t.Helper()
 	directory := t.TempDir()
 	caFile, certFile, keyFile := writeHealthCheckPKI(t, directory)
+	caPEM, err := os.ReadFile(caFile)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := config.Default()
 	cfg.Server.URL = "wss://scheduler.example.test"
-	cfg.Server.TLS = config.TLSConfig{CAFile: caFile, CertFile: certFile, KeyFile: keyFile, ServerName: "scheduler.example.test"}
+	cfg.Server.BearerTokenFile = filepath.Join(directory, "bearer-token")
+	cfg.Server.TLS = config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile, ServerName: "scheduler.example.test"}
 	return cfg
 }
 

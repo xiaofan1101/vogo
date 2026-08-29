@@ -17,8 +17,8 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 		{http.MethodGet, "/admin/agent-manager/environments", []string{"agent-manager:environment:list"}},
 		{http.MethodGet, "/admin/agent-manager/nodes", []string{"agent-manager:node:list", "agent-manager:diagnostic:list"}},
 		{http.MethodPost, "/admin/agent-manager/nodes/delete", []string{"agent-manager:node:delete"}},
-		{http.MethodGet, "/admin/agent-manager/configurations", []string{"agent-manager:configuration:list", "agent-manager:configuration:manage"}},
-		{http.MethodPost, "/admin/agent-manager/configurations/enrollment-ticket", []string{"agent-manager:configuration:manage"}},
+		{http.MethodGet, "/admin/agent-manager/configurations", []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:configuration:package"}},
+		{http.MethodPost, "/admin/agent-manager/configurations/package", []string{"agent-manager:configuration:package"}},
 		{http.MethodPost, "/admin/agent-manager/nodes/approve", []string{"agent-manager:node:approve"}},
 		{http.MethodGet, "/admin/agent-manager/certificate-authorities", []string{"agent-manager:configuration:list", "agent-manager:configuration:manage", "agent-manager:ca:manage"}},
 		{http.MethodGet, "/admin/agent-manager/diagnostics", []string{"agent-manager:diagnostic:list"}},
@@ -51,6 +51,12 @@ func TestJobCenterPermissionMatrix(t *testing.T) {
 	}
 }
 
+func TestStandaloneEnrollmentTicketRouteHasNoPermissionRegistration(t *testing.T) {
+	if _, ok := permissionCodesForRoute(http.MethodPost, "/admin/agent-manager/configurations/enrollment-ticket", false); ok {
+		t.Fatal("standalone plaintext enrollment-ticket route remains registered")
+	}
+}
+
 func TestJobOptionsAllowAnyConsumerListPermission(t *testing.T) {
 	codes, ok := permissionCodesForRoute(http.MethodGet, "/admin/job-center/jobs/options", false)
 	if !ok {
@@ -75,7 +81,7 @@ func TestRuntimeEnvironmentOptionsAllowEveryPageConsumer(t *testing.T) {
 	for _, expected := range []string{
 		"agent-manager:environment:list", "agent-manager:node:list",
 		"agent-manager:configuration:list", "agent-manager:configuration:manage",
-		"agent-manager:ca:manage", "agent-manager:diagnostic:list",
+		"agent-manager:configuration:package", "agent-manager:ca:manage", "agent-manager:diagnostic:list",
 	} {
 		found := false
 		for _, code := range codes {

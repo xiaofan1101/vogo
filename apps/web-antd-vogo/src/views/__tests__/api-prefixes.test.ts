@@ -17,8 +17,8 @@ describe('api route prefixes', () => {
     expect(productionEnv).toContain('VITE_GLOB_API_URL=/api/v1');
     expect(developmentEnv).toContain('VITE_BASE=/admin/');
     expect(developmentEnv).toContain('VITE_GLOB_API_URL=/api/v1');
-    expect(viteConfig).toContain('"/api"');
-    expect(viteConfig).not.toContain('"/admin"');
+    expect(viteConfig).toMatch(/['"]\/api['"]/);
+    expect(viteConfig).not.toMatch(/['"]\/admin['"]/);
   });
 
   it('uses /api/v1 website endpoints without the portal namespace', () => {
@@ -36,7 +36,7 @@ describe('api route prefixes', () => {
     expect(portalApi).toMatch(/['"]\/member\/login['"]/);
     expect(portalApi).not.toMatch(/\|\| ['"]default['"]/);
     expect(portalApi).not.toMatch(/['"]\/portal/);
-    expect(portalViteConfig).toContain('"/api"');
-    expect(portalViteConfig).not.toContain('"/portal"');
+    expect(portalViteConfig).toMatch(/['"]\/api['"]/);
+    expect(portalViteConfig).not.toMatch(/['"]\/portal['"]/);
   });
 });

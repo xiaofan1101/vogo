@@ -2,6 +2,8 @@ import { requestClient } from '#/api/request';
 
 export namespace AgentManagerApi {
   export type AgentType = 'task';
+  export type AgentPackageArch = 'amd64' | 'arm64';
+  export type AgentPackageOS = 'darwin' | 'linux' | 'windows';
   export type ChannelType = 'config' | 'control' | 'diagnostic' | 'log' | 'report' | 'task';
   export type EnabledStatus = 'disabled' | 'enabled';
   export type SecretProvider =
@@ -71,6 +73,30 @@ export namespace AgentManagerApi {
     tenantId: string;
   }
 
+  export interface PlatformGatewayCertificateStatus {
+    address?: string;
+    chainCertificateCount?: number;
+    chainVerified: boolean;
+    configured: boolean;
+    fingerprint?: string;
+    notAfter?: string;
+    notBefore?: string;
+    ready: boolean;
+    reason?: string;
+    rootFingerprint?: string;
+    running: boolean;
+    source: string;
+    subject?: string;
+    trustRequirement?: string;
+    trustStatus?: string;
+    updatedAt?: string;
+  }
+
+  export interface PlatformGatewayCertificateSaveParams {
+    certificatePem: string;
+    privateKeyPem: string;
+  }
+
   export interface AgentConfiguration {
     agentType: AgentType;
     certificateAuthorityId: string;
@@ -119,6 +145,59 @@ export namespace AgentManagerApi {
     environmentId: string;
     id?: string;
     secretSettings: SecretSettingSaveParams[];
+    secretSettingsMode: 'clear' | 'preserve' | 'replace';
+  }
+
+  export interface ConfigurationPackageParams {
+    activation: 'pending' | 'ticket';
+    arch: AgentPackageArch;
+    id: string;
+    os: AgentPackageOS;
+    validityMinutes: number;
+  }
+
+  export interface ConfigurationPackageTarget {
+    arch: AgentPackageArch;
+    available: boolean;
+    fileName?: string;
+    os: AgentPackageOS;
+    reason?: string;
+    templateSha256?: string;
+    version?: string;
+  }
+
+  export interface ConfigurationPackageReadiness {
+    ready: boolean;
+    reasons: string[];
+    targets: ConfigurationPackageTarget[];
+    version?: string;
+  }
+
+  export interface ConfigurationPackageDownloadResponse {
+    data: Blob;
+    headers: Record<string, unknown> & {
+      get?: (name: string) => unknown;
+    };
+  }
+
+  export interface SecretTestParams {
+    id: string;
+    key: string;
+  }
+
+  export interface SecretTestResult {
+    code?:
+      | 'configuration_not_found'
+      | 'kms_authentication_failed'
+      | 'kms_decryption_failed'
+      | 'kms_provider_unavailable'
+      | 'secret_not_found';
+    message?: string;
+    provider?: SecretProvider;
+    requestId?: string;
+    success: boolean;
+    testedAt: string;
+    traceId?: string;
   }
 
   export interface CertificateAuthority {
@@ -210,25 +289,26 @@ export namespace AgentManagerApi {
     agentName: string;
     agentType: AgentType;
     collectedAt: string;
-    cpuPercent: number;
+    cpuPercent: null | number;
     deadLetterItems: number;
-    diskFreeBytes: string;
+    diskFreeBytes: null | string;
     environmentId: string;
     environmentName: string;
     gcPauseNs: string;
     goroutines: number;
-    handlerMetrics: Record<string, unknown>;
+    handlerMetrics: null | Record<string, unknown>;
     heapBytes: string;
     id: string;
-    memoryBytes: string;
+    memoryBytes: null | string;
     nodeId: string;
-    openFds: number;
+    openFds: null | number;
     outboxItems: number;
     queueDepth: number;
     reconnectCount: string;
     runningTasks: number;
     spoolBytes: string;
-    websocketRttMs: string;
+    unavailableMetrics: string[];
+    websocketRttMs: null | string;
   }
 
   export interface DiagnosticListParams extends PageParams {
@@ -238,7 +318,13 @@ export namespace AgentManagerApi {
     environmentId?: string;
     nodeId?: string;
   }
+
+  export interface DiagnosticAnalysisResult extends PageResult<DiagnosticSample> {
+    truncated: boolean;
+  }
 }
+
+export const AGENT_DIAGNOSTIC_ANALYSIS_LIMIT = 2_000;
 
 const prefix = '/admin/agent-manager';
 const platformPrefix = '/admin/platform/agent-manager';
@@ -307,6 +393,21 @@ export function deletePlatformRuntimeEnvironmentApi(tenantId: string, id: string
   return requestClient.post(`${platformPrefix}/environments/delete`, { id, tenantId });
 }
 
+export function getPlatformGatewayCertificateApi() {
+  return requestClient.get<AgentManagerApi.PlatformGatewayCertificateStatus>(
+    `${platformPrefix}/gateway-certificate`,
+  );
+}
+
+export function savePlatformGatewayCertificateApi(
+  data: AgentManagerApi.PlatformGatewayCertificateSaveParams,
+) {
+  return requestClient.post<AgentManagerApi.PlatformGatewayCertificateStatus>(
+    `${platformPrefix}/gateway-certificate/save`,
+    data,
+  );
+}
+
 export function getAgentConfigurationsApi(params: AgentManagerApi.ConfigurationListParams = {}) {
   return requestClient.get<AgentManagerApi.PageResult<AgentManagerApi.AgentConfiguration>>(
     `${prefix}/configurations`,
@@ -318,10 +419,28 @@ export function saveAgentConfigurationApi(data: AgentManagerApi.ConfigurationSav
   return requestClient.post<{ id: string }>(`${prefix}/configurations/save`, data);
 }
 
-export function issueAgentEnrollmentTicketApi(id: string, validityMinutes: number) {
-  return requestClient.post<{ expiresAt: string; token: string }>(
-    `${prefix}/configurations/enrollment-ticket`,
-    { id, validityMinutes },
+export function getAgentPackageReadinessApi(id: string) {
+  return requestClient.get<AgentManagerApi.ConfigurationPackageReadiness>(
+    `${prefix}/configurations/package-readiness`,
+    { params: { id } },
+  );
+}
+
+export function downloadAgentPackageApi(data: AgentManagerApi.ConfigurationPackageParams) {
+  return requestClient.download<AgentManagerApi.ConfigurationPackageDownloadResponse>(
+    `${prefix}/configurations/package`,
+    {
+      data,
+      method: 'POST',
+      responseReturn: 'raw',
+    },
+  );
+}
+
+export function testAgentSecretApi(data: AgentManagerApi.SecretTestParams) {
+  return requestClient.post<AgentManagerApi.SecretTestResult>(
+    `${prefix}/configurations/secrets/test`,
+    data,
   );
 }
 
@@ -353,6 +472,18 @@ export function getAgentNodesApi(params: AgentManagerApi.NodeListParams = {}) {
   );
 }
 
+export async function getAllAgentNodesApi(
+  params: Omit<AgentManagerApi.NodeListParams, 'page' | 'pageSize'> = {},
+) {
+  const items: AgentManagerApi.AgentNode[] = [];
+  const pageSize = 200;
+  for (let page = 1; ; page += 1) {
+    const result = await getAgentNodesApi({ ...params, page, pageSize });
+    items.push(...result.items);
+    if (!result.items.length || items.length >= result.total) return items;
+  }
+}
+
 export function setAgentNodeStatusApi(id: string, enabled: boolean) {
   return requestClient.post(`${prefix}/nodes/status`, { enabled, id });
 }
@@ -378,4 +509,23 @@ export function getAgentDiagnosticsApi(params: AgentManagerApi.DiagnosticListPar
     `${prefix}/diagnostics`,
     { params },
   );
+}
+
+export async function getAgentDiagnosticAnalysisApi(
+  params: Omit<AgentManagerApi.DiagnosticListParams, 'page' | 'pageSize'> = {},
+): Promise<AgentManagerApi.DiagnosticAnalysisResult> {
+  const items: AgentManagerApi.DiagnosticSample[] = [];
+  const pageSize = 200;
+  let total = 0;
+  for (let page = 1; items.length < AGENT_DIAGNOSTIC_ANALYSIS_LIMIT; page += 1) {
+    const result = await getAgentDiagnosticsApi({
+      ...params,
+      page,
+      pageSize: Math.min(pageSize, AGENT_DIAGNOSTIC_ANALYSIS_LIMIT - items.length),
+    });
+    total = result.total;
+    items.push(...result.items);
+    if (!result.items.length || items.length >= total) break;
+  }
+  return { items, total, truncated: items.length < total };
 }

@@ -27,7 +27,8 @@ func (c *cAgentManager) DiagnosticList(ctx context.Context, req *adminapi.Diagno
 			GcPauseNs: item.GcPauseNs, OpenFds: item.OpenFds, RunningTasks: item.RunningTasks,
 			QueueDepth: item.QueueDepth, SpoolBytes: item.SpoolBytes, OutboxItems: item.OutboxItems,
 			DeadLetterItems: item.DeadLetterItems, ReconnectCount: item.ReconnectCount,
-			WebsocketRttMs: item.WebsocketRttMs, HandlerMetrics: item.HandlerMetrics,
+			WebsocketRttMs: item.WebsocketRttMs, UnavailableMetrics: item.UnavailableMetrics,
+			HandlerMetrics: item.HandlerMetrics,
 		})
 	}
 	return &adminapi.DiagnosticListRes{Items: items, Total: data.Total}, nil

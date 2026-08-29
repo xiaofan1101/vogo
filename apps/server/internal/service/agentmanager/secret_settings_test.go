@@ -5,9 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/consts"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/security/agentsecret"
 )
@@ -93,7 +97,7 @@ func TestSecretSettingsPreserveWriteOnlyValuesAndRejectPublicCollisions(t *testi
 	masterKey := []byte("12345678901234567890123456789012")
 	initial, err := prepareSecretSettings(masterKey, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
 		{Key: "token", Provider: "plaintext", Value: "keep-me"},
-		{Key: "cloud", Provider: "gcp", Ciphertext: base64.StdEncoding.EncodeToString([]byte("cipher")), KeyId: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", AuthConfig: map[string]string{"credentialsJson": `{"type":"service_account"}`}},
+		{Key: "cloud", Provider: "gcp", Ciphertext: base64.StdEncoding.EncodeToString([]byte("cipher")), KeyId: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", AuthConfig: map[string]string{"credentialsJson": testGCPServiceAccountCredentials()}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +124,130 @@ func TestSecretSettingsPreserveWriteOnlyValuesAndRejectPublicCollisions(t *testi
 	}
 }
 
+func TestConfigurationSecretSettingsRequireExplicitReplaceOrClear(t *testing.T) {
+	masterKey := []byte("12345678901234567890123456789012")
+	initial, err := prepareSecretSettings(masterKey, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
+		{Key: "token", Provider: "plaintext", Value: "keep-me"},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initialJSON := mustJSON(t, initial)
+
+	for _, mode := range []string{"", "preserve"} {
+		preserved, err := applySecretSettingsMode(masterKey, "tenant-a", 42, mode, []agentmodel.SecretSettingSaveInput{}, initial)
+		if err != nil || mustJSON(t, preserved) != initialJSON {
+			t.Fatalf("mode %q must preserve an existing write-only secret: %#v %v", mode, preserved, err)
+		}
+	}
+	if _, err = applySecretSettingsMode(masterKey, "tenant-a", 42, "preserve", []agentmodel.SecretSettingSaveInput{{Key: "new", Provider: "plaintext", Value: "value"}}, initial); err == nil {
+		t.Fatal("preserve with non-empty secretSettings must require explicit replace")
+	}
+	if _, err = applySecretSettingsMode(masterKey, "tenant-a", 42, "replace", nil, initial); err == nil {
+		t.Fatal("replace with an empty array must not silently clear secrets")
+	}
+	replaced, err := applySecretSettingsMode(masterKey, "tenant-a", 42, "replace", []agentmodel.SecretSettingSaveInput{
+		{Key: "replacement", Provider: "plaintext", Value: "new-value"},
+	}, initial)
+	if err != nil || len(replaced.Items) != 1 || replaced.Items[0].Key != "replacement" {
+		t.Fatalf("explicit replace did not replace the set: %#v %v", replaced, err)
+	}
+	cleared, err := applySecretSettingsMode(masterKey, "tenant-a", 42, "clear", nil, initial)
+	if err != nil || cleared != nil {
+		t.Fatalf("explicit clear must remove the stored set: %#v %v", cleared, err)
+	}
+	if _, err = applySecretSettingsMode(masterKey, "tenant-a", 42, "clear", []agentmodel.SecretSettingSaveInput{{Key: "unexpected"}}, initial); err == nil {
+		t.Fatal("clear with entries must be rejected as ambiguous")
+	}
+}
+
+func TestConfigurationDeliveryRotatesStoredSecretsToPrimaryKey(t *testing.T) {
+	tenantID := "tenant-rotation"
+	configurationID := int64(17)
+	oldKey := []byte("abcdefghijklmnopqrstuvwxyz123456")
+	newKey := []byte("12345678901234567890123456789012")
+	oldRing := agentsecret.Keyring{PrimaryID: "v1", Primary: oldKey, Previous: map[string][]byte{}}
+	stored, err := prepareSecretSettingsWithKeyring(oldRing, tenantID, configurationID, []agentmodel.SecretSettingSaveInput{{
+		Key: "API_TOKEN", Provider: "plaintext", Value: "secret-value",
+	}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := storeSecretSettings(map[string]any{"diagnosticIntervalSeconds": 30}, stored)
+	newRing := agentsecret.Keyring{PrimaryID: "v2", Primary: newKey, Previous: map[string][]byte{"v1": oldKey}}
+
+	rotatedSettings, changed, err := rotateConfigurationSecretSettings(newRing, tenantID, configurationID, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("configuration delivery did not report an old secret envelope rotation")
+	}
+	if rotatedSettings["diagnosticIntervalSeconds"] != 30 {
+		t.Fatal("configuration delivery lost public settings while rotating secrets")
+	}
+	rotated, err := parseStoredSecretSettings(rotatedSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rotated == nil || len(rotated.Items) != 1 || rotated.Items[0].ValueEnvelope == nil || rotated.Items[0].ValueEnvelope.KeyID != "v2" {
+		t.Fatal("configuration delivery did not reseal the secret with the primary key")
+	}
+	if _, _, err = agentsecret.DecryptWithKeyring(newRing, tenantID, configurationID, secretValuePurpose("API_TOKEN"), *rotated.Items[0].ValueEnvelope); err != nil {
+		t.Fatalf("rotated secret cannot be decrypted by the primary keyring: %v", err)
+	}
+}
+
+func TestAgentConfigurationRotatesSecretsInsideTenantTransaction(t *testing.T) {
+	source, err := os.ReadFile("admin_diagnostic.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	rotation := strings.Index(text, "rotateConfigurationSecretSettings(")
+	acknowledgement := strings.Index(text, "request.KnownRevision == row.Revision")
+	if rotation < 0 || acknowledgement < 0 || rotation > acknowledgement {
+		t.Fatal("AgentConfiguration must rotate and persist secret envelopes in its tenant transaction before the unchanged-revision acknowledgement")
+	}
+}
+
+func TestUnsafeKMSAuthenticationFailsClosedForSaveTestAndDelivery(t *testing.T) {
+	keyring := agentsecret.Keyring{
+		PrimaryID: "v1", Primary: []byte("12345678901234567890123456789012"), Previous: map[string][]byte{},
+	}
+	input := []agentmodel.SecretSettingSaveInput{{
+		Key: "cloud", Provider: "aws", Ciphertext: base64.StdEncoding.EncodeToString([]byte("ciphertext")),
+		Region: "ap-southeast-1", AuthMethod: "default",
+	}}
+	if _, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, input, nil); err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("save did not reject ambient KMS authentication with a stable parameter code: %v", err)
+	}
+
+	stored := &storedSecretSettings{Version: 1, Items: []storedSecretSetting{{
+		Key: "cloud", Provider: "aws", Ciphertext: base64.StdEncoding.EncodeToString([]byte("ciphertext")),
+		Region: "ap-southeast-1", AuthMethod: "default",
+	}}}
+	if _, err := applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "preserve", nil, stored); err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("preserve mode retained a legacy ambient KMS configuration: %v", err)
+	}
+	decryptCalled := false
+	decrypt := func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) {
+		decryptCalled = true
+		return []byte("must-not-resolve"), nil
+	}
+	if _, err := resolveSecretSettingsWithKeyring(context.Background(), keyring, "tenant-a", 42, stored, decrypt); err == nil {
+		t.Fatal("config.get delivery accepted ambient KMS authentication")
+	}
+	_, testErr := testStoredSecret(context.Background(), keyringSecretCryptor(keyring), "tenant-a", 42, stored.Items[0], decrypt)
+	code, _, _ := classifySecretTestError(testErr)
+	if testErr == nil || code != secretTestCodeKMSAuthenticationFailed {
+		t.Fatalf("saved-secret test did not return the stable authentication failure code: code=%q err=%v", code, testErr)
+	}
+	if decryptCalled {
+		t.Fatal("unsafe KMS configuration reached the provider SDK")
+	}
+}
+
 func mustJSON(t *testing.T, value any) string {
 	t.Helper()
 	raw, err := json.Marshal(value)
@@ -127,4 +255,8 @@ func mustJSON(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func testGCPServiceAccountCredentials() string {
+	return `{"type":"service_account","client_email":"kms@example.iam.gserviceaccount.com","private_key":"pem","token_uri":"https://oauth2.googleapis.com/token"}`
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -35,8 +36,9 @@ const (
 )
 
 type agentEnrollmentRequest struct {
-	Name   string `json:"name"`
-	CSRPEM string `json:"csrPem"`
+	Name     string `json:"name"`
+	CSRPEM   string `json:"csrPem"`
+	SourceIP string `json:"-"`
 }
 
 type agentEnrollmentResult struct {
@@ -152,6 +154,13 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 		return
 	}
 	bearer := parseBearerToken(request.Header.Get("Authorization"))
+	sourceIP := enrollmentSourceIP(request.RemoteAddr)
+	if bearer == "" && !s.enrollmentLimiter.Allow(sourceIP, time.Now()) {
+		response.Header().Set("Retry-After", "60")
+		g.Log().Warningf(request.Context(), "Agent 无票据接入触发来源限流 remote=%s", safeLogValue(sourceIP))
+		writeEnrollmentError(response, publicAdmissionError("Agent 接入请求过于频繁，请稍后重试"))
+		return
+	}
 	request.Body = http.MaxBytesReader(response, request.Body, maxEnrollmentBodyBytes)
 	decoder := json.NewDecoder(request.Body)
 	decoder.DisallowUnknownFields()
@@ -160,6 +169,7 @@ func (s *Service) handleEnrollment(response http.ResponseWriter, request *http.R
 		writeEnrollmentError(response, publicInputError("Agent 接入请求格式无效"))
 		return
 	}
+	input.SourceIP = sourceIP
 	data, err := s.EnrollAgent(request.Context(), bearer, tenantID, environment, machineID, agentType, agentID, input)
 	if err != nil {
 		g.Log().Errorf(request.Context(), "Agent 自动接入失败 tenant=%s environment=%s machine=%s type=%s agent=%s remote=%s error=%s",
@@ -203,7 +213,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	if err != nil {
 		return nil, err
 	}
-	masterKey, err := s.encryptionKey(ctx)
+	keyring, err := s.encryptionKeyring(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +267,27 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			}
 			ticketAccepted = true
 		}
+		var node entity.AgentNode
+		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+			Where(do.AgentNode{TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
+				AgentType: agentType, AgentId: agentID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); scanErr != nil {
+			return scanErr
+		}
+		if !ticketAccepted && node.Id == 0 {
+			if _, lockErr := tx.ExecContext(txCtx, "SELECT pg_advisory_xact_lock(hashtext($1))", buildEnrollmentAdmissionLockKey(auth.TenantID)); lockErr != nil {
+				return lockErr
+			}
+			limit := s.pendingEnrollmentLimit()
+			var pending []struct {
+				Id int64 `json:"id"`
+			}
+			if scanErr := tx.Raw(buildPendingEnrollmentCountSQL(), auth.TenantID, limit+1).Scan(&pending); scanErr != nil {
+				return scanErr
+			}
+			if len(pending) >= limit {
+				return publicAdmissionError("待审批 Agent 节点数量已达上限，请联系管理员处理后重试")
+			}
+		}
 		var authority entity.AgentCertificateAuthority
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: auth.TenantID,
@@ -274,9 +305,20 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		if parseErr != nil {
 			return parseErr
 		}
-		plain, decryptErr := agentsecret.Decrypt(masterKey, auth.TenantID, authority.Id, agentsecret.PurposeCAPrivateKey, envelope)
+		plain, needsRotation, decryptErr := agentsecret.DecryptWithKeyring(keyring, auth.TenantID, authority.Id, agentsecret.PurposeCAPrivateKey, envelope)
 		if decryptErr != nil {
 			return fmt.Errorf("decrypt Agent enrollment CA private key: %w", decryptErr)
+		}
+		if needsRotation {
+			rotated, encryptErr := agentsecret.EncryptWithKeyring(keyring, auth.TenantID, authority.Id, agentsecret.PurposeCAPrivateKey, plain)
+			if encryptErr != nil {
+				return fmt.Errorf("rotate Agent enrollment CA private key: %w", encryptErr)
+			}
+			if _, updateErr := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+				Where(do.AgentCertificateAuthority{Id: authority.Id, TenantId: auth.TenantID}).
+				Data(do.AgentCertificateAuthority{PrivateKeyCiphertext: gjson.New(rotated)}).Update(); updateErr != nil {
+				return updateErr
+			}
 		}
 		caSigner, parseErr := parsePrivateKey(string(plain))
 		if parseErr != nil {
@@ -288,12 +330,6 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			return issueErr
 		}
 
-		var node entity.AgentNode
-		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
-				AgentType: agentType, AgentId: agentID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); scanErr != nil {
-			return scanErr
-		}
 		now := gtime.Now()
 		if node.Id == 0 {
 			node.Id = utility.GenID()
@@ -304,6 +340,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if _, insertErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Data(do.AgentNode{
 				Id: node.Id, TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
 				MachineId: machineID, AgentType: agentType, AgentId: agentID, Name: name,
+				Ip:      input.SourceIP,
 				TokenId: credential.TokenID, SecretHash: credential.SecretHash,
 				Labels: emptyJSONObject(), Capabilities: emptyJSONArray(), TotalSlots: 1, AvailableSlots: 0,
 				Status: func() string { status, _ := initialEnrollmentStatus(ticketAccepted); return status }(), CredentialExpiresAt: gtime.New(issued.NotAfter),
@@ -337,12 +374,16 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			} else if node.Status != "pending" {
 				nextStatus = "offline"
 			}
-			if _, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-				Where(do.AgentNode{Id: node.Id, TenantId: auth.TenantID}).Data(do.AgentNode{
+			update := do.AgentNode{
 				Name: name, TokenId: credential.TokenID, SecretHash: credential.SecretHash,
 				CredentialExpiresAt: gtime.New(issued.NotAfter), CertificateFingerprint: issued.Fingerprint,
 				Status: nextStatus, AvailableSlots: 0,
-			}).Update(); updateErr != nil {
+			}
+			if input.SourceIP != "" {
+				update.Ip = input.SourceIP
+			}
+			if _, updateErr := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
+				Where(do.AgentNode{Id: node.Id, TenantId: auth.TenantID}).Data(update).Update(); updateErr != nil {
 				return updateErr
 			}
 		}
@@ -397,6 +438,15 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	}
 	s.registry.Disconnect(identity.TenantId, identity.RuntimeEnvironmentId, identity.AgentType, identity.AgentId)
 	return result, nil
+}
+
+func (s *Service) pendingEnrollmentLimit() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.config.PendingLimit > 0 {
+		return s.config.PendingLimit
+	}
+	return defaultPendingLimit
 }
 
 type enrollmentAuth struct {
@@ -494,6 +544,8 @@ func writeEnrollmentError(response http.ResponseWriter, err error) {
 		status = http.StatusForbidden
 	case consts.CodeParamInvalid, consts.CodeParamMissing, gcode.CodeValidationFailed.Code():
 		status = http.StatusBadRequest
+	case gcode.CodeServerBusy.Code():
+		status = http.StatusTooManyRequests
 	}
 	writeEnrollmentJSON(response, status, enrollmentHTTPResponse{Code: wire.Code, Message: wire.Message})
 }

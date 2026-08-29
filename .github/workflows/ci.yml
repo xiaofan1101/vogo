@@ -90,20 +90,28 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: apps/agent/go.mod
-          cache-dependency-path: apps/agent/go.sum
+          go-version-file: apps/agent/task/go.mod
+          cache-dependency-path: |
+            apps/agent/go.work.sum
+            apps/agent/client/go.sum
+            apps/agent/task/go.sum
 
       - name: Test agent
         working-directory: apps/agent
-        run: go test -race ./...
+        run: go test -race ./bundle/... ./client/... ./task/...
 
       - name: Vet agent
         working-directory: apps/agent
-        run: go vet ./...
+        run: go vet ./bundle/... ./client/... ./task/...
 
       - name: Build agent
         working-directory: apps/agent
-        run: go build ./...
+        run: go build ./bundle/... ./client/... ./task/...
+
+      - name: Test deployment scripts
+        run: |
+          bash scripts/tests/vogo_test.sh
+          bash scripts/tests/generate_agent_pki_test.sh
 
   permission-matrix:
     name: Permission Matrix

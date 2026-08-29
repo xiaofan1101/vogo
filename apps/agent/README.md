@@ -6,8 +6,9 @@ new Agent types are added as siblings of `task`, not embedded in Vogo Server.
 
 ```text
 apps/agent/
+├── bundle/ # bounded executable-footer codec shared by Server and Agents
 ├── client/ # reusable mTLS, multi-channel WebSocket client and wire envelope
-└── task/   # Task Center executor (vogo-agent-task)
+└── task/   # GoFrame Task Center executor (vogo-agent-task)
 ```
 
 `go.work` connects the modules for local development. Production artifacts stay
@@ -20,8 +21,20 @@ Every Agent belongs to exactly one tenant runtime environment and connects
 outbound to the dedicated Agent gateway over WSS. A host has one stable
 `machineId`, shared by all Agent types on that host; every concrete Agent
 instance has a separate stable `agentId`. Both are generated into local identity
-files when omitted from YAML, so multiple Agent types or multiple instances of
-one type can coexist without sharing an Agent identity.
+files on first start. Install different Agent-type binaries under the same
+installation root so their embedded relative paths resolve to the shared
+`data/machine-id` and type-specific data directories. Multiple instances of
+one Agent type must use isolated installation/data directories so they do not
+share credentials or an `agentId`.
+
+The release build packs one immutable base configuration and the public Server
+root CA into every Agent template with GoFrame resources. The shared SaaS Agent
+gateway URL therefore does not vary per tenant. An administrator downloads an
+environment-specific executable from Agent Management; Server appends only the
+tenant ID, runtime environment code and optional one-time enrollment ticket to
+the template footer. The Agent reads embedded resources first and that footer
+second, then creates its machine ID, Agent ID and long-lived credentials in its
+local data directory. A template without a valid footer fails closed.
 
 On first startup, the Agent generates its ECDSA P-256 private key locally and
 submits only a CSR. A valid one-time enrollment ticket makes the new node usable
@@ -34,10 +47,10 @@ SAN is:
 
 `spiffe://vogo/tenant/<tenant-id>/environment/<environment-code>/machine/<machine-id>/agent/<agent-type>/<agent-id>`
 
-Do not bake one shared ticket into a reusable machine image. Inject a unique
-ticket per pre-approved instance at first boot, or omit it and approve the
-resulting pending node in the UI. A consumed ticket cannot activate another
-machine/Agent identity.
+Do not clone an environment-specific binary containing a ticket across hosts.
+Download one ticketed binary per pre-approved instance, or download a package
+without a ticket and approve each resulting pending node in the UI. A consumed
+ticket cannot activate another machine/Agent identity.
 
 Protocol v1 opens six independently reconnecting WebSockets:
 
@@ -55,6 +68,9 @@ reconnect backoff. The endpoints are
 `/api/v1/agent/ws/{control|task|report|log|config|diagnostic}` and use
 `Authorization`, `X-Agent-Tenant-ID`, `X-Agent-Machine-ID`, `X-Agent-ID`,
 `X-Agent-Type`, `X-Agent-Environment`, and `X-Agent-Protocol-Version: 1`.
+Before certificate expiry, a running Agent renews with its existing local key,
+atomically replaces the certificate/token, and forces all six connections to
+perform a new mTLS handshake. No process restart is required.
 
 Runtime environments, enrollment settings, Agent nodes, CA material, client
 certificates, remote configuration and diagnostics are managed in the Agent Management UI. CA
@@ -64,6 +80,11 @@ authentication methods are also configured in that UI. Cloud SDKs run only in
 Server: Agents receive the decrypted runtime value over the mTLS `config`
 channel and never receive KMS credentials or ciphertext. Runtime secrets must
 never be committed to this workspace.
+
+Concrete Agents adapt the shared transport logger to GoFrame. Connection,
+protocol, enrollment, certificate-renewal and third-party execution errors are
+therefore written to the configured rolling Agent logs with their original
+error chain, while credentials, task payloads and secret values are excluded.
 
 ## Gateway topology
 
@@ -78,13 +99,15 @@ verified Agent identity; neither is included in this release.
 
 ```bash
 cd apps/agent
-go test ./client/... ./task/...
-go test -race ./client/... ./task/...
-go vet ./client/... ./task/...
-mkdir -p ../../dist/agents
-go build -o ../../dist/agents/vogo-agent-task ./task
-docker build -f task/Dockerfile -t vogo-agent-task .
+go test ./bundle/... ./client/... ./task/...
+go test -race ./bundle/... ./client/... ./task/...
+go vet ./bundle/... ./client/... ./task/...
 ```
+
+Use `scripts/vogo/vogo.sh build` to create resource-packed Agent templates. The
+Server exposes those templates through the authenticated Agent Management
+download flow; a raw `go build ./task` output deliberately cannot start because
+it contains neither trusted resources nor a tenant footer.
 
 See `task/README.md` for Task Agent execution, durable delivery, diagnostics and
 runtime isolation details.

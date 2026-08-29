@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agentlogging "vogo-agent-client/logging"
 	"vogo-task-agent/internal/completion"
 	"vogo-task-agent/internal/executor"
 	"vogo-task-agent/internal/protocol"
@@ -74,14 +74,14 @@ type Options struct {
 	DeadLetterMaxBytes int64
 	API                API
 	Registry           *executor.Registry
-	Logger             *slog.Logger
+	Logger             agentlogging.Logger
 }
 
 type Manager struct {
 	options                             Options
 	spool                               *spool.Store
 	completionOutbox                    *completion.Outbox
-	logger                              *slog.Logger
+	logger                              agentlogging.Logger
 	mu                                  sync.Mutex
 	running                             map[string]*runningAttempt
 	draining                            bool
@@ -91,12 +91,23 @@ type Manager struct {
 	observedCompletionDeadLetterEvicted atomic.Uint64
 	completionBackpressureLogged        atomic.Bool
 	commandAcks                         chan protocol.CommandAckRequest
+	slotLimit                           atomic.Int64
+	configurationRequired               atomic.Bool
 	configurationRevision               atomic.Int64
 	configurationSettings               atomic.Value
 	diagnosticIntervalNanos             atomic.Int64
 	diagnosticMu                        sync.Mutex
 	lastDiagnosticAt                    time.Time
 	lastProcessCPUTime                  time.Duration
+	handlerMetrics                      sync.Map
+}
+
+type handlerMetric struct {
+	runs               atomic.Uint64
+	succeeded          atomic.Uint64
+	failed             atomic.Uint64
+	totalDurationNanos atomic.Int64
+	maxDurationNanos   atomic.Int64
 }
 
 type runningAttempt struct {
@@ -137,7 +148,7 @@ func NewManager(options Options) (*Manager, error) {
 	}
 	logger := options.Logger
 	if logger == nil {
-		logger = slog.Default()
+		logger = agentlogging.Default()
 	}
 	manager := &Manager{
 		options:          options,
@@ -148,6 +159,7 @@ func NewManager(options Options) (*Manager, error) {
 		commandAcks:      make(chan protocol.CommandAckRequest, protocol.MaxControlCommands),
 	}
 	manager.diagnosticIntervalNanos.Store(int64(defaultDiagnosticInterval))
+	manager.slotLimit.Store(int64(options.Slots))
 	manager.configurationSettings.Store(map[string]any{})
 	manager.reportDurableQueueEvictions()
 	return manager, nil
@@ -168,8 +180,8 @@ func (m *Manager) Run(ctx context.Context) error {
 		OS:           runtime.GOOS,
 		Arch:         runtime.GOARCH,
 		Labels:       cloneLabels(m.options.Labels),
-		Capabilities: append([]string(nil), m.options.Capabilities...),
-		TotalSlots:   m.options.Slots,
+		Capabilities: m.currentCapabilities(),
+		TotalSlots:   m.currentSlotLimit(),
 	})
 	if err != nil {
 		return fmt.Errorf("register agent: %w", err)
@@ -190,6 +202,9 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 	m.options.HeartbeatInterval = heartbeatInterval
 	m.options.LeaseRenewInterval = leaseRenewInterval
+	if _, required := m.options.API.(configurationAPI); required {
+		m.configurationRequired.Store(true)
+	}
 	if err = m.syncConfiguration(ctx); err != nil {
 		m.logger.Warn("initial Agent configuration synchronization failed", "error", err)
 	}
@@ -251,7 +266,7 @@ func (m *Manager) pullLoop(parent, lifecycle context.Context) error {
 			Environment:    m.options.Environment,
 			AvailableSlots: available,
 			WaitSeconds:    max(1, int(m.options.LongPollTimeout/time.Second)),
-			Capabilities:   append([]string(nil), m.options.Capabilities...),
+			Capabilities:   m.currentCapabilities(),
 		})
 		cancel()
 		if err != nil {
@@ -292,7 +307,7 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 	taskCtx, cancel := taskContext(lifecycle, spec)
 	running := &runningAttempt{spec: spec, startedAt: time.Now(), cancel: cancel, leaseExpires: spec.LeaseExpiresAt}
 	m.mu.Lock()
-	if m.draining || len(m.running) >= m.options.Slots {
+	if m.draining || len(m.running) >= m.currentSlotLimit() {
 		m.mu.Unlock()
 		cancel()
 		return
@@ -331,6 +346,7 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 	go func() {
 		defer m.workers.Done()
 		defer cancel()
+		handlerStartedAt := time.Now()
 		result := handler.Run(taskCtx, spec, &attemptLogger{manager: m, running: running})
 		status := protocol.StatusSucceeded
 		if errors.Is(taskCtx.Err(), context.DeadlineExceeded) {
@@ -342,6 +358,13 @@ func (m *Manager) startTask(lifecycle context.Context, spec protocol.TaskSpec) {
 		} else if result.Error != "" {
 			status = protocol.StatusFailed
 		}
+		if result.Error != "" {
+			m.logger.Warn(
+				"task handler execution failed", "attemptId", spec.AttemptID,
+				"handler", boundedLogValue(spec.HandlerName), "error", result.Error,
+			)
+		}
+		m.recordHandlerResult(spec.HandlerName, status == protocol.StatusSucceeded, time.Since(handlerStartedAt))
 		m.completeWithRetry(lifecycle, protocol.CompleteRequest{
 			AgentID:         m.options.AgentID,
 			ExecutionID:     spec.ExecutionID,
@@ -431,6 +454,9 @@ func (m *Manager) commandLoop(ctx context.Context) {
 				return
 			}
 			ack := m.prepareCommandAck(command)
+			if ack.Status == protocol.CommandStatusFailed {
+				m.logger.Warn("control command rejected", "commandId", boundedLogValue(command.ID), "commandType", boundedLogValue(command.Type))
+			}
 			select {
 			case m.commandAcks <- ack:
 			default:
@@ -571,7 +597,15 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	interval := m.currentDiagnosticInterval()
+	if err = m.options.Registry.ValidateImmutableSettings(settings); err != nil {
+		return err
+	}
+	if !configurationKeysAllowed(
+		settings, "diagnosticIntervalSeconds", "maxConcurrency", "handlers", "http", "runtime", protocol.RuntimeSecretsKey,
+	) {
+		return errors.New("remote Task Agent configuration contains an unsupported top-level field")
+	}
+	interval := defaultDiagnosticInterval
 	if value, exists := settings["diagnosticIntervalSeconds"]; exists {
 		seconds, valid := configurationInteger(value)
 		if !valid || seconds < 5 || seconds > 3600 {
@@ -579,10 +613,220 @@ func (m *Manager) syncConfiguration(ctx context.Context) error {
 		}
 		interval = time.Duration(seconds) * time.Second
 	}
+	slotLimit := m.options.Slots
+	if value, exists := settings["maxConcurrency"]; exists {
+		limit, valid := configurationInteger(value)
+		if !valid || limit < 1 {
+			return errors.New("remote maxConcurrency must be a positive integer")
+		}
+		if limit > int64(m.options.Slots) {
+			slotLimit = m.options.Slots
+			m.logger.Warn(
+				"remote maxConcurrency exceeds packaged Agent capacity; applying local cap",
+				"revision", response.Revision, "requested", limit,
+				"packagedSlots", m.options.Slots, "effective", slotLimit,
+			)
+		} else {
+			slotLimit = int(limit)
+		}
+	}
+	remoteExecutor, err := parseExecutorRemoteConfiguration(settings)
+	if err != nil {
+		return err
+	}
+	if m.options.Registry.SupportsRemoteConfiguration() {
+		if err = m.options.Registry.Reconfigure(remoteExecutor); err != nil {
+			return fmt.Errorf("apply remote Task Agent execution policy: %w", err)
+		}
+	}
+	// Decrypted runtime secret values are intentionally retained only inside
+	// the live handler registry. They must not escape through diagnostics,
+	// RemoteSettings, or structured logs.
+	delete(settings, protocol.RuntimeSecretsKey)
 	m.diagnosticIntervalNanos.Store(int64(interval))
+	m.slotLimit.Store(int64(slotLimit))
 	m.configurationSettings.Store(settings)
 	m.configurationRevision.Store(response.Revision)
 	return nil
+}
+
+func parseExecutorRemoteConfiguration(settings map[string]any) (executor.RemoteConfiguration, error) {
+	remote := executor.RemoteConfiguration{Secrets: map[string]string{}}
+	if value, exists := settings[protocol.RuntimeSecretsKey]; exists {
+		secrets, valid := configurationStringMap(value)
+		if !valid {
+			return remote, errors.New("remote runtime secrets must be a string map")
+		}
+		remote.Secrets = secrets
+	}
+	if value, exists := settings["handlers"]; exists {
+		handlers, valid := configurationObject(value)
+		if !valid || !configurationKeysAllowed(handlers, "enabled", "allowedCommands", "maxOutputBytes", "killGraceSeconds") {
+			return remote, errors.New("remote handlers configuration contains an invalid or unsupported field")
+		}
+		if raw, ok := handlers["enabled"]; ok {
+			items, valid := configurationStringSlice(raw)
+			if !valid {
+				return remote, errors.New("remote handlers.enabled must be a string array")
+			}
+			remote.Enabled = &items
+		}
+		if raw, ok := handlers["allowedCommands"]; ok {
+			items, valid := configurationStringSlice(raw)
+			if !valid {
+				return remote, errors.New("remote handlers.allowedCommands must be a string array")
+			}
+			remote.AllowedCommands = &items
+		}
+		if raw, ok := handlers["maxOutputBytes"]; ok {
+			value, valid := configurationPositiveInt(raw)
+			if !valid {
+				return remote, errors.New("remote handlers.maxOutputBytes must be a positive integer")
+			}
+			remote.MaxOutputBytes = &value
+		}
+		if raw, ok := handlers["killGraceSeconds"]; ok {
+			seconds, valid := configurationPositiveInt(raw)
+			if !valid {
+				return remote, errors.New("remote handlers.killGraceSeconds must be a positive integer")
+			}
+			duration := time.Duration(seconds) * time.Second
+			remote.KillGrace = &duration
+		}
+	}
+	if value, exists := settings["http"]; exists {
+		httpSettings, valid := configurationObject(value)
+		if !valid || !configurationKeysAllowed(httpSettings, "timeoutSeconds", "maxResponseBytes", "allowedCidrs") {
+			return remote, errors.New("remote HTTP configuration contains an invalid or unsupported field")
+		}
+		remote.HTTP = &executor.RemoteHTTPConfiguration{}
+		if raw, ok := httpSettings["timeoutSeconds"]; ok {
+			seconds, valid := configurationPositiveInt(raw)
+			if !valid {
+				return remote, errors.New("remote http.timeoutSeconds must be a positive integer")
+			}
+			duration := time.Duration(seconds) * time.Second
+			remote.HTTP.Timeout = &duration
+		}
+		if raw, ok := httpSettings["maxResponseBytes"]; ok {
+			bytes, valid := configurationInteger(raw)
+			if !valid || bytes <= 0 {
+				return remote, errors.New("remote http.maxResponseBytes must be a positive integer")
+			}
+			remote.HTTP.MaxResponseBytes = &bytes
+		}
+		if raw, ok := httpSettings["allowedCidrs"]; ok {
+			items, valid := configurationStringSlice(raw)
+			if !valid {
+				return remote, errors.New("remote http.allowedCidrs must be a string array")
+			}
+			remote.HTTP.AllowedCIDRs = &items
+		}
+	}
+	if value, exists := settings["runtime"]; exists {
+		runtimeSettings, valid := configurationObject(value)
+		if !valid || !configurationKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables") {
+			return remote, errors.New("remote runtime configuration contains an invalid or unsupported field")
+		}
+		limits := executor.RuntimeLimits{}
+		fields := []struct {
+			name   string
+			target *int
+		}{
+			{"maxExecutionSeconds", &limits.MaxExecutionSeconds},
+			{"maxPayloadBytes", &limits.MaxPayloadBytes},
+			{"maxArguments", &limits.MaxArguments},
+			{"maxEnvironmentVariables", &limits.MaxEnvironmentVariables},
+		}
+		for _, field := range fields {
+			if raw, ok := runtimeSettings[field.name]; ok {
+				value, valid := configurationPositiveInt(raw)
+				if !valid {
+					return remote, fmt.Errorf("remote runtime.%s must be a positive integer", field.name)
+				}
+				*field.target = value
+			}
+		}
+		remote.Runtime = &limits
+	}
+	return remote, nil
+}
+
+func configurationObject(value any) (map[string]any, bool) {
+	result, ok := value.(map[string]any)
+	return result, ok
+}
+
+func configurationStringSlice(value any) ([]string, bool) {
+	switch items := value.(type) {
+	case []string:
+		result := append([]string(nil), items...)
+		for _, item := range result {
+			if strings.TrimSpace(item) == "" {
+				return nil, false
+			}
+		}
+		return result, true
+	case []any:
+		result := make([]string, 0, len(items))
+		for _, item := range items {
+			text, ok := item.(string)
+			if !ok || strings.TrimSpace(text) == "" {
+				return nil, false
+			}
+			result = append(result, text)
+		}
+		return result, true
+	default:
+		return nil, false
+	}
+}
+
+func configurationStringMap(value any) (map[string]string, bool) {
+	object, ok := value.(map[string]any)
+	if !ok {
+		if direct, directOK := value.(map[string]string); directOK {
+			result := make(map[string]string, len(direct))
+			for key, item := range direct {
+				if strings.TrimSpace(key) == "" {
+					return nil, false
+				}
+				result[key] = item
+			}
+			return result, true
+		}
+		return nil, false
+	}
+	result := make(map[string]string, len(object))
+	for key, item := range object {
+		text, valid := item.(string)
+		if !valid || strings.TrimSpace(key) == "" {
+			return nil, false
+		}
+		result[key] = text
+	}
+	return result, true
+}
+
+func configurationKeysAllowed(values map[string]any, allowed ...string) bool {
+	set := make(map[string]struct{}, len(allowed))
+	for _, item := range allowed {
+		set[item] = struct{}{}
+	}
+	for key := range values {
+		if _, ok := set[key]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func configurationPositiveInt(value any) (int, bool) {
+	parsed, ok := configurationInteger(value)
+	if !ok || parsed <= 0 || int64(int(parsed)) != parsed {
+		return 0, false
+	}
+	return int(parsed), true
 }
 
 func (m *Manager) RemoteSettings() map[string]any {
@@ -670,7 +914,8 @@ func (m *Manager) collectDiagnosticReport() (protocol.DiagnosticReport, error) {
 	runtime.ReadMemStats(&memory)
 	diskFree, err := diskFreeBytes(filepath.Dir(filepath.Clean(m.options.SpoolDir)))
 	if err != nil {
-		return protocol.DiagnosticReport{}, err
+		m.logger.Warn("read Agent data disk metric failed", "error", err)
+		diskFree = nil
 	}
 	spoolStats, err := m.spool.Stats()
 	if err != nil {
@@ -685,38 +930,103 @@ func (m *Manager) collectDiagnosticReport() (protocol.DiagnosticReport, error) {
 		transportStats = source.TransportStats()
 	}
 	runningTasks := len(m.runningSnapshot())
+	cpuPercent := m.sampleCPUPercent(now)
+	memoryBytes := processRSSBytes()
+	openFDs := openFDCount()
+	unavailable := make([]string, 0, 5)
+	for _, metric := range []struct {
+		name      string
+		available bool
+	}{
+		{"cpuPercent", cpuPercent != nil}, {"memoryBytes", memoryBytes != nil},
+		{"diskFreeBytes", diskFree != nil}, {"openFds", openFDs != nil},
+		{"websocketRttMs", transportStats.WebsocketRTTMs != nil},
+	} {
+		if !metric.available {
+			unavailable = append(unavailable, metric.name)
+		}
+	}
 	return protocol.DiagnosticReport{
-		CollectedAt: now.Format(time.RFC3339Nano), CpuPercent: m.sampleCPUPercent(now),
-		MemoryBytes: int64(memory.Sys), HeapBytes: int64(memory.HeapAlloc), DiskFreeBytes: diskFree,
-		Goroutines: runtime.NumGoroutine(), GcPauseNs: int64(memory.PauseTotalNs), OpenFds: openFDCount(),
-		RunningTasks: runningTasks, QueueDepth: 0, SpoolBytes: spoolStats.ActiveBytes,
+		CollectedAt: now.Format(time.RFC3339Nano), CpuPercent: cpuPercent,
+		MemoryBytes: memoryBytes, HeapBytes: int64(memory.HeapAlloc), DiskFreeBytes: diskFree,
+		Goroutines: runtime.NumGoroutine(), GcPauseNs: int64(memory.PauseTotalNs), OpenFds: openFDs,
+		RunningTasks: runningTasks, QueueDepth: transportStats.QueueDepth + len(m.commandAcks), SpoolBytes: spoolStats.ActiveBytes,
 		OutboxItems: outboxStats.Pending, DeadLetterItems: spoolStats.DeadLetterItems + outboxStats.DeadLetter,
 		ReconnectCount: transportStats.ReconnectCount, WebsocketRttMs: transportStats.WebsocketRTTMs,
+		UnavailableMetrics: unavailable,
 		HandlerMetrics: map[string]any{
 			"availableSlots": m.availableSlots(), "draining": m.isDraining(),
+			"effectiveConcurrency": m.currentSlotLimit(), "packagedSlots": m.options.Slots,
 			"spoolItems": spoolStats.ActiveItems, "completionPendingBytes": outboxStats.PendingBytes,
-			"droppedLogs": m.spool.Dropped(),
+			"droppedLogs": m.spool.Dropped(), "handlers": m.handlerMetricsSnapshot(),
 		},
 	}, nil
 }
 
-func (m *Manager) sampleCPUPercent(now time.Time) float64 {
-	cpuTime := processCPUTime()
+func (m *Manager) sampleCPUPercent(now time.Time) *float64 {
+	cpuTime, available := processCPUTime()
+	if !available {
+		return nil
+	}
 	m.diagnosticMu.Lock()
 	defer m.diagnosticMu.Unlock()
 	previousAt, previousCPU := m.lastDiagnosticAt, m.lastProcessCPUTime
 	m.lastDiagnosticAt, m.lastProcessCPUTime = now, cpuTime
 	if previousAt.IsZero() || cpuTime < previousCPU || !now.After(previousAt) {
-		return 0
+		return nil
 	}
 	percent := float64(cpuTime-previousCPU) / float64(now.Sub(previousAt)) * 100 / float64(max(1, runtime.NumCPU()))
 	if percent < 0 {
-		return 0
+		percent = 0
 	}
 	if percent > 100 {
-		return 100
+		percent = 100
 	}
-	return percent
+	return &percent
+}
+
+func (m *Manager) recordHandlerResult(name string, succeeded bool, duration time.Duration) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" {
+		name = "unknown"
+	}
+	value, _ := m.handlerMetrics.LoadOrStore(name, &handlerMetric{})
+	metric := value.(*handlerMetric)
+	metric.runs.Add(1)
+	if succeeded {
+		metric.succeeded.Add(1)
+	} else {
+		metric.failed.Add(1)
+	}
+	nanos := duration.Nanoseconds()
+	if nanos < 0 {
+		nanos = 0
+	}
+	metric.totalDurationNanos.Add(nanos)
+	for {
+		previous := metric.maxDurationNanos.Load()
+		if nanos <= previous || metric.maxDurationNanos.CompareAndSwap(previous, nanos) {
+			break
+		}
+	}
+}
+
+func (m *Manager) handlerMetricsSnapshot() map[string]any {
+	result := make(map[string]any)
+	m.handlerMetrics.Range(func(key, value any) bool {
+		name, ok := key.(string)
+		metric, metricOK := value.(*handlerMetric)
+		if !ok || !metricOK {
+			return true
+		}
+		result[name] = map[string]any{
+			"runs": metric.runs.Load(), "succeeded": metric.succeeded.Load(), "failed": metric.failed.Load(),
+			"totalDurationMs": time.Duration(metric.totalDurationNanos.Load()).Milliseconds(),
+			"maxDurationMs":   time.Duration(metric.maxDurationNanos.Load()).Milliseconds(),
+		}
+		return true
+	})
+	return result
 }
 
 func (m *Manager) heartbeatLoop(ctx context.Context) {
@@ -739,7 +1049,7 @@ func (m *Manager) sendHeartbeat(parent context.Context) {
 		AgentID:        m.options.AgentID,
 		Environment:    m.options.Environment,
 		Draining:       m.isDraining(),
-		TotalSlots:     m.options.Slots,
+		TotalSlots:     m.currentSlotLimit(),
 		AvailableSlots: m.availableSlots(),
 		Running:        m.runningSnapshot(),
 	})
@@ -752,6 +1062,12 @@ func (m *Manager) sendHeartbeat(parent context.Context) {
 func (m *Manager) prepareCommandAck(command protocol.Command) protocol.CommandAckRequest {
 	status := protocol.CommandStatusFailed
 	message := "command not applicable"
+	if command.ValidationError != "" {
+		return protocol.CommandAckRequest{
+			AgentID: m.options.AgentID, CommandID: command.ID,
+			Status: protocol.CommandStatusFailed, Message: "invalid control command",
+		}
+	}
 	switch command.Type {
 	case protocol.CommandDrain:
 		m.setDraining(true)
@@ -961,7 +1277,7 @@ func (m *Manager) reportDurableQueueEvictions() {
 	reportCounterIncrease(m.logger, "completion dead-letter artifacts evicted by capacity limit", &m.observedCompletionDeadLetterEvicted, stats.DeadLetterEvicted)
 }
 
-func reportCounterIncrease(logger *slog.Logger, message string, observed *atomic.Uint64, current uint64) {
+func reportCounterIncrease(logger agentlogging.Logger, message string, observed *atomic.Uint64, current uint64) {
 	for {
 		previous := observed.Load()
 		if current <= previous {
@@ -1021,6 +1337,9 @@ func (m *Manager) isDraining() bool {
 }
 
 func (m *Manager) availableSlots() int {
+	if m.configurationRequired.Load() && m.configurationRevision.Load() <= 0 {
+		return 0
+	}
 	pendingBytes := m.completionOutbox.PendingBytes()
 	if pendingBytes >= m.options.CompletionMaxBytes {
 		if m.completionBackpressureLogged.CompareAndSwap(false, true) {
@@ -1033,11 +1352,48 @@ func (m *Manager) availableSlots() int {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	available := m.options.Slots - len(m.running)
+	available := m.currentSlotLimit() - len(m.running)
 	if available < 0 {
 		return 0
 	}
 	return available
+}
+
+func (m *Manager) currentSlotLimit() int {
+	limit := int(m.slotLimit.Load())
+	if limit <= 0 {
+		return m.options.Slots
+	}
+	return limit
+}
+
+func (m *Manager) currentCapabilities() []string {
+	registryCapabilities := m.options.Registry.Capabilities()
+	if len(registryCapabilities) == 0 {
+		return append([]string(nil), m.options.Capabilities...)
+	}
+	if len(m.options.Capabilities) == 0 {
+		return registryCapabilities
+	}
+	allowed := make(map[string]struct{}, len(m.options.Capabilities))
+	for _, capability := range m.options.Capabilities {
+		allowed[strings.ToLower(strings.TrimSpace(capability))] = struct{}{}
+	}
+	result := make([]string, 0, len(registryCapabilities))
+	for _, capability := range registryCapabilities {
+		if _, ok := allowed[strings.ToLower(strings.TrimSpace(capability))]; ok {
+			result = append(result, capability)
+		}
+	}
+	return result
+}
+
+func boundedLogValue(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) > 128 {
+		return value[:128] + "..."
+	}
+	return value
 }
 
 func (m *Manager) runningSnapshot() []protocol.RunningAttempt {

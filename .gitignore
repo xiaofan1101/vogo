@@ -79,6 +79,8 @@ skills-lock.json
 /apps/server/manifest/config/agent_ca.crt
 /apps/server/manifest/config/agent_ca.key
 /apps/server/manifest/config/agent_registry.json
+/apps/server/internal/packed/zz_build_pack_data.go
+/apps/agent/*/internal/packed/zz_build_pack_data.go
 .atomcode
 datalog
 .playwright-mcp

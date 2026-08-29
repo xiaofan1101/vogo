@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"math/big"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,17 +30,33 @@ import (
 )
 
 func (s *Service) encryptionKey(ctx context.Context) ([]byte, error) {
-	s.secretMu.Lock()
-	defer s.secretMu.Unlock()
-	if len(s.secretKey) > 0 {
-		return append([]byte(nil), s.secretKey...), nil
-	}
-	key, err := agentsecret.ResolveKey(ctx)
+	keyring, err := s.encryptionKeyring(ctx)
 	if err != nil {
 		return nil, err
 	}
-	s.secretKey = append([]byte(nil), key...)
-	return append([]byte(nil), key...), nil
+	return append([]byte(nil), keyring.Primary...), nil
+}
+
+func (s *Service) encryptionKeyring(ctx context.Context) (agentsecret.Keyring, error) {
+	s.secretMu.Lock()
+	defer s.secretMu.Unlock()
+	if len(s.secretKeys.Primary) > 0 {
+		return cloneAgentSecretKeyring(s.secretKeys), nil
+	}
+	keyring, err := agentsecret.ResolveKeyring(ctx)
+	if err != nil {
+		return agentsecret.Keyring{}, err
+	}
+	s.secretKeys = cloneAgentSecretKeyring(keyring)
+	return cloneAgentSecretKeyring(keyring), nil
+}
+
+func cloneAgentSecretKeyring(keyring agentsecret.Keyring) agentsecret.Keyring {
+	result := agentsecret.Keyring{PrimaryID: keyring.PrimaryID, Primary: append([]byte(nil), keyring.Primary...), Previous: make(map[string][]byte, len(keyring.Previous))}
+	for id, key := range keyring.Previous {
+		result.Previous[id] = append([]byte(nil), key...)
+	}
+	return result
 }
 
 func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel.CertificateAuthorityListInput) (*agentmodel.CertificateAuthorityListOutput, error) {
@@ -105,7 +122,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 			return 0, adminInputError("CA 私钥与证书公钥不匹配")
 		}
 	}
-	key, err := s.encryptionKey(ctx)
+	keyring, err := s.encryptionKeyring(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -123,7 +140,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 	}
 	var encrypted *gjson.Json
 	if signer != nil {
-		envelope, encryptErr := agentsecret.Encrypt(key, tenantID, input.Id, agentsecret.PurposeCAPrivateKey, []byte(strings.TrimSpace(input.PrivateKeyPem)))
+		envelope, encryptErr := agentsecret.EncryptWithKeyring(keyring, tenantID, input.Id, agentsecret.PurposeCAPrivateKey, []byte(strings.TrimSpace(input.PrivateKeyPem)))
 		if encryptErr != nil {
 			return 0, encryptErr
 		}
@@ -155,6 +172,11 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 		}
 		if existing.RuntimeEnvironmentId != input.RuntimeEnvironmentId {
 			return adminBusinessError("CA 创建后不能更换运行环境")
+		}
+		if existing.Status == "enabled" && status == "disabled" {
+			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, existing.Id); err != nil {
+				return err
+			}
 		}
 		certificateChanged := strings.TrimSpace(existing.CertificatePem) != certificatePEM
 		if certificateChanged {
@@ -208,6 +230,11 @@ func (s *Service) CertificateAuthorityStatus(ctx context.Context, input agentmod
 		if row.Id == 0 || row.Status == "revoked" {
 			return adminBusinessError("CA 不存在或已撤销")
 		}
+		if row.Status == "enabled" && status == "disabled" {
+			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
+				return err
+			}
+		}
 		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: row.Id, TenantId: tenantID}).
 			Data(do.AgentCertificateAuthority{Status: status, UpdatedBy: userIDFromContext(ctx)}).Update()
@@ -232,22 +259,51 @@ func (s *Service) CertificateAuthorityDelete(ctx context.Context, id int64) erro
 		if row.Id == 0 {
 			return adminBusinessError("CA 不存在")
 		}
-		count, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
-			Where(do.AgentNodeCertificate{TenantId: tenantID, CertificateAuthorityId: id, Status: "enabled"}).
-			Where("deleted_at IS NULL").Count()
-		if err != nil {
+		if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
 			return err
 		}
-		if count > 0 {
-			return adminBusinessError("CA 仍有有效 Agent 证书，请先吊销")
-		}
 		now := gtime.Now()
-		_, err = tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).Data(do.AgentCertificateAuthority{
 			Status: "revoked", DeletedAt: now, DeletedBy: userIDFromContext(ctx), UpdatedBy: userIDFromContext(ctx),
 		}).Update()
 		return err
 	})
+}
+
+func ensureCertificateAuthorityCanDeactivate(ctx context.Context, tx gdb.TX, tenantID string, authorityID int64) error {
+	reference := gjson.New(map[string]string{
+		certificateAuthorityIDSetting: strconv.FormatInt(authorityID, 10),
+	}).MustToJsonString()
+	enabledConfigurations, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
+		Where(do.AgentConfiguration{TenantId: tenantID, Status: "enabled"}).
+		Where("deleted_at IS NULL").
+		Where("settings @> ?::jsonb", reference).
+		Count()
+	if err != nil {
+		return err
+	}
+	enabledCertificates, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(ctx).
+		Where(do.AgentNodeCertificate{TenantId: tenantID, CertificateAuthorityId: authorityID, Status: "enabled"}).
+		Where("deleted_at IS NULL").
+		Count()
+	if err != nil {
+		return err
+	}
+	return certificateAuthorityReferenceError(enabledConfigurations, enabledCertificates)
+}
+
+func certificateAuthorityReferenceError(enabledConfigurations, enabledCertificates int) error {
+	switch {
+	case enabledConfigurations > 0 && enabledCertificates > 0:
+		return adminBusinessError("CA 仍被启用的 Agent 配置引用且存在有效 Agent 节点证书，请先将相关配置切换到其他 CA 或停用配置，并吊销相关节点证书")
+	case enabledConfigurations > 0:
+		return adminBusinessError("CA 仍被启用的 Agent 配置引用，请先将相关配置切换到其他 CA 或停用配置")
+	case enabledCertificates > 0:
+		return adminBusinessError("CA 仍存在有效 Agent 节点证书，请先吊销相关节点证书")
+	default:
+		return nil
+	}
 }
 
 func parseCACertificate(value string) (*x509.Certificate, string, error) {

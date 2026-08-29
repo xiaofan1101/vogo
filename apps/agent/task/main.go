@@ -3,62 +3,82 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
 
+	_ "vogo-task-agent/internal/packed"
+
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gcmd"
+	"github.com/gogf/gf/v2/os/gctx"
+	"github.com/gogf/gf/v2/os/glog"
+
 	"vogo-task-agent/internal/agent"
 	"vogo-task-agent/internal/client"
 	"vogo-task-agent/internal/config"
 	"vogo-task-agent/internal/executor"
+	agentlogging "vogo-task-agent/internal/logging"
 )
 
 var version = "dev"
 
-func main() {
-	configPath := flag.String("config", "manifest/config/config.yaml", "agent YAML config path")
-	showVersion := flag.Bool("version", false, "print agent version")
-	health := flag.Bool("health-check", false, "validate local agent configuration")
-	flag.Parse()
-	if *showVersion {
-		fmt.Println(version)
-		return
-	}
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	slog.SetDefault(logger)
+var mainCommand = gcmd.Command{
+	Name:   "vogo-agent-task",
+	Usage:  "vogo-agent-task [OPTION]",
+	Brief:  "Vogo Task Agent",
+	Strict: true,
+	Arguments: []gcmd.Argument{
+		{Name: "version", Short: "v", Brief: "print Agent version", Orphan: true},
+		{Name: "health-check", Brief: "validate embedded configuration and local runtime", Orphan: true},
+	},
+	Func: runAgent,
+}
 
-	cfg, err := config.Load(*configPath)
-	if err != nil {
-		logger.Error("load agent config failed", "error", err)
+func main() {
+	glog.SetDefaultHandler(glog.HandlerJson)
+	if err := mainCommand.RunWithError(gctx.GetInitCtx()); err != nil {
+		g.Log().Error(gctx.GetInitCtx(), "Task Agent stopped", g.Map{"error": err})
 		os.Exit(1)
 	}
-	if *health {
+}
+
+func runAgent(ctx context.Context, parser *gcmd.Parser) error {
+	if parser.GetOpt("version") != nil {
+		fmt.Println(version)
+		return nil
+	}
+	executablePath, err := os.Executable()
+	if err != nil {
+		return gerror.Wrap(err, "resolve Agent executable")
+	}
+	cfg, err := config.Load(ctx, executablePath)
+	if err != nil {
+		return gerror.Wrap(err, "load embedded Agent configuration")
+	}
+	logger := agentlogging.New(ctx)
+	if parser.GetOpt("health-check") != nil {
 		if err := healthCheck(cfg); err != nil {
-			logger.Error("agent health check failed", "error", err)
-			os.Exit(1)
+			return gerror.Wrap(err, "Agent health check")
 		}
 		fmt.Println("healthy")
-		return
+		return nil
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := client.EnsureCredentials(ctx, cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID); err != nil {
-		logger.Error("enroll Agent credentials failed", "error", err)
-		os.Exit(1)
+		return gerror.Wrap(err, "enroll Agent credentials")
 	}
-	api, err := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID)
+	api, err := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID, logger)
 	if err != nil {
-		logger.Error("create scheduler client failed", "error", err)
-		os.Exit(1)
+		return gerror.Wrap(err, "create scheduler client")
 	}
 	registry, err := buildRegistry(cfg)
 	if err != nil {
-		logger.Error("create handler registry failed", "error", err)
-		os.Exit(1)
+		return gerror.Wrap(err, "create handler registry")
 	}
 	capabilities := cfg.Agent.Capabilities
 	if len(capabilities) == 0 {
@@ -75,13 +95,12 @@ func main() {
 		DeadLetterMaxBytes: cfg.Agent.DeadLetterMaxBytes, API: api, Registry: registry, Logger: logger,
 	})
 	if err != nil {
-		logger.Error("create agent manager failed", "error", err)
-		os.Exit(1)
+		return gerror.Wrap(err, "create Agent manager")
 	}
 	if err := manager.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-		logger.Error("agent stopped", "error", err)
-		os.Exit(1)
+		return gerror.Wrap(err, "run Agent manager")
 	}
+	return nil
 }
 
 func buildRegistry(cfg config.Config) (*executor.Registry, error) {
@@ -89,6 +108,11 @@ func buildRegistry(cfg config.Config) (*executor.Registry, error) {
 		Enabled: cfg.Handlers.Enabled, AllowedCommands: cfg.Handlers.AllowedCommands,
 		WorkspaceRoot: cfg.EffectiveWorkspaceRoot(), MaxOutputBytes: cfg.Handlers.MaxOutputBytes,
 		KillGrace: cfg.Handlers.KillGrace,
+		Runtime: executor.RuntimeLimits{
+			MaxExecutionSeconds: cfg.Runtime.MaxExecutionSeconds,
+			MaxPayloadBytes:     cfg.Runtime.MaxPayloadBytes, MaxArguments: cfg.Runtime.MaxArguments,
+			MaxEnvironmentVariables: cfg.Runtime.MaxEnvironmentVariables,
+		},
 		HTTP: executor.HTTPOptions{
 			Timeout: cfg.HTTP.Timeout, MaxResponseBytes: cfg.HTTP.MaxResponseBytes,
 			AllowedCIDRs: cfg.HTTP.AllowedCIDRs,

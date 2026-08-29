@@ -93,20 +93,33 @@
         },
         "summary": "Agent 配置列表",
         "tags": ["Agent 管理"],
-        "x-permission": "agent-manager:configuration:list,agent-manager:configuration:manage"
+        "x-permission": "agent-manager:configuration:list,agent-manager:configuration:manage,agent-manager:configuration:package"
       }
     },
-    "/api/v1/admin/agent-manager/configurations/enrollment-ticket": {
+    "/api/v1/admin/agent-manager/configurations/package": {
       "post": {
-        "operationId": "ConfigurationEnrollmentTicket",
+        "operationId": "ConfigurationPackage",
         "responses": {
           "200": {
             "description": "ok"
           }
         },
-        "summary": "签发一次性 Agent 接入票据",
+        "summary": "下载租户 Agent 安装包",
         "tags": ["Agent 管理"],
-        "x-permission": "agent-manager:configuration:manage"
+        "x-permission": "agent-manager:configuration:package"
+      }
+    },
+    "/api/v1/admin/agent-manager/configurations/package-readiness": {
+      "get": {
+        "operationId": "ConfigurationPackageReadiness",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "检查 Agent 安装包就绪状态",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:package"
       }
     },
     "/api/v1/admin/agent-manager/configurations/save": {
@@ -118,6 +131,19 @@
           }
         },
         "summary": "保存 Agent 配置",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/configurations/secrets/test": {
+      "post": {
+        "operationId": "ConfigurationSecretTest",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "测试已保存的 Agent 敏感配置",
         "tags": ["Agent 管理"],
         "x-permission": "agent-manager:configuration:manage"
       }
@@ -172,6 +198,19 @@
         "summary": "删除运行环境",
         "tags": ["Agent 管理"],
         "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/agent-manager/environments/options": {
+      "get": {
+        "operationId": "RuntimeEnvironmentOptions",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "可用运行环境选项",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:environment:list,agent-manager:node:list,agent-manager:configuration:list,agent-manager:configuration:manage,agent-manager:configuration:package,agent-manager:ca:manage,agent-manager:diagnostic:list"
       }
     },
     "/api/v1/admin/agent-manager/environments/save": {
@@ -1552,6 +1591,19 @@
         "x-permission": "job-center:alert:manage"
       }
     },
+    "/api/v1/admin/job-center/environments/options": {
+      "get": {
+        "operationId": "TaskEnvironmentOptions",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "Task Agent 运行环境选项",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:configuration:list,job-center:job:list,job-center:job:add,job-center:job:edit"
+      }
+    },
     "/api/v1/admin/job-center/executions": {
       "get": {
         "operationId": "ExecutionList",
@@ -1602,6 +1654,19 @@
         "summary": "增量读取执行日志",
         "tags": ["任务中心"],
         "x-permission": "job-center:execution:list"
+      }
+    },
+    "/api/v1/admin/job-center/executions/logs/stream": {
+      "get": {
+        "operationId": "ExecutionLogStream",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "订阅执行日志和状态变化",
+        "tags": ["任务中心"],
+        "x-permission": "exempt"
       }
     },
     "/api/v1/admin/job-center/executions/retry": {
@@ -1669,6 +1734,19 @@
         "x-permission": "job-center:job:edit"
       }
     },
+    "/api/v1/admin/job-center/jobs/options": {
+      "get": {
+        "operationId": "JobOptions",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "任务筛选与关联选项",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:job:list,job-center:execution:list,job-center:alert:list"
+      }
+    },
     "/api/v1/admin/job-center/jobs/save": {
       "post": {
         "operationId": "JobSave",
@@ -1706,6 +1784,19 @@
         "summary": "手动触发任务",
         "tags": ["任务中心"],
         "x-permission": "job-center:job:trigger"
+      }
+    },
+    "/api/v1/admin/job-center/overview": {
+      "get": {
+        "operationId": "Overview",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "任务中心概览",
+        "tags": ["任务中心"],
+        "x-permission": "job-center:overview:view"
       }
     },
     "/api/v1/admin/login-log/clean": {
@@ -2239,6 +2330,32 @@
         "summary": "平台启停运行环境",
         "tags": ["Agent 管理"],
         "x-permission": "agent-manager:environment:manage"
+      }
+    },
+    "/api/v1/admin/platform/agent-manager/gateway-certificate": {
+      "get": {
+        "operationId": "PlatformGatewayCertificateStatus",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "查询 Agent Gateway 服务端证书状态",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:manage"
+      }
+    },
+    "/api/v1/admin/platform/agent-manager/gateway-certificate/save": {
+      "post": {
+        "operationId": "PlatformGatewayCertificateSave",
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        },
+        "summary": "保存 Agent Gateway 服务端证书",
+        "tags": ["Agent 管理"],
+        "x-permission": "agent-manager:configuration:manage"
       }
     },
     "/api/v1/admin/platform/agent-manager/tenants/options": {

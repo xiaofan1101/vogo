@@ -24,20 +24,24 @@ type CommandOptions struct {
 	WorkspaceRoot   string
 	MaxOutputBytes  int
 	KillGrace       time.Duration
+	Runtime         RuntimeLimits
+	Secrets         map[string]string
 }
 
 type CommandPayload struct {
-	Command string            `json:"command"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Dir     string            `json:"dir,omitempty"`
+	Command   string            `json:"command"`
+	Args      []string          `json:"args,omitempty"`
+	Env       map[string]string `json:"env,omitempty"`
+	Dir       string            `json:"dir,omitempty"`
+	SecretEnv map[string]string `json:"secretEnv,omitempty"`
 }
 
 type ScriptPayload struct {
-	Script string            `json:"script"`
-	Args   []string          `json:"args,omitempty"`
-	Env    map[string]string `json:"env,omitempty"`
-	Dir    string            `json:"dir,omitempty"`
+	Script    string            `json:"script"`
+	Args      []string          `json:"args,omitempty"`
+	Env       map[string]string `json:"env,omitempty"`
+	Dir       string            `json:"dir,omitempty"`
+	SecretEnv map[string]string `json:"secretEnv,omitempty"`
 }
 
 type processHandler struct {
@@ -101,6 +105,8 @@ func normalizeCommandOptions(options CommandOptions) CommandOptions {
 	if options.KillGrace <= 0 {
 		options.KillGrace = 2 * time.Second
 	}
+	options.Runtime = normalizeRuntimeLimits(options.Runtime)
+	options.Secrets = cloneSecrets(options.Secrets)
 	return options
 }
 
@@ -117,6 +123,12 @@ func (h *processHandler) Run(ctx context.Context, task protocol.TaskSpec, logger
 	}
 	if h.kind == "command" && !commandAllowed(command, h.options.AllowedCommands) {
 		return Result{ExitCode: -1, Error: fmt.Sprintf("command %q is not allowed", command)}
+	}
+	if len(args) > h.options.Runtime.MaxArguments {
+		return Result{ExitCode: -1, Error: "task arguments exceed the configured runtime limit"}
+	}
+	if len(env) > h.options.Runtime.MaxEnvironmentVariables {
+		return Result{ExitCode: -1, Error: "task environment exceeds the configured runtime limit"}
 	}
 	dir, err = resolveWorkingDirectory(h.workspaceRoot, h.workspaceInfo, dir)
 	if err != nil {
@@ -238,7 +250,11 @@ func (h *processHandler) command(raw json.RawMessage) (string, []string, map[str
 		if strings.TrimSpace(payload.Command) == "" {
 			return "", nil, nil, "", errors.New("command is required")
 		}
-		return payload.Command, payload.Args, payload.Env, payload.Dir, nil
+		environment, err := resolveSecretEnvironment(payload.Env, payload.SecretEnv, h.options.Secrets)
+		if err != nil {
+			return "", nil, nil, "", err
+		}
+		return payload.Command, payload.Args, environment, payload.Dir, nil
 	}
 	var payload ScriptPayload
 	if err := json.Unmarshal(raw, &payload); err != nil {
@@ -256,7 +272,32 @@ func (h *processHandler) command(raw json.RawMessage) (string, []string, map[str
 		args = append(args, "vogo-task")
 	}
 	args = append(args, payload.Args...)
-	return command, args, payload.Env, payload.Dir, nil
+	environment, err := resolveSecretEnvironment(payload.Env, payload.SecretEnv, h.options.Secrets)
+	if err != nil {
+		return "", nil, nil, "", err
+	}
+	return command, args, environment, payload.Dir, nil
+}
+
+func resolveSecretEnvironment(values, references, secrets map[string]string) (map[string]string, error) {
+	result := make(map[string]string, len(values)+len(references))
+	for key, value := range values {
+		result[key] = value
+	}
+	for environmentKey, secretKey := range references {
+		if !taskEnvironmentKey(environmentKey) {
+			return nil, errors.New("runtime secret environment variable name is invalid")
+		}
+		if _, exists := result[environmentKey]; exists {
+			return nil, errors.New("task environment and secret environment contain the same variable")
+		}
+		value, exists := secrets[strings.TrimSpace(secretKey)]
+		if !exists || strings.ContainsRune(value, '\x00') {
+			return nil, errors.New("requested runtime secret is unavailable")
+		}
+		result[environmentKey] = value
+	}
+	return result, nil
 }
 
 func scriptRuntime(kind string) (string, []string, error) {

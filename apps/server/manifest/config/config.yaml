@@ -41,8 +41,10 @@ configCenter:
 
 jobCenter:
   # 任务中心敏感配置 AES-GCM 密钥（16/24/32 字节）。下值仅供开发；生产必须用 VOGO_JOB_CENTER_AES_KEY 注入覆盖。
-  # 升级前需备份并在所有节点保持同一密钥；备份恢复依赖该密钥，轮换必须先完成协调迁移，禁止直接替换。
+  # 轮换时先提升 configAesKeyId，将旧 ID/密钥放入 configAesPreviousKeys；启动回填会把历史密文迁移到主密钥。
+  configAesKeyId: "v1"
   configAesKey: "12345678901234567890123456789012"
+  configAesPreviousKeys: {}
   schedulerIntervalMs: 1000
   # 调度时间在此宽限内视为正常 tick；超过后才应用 misfirePolicy，须不小于 schedulerIntervalMs。
   misfireGraceMs: 2000
@@ -80,9 +82,10 @@ jobCenter:
       tlsMode: "starttls"
       serverName: ""
 
-# Agent 独立 mTLS WebSocket 网关。默认关闭，不影响未部署 Agent 的开发环境；
-# 启用后服务端证书或私钥缺失会拒绝启动。客户端 CA 与签发私钥由 Agent 管理 UI 按运行环境维护。
-# 生产环境使用绝对路径，建议通过同名环境变量覆盖服务端证书路径。
+# Agent 独立 mTLS WebSocket 网关。默认关闭，不影响未部署 Agent 的开发环境。
+# 启用但缺少服务端证书时，管理 Server 仍会启动，Gateway 保持未就绪；平台管理员可随后在
+# Agent 管理 UI 上传完整证书链和私钥。客户端 CA 与签发私钥也由 UI 按运行环境维护。
+# tls 文件仅作为数据库尚无 Gateway 证书时的启动回退，生产环境使用绝对路径。
 agentManager:
   enabled: false
   address: ":8443"
@@ -93,11 +96,26 @@ agentManager:
   writeTimeoutSeconds: 10
   pingIntervalSeconds: 25
   shutdownTimeoutSeconds: 10
+  enrollment:
+    # 无票据首次接入按 TCP 来源地址限流；不信任代理转发头。
+    rateLimitPerMinute: 60
+    # 每个租户最多保留的待人工审批节点数。
+    pendingLimitPerTenant: 100
+  packaging:
+    # 预编译、已内嵌统一 SaaS 地址和 Server 根 CA 的 Agent 模板目录。
+    # 生产环境建议通过 VOGO_AGENT_TEMPLATE_DIR 指向只读目录。
+    templateDir: "./agents"
+    # 与模板二进制同步发布的版本号；也可用 VOGO_AGENT_TEMPLATE_VERSION 覆盖。
+    version: ""
   # Server 启动根密钥：只用于 AES-GCM 包装数据库中的 CA 私钥、UI 云认证材料和 plaintext 敏感配置。
   # 生产环境通过 VOGO_AGENT_MANAGER_AES_KEY 注入，不要把数据库中的 KMS 密文或云认证材料当作此根密钥。
   # 云 KMS 密文、认证方式和认证材料统一在“Agent 管理 / Agent 配置”UI 中按运行环境维护。
   encryption:
+    # HA 轮换分三次滚动发布：先让所有实例在 previousKeys 认识新密钥；再把新 keyId 提升为
+    # 主密钥并保留旧密钥；确认 Gateway、CA 和 Agent 配置中旧 keyId 已全部迁移后才移除旧密钥。
+    keyId: "v1"
     aesKey: "12345678901234567890123456789012"
+    previousKeys: {}
 
 payment:
   # 支付渠道配置 AES-GCM 加密 Key，长度必须为 16、24 或 32 字节。

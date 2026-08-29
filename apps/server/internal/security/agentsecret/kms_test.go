@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestKMSProviderDispatchAndErrorWrapping(t *testing.T) {
@@ -28,6 +30,101 @@ func TestKMSProviderDispatchAndErrorWrapping(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "aws KMS decrypt failed") {
 		t.Fatalf("provider error was not safely wrapped: %v", err)
 	}
+}
+
+func TestKMSProviderDispatchAppliesTimeoutAndPreservesCancellation(t *testing.T) {
+	original := kmsDecryptors["aws"]
+	t.Cleanup(func() { kmsDecryptors["aws"] = original })
+
+	kmsDecryptors["aws"] = func(ctx context.Context, _ KMSConfig, _ []byte) ([]byte, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Fatal("KMS decrypt context must have a deadline")
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 || remaining > kmsDecryptTimeout {
+			t.Fatalf("KMS decrypt deadline remaining = %s", remaining)
+		}
+		return nil, ctx.Err()
+	}
+	if _, err := decryptKMSKey(context.Background(), KMSConfig{Provider: "aws"}, nil); err != nil {
+		t.Fatalf("background dispatch failed: %v", err)
+	}
+
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := decryptKMSKey(canceledCtx, KMSConfig{Provider: "aws"}, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled dispatch error = %v, want context.Canceled", err)
+	}
+}
+
+func TestRegionalKMSDecryptorsHonorCanceledContext(t *testing.T) {
+	tests := map[string]struct {
+		decryptor kmsDecryptor
+		config    KMSConfig
+	}{
+		"Alibaba Cloud": {
+			decryptor: decryptAlibaba,
+			config: KMSConfig{Region: "cn-hangzhou", AuthMethod: "access_key", Auth: map[string]string{
+				"accessKeyId": "id", "accessKeySecret": "secret",
+			}},
+		},
+		"Tencent Cloud": {
+			decryptor: decryptTencent,
+			config: KMSConfig{Region: "ap-guangzhou", AuthMethod: "static", Auth: map[string]string{
+				"secretId": "id", "secretKey": "secret",
+			}},
+		},
+		"Huawei Cloud": {
+			decryptor: decryptHuawei,
+			config: KMSConfig{Region: "ap-southeast-3", AuthMethod: "static", Auth: map[string]string{
+				"accessKey": "id", "secretKey": "secret",
+			}},
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			startedAt := time.Now()
+			_, err := test.decryptor(ctx, test.config, []byte("ciphertext"))
+			if !errors.Is(err, context.Canceled) && (err == nil || !strings.Contains(strings.ToLower(err.Error()), "context canceled")) {
+				t.Fatalf("decrypt error = %v, want context.Canceled", err)
+			}
+			if elapsed := time.Since(startedAt); elapsed > time.Second {
+				t.Fatalf("canceled decrypt returned after %s", elapsed)
+			}
+		})
+	}
+}
+
+func TestKMSContextRoundTripperUsesCallerContext(t *testing.T) {
+	type contextKey struct{}
+	callerCtx, cancel := context.WithCancel(context.WithValue(context.Background(), contextKey{}, "caller"))
+	cancel()
+	transport := kmsContextRoundTripper{
+		ctx: callerCtx,
+		next: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			if request.Context().Value(contextKey{}) != "caller" {
+				t.Fatal("caller context value was not propagated")
+			}
+			return nil, request.Context().Err()
+		}),
+	}
+	request, err := http.NewRequest(http.MethodPost, "https://kms.invalid", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = transport.RoundTrip(request); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RoundTrip error = %v, want context.Canceled", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (function roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return function(request)
 }
 
 func TestKMSProviderPlaintextDecodingAndUnsupportedProvider(t *testing.T) {
@@ -69,16 +166,12 @@ func TestHuaweiAlgorithmWhitelist(t *testing.T) {
 func TestKMSAuthenticationMethodMatrix(t *testing.T) {
 	valid := []KMSConfig{
 		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret"}},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "profile", Auth: map[string]string{"profile": "production"}},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "web_identity", Auth: map[string]string{"roleArn": "arn:aws:iam::1:role/a", "tokenFilePath": "/var/run/token"}},
-		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "assume_role", Auth: map[string]string{"roleArn": "arn:aws:iam::1:role/a"}},
-		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": `{"type":"service_account"}`}},
+		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": testServiceAccountCredentialsJSON()}},
 		{Provider: "azure", VaultURL: "https://vault.vault.azure.net", KeyID: "key", AuthMethod: "client_secret", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "clientSecret": "secret"}},
 		{Provider: "azure", VaultURL: "https://vault.vault.azure.net", KeyID: "key", AuthMethod: "client_certificate", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "certificatePem": "pem"}},
-		{Provider: "azure", VaultURL: "https://vault.vault.azure.net", KeyID: "key", AuthMethod: "workload_identity", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "tokenFilePath": "/var/run/token"}},
-		{Provider: "azure", VaultURL: "https://vault.vault.azure.net", KeyID: "key", AuthMethod: "managed_identity"},
 		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "access_key", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret"}},
-		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "oidc_role_arn", Auth: map[string]string{"roleArn": "role", "oidcProviderArn": "provider", "oidcTokenFilePath": "/var/run/token"}},
+		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "sts", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret", "securityToken": "token"}},
+		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "ram_role_arn", Auth: map[string]string{"accessKeyId": "id", "accessKeySecret": "secret", "roleArn": "role"}},
 		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "static", Auth: map[string]string{"secretId": "id", "secretKey": "secret"}},
 		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "role_arn", Auth: map[string]string{"secretId": "id", "secretKey": "secret", "roleArn": "role"}},
 		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "static", Auth: map[string]string{"accessKey": "id", "secretKey": "secret"}},
@@ -86,12 +179,6 @@ func TestKMSAuthenticationMethodMatrix(t *testing.T) {
 	for _, config := range valid {
 		if err := ValidateKMSConfig(config); err != nil {
 			t.Errorf("valid %s/%s config rejected: %v", config.Provider, config.AuthMethod, err)
-		}
-	}
-	for _, provider := range []string{"aws", "gcp", "azure", "alibaba", "tencent", "huawei"} {
-		config := KMSConfig{Provider: provider, AuthMethod: "default", Region: "ap-southeast-1", KeyID: "key", VaultURL: "https://vault.vault.azure.net"}
-		if err := ValidateKMSConfig(config); err != nil {
-			t.Errorf("default %s authentication rejected: %v", provider, err)
 		}
 	}
 	invalid := []KMSConfig{
@@ -107,4 +194,44 @@ func TestKMSAuthenticationMethodMatrix(t *testing.T) {
 			t.Errorf("invalid %s/%s config accepted", config.Provider, config.AuthMethod)
 		}
 	}
+}
+
+func TestTenantKMSRejectsAmbientServerCredentialsAndCustomResourceLocations(t *testing.T) {
+	unsafe := []KMSConfig{
+		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "default"},
+		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "profile", Auth: map[string]string{"profile": "server-admin"}},
+		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "web_identity", Auth: map[string]string{"roleArn": "arn:aws:iam::1:role/a", "tokenFilePath": "/var/run/secrets/token"}},
+		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "assume_role", Auth: map[string]string{"roleArn": "arn:aws:iam::1:role/a"}},
+		{Provider: "aws", Region: "ap-southeast-1", Endpoint: "https://kms.proxy.invalid", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret"}},
+		{Provider: "aws", Region: "ap-southeast-1", AuthMethod: "static", Auth: map[string]string{"accessKeyId": "id", "secretAccessKey": "secret", "tokenFilePath": "/etc/passwd"}},
+		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "default"},
+		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": `{"type":"external_account","credential_source":{"file":"/var/run/token"}}`}},
+		{Provider: "gcp", KeyID: "projects/p/locations/l/keyRings/r/cryptoKeys/k", Endpoint: "https://kms.proxy.invalid", AuthMethod: "credentials_json", Auth: map[string]string{"credentialsJson": testServiceAccountCredentialsJSON()}},
+		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "default"},
+		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "workload_identity", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "tokenFilePath": "/var/run/token"}},
+		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "managed_identity"},
+		{Provider: "azure", VaultURL: "https://tenant.vault.azure.net", KeyID: "key", AuthMethod: "azure_cli"},
+		{Provider: "azure", VaultURL: "https://attacker.invalid", KeyID: "key", AuthMethod: "client_secret", Auth: map[string]string{"tenantId": "tenant", "clientId": "client", "clientSecret": "secret"}},
+		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "default"},
+		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "oidc_role_arn", Auth: map[string]string{"roleArn": "role", "oidcProviderArn": "provider", "oidcTokenFilePath": "/var/run/token"}},
+		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "ecs_ram_role"},
+		{Provider: "alibaba", Region: "cn-hangzhou", AuthMethod: "credentials_uri", Auth: map[string]string{"credentialsUri": "https://metadata.invalid/credentials"}},
+		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "default"},
+		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "profile"},
+		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "cvm_role"},
+		{Provider: "tencent", Region: "ap-guangzhou", AuthMethod: "oidc_role_arn", Auth: map[string]string{"providerId": "provider", "webIdentityToken": "token", "roleArn": "role"}},
+		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "default"},
+		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "profile"},
+		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "metadata"},
+		{Provider: "huawei", Region: "ap-southeast-3", AuthMethod: "pod_identity"},
+	}
+	for _, config := range unsafe {
+		if err := ValidateKMSConfig(config); err == nil {
+			t.Errorf("unsafe tenant KMS config was accepted: %s/%s", config.Provider, config.AuthMethod)
+		}
+	}
+}
+
+func testServiceAccountCredentialsJSON() string {
+	return `{"type":"service_account","client_email":"kms@example.iam.gserviceaccount.com","private_key":"pem","token_uri":"https://oauth2.googleapis.com/token"}`
 }

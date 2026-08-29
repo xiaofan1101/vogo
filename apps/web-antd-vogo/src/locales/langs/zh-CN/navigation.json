@@ -229,6 +229,7 @@
   "AgentConnectionList": "查看 Agent 连接",
   "AgentConfigurationList": "查看 Agent 配置",
   "AgentConfigurationManage": "管理 Agent 配置",
+  "AgentConfigurationPackage": "下载 Agent 安装包",
   "AgentCertificateAuthorityManage": "管理 mTLS CA",
   "AgentDiagnosticList": "查看性能诊断",
   "JobCenterExecutionList": "查看执行记录",

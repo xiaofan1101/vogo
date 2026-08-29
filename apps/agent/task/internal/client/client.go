@@ -3,12 +3,16 @@ package client
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"sync"
+	"time"
 
+	agentlogging "vogo-agent-client/logging"
 	wsprotocol "vogo-agent-client/protocol"
 	"vogo-agent-client/transport"
 	"vogo-task-agent/internal/config"
@@ -16,29 +20,58 @@ import (
 )
 
 type Client struct {
-	transport *transport.Client
-	commands  chan protocol.Command
-	start     sync.Once
+	transport        *transport.Client
+	commands         chan protocol.Command
+	logger           agentlogging.Logger
+	start            sync.Once
+	nextRenewalDelay func(time.Time) (time.Duration, error)
+	renewCredentials func(context.Context) error
+	reconnect        func()
+	renewalRetry     time.Duration
 }
 
 const (
-	messageReportRegister   = "report.register"
-	messageReportHeartbeat  = "report.heartbeat"
-	messageTaskPoll         = "task.poll"
-	messageReportStart      = "report.start"
-	messageReportRenew      = "report.renew"
-	messageLogAppend        = "log.append"
-	messageReportComplete   = "report.complete"
-	messageControlAck       = "control.command.ack"
-	messageControlCommand   = "control.command"
-	messageConfigGet        = "config.get"
-	messageDiagnosticReport = "diagnostic.report"
+	messageReportRegister          = "report.register"
+	messageReportHeartbeat         = "report.heartbeat"
+	messageTaskPoll                = "task.poll"
+	messageReportStart             = "report.start"
+	messageReportRenew             = "report.renew"
+	messageLogAppend               = "log.append"
+	messageReportComplete          = "report.complete"
+	messageControlAck              = "control.command.ack"
+	messageControlCommand          = "control.command"
+	messageConfigGet               = "config.get"
+	messageDiagnosticReport        = "diagnostic.report"
+	credentialRenewalCheckInterval = time.Hour
+	maximumCredentialRenewalRetry  = 5 * time.Minute
 )
 
-func New(cfg config.ServerConfig, tenantID, environment, machineID, agentID string) (*Client, error) {
+func New(cfg config.ServerConfig, tenantID, environment, machineID, agentID string, loggers ...agentlogging.Logger) (*Client, error) {
 	tlsConfig, err := buildTLSConfig(cfg.TLS)
 	if err != nil {
 		return nil, err
+	}
+	reloadCertificate := tlsConfig.GetClientCertificate
+	tlsConfig.GetClientCertificate = func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		certificate, loadErr := reloadCertificate(info)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		if len(certificate.Certificate) == 0 {
+			return nil, errors.New("reloaded TLS client certificate chain is empty")
+		}
+		leaf, parseErr := x509.ParseCertificate(certificate.Certificate[0])
+		if parseErr != nil {
+			return nil, fmt.Errorf("parse reloaded TLS client certificate: %w", parseErr)
+		}
+		if identityErr := validateCertificateIdentity(leaf, tenantID, environment, machineID, agentID); identityErr != nil {
+			return nil, identityErr
+		}
+		return certificate, nil
+	}
+	logger := agentlogging.Default()
+	if len(loggers) > 0 && loggers[0] != nil {
+		logger = loggers[0]
 	}
 	connection, err := transport.New(transport.Config{
 		URL:             cfg.URL,
@@ -59,17 +92,33 @@ func New(cfg config.ServerConfig, tenantID, environment, machineID, agentID stri
 		PongTimeout:     cfg.PongTimeout,
 		WriteTimeout:    cfg.WriteTimeout,
 		MaxMessageBytes: cfg.MaxMessageBytes,
+		Logger:          logger,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &Client{transport: connection, commands: make(chan protocol.Command, protocol.MaxControlCommands)}, nil
+	retry := cfg.ReconnectMin
+	if retry < 5*time.Second {
+		retry = 5 * time.Second
+	}
+	client := &Client{
+		transport: connection, commands: make(chan protocol.Command, protocol.MaxControlCommands), logger: logger,
+		renewalRetry: retry, reconnect: connection.Reconnect,
+	}
+	client.nextRenewalDelay = func(now time.Time) (time.Duration, error) {
+		return nextCredentialRenewalDelay(cfg.TLS, now)
+	}
+	client.renewCredentials = func(ctx context.Context) error {
+		return EnsureCredentials(ctx, cfg, tenantID, environment, machineID, agentID)
+	}
+	return client, nil
 }
 
 func (c *Client) Start(ctx context.Context) {
 	c.start.Do(func() {
 		c.transport.Start(ctx)
 		go c.mapCommands(ctx)
+		go c.credentialRenewalLoop(ctx)
 	})
 }
 
@@ -84,13 +133,7 @@ func (c *Client) mapCommands(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case envelope := <-c.transport.Pushes(wsprotocol.ChannelControl):
-			if envelope.Type != messageControlCommand {
-				continue
-			}
-			var command protocol.Command
-			if err := decodeStrict(envelope.Payload, &command); err != nil {
-				continue
-			}
+			command := c.decodeControlEnvelope(envelope)
 			select {
 			case c.commands <- command:
 			case <-ctx.Done():
@@ -98,6 +141,108 @@ func (c *Client) mapCommands(ctx context.Context) {
 			}
 		}
 	}
+}
+
+func (c *Client) decodeControlEnvelope(envelope wsprotocol.Envelope) protocol.Command {
+	commandID := strings.TrimSpace(envelope.ID)
+	var identity struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(envelope.Payload, &identity); err == nil && strings.TrimSpace(identity.ID) != "" {
+		commandID = strings.TrimSpace(identity.ID)
+	}
+	failure := func(message string, err error) protocol.Command {
+		c.logger.Error(message, "envelopeId", logIdentifier(envelope.ID), "messageType", envelope.Type, "error", err)
+		return protocol.Command{ID: commandID, ValidationError: "invalid control command"}
+	}
+	if envelope.Type != messageControlCommand {
+		return failure("reject unexpected control message", fmt.Errorf("unexpected control message type %q", envelope.Type))
+	}
+	var command protocol.Command
+	if err := decodeStrict(envelope.Payload, &command); err != nil {
+		return failure("decode control command failed", err)
+	}
+	if strings.TrimSpace(command.ID) == "" || strings.TrimSpace(command.Type) == "" {
+		return failure("validate control command failed", errors.New("control command id and type are required"))
+	}
+	if command.Type == protocol.CommandCancel && strings.TrimSpace(command.AttemptID) == "" {
+		return failure("validate control command failed", errors.New("cancel command attempt id is required"))
+	}
+	return command
+}
+
+func (c *Client) credentialRenewalLoop(ctx context.Context) {
+	if c.nextRenewalDelay == nil || c.renewCredentials == nil || c.reconnect == nil {
+		return
+	}
+	retry := c.renewalRetry
+	if retry <= 0 {
+		retry = 5 * time.Second
+	}
+	for ctx.Err() == nil {
+		delay, err := c.nextRenewalDelay(time.Now().UTC())
+		if err != nil {
+			c.logger.Error("inspect Agent certificate renewal deadline failed", "error", err)
+			if !waitContext(ctx, retry) {
+				return
+			}
+			retry = nextCredentialRenewalRetry(retry)
+			continue
+		}
+		if delay > credentialRenewalCheckInterval {
+			if !waitContext(ctx, credentialRenewalCheckInterval) {
+				return
+			}
+			continue
+		}
+		if delay > 0 && !waitContext(ctx, delay) {
+			return
+		}
+		if err = c.renewCredentials(ctx); err != nil {
+			c.logger.Error("renew Agent certificate failed", "error", err)
+			if !waitContext(ctx, retry) {
+				return
+			}
+			retry = nextCredentialRenewalRetry(retry)
+			continue
+		}
+		retry = c.renewalRetry
+		c.logger.Info("Agent certificate renewed; reconnecting purpose channels")
+		c.reconnect()
+	}
+}
+
+func nextCredentialRenewalRetry(current time.Duration) time.Duration {
+	if current <= 0 {
+		return 5 * time.Second
+	}
+	next := current * 2
+	if next > maximumCredentialRenewalRetry {
+		return maximumCredentialRenewalRetry
+	}
+	return next
+}
+
+func waitContext(ctx context.Context, delay time.Duration) bool {
+	if delay <= 0 {
+		return ctx.Err() == nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func logIdentifier(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) > 128 {
+		return value[:128] + "..."
+	}
+	return value
 }
 
 func (c *Client) Register(ctx context.Context, request protocol.RegisterRequest) (protocol.RegisterResponse, error) {
@@ -152,12 +297,15 @@ func (c *Client) ReportDiagnostic(ctx context.Context, report protocol.Diagnosti
 
 func (c *Client) TransportStats() protocol.TransportStats {
 	stats := c.transport.Stats()
-	return protocol.TransportStats{ReconnectCount: stats.ReconnectCount, WebsocketRTTMs: stats.WebsocketRTTMs}
+	return protocol.TransportStats{
+		ReconnectCount: stats.ReconnectCount, WebsocketRTTMs: stats.WebsocketRTTMs,
+		QueueDepth: stats.QueueDepth + len(c.commands),
+	}
 }
 
 func buildTLSConfig(cfg config.TLSConfig) (*tls.Config, error) {
-	if strings.TrimSpace(cfg.CAFile) == "" || strings.TrimSpace(cfg.CertFile) == "" || strings.TrimSpace(cfg.KeyFile) == "" {
-		return nil, errors.New("mTLS caFile, certFile and keyFile are required")
+	if len(cfg.CAPEM) == 0 || strings.TrimSpace(cfg.CertFile) == "" || strings.TrimSpace(cfg.KeyFile) == "" {
+		return nil, errors.New("embedded Server CA, certFile and keyFile are required for mTLS")
 	}
 	result, err := buildServerTLSConfig(cfg)
 	if err != nil {
@@ -168,6 +316,13 @@ func buildTLSConfig(cfg config.TLSConfig) (*tls.Config, error) {
 		return nil, fmt.Errorf("load TLS client certificate: %w", err)
 	}
 	result.Certificates = []tls.Certificate{certificate}
+	result.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		rotated, loadErr := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
+		if loadErr != nil {
+			return nil, fmt.Errorf("reload TLS client certificate: %w", loadErr)
+		}
+		return &rotated, nil
+	}
 	return result, nil
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -32,7 +32,7 @@ const filters = reactive({
   status: undefined as AlertDeliveryStatus | undefined,
 });
 
-const columns = [
+const columns = computed(() => [
   { dataIndex: 'ruleName', title: $t('task-center.alertEvents.rule'), width: 180 },
   { dataIndex: 'jobName', title: $t('task-center.alertEvents.job'), width: 220 },
   { dataIndex: 'executionId', title: $t('task-center.alertEvents.execution'), width: 190 },
@@ -45,11 +45,20 @@ const columns = [
   { dataIndex: 'sentAt', title: $t('task-center.alertEvents.sentAt'), width: 180 },
   { dataIndex: 'errorMessage', title: $t('task-center.alertEvents.error'), width: 220 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 90 },
-];
+]);
 
-async function loadRules() {
-  const result = await getAlertRulesApi({ page: 1, pageSize: 200 });
-  rules.value = result.items;
+async function loadAllRules() {
+  const items: JobCenterApi.AlertRule[] = [];
+  let page = 1;
+  let total = 1;
+  while (items.length < total) {
+    const result = await getAlertRulesApi({ page, pageSize: 100 });
+    items.push(...result.items);
+    total = result.total;
+    if (result.items.length === 0) break;
+    page += 1;
+  }
+  rules.value = items;
 }
 
 async function loadData() {
@@ -108,7 +117,7 @@ function retry(record: JobCenterApi.AlertEvent) {
 
 onMounted(async () => {
   try {
-    await Promise.all([loadRules(), loadData()]);
+    await Promise.all([loadAllRules(), loadData()]);
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
   }

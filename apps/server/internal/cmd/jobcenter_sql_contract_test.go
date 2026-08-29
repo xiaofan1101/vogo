@@ -83,6 +83,7 @@ func TestAgentManagerAndJobCenterMenusAreSeeded(t *testing.T) {
 			"#/views/agent-manager/diagnostics/index.vue",
 			"'agent-manager:environment:manage'", "'agent-manager:node:list'",
 			"'agent-manager:configuration:manage'", "'agent-manager:ca:manage'",
+			"'agent-manager:configuration:package'", "'AgentConfigurationPackage'",
 			"'agent-manager:diagnostic:list'", "'job-center:job:script'",
 			"'JobCenterAlertList', '查看告警规则与投递记录'",
 			"'JobCenterConfiguration', 'Task Agent 配置', '/task-center/configuration'",

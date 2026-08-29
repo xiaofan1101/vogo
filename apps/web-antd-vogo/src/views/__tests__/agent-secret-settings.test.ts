@@ -14,7 +14,7 @@ const cloudItem = (
 ): AgentManagerApi.SecretSettingSaveParams => {
   const item: AgentManagerApi.SecretSettingSaveParams = {
     authConfigured: true,
-    authMethod: 'default',
+    authMethod: authMethods[provider][0]?.value,
     ciphertext: 'Y2lwaGVydGV4dA==',
     configured: true,
     key: `${provider}.secret`,
@@ -29,7 +29,7 @@ const cloudItem = (
 };
 
 describe('Agent sensitive setting editor contracts', () => {
-  it('covers every cloud provider with an explicit default authentication selection', () => {
+  it('exposes only the tenant-safe explicit credential allowlist', () => {
     expect(secretProviders).toEqual([
       'plaintext',
       'aws',
@@ -39,13 +39,54 @@ describe('Agent sensitive setting editor contracts', () => {
       'tencent',
       'huawei',
     ]);
+    expect(
+      Object.fromEntries(
+        Object.entries(authMethods).map(([provider, methods]) => [
+          provider,
+          methods.map((method) => method.value),
+        ]),
+      ),
+    ).toEqual({
+      alibaba: ['access_key', 'sts', 'ram_role_arn'],
+      aws: ['static'],
+      azure: ['client_secret', 'client_certificate'],
+      gcp: ['credentials_json'],
+      huawei: ['static'],
+      tencent: ['static', 'role_arn'],
+    });
     for (const provider of secretProviders.filter(
       (value): value is Exclude<AgentManagerApi.SecretProvider, 'plaintext'> =>
         value !== 'plaintext',
     )) {
-      expect(authMethods[provider].some((method) => method.value === 'default')).toBe(true);
+      expect(authMethods[provider].every((method) => method.credentialSource === 'explicit')).toBe(
+        true,
+      );
+      expect(kmsFields[provider].some((field) => field.key === 'endpoint')).toBe(false);
       expect(validateSecretSettings([cloudItem(provider)])).toBeUndefined();
     }
+  });
+
+  it('rejects custom endpoints and non-official credential inputs before save', () => {
+    expect(validateSecretSettings([{ ...cloudItem('aws'), endpoint: 'https://localhost' }])).toBe(
+      'customEndpointNotAllowed',
+    );
+    expect(
+      validateSecretSettings([
+        { ...cloudItem('azure'), vaultUrl: 'https://attacker.example/vault' },
+      ]),
+    ).toBe('azureVaultUrlInvalid');
+    expect(
+      validateSecretSettings([
+        {
+          ...cloudItem('gcp'),
+          authConfig: { credentialsJson: '{"type":"external_account"}' },
+          authConfigured: false,
+        },
+      ]),
+    ).toBe('gcpServiceAccountCredentialsInvalid');
+    expect(validateSecretSettings([{ ...cloudItem('aws'), authMethod: 'profile' }])).toBe(
+      'authMethodRequired',
+    );
   });
 
   it('requires write-only values for new plaintext and explicit cloud credentials', () => {

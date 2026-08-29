@@ -229,6 +229,7 @@
   "AgentConnectionList": "View Agent Connections",
   "AgentConfigurationList": "View Agent Configuration",
   "AgentConfigurationManage": "Manage Agent Configuration",
+  "AgentConfigurationPackage": "Download Agent Package",
   "AgentCertificateAuthorityManage": "Manage mTLS CAs",
   "AgentDiagnosticList": "View Performance Diagnostics",
   "JobCenterExecutionList": "View Execution Records",

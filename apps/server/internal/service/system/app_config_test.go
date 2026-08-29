@@ -48,6 +48,35 @@ func TestAppConfigGetByKeyRequiresOnlyConfigKey(t *testing.T) {
 	})
 }
 
+func TestInternalAppConfigKeysAreNeverExposedByGenericAPI(t *testing.T) {
+	if !isInternalAppConfigKey("__vogo.internal.agent_manager.gateway_tls") {
+		t.Fatal("Agent gateway TLS storage key was not classified as internal")
+	}
+	if isInternalAppConfigKey("portal.title") {
+		t.Fatal("ordinary application configuration was classified as internal")
+	}
+	source, err := os.ReadFile("app_config.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract := string(source)
+	for _, required := range []string{
+		"LEFT(LOWER(config_key), ?) <> ?",
+		"if isInternalAppConfigKey(configKey)",
+		"if isInternalAppConfigKey(existingKey.String())",
+		"LEFT(LOWER(config_key), ?) = ?",
+	} {
+		if !strings.Contains(contract, required) {
+			t.Fatalf("generic AppConfig service is missing reserved-key protection %q", required)
+		}
+	}
+	for _, ordinary := range []string{"_xvogo.internal.gateway", "__vogoXinternal.gateway", "portal.title"} {
+		if isInternalAppConfigKey(ordinary) {
+			t.Fatalf("ordinary near-prefix key %q was hidden", ordinary)
+		}
+	}
+}
+
 func TestInitialSqlSeparatesSystemConfigAndAppConfigMenu(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		content, err := os.ReadFile(serverRootPath(t, "manifest", "sql", "shared.sql"))

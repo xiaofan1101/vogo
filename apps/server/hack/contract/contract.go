@@ -43,7 +43,7 @@ var (
 	typePattern       = regexp.MustCompile(`^type\s+(\w+Req)\s+struct\s+\{`)
 	metaPattern       = regexp.MustCompile("`[^`]*path:\"([^\"]+)\"[^`]*method:\"([^\"]+)\"[^`]*tags:\"([^\"]*)\"[^`]*summary:\"([^\"]*)\"[^`]*`")
 	controllerPattern = regexp.MustCompile(`^var\s+(\w+)\s*=\s*(c\w+)\{\}`)
-	methodPattern     = regexp.MustCompile(`^func\s+\(\w+\s+\*(c\w+)\)\s+(\w+)\s*\(\s*ctx\s+context\.Context,\s*req\s+\*\w+\.(\w+Req)\)`)
+	methodPattern     = regexp.MustCompile(`^func\s+\(\w+\s+\*(c\w+)\)\s+(\w+)\s*\(\s*ctx\s+context\.Context,\s*[A-Za-z_]\w*\s+\*\w+\.(\w+Req)\)`)
 	groupPattern      = regexp.MustCompile(`(?:s|group)\.Group\("([^"]+)"`)
 	bindPattern       = regexp.MustCompile(`group\.Bind\((?:\w+\.)?(\w+)\.(\w+)\)`)
 	permissionPattern = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)

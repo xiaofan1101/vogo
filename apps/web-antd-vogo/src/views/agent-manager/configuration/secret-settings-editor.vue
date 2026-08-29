@@ -10,9 +10,12 @@ import { authDefinition, authMethods, kmsFields, secretProviders } from './secre
 defineOptions({ name: 'AgentSecretSettingsEditor' });
 
 const props = defineProps<{
+  configurationId?: string;
   modelValue: AgentManagerApi.SecretSettingSaveParams[];
+  testingKey?: string;
 }>();
 const emit = defineEmits<{
+  test: [value: AgentManagerApi.SecretSettingSaveParams];
   'update:modelValue': [value: AgentManagerApi.SecretSettingSaveParams[]];
 }>();
 
@@ -70,7 +73,7 @@ function changeProvider(index: number, provider: AgentManagerApi.SecretProvider)
   replace(index, {
     authConfigured: false,
     authConfig: {},
-    authMethod: provider === 'plaintext' ? undefined : 'default',
+    authMethod: provider === 'plaintext' ? undefined : authMethods[provider][0]?.value,
     configured: false,
     key: items.value[index]?.key ?? '',
     provider,
@@ -94,6 +97,10 @@ function methodOptions(provider: AgentManagerApi.SecretProvider) {
     label: $t(`agent-manager.secret.authMethods.${item.value}`),
     value: item.value,
   }));
+}
+
+function test(item: AgentManagerApi.SecretSettingSaveParams) {
+  emit('test', item);
 }
 </script>
 
@@ -182,24 +189,51 @@ function methodOptions(provider: AgentManagerApi.SecretProvider) {
               />
             </a-form-item>
           </div>
+          <a-alert
+            v-if="item.provider === 'azure'"
+            class="mb-3"
+            :message="$t('agent-manager.secret.azureVaultOnlyHint')"
+            show-icon
+            type="info"
+          />
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs text-muted-foreground">
+              {{ $t('agent-manager.secret.testSavedHint') }}
+            </span>
+            <a-button
+              :disabled="!configurationId || !item.configured || !item.key"
+              :loading="testingKey === item.key"
+              size="small"
+              @click="test(item)"
+            >
+              {{ $t('agent-manager.secret.testAuthenticationAndDecryption') }}
+            </a-button>
+          </div>
 
           <a-divider orientation="left">{{ $t('agent-manager.secret.authentication') }}</a-divider>
+          <a-alert
+            class="mb-3"
+            :message="$t('agent-manager.secret.explicitAuthOnlyHint')"
+            show-icon
+            type="warning"
+          />
           <a-form-item :label="$t('agent-manager.secret.authMethod')" required>
             <a-select
               :options="methodOptions(item.provider)"
-              :value="item.authMethod || 'default'"
+              :placeholder="$t('agent-manager.secret.authMethodPlaceholder')"
+              :value="item.authMethod"
               @update:value="(value: string) => changeAuthMethod(index, value)"
             />
           </a-form-item>
           <a-alert
-            v-if="(item.authMethod || 'default') === 'default'"
+            v-if="item.provider === 'gcp'"
             class="mb-3"
-            :message="$t('agent-manager.secret.defaultAuthHint')"
+            :message="$t('agent-manager.secret.gcpServiceAccountOnlyHint')"
             show-icon
-            type="warning"
+            type="info"
           />
           <a-alert
-            v-else-if="item.authConfigured"
+            v-if="item.authConfigured"
             class="mb-3"
             :message="$t('agent-manager.secret.authKeepHint')"
             show-icon

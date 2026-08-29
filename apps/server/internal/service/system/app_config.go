@@ -20,6 +20,10 @@ import (
 
 type sAppConfig struct{}
 
+const internalAppConfigPrefix = "__vogo.internal."
+
+const internalAppConfigPrefixLength = len(internalAppConfigPrefix)
+
 var appConfigService = &sAppConfig{}
 
 func AppConfig() *sAppConfig {
@@ -29,7 +33,7 @@ func AppConfig() *sAppConfig {
 // List 获取应用配置分页列表
 func (s *sAppConfig) List(ctx context.Context, in model.AppConfigListInput) (*model.AppConfigListOutput, error) {
 	buildModel := func() *gdb.Model {
-		model := dao.AppConfig.Ctx(ctx)
+		model := dao.AppConfig.Ctx(ctx).Where("LEFT(LOWER(config_key), ?) <> ?", internalAppConfigPrefixLength, internalAppConfigPrefix)
 		if in.ConfigKey != "" {
 			model = model.Where("config_key ILIKE ?", "%"+in.ConfigKey+"%")
 		}
@@ -61,8 +65,18 @@ func (s *sAppConfig) Edit(ctx context.Context, in model.AppConfigEditInput) erro
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
 	configKey := strings.TrimSpace(in.ConfigKey)
+	if isInternalAppConfigKey(configKey) {
+		return internalAppConfigAccessError()
+	}
 
 	if in.Id > 0 {
+		existingKey, err := dao.AppConfig.Ctx(ctx).Fields("config_key").Where("id", in.Id).Value()
+		if err != nil {
+			return err
+		}
+		if isInternalAppConfigKey(existingKey.String()) {
+			return internalAppConfigAccessError()
+		}
 		exists, err := s.configKeyExists(ctx, configKey, in.Id)
 		if err != nil {
 			return err
@@ -117,6 +131,14 @@ func (s *sAppConfig) Edit(ctx context.Context, in model.AppConfigEditInput) erro
 func (s *sAppConfig) Delete(ctx context.Context, ids []int64) error {
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	reserved, err := dao.AppConfig.Ctx(ctx).WhereIn("id", ids).
+		Where("LEFT(LOWER(config_key), ?) = ?", internalAppConfigPrefixLength, internalAppConfigPrefix).Count()
+	if err != nil {
+		return err
+	}
+	if reserved > 0 {
+		return internalAppConfigAccessError()
+	}
 
 	for _, id := range ids {
 		if _, err := dao.AppConfig.Ctx(ctx).
@@ -134,6 +156,9 @@ func (s *sAppConfig) Delete(ctx context.Context, ids []int64) error {
 
 // GetByKey 根据配置键获取应用配置值。该方法不依赖 HTTP 请求上下文，适合业务代码直接读取运行配置。
 func (s *sAppConfig) GetByKey(ctx context.Context, configKey string) (string, error) {
+	if isInternalAppConfigKey(configKey) {
+		return "", internalAppConfigAccessError()
+	}
 	val, err := dao.AppConfig.Ctx(ctx).
 		Fields("config_value").
 		Where("config_key", strings.TrimSpace(configKey)).
@@ -143,6 +168,14 @@ func (s *sAppConfig) GetByKey(ctx context.Context, configKey string) (string, er
 		return "", err
 	}
 	return val.String(), nil
+}
+
+func isInternalAppConfigKey(configKey string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(configKey)), internalAppConfigPrefix)
+}
+
+func internalAppConfigAccessError() error {
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "内部应用配置不能通过通用接口访问")
 }
 
 func (s *sAppConfig) configKeyExists(ctx context.Context, configKey string, excludeId int64) (bool, error) {

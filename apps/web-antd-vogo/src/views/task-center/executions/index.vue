@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { Dayjs } from 'dayjs';
+
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -8,6 +10,7 @@ import { message, Modal } from 'ant-design-vue';
 import {
   cancelExecutionApi,
   type ExecutionStatus,
+  type ExecutionTriggerType,
   getExecutionsApi,
   getJobOptionsApi,
   type JobCenterApi,
@@ -28,13 +31,15 @@ const executions = ref<JobCenterApi.Execution[]>([]);
 const jobs = ref<JobCenterApi.JobOption[]>([]);
 const currentExecution = ref<JobCenterApi.Execution>();
 const detailOpen = ref(false);
+const startedRange = ref<[Dayjs, Dayjs]>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   jobId: undefined as string | undefined,
   status: undefined as ExecutionStatus | undefined,
+  triggerType: undefined as ExecutionTriggerType | undefined,
 });
 
-const columns = [
+const columns = computed(() => [
   { dataIndex: 'jobName', title: $t('task-center.executions.job'), width: 230 },
   { dataIndex: 'triggerType', title: $t('task-center.executions.triggerType'), width: 125 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 115 },
@@ -43,7 +48,7 @@ const columns = [
   { dataIndex: 'startedAt', title: $t('task-center.executions.startedAt'), width: 180 },
   { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 190 },
-];
+]);
 
 async function loadData() {
   loading.value = true;
@@ -53,7 +58,10 @@ async function loadData() {
       jobId: filters.jobId,
       page: pagination.current,
       pageSize: pagination.pageSize,
+      startedFrom: startedRange.value?.[0].toISOString(),
+      startedTo: startedRange.value?.[1].toISOString(),
       status: filters.status,
+      triggerType: filters.triggerType,
     });
     executions.value = data.items;
     pagination.total = data.total;
@@ -72,6 +80,8 @@ function search() {
 function reset() {
   filters.jobId = undefined;
   filters.status = undefined;
+  filters.triggerType = undefined;
+  startedRange.value = undefined;
   search();
 }
 
@@ -173,6 +183,21 @@ onMounted(async () => {
             allow-clear
             style="width: 150px"
           />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.executions.triggerType')">
+          <a-select
+            v-model:value="filters.triggerType"
+            :options="
+              ['cron', 'fixed_interval', 'fixed_delay', 'manual', 'api', 'parent', 'retry'].map(
+                (value) => ({ label: $t(`task-center.options.trigger.${value}`), value }),
+              )
+            "
+            allow-clear
+            style="width: 170px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.executions.startedRange')">
+          <a-range-picker v-model:value="startedRange" show-time />
         </a-form-item>
         <a-form-item>
           <a-space>

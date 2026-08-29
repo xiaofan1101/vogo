@@ -3,10 +3,12 @@ package agentsecret
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
-	"path/filepath"
 	"strings"
+	"time"
 
 	gcpkms "cloud.google.com/go/kms/apiv1"
 	"cloud.google.com/go/kms/apiv1/kmspb"
@@ -17,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awskms "github.com/aws/aws-sdk-go-v2/service/kms"
 	awstypes "github.com/aws/aws-sdk-go-v2/service/kms/types"
+	huaweiconfig "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/config"
 	huaweiregion "github.com/huaweicloud/huaweicloud-sdk-go-v3/core/region"
 	huaweikms "github.com/huaweicloud/huaweicloud-sdk-go-v3/services/kms/v2"
 	huaweimodel "github.com/huaweicloud/huaweicloud-sdk-go-v3/services/kms/v2/model"
@@ -26,6 +29,8 @@ import (
 )
 
 type kmsDecryptor func(context.Context, KMSConfig, []byte) ([]byte, error)
+
+const kmsDecryptTimeout = 30 * time.Second
 
 var kmsDecryptors = map[string]kmsDecryptor{
 	"aws":     decryptAWS,
@@ -42,7 +47,12 @@ func decryptKMSKey(ctx context.Context, config KMSConfig, ciphertext []byte) ([]
 	if !ok {
 		return nil, fmt.Errorf("unsupported Agent Manager KMS provider %q", config.Provider)
 	}
-	plaintext, err := decryptor(ctx, config, ciphertext)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	decryptCtx, cancel := context.WithTimeout(ctx, kmsDecryptTimeout)
+	defer cancel()
+	plaintext, err := decryptor(decryptCtx, config, ciphertext)
 	if err != nil {
 		return nil, fmt.Errorf("Agent Manager %s KMS decrypt failed: %w", provider, err)
 	}
@@ -70,98 +80,148 @@ func ValidateKMSConfig(config KMSConfig) error {
 	if config.Auth == nil {
 		config.Auth = map[string]string{}
 	}
-	if config.Endpoint != "" {
-		if err := validateHTTPSURL(config.Endpoint, "KMS endpoint"); err != nil {
-			return err
-		}
-	}
-	if value := strings.TrimSpace(config.Auth["stsEndpoint"]); value != "" {
-		if err := validateHTTPSURL(value, "STS endpoint"); err != nil {
-			return err
-		}
-	}
-	for _, field := range []string{"tokenFilePath", "oidcTokenFilePath"} {
-		if value := strings.TrimSpace(config.Auth[field]); value != "" && !filepath.IsAbs(value) {
-			return fmt.Errorf("%s must be an absolute Server file path", field)
-		}
+	if strings.TrimSpace(config.Endpoint) != "" {
+		return fmt.Errorf("tenant KMS custom endpoint is not allowed")
 	}
 	switch provider {
 	case "aws":
 		if strings.TrimSpace(config.Region) == "" {
 			return fmt.Errorf("AWS KMS region is required")
 		}
-		return validateAuthFields(provider, method, config.Auth, map[string][]string{
-			"default": {}, "static": {"accessKeyId", "secretAccessKey"}, "profile": {"profile"},
-			"web_identity": {"roleArn", "tokenFilePath"}, "assume_role": {"roleArn"},
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"static": {Required: []string{"accessKeyId", "secretAccessKey"}, Optional: []string{"sessionToken"}},
 		})
 	case "gcp":
 		if strings.TrimSpace(config.KeyID) == "" {
 			return fmt.Errorf("Google Cloud KMS keyId is required")
 		}
-		return validateAuthFields(provider, method, config.Auth, map[string][]string{
-			"default": {}, "credentials_json": {"credentialsJson"},
-		})
+		if err := validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"credentials_json": {Required: []string{"credentialsJson"}},
+		}); err != nil {
+			return err
+		}
+		return validateGCPServiceAccountCredentials(config.Auth["credentialsJson"])
 	case "azure":
-		if err := validateHTTPSURL(config.VaultURL, "Azure Key Vault URL"); err != nil {
+		if err := validateAzureVaultURL(config.VaultURL); err != nil {
 			return err
 		}
 		if strings.TrimSpace(config.KeyID) == "" {
 			return fmt.Errorf("Azure Key Vault keyId is required")
 		}
-		return validateAuthFields(provider, method, config.Auth, map[string][]string{
-			"default": {}, "client_secret": {"tenantId", "clientId", "clientSecret"},
-			"client_certificate": {"tenantId", "clientId", "certificatePem"},
-			"workload_identity":  {"tenantId", "clientId", "tokenFilePath"},
-			"managed_identity":   {}, "azure_cli": {}, "azure_developer_cli": {}, "azure_powershell": {},
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"client_secret": {
+				Required: []string{"tenantId", "clientId", "clientSecret"},
+			},
+			"client_certificate": {
+				Required: []string{"tenantId", "clientId", "certificatePem"}, Optional: []string{"certificatePassword"},
+			},
 		})
 	case "alibaba":
 		if strings.TrimSpace(config.Region) == "" {
 			return fmt.Errorf("Alibaba Cloud KMS region is required")
 		}
-		if method == "credentials_uri" {
-			if err := validateHTTPSURL(config.Auth["credentialsUri"], "Alibaba credentials URI"); err != nil {
-				return err
-			}
-		}
-		return validateAuthFields(provider, method, config.Auth, map[string][]string{
-			"default": {}, "access_key": {"accessKeyId", "accessKeySecret"},
-			"sts":           {"accessKeyId", "accessKeySecret", "securityToken"},
-			"ram_role_arn":  {"accessKeyId", "accessKeySecret", "roleArn"},
-			"oidc_role_arn": {"roleArn", "oidcProviderArn", "oidcTokenFilePath"},
-			"ecs_ram_role":  {}, "credentials_uri": {"credentialsUri"},
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"access_key": {Required: []string{"accessKeyId", "accessKeySecret"}},
+			"sts":        {Required: []string{"accessKeyId", "accessKeySecret", "securityToken"}},
+			"ram_role_arn": {
+				Required: []string{"accessKeyId", "accessKeySecret", "roleArn"},
+				Optional: []string{"roleSessionName", "externalId", "durationSeconds"},
+			},
 		})
 	case "tencent":
 		if strings.TrimSpace(config.Region) == "" {
 			return fmt.Errorf("Tencent Cloud KMS region is required")
 		}
-		return validateAuthFields(provider, method, config.Auth, map[string][]string{
-			"default": {}, "static": {"secretId", "secretKey"}, "profile": {}, "cvm_role": {},
-			"role_arn":      {"secretId", "secretKey", "roleArn"},
-			"oidc_role_arn": {"providerId", "webIdentityToken", "roleArn"},
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"static": {Required: []string{"secretId", "secretKey"}, Optional: []string{"token"}},
+			"role_arn": {
+				Required: []string{"secretId", "secretKey", "roleArn"},
+				Optional: []string{"roleSessionName", "durationSeconds"},
+			},
 		})
 	case "huawei":
-		if strings.TrimSpace(config.Region) == "" && strings.TrimSpace(config.Endpoint) == "" {
-			return fmt.Errorf("Huawei Cloud KMS region or endpoint is required")
+		if strings.TrimSpace(config.Region) == "" {
+			return fmt.Errorf("Huawei Cloud KMS region is required")
 		}
-		return validateAuthFields(provider, method, config.Auth, map[string][]string{
-			"default": {}, "static": {"accessKey", "secretKey"}, "profile": {}, "metadata": {}, "pod_identity": {},
+		return validateExplicitAuthFields(provider, method, config.Auth, map[string]kmsAuthFieldPolicy{
+			"static": {
+				Required: []string{"accessKey", "secretKey"}, Optional: []string{"securityToken", "projectId"},
+			},
 		})
 	default:
 		return fmt.Errorf("unsupported Agent Manager KMS provider %q", config.Provider)
 	}
 }
 
-func validateAuthFields(provider, method string, auth map[string]string, methods map[string][]string) error {
-	required, ok := methods[method]
+type kmsAuthFieldPolicy struct {
+	Required []string
+	Optional []string
+}
+
+func validateExplicitAuthFields(provider, method string, auth map[string]string, methods map[string]kmsAuthFieldPolicy) error {
+	policy, ok := methods[method]
 	if !ok {
-		return fmt.Errorf("unsupported %s KMS authentication method %q", provider, method)
+		return fmt.Errorf("tenant %s KMS authentication method %q is not allowed", provider, method)
 	}
-	for _, field := range required {
+	allowed := make(map[string]struct{}, len(policy.Required)+len(policy.Optional))
+	for _, field := range append(append([]string(nil), policy.Required...), policy.Optional...) {
+		allowed[field] = struct{}{}
+	}
+	for field := range auth {
+		if _, exists := allowed[field]; !exists {
+			return fmt.Errorf("tenant %s KMS authentication field %q is not allowed", provider, field)
+		}
+	}
+	for _, field := range policy.Required {
 		if strings.TrimSpace(auth[field]) == "" {
 			return fmt.Errorf("%s KMS authentication field %s is required", provider, field)
 		}
 	}
 	return nil
+}
+
+func validateGCPServiceAccountCredentials(value string) error {
+	var credentials struct {
+		Type        string `json:"type"`
+		ClientEmail string `json:"client_email"`
+		PrivateKey  string `json:"private_key"`
+		TokenURI    string `json:"token_uri"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(value)), &credentials); err != nil {
+		return fmt.Errorf("Google Cloud KMS credentialsJson must be valid JSON")
+	}
+	if credentials.Type != "service_account" || strings.TrimSpace(credentials.ClientEmail) == "" ||
+		strings.TrimSpace(credentials.PrivateKey) == "" || credentials.TokenURI != "https://oauth2.googleapis.com/token" {
+		return fmt.Errorf("Google Cloud KMS credentialsJson must contain explicit service-account credentials with the standard token URI")
+	}
+	return nil
+}
+
+func validateAzureVaultURL(value string) error {
+	parsed, err := url.Parse(strings.TrimSpace(value))
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Port() != "" ||
+		(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("Azure Key Vault URL must be an official absolute HTTPS vault URL")
+	}
+	host := strings.ToLower(parsed.Hostname())
+	for _, suffix := range []string{".vault.azure.net", ".vault.azure.cn", ".vault.usgovcloudapi.net", ".vault.microsoftazure.de"} {
+		if name := strings.TrimSuffix(host, suffix); name != host && validAzureVaultName(name) {
+			return nil
+		}
+	}
+	return fmt.Errorf("Azure Key Vault URL must use an official Azure vault domain")
+}
+
+func validAzureVaultName(value string) bool {
+	if value == "" || len(value) > 63 || strings.Contains(value, ".") || value[0] == '-' || value[len(value)-1] == '-' {
+		return false
+	}
+	for _, character := range value {
+		if (character < 'a' || character > 'z') && (character < '0' || character > '9') && character != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 func validateHTTPSURL(value, name string) error {
@@ -239,7 +299,7 @@ func decryptAzure(ctx context.Context, config KMSConfig, ciphertext []byte) ([]b
 	return result.Result, nil
 }
 
-func decryptAlibaba(_ context.Context, config KMSConfig, ciphertext []byte) ([]byte, error) {
+func decryptAlibaba(ctx context.Context, config KMSConfig, ciphertext []byte) ([]byte, error) {
 	if config.Region == "" {
 		return nil, fmt.Errorf("kms.region is required for Alibaba Cloud KMS")
 	}
@@ -255,7 +315,9 @@ func decryptAlibaba(_ context.Context, config KMSConfig, ciphertext []byte) ([]b
 	if err != nil {
 		return nil, err
 	}
-	result, err := client.Decrypt(&alikms.DecryptRequest{CiphertextBlob: dara.String(encodeProviderCiphertext(ciphertext))})
+	result, err := client.DecryptWithContext(ctx, &alikms.DecryptRequest{
+		CiphertextBlob: dara.String(encodeProviderCiphertext(ciphertext)),
+	}, &dara.RuntimeOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +327,7 @@ func decryptAlibaba(_ context.Context, config KMSConfig, ciphertext []byte) ([]b
 	return decodeProviderPlaintext(*result.Body.Plaintext)
 }
 
-func decryptTencent(_ context.Context, config KMSConfig, ciphertext []byte) ([]byte, error) {
+func decryptTencent(ctx context.Context, config KMSConfig, ciphertext []byte) ([]byte, error) {
 	if config.Region == "" {
 		return nil, fmt.Errorf("kms.region is required for Tencent Cloud KMS")
 	}
@@ -283,7 +345,7 @@ func decryptTencent(_ context.Context, config KMSConfig, ciphertext []byte) ([]b
 	}
 	request := tencentkms.NewDecryptRequest()
 	request.CiphertextBlob = stringPointer(encodeProviderCiphertext(ciphertext))
-	result, err := client.Decrypt(request)
+	result, err := client.DecryptWithContext(ctx, request)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +355,7 @@ func decryptTencent(_ context.Context, config KMSConfig, ciphertext []byte) ([]b
 	return decodeProviderPlaintext(*result.Response.Plaintext)
 }
 
-func decryptHuawei(_ context.Context, config KMSConfig, ciphertext []byte) ([]byte, error) {
+func decryptHuawei(ctx context.Context, config KMSConfig, ciphertext []byte) ([]byte, error) {
 	if config.Region == "" && config.Endpoint == "" {
 		return nil, fmt.Errorf("kms.region or kms.endpoint is required for Huawei Cloud KMS")
 	}
@@ -301,7 +363,7 @@ func decryptHuawei(_ context.Context, config KMSConfig, ciphertext []byte) ([]by
 	if err != nil {
 		return nil, err
 	}
-	builder := huaweikms.KmsClientBuilder().WithCredential(credential)
+	builder := huaweikms.KmsClientBuilder().WithCredential(credential).WithHttpConfig(huaweiKMSHTTPConfig(ctx))
 	if config.Endpoint != "" {
 		builder.WithRegion(huaweiregion.NewRegion(config.Region, config.Endpoint))
 	} else {
@@ -334,6 +396,25 @@ func decryptHuawei(_ context.Context, config KMSConfig, ciphertext []byte) ([]by
 		return nil, fmt.Errorf("Huawei Cloud KMS returned no plaintext")
 	}
 	return []byte(*result.PlainText), nil
+}
+
+type kmsContextRoundTripper struct {
+	ctx  context.Context
+	next http.RoundTripper
+}
+
+func (transport kmsContextRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	next := transport.next
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	return next.RoundTrip(request.Clone(transport.ctx))
+}
+
+func huaweiKMSHTTPConfig(ctx context.Context) *huaweiconfig.HttpConfig {
+	return huaweiconfig.DefaultHttpConfig().
+		WithTimeout(kmsDecryptTimeout).
+		WithHttpRoundTripper(kmsContextRoundTripper{ctx: ctx, next: http.DefaultTransport})
 }
 
 func huaweiAlgorithm(value string) (*huaweimodel.DecryptDataRequestBodyEncryptionAlgorithm, error) {

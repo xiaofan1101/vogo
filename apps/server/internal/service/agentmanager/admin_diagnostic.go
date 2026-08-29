@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -72,15 +73,22 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 		if err != nil {
 			return nil, err
 		}
+		unavailable := diagnosticUnavailableMetrics(metrics)
+		unavailableSet := make(map[string]struct{}, len(unavailable))
+		for _, name := range unavailable {
+			unavailableSet[name] = struct{}{}
+		}
 		items = append(items, agentmodel.DiagnosticItem{
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId, EnvironmentName: row.EnvironmentName,
 			NodeId: row.NodeId, AgentId: row.AgentId, AgentName: row.AgentName, AgentType: row.AgentType,
-			CollectedAt: formatDBTime(row.CollectedAt), CpuPercent: row.CpuPercent, MemoryBytes: row.MemoryBytes,
-			HeapBytes: row.HeapBytes, DiskFreeBytes: row.DiskFreeBytes, Goroutines: row.Goroutines,
-			GcPauseNs: row.GcPauseNs, OpenFds: row.OpenFds, RunningTasks: row.RunningTasks,
+			CollectedAt: formatDBTime(row.CollectedAt), CpuPercent: optionalFloat64(row.CpuPercent, unavailableSet, "cpuPercent"),
+			MemoryBytes: optionalInt64(row.MemoryBytes, unavailableSet, "memoryBytes"), HeapBytes: row.HeapBytes,
+			DiskFreeBytes: optionalInt64(row.DiskFreeBytes, unavailableSet, "diskFreeBytes"), Goroutines: row.Goroutines,
+			GcPauseNs: row.GcPauseNs, OpenFds: optionalInt(row.OpenFds, unavailableSet, "openFds"), RunningTasks: row.RunningTasks,
 			QueueDepth: row.QueueDepth, SpoolBytes: row.SpoolBytes, OutboxItems: row.OutboxItems,
 			DeadLetterItems: row.DeadLetterItems, ReconnectCount: row.ReconnectCount,
-			WebsocketRttMs: row.WebsocketRttMs, HandlerMetrics: metrics,
+			WebsocketRttMs:     optionalInt64(row.WebsocketRttMs, unavailableSet, "websocketRttMs"),
+			UnavailableMetrics: unavailable, HandlerMetrics: metrics,
 		})
 	}
 	return &agentmodel.DiagnosticListOutput{Items: items, Total: total}, nil
@@ -89,11 +97,33 @@ func (s *Service) DiagnosticList(ctx context.Context, input agentmodel.Diagnosti
 func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Identity, request agentmodel.ConfigGetRequest) (*agentmodel.ConfigGetResponse, error) {
 	var row entity.AgentConfiguration
 	var acknowledged bool
-	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+	keyring, err := s.encryptionKeyring(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
-				AgentType: identity.AgentType, Status: "enabled"}).Where("deleted_at IS NULL").Scan(&row)); err != nil {
+				AgentType: identity.AgentType, Status: "enabled"}).Where("deleted_at IS NULL").LockUpdate().Scan(&row)); err != nil {
 			return err
+		}
+		if row.Id > 0 {
+			settings, settingsErr := jsonObject(row.Settings)
+			if settingsErr != nil {
+				return settingsErr
+			}
+			rotatedSettings, rotated, rotationErr := rotateConfigurationSecretSettings(keyring, identity.TenantId, row.Id, settings)
+			if rotationErr != nil {
+				return rotationErr
+			}
+			if rotated {
+				row.Settings = gjson.New(rotatedSettings)
+				if _, updateErr := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+					Where(do.AgentConfiguration{Id: row.Id, TenantId: identity.TenantId}).
+					Data(do.AgentConfiguration{Settings: row.Settings}).Update(); updateErr != nil {
+					return updateErr
+				}
+			}
 		}
 		if row.Id > 0 && request.KnownRevision == row.Revision {
 			acknowledged = true
@@ -126,18 +156,13 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	if err != nil {
 		return nil, err
 	}
+	injectServerManagedTaskSettings(settings, row.MaxConcurrency)
 	if storedSecrets != nil {
-		masterKey, keyErr := s.encryptionKey(ctx)
-		if keyErr != nil {
-			return nil, keyErr
-		}
-		resolved, resolveErr := resolveSecretSettings(ctx, masterKey, identity.TenantId, row.Id, storedSecrets, agentsecret.DecryptKMS)
+		resolved, resolveErr := resolveSecretSettingsWithKeyring(ctx, keyring, identity.TenantId, row.Id, storedSecrets, agentsecret.DecryptKMS)
 		if resolveErr != nil {
 			return nil, resolveErr
 		}
-		for key, value := range resolved {
-			settings[key] = value
-		}
+		settings[runtimeSecretsKey] = resolved
 	}
 	if raw, marshalErr := json.Marshal(settings); marshalErr != nil || len(raw) > maxResolvedSettingsBytes {
 		return nil, fmt.Errorf("resolved Agent configuration exceeds 512 KiB")
@@ -145,8 +170,14 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	return &agentmodel.ConfigGetResponse{Revision: row.Revision, Changed: true, Settings: settings}, nil
 }
 
+func injectServerManagedTaskSettings(settings map[string]any, maxConcurrency int) {
+	delete(settings, "diagnosticRetentionDays")
+	settings["maxConcurrency"] = maxConcurrency
+}
+
 func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Identity, report agentmodel.DiagnosticReport) error {
-	if err := validateDiagnosticReport(report); err != nil {
+	metrics, err := diagnosticMetricsForStorage(report)
+	if err != nil {
 		return err
 	}
 	collectedAt := time.Now().UTC()
@@ -174,30 +205,147 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 		_, err := tx.Model(dao.AgentDiagnosticSample.Table()).Ctx(txCtx).Data(do.AgentDiagnosticSample{
 			Id: utility.GenID(), TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
 			NodeId: identity.AgentRecordId, AgentType: identity.AgentType, CollectedAt: gtime.New(collectedAt),
-			CpuPercent: report.CpuPercent, MemoryBytes: report.MemoryBytes, HeapBytes: report.HeapBytes,
-			DiskFreeBytes: report.DiskFreeBytes, Goroutines: report.Goroutines, GcPauseNs: report.GcPauseNs,
-			OpenFds: report.OpenFds, RunningTasks: report.RunningTasks, QueueDepth: report.QueueDepth,
+			CpuPercent: diagnosticFloat64(report.CpuPercent), MemoryBytes: diagnosticInt64(report.MemoryBytes), HeapBytes: report.HeapBytes,
+			DiskFreeBytes: diagnosticInt64(report.DiskFreeBytes), Goroutines: report.Goroutines, GcPauseNs: report.GcPauseNs,
+			OpenFds: diagnosticInt(report.OpenFds), RunningTasks: report.RunningTasks, QueueDepth: report.QueueDepth,
 			SpoolBytes: report.SpoolBytes, OutboxItems: report.OutboxItems, DeadLetterItems: report.DeadLetterItems,
-			ReconnectCount: report.ReconnectCount, WebsocketRttMs: report.WebsocketRttMs,
-			HandlerMetrics: gjson.New(report.HandlerMetrics),
+			ReconnectCount: report.ReconnectCount, WebsocketRttMs: diagnosticInt64(report.WebsocketRttMs),
+			HandlerMetrics: gjson.New(metrics),
 		}).Insert()
 		return err
 	})
 }
 
 func validateDiagnosticReport(report agentmodel.DiagnosticReport) error {
-	if report.CpuPercent < 0 || report.CpuPercent > 100 || report.MemoryBytes < 0 || report.HeapBytes < 0 ||
-		report.DiskFreeBytes < 0 || report.Goroutines < 0 || report.GcPauseNs < 0 || report.OpenFds < 0 ||
+	_, err := diagnosticMetricsForStorage(report)
+	return err
+}
+
+const diagnosticUnavailableMetricsKey = "__vogoUnavailableMetrics"
+
+var diagnosticOptionalMetrics = []string{"cpuPercent", "diskFreeBytes", "memoryBytes", "openFds", "websocketRttMs"}
+
+func diagnosticMetricsForStorage(report agentmodel.DiagnosticReport) (map[string]any, error) {
+	if (report.CpuPercent != nil && (*report.CpuPercent < 0 || *report.CpuPercent > 100)) ||
+		(report.MemoryBytes != nil && *report.MemoryBytes < 0) || report.HeapBytes < 0 ||
+		(report.DiskFreeBytes != nil && *report.DiskFreeBytes < 0) || report.Goroutines < 0 || report.GcPauseNs < 0 ||
+		(report.OpenFds != nil && *report.OpenFds < 0) ||
 		report.RunningTasks < 0 || report.QueueDepth < 0 || report.SpoolBytes < 0 || report.OutboxItems < 0 ||
-		report.DeadLetterItems < 0 || report.ReconnectCount < 0 || report.WebsocketRttMs < 0 {
-		return publicInputError("诊断指标不能为负数，CPU 使用率不能超过 100")
+		report.DeadLetterItems < 0 || report.ReconnectCount < 0 || (report.WebsocketRttMs != nil && *report.WebsocketRttMs < 0) {
+		return nil, publicInputError("诊断指标不能为负数，CPU 使用率不能超过 100")
 	}
-	if report.HandlerMetrics == nil {
-		report.HandlerMetrics = map[string]any{}
+	unavailable := make(map[string]struct{}, len(report.UnavailableMetrics))
+	for _, name := range report.UnavailableMetrics {
+		name = strings.TrimSpace(name)
+		if !containsDiagnosticMetric(diagnosticOptionalMetrics, name) {
+			return nil, publicInputError("诊断不可用指标名称无效")
+		}
+		if _, duplicated := unavailable[name]; duplicated {
+			return nil, publicInputError("诊断不可用指标不能重复")
+		}
+		unavailable[name] = struct{}{}
 	}
-	raw, err := json.Marshal(report.HandlerMetrics)
+	availability := map[string]bool{
+		"cpuPercent": report.CpuPercent != nil, "memoryBytes": report.MemoryBytes != nil,
+		"diskFreeBytes": report.DiskFreeBytes != nil, "openFds": report.OpenFds != nil,
+		"websocketRttMs": report.WebsocketRttMs != nil,
+	}
+	for _, name := range diagnosticOptionalMetrics {
+		_, markedUnavailable := unavailable[name]
+		if availability[name] == markedUnavailable {
+			return nil, publicInputError("诊断可选指标必须在数值与 unavailableMetrics 之间二选一")
+		}
+	}
+	metrics := make(map[string]any, len(report.HandlerMetrics)+1)
+	for key, value := range report.HandlerMetrics {
+		if key == diagnosticUnavailableMetricsKey {
+			return nil, publicInputError("处理器诊断指标包含 Server 保留字段")
+		}
+		metrics[key] = value
+	}
+	names := make([]string, 0, len(unavailable))
+	for name := range unavailable {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	metrics[diagnosticUnavailableMetricsKey] = names
+	raw, err := json.Marshal(metrics)
 	if err != nil || len(raw) > 64*1024 {
-		return publicInputError("处理器诊断指标必须是不超过 64 KiB 的 JSON 对象")
+		return nil, publicInputError("处理器诊断指标必须是不超过 64 KiB 的 JSON 对象")
 	}
-	return nil
+	return metrics, nil
+}
+
+func diagnosticUnavailableMetrics(metrics map[string]any) []string {
+	raw, exists := metrics[diagnosticUnavailableMetricsKey]
+	delete(metrics, diagnosticUnavailableMetricsKey)
+	if !exists {
+		return []string{}
+	}
+	items, ok := raw.([]any)
+	if !ok {
+		if stringsItems, valid := raw.([]string); valid {
+			result := append([]string(nil), stringsItems...)
+			sort.Strings(result)
+			return result
+		}
+		return []string{}
+	}
+	result := make([]string, 0, len(items))
+	for _, item := range items {
+		if name, valid := item.(string); valid && containsDiagnosticMetric(diagnosticOptionalMetrics, name) {
+			result = append(result, name)
+		}
+	}
+	sort.Strings(result)
+	return result
+}
+
+func containsDiagnosticMetric(items []string, name string) bool {
+	for _, item := range items {
+		if item == name {
+			return true
+		}
+	}
+	return false
+}
+
+func diagnosticFloat64(value *float64) float64 {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+func diagnosticInt64(value *int64) int64 {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+func diagnosticInt(value *int) int {
+	if value == nil {
+		return 0
+	}
+	return *value
+}
+
+func optionalFloat64(value float64, unavailable map[string]struct{}, name string) *float64 {
+	if _, missing := unavailable[name]; missing {
+		return nil
+	}
+	return &value
+}
+
+func optionalInt64(value int64, unavailable map[string]struct{}, name string) *int64 {
+	if _, missing := unavailable[name]; missing {
+		return nil
+	}
+	return &value
+}
+
+func optionalInt(value int, unavailable map[string]struct{}, name string) *int {
+	if _, missing := unavailable[name]; missing {
+		return nil
+	}
+	return &value
 }

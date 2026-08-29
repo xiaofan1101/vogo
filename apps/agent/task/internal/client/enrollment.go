@@ -14,12 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -112,9 +110,9 @@ func ValidateEnrollmentConfiguration(cfg config.ServerConfig, tenantID, machineI
 	if !cfg.AutomaticEnrollmentConfigured() {
 		return errors.New("server bearerTokenFile and TLS credential paths are required for automatic enrollment")
 	}
-	if strings.TrimSpace(cfg.BearerTokenFile) == "" || strings.TrimSpace(cfg.TLS.CAFile) == "" ||
+	if strings.TrimSpace(cfg.BearerTokenFile) == "" || len(cfg.TLS.CAPEM) == 0 ||
 		strings.TrimSpace(cfg.TLS.CertFile) == "" || strings.TrimSpace(cfg.TLS.KeyFile) == "" {
-		return errors.New("automatic enrollment requires bearerTokenFile and all TLS file paths")
+		return errors.New("automatic enrollment requires an embedded Server CA and writable bearerTokenFile, certFile and keyFile paths")
 	}
 	if err := protocol.ValidateAgentID(agentID); err != nil {
 		return err
@@ -124,11 +122,6 @@ func ValidateEnrollmentConfiguration(cfg config.ServerConfig, tenantID, machineI
 	}
 	if strings.TrimSpace(tenantID) == "" {
 		return errors.New("agent tenant ID is required for automatic enrollment")
-	}
-	if strings.TrimSpace(cfg.EnrollmentTokenFile) != "" {
-		if _, err := loadEnrollmentToken(cfg.EnrollmentTokenFile); err != nil {
-			return err
-		}
 	}
 	if _, err := buildServerTLSConfig(cfg.TLS); err != nil {
 		return err
@@ -173,6 +166,33 @@ func credentialsReady(cfg config.ServerConfig, tenantID, environment, machineID,
 	if err = validateCertificateIdentity(certificate, tenantID, environment, machineID, agentID); err != nil {
 		return false, err
 	}
+	renewBefore := certificateRenewBefore(certificate)
+	return time.Now().UTC().Add(renewBefore).Before(certificate.NotAfter), nil
+}
+
+func nextCredentialRenewalDelay(cfg config.TLSConfig, now time.Time) (time.Duration, error) {
+	pair, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
+	if err != nil {
+		return 0, fmt.Errorf("load Agent mTLS identity for renewal: %w", err)
+	}
+	if len(pair.Certificate) == 0 {
+		return 0, errors.New("Agent mTLS certificate chain is empty")
+	}
+	certificate, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		return 0, fmt.Errorf("parse Agent mTLS certificate for renewal: %w", err)
+	}
+	delay := certificate.NotAfter.Add(-certificateRenewBefore(certificate)).Sub(now.UTC())
+	if delay < 0 {
+		return 0, nil
+	}
+	return delay, nil
+}
+
+func certificateRenewBefore(certificate *x509.Certificate) time.Duration {
+	if certificate == nil {
+		return time.Minute
+	}
 	lifetime := certificate.NotAfter.Sub(certificate.NotBefore)
 	renewBefore := lifetime / 10
 	if renewBefore > 24*time.Hour {
@@ -181,7 +201,7 @@ func credentialsReady(cfg config.ServerConfig, tenantID, environment, machineID,
 	if renewBefore < time.Minute {
 		renewBefore = time.Minute
 	}
-	return time.Now().UTC().Add(renewBefore).Before(certificate.NotAfter), nil
+	return renewBefore
 }
 
 func requestEnrollment(ctx context.Context, cfg config.ServerConfig, tenantID, environment, machineID, agentID, csrPEM string) (*enrollmentResult, error) {
@@ -198,15 +218,7 @@ func requestEnrollment(ctx context.Context, cfg config.ServerConfig, tenantID, e
 		// new identity pending unless a valid one-time ticket was accepted.
 		result, err = requestEnrollmentOnce(ctx, cfg, "", tenantID, environment, machineID, agentID, csrPEM)
 	}
-	if err == nil && ticketUsed {
-		if removeErr := os.Remove(cfg.EnrollmentTokenFile); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			// Read-only Secret mounts and golden images cannot always delete the
-			// bootstrap file. The Server has already consumed the one-time ticket,
-			// so keep the successfully issued node credential and report the local
-			// cleanup failure without exposing the ticket value.
-			slog.Warn("remove consumed Agent enrollment ticket failed", "path", cfg.EnrollmentTokenFile, "error", removeErr)
-		}
-	}
+	_ = ticketUsed // Server consumes a footer ticket atomically; the executable stays immutable.
 	return result, err
 }
 
@@ -278,11 +290,10 @@ func enrollmentAuthorization(cfg config.ServerConfig) (string, bool, error) {
 	} else if strings.TrimSpace(cfg.BearerToken) != "" || (strings.TrimSpace(cfg.BearerTokenFile) != "" && !errors.Is(err, os.ErrNotExist) && !strings.Contains(err.Error(), "no such file") && !strings.Contains(err.Error(), "empty")) {
 		return "", false, err
 	}
-	if strings.TrimSpace(cfg.EnrollmentTokenFile) == "" {
+	if strings.TrimSpace(cfg.EnrollmentToken) == "" {
 		return "", false, nil
 	}
-	token, err := loadEnrollmentToken(cfg.EnrollmentTokenFile)
-	return token, true, err
+	return strings.TrimSpace(cfg.EnrollmentToken), true, nil
 }
 
 func enrollmentURL(value string) (string, error) {
@@ -299,41 +310,15 @@ func enrollmentURL(value string) (string, error) {
 }
 
 func buildServerTLSConfig(cfg config.TLSConfig) (*tls.Config, error) {
-	raw, err := os.ReadFile(cfg.CAFile)
-	if err != nil {
-		return nil, fmt.Errorf("read TLS CA file: %w", err)
-	}
 	rootCAs := x509.NewCertPool()
-	if !rootCAs.AppendCertsFromPEM(raw) {
-		return nil, errors.New("TLS CA file contains no certificates")
+	if !rootCAs.AppendCertsFromPEM(cfg.CAPEM) {
+		return nil, errors.New("embedded Server CA contains no certificates")
 	}
 	return &tls.Config{
 		MinVersion: tls.VersionTLS13,
 		ServerName: strings.TrimSpace(cfg.ServerName),
 		RootCAs:    rootCAs,
 	}, nil
-}
-
-func loadEnrollmentToken(path string) (string, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return "", fmt.Errorf("read Agent enrollment token file: %w", err)
-	}
-	if !info.Mode().IsRegular() {
-		return "", errors.New("Agent enrollment token path must be a regular file")
-	}
-	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
-		return "", errors.New("Agent enrollment token file must not be accessible by group or other users")
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", fmt.Errorf("read Agent enrollment token file: %w", err)
-	}
-	token := strings.TrimSpace(string(raw))
-	if token == "" {
-		return "", errors.New("Agent enrollment token file is empty")
-	}
-	return token, nil
 }
 
 func loadOrCreateEnrollmentKey(path string) (*ecdsa.PrivateKey, []byte, error) {

@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -328,6 +329,171 @@ func TestLogReconnectDoesNotStopControlChannel(t *testing.T) {
 	if !logResponse.OK || logConnections.Load() < 2 {
 		t.Fatalf("log reconnect was not observed: response=%#v connections=%d", logResponse, logConnections.Load())
 	}
+}
+
+func TestReconnectRotatesEveryPurposeSpecificChannel(t *testing.T) {
+	pki := newTestPKI(t)
+	counts := make([]atomic.Int32, len(wsprotocol.Channels))
+	index := make(map[string]int, len(wsprotocol.Channels))
+	for position, channel := range wsprotocol.Channels {
+		index[string(channel)] = position
+	}
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		channel := strings.TrimPrefix(request.URL.Path, "/api/v1/agent/ws/")
+		position, ok := index[channel]
+		if !ok {
+			http.NotFound(response, request)
+			return
+		}
+		connection, err := upgrader.Upgrade(response, request, nil)
+		if err != nil {
+			return
+		}
+		counts[position].Add(1)
+		defer connection.Close()
+		for {
+			if _, _, err = connection.NextReader(); err != nil {
+				return
+			}
+		}
+	}))
+	server.TLS = &tls.Config{
+		Certificates: []tls.Certificate{pki.serverCertificate}, ClientAuth: tls.RequireAndVerifyClientCert,
+		ClientCAs: pki.caPool, MinVersion: tls.VersionTLS13,
+	}
+	server.StartTLS()
+	defer server.Close()
+	client, err := New(Config{
+		URL: "wss" + strings.TrimPrefix(server.URL, "https"), TenantID: "tenant-a", Environment: "default",
+		MachineID: "machine-a", AgentID: "agent-a", AgentType: "task", ProtocolVersion: wsprotocol.Version,
+		Token: func() (string, error) { return "secret", nil },
+		TLSConfig: &tls.Config{
+			RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate}, ServerName: "localhost", MinVersion: tls.VersionTLS13,
+		},
+		ReconnectMin: 5 * time.Millisecond, ReconnectMax: 20 * time.Millisecond,
+		PingInterval: time.Second, PongTimeout: 2 * time.Second,
+		Jitter: func(delay time.Duration) time.Duration { return delay },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	client.Start(ctx)
+	waitForConnections := func(want int32) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			ready := true
+			for position := range counts {
+				if counts[position].Load() < want {
+					ready = false
+					break
+				}
+			}
+			if ready {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("not all six channels reached connection generation %d: %#v", want, counts)
+	}
+	waitForConnections(1)
+	client.Reconnect()
+	waitForConnections(2)
+}
+
+func TestStatsReportsActualBufferedAndPendingQueueDepth(t *testing.T) {
+	pki := newTestPKI(t)
+	client, err := New(Config{
+		URL: "wss://scheduler.example.test", TenantID: "tenant-a", Environment: "default",
+		MachineID: "machine-a", AgentID: "agent-a", AgentType: "task", ProtocolVersion: wsprotocol.Version,
+		Token:     func() (string, error) { return "secret", nil },
+		TLSConfig: &tls.Config{RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate}, MinVersion: tls.VersionTLS13},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.states[wsprotocol.ChannelControl].pushes <- wsprotocol.Envelope{ID: "push-a", Type: "control.command"}
+	client.states[wsprotocol.ChannelTask].outgoing <- outbound{}
+	client.states[wsprotocol.ChannelReport].pending.Store(2)
+	if got := client.Stats().QueueDepth; got != 4 {
+		t.Fatalf("queue depth=%d want=4 buffered or pending messages", got)
+	}
+}
+
+func TestProtocolDecodeFailureUsesInjectedStructuredLogger(t *testing.T) {
+	pki := newTestPKI(t)
+	logger := &testLogger{}
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		connection, err := upgrader.Upgrade(response, request, nil)
+		if err != nil {
+			return
+		}
+		defer connection.Close()
+		_ = connection.WriteMessage(websocket.TextMessage, []byte(`{"id":"envelope-a","type":"control.command","payload":`))
+		time.Sleep(20 * time.Millisecond)
+	}))
+	server.TLS = &tls.Config{
+		Certificates: []tls.Certificate{pki.serverCertificate}, ClientAuth: tls.RequireAndVerifyClientCert,
+		ClientCAs: pki.caPool, MinVersion: tls.VersionTLS13,
+	}
+	server.StartTLS()
+	defer server.Close()
+	client, err := New(Config{
+		URL: "wss" + strings.TrimPrefix(server.URL, "https"), TenantID: "tenant-a", Environment: "default",
+		MachineID: "machine-a", AgentID: "agent-a", AgentType: "task", ProtocolVersion: wsprotocol.Version,
+		Token: func() (string, error) { return "secret", nil }, Logger: logger,
+		TLSConfig: &tls.Config{
+			RootCAs: pki.caPool, Certificates: []tls.Certificate{pki.clientCertificate}, ServerName: "localhost", MinVersion: tls.VersionTLS13,
+		},
+		ReconnectMin: 10 * time.Millisecond, ReconnectMax: 20 * time.Millisecond,
+		PingInterval: time.Second, PongTimeout: 2 * time.Second,
+		Jitter: func(delay time.Duration) time.Duration { return delay },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	client.Start(ctx)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(logger.String(), "decode websocket envelope") {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("protocol parse error did not reach injected logger: %s", logger.String())
+}
+
+type testLogger struct {
+	mu     sync.Mutex
+	output strings.Builder
+}
+
+func (l *testLogger) Debug(message string, fields ...any) { l.write(message, fields...) }
+func (l *testLogger) Info(message string, fields ...any)  { l.write(message, fields...) }
+func (l *testLogger) Warn(message string, fields ...any)  { l.write(message, fields...) }
+func (l *testLogger) Error(message string, fields ...any) { l.write(message, fields...) }
+
+func (l *testLogger) write(message string, fields ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.output.WriteString(message)
+	for _, field := range fields {
+		l.output.WriteByte(' ')
+		l.output.WriteString(fmt.Sprint(field))
+	}
+	l.output.WriteByte('\n')
+}
+
+func (l *testLogger) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.output.String()
 }
 
 type testPKI struct {

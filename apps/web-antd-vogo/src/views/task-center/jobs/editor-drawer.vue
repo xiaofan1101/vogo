@@ -40,7 +40,7 @@ const formRef = ref();
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
-const dependencyJobIds = ref<string[]>([]);
+const dependencies = ref<JobCenterApi.JobDependency[]>([]);
 const handlerParamsText = ref('{}');
 const agentSelectorText = ref('{}');
 
@@ -79,6 +79,35 @@ const jobOptions = computed(() =>
     .filter((item) => item.id !== props.job?.id)
     .map((item) => ({ label: `${item.name} (${item.code})`, value: item.id })),
 );
+
+const dependencyConditionOptions = computed(() =>
+  (['success', 'failure', 'completed'] as JobCenterApi.JobDependency['condition'][]).map(
+    (value) => ({
+      label: $t(`task-center.options.dependency.${value}`),
+      value,
+    }),
+  ),
+);
+
+function dependencyJobOptions(index: number) {
+  const selected = new Set(
+    dependencies.value
+      .filter((_, dependencyIndex) => dependencyIndex !== index)
+      .map((dependency) => dependency.jobId),
+  );
+  return jobOptions.value.map((option) => ({
+    ...option,
+    disabled: selected.has(option.value),
+  }));
+}
+
+function addDependency() {
+  dependencies.value.push({ condition: 'success', jobId: '' });
+}
+
+function removeDependency(index: number) {
+  dependencies.value.splice(index, 1);
+}
 
 const scheduleOptions = computed(() =>
   (['cron', 'fixed_interval', 'fixed_delay', 'none'] as ScheduleType[]).map((value) => ({
@@ -127,7 +156,7 @@ const environmentOptions = computed(() =>
 async function loadDetail() {
   activeTab.value = 'basic';
   errorMessage.value = '';
-  dependencyJobIds.value = [];
+  dependencies.value = [];
   handlerParamsText.value = '{}';
   agentSelectorText.value = '{}';
   formState.value = defaultForm();
@@ -140,7 +169,7 @@ async function loadDetail() {
       ...editable,
       enabled: status === 'enabled',
     };
-    dependencyJobIds.value = detail.dependencies.map((item) => item.jobId);
+    dependencies.value = detail.dependencies.map((item) => ({ ...item }));
     handlerParamsText.value = JSON.stringify(detail.handlerParams || {}, null, 2);
     agentSelectorText.value = JSON.stringify(detail.agentSelector || {}, null, 2);
   } catch {
@@ -219,12 +248,21 @@ async function submit() {
       activeTab.value = 'execution';
       return;
     }
+    if (
+      dependencies.value.some((dependency) => !dependency.jobId) ||
+      new Set(dependencies.value.map((dependency) => dependency.jobId)).size !==
+        dependencies.value.length
+    ) {
+      message.warning($t('task-center.validation.dependencies'));
+      activeTab.value = 'alert';
+      return;
+    }
 
     saving.value = true;
     await saveJobApi({
       ...formState.value,
       agentSelector,
-      dependencies: dependencyJobIds.value.map((jobId) => ({ condition: 'success', jobId })),
+      dependencies: dependencies.value.map((dependency) => ({ ...dependency })),
       handlerName: formState.value.handlerType,
       handlerParams,
       id: props.job?.id,
@@ -420,12 +458,38 @@ async function submit() {
               />
             </a-form-item>
             <a-form-item :label="$t('task-center.jobs.dependencies')">
-              <a-select
-                v-model:value="dependencyJobIds"
-                :options="jobOptions"
-                allow-clear
-                mode="multiple"
-              />
+              <div class="w-full space-y-2">
+                <a-space
+                  v-for="(dependency, index) in dependencies"
+                  :key="`${index}-${dependency.jobId}`"
+                  class="flex"
+                >
+                  <a-select
+                    v-model:value="dependency.jobId"
+                    :options="dependencyJobOptions(index)"
+                    :placeholder="$t('task-center.jobs.dependencyJob')"
+                    allow-clear
+                    show-search
+                    style="width: 300px"
+                  />
+                  <a-select
+                    v-model:value="dependency.condition"
+                    :options="dependencyConditionOptions"
+                    :placeholder="$t('task-center.jobs.dependencyCondition')"
+                    style="width: 180px"
+                  />
+                  <a-button danger type="link" @click="removeDependency(index)">
+                    {{ $t('task-center.jobs.removeDependency') }}
+                  </a-button>
+                </a-space>
+                <a-button
+                  :disabled="dependencies.length >= jobOptions.length"
+                  type="dashed"
+                  @click="addDependency"
+                >
+                  {{ $t('task-center.jobs.addDependency') }}
+                </a-button>
+              </div>
             </a-form-item>
           </a-tab-pane>
         </a-tabs>

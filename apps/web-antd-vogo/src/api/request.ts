@@ -23,6 +23,21 @@ import { refreshTokenApi } from './core';
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
 export const apiBaseURL = apiURL;
 
+const agentManagerErrorCodes = new Set([
+  'configuration_not_found',
+  'kms_authentication_failed',
+  'kms_decryption_failed',
+  'kms_provider_unavailable',
+  'secret_not_found',
+  'template_invalid',
+  'template_missing',
+]);
+
+function safeDiagnosticReference(value: unknown) {
+  if (typeof value !== 'string' || value.length > 128) return '';
+  return /^[a-zA-Z0-9._:-]+$/.test(value) ? value : '';
+}
+
 export function resolveResponseErrorMessage(
   msg: string,
   error: any,
@@ -40,6 +55,37 @@ export function resolveResponseErrorMessage(
   }
   if (status >= 400 && bodyMessage === 'success') {
     return error?.response?.statusText || msg;
+  }
+  const requestUrl = error?.config?.url ?? error?.response?.config?.url ?? '';
+  if (typeof requestUrl === 'string' && requestUrl.includes('/agent-manager/')) {
+    const detail =
+      responseData?.data && typeof responseData.data === 'object'
+        ? responseData.data
+        : responseData;
+    const errorCode =
+      detail?.errorCode ?? detail?.error_code ?? detail?.reason ?? detail?.code ?? 'unknown';
+    const translationKey = agentManagerErrorCodes.has(errorCode)
+      ? `agent-manager.errors.${errorCode}`
+      : 'agent-manager.errors.unknown';
+    const translated = translate(translationKey);
+    const reference = safeDiagnosticReference(
+      detail?.traceId ??
+        detail?.trace_id ??
+        detail?.requestId ??
+        detail?.request_id ??
+        responseData?.traceId ??
+        responseData?.requestId ??
+        error?.response?.headers?.get?.('x-trace-id') ??
+        error?.response?.headers?.['x-trace-id'] ??
+        error?.response?.headers?.get?.('x-request-id') ??
+        error?.response?.headers?.['x-request-id'],
+    );
+    return reference
+      ? translate('agent-manager.common.errorWithReference', {
+          message: translated,
+          reference,
+        })
+      : translated;
   }
   const resolved = bodyMessage || msg;
   if (locale === 'en-US' && /[\u3400-\u9fff]/u.test(resolved)) {

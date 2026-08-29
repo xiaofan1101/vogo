@@ -10,6 +10,7 @@ import (
 
 const (
 	Version                  = "1"
+	RuntimeSecretsKey        = "__vogoRuntimeSecrets"
 	MaxAgentSlots            = 1000
 	MaxControlCommands       = MaxAgentSlots + 1
 	MaxLogChunkBytes         = 64 * 1024
@@ -69,27 +70,29 @@ type ConfigGetResponse struct {
 }
 
 type DiagnosticReport struct {
-	CollectedAt     string         `json:"collectedAt"`
-	CpuPercent      float64        `json:"cpuPercent"`
-	MemoryBytes     int64          `json:"memoryBytes"`
-	HeapBytes       int64          `json:"heapBytes"`
-	DiskFreeBytes   int64          `json:"diskFreeBytes"`
-	Goroutines      int            `json:"goroutines"`
-	GcPauseNs       int64          `json:"gcPauseNs"`
-	OpenFds         int            `json:"openFds"`
-	RunningTasks    int            `json:"runningTasks"`
-	QueueDepth      int            `json:"queueDepth"`
-	SpoolBytes      int64          `json:"spoolBytes"`
-	OutboxItems     int            `json:"outboxItems"`
-	DeadLetterItems int            `json:"deadLetterItems"`
-	ReconnectCount  int64          `json:"reconnectCount"`
-	WebsocketRttMs  int64          `json:"websocketRttMs"`
-	HandlerMetrics  map[string]any `json:"handlerMetrics"`
+	CollectedAt        string         `json:"collectedAt"`
+	CpuPercent         *float64       `json:"cpuPercent,omitempty"`
+	MemoryBytes        *int64         `json:"memoryBytes,omitempty"`
+	HeapBytes          int64          `json:"heapBytes"`
+	DiskFreeBytes      *int64         `json:"diskFreeBytes,omitempty"`
+	Goroutines         int            `json:"goroutines"`
+	GcPauseNs          int64          `json:"gcPauseNs"`
+	OpenFds            *int           `json:"openFds,omitempty"`
+	RunningTasks       int            `json:"runningTasks"`
+	QueueDepth         int            `json:"queueDepth"`
+	SpoolBytes         int64          `json:"spoolBytes"`
+	OutboxItems        int            `json:"outboxItems"`
+	DeadLetterItems    int            `json:"deadLetterItems"`
+	ReconnectCount     int64          `json:"reconnectCount"`
+	WebsocketRttMs     *int64         `json:"websocketRttMs,omitempty"`
+	UnavailableMetrics []string       `json:"unavailableMetrics,omitempty"`
+	HandlerMetrics     map[string]any `json:"handlerMetrics"`
 }
 
 type TransportStats struct {
 	ReconnectCount int64
-	WebsocketRTTMs int64
+	WebsocketRTTMs *int64
+	QueueDepth     int
 }
 
 type RunningAttempt struct {
@@ -251,10 +254,11 @@ type CompleteRequest struct {
 }
 
 type Command struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	AttemptID string `json:"attemptId,omitempty"`
-	Reason    string `json:"reason,omitempty"`
+	ID              string `json:"id"`
+	Type            string `json:"type"`
+	AttemptID       string `json:"attemptId,omitempty"`
+	Reason          string `json:"reason,omitempty"`
+	ValidationError string `json:"-"`
 }
 
 type CommandAckRequest struct {

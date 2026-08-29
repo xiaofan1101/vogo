@@ -1,16 +1,11 @@
 server:
-  # Dedicated Agent gateway. The task Agent opens six independent connections
-  # below /api/v1/agent/ws/{control,task,report,log,config,diagnostic}.
+  # Immutable SaaS Agent gateway. Release builds embed this file in every base
+  # Agent template; tenant downloads never override this address.
   url: "wss://scheduler.example.com:8443"
-  # Optional one-time ticket issued in Agent Configuration. Mount it as a 0600
-  # bootstrap secret. With it, first enrollment is immediately usable; without
-  # it, the node registers as pending until an administrator approves it.
-  # The Agent deletes this file after successful consumption when writable;
-  # Server-side consumption still protects read-only Secret/image mounts.
-  enrollmentTokenFile: "credentials/enrollment-token"
-  # Created by the Agent after automatic enrollment. The unified launcher
-  # rejects ambient tokens, so keep this as a private writable file path.
-  bearerTokenFile: "credentials/bearer-token"
+  # Created locally after automatic enrollment. Tenant ID, runtime environment
+  # and the optional one-time ticket come only from the binary footer generated
+  # by Server; they must not be added to this immutable base configuration.
+  bearerTokenFile: "data/task/credentials/bearer-token"
   reconnectMin: 100ms
   reconnectMax: 5s
   pingInterval: 20s
@@ -18,28 +13,25 @@ server:
   writeTimeout: 10s
   maxMessageBytes: 4194304
   tls:
-    caFile: "credentials/ca.crt"
+    # The public Server CA is packed separately into resource/certs/server-ca.crt.
     # The Agent writes certFile/keyFile after generating its private key locally
     # and receiving the signed certificate. mTLS is mandatory after enrollment.
     # URI SAN:
     # spiffe://vogo/tenant/<tenant>/environment/<environment>/machine/<machine-id>/agent/task/<agent-id>.
-    certFile: "credentials/client.crt"
-    keyFile: "credentials/client.key"
+    certFile: "data/task/credentials/client.crt"
+    keyFile: "data/task/credentials/client.key"
     serverName: "scheduler.example.com"
 
 agent:
-  # Tenant and runtime environment are explicit enrollment boundaries.
-  tenantId: "default"
-  environment: "default"
   # Omit machineId/id to create stable local IDs. All Agent types on one host
   # must share machineIdFile, while every Agent instance uses its own idFile.
-  machineIdFile: "../../data/machine-id"
-  idFile: "../../data/task/agent-id"
+  machineIdFile: "data/machine-id"
+  idFile: "data/task/agent-id"
   labels:
     region: "local"
   # Protocol range: 1..1000, matching heartbeat and lease-renewal batches.
   slots: 4
-  dataDir: "../../data"
+  dataDir: "data/task"
   heartbeatInterval: 10s
   # Maximum wait carried by one task.poll RPC over the persistent task channel.
   pollTimeout: 25s
@@ -66,7 +58,7 @@ handlers:
   allowedCommands: [sh, python3, node, php]
   # Defaults to <agent.dataDir>/workspace when omitted. The Agent creates this
   # root, but a task's relative child directory must already exist beneath it.
-  workspaceRoot: "../../data/workspace"
+  workspaceRoot: "data/task/workspace"
   # Per stdout/stderr stream; must be <= 524288 so the combined completion fits Server's 1 MiB limit.
   maxOutputBytes: 262144
   killGrace: 2s
@@ -78,3 +70,23 @@ http:
   # Private, loopback, link-local and special-use targets are denied by default.
   # Add only deliberate internal networks here.
   allowedCidrs: []
+
+# Packaged upper bounds. Remote Task Agent configuration may only narrow these
+# limits; it cannot expand them beyond the values embedded in the binary.
+runtime:
+  maxExecutionSeconds: 86400
+  maxPayloadBytes: 4194304
+  maxArguments: 1024
+  maxEnvironmentVariables: 256
+
+# GoFrame logging configuration is packed into the binary together with the
+# immutable Agent settings. Paths remain relative to the executable directory.
+logger:
+  path: "data/task/logs"
+  level: "info"
+  stdout: true
+  # Rotate at 20 MiB, retain ten compressed files for at most seven days.
+  rotateSize: 20971520
+  rotateBackupLimit: 10
+  rotateBackupExpire: 168h
+  rotateBackupCompress: 6

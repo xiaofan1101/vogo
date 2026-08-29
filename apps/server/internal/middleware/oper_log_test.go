@@ -45,11 +45,11 @@ func TestSanitizeOperationBodyFailsClosedForMalformedAgentManagerPayload(t *test
 	}
 }
 
-func TestSanitizeOperationBodyRedactsOneTimeAgentEnrollmentTicket(t *testing.T) {
-	body := `{"code":0,"data":{"token":"vge_one-time-secret","expiresAt":"2026-08-14T12:00:00Z"}}`
-	got := sanitizeOperationBody("/api/v1/admin/agent-manager/configurations/enrollment-ticket", body)
-	if strings.Contains(got, "vge_one-time-secret") || !strings.Contains(got, `"expiresAt":"2026-08-14T12:00:00Z"`) {
-		t.Fatalf("Agent enrollment ticket sanitization=%s", got)
+func TestSanitizeOperationBodyDoesNotLogPackagedAgentBinary(t *testing.T) {
+	body := "\x7fELFbinary-content-vge_one-time-secret"
+	got := sanitizeOperationBody("/api/v1/admin/agent-manager/configurations/package", body)
+	if got != "***" {
+		t.Fatalf("packaged Agent binary must not enter operation logs, got %q", got)
 	}
 }
 

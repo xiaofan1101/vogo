@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -120,6 +121,85 @@ func TestHTTPHandlerRejectsUserSuppliedShardHeaders(t *testing.T) {
 		if result.Error == "" {
 			t.Fatalf("reserved header %q was accepted", header)
 		}
+	}
+}
+
+func TestHTTPHandlerAppliesSecretHeadersWithoutReturningSecret(t *testing.T) {
+	const secret = "http-runtime-secret"
+	var received http.Header
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"}, Secrets: map[string]string{"api-token": secret},
+		RoundTripper: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			received = request.Header.Clone()
+			return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader("ok")), Header: make(http.Header)}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(HTTPPayload{
+		URL: "http://127.0.0.1/task", SecretHeaders: map[string]string{"Authorization": "api-token"},
+	})
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if result.Error != "" || received.Get("Authorization") != secret {
+		t.Fatalf("runtime secret header was not applied: header=%q result=%#v", received.Get("Authorization"), result)
+	}
+	if strings.Contains(result.Output, secret) || strings.Contains(result.Error, secret) {
+		t.Fatalf("runtime secret leaked into task result: %#v", result)
+	}
+}
+
+func TestHTTPConnectionErrorKeepsOriginalCauseWithoutLeakingURLQuery(t *testing.T) {
+	const secret = "query-secret-must-not-leak"
+	handler, err := NewHTTPHandler(HTTPOptions{
+		Timeout: time.Second, AllowedCIDRs: []string{"127.0.0.0/8"},
+		RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return nil, errors.New("upstream connection refused")
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/task?token=" + secret})
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if !strings.Contains(result.Error, "upstream connection refused") {
+		t.Fatalf("original third-party error cause was lost: %#v", result)
+	}
+	if strings.Contains(result.Error, secret) {
+		t.Fatalf("task URL query leaked through third-party error: %#v", result)
+	}
+}
+
+func TestRegistryHotConfigurationReplacesHTTPCIDRAndResponseLimit(t *testing.T) {
+	registry, err := NewRegistry(RegistryOptions{
+		Enabled: []string{"http"}, WorkspaceRoot: t.TempDir(),
+		HTTP: HTTPOptions{
+			Timeout: time.Second, MaxResponseBytes: 10,
+			RoundTripper: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(strings.NewReader("0123456789")), Header: make(http.Header)}, nil
+			}),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, _ := registry.Get("http")
+	payload, _ := json.Marshal(HTTPPayload{URL: "http://127.0.0.1/task"})
+	if result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{}); result.Error == "" {
+		t.Fatal("packaged private-network denial was not active")
+	}
+	timeout := 500 * time.Millisecond
+	responseBytes := int64(5)
+	allowed := []string{"127.0.0.0/8"}
+	if err = registry.Reconfigure(RemoteConfiguration{HTTP: &RemoteHTTPConfiguration{
+		Timeout: &timeout, MaxResponseBytes: &responseBytes, AllowedCIDRs: &allowed,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	handler, _ = registry.Get("http")
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if result.Error != "" || result.Output != "01234" || !result.OutputTruncated {
+		t.Fatalf("hot HTTP CIDR/response limit was not applied: %#v", result)
 	}
 }
 

@@ -3,13 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { resolveResponseErrorMessage } from './request';
 
 const messages = {
+  'agent-manager.common.errorWithReference': '{message} Diagnostic reference: {reference}',
+  'agent-manager.errors.kms_decryption_failed': 'Check the saved KMS ciphertext and key.',
+  'agent-manager.errors.unknown': 'Check the input or ask an administrator to inspect Server logs.',
   'core.errors.apiNotFound': '接口不存在或请求方法错误',
   'core.errors.incorrectPassword': 'Incorrect password',
   'core.errors.requestFailed': 'Request failed. Please try again later.',
   'core.errors.tokenInvalid': 'The token is invalid or has expired',
 };
 
-const translate = (key: string) => messages[key as keyof typeof messages] ?? key;
+const translate = (key: string, ...args: unknown[]) => {
+  const values = args.find(
+    (value): value is Record<string, string> => Boolean(value) && typeof value === 'object',
+  );
+  let value = messages[key as keyof typeof messages] ?? key;
+  for (const [name, replacement] of Object.entries(values ?? {})) {
+    value = value.replace(`{${name}}`, replacement);
+  }
+  return value;
+};
 
 describe('resolveResponseErrorMessage', () => {
   it('does not show success for a 404 response body', () => {
@@ -88,5 +100,45 @@ describe('resolveResponseErrorMessage', () => {
     );
 
     expect(message).toBe('Request failed. Please try again later.');
+  });
+
+  it('maps stable Agent Manager error codes without exposing raw provider errors', () => {
+    const message = resolveResponseErrorMessage(
+      'Request failed',
+      {
+        config: { url: '/admin/agent-manager/configurations/secrets/test' },
+        response: {
+          data: {
+            code: 50_000,
+            data: { code: 'kms_decryption_failed', traceId: 'trace-safe' },
+            message: 'provider SDK error containing internal details',
+          },
+          status: 400,
+        },
+      },
+      'en-US',
+      translate,
+    );
+
+    expect(message).toBe(
+      'Check the saved KMS ciphertext and key. Diagnostic reference: trace-safe',
+    );
+  });
+
+  it('uses an actionable safe fallback for unknown Agent Manager errors', () => {
+    const message = resolveResponseErrorMessage(
+      'Request failed',
+      {
+        config: { url: '/admin/agent-manager/configurations/package' },
+        response: {
+          data: { code: 50_000, message: 'raw template loader internals' },
+          status: 500,
+        },
+      },
+      'en-US',
+      translate,
+    );
+
+    expect(message).toBe('Check the input or ask an administrator to inspect Server logs.');
   });
 });

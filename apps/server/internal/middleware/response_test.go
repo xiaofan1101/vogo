@@ -2,13 +2,20 @@ package middleware
 
 import (
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/test/gtest"
+	"github.com/gogf/gf/v2/util/guid"
 
 	"vogo/internal/consts"
 )
@@ -155,9 +162,47 @@ func TestHttpStatusForBusinessErrorCode(t *testing.T) {
 
 func TestResponseHandlerSkipsExplicitNoBodyStatuses(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(shouldSkipResponseBody(http.StatusNotModified, 0), true)
-		t.Assert(shouldSkipResponseBody(http.StatusNoContent, 0), true)
-		t.Assert(shouldSkipResponseBody(http.StatusOK, 0), false)
-		t.Assert(shouldSkipResponseBody(http.StatusOK, 10), true)
+		t.Assert(shouldSkipResponseBody(http.StatusNotModified, 0, 0, ""), true)
+		t.Assert(shouldSkipResponseBody(http.StatusNoContent, 0, 0, ""), true)
+		t.Assert(shouldSkipResponseBody(http.StatusOK, 0, 0, ""), false)
+		t.Assert(shouldSkipResponseBody(http.StatusOK, 10, 0, ""), true)
+		t.Assert(shouldSkipResponseBody(http.StatusOK, 0, 10, ""), true)
+		t.Assert(shouldSkipResponseBody(http.StatusOK, 0, 0, "text/event-stream; charset=utf-8"), true)
 	})
+}
+
+func TestResponseHandlerDoesNotAppendJSONAfterExecutionLogStreamFlush(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := g.Server(guid.S())
+	server.SetDumpRouterMap(false)
+	if err = server.SetListener(listener); err != nil {
+		t.Fatal(err)
+	}
+	server.BindMiddleware("/*", ResponseHandler)
+	server.BindHandler("/api/v1/admin/job-center/executions/logs/stream", func(r *ghttp.Request) {
+		r.Response.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		r.Response.Write("event: snapshot\ndata: {}\n\n")
+		r.Response.Flush()
+	})
+	if err = server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Shutdown() })
+
+	client := http.Client{Timeout: 3 * time.Second}
+	response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/v1/admin/job-center/executions/logs/stream", server.GetListenedPort()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(body), "event: snapshot\ndata: {}\n\n"; got != want {
+		t.Fatalf("stream response=%q, want exactly %q", got, want)
+	}
 }

@@ -269,3 +269,59 @@ func TestNodeJSCapabilityUsesNodeRuntime(t *testing.T) {
 		t.Fatal("legacy node capability must not be advertised or accepted")
 	}
 }
+
+func TestRegistryHotConfigurationAppliesHandlersAllowlistLimitsAndSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX test executables")
+	}
+	registry, err := NewRegistry(RegistryOptions{
+		Enabled: []string{"command", "http"}, AllowedCommands: []string{"/bin/sh", "/bin/echo"},
+		WorkspaceRoot: t.TempDir(), MaxOutputBytes: 1024,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enabled := []string{"command"}
+	allowed := []string{"/bin/sh"}
+	maxOutput := 4
+	maxArguments := 2
+	if err = registry.Reconfigure(RemoteConfiguration{
+		Enabled: &enabled, AllowedCommands: &allowed, MaxOutputBytes: &maxOutput,
+		Runtime: &RuntimeLimits{MaxArguments: maxArguments}, Secrets: map[string]string{"deployment-token": "runtime-secret"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := registry.Get("http"); ok {
+		t.Fatal("disabled HTTP handler remained available after hot configuration")
+	}
+	handler, ok := registry.Get("command")
+	if !ok {
+		t.Fatal("command handler was disabled unexpectedly")
+	}
+	payload, _ := json.Marshal(CommandPayload{
+		Command: "/bin/sh", Args: []string{"-c", `printf %.4s "$DEPLOYMENT_TOKEN"`},
+		SecretEnv: map[string]string{"DEPLOYMENT_TOKEN": "deployment-token"},
+	})
+	result := handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{})
+	if result.Error != "" || result.Output != "runt" || result.OutputTruncated {
+		t.Fatalf("hot process limits or secret mapping were not applied: %#v", result)
+	}
+	payload, _ = json.Marshal(CommandPayload{Command: "/bin/echo"})
+	if result = handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{}); result.Error == "" {
+		t.Fatal("removed command allowlist entry was still executable")
+	}
+	payload, _ = json.Marshal(CommandPayload{Command: "/bin/sh", Args: []string{"a", "b", "c"}})
+	if result = handler.Run(context.Background(), protocol.TaskSpec{Payload: payload}, DiscardLogger{}); result.Error == "" {
+		t.Fatal("hot runtime argument limit was not enforced")
+	}
+}
+
+func TestRegistryRejectsHotUpdateOfImmutableWorkspace(t *testing.T) {
+	registry, err := NewRegistry(RegistryOptions{Enabled: []string{"http"}, WorkspaceRoot: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = registry.ValidateImmutableSettings(map[string]any{"workspaceRoot": "/tmp/attacker"}); err == nil {
+		t.Fatal("workspaceRoot was accepted as a hot-update field")
+	}
+}

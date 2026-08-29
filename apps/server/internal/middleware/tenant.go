@@ -112,7 +112,15 @@ func TenantResolver(r *ghttp.Request) {
 }
 
 func shouldUseTenantTransaction(method, path string) bool {
-	return strings.ToUpper(method) != "GET" || normalizePermissionPath(path) != "/admin/notice/inbox/stream"
+	if strings.ToUpper(method) != "GET" {
+		return true
+	}
+	switch normalizePermissionPath(path) {
+	case "/admin/notice/inbox/stream", "/admin/job-center/executions/logs/stream":
+		return false
+	default:
+		return true
+	}
 }
 
 func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenant tenantIsolationInfo) error {

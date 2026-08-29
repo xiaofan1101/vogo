@@ -11,11 +11,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
+	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/gogf/gf/v2/frame/g"
 )
 
 const (
@@ -32,20 +30,18 @@ const (
 type envelope struct {
 	Version    int    `json:"version"`
 	Algorithm  string `json:"algorithm"`
+	KeyID      string `json:"keyId,omitempty"`
 	Nonce      string `json:"nonce"`
 	Ciphertext string `json:"ciphertext"`
 }
 
 func Key(ctx context.Context) ([]byte, error) {
-	configured := strings.TrimSpace(os.Getenv("VOGO_JOB_CENTER_AES_KEY"))
-	if configured == "" {
-		configured = strings.TrimSpace(g.Cfg().MustGet(ctx, "jobCenter.configAesKey", "").String())
+	keyring, err := resolveKeyring(ctx)
+	if err != nil {
+		return nil, err
 	}
-	key := []byte(configured)
-	if err := validateKey(key); err != nil {
-		return nil, fmt.Errorf("jobCenter.configAesKey must contain 16, 24, or 32 bytes")
-	}
-	return key, nil
+	registerKeyring(keyring)
+	return append([]byte(nil), keyring.Primary...), nil
 }
 
 func EncryptJSONObject(key []byte, tenantID string, entityID int64, purpose string, value map[string]any) (map[string]any, error) {
@@ -57,40 +53,46 @@ func EncryptJSONObject(key []byte, tenantID string, entityID int64, purpose stri
 	if err != nil {
 		return nil, err
 	}
+	sealed.KeyID = registeredKeyring(key).PrimaryID
 	return map[string]any{jsonEnvelopeKey: sealed}, nil
 }
 
 func DecryptJSONObject(key []byte, tenantID string, entityID int64, purpose string, value map[string]any) (map[string]any, bool, error) {
+	result, encrypted, _, err := decryptJSONObject(key, tenantID, entityID, purpose, value)
+	return result, encrypted, err
+}
+
+func decryptJSONObject(key []byte, tenantID string, entityID int64, purpose string, value map[string]any) (map[string]any, bool, bool, error) {
 	value = normalizeJSONObject(value)
 	rawEnvelope, encrypted := value[jsonEnvelopeKey]
 	if !encrypted {
-		return value, false, nil
+		return value, false, false, nil
 	}
 	envelopeRaw, err := canonicalJSON(rawEnvelope)
 	if err != nil {
-		return nil, true, fmt.Errorf("encode job payload envelope: %w", err)
+		return nil, true, false, fmt.Errorf("encode job payload envelope: %w", err)
 	}
 	var stored envelope
 	if err = json.Unmarshal(envelopeRaw, &stored); err != nil {
-		return nil, true, fmt.Errorf("invalid job payload envelope")
+		return nil, true, false, fmt.Errorf("invalid job payload envelope")
 	}
-	plain, err := open(key, aad(tenantID, entityID, purpose), stored)
+	plain, needsRotation, err := openWithKeyring(registeredKeyring(key), aad(tenantID, entityID, purpose), stored)
 	if err != nil {
-		return nil, true, err
+		return nil, true, false, err
 	}
 	var result map[string]any
 	if err = json.Unmarshal(plain, &result); err != nil || result == nil {
-		return nil, true, fmt.Errorf("invalid decrypted job payload")
+		return nil, true, false, fmt.Errorf("invalid decrypted job payload")
 	}
-	return result, true, nil
+	return result, true, needsRotation, nil
 }
 
 func EnsureJSONObjectEncrypted(key []byte, tenantID string, entityID int64, purpose string, value map[string]any) (map[string]any, bool, error) {
-	plain, encrypted, err := DecryptJSONObject(key, tenantID, entityID, purpose, value)
+	plain, encrypted, needsRotation, err := decryptJSONObject(key, tenantID, entityID, purpose, value)
 	if err != nil {
 		return nil, false, err
 	}
-	if encrypted {
+	if encrypted && !needsRotation {
 		return value, false, nil
 	}
 	result, err := EncryptJSONObject(key, tenantID, entityID, purpose, plain)
@@ -102,6 +104,7 @@ func EncryptText(key []byte, tenantID string, entityID int64, purpose, value str
 	if err != nil {
 		return "", err
 	}
+	sealed.KeyID = registeredKeyring(key).PrimaryID
 	raw, err := json.Marshal(sealed)
 	if err != nil {
 		return "", fmt.Errorf("encode job text envelope: %w", err)
@@ -110,30 +113,35 @@ func EncryptText(key []byte, tenantID string, entityID int64, purpose, value str
 }
 
 func DecryptText(key []byte, tenantID string, entityID int64, purpose, value string) (string, bool, error) {
+	result, encrypted, _, err := decryptText(key, tenantID, entityID, purpose, value)
+	return result, encrypted, err
+}
+
+func decryptText(key []byte, tenantID string, entityID int64, purpose, value string) (string, bool, bool, error) {
 	if !strings.HasPrefix(value, textPrefix) {
-		return value, false, nil
+		return value, false, false, nil
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(value, textPrefix))
 	if err != nil {
-		return "", true, fmt.Errorf("invalid job text envelope")
+		return "", true, false, fmt.Errorf("invalid job text envelope")
 	}
 	var stored envelope
 	if err = json.Unmarshal(raw, &stored); err != nil {
-		return "", true, fmt.Errorf("invalid job text envelope")
+		return "", true, false, fmt.Errorf("invalid job text envelope")
 	}
-	plain, err := open(key, aad(tenantID, entityID, purpose), stored)
+	plain, needsRotation, err := openWithKeyring(registeredKeyring(key), aad(tenantID, entityID, purpose), stored)
 	if err != nil {
-		return "", true, err
+		return "", true, false, err
 	}
-	return string(plain), true, nil
+	return string(plain), true, needsRotation, nil
 }
 
 func EnsureTextEncrypted(key []byte, tenantID string, entityID int64, purpose, value string) (string, bool, error) {
-	plain, encrypted, err := DecryptText(key, tenantID, entityID, purpose, value)
+	plain, encrypted, needsRotation, err := decryptText(key, tenantID, entityID, purpose, value)
 	if err != nil {
 		return "", false, err
 	}
-	if encrypted {
+	if encrypted && !needsRotation {
 		return value, false, nil
 	}
 	result, err := EncryptText(key, tenantID, entityID, purpose, plain)
@@ -193,6 +201,36 @@ func open(key, additionalData []byte, stored envelope) ([]byte, error) {
 		return nil, fmt.Errorf("decrypt job payload: authentication failed")
 	}
 	return plain, nil
+}
+
+func openWithKeyring(keyring Keyring, additionalData []byte, stored envelope) ([]byte, bool, error) {
+	if stored.KeyID != "" {
+		key := keyring.Primary
+		needsRotation := stored.KeyID != keyring.PrimaryID
+		if needsRotation {
+			var ok bool
+			key, ok = keyring.Previous[stored.KeyID]
+			if !ok {
+				return nil, false, fmt.Errorf("job payload envelope references an unknown key version")
+			}
+		}
+		plain, err := open(key, additionalData, stored)
+		return plain, needsRotation, err
+	}
+	if plain, err := open(keyring.Primary, additionalData, stored); err == nil {
+		return plain, keyring.PrimaryID != "", nil
+	}
+	ids := make([]string, 0, len(keyring.Previous))
+	for id := range keyring.Previous {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if plain, err := open(keyring.Previous[id], additionalData, stored); err == nil {
+			return plain, true, nil
+		}
+	}
+	return nil, false, fmt.Errorf("decrypt job payload: authentication failed")
 }
 
 func newAEAD(key []byte) (cipher.AEAD, error) {

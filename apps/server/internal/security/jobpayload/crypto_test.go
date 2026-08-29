@@ -91,6 +91,36 @@ func TestKeyPrefersExplicitEnvironmentOverride(t *testing.T) {
 	}
 }
 
+func TestJobPayloadKeyringRotatesLegacyEnvelopeToVersionedPrimary(t *testing.T) {
+	oldKey := []byte("abcdefghijklmnopqrstuvwxyz123456")
+	newKey := []byte("654321zyxwvutsrqponmlkjihgfedcba")
+	legacy, err := EncryptJSONObject(oldKey, "tenant_a", 42, PurposeJobHandlerParams, map[string]any{"token": "legacy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring := Keyring{PrimaryID: "v2", Primary: newKey, Previous: map[string][]byte{"v1": oldKey}}
+	registerKeyring(ring)
+	rotated, changed, err := EnsureJSONObjectEncrypted(newKey, "tenant_a", 42, PurposeJobHandlerParams, legacy)
+	if err != nil || !changed {
+		t.Fatalf("legacy envelope was not rotated: %#v %v %v", rotated, changed, err)
+	}
+	rawEnvelope, ok := rotated[jsonEnvelopeKey].(envelope)
+	if !ok || rawEnvelope.KeyID != "v2" {
+		t.Fatalf("rotated envelope does not identify the primary key: %#v", rotated)
+	}
+	plain, encrypted, err := DecryptJSONObject(newKey, "tenant_a", 42, PurposeJobHandlerParams, rotated)
+	if err != nil || !encrypted || plain["token"] != "legacy" {
+		t.Fatalf("rotated payload cannot be decrypted: %#v %v %v", plain, encrypted, err)
+	}
+}
+
+func TestJobPayloadProductionKeyringRejectsRepositoryDefaultKey(t *testing.T) {
+	ring := Keyring{PrimaryID: "v1", Primary: []byte(repositoryDefaultAESKey)}
+	if err := validateKeyringForMode("product", ring); err == nil {
+		t.Fatal("product mode accepted the repository default job payload key")
+	}
+}
+
 func TestAlertReceiverFingerprintIsStableAndScoped(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
 	first, err := AlertReceiverFingerprint(key, "tenant-a", 17, "email", "Ops@Example.com")

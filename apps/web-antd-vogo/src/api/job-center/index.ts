@@ -1,4 +1,7 @@
-import { requestClient } from '#/api/request';
+import { preferences } from '@vben/preferences';
+import { useAccessStore } from '@vben/stores';
+
+import { apiBaseURL, requestClient } from '#/api/request';
 
 export type AlertChannel = 'email' | 'webhook';
 export type AlertDeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'sent';
@@ -328,6 +331,7 @@ const endpoints = {
   executionCancel: '/admin/job-center/executions/cancel',
   executionDetail: '/admin/job-center/executions/detail',
   executionLogs: '/admin/job-center/executions/logs',
+  executionLogStream: '/admin/job-center/executions/logs/stream',
   executionRetry: '/admin/job-center/executions/retry',
   executions: '/admin/job-center/executions',
   jobApiCredential: '/admin/job-center/jobs/api-credential',
@@ -431,6 +435,41 @@ export async function getExecutionLogsApi(executionId: string, cursor?: string) 
   return requestClient.get<JobCenterApi.ExecutionLogResult>(endpoints.executionLogs, {
     params: { cursor, executionId, limit: 200 },
   });
+}
+
+export async function subscribeExecutionLogsApi(
+  executionId: string,
+  onSnapshot: () => void,
+  signal: AbortSignal,
+) {
+  const accessStore = useAccessStore();
+  const query = new URLSearchParams({ executionId });
+  const response = await fetch(`${apiBaseURL}${endpoints.executionLogStream}?${query}`, {
+    headers: {
+      Accept: 'text/event-stream',
+      'Accept-Language': preferences.app.locale,
+      Authorization: `Bearer ${accessStore.accessToken || ''}`,
+    },
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    throw new Error(`Execution log stream failed with status ${response.status}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (!signal.aborted) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split('\n\n');
+    buffer = events.pop() || '';
+    for (const event of events) {
+      if (event.includes('event: snapshot')) onSnapshot();
+    }
+  }
+  if (!signal.aborted) throw new Error('Execution log stream closed unexpectedly');
 }
 
 export async function getAlertRulesApi(params: JobCenterApi.PageParams = {}) {

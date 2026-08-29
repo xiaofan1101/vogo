@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
-VOGO_SCRIPT="$REPO_ROOT/scripts/vogo.sh"
+VOGO_SCRIPT="$REPO_ROOT/scripts/vogo/vogo.sh"
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -26,8 +26,9 @@ assert_not_contains() {
 bash -n "$VOGO_SCRIPT"
 grep -q 'if ! is_running "$component"; then' "$VOGO_SCRIPT" || fail "stop must verify the PID still belongs to the managed component"
 
-frontend_vite_config="$REPO_ROOT/apps/web-antd-vogo/vite.config.ts"
-grep -q 'preview:' "$frontend_vite_config" || fail "frontend preview must proxy API requests to Server"
+frontend_production_env="$REPO_ROOT/apps/web-antd-vogo/.env.production"
+grep -q '^VITE_BASE=/admin/$' "$frontend_production_env" || fail "embedded frontend must be built for the Server /admin/ path"
+grep -q 'resource/public/admin' "$REPO_ROOT/apps/server/internal/cmd/cmd.go" || fail "Server must serve the standard packed admin resource path"
 
 task_dockerfile="$REPO_ROOT/apps/agent/task/Dockerfile"
 grep -q 'ENTRYPOINT .*vogo-agent-task' "$task_dockerfile" || fail "Task Agent binary must follow the vogo-agent-<type> naming convention"
@@ -37,37 +38,112 @@ agent_client_module="$REPO_ROOT/apps/agent/client/go.mod"
 grep -q '^module vogo-agent-client$' "$agent_client_module" || fail "shared Agent module must be named vogo-agent-client"
 [[ ! -e "$REPO_ROOT/apps/agent/sdk" ]] || fail "legacy apps/agent/sdk directory must be removed"
 grep -q '^\s*\./client$' "$REPO_ROOT/apps/agent/go.work" || fail "Agent workspace must include the client module"
-grep -q '^COPY client ./client$' "$task_dockerfile" || fail "Task Agent image must copy the client module"
+grep -q 'COPY --chmod=0555 .*AGENT_BINARY.* /app/vogo-agent-task' "$task_dockerfile" || fail "Task Agent image must consume a downloaded environment-specific binary"
+grep -q 'go build' "$task_dockerfile" && fail "deployment image must not compile an Agent or require Go"
+grep -q -- '-config' "$task_dockerfile" && fail "deployment image must not require an external Agent config file"
 grep -q '\*/client|\*/common' "$VOGO_SCRIPT" || fail "shared Agent client module must not be discovered as an executable Agent"
+grep -q 'gf pack' "$VOGO_SCRIPT" || fail "release build must pack immutable Agent resources with GoFrame"
+grep -q 'VOGO_AGENT_SERVER_CA' "$VOGO_SCRIPT" || fail "release build must require the public Server root CA"
+grep -q 'VOGO_AGENT_BASE_CONFIG must point' "$VOGO_SCRIPT" || fail "release build must require an explicit immutable SaaS Agent configuration"
 
 build_output="$($VOGO_SCRIPT --dry-run build)"
 assert_contains "$build_output" "build frontend"
-assert_contains "$build_output" "build server"
-assert_contains "$build_output" "build agent:"
-assert_contains "$build_output" "vogo-agent-task"
+assert_contains "$build_output" "pack frontend into Server with GoFrame"
+assert_contains "$build_output" "verify embedded frontend"
+assert_contains "$build_output" "build Server with embedded frontend"
+assert_contains "$build_output" "pack immutable Agent resources: task"
+assert_contains "$build_output" "vogo-agent-task-linux-amd64"
 assert_contains "$build_output" "activate release"
+assert_not_contains "$build_output" "copy frontend artifact"
 assert_not_contains "$build_output" "agent_ca.key"
 assert_not_contains "$build_output" "apps/server/manifest/config"
 
 package_output="$($VOGO_SCRIPT --dry-run package)"
 assert_contains "$package_output" "create package"
 assert_contains "$package_output" ".tar.gz"
-assert_contains "$package_output" "server/vogo-server web agents VERSION RUNNING.md"
+assert_contains "$package_output" "server/vogo-server agents VERSION RUNNING.md"
+assert_not_contains "$package_output" "server/vogo-server web"
 assert_not_contains "$package_output" "agent_ca.key"
 
-run_output="$($VOGO_SCRIPT --dry-run run)"
+agent_run_fixture="$(mktemp -d)"
+touch "$agent_run_fixture/vogo-agent-task-local" "$agent_run_fixture/vogo-agent-monitor-local"
+chmod 0555 "$agent_run_fixture/vogo-agent-task-local" "$agent_run_fixture/vogo-agent-monitor-local"
+
+run_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run)"
 assert_contains "$run_output" "start server"
+assert_contains "$run_output" "gf run"
 assert_contains "$run_output" "start frontend"
-assert_contains "$run_output" "start agent:"
+assert_contains "$run_output" "dev:antd-vogo"
+assert_contains "$run_output" "start agent-vogo-agent-monitor-local"
+assert_contains "$run_output" "start agent-vogo-agent-task-local"
+assert_not_contains "$run_output" "vite preview"
+assert_not_contains "$run_output" "build frontend"
+assert_not_contains "$run_output" "release is not built"
+assert_contains "$run_output" "VOGO_AGENT_TEMPLATE_DIR"
+run_alias_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run run)"
+assert_contains "$run_alias_output" "start server"
+assert_contains "$run_alias_output" "start frontend"
+assert_contains "$run_alias_output" "start agent-vogo-agent-monitor-local"
+assert_contains "$run_alias_output" "start agent-vogo-agent-task-local"
 grep -q 'VOGO_AGENT_BEARER_TOKEN is not accepted' "$VOGO_SCRIPT" || fail "launcher must not leak an ambient Agent token to Server or frontend"
 
-status_output="$($VOGO_SCRIPT --dry-run status)"
+status_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run status)"
 assert_contains "$status_output" "server"
 assert_contains "$status_output" "frontend"
+assert_contains "$status_output" "agent-vogo-agent-monitor-local"
+assert_contains "$status_output" "agent-vogo-agent-task-local"
 
-stop_output="$($VOGO_SCRIPT --dry-run stop)"
+stop_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run stop)"
 assert_contains "$stop_output" "stop server"
 assert_contains "$stop_output" "stop frontend"
+assert_contains "$stop_output" "stop agent-vogo-agent-monitor-local"
+assert_contains "$stop_output" "stop agent-vogo-agent-task-local"
+rm -rf -- "$agent_run_fixture"
+
+if ps -p $$ -o command= >/dev/null 2>&1; then
+  managed_fixture="$(mktemp -d)"
+  cleanup_managed_fixture() {
+    local pid_file managed_pid
+    for pid_file in "$managed_fixture/runtime/pids"/*.pid; do
+      [[ -r "$pid_file" ]] || continue
+      IFS= read -r managed_pid < "$pid_file" || managed_pid=""
+      [[ "$managed_pid" =~ ^[0-9]+$ ]] && kill "$managed_pid" 2>/dev/null || true
+    done
+    rm -rf -- "$managed_fixture"
+  }
+  trap cleanup_managed_fixture EXIT
+  mkdir -p "$managed_fixture/bin" "$managed_fixture/runtime/agents" "$managed_fixture/server-config"
+  printf '%s\n' '#!/usr/bin/env bash' "trap 'exit 0' TERM INT" 'while :; do sleep 1; done' > "$managed_fixture/process"
+  chmod 0555 "$managed_fixture/process"
+  cp "$managed_fixture/process" "$managed_fixture/bin/gf"
+  cp "$managed_fixture/process" "$managed_fixture/bin/pnpm"
+  cp "$managed_fixture/process" "$managed_fixture/runtime/agents/vogo-agent-task-local"
+  cp "$managed_fixture/process" "$managed_fixture/runtime/agents/vogo-agent-monitor-local"
+
+  PATH="$managed_fixture/bin:$PATH" VOGO_RUNTIME_DIR="$managed_fixture/runtime" \
+    VOGO_AGENT_RUN_DIR="$managed_fixture/runtime/agents" \
+    VOGO_SERVER_CONFIG="$managed_fixture/server-config" \
+    "$VOGO_SCRIPT" >/dev/null
+  managed_status="$(VOGO_RUNTIME_DIR="$managed_fixture/runtime" \
+    VOGO_AGENT_RUN_DIR="$managed_fixture/runtime/agents" \
+    "$VOGO_SCRIPT" status)"
+  assert_contains "$managed_status" "server"
+  assert_contains "$managed_status" "frontend"
+  assert_contains "$managed_status" "agent-vogo-agent-task-local"
+  assert_contains "$managed_status" "agent-vogo-agent-monitor-local"
+  server_pid="$(<"$managed_fixture/runtime/pids/server.pid")"
+  frontend_pid="$(<"$managed_fixture/runtime/pids/frontend.pid")"
+  task_agent_pid="$(<"$managed_fixture/runtime/pids/agent-vogo-agent-task-local.pid")"
+  monitor_agent_pid="$(<"$managed_fixture/runtime/pids/agent-vogo-agent-monitor-local.pid")"
+  VOGO_RUNTIME_DIR="$managed_fixture/runtime" \
+    VOGO_AGENT_RUN_DIR="$managed_fixture/runtime/agents" \
+    "$VOGO_SCRIPT" stop >/dev/null
+  for managed_pid in "$server_pid" "$frontend_pid" "$task_agent_pid" "$monitor_agent_pid"; do
+    kill -0 "$managed_pid" 2>/dev/null && fail "stop left a managed process running: $managed_pid"
+  done
+  trap - EXIT
+  cleanup_managed_fixture
+fi
 
 runtime_fixture="$(mktemp -d)"
 sleep 30 &
@@ -89,4 +165,4 @@ if "$VOGO_SCRIPT" --dry-run unsupported >/dev/null 2>&1; then
   fail "unsupported command should fail"
 fi
 
-printf 'PASS: scripts/vogo.sh contract\n'
+printf 'PASS: scripts/vogo/vogo.sh contract\n'

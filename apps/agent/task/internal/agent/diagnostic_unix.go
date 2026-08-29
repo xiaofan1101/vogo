@@ -5,38 +5,64 @@ package agent
 import (
 	"fmt"
 	"os"
+	"runtime"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
 
-func diskFreeBytes(path string) (int64, error) {
+func diskFreeBytes(path string) (*int64, error) {
 	var state syscall.Statfs_t
 	if err := syscall.Statfs(path, &state); err != nil {
-		return 0, fmt.Errorf("read Agent data disk usage: %w", err)
+		return nil, fmt.Errorf("read Agent data disk usage: %w", err)
 	}
 	free := uint64(state.Bavail) * uint64(state.Bsize)
 	if free > uint64(^uint64(0)>>1) {
-		return int64(^uint64(0) >> 1), nil
+		maximum := int64(^uint64(0) >> 1)
+		return &maximum, nil
 	}
-	return int64(free), nil
+	result := int64(free)
+	return &result, nil
 }
 
-func openFDCount() int {
+func openFDCount() *int {
 	for _, path := range []string{"/proc/self/fd", "/dev/fd"} {
 		entries, err := os.ReadDir(path)
 		if err == nil {
-			return len(entries)
+			count := len(entries)
+			return &count
 		}
 	}
-	return 0
+	return nil
 }
 
-func processCPUTime() time.Duration {
+func processCPUTime() (time.Duration, bool) {
 	var usage syscall.Rusage
 	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
-		return 0
+		return 0, false
 	}
 	user := time.Duration(usage.Utime.Sec)*time.Second + time.Duration(usage.Utime.Usec)*time.Microsecond
 	system := time.Duration(usage.Stime.Sec)*time.Second + time.Duration(usage.Stime.Usec)*time.Microsecond
-	return user + system
+	return user + system, true
+}
+
+func processRSSBytes() *int64 {
+	if runtime.GOOS != "linux" {
+		return nil
+	}
+	raw, err := os.ReadFile("/proc/self/statm")
+	if err != nil {
+		return nil
+	}
+	fields := strings.Fields(string(raw))
+	if len(fields) < 2 {
+		return nil
+	}
+	residentPages, err := strconv.ParseInt(fields[1], 10, 64)
+	if err != nil || residentPages < 0 {
+		return nil
+	}
+	bytes := residentPages * int64(os.Getpagesize())
+	return &bytes
 }

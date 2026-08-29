@@ -51,10 +51,12 @@ func defaultRuntimeConfig() runtimeConfig {
 }
 
 type Service struct {
-	startOnce sync.Once
-	started   chan struct{}
-	configMu  sync.RWMutex
-	config    runtimeConfig
+	startOnce        sync.Once
+	started          chan struct{}
+	configMu         sync.RWMutex
+	config           runtimeConfig
+	logSubscribersMu sync.Mutex
+	logSubscribers   map[executionLogSubscriptionKey]map[chan struct{}]struct{}
 }
 
 var jobCenter = &Service{started: make(chan struct{}), config: defaultRuntimeConfig()}

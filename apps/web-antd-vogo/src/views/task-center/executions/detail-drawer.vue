@@ -1,7 +1,12 @@
 <script lang="ts" setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 
-import { getExecutionDetailApi, getExecutionLogsApi, type JobCenterApi } from '#/api/job-center';
+import {
+  getExecutionDetailApi,
+  getExecutionLogsApi,
+  type JobCenterApi,
+  subscribeExecutionLogsApi,
+} from '#/api/job-center';
 import { $t } from '#/locales';
 
 import { formatDuration, statusColor, statusText } from '../shared';
@@ -16,11 +21,11 @@ const detail = ref<JobCenterApi.ExecutionDetail>();
 const cursor = ref<string>();
 const loading = ref(false);
 const terminal = ref(false);
-const terminalIdlePolls = ref(0);
+const streamMode = ref<'polling' | 'stream'>('stream');
 const errorMessage = ref('');
 const logContainer = ref<HTMLElement>();
-const terminalGracePolls = 3;
 let timer: ReturnType<typeof setInterval> | undefined;
+let streamAbort: AbortController | undefined;
 
 const execution = computed(() => detail.value || props.execution);
 const formattedResult = computed(() => {
@@ -29,7 +34,13 @@ const formattedResult = computed(() => {
   return JSON.stringify(result, null, 2);
 });
 
+function executionLogKey(item: JobCenterApi.ExecutionLog) {
+  return `${props.execution?.id}:${item.shardIndex}:${item.attemptNo}:${item.seq}`;
+}
+
 function stopPolling() {
+  streamAbort?.abort();
+  streamAbort = undefined;
   if (timer) {
     clearInterval(timer);
     timer = undefined;
@@ -41,9 +52,9 @@ async function scrollToBottom() {
   if (logContainer.value) logContainer.value.scrollTop = logContainer.value.scrollHeight;
 }
 
-async function loadLogs(force = false) {
+async function loadLogs() {
   const executionId = props.execution?.id;
-  if (!open.value || !executionId || loading.value || (terminal.value && !force)) return;
+  if (!open.value || !executionId || loading.value) return;
   loading.value = true;
   errorMessage.value = '';
   let hasMore = false;
@@ -53,14 +64,7 @@ async function loadLogs(force = false) {
     logs.value.push(...result.items);
     cursor.value = result.nextCursor || cursor.value;
     hasMore = result.hasMore;
-    if (result.terminal && !result.hasMore) {
-      terminalIdlePolls.value = result.items.length === 0 ? terminalIdlePolls.value + 1 : 0;
-      terminal.value = terminalIdlePolls.value >= terminalGracePolls;
-    } else {
-      terminalIdlePolls.value = 0;
-      terminal.value = false;
-    }
-    if (terminal.value) stopPolling();
+    terminal.value = result.terminal && !result.hasMore;
     await scrollToBottom();
   } catch {
     errorMessage.value = $t('task-center.common.loadFailed');
@@ -68,7 +72,6 @@ async function loadLogs(force = false) {
     loading.value = false;
   }
   if (hasMore) await loadLogs();
-  if (force && !terminal.value && !timer) timer = setInterval(loadLogs, 2000);
 }
 
 async function loadDetail(executionId: string) {
@@ -80,10 +83,33 @@ async function loadDetail(executionId: string) {
   }
 }
 
-function startPolling() {
+async function loadSnapshot() {
+  const executionId = props.execution?.id;
+  if (!open.value || !executionId) return;
+  await Promise.all([loadDetail(executionId), loadLogs()]);
+}
+
+function startPollingFallback() {
+  streamMode.value = 'polling';
+  if (!timer) timer = setInterval(() => void loadSnapshot(), 2000);
+}
+
+function startStreaming() {
   stopPolling();
-  loadLogs();
-  timer = setInterval(loadLogs, 2000);
+  streamMode.value = 'stream';
+  void loadSnapshot();
+  const executionId = props.execution?.id;
+  if (!executionId) return;
+  const controller = new AbortController();
+  streamAbort = controller;
+  void subscribeExecutionLogsApi(executionId, () => void loadSnapshot(), controller.signal).catch(
+    () => {
+      if (!controller.signal.aborted && open.value && props.execution?.id === executionId) {
+        streamAbort = undefined;
+        startPollingFallback();
+      }
+    },
+  );
 }
 
 watch(
@@ -94,11 +120,10 @@ watch(
     detail.value = undefined;
     cursor.value = undefined;
     terminal.value = false;
-    terminalIdlePolls.value = 0;
+    streamMode.value = 'stream';
     errorMessage.value = '';
     if (isOpen && props.execution?.id) {
-      loadDetail(props.execution.id);
-      startPolling();
+      startStreaming();
     }
   },
 );
@@ -200,15 +225,24 @@ onUnmounted(stopPolling);
       <div class="mt-4 flex items-center justify-between">
         <strong>{{ $t('task-center.executions.logs') }}</strong>
         <a-space>
+          <a-tag :color="streamMode === 'stream' ? 'blue' : 'orange'">
+            {{
+              $t(
+                streamMode === 'stream'
+                  ? 'task-center.executions.liveStream'
+                  : 'task-center.executions.pollingFallback',
+              )
+            }}
+          </a-tag>
           <a-tag v-if="terminal" color="default">{{ $t('task-center.executions.logEnded') }}</a-tag>
-          <a-button :loading="loading" size="small" @click="loadLogs(true)">
+          <a-button :loading="loading" size="small" @click="loadSnapshot">
             {{ $t('task-center.common.refresh') }}
           </a-button>
         </a-space>
       </div>
       <div ref="logContainer" class="log-viewer mt-2">
         <template v-if="logs.length">
-          <div v-for="item in logs" :key="item.seq" class="log-line">
+          <div v-for="item in logs" :key="executionLogKey(item)" class="log-line">
             <span class="log-time">{{ item.loggedAt }}</span>
             <span class="log-shard">[{{ item.shardIndex }}:{{ item.attemptNo }}]</span>
             <span :class="`log-${item.level}`">{{ item.content }}</span>

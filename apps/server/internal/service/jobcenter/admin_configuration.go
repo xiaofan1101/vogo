@@ -3,6 +3,7 @@ package jobcenter
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
@@ -167,7 +168,10 @@ func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationSaveInp
 		input.Settings = map[string]any{}
 	}
 	for key := range input.Settings {
-		if strings.HasPrefix(key, "__vogo") {
+		switch key {
+		case "diagnosticIntervalSeconds", "diagnosticRetentionDays", "handlers", "http", "runtime":
+			continue
+		default:
 			return inputError("Task Agent 远程配置包含 Server 保留字段")
 		}
 	}
@@ -181,7 +185,159 @@ func validateTaskAgentConfiguration(input jobmodel.TaskAgentConfigurationSaveInp
 	if value, ok := taskIntegerSetting(input.Settings, "diagnosticRetentionDays"); ok && (value < 1 || value > 365) {
 		return inputError("诊断数据保留天数必须在 1 到 365 之间")
 	}
+	return validateTaskAgentHotSettings(input.Settings)
+}
+
+func validateTaskAgentHotSettings(settings map[string]any) error {
+	if raw, exists := settings["handlers"]; exists {
+		handlers, ok := raw.(map[string]any)
+		if !ok || !taskKeysAllowed(handlers, "enabled", "allowedCommands", "maxOutputBytes", "killGraceSeconds") {
+			return inputError("Task Agent handlers 配置包含不支持的字段")
+		}
+		var enabled []string
+		hasEnabled := false
+		if rawEnabled, exists := handlers["enabled"]; exists {
+			var valid bool
+			enabled, valid = taskStringSlice(rawEnabled)
+			hasEnabled = true
+			if !valid || len(enabled) == 0 || !taskHandlerNamesAllowed(enabled) {
+				return inputError("Task Agent handlers.enabled 必须是至少包含一个受支持处理器名称的数组")
+			}
+		}
+		if rawCommands, exists := handlers["allowedCommands"]; exists {
+			commands, valid := taskStringSlice(rawCommands)
+			if !valid || len(commands) > 256 {
+				return inputError("Task Agent handlers.allowedCommands 必须是不超过 256 项的字符串数组，数组项不能为空")
+			}
+			if len(commands) == 0 && (!hasEnabled || taskStringSliceContains(enabled, "command")) {
+				return inputError("Task Agent command 处理器启用或继承时，handlers.allowedCommands 不能为空")
+			}
+		}
+		for _, key := range []string{"maxOutputBytes", "killGraceSeconds"} {
+			if value, exists := handlers[key]; exists && !taskPositiveInteger(value) {
+				return inputError("Task Agent handlers 数值限制必须是正整数")
+			}
+		}
+	}
+	if raw, exists := settings["http"]; exists {
+		httpSettings, ok := raw.(map[string]any)
+		if !ok || !taskKeysAllowed(httpSettings, "timeoutSeconds", "maxResponseBytes", "allowedCidrs") {
+			return inputError("Task Agent http 配置包含不支持的字段")
+		}
+		for _, key := range []string{"timeoutSeconds", "maxResponseBytes"} {
+			if value, exists := httpSettings[key]; exists && !taskPositiveInteger(value) {
+				return inputError("Task Agent http 数值限制必须是正整数")
+			}
+		}
+		if rawCIDRs, exists := httpSettings["allowedCidrs"]; exists {
+			cidrs, valid := taskStringSlice(rawCIDRs)
+			if !valid || len(cidrs) > 256 {
+				return inputError("Task Agent http.allowedCidrs 必须是不超过 256 项的 CIDR 数组")
+			}
+			for _, cidr := range cidrs {
+				if _, _, err := net.ParseCIDR(cidr); err != nil {
+					return inputError("Task Agent http.allowedCidrs 包含无效 CIDR")
+				}
+			}
+		}
+	}
+	if raw, exists := settings["runtime"]; exists {
+		runtimeSettings, ok := raw.(map[string]any)
+		if !ok || !taskKeysAllowed(runtimeSettings, "maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables") {
+			return inputError("Task Agent runtime 配置包含不支持的字段")
+		}
+		for _, key := range []string{"maxExecutionSeconds", "maxPayloadBytes", "maxArguments", "maxEnvironmentVariables"} {
+			if value, exists := runtimeSettings[key]; exists && !taskPositiveInteger(value) {
+				return inputError("Task Agent runtime 数值限制必须是正整数")
+			}
+		}
+	}
 	return nil
+}
+
+func taskKeysAllowed(settings map[string]any, allowed ...string) bool {
+	set := make(map[string]struct{}, len(allowed))
+	for _, key := range allowed {
+		set[key] = struct{}{}
+	}
+	for key := range settings {
+		if _, ok := set[key]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func taskStringSlice(value any) ([]string, bool) {
+	var items []string
+	switch typed := value.(type) {
+	case []string:
+		items = append([]string(nil), typed...)
+	case []any:
+		items = make([]string, 0, len(typed))
+		for _, item := range typed {
+			text, ok := item.(string)
+			if !ok {
+				return nil, false
+			}
+			items = append(items, text)
+		}
+	default:
+		return nil, false
+	}
+	for index := range items {
+		items[index] = strings.TrimSpace(items[index])
+		if items[index] == "" || len(items[index]) > 1024 {
+			return nil, false
+		}
+	}
+	return items, true
+}
+
+func taskHandlerNamesAllowed(items []string) bool {
+	allowed := map[string]struct{}{"command": {}, "shell": {}, "python": {}, "nodejs": {}, "php": {}, "powershell": {}, "http": {}}
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		if _, ok := allowed[item]; !ok {
+			return false
+		}
+		if _, duplicated := seen[item]; duplicated {
+			return false
+		}
+		seen[item] = struct{}{}
+	}
+	return true
+}
+
+func taskStringSliceContains(items []string, expected string) bool {
+	for _, item := range items {
+		if item == expected {
+			return true
+		}
+	}
+	return false
+}
+
+func taskPositiveInteger(value any) bool {
+	parsed, ok := taskIntegerValue(value)
+	return ok && parsed > 0
+}
+
+func taskIntegerValue(value any) (int64, bool) {
+	switch typed := value.(type) {
+	case int:
+		return int64(typed), true
+	case int64:
+		return typed, true
+	case float64:
+		if typed == float64(int64(typed)) {
+			return int64(typed), true
+		}
+	case json.Number:
+		parsed, err := typed.Int64()
+		return parsed, err == nil
+	}
+	return 0, false
 }
 
 func taskPublicSettings(value *gjson.Json) (map[string]any, error) {

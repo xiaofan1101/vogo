@@ -17,6 +17,8 @@ const (
 	defaultWriteTimeout   = 10 * time.Second
 	defaultPingInterval   = 25 * time.Second
 	defaultShutdownPeriod = 10 * time.Second
+	defaultEnrollmentRate = 60
+	defaultPendingLimit   = 100
 )
 
 type Config struct {
@@ -28,6 +30,8 @@ type Config struct {
 	WriteTimeout   time.Duration
 	PingInterval   time.Duration
 	ShutdownPeriod time.Duration
+	EnrollmentRate int
+	PendingLimit   int
 }
 
 func loadConfig(ctx context.Context) (Config, error) {
@@ -40,6 +44,8 @@ func loadConfig(ctx context.Context) (Config, error) {
 		WriteTimeout:   configDuration(ctx, "agentManager.writeTimeoutSeconds", defaultWriteTimeout),
 		PingInterval:   configDuration(ctx, "agentManager.pingIntervalSeconds", defaultPingInterval),
 		ShutdownPeriod: configDuration(ctx, "agentManager.shutdownTimeoutSeconds", defaultShutdownPeriod),
+		EnrollmentRate: configInt(ctx, "agentManager.enrollment.rateLimitPerMinute", defaultEnrollmentRate),
+		PendingLimit:   configInt(ctx, "agentManager.enrollment.pendingLimitPerTenant", defaultPendingLimit),
 	}
 	var err error
 	if value, exists := os.LookupEnv("VOGO_AGENT_MANAGER_ENABLED"); exists {
@@ -51,6 +57,18 @@ func loadConfig(ctx context.Context) (Config, error) {
 	overrideString(&config.Address, "VOGO_AGENT_MANAGER_ADDRESS")
 	overrideString(&config.CertFile, "VOGO_AGENT_MANAGER_CERT_FILE")
 	overrideString(&config.KeyFile, "VOGO_AGENT_MANAGER_KEY_FILE")
+	if value, exists := os.LookupEnv("VOGO_AGENT_ENROLLMENT_RATE_LIMIT_PER_MINUTE"); exists {
+		config.EnrollmentRate, err = strconv.Atoi(strings.TrimSpace(value))
+		if err != nil {
+			return Config{}, gerror.Wrap(err, "VOGO_AGENT_ENROLLMENT_RATE_LIMIT_PER_MINUTE 必须为整数")
+		}
+	}
+	if value, exists := os.LookupEnv("VOGO_AGENT_ENROLLMENT_PENDING_LIMIT_PER_TENANT"); exists {
+		config.PendingLimit, err = strconv.Atoi(strings.TrimSpace(value))
+		if err != nil {
+			return Config{}, gerror.Wrap(err, "VOGO_AGENT_ENROLLMENT_PENDING_LIMIT_PER_TENANT 必须为整数")
+		}
+	}
 	if err = validateConfig(config); err != nil {
 		return Config{}, err
 	}
@@ -81,6 +99,14 @@ func configDuration(ctx context.Context, key string, fallback time.Duration) tim
 	return time.Duration(value.Int()) * time.Second
 }
 
+func configInt(ctx context.Context, key string, fallback int) int {
+	value, err := g.Cfg().Get(ctx, key, fallback)
+	if err != nil {
+		return fallback
+	}
+	return value.Int()
+}
+
 func overrideString(target *string, key string) {
 	if value, exists := os.LookupEnv(key); exists {
 		*target = strings.TrimSpace(value)
@@ -88,14 +114,20 @@ func overrideString(target *string, key string) {
 }
 
 func validateConfig(config Config) error {
+	if config.EnrollmentRate < 1 || config.EnrollmentRate > 100000 {
+		return gerror.New("agentManager.enrollment.rateLimitPerMinute 必须在 1 到 100000 之间")
+	}
+	if config.PendingLimit < 1 || config.PendingLimit > 1000000 {
+		return gerror.New("agentManager.enrollment.pendingLimitPerTenant 必须在 1 到 1000000 之间")
+	}
 	if !config.Enabled {
 		return nil
 	}
 	if strings.TrimSpace(config.Address) == "" {
 		return gerror.New("agentManager.address 不能为空")
 	}
-	if strings.TrimSpace(config.CertFile) == "" || strings.TrimSpace(config.KeyFile) == "" {
-		return gerror.New("Agent Manager 启用时必须配置服务端证书和私钥")
+	if (strings.TrimSpace(config.CertFile) == "") != (strings.TrimSpace(config.KeyFile) == "") {
+		return gerror.New("agentManager.tls.certFile 和 keyFile 必须同时配置或同时留空")
 	}
 	if config.PingInterval >= config.ReadTimeout {
 		return gerror.New("agentManager.pingIntervalSeconds 必须小于 readTimeoutSeconds")

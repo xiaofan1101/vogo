@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -30,7 +31,12 @@ func ResponseHandler(r *ghttp.Request) {
 	r.Middleware.Next()
 
 	// 已经有自定义响应内容，或明确要求无正文时，不再包装。
-	if shouldSkipResponseBody(r.Response.Status, r.Response.BufferLength()) {
+	if shouldSkipResponseBody(
+		r.Response.Status,
+		r.Response.BufferLength(),
+		r.Response.BytesWritten(),
+		r.Response.Header().Get("Content-Type"),
+	) {
 		if err := r.GetError(); err != nil {
 			if _, _, status, matched := taskCenterErrorResponse(r.URL.Path, err); matched {
 				logTaskCenterRequestError(r, err, status)
@@ -162,8 +168,12 @@ func taskCenterHTTPStatus(code int) int {
 	return httpStatusForErrorCode(code)
 }
 
-func shouldSkipResponseBody(status, bufferLength int) bool {
-	return bufferLength > 0 || status == http.StatusNotModified || status == http.StatusNoContent
+func shouldSkipResponseBody(status, bufferLength int, bytesWritten int64, contentType string) bool {
+	if bufferLength > 0 || bytesWritten > 0 || status == http.StatusNotModified || status == http.StatusNoContent {
+		return true
+	}
+	mediaType, _, _ := mime.ParseMediaType(contentType)
+	return mediaType == "text/event-stream"
 }
 
 func httpStatusForErrorCode(code int) int {

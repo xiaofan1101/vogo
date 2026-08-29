@@ -61,6 +61,13 @@ const columns = computed(() => [
   { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.lastSeen'), width: 190 },
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 210 },
 ]);
+const channelColumns = computed(() => [
+  { dataIndex: 'channel', title: $t('agent-manager.nodes.channel'), width: 130 },
+  { dataIndex: 'connected', title: $t('agent-manager.nodes.channelStatus'), width: 120 },
+  { dataIndex: 'connectedAt', title: $t('agent-manager.nodes.connectedAt'), width: 190 },
+  { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.channelLastSeen'), width: 190 },
+  { dataIndex: 'remoteAddress', title: $t('agent-manager.nodes.remoteAddress'), width: 220 },
+]);
 
 function connectionFor(node: AgentManagerApi.AgentNode) {
   return connectionMap.value.get(
@@ -288,7 +295,7 @@ onMounted(async () => {
                     ? $t('agent-manager.nodes.channelsConnected', {
                         connected: connectionFor(record)?.channels.filter((item) => item.connected)
                           .length,
-                        total: 6,
+                        total: connectionFor(record)?.channels.length ?? 0,
                       })
                     : $t('agent-manager.nodes.noConnection')
                 }}
@@ -346,6 +353,76 @@ onMounted(async () => {
               </a-button>
             </a-space>
           </template>
+        </template>
+        <template #expandedRowRender="{ record }">
+          <div class="space-y-4 py-2">
+            <a-descriptions bordered size="small" :column="3">
+              <a-descriptions-item :label="$t('agent-manager.nodes.certificateFingerprint')">
+                <span class="break-all font-mono text-xs">
+                  {{ record.certificateFingerprint || '-' }}
+                </span>
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('agent-manager.nodes.credentialExpiresAt')">
+                {{ record.credentialExpiresAt || '-' }}
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('agent-manager.nodes.registeredAt')">
+                {{ record.registeredAt || '-' }}
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('agent-manager.nodes.capabilities')" :span="3">
+                <a-space :size="[4, 4]" wrap>
+                  <a-tag v-for="capability in record.capabilities || []" :key="capability">
+                    {{ capability }}
+                  </a-tag>
+                  <span v-if="!record.capabilities?.length">-</span>
+                </a-space>
+              </a-descriptions-item>
+              <template v-if="canViewConnections && connectionFor(record)">
+                <a-descriptions-item :label="$t('agent-manager.nodes.protocolVersion')">
+                  {{ connectionFor(record)?.protocolVersion || '-' }}
+                </a-descriptions-item>
+                <a-descriptions-item :label="$t('agent-manager.nodes.serverNode')">
+                  {{ connectionFor(record)?.serverNode || '-' }}
+                </a-descriptions-item>
+                <a-descriptions-item :label="$t('agent-manager.nodes.connectionFingerprint')">
+                  <span class="break-all font-mono text-xs">
+                    {{ connectionFor(record)?.certificateFingerprint || '-' }}
+                  </span>
+                </a-descriptions-item>
+              </template>
+            </a-descriptions>
+
+            <template v-if="canViewConnections">
+              <h3 class="font-medium">{{ $t('agent-manager.nodes.channelDetails') }}</h3>
+              <a-table
+                :columns="channelColumns"
+                :data-source="connectionFor(record)?.channels ?? []"
+                :pagination="false"
+                row-key="channel"
+                size="small"
+              >
+                <template #bodyCell="{ column: channelColumn, record: channel }">
+                  <template v-if="channelColumn.dataIndex === 'channel'">
+                    <span class="font-mono">{{ channel.channel }}</span>
+                  </template>
+                  <template v-else-if="channelColumn.dataIndex === 'connected'">
+                    <a-tag :color="channel.connected ? 'green' : 'default'">
+                      {{
+                        channel.connected
+                          ? $t('agent-manager.nodes.connected')
+                          : $t('agent-manager.nodes.disconnected')
+                      }}
+                    </a-tag>
+                  </template>
+                  <template v-else>
+                    {{ channel[channelColumn.dataIndex] || '-' }}
+                  </template>
+                </template>
+                <template #emptyText>
+                  <a-empty :description="$t('agent-manager.nodes.noChannelData')" />
+                </template>
+              </a-table>
+            </template>
+          </div>
         </template>
       </a-table>
     </a-card>

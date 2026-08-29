@@ -44,6 +44,16 @@ func userIDFromContext(ctx context.Context) int64 {
 	return 0
 }
 
+func traceIDFromContext(ctx context.Context) string {
+	if request := g.RequestFromCtx(ctx); request != nil {
+		if traceID := strings.TrimSpace(request.GetCtxVar(consts.CtxKeyTraceId).String()); traceID != "" {
+			return traceID
+		}
+		return strings.TrimSpace(request.GetHeader("X-Request-Id"))
+	}
+	return ""
+}
+
 func (s *Service) withTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
 	route, err := loadRuntimeTenantRoute(ctx, tenantID)
 	if err != nil {

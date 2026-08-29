@@ -2017,6 +2017,7 @@ VALUES
   (15030, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationList', '查看 Agent 配置', '', '', '', 3, 'agent-manager:configuration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15031, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationManage', '管理 Agent 配置', '', '', '', 3, 'agent-manager:configuration:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15032, 'default', 1503, 3, '0/1500/1503/', 'AgentCertificateAuthorityManage', '管理 mTLS CA', '', '', '', 3, 'agent-manager:ca:manage', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (15033, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationPackage', '下载 Agent 安装包', '', '', '', 3, 'agent-manager:configuration:package', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15040, 'default', 1504, 3, '0/1500/1504/', 'AgentDiagnosticList', '查看性能诊断', '', '', '', 3, 'agent-manager:diagnostic:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
@@ -2272,6 +2273,7 @@ VALUES
   (18030, 'default', 1, 15030, NOW()),
   (18031, 'default', 1, 15031, NOW()),
   (18032, 'default', 1, 15032, NOW()),
+  (18033, 'default', 1, 15033, NOW()),
   (18040, 'default', 1, 15040, NOW());
 -- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)

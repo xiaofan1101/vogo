@@ -134,6 +134,7 @@ type ConfigurationSaveInput struct {
 	AgentType               string
 	CertificateAuthorityId  int64
 	CertificateValidityDays int
+	SecretSettingsMode      string
 	SecretSettings          []SecretSettingSaveInput
 	Enabled                 bool
 }
@@ -141,6 +142,66 @@ type ConfigurationSaveInput struct {
 type EnrollmentTicketOutput struct {
 	Token     string
 	ExpiresAt string
+}
+
+type ConfigurationPackageInput struct {
+	ConfigurationId int64
+	OS              string
+	Arch            string
+	Activation      string
+	ValidityMinutes int
+}
+
+type ConfigurationPackageOutput struct {
+	Content  []byte
+	Filename string
+	Version  string
+	SHA256   string
+}
+
+type PackageTarget struct {
+	OS             string
+	Arch           string
+	Available      bool
+	Reason         string
+	FileName       string
+	Version        string
+	TemplateSHA256 string
+}
+
+type ConfigurationPackageReadinessOutput struct {
+	Ready   bool
+	Reasons []string
+	Version string
+	Targets []PackageTarget
+}
+
+type ConfigurationSecretTestOutput struct {
+	Success  bool
+	Provider string
+	TestedAt string
+	Code     string
+	Message  string
+	TraceId  string
+}
+
+type GatewayCertificateStatus struct {
+	Configured            bool
+	Ready                 bool
+	Running               bool
+	Address               string
+	Source                string
+	Reason                string
+	Fingerprint           string
+	RootFingerprint       string
+	ChainCertificateCount int
+	ChainVerified         bool
+	TrustStatus           string
+	TrustRequirement      string
+	Subject               string
+	NotBefore             string
+	NotAfter              string
+	UpdatedAt             string
 }
 
 type NodeListInput struct {
@@ -256,20 +317,21 @@ type DiagnosticItem struct {
 	AgentName            string
 	AgentType            string
 	CollectedAt          string
-	CpuPercent           float64
-	MemoryBytes          int64
+	CpuPercent           *float64
+	MemoryBytes          *int64
 	HeapBytes            int64
-	DiskFreeBytes        int64
+	DiskFreeBytes        *int64
 	Goroutines           int
 	GcPauseNs            int64
-	OpenFds              int
+	OpenFds              *int
 	RunningTasks         int
 	QueueDepth           int
 	SpoolBytes           int64
 	OutboxItems          int
 	DeadLetterItems      int
 	ReconnectCount       int64
-	WebsocketRttMs       int64
+	WebsocketRttMs       *int64
+	UnavailableMetrics   []string
 	HandlerMetrics       map[string]any
 }
 
@@ -279,22 +341,23 @@ type DiagnosticListOutput struct {
 }
 
 type DiagnosticReport struct {
-	CollectedAt     string         `json:"collectedAt"`
-	CpuPercent      float64        `json:"cpuPercent"`
-	MemoryBytes     int64          `json:"memoryBytes"`
-	HeapBytes       int64          `json:"heapBytes"`
-	DiskFreeBytes   int64          `json:"diskFreeBytes"`
-	Goroutines      int            `json:"goroutines"`
-	GcPauseNs       int64          `json:"gcPauseNs"`
-	OpenFds         int            `json:"openFds"`
-	RunningTasks    int            `json:"runningTasks"`
-	QueueDepth      int            `json:"queueDepth"`
-	SpoolBytes      int64          `json:"spoolBytes"`
-	OutboxItems     int            `json:"outboxItems"`
-	DeadLetterItems int            `json:"deadLetterItems"`
-	ReconnectCount  int64          `json:"reconnectCount"`
-	WebsocketRttMs  int64          `json:"websocketRttMs"`
-	HandlerMetrics  map[string]any `json:"handlerMetrics"`
+	CollectedAt        string         `json:"collectedAt"`
+	CpuPercent         *float64       `json:"cpuPercent,omitempty"`
+	MemoryBytes        *int64         `json:"memoryBytes,omitempty"`
+	HeapBytes          int64          `json:"heapBytes"`
+	DiskFreeBytes      *int64         `json:"diskFreeBytes,omitempty"`
+	Goroutines         int            `json:"goroutines"`
+	GcPauseNs          int64          `json:"gcPauseNs"`
+	OpenFds            *int           `json:"openFds,omitempty"`
+	RunningTasks       int            `json:"runningTasks"`
+	QueueDepth         int            `json:"queueDepth"`
+	SpoolBytes         int64          `json:"spoolBytes"`
+	OutboxItems        int            `json:"outboxItems"`
+	DeadLetterItems    int            `json:"deadLetterItems"`
+	ReconnectCount     int64          `json:"reconnectCount"`
+	WebsocketRttMs     *int64         `json:"websocketRttMs,omitempty"`
+	UnavailableMetrics []string       `json:"unavailableMetrics,omitempty"`
+	HandlerMetrics     map[string]any `json:"handlerMetrics"`
 }
 
 type ConfigGetRequest struct {

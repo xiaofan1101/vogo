@@ -26,7 +26,7 @@ import (
 
 func TestEnsureCredentialsKeepsExistingProvisionedIdentity(t *testing.T) {
 	directory := t.TempDir()
-	caFile, certFile, keyFile := writeClientPKI(t, directory, "agent-a")
+	caPEM, certFile, keyFile := writeClientPKI(t, directory, "agent-a")
 	tokenFile := filepath.Join(directory, "bearer-token")
 	if err := os.WriteFile(tokenFile, []byte("existing-token\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestEnsureCredentialsKeepsExistingProvisionedIdentity(t *testing.T) {
 	cfg := config.Default().Server
 	cfg.URL = "wss://scheduler.example.test"
 	cfg.BearerTokenFile = tokenFile
-	cfg.TLS = config.TLSConfig{CAFile: caFile, CertFile: certFile, KeyFile: keyFile}
+	cfg.TLS = config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile}
 	if err := EnsureCredentials(context.Background(), cfg, "tenant-a", "default", "machine-a", "agent-a"); err != nil {
 		t.Fatal(err)
 	}
@@ -45,14 +45,14 @@ func TestEnsureCredentialsKeepsExistingProvisionedIdentity(t *testing.T) {
 
 func TestCredentialsReadyRejectsIncompleteEnrollment(t *testing.T) {
 	directory := t.TempDir()
-	caFile, certFile, keyFile := writeClientPKI(t, directory, "agent-a")
+	caPEM, certFile, keyFile := writeClientPKI(t, directory, "agent-a")
 	tokenFile := filepath.Join(directory, "bearer-token")
 	if err := os.WriteFile(tokenFile, []byte("existing-token\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg := config.Default().Server
 	cfg.BearerTokenFile = tokenFile
-	cfg.TLS = config.TLSConfig{CAFile: caFile, CertFile: certFile, KeyFile: keyFile}
+	cfg.TLS = config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile}
 	if err := os.WriteFile(certFile+".enrollment-pending", []byte("pending\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +62,18 @@ func TestCredentialsReadyRejectsIncompleteEnrollment(t *testing.T) {
 	}
 	if ready {
 		t.Fatal("an incomplete enrollment must be retried")
+	}
+}
+
+func TestNextCredentialRenewalDelayUsesRemainingCertificateLifetime(t *testing.T) {
+	directory := t.TempDir()
+	caPEM, certFile, keyFile := writeClientPKI(t, directory, "agent-a")
+	delay, err := nextCredentialRenewalDelay(config.TLSConfig{CAPEM: caPEM, CertFile: certFile, KeyFile: keyFile}, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if delay < 50*time.Minute || delay > 56*time.Minute {
+		t.Fatalf("renewal delay=%s want the certificate renewal window before expiry", delay)
 	}
 }
 
@@ -130,21 +142,13 @@ func TestEnsureCredentialsBootstrapsThroughTLSAndPersistsAgentOwnedIdentity(t *t
 	defer server.Close()
 
 	directory := t.TempDir()
-	serverCAFile := filepath.Join(directory, "server-ca.crt")
 	serverCAPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
-	if err := os.WriteFile(serverCAFile, serverCAPEM, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	enrollmentTokenFile := filepath.Join(directory, "enrollment-token")
-	if err := os.WriteFile(enrollmentTokenFile, []byte("enrollment-secret\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	cfg := config.Default().Server
 	cfg.URL = "wss" + strings.TrimPrefix(server.URL, "https")
-	cfg.EnrollmentTokenFile = enrollmentTokenFile
+	cfg.EnrollmentToken = "enrollment-secret"
 	cfg.BearerTokenFile = filepath.Join(directory, "bearer-token")
 	cfg.TLS = config.TLSConfig{
-		CAFile: serverCAFile, CertFile: filepath.Join(directory, "client.crt"),
+		CAPEM: serverCAPEM, CertFile: filepath.Join(directory, "client.crt"),
 		KeyFile: filepath.Join(directory, "client.key"),
 	}
 	expectedKeyFile = cfg.TLS.KeyFile
@@ -198,11 +202,7 @@ func TestEnrollmentRetriesWithoutStaleNodeCredential(t *testing.T) {
 	defer server.Close()
 
 	directory := t.TempDir()
-	serverCAFile := filepath.Join(directory, "server-ca.crt")
 	serverCAPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
-	if err = os.WriteFile(serverCAFile, serverCAPEM, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	bearerFile := filepath.Join(directory, "bearer-token")
 	if err = os.WriteFile(bearerFile, []byte("stale-node-token\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func TestEnrollmentRetriesWithoutStaleNodeCredential(t *testing.T) {
 	cfg := config.Default().Server
 	cfg.URL = "wss" + strings.TrimPrefix(server.URL, "https")
 	cfg.BearerTokenFile = bearerFile
-	cfg.TLS.CAFile = serverCAFile
+	cfg.TLS.CAPEM = serverCAPEM
 	result, err := requestEnrollment(context.Background(), cfg, "tenant-a", "default", "machine-a", "agent-a", "csr")
 	if err != nil {
 		t.Fatal(err)

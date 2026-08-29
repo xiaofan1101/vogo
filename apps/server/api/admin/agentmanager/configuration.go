@@ -65,6 +65,7 @@ type ConfigurationSaveReq struct {
 	AgentType               string                   `json:"agentType" v:"required|in:task#Agent 类型不能为空|Agent 类型不合法"`
 	CertificateAuthorityId  int64                    `json:"certificateAuthorityId,string" v:"required#客户端证书 CA 不能为空"`
 	CertificateValidityDays int                      `json:"certificateValidityDays" d:"90" v:"min:1|max:3650#证书有效期不能少于 1 天|证书有效期不能超过 3650 天"`
+	SecretSettingsMode      string                   `json:"secretSettingsMode" d:"preserve" v:"in:preserve,replace,clear#敏感配置保存模式无效"`
 	SecretSettings          []SecretSettingSaveInput `json:"secretSettings"`
 	Enabled                 bool                     `json:"enabled"`
 }
@@ -72,15 +73,52 @@ type ConfigurationSaveRes struct {
 	Id int64 `json:"id,string"`
 }
 
-type ConfigurationEnrollmentTicketReq struct {
-	g.Meta          `path:"/configurations/enrollment-ticket" method:"post" tags:"Agent 管理" summary:"签发一次性 Agent 接入票据"`
-	Id              int64 `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
-	ValidityMinutes int   `json:"validityMinutes" d:"30" v:"min:1|max:43200#票据有效期不能少于 1 分钟|票据有效期不能超过 43200 分钟"`
+type ConfigurationPackageReq struct {
+	g.Meta          `path:"/configurations/package" method:"post" tags:"Agent 管理" summary:"下载租户 Agent 安装包"`
+	Id              int64  `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
+	OS              string `json:"os" v:"required|in:linux,windows,darwin#操作系统不能为空|操作系统不支持"`
+	Arch            string `json:"arch" v:"required|in:amd64,arm64#CPU 架构不能为空|CPU 架构不支持"`
+	Activation      string `json:"activation" d:"pending" v:"in:pending,ticket#激活方式无效"`
+	ValidityMinutes int    `json:"validityMinutes" d:"30" v:"min:1|max:43200#票据有效期不能少于 1 分钟|票据有效期不能超过 43200 分钟"`
 }
 
-type ConfigurationEnrollmentTicketRes struct {
-	Token     string `json:"token"`
-	ExpiresAt string `json:"expiresAt"`
+type ConfigurationPackageRes struct{}
+
+type ConfigurationPackageReadinessReq struct {
+	g.Meta `path:"/configurations/package-readiness" method:"get" tags:"Agent 管理" summary:"检查 Agent 安装包就绪状态"`
+	Id     int64 `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
+}
+
+type PackageTarget struct {
+	OS             string `json:"os"`
+	Arch           string `json:"arch"`
+	Available      bool   `json:"available"`
+	Reason         string `json:"reason,omitempty"`
+	FileName       string `json:"fileName,omitempty"`
+	Version        string `json:"version,omitempty"`
+	TemplateSHA256 string `json:"templateSha256,omitempty"`
+}
+
+type ConfigurationPackageReadinessRes struct {
+	Ready   bool            `json:"ready"`
+	Reasons []string        `json:"reasons"`
+	Version string          `json:"version,omitempty"`
+	Targets []PackageTarget `json:"targets"`
+}
+
+type ConfigurationSecretTestReq struct {
+	g.Meta `path:"/configurations/secrets/test" method:"post" tags:"Agent 管理" summary:"测试已保存的 Agent 敏感配置"`
+	Id     int64  `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
+	Key    string `json:"key" v:"required|length:1,128#敏感配置键不能为空|敏感配置键不能超过 128 个字符"`
+}
+
+type ConfigurationSecretTestRes struct {
+	Success  bool   `json:"success"`
+	Provider string `json:"provider,omitempty"`
+	TestedAt string `json:"testedAt"`
+	Code     string `json:"code,omitempty"`
+	Message  string `json:"message,omitempty"`
+	TraceId  string `json:"traceId,omitempty"`
 }
 
 type CertificateAuthorityItem struct {

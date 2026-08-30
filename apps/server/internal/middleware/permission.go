@@ -228,19 +228,17 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/online/kick":      {codes: []string{"monitor:online:kick"}},
 	"GET /admin/monitor/info":      {codes: []string{"monitor:server:view"}},
 
-	"GET /admin/gen/table/list":    {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/schema/list":   {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/column/list":   {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/list":          {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/detail":        {codes: []string{"dev:gen:detail"}},
-	"GET /admin/gen/preview":       {codes: []string{"dev:gen:preview"}},
-	"GET /admin/gen/selects":       {codes: []string{"dev:gen:list"}},
-	"POST /admin/gen/edit":         {codes: []string{"dev:gen:edit"}},
-	"POST /admin/gen/delete":       {codes: []string{"dev:gen:delete"}},
-	"POST /admin/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
-	"POST /admin/gen/execute":      {codes: []string{"dev:gen:execute"}},
-	"POST /admin/gen/create-table": {codes: []string{"dev:gen:edit"}},
-
+	"GET /admin/gen/table/list":             {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/schema/list":            {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/column/list":            {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/list":                   {codes: []string{"dev:gen:list"}},
+	"GET /admin/gen/detail":                 {codes: []string{"dev:gen:detail"}},
+	"GET /admin/gen/preview":                {codes: []string{"dev:gen:preview"}},
+	"GET /admin/gen/selects":                {codes: []string{"dev:gen:list"}},
+	"POST /admin/gen/edit":                  {codes: []string{"dev:gen:edit"}},
+	"POST /admin/gen/delete":                {codes: []string{"dev:gen:delete"}},
+	"POST /admin/gen/sync-columns":          {codes: []string{"dev:gen:sync"}},
+	"POST /admin/gen/execute":               {codes: []string{"dev:gen:execute"}},
 	"GET /admin/platform/gen/table/list":    {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/schema/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/column/list":   {codes: []string{"dev:gen:list"}},
@@ -406,10 +404,11 @@ func AccountGuard(r *ghttp.Request) {
 		ValidFrom          *gtime.Time `json:"valid_from"`
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		MustChangePassword bool        `json:"must_change_password"`
+		SessionVersion     int64       `json:"session_version"`
 	}
 	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		return dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, status, valid_from, valid_until, must_change_password").
+			Fields("id, status, valid_from, valid_until, must_change_password, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row)
 	}); err != nil {
@@ -420,9 +419,16 @@ func AccountGuard(r *ghttp.Request) {
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
 		return
 	}
+	if !service.SessionVersionsMatch(row.SessionVersion, r.GetCtxVar(consts.CtxKeySessionVersion).Int64()) {
+		if cleanupErr := service.Online().CleanupSession(r.GetCtx(), tenantId, userId); cleanupErr != nil {
+			g.Log().Warningf(r.GetCtx(), "清理过期账号会话失败 error=%s", safelog.DiagnosticError(cleanupErr))
+		}
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会话已过期，请重新登录"))
+		return
+	}
 	accountStatus := service.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
 	if accountStatus != service.AccountEffectiveStatusActive {
-		if removeErr := service.Online().RemoveSession(r.GetCtx(), tenantId, userId); removeErr != nil {
+		if removeErr := service.Online().CleanupSession(r.GetCtx(), tenantId, userId); removeErr != nil {
 			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), service.AccountEffectiveStatusMessage(accountStatus)))

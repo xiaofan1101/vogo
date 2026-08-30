@@ -23,6 +23,7 @@ var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 
 var tenantScopedTables = []string{
 	"admin_user",
+	"auth_session_version",
 	"admin_user_data_scope",
 	"admin_role",
 	"admin_user_role",

@@ -81,6 +81,31 @@ func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 	})
 }
 
+func TestSharedInitSQLContainsTenantScopedSessionVersionAuthority(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		columns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.auth_session_version")
+		for _, column := range []string{"tenant_id", "principal_type", "principal_id", "version", "updated_at"} {
+			if !columns[column] {
+				t.Fatalf("auth_session_version missing column %s", column)
+			}
+		}
+		content, err := os.ReadFile("../../manifest/sql/shared.sql")
+		t.AssertNil(err)
+		sql := string(content)
+		for _, fragment := range []string{
+			"CONSTRAINT auth_session_version_pkey PRIMARY KEY (tenant_id, principal_type, principal_id)",
+			"CONSTRAINT chk_auth_session_version_principal_type CHECK (principal_type IN ('admin', 'member'))",
+			"CONSTRAINT chk_auth_session_version_positive CHECK (version > 0)",
+			"ALTER TABLE shared.auth_session_version ENABLE ROW LEVEL SECURITY;",
+			"CREATE POLICY tenant_isolation_auth_session_version ON shared.auth_session_version",
+		} {
+			if !strings.Contains(sql, fragment) {
+				t.Fatalf("shared.sql missing session authority contract %q", fragment)
+			}
+		}
+	})
+}
+
 func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		content, err := os.ReadFile("../../manifest/sql/shared.sql")

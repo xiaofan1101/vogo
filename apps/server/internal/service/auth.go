@@ -94,6 +94,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password, valid_from, valid_until").
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
+			LockUpdate().
 			Scan(&user)
 		if err != nil || user.Id == 0 {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
@@ -116,6 +117,10 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			passwordFailed = true
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
+		sessionVersion, err := ensureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
+		if err != nil {
+			return gerror.Wrap(err, "读取账号会话版本失败")
+		}
 
 		roleIds, err := roleIdsForUserTx(ctx, tx, user.TenantId, user.Id)
 		if err != nil {
@@ -123,11 +128,11 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		}
 
 		sessionId := fmt.Sprintf("%d", utility.GenID())
-		accessToken, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, user.ValidUntil)
+		accessToken, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, sessionVersion, user.ValidUntil)
 		if err != nil {
 			return gerror.Wrap(err, "生成 AccessToken 失败")
 		}
-		refreshToken, refreshMaxAge, err := s.generateRefreshToken(ctx, tx, user.Id, user.TenantId, sessionId, user.ValidUntil)
+		refreshToken, refreshMaxAge, err := s.generateRefreshToken(ctx, tx, user.Id, user.TenantId, sessionId, sessionVersion, user.ValidUntil)
 		if err != nil {
 			return gerror.Wrap(err, "生成 RefreshToken 失败")
 		}
@@ -151,6 +156,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			SingleSessionOnly:  singleSessionOnly,
 			MustChangePassword: user.MustChangePassword,
 			SessionID:          sessionId,
+			SessionVersion:     sessionVersion,
 		}
 		return nil
 	})
@@ -227,11 +233,12 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	}
 
 	var user struct {
-		Id         int64       `json:"id"`
-		Username   string      `json:"username"`
-		Status     int         `json:"status"`
-		ValidFrom  *gtime.Time `json:"valid_from"`
-		ValidUntil *gtime.Time `json:"valid_until"`
+		Id             int64       `json:"id"`
+		Username       string      `json:"username"`
+		Status         int         `json:"status"`
+		ValidFrom      *gtime.Time `json:"valid_from"`
+		ValidUntil     *gtime.Time `json:"valid_until"`
+		SessionVersion int64       `json:"session_version"`
 	}
 
 	var (
@@ -240,7 +247,7 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	)
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, status, valid_from, valid_until").
+			Fields("id, username, status, valid_from, valid_until, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&user)
 		if err != nil || user.Id == 0 {
@@ -251,28 +258,29 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		if accountStatus != AccountEffectiveStatusActive {
 			return nil
 		}
+		if !SessionVersionsMatch(user.SessionVersion, claims.SessionVersion) {
+			return authSessionExpiredError()
+		}
 
 		refreshRoleIds, roleErr := roleIdsForUserTx(ctx, tx, tenantId, user.Id)
 		if roleErr != nil {
 			return roleErr
 		}
 
-		token, err = s.generateAccessToken(ctx, tx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId, user.ValidUntil)
+		token, err = s.generateAccessToken(ctx, tx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId, claims.SessionVersion, user.ValidUntil)
 		return err
 	})
 	if err != nil {
 		return "", err
 	}
 	if accountStatus != AccountEffectiveStatusActive {
-		if removeErr := Online().RemoveSession(ctx, tenantId, user.Id); removeErr != nil {
-			return "", gerror.Wrap(removeErr, "清理失效账号会话失败")
-		}
+		cleanupAdminSessionCache(ctx, tenantId, user.Id)
 		return "", accountSessionUnavailableError(accountStatus)
 	}
 	return token, nil
 }
 
-func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, validUntil *gtime.Time) (string, error) {
+func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, error) {
 	minutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", "", 120)
 	if minutes <= 0 {
 		minutes = 120
@@ -281,10 +289,10 @@ func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64
 	if expireSeconds <= 0 {
 		return "", accountSessionUnavailableError(AccountEffectiveStatusExpired)
 	}
-	return utility.GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, expireSeconds)
+	return utility.GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, sessionVersion, expireSeconds)
 }
 
-func (s *sAuth) generateRefreshToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, sessionId string, validUntil *gtime.Time) (string, int, error) {
+func (s *sAuth) generateRefreshToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, sessionId string, sessionVersion int64, validUntil *gtime.Time) (string, int, error) {
 	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.refreshTokenExpireDays", "", 7)
 	if days <= 0 {
 		days = 7
@@ -293,7 +301,7 @@ func (s *sAuth) generateRefreshToken(ctx context.Context, tx gdb.TX, userId int6
 	if maxAge <= 0 {
 		return "", 0, accountSessionUnavailableError(AccountEffectiveStatusExpired)
 	}
-	token, err := utility.GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, maxAge)
+	token, err := utility.GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, userId, tenantId, sessionId, sessionVersion, maxAge)
 	return token, maxAge, err
 }
 

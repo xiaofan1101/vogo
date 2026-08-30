@@ -36,9 +36,12 @@ func (s *sMember) matchPortalMemberSession(ctx context.Context, tenantId string,
 	return portalMemberSessionValueMatches(value.String(), sessionId)
 }
 
-func (s *sMember) revokePortalMemberSessions(ctx context.Context, tenantId string, memberId int64) error {
+func (s *sMember) cleanupPortalMemberSessions(ctx context.Context, tenantId string, memberId int64) {
 	if tenantId == "" || memberId <= 0 {
-		return fmt.Errorf("会员会话参数无效")
+		g.Log().Warningf(ctx, "清理会员会话缓存失败 tenantId=%s memberId=%d error=会员会话参数无效", tenantId, memberId)
+		return
 	}
-	return deleteRedisKeysByPattern(ctx, portalMemberSessionKey(tenantId, memberId, "*"))
+	if err := deleteRedisKeysByPattern(ctx, portalMemberSessionKey(tenantId, memberId, "*")); err != nil {
+		g.Log().Warningf(ctx, "清理会员会话缓存失败 tenantId=%s memberId=%d error=%s", tenantId, memberId, safelog.DiagnosticError(err))
+	}
 }

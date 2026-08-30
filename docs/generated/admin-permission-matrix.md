@@ -103,7 +103,6 @@
 | `GET` | `/api/v1/admin/dict-type/list` | `system:dict-type:list` |
 | `POST` | `/api/v1/admin/dict-type/status` | `system:dict-type:status` |
 | `GET` | `/api/v1/admin/gen/column/list` | `dev:gen:list` |
-| `POST` | `/api/v1/admin/gen/create-table` | `dev:gen:edit` |
 | `POST` | `/api/v1/admin/gen/delete` | `dev:gen:delete` |
 | `GET` | `/api/v1/admin/gen/detail` | `dev:gen:detail` |
 | `POST` | `/api/v1/admin/gen/edit` | `dev:gen:edit` |

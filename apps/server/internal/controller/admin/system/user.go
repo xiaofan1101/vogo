@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -63,19 +64,27 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 
 func (c *cUser) ExportCSV(ctx context.Context, req *v1.UserCSVExportReq) (*v1.UserCSVExportRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	r.Response.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
-	err := service.User().ExportCSV(ctx, model.UserCSVExportInput{
-		Username:        req.Username,
-		RealName:        req.RealName,
-		DeptId:          req.DeptId,
-		Status:          req.Status,
-		EffectiveStatus: req.EffectiveStatus,
-	}, r.Response.BufferWriter)
+	download, size, err := service.User().ExportCSV(ctx, model.UserCSVExportInput{
+		ActorUserId:         r.GetCtxVar(consts.CtxKeyUserId).Int64(),
+		ActorSessionVersion: r.GetCtxVar(consts.CtxKeySessionVersion).Int64(),
+		Username:            req.Username,
+		RealName:            req.RealName,
+		DeptId:              req.DeptId,
+		Status:              req.Status,
+		EffectiveStatus:     req.EffectiveStatus,
+	})
 	if err != nil {
 		return nil, err
 	}
-	return nil, nil
+	defer func() {
+		_ = download.Close()
+	}()
+	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	r.Response.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
+	r.Response.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	r.Response.Header().Set("Cache-Control", "no-store")
+	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
+	return nil, download.WriteResponse(r.Response.RawWriter())
 }
 
 func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.UserCSVImportRes, error) {

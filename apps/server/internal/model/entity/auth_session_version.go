@@ -1,0 +1,18 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package entity
+
+import (
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// AuthSessionVersion is the golang structure for table auth_session_version.
+type AuthSessionVersion struct {
+	TenantId      string      `json:"tenantId"      orm:"tenant_id"      description:""`
+	PrincipalType string      `json:"principalType" orm:"principal_type" description:"主体类型：admin 后台用户，member 前台会员"`
+	PrincipalId   int64       `json:"principalId"   orm:"principal_id"   description:""`
+	Version       int64       `json:"version"       orm:"version"        description:"单调递增会话版本，JWT 必须与数据库当前值一致"`
+	UpdatedAt     *gtime.Time `json:"updatedAt"     orm:"updated_at"     description:""`
+}

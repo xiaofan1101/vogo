@@ -16,6 +16,7 @@ interface DesignerColumn {
   comment: string;
   defaultValue?: string;
   isPrimary: boolean;
+  locked?: boolean;
   name: string;
   nullable: boolean;
   sqlType: string;
@@ -30,6 +31,7 @@ const formState = reactive({
 const loading = ref(false);
 const schemaLoading = ref(false);
 const schemaOptions = ref<GenApi.SchemaItem[]>([]);
+const tenantIsolationColumnName = 'tenant_id';
 const publicColumnPresets: DesignerColumn[] = [
   {
     comment: $t('dev.texts.primaryKey'),
@@ -40,8 +42,8 @@ const publicColumnPresets: DesignerColumn[] = [
   },
   {
     comment: $t('dev.texts.tenantId'),
-    defaultValue: "'default'",
     isPrimary: false,
+    locked: true,
     name: 'tenant_id',
     nullable: false,
     sqlType: 'varchar(32)',
@@ -191,7 +193,16 @@ function addCommonColumns() {
   );
 }
 
+function isTenantIsolationColumn(column: DesignerColumn) {
+  return column.locked === true;
+}
+
 function removeColumn(index: number) {
+  const column = columns.value[index];
+  if (column && isTenantIsolationColumn(column)) {
+    message.warning($t('dev.texts.tenantIsolationFieldCannotBeRemoved'));
+    return;
+  }
   columns.value.splice(index, 1);
 }
 
@@ -207,6 +218,17 @@ function validateColumns() {
       return false;
     }
     names.add(column.name);
+  }
+  const tenantColumn = columns.value.find(isTenantIsolationColumn);
+  if (
+    !tenantColumn ||
+    tenantColumn.name !== tenantIsolationColumnName ||
+    tenantColumn.sqlType.toLowerCase() !== 'varchar(32)' ||
+    tenantColumn.nullable ||
+    tenantColumn.isPrimary
+  ) {
+    message.warning($t('dev.texts.tenantIsolationFieldIsRequired'));
+    return false;
   }
   return true;
 }
@@ -305,10 +327,19 @@ onMounted(() => {
     >
       <template #bodyCell="{ column, index, record }">
         <template v-if="column.dataIndex === 'name'">
-          <a-input v-model:value="record.name" :placeholder="$t('dev.texts.fieldName')" />
+          <a-input
+            v-model:value="record.name"
+            :disabled="isTenantIsolationColumn(record)"
+            :placeholder="$t('dev.texts.fieldName')"
+          />
         </template>
         <template v-else-if="column.dataIndex === 'sqlType'">
-          <a-select v-model:value="record.sqlType" :options="sqlTypeOptions" show-search />
+          <a-select
+            v-model:value="record.sqlType"
+            :disabled="isTenantIsolationColumn(record)"
+            :options="sqlTypeOptions"
+            show-search
+          />
         </template>
         <template v-else-if="column.dataIndex === 'comment'">
           <a-input
@@ -317,19 +348,32 @@ onMounted(() => {
           />
         </template>
         <template v-else-if="column.dataIndex === 'isPrimary'">
-          <a-checkbox v-model:checked="record.isPrimary" />
+          <a-checkbox
+            v-model:checked="record.isPrimary"
+            :disabled="isTenantIsolationColumn(record)"
+          />
         </template>
         <template v-else-if="column.dataIndex === 'nullable'">
-          <a-checkbox v-model:checked="record.nullable" :disabled="record.isPrimary" />
+          <a-checkbox
+            v-model:checked="record.nullable"
+            :disabled="record.isPrimary || isTenantIsolationColumn(record)"
+          />
         </template>
         <template v-else-if="column.dataIndex === 'defaultValue'">
           <a-input
             v-model:value="record.defaultValue"
+            :disabled="isTenantIsolationColumn(record)"
             :placeholder="$t('dev.texts.defaultValue')"
           />
         </template>
         <template v-else-if="column.key === 'action'">
-          <a-button danger size="small" type="link" @click="removeColumn(index)">
+          <a-button
+            danger
+            :disabled="isTenantIsolationColumn(record)"
+            size="small"
+            type="link"
+            @click="removeColumn(index)"
+          >
             {{ $t('dev.texts.delete') }}
           </a-button>
         </template>

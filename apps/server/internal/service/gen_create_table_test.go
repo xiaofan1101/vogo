@@ -1,6 +1,7 @@
 package service
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -21,12 +22,12 @@ func TestValidateGenIdentifierRejectsUnsafeName(t *testing.T) {
 	})
 }
 
-func TestBuildCreateTableSQLReturnsCodedClientErrors(t *testing.T) {
+func TestNormalizeGenCreateTableInputReturnsCodedClientErrors(t *testing.T) {
 	for _, input := range []model.GenCreateTableInput{
 		{SchemaName: "bad-schema", TableName: "demo", Columns: []model.GenCreateTableColumn{{Name: "id", SqlType: "bigint"}}},
 		{SchemaName: "shared", TableName: "demo"},
 	} {
-		_, err := buildCreateTableSQL(input)
+		_, _, _, err := normalizeGenCreateTableInput(input)
 		if gerror.Code(err).Code() != consts.CodeParamInvalid {
 			t.Fatalf("expected coded parameter error, got %v", err)
 		}
@@ -48,43 +49,142 @@ func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
 	})
 }
 
-func TestBuildCreateTableSQLQuotesIdentifiersAndComments(t *testing.T) {
+func TestNormalizeGenCreateTableInputKeepsSupportedUIColumns(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		stmts, err := buildCreateTableSQL(model.GenCreateTableInput{
+		schemaName, tableName, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
 			SchemaName:   "shared",
 			TableName:    "demo_order",
 			TableComment: "订单'测试",
 			Columns: []model.GenCreateTableColumn{
 				{Name: "id", SqlType: "bigserial", Comment: "主键", IsPrimary: true},
+				{Name: "tenant_id", SqlType: "varchar(32)", Comment: "租户"},
 				{Name: "name", SqlType: "varchar(64)", Comment: "名称", Nullable: false, DefaultValue: "'new'"},
 				{Name: "created_at", SqlType: "timestamp", Comment: "创建时间", Nullable: false, DefaultValue: "now()"},
 			},
 		})
 
 		t.AssertNil(err)
-		t.AssertGT(len(stmts), 1)
-		createTableSQL := stmts[1]
-		t.Assert(strings.Contains(createTableSQL, `CREATE TABLE "shared"."demo_order"`), true)
-		t.Assert(strings.Contains(createTableSQL, `"id" bigserial PRIMARY KEY`), true)
-		t.Assert(strings.Contains(createTableSQL, `"name" varchar(64) NOT NULL DEFAULT 'new'`), true)
-		t.Assert(strings.Contains(createTableSQL, `"created_at" timestamp NOT NULL DEFAULT now()`), true)
-		t.Assert(strings.Contains(strings.Join(stmts, "\n"), `COMMENT ON TABLE "shared"."demo_order" IS '订单''测试'`), true)
+		t.Assert(schemaName, "shared")
+		t.Assert(tableName, "demo_order")
+		t.Assert(len(columns), 4)
+		t.Assert(columns[0].SqlType, "bigserial")
+		t.Assert(columns[1].Name, "tenant_id")
+		t.Assert(columns[2].DefaultValue, "'new'")
+		t.Assert(columns[3].DefaultValue, "now()")
 	})
 }
 
-func TestBuildCreateTableSQLCreatesSchemaIfMissing(t *testing.T) {
+func TestNormalizeGenCreateTableInputOnlyTargetsManagedSchemas(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		stmts, err := buildCreateTableSQL(model.GenCreateTableInput{
-			SchemaName: "custom_schema",
+		schemaName, tableName, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+			SchemaName: "tenant_acme_01",
 			TableName:  "demo_order",
 			Columns: []model.GenCreateTableColumn{
 				{Name: "id", SqlType: "bigserial", IsPrimary: true},
+				{Name: "tenant_id", SqlType: "varchar(32)"},
 			},
 		})
 
 		t.AssertNil(err)
-		t.AssertGT(len(stmts), 1)
-		t.Assert(stmts[0], `CREATE SCHEMA IF NOT EXISTS "custom_schema"`)
-		t.Assert(strings.Contains(stmts[1], `CREATE TABLE "custom_schema"."demo_order"`), true)
+		t.Assert(schemaName, "tenant_acme_01")
+		t.Assert(tableName, "demo_order")
+
+		_, _, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
+			SchemaName: "custom_schema",
+			TableName:  "demo_order",
+			Columns:    []model.GenCreateTableColumn{{Name: "id", SqlType: "bigserial", IsPrimary: true}},
+		})
+		t.AssertNE(err, nil)
 	})
+}
+
+func TestVisualTableCreationRequiresPlatformTenantAndDedicatedDDLConnection(t *testing.T) {
+	if err := validateGenCreateTableAccess("tenant_a"); gerror.Code(err).Code() != consts.CodeNoPermission {
+		t.Fatalf("tenant administrator must not receive DDL capability, got %v", err)
+	}
+	if err := validateGenCreateTableAccess(consts.DefaultTenantId); err != nil {
+		t.Fatalf("platform tenant was rejected: %v", err)
+	}
+
+	source, err := os.ReadFile("gen_create_table.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(source), `g.DB("ddl").Transaction`) {
+		t.Fatal("visual table creation must use the dedicated restricted DDL connection")
+	}
+	if !strings.Contains(string(source), `public.vogo_create_visual_table`) {
+		t.Fatal("visual table creation must run through the hardened SECURITY DEFINER function")
+	}
+	if strings.Contains(string(source), `tx.ExecContext(ctx, stmt)`) {
+		t.Fatal("the login DDL role must not execute caller-built CREATE/ALTER/DROP statements")
+	}
+}
+
+func TestNormalizeGenCreateTableInputRequiresTenantColumn(t *testing.T) {
+	_, _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		SchemaName: "shared",
+		TableName:  "demo_order",
+		Columns:    []model.GenCreateTableColumn{{Name: "id", SqlType: "bigserial", IsPrimary: true}},
+	})
+	if gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("shared visual tables without tenant_id must be rejected, got %v", err)
+	}
+
+	_, _, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
+		SchemaName: "shared",
+		TableName:  "demo_order",
+		Columns: []model.GenCreateTableColumn{
+			{Name: "id", SqlType: "bigserial", IsPrimary: true},
+			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: true},
+		},
+	})
+	if gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("nullable shared tenant_id must be rejected, got %v", err)
+	}
+
+	_, _, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		SchemaName: "shared",
+		TableName:  "demo_order",
+		Columns: []model.GenCreateTableColumn{
+			{Name: "id", SqlType: "bigserial", IsPrimary: true},
+			// Even legacy clients may still send this value; the backend must discard it.
+			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false, DefaultValue: "'default'"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("legacy tenant_id defaults must remain accepted and safely ignored: %v", err)
+	}
+	if len(columns) != 2 || columns[1].Name != "tenant_id" || columns[1].DefaultValue != "" {
+		t.Fatalf("unexpected normalized tenant column: %+v", columns)
+	}
+}
+
+func TestNormalizeGenCreateTableInputBoundsDDLComplexity(t *testing.T) {
+	columns := make([]model.GenCreateTableColumn, 0, maxGenVisualTableColumns+1)
+	columns = append(columns, model.GenCreateTableColumn{Name: "tenant_id", SqlType: "varchar(32)"})
+	for index := 1; index <= maxGenVisualTableColumns; index++ {
+		columns = append(columns, model.GenCreateTableColumn{Name: "field_" + strings.Repeat("x", index%10) + string(rune('A'+index%26)), SqlType: "text"})
+	}
+	if _, _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		SchemaName: "shared", TableName: "too_many_fields", Columns: columns,
+	}); gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("column-count bound must return a coded parameter error, got %v", err)
+	}
+
+	if _, _, _, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
+		SchemaName: "shared",
+		TableName:  "two_primary_keys",
+		Columns: []model.GenCreateTableColumn{
+			{Name: "id", SqlType: "bigint", IsPrimary: true},
+			{Name: "other_id", SqlType: "bigint", IsPrimary: true},
+			{Name: "tenant_id", SqlType: "varchar(32)"},
+		},
+	}); gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("multiple primary keys must return a coded parameter error, got %v", err)
+	}
+
+	if validateGenIdentifier(strings.Repeat("a", 64)) {
+		t.Fatal("PostgreSQL identifiers longer than 63 bytes must be rejected before truncation")
+	}
 }

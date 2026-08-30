@@ -30,9 +30,10 @@ const (
 
 // 上下文 key
 const (
-	CtxKeyTenantId = "tenantId"
-	CtxKeyUserId   = "userId"
-	CtxKeyUsername = "username"
-	CtxKeyRoleIds  = "roleIds"
-	CtxKeyTraceId  = "traceId"
+	CtxKeyTenantId       = "tenantId"
+	CtxKeyUserId         = "userId"
+	CtxKeyUsername       = "username"
+	CtxKeyRoleIds        = "roleIds"
+	CtxKeySessionVersion = "sessionVersion"
+	CtxKeyTraceId        = "traceId"
 )

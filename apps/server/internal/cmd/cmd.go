@@ -353,7 +353,6 @@ var (
 							group.Bind(admin.Gen.SchemaList)
 							group.Bind(admin.Gen.TableList)
 							group.Bind(admin.Gen.ColumnList)
-							group.Bind(admin.Gen.CreateTable)
 							group.Bind(admin.Gen.List)
 							group.Bind(admin.Gen.Detail)
 							group.Bind(admin.Gen.Edit)

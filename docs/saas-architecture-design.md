@@ -11,14 +11,14 @@
 - 平台控制面和租户后台仍共用 `/admin` 路由组和部分前端静态路由，依赖硬编码保护规则兜底，长期维护容易漏。
 - 权限模型只覆盖部分写接口，GET 查询、数据范围、平台级统计等还没有完整授权矩阵。
 - 数据隔离实现方向正确，但 isolated schema 的迁移、RLS 回归测试、跨租户统计边界还缺生产保障。
-- 商业化与运维闭环不足，包括套餐变更传播、配额执行、续费、计费、审计、备份恢复、分布式定时任务和会话强失效。
+- 商业化与运维闭环不足，包括套餐变更传播、配额执行、续费、计费、审计、备份恢复和分布式定时任务。
 
 ## 2. 当前实现概览
 
 ### 2.1 前端
 
 - 主应用：`apps/web-antd-vogo`。
-- 权限路由：`packages/@core/preferences/src/config.ts` 当前 `accessMode` 为 `frontend`。
+- 权限路由：`packages/@core/preferences/src/config.ts` 当前 `accessMode` 为 `backend`，普通租户不会加载平台开发工具菜单。
 - 系统管理页面：`apps/web-antd-vogo/src/router/routes/modules/system.ts`，包含用户、角色、菜单、部门、岗位、字典、配置、文件、定时任务、通知。
 - 平台管理页面：`apps/web-antd-vogo/src/router/routes/modules/tenant.ts` 和 `apps/web-antd-vogo/src/router/routes/modules/dev.ts`。
 - 登录页支持输入 `tenantId`：`apps/web-antd-vogo/src/views/_core/authentication/login.vue`。
@@ -27,16 +27,16 @@
 ### 2.2 后端
 
 - 路由统一在 `apps/server/internal/cmd/cmd.go` 注册，后台管理入口为 `/admin/*`。
-- 认证链路：`AdminAuth -> TenantResolver -> Permission -> OperLog`。
-- JWT claims 位于 `apps/server/utility/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`。
+- 认证链路：`AdminAuth -> TenantResolver -> MaintenanceGuard -> AccountGuard -> Permission -> OperLog`。
+- JWT claims 位于 `apps/server/utility/jwt.go`，包含 `userId`、`tenantId`、`username`、`roleIds`、`sessionId` 和数据库权威 `sessionVersion`。
 - 租户解析位于 `apps/server/internal/middleware/tenant.go`：
   - private 模式使用默认租户；
   - SaaS 模式下，已登录请求以 token 中 `tenantId` 为准；
   - 如果请求头 `X-Tenant-Id` 与 token 租户不一致，直接拒绝；
   - 每个请求在事务内设置 `app.tenant_id` 和 `search_path`。
 - 权限拦截位于 `apps/server/internal/middleware/permission.go`：
-  - 对部分 POST 写接口做权限码校验；
-  - 非 `default` 租户禁止访问 `/admin/tenant/*` 与 `/admin/gen/*`。
+  - 所有后台接口按路由权限矩阵校验；
+  - 平台控制接口统一使用 `/admin/platform/*` 并由 `PlatformOnly` 要求 `default` 租户。
 - 平台权限保护位于 `apps/server/internal/service/platform_permission.go`：
   - 非 `default` 租户不能绑定 `tenant:`、`dev:` 前缀权限；
   - 租户套餐不能包含平台控制菜单。
@@ -48,9 +48,13 @@
 - `tenant_xxx` schema 用于独立租户，创建租户时复制 shared 表结构。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
 - `public.tenant_quota` 保存单租户配额覆盖。
-- Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS`，因此 shared 表的强制 RLS 对真实请求生效。
-- `database.admin` 保留独立的 PostgreSQL 管理账号，只用于初始化、迁移和受控管理操作，不能作为请求默认连接。生产模式启动时会查询 `pg_roles`，发现默认连接具备 `SUPERUSER` 或 `BYPASSRLS` 会拒绝启动。
-- `public.sql`、`shared.sql` 必须由管理账号执行；脚本会创建/收紧 `vogo_app` 并授予 public/shared 表、序列和后续对象的最小数据权限。因为系统支持 isolated schema 和受权限保护的可视化建表，运行角色还具有当前数据库的 `CREATE` 以及 shared schema 的 `CREATE`，但不拥有数据库和初始化表。
+- Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION`，因此 shared 表的强制 RLS 对真实请求生效。
+- `database.ddl` 使用 `vogo_ddl` 专用登录角色。该角色不能直接创建任何数据库对象，只能执行接收结构化字段定义的 `public.vogo_create_visual_table`；它没有数据库/public/shared/isolated schema `CREATE`、现有业务表 DML、角色继承或 `SET ROLE` 能力。
+- `database.admin` 保留独立的 PostgreSQL 管理账号，只用于离线初始化和迁移，不能作为请求默认连接或在线 DDL 连接。
+- `public.sql`、`shared.sql` 必须由管理账号执行；`vogo_app` 只有 public/shared 数据权限，不再具有数据库或 schema `CREATE`。生产启动会同时校验 `vogo_app`、`vogo_ddl` 的角色属性、对象权限和角色成员关系，发现可继承或可 `SET ROLE` 的额外权限时拒绝启动。
+- 生产启动还会拒绝空的或仓库默认的 `database.default.pass`、`database.ddl.pass`；GoFrame `link` 配置先由框架解析为连接节点后检查 `Pass`，错误信息只标识配置键，不回显密码或原始连接串。
+- isolated schema 通过 `vogo_schema_owner`（`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`）拥有的 `SECURITY DEFINER` 函数，在原租户事务内初始化。函数固定安全 `search_path`、校验已登记租户，并撤销 `PUBLIC EXECUTE`，因此元数据和 schema DDL 仍保持原子性。
+- 可视化建表函数独立校验 schema、标识符、字段类型和默认值白名单，强制唯一的 `tenant_id varchar(32) NOT NULL`、`ENABLE/FORCE RLS` 及 `USING/WITH CHECK` 租户策略；新表归无登录 owner 所有，`vogo_ddl` 不能后续 `ALTER/DROP`。shared 新表会被之后创建的 isolated 租户复制；已经存在的 isolated 租户需显式选择其 schema 建表。
 
 ## 3. 租户模型
 
@@ -69,7 +73,7 @@
 
 1. 平台管理员提交租户信息、套餐、schema 模式。
 2. 后端写入 `public.tenant`。
-3. isolated 模式下创建 `tenant_xxx` schema，并按 shared 表结构复制租户表。
+3. isolated 模式下在同一事务调用受限 `SECURITY DEFINER` 函数，创建 `tenant_xxx` schema、复制 shared 表结构并启用强制 RLS。
 4. 切换到新租户上下文。
 5. 创建租户管理员账号。
 6. 按套餐菜单初始化租户菜单、角色和角色菜单关系。
@@ -85,14 +89,14 @@
 - 后端共用同一套 `/admin/user`、`/admin/role`、`/admin/menu`、`/admin/dept`、`/admin/config` 等接口。
 - 数据隔离靠 JWT 中的 `tenantId` 和 `TenantResolver` 设置的事务级租户上下文完成。
 - 权限分配靠租户自己的 `admin_role`、`admin_menu`、`admin_role_menu` 完成。
-- 平台控制功能不是系统管理的一部分，当前通过 `/tenant/*`、`/dev/*` 菜单和 `/admin/tenant/*`、`/admin/gen/*` 接口做硬隔离。
+- 平台控制功能不是系统管理的一部分，前端通过 `/tenant/*`、`/dev/*` 菜单呈现，后端统一通过 `/admin/platform/*` 接口硬隔离。可视化建表只绑定 `/admin/platform/gen/create-table`，不再保留普通租户兼容入口。
 
 也就是说：
 
 - `default` 登录后看到的是平台租户自己的系统管理数据，并额外可以访问租户管理、代码生成等平台控制功能。
 - 普通租户登录后看到的是自己租户内的用户、角色、菜单、配置、日志等数据。
 - 普通租户即使伪造 `X-Tenant-Id`，中间件也会要求它与 token 中 `tenantId` 一致，否则拒绝。
-- 普通租户即使拿到前端页面入口，访问 `/admin/tenant/*`、`/admin/gen/*` 也会被后端拒绝。
+- 普通租户不会从后端菜单获得 `/tenant/*`、`/dev/*` 页面；即使手工构造平台 API，也会被 `PlatformOnly` 拒绝。
 
 这个边界已经能防住主要水平提权风险，但设计上还不够干净。长期建议把平台控制面与租户后台从路由层、菜单层、权限码层显式拆开。
 
@@ -103,12 +107,13 @@
 ```mermaid
 flowchart TD
   A["登录请求携带 tenantId"] --> B["Auth.Login 在指定租户上下文查用户"]
-  B --> C["生成包含 tenantId 和 roleIds 的 AccessToken"]
-  C --> D["AdminAuth 解析 token"]
+  B --> C["生成包含 tenantId、roleIds、sessionId 和 sessionVersion 的 AccessToken"]
+  C --> D["AdminAuth 解析 token 并校验 Redis 在线标记"]
   D --> E["TenantResolver 校验 token tenantId 与 X-Tenant-Id 一致"]
   E --> F["设置 app.tenant_id 和 search_path"]
-  F --> G["Permission 校验平台路由和写操作权限码"]
-  G --> H["Service 层按当前租户读写数据"]
+  F --> G["AccountGuard 校验数据库会话版本和账号状态"]
+  G --> H["Permission 校验平台路由和接口权限码"]
+  H --> I["Service 层按当前租户读写数据"]
 ```
 
 ### 5.2 合理点
@@ -126,7 +131,6 @@ flowchart TD
 | 查询接口授权不足           | `Permission` 主要覆盖 POST 写接口，GET 列表和详情大多只要登录即可访问                             | 建立方法 + 路径 + 权限码矩阵，读写都统一校验                                       |
 | 前端为 frontend accessMode | 无 `meta.authority` 的静态路由默认可见，租户可能看到平台页面入口                                  | 改为 backend 或 mixed，由后端菜单驱动路由；平台路由加角色/权限兜底                 |
 | 数据范围未落地             | `admin_role.data_scope` 已有字段，但用户、日志、业务列表未按部门/本人收口                         | 增加 DataScope 服务，统一生成可组合的查询条件                                      |
-| 会话强失效不足             | Redis 在线会话 key 只有 `tenantId:userId`，旧 access token 在同一用户重新登录后仍可能通过在线检查 | token 增加 `jti/sessionId`，Redis 保存当前 sessionId，认证时精确比对               |
 | 平台统计泄露               | Dashboard 查询 `public.tenant` 的总租户数，普通租户也可能看到平台级租户数量                       | Dashboard 按 `tenantId` 分平台视图和租户视图                                       |
 | 平台和租户共用 `/admin`    | 依赖路径前缀硬编码判断平台控制功能                                                                | 目标上拆成 `/admin/platform/*` 和 `/admin/tenant/*` 或 `/platform/*` 与 `/admin/*` |
 
@@ -208,14 +212,14 @@ flowchart LR
 | 模块            | 当前状态 | 说明                                                   |
 | --------------- | -------- | ------------------------------------------------------ |
 | 租户识别        | 基本完成 | token 租户和 header 租户一致性已加固                   |
-| Shared RLS 隔离 | 基本完成 | 需要 PostgreSQL 集成测试兜底                           |
+| Shared RLS 隔离 | 基本完成 | PostgreSQL 集成测试覆盖强制 RLS 与受限数据库角色       |
 | Isolated schema | 部分完成 | 创建可用，迁移和生命周期未闭环                         |
 | 租户套餐        | 部分完成 | 创建租户时生效，后续套餐变更未传播                     |
 | 租户配额        | 基本完成 | 用户数和存储空间可统计，并在关键写操作中强制执行       |
 | 租户状态        | 部分完成 | 到期/宽限只读已有中间件思路，需要续费、通知、测试      |
 | RBAC            | 部分完成 | 写操作部分覆盖，读权限和数据范围缺失                   |
 | 平台权限保护    | 基本完成 | 后端有硬防线，关键写操作按钮已按权限码收口             |
-| 会话管理        | 部分完成 | 在线状态有 Redis，缺 sessionId/jti 级失效              |
+| 会话管理        | 基本完成 | JWT 绑定数据库会话版本；Redis 清理失败不再放行旧会话   |
 | 文件管理        | 部分完成 | 本地上传可用，缺对象存储、ACL、扫描、配额强校验        |
 | 定时任务        | 部分完成 | 单实例可用，缺分布式锁、执行记录、失败重试             |
 | 审计日志        | 部分完成 | 操作/登录日志可用，缺平台租户变更审计和保留策略        |
@@ -253,7 +257,8 @@ flowchart LR
 - 运行配置：启用 RLS 后，租户运行配置也必须在独立短事务内读取；影响维护模式、附件驱动、大小、后缀、签名和云凭据的安全配置读取失败时不再静默使用默认值。
 - 附件：数据库只保存不可变对象定位信息；下载统一经过权限、数据范围和短时签名，local 文件不再暴露静态目录，S3/MinIO/OSS 请求在事务提交后执行；远端删除继续通过 outbox 重试。
 - 审计与日志：请求日志异步有界入队，并递归脱敏密码、Token、密钥、支付配置、任务参数和 Agent 配置；平台证书轮换只记录指纹、有效期等非敏感摘要。
-- 大数据导出：用户和会员 CSV 使用固定分页流式写出，避免把全部结果和全部头像签名一次性积压在内存中。
+- 大数据导出：用户和会员 CSV 分页写入私有有界临时文件，数据库读取全部成功后才发布 HTTP 响应；每页读取前后及发布前都会复核操作者账号状态和数据库会话版本，单文件和并发数均有限制，失败路径会清理临时文件。分页导出不是数据库时间点快照，并发增删数据时仍可能出现行集变化；需要严格快照语义的报表应改走异步快照任务。
+- 会话撤销：后台用户和会员 JWT 绑定数据库权威 `sessionVersion`；禁用、删除、改密和关键身份变化与版本递增在同一事务提交，Redis 只承担在线缓存和尽力清理。Redis 清理失败只会短暂保留失效的在线标记，不会恢复旧令牌权限；主动登出读取 Redis 失败时返回错误且不清 Cookie，避免产生“看似已退出”的假成功。
 - 契约文档：OpenAPI、接口契约和 Server 内嵌 `/api.json` 由同一个 AST 生成器生成，避免运行时文档与仓库生成物漂移。
 
 ## 9. 目标原则

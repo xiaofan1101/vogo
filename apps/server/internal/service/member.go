@@ -350,41 +350,61 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	return &model.MemberListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput, output io.Writer) error {
-	writer, err := newCSVDownloadWriter(output)
-	if err != nil {
-		return err
-	}
-	if err := writer.Write([]string{
-		"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
-		"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
-	}); err != nil {
-		return err
-	}
-	for page := 1; ; page++ {
-		result, err := s.listSnapshot(ctx, &model.MemberListInput{
+func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*CSVDownload, int64, error) {
+	return prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
+		if err := writer.Write([]string{
+			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
+			"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
+		}); err != nil {
+			return err
+		}
+		for page := 1; ; page++ {
+			result, err := s.exportCSVPage(ctx, input, page)
+			if err != nil {
+				return err
+			}
+			for _, item := range result.Items {
+				if err := writer.Write([]string{
+					item.UserId, item.Username, "", item.Phone, item.Email, item.Nickname, item.RealName,
+					item.Birthday, strconv.Itoa(item.Gender),
+					strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
+					strconv.Itoa(item.Status), item.RegisterAt, item.RegisterIp, item.Remark, item.CreatedAt,
+				}); err != nil {
+					return err
+				}
+			}
+			if err := writer.Flush(); err != nil {
+				return err
+			}
+			if page*100 >= result.Total {
+				return validateAdminCSVExportActor(
+					ctx,
+					tenantIdFromContext(ctx),
+					input.ActorUserId,
+					input.ActorSessionVersion,
+				)
+			}
+		}
+	})
+}
+
+func (s *sMember) exportCSVPage(ctx context.Context, input model.MemberCSVExportInput, page int) (*model.MemberListOutput, error) {
+	tenantId := tenantIdFromContext(ctx)
+	var result *model.MemberListOutput
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := validateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
+			return err
+		}
+		var err error
+		result, err = s.listTx(ctx, tx, tenantId, &model.MemberListInput{
 			Page: page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId,
 		})
 		if err != nil {
 			return err
 		}
-		for _, item := range result.Items {
-			if err := writer.Write([]string{
-				item.UserId, item.Username, "", item.Phone, item.Email, item.Nickname, item.RealName,
-				item.Birthday, strconv.Itoa(item.Gender),
-				strconv.FormatInt(item.LevelId, 10), item.LevelName, strconv.FormatInt(item.Points, 10),
-				strconv.Itoa(item.Status), item.RegisterAt, item.RegisterIp, item.Remark, item.CreatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		if err := writer.Flush(); err != nil {
-			return err
-		}
-		if page*100 >= result.Total {
-			return nil
-		}
-	}
+		return validateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
+	})
+	return result, err
 }
 
 func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
@@ -479,11 +499,12 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				return err
 			}
 			var current struct {
-				LevelId int64 `json:"level_id"`
-				Status  int   `json:"status"`
+				LevelId  int64  `json:"level_id"`
+				Status   int    `json:"status"`
+				Username string `json:"username"`
 			}
 			if err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Fields("COALESCE(level_id, 0) AS level_id, status").
+				Fields("COALESCE(level_id, 0) AS level_id, status, username").
 				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
 				Scan(&current); err != nil {
 				return err
@@ -521,7 +542,10 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Update(); err != nil {
 				return err
 			}
-			invalidateSessions = req.Password != "" || req.Status != current.Status
+			invalidateSessions = req.Password != "" || req.Status != current.Status || username != current.Username
+			if invalidateSessions {
+				return bumpMemberSessionVersionTx(ctx, tx, tenantId, req.Id)
+			}
 			return nil
 		}
 
@@ -557,7 +581,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 		return err
 	}
 	if invalidateSessions {
-		return s.revokePortalMemberSessions(ctx, tenantId, req.Id)
+		s.cleanupPortalMemberSessions(ctx, tenantId, req.Id)
 	}
 	return nil
 }
@@ -603,6 +627,9 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 			if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
 				return err
 			}
+			if err := bumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
 			if _, err := dao.TenantMember.Ctx(ctx).TX(tx).
 				Where(do.TenantMember{Id: id, TenantId: tenantId}).
 				Data(do.TenantMember{DeletedBy: userId}).
@@ -621,9 +648,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	for _, id := range ids {
-		if err := s.revokePortalMemberSessions(ctx, tenantId, id); err != nil {
-			return err
-		}
+		s.cleanupPortalMemberSessions(ctx, tenantId, id)
 	}
 	return nil
 }
@@ -638,12 +663,16 @@ func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
 			Where(do.TenantMember{Id: id, TenantId: tenantId}).
 			Data(do.TenantMember{Status: status, UpdatedBy: userIdFromContext(ctx)}).
 			Update()
-		return err
+		if err != nil {
+			return err
+		}
+		return bumpMemberSessionVersionTx(ctx, tx, tenantId, id)
 	})
 	if err != nil {
 		return err
 	}
-	return s.revokePortalMemberSessions(ctx, tenantId, id)
+	s.cleanupPortalMemberSessions(ctx, tenantId, id)
+	return nil
 }
 
 func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) error {
@@ -663,12 +692,16 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 			Where(do.TenantMember{Id: id, TenantId: tenantId}).
 			Data(do.TenantMember{Password: hash, UpdatedBy: userIdFromContext(ctx)}).
 			Update()
-		return err
+		if err != nil {
+			return err
+		}
+		return bumpMemberSessionVersionTx(ctx, tx, tenantId, id)
 	})
 	if err != nil {
 		return err
 	}
-	return s.revokePortalMemberSessions(ctx, tenantId, id)
+	s.cleanupPortalMemberSessions(ctx, tenantId, id)
+	return nil
 }
 
 func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput) (*model.MemberLevelListOutput, error) {
@@ -934,10 +967,12 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			g.Log().Warningf(ctx, "写入会员登录日志失败: %s", safelog.DiagnosticError(logErr))
 		}
 	}()
+	var sessionVersion int64
 	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
 			Fields("id, user_id, username, password, nickname, status").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
+			LockUpdate().
 			Scan(&member); err != nil {
 			return err
 		}
@@ -946,6 +981,10 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		}
 		if member.Status != consts.StatusEnabled {
 			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员已禁用")
+		}
+		sessionVersion, err = ensureMemberSessionVersionTx(ctx, tx, site.TenantId, member.Id)
+		if err != nil {
+			return err
 		}
 		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
 			Where(do.TenantMember{Id: member.Id, TenantId: site.TenantId}).
@@ -957,7 +996,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 		return nil, err
 	}
 	sessionId := fmt.Sprintf("%d", utility.GenID())
-	token, err := utility.GenerateMemberAccessToken(ctx, member.Id, site.TenantId, member.Username, sessionId)
+	token, err := utility.GenerateMemberAccessTokenWithSessionVersion(ctx, member.Id, site.TenantId, member.Username, sessionId, sessionVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -982,7 +1021,7 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	var profile model.MemberPortalProfileOutput
 	err := Tenant().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip").
+			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
 			Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
 			Scan(&profile); err != nil {
 			return err
@@ -992,7 +1031,8 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	if err != nil {
 		return nil, err
 	}
-	if profile.Id == 0 || profile.Status != consts.StatusEnabled || profile.Username != input.Username {
+	if profile.Id == 0 || profile.Status != consts.StatusEnabled || profile.Username != input.Username ||
+		!SessionVersionsMatch(profile.SessionVersion, input.SessionVersion) {
 		return nil, gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "会员会话已失效，请重新登录")
 	}
 	profile.AvatarUrl = memberAvatarURL(ctx, input.TenantId, profile.AvatarAttachmentId)

@@ -651,20 +651,12 @@ func (s *sTenant) initTenantAgentRuntime(
 }
 
 func (s *sTenant) initIsolatedSchemaTx(ctx context.Context, tx gdb.TX, schemaName string) error {
-	if _, err := tx.ExecContext(ctx, fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", schemaName)); err != nil {
-		return err
-	}
-
-	for _, table := range tenantScopedTableNames() {
-		if _, err := tx.ExecContext(ctx,
-			fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s.%s (LIKE shared.%s INCLUDING ALL)", schemaName, table, table),
-		); err != nil {
-			return fmt.Errorf("复制表 %s 失败: %v", table, err)
-		}
+	if _, err := tx.ExecContext(ctx, "SELECT public.vogo_provision_tenant_schema($1)", schemaName); err != nil {
+		return fmt.Errorf("受控创建租户 schema 失败: %w", err)
 	}
 	for _, table := range tenantJobCenterTables {
-		if err := ensureTenantTableRLSTx(ctx, tx, schemaName, table); err != nil {
-			return fmt.Errorf("初始化任务表 %s 的租户隔离策略失败: %w", table, err)
+		if err := verifyTenantTableRLSTx(ctx, tx, schemaName, table); err != nil {
+			return fmt.Errorf("校验任务表 %s 的租户隔离策略失败: %w", table, err)
 		}
 	}
 	return nil

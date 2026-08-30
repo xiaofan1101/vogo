@@ -39,6 +39,7 @@ func AdminAuth(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeyUsername, claims.Username)
 	r.SetCtxVar(consts.CtxKeyTenantId, claims.TenantId)
 	r.SetCtxVar(consts.CtxKeyRoleIds, claims.RoleIds)
+	r.SetCtxVar(consts.CtxKeySessionVersion, claims.SessionVersion)
 	syncBusinessContext(r, bizctx.Values{
 		TenantID: claims.TenantId,
 		UserID:   claims.UserId,

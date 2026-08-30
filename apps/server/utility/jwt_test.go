@@ -43,11 +43,12 @@ func configuredJWTSecret(t *testing.T, ctx context.Context, key string) []byte {
 func signAccessTokenForTest(t *testing.T, ctx context.Context, method jwt.SigningMethod, issuer, tokenType string) string {
 	t.Helper()
 	return signAccessClaimsForTest(t, ctx, method, JwtClaims{
-		UserId:    1001,
-		TenantId:  "tenant_a",
-		Username:  "alice",
-		SessionId: "session-123",
-		TokenType: tokenType,
+		UserId:         1001,
+		TenantId:       "tenant_a",
+		Username:       "alice",
+		SessionId:      "session-123",
+		SessionVersion: 1,
+		TokenType:      tokenType,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -70,7 +71,8 @@ func signAccessClaimsForTest(t *testing.T, ctx context.Context, method jwt.Signi
 func signRefreshTokenForTest(t *testing.T, ctx context.Context, tokenType string) string {
 	t.Helper()
 	return signRefreshClaimsForTest(t, ctx, RefreshJwtClaims{
-		TokenType: tokenType,
+		SessionVersion: 1,
+		TokenType:      tokenType,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   "1001",
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
@@ -95,12 +97,13 @@ func signRefreshClaimsForTest(t *testing.T, ctx context.Context, claims RefreshJ
 func signMemberTokenForTest(t *testing.T, ctx context.Context, tokenType string) string {
 	t.Helper()
 	return signMemberClaimsForTest(t, ctx, MemberJwtClaims{
-		MemberId:  11,
-		TenantId:  "tenant_a",
-		Username:  "alice",
-		SessionId: "session-123",
-		Purpose:   "member",
-		TokenType: tokenType,
+		MemberId:       11,
+		TenantId:       "tenant_a",
+		Username:       "alice",
+		SessionId:      "session-123",
+		SessionVersion: 1,
+		Purpose:        "member",
+		TokenType:      tokenType,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -124,7 +127,7 @@ func TestAccessTokenCarriesSessionId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		ctx := gctx.New()
 
-		token, err := GenerateAccessToken(ctx, 1001, "tenant_a", "alice", []int64{1, 2}, "session-123")
+		token, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1001, "tenant_a", "alice", []int64{1, 2}, "session-123", 7, 60)
 		t.AssertNil(err)
 
 		claims, err := ParseAccessToken(ctx, token)
@@ -132,6 +135,7 @@ func TestAccessTokenCarriesSessionId(t *testing.T) {
 		t.Assert(claims.UserId, int64(1001))
 		t.Assert(claims.TenantId, "tenant_a")
 		t.Assert(claims.SessionId, "session-123")
+		t.Assert(claims.SessionVersion, int64(7))
 		t.Assert(claims.TokenType, jwtTokenTypeAccess)
 	})
 }
@@ -140,7 +144,7 @@ func TestRefreshTokenCarriesSessionId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		ctx := gctx.New()
 
-		token, err := GenerateRefreshToken(ctx, 1001, "tenant_a", "session-123")
+		token, err := GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, 1001, "tenant_a", "session-123", 7, 60)
 		t.AssertNil(err)
 
 		claims, err := ParseRefreshToken(ctx, token)
@@ -148,6 +152,7 @@ func TestRefreshTokenCarriesSessionId(t *testing.T) {
 		t.Assert(claims.Subject, "1001")
 		t.Assert(claims.Audience[0], "tenant_a")
 		t.Assert(claims.ID, "session-123")
+		t.Assert(claims.SessionVersion, int64(7))
 		t.Assert(claims.TokenType, jwtTokenTypeRefresh)
 	})
 }
@@ -156,7 +161,7 @@ func TestMemberAccessTokenRoundTrip(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		ctx := gctx.New()
 
-		token, err := GenerateMemberAccessToken(ctx, 11, "default", "alice", "session-1")
+		token, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 11, "default", "alice", "session-1", 7)
 		t.AssertNil(err)
 		t.AssertNE(token, "")
 
@@ -166,9 +171,23 @@ func TestMemberAccessTokenRoundTrip(t *testing.T) {
 		t.Assert(claims.TenantId, "default")
 		t.Assert(claims.Username, "alice")
 		t.Assert(claims.SessionId, "session-1")
+		t.Assert(claims.SessionVersion, int64(7))
 		t.Assert(claims.Purpose, "member")
 		t.Assert(claims.TokenType, jwtTokenTypeMemberAccess)
 	})
+}
+
+func TestTokenGenerationRejectsMissingSessionVersion(t *testing.T) {
+	ctx := gctx.New()
+	if _, err := GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "alice", nil, "session-1", 0, 60); err == nil {
+		t.Fatal("access token without a database session version must be rejected")
+	}
+	if _, err := GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, 1, "default", "session-1", 0, 60); err == nil {
+		t.Fatal("refresh token without a database session version must be rejected")
+	}
+	if _, err := GenerateMemberAccessTokenWithSessionVersion(ctx, 1, "default", "alice", "session-1", 0); err == nil {
+		t.Fatal("member token without a database session version must be rejected")
+	}
 }
 
 func TestParseAccessTokenRejectsUnexpectedAlgorithm(t *testing.T) {
@@ -198,7 +217,7 @@ func TestParseAccessTokenRejectsWrongTokenType(t *testing.T) {
 func TestParseAccessTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 	ctx := gctx.New()
 	validClaims := JwtClaims{
-		UserId: 1001, TenantId: "tenant_a", Username: "alice", SessionId: "session-123", TokenType: jwtTokenTypeAccess,
+		UserId: 1001, TenantId: "tenant_a", Username: "alice", SessionId: "session-123", SessionVersion: 1, TokenType: jwtTokenTypeAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)), IssuedAt: jwt.NewNumericDate(time.Now()),
 			Issuer: jwtIssuer, ID: "session-123",
@@ -211,6 +230,7 @@ func TestParseAccessTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 		{name: "missing user id", mutate: func(claims *JwtClaims) { claims.UserId = 0 }},
 		{name: "missing tenant", mutate: func(claims *JwtClaims) { claims.TenantId = "" }},
 		{name: "missing session", mutate: func(claims *JwtClaims) { claims.SessionId = "" }},
+		{name: "missing session version", mutate: func(claims *JwtClaims) { claims.SessionVersion = 0 }},
 		{name: "mismatched jwt id", mutate: func(claims *JwtClaims) { claims.ID = "other-session" }},
 		{name: "missing issued at", mutate: func(claims *JwtClaims) { claims.IssuedAt = nil }},
 	}
@@ -237,7 +257,8 @@ func TestParseRefreshTokenRejectsWrongTokenType(t *testing.T) {
 func TestParseRefreshTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 	ctx := gctx.New()
 	validClaims := RefreshJwtClaims{
-		TokenType: jwtTokenTypeRefresh,
+		SessionVersion: 1,
+		TokenType:      jwtTokenTypeRefresh,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   "1001",
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
@@ -254,6 +275,7 @@ func TestParseRefreshTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 		{name: "missing tenant audience", mutate: func(claims *RefreshJwtClaims) { claims.Audience = nil }},
 		{name: "multiple tenant audiences", mutate: func(claims *RefreshJwtClaims) { claims.Audience = jwt.ClaimStrings{"tenant_a", "tenant_b"} }},
 		{name: "missing session id", mutate: func(claims *RefreshJwtClaims) { claims.ID = "" }},
+		{name: "missing session version", mutate: func(claims *RefreshJwtClaims) { claims.SessionVersion = 0 }},
 		{name: "missing issued at", mutate: func(claims *RefreshJwtClaims) { claims.IssuedAt = nil }},
 		{name: "invalid user subject", mutate: func(claims *RefreshJwtClaims) { claims.Subject = "invalid" }},
 	}
@@ -280,7 +302,7 @@ func TestParseMemberAccessTokenRejectsWrongTokenType(t *testing.T) {
 func TestParseMemberAccessTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 	ctx := gctx.New()
 	validClaims := MemberJwtClaims{
-		MemberId: 11, TenantId: "tenant_a", Username: "alice", SessionId: "session-123",
+		MemberId: 11, TenantId: "tenant_a", Username: "alice", SessionId: "session-123", SessionVersion: 1,
 		Purpose: "member", TokenType: jwtTokenTypeMemberAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)), IssuedAt: jwt.NewNumericDate(time.Now()),
@@ -294,6 +316,7 @@ func TestParseMemberAccessTokenRejectsIncompleteIdentityClaims(t *testing.T) {
 		{name: "missing member id", mutate: func(claims *MemberJwtClaims) { claims.MemberId = 0 }},
 		{name: "missing tenant", mutate: func(claims *MemberJwtClaims) { claims.TenantId = "" }},
 		{name: "missing session", mutate: func(claims *MemberJwtClaims) { claims.SessionId = "" }},
+		{name: "missing session version", mutate: func(claims *MemberJwtClaims) { claims.SessionVersion = 0 }},
 		{name: "mismatched jwt id", mutate: func(claims *MemberJwtClaims) { claims.ID = "other-session" }},
 		{name: "missing issued at", mutate: func(claims *MemberJwtClaims) { claims.IssuedAt = nil }},
 	}

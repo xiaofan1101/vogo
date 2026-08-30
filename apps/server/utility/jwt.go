@@ -37,29 +37,32 @@ type jwtSecrets struct {
 
 // JwtClaims JWT 载荷
 type JwtClaims struct {
-	UserId    int64   `json:"userId"`
-	TenantId  string  `json:"tenantId"`
-	Username  string  `json:"username"`
-	RoleIds   []int64 `json:"roleIds"`
-	SessionId string  `json:"sessionId"`
-	TokenType string  `json:"tokenType"`
+	UserId         int64   `json:"userId"`
+	TenantId       string  `json:"tenantId"`
+	Username       string  `json:"username"`
+	RoleIds        []int64 `json:"roleIds"`
+	SessionId      string  `json:"sessionId"`
+	SessionVersion int64   `json:"sessionVersion"`
+	TokenType      string  `json:"tokenType"`
 	jwt.RegisteredClaims
 }
 
 // MemberJwtClaims 前台会员 JWT 载荷。
 type MemberJwtClaims struct {
-	MemberId  int64  `json:"memberId"`
-	TenantId  string `json:"tenantId"`
-	Username  string `json:"username"`
-	SessionId string `json:"sessionId"`
-	Purpose   string `json:"purpose"`
-	TokenType string `json:"tokenType"`
+	MemberId       int64  `json:"memberId"`
+	TenantId       string `json:"tenantId"`
+	Username       string `json:"username"`
+	SessionId      string `json:"sessionId"`
+	SessionVersion int64  `json:"sessionVersion"`
+	Purpose        string `json:"purpose"`
+	TokenType      string `json:"tokenType"`
 	jwt.RegisteredClaims
 }
 
 // RefreshJwtClaims 刷新令牌载荷，TokenType 用于隔离 AccessToken 和 RefreshToken。
 type RefreshJwtClaims struct {
-	TokenType string `json:"tokenType"`
+	SessionVersion int64  `json:"sessionVersion"`
+	TokenType      string `json:"tokenType"`
 	jwt.RegisteredClaims
 }
 
@@ -183,27 +186,26 @@ func parseJWT(tokenString string, claims jwt.Claims, secret []byte) (*jwt.Token,
 	)
 }
 
-// GenerateAccessToken 生成 AccessToken
-func GenerateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string) (string, error) {
-	expire, _ := g.Cfg().Get(ctx, "jwt.accessExpire", defaultAccessExpireSeconds)
-	return GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, expire.Int())
-}
-
-func GenerateAccessTokenWithExpireSeconds(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, expireSeconds int) (string, error) {
+// GenerateAccessTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的 AccessToken。
+func GenerateAccessTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, sessionVersion int64, expireSeconds int) (string, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.accessSecret")
 	if err != nil {
 		return "", err
+	}
+	if sessionVersion <= 0 {
+		return "", fmt.Errorf("会话版本无效")
 	}
 	if expireSeconds <= 0 {
 		expireSeconds = defaultAccessExpireSeconds
 	}
 	claims := JwtClaims{
-		UserId:    userId,
-		TenantId:  tenantId,
-		Username:  username,
-		RoleIds:   roleIds,
-		SessionId: sessionId,
-		TokenType: jwtTokenTypeAccess,
+		UserId:         userId,
+		TenantId:       tenantId,
+		Username:       username,
+		RoleIds:        roleIds,
+		SessionId:      sessionId,
+		SessionVersion: sessionVersion,
+		TokenType:      jwtTokenTypeAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -216,21 +218,25 @@ func GenerateAccessTokenWithExpireSeconds(ctx context.Context, userId int64, ten
 	return token.SignedString(secret)
 }
 
-// GenerateMemberAccessToken 生成前台会员 AccessToken。
-func GenerateMemberAccessToken(ctx context.Context, memberId int64, tenantId, username, sessionId string) (string, error) {
+// GenerateMemberAccessTokenWithSessionVersion 生成绑定数据库会话版本的前台会员 AccessToken。
+func GenerateMemberAccessTokenWithSessionVersion(ctx context.Context, memberId int64, tenantId, username, sessionId string, sessionVersion int64) (string, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.memberAccessSecret")
 	if err != nil {
 		return "", err
 	}
+	if sessionVersion <= 0 {
+		return "", fmt.Errorf("会员会话版本无效")
+	}
 	expireSeconds := MemberAccessTokenMaxAgeSeconds(ctx)
 
 	claims := MemberJwtClaims{
-		MemberId:  memberId,
-		TenantId:  tenantId,
-		Username:  username,
-		SessionId: sessionId,
-		Purpose:   "member",
-		TokenType: jwtTokenTypeMemberAccess,
+		MemberId:       memberId,
+		TenantId:       tenantId,
+		Username:       username,
+		SessionId:      sessionId,
+		SessionVersion: sessionVersion,
+		Purpose:        "member",
+		TokenType:      jwtTokenTypeMemberAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -252,22 +258,21 @@ func MemberAccessTokenMaxAgeSeconds(ctx context.Context) int {
 	return expire.Int()
 }
 
-// GenerateRefreshToken 生成 RefreshToken
-func GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (string, error) {
-	expire, _ := g.Cfg().Get(ctx, "jwt.refreshExpire", defaultRefreshExpireSeconds)
-	return GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, expire.Int())
-}
-
-func GenerateRefreshTokenWithExpireSeconds(ctx context.Context, userId int64, tenantId, sessionId string, expireSeconds int) (string, error) {
+// GenerateRefreshTokenWithSessionVersionAndExpireSeconds 生成绑定数据库会话版本的 RefreshToken。
+func GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx context.Context, userId int64, tenantId, sessionId string, sessionVersion int64, expireSeconds int) (string, error) {
 	secret, err := jwtSigningSecret(ctx, "jwt.refreshSecret")
 	if err != nil {
 		return "", err
+	}
+	if sessionVersion <= 0 {
+		return "", fmt.Errorf("会话版本无效")
 	}
 	if expireSeconds <= 0 {
 		expireSeconds = defaultRefreshExpireSeconds
 	}
 	claims := RefreshJwtClaims{
-		TokenType: jwtTokenTypeRefresh,
+		SessionVersion: sessionVersion,
+		TokenType:      jwtTokenTypeRefresh,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   fmt.Sprintf("%d", userId),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireSeconds) * time.Second)),
@@ -295,7 +300,8 @@ func ParseAccessToken(ctx context.Context, tokenString string) (*JwtClaims, erro
 	}
 	if token.Valid && claims.TokenType == jwtTokenTypeAccess && claims.UserId > 0 &&
 		strings.TrimSpace(claims.TenantId) != "" && strings.TrimSpace(claims.Username) != "" &&
-		strings.TrimSpace(claims.SessionId) != "" && claims.ID == claims.SessionId && claims.IssuedAt != nil {
+		strings.TrimSpace(claims.SessionId) != "" && claims.SessionVersion > 0 &&
+		claims.ID == claims.SessionId && claims.IssuedAt != nil {
 		return claims, nil
 	}
 
@@ -315,7 +321,8 @@ func ParseMemberAccessToken(ctx context.Context, tokenString string) (*MemberJwt
 	}
 	if token.Valid && claims.Purpose == "member" && claims.TokenType == jwtTokenTypeMemberAccess && claims.MemberId > 0 &&
 		strings.TrimSpace(claims.TenantId) != "" && strings.TrimSpace(claims.Username) != "" &&
-		strings.TrimSpace(claims.SessionId) != "" && claims.ID == claims.SessionId && claims.IssuedAt != nil {
+		strings.TrimSpace(claims.SessionId) != "" && claims.SessionVersion > 0 &&
+		claims.ID == claims.SessionId && claims.IssuedAt != nil {
 		return claims, nil
 	}
 
@@ -336,7 +343,7 @@ func ParseRefreshToken(ctx context.Context, tokenString string) (*RefreshJwtClai
 	userID, subjectErr := strconv.ParseInt(strings.TrimSpace(claims.Subject), 10, 64)
 	if token.Valid && claims.TokenType == jwtTokenTypeRefresh && subjectErr == nil && userID > 0 &&
 		len(claims.Audience) == 1 && strings.TrimSpace(claims.Audience[0]) != "" &&
-		strings.TrimSpace(claims.ID) != "" && claims.IssuedAt != nil {
+		strings.TrimSpace(claims.ID) != "" && claims.SessionVersion > 0 && claims.IssuedAt != nil {
 		return claims, nil
 	}
 

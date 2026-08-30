@@ -192,6 +192,17 @@ CREATE TABLE shared.admin_user (
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
 );
+-- shared.auth_session_version
+CREATE TABLE shared.auth_session_version (
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    principal_type character varying(16) NOT NULL,
+    principal_id bigint NOT NULL,
+    version bigint DEFAULT 1 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT auth_session_version_pkey PRIMARY KEY (tenant_id, principal_type, principal_id),
+    CONSTRAINT chk_auth_session_version_principal_type CHECK (principal_type IN ('admin', 'member')),
+    CONSTRAINT chk_auth_session_version_positive CHECK (version > 0)
+);
 -- shared.admin_user_role
 CREATE TABLE shared.admin_user_role (
     id bigint NOT NULL,
@@ -1458,6 +1469,9 @@ ALTER TABLE shared.admin_role_dept FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_user ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_user ON shared.admin_user USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_user FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.auth_session_version ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_auth_session_version ON shared.auth_session_version USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.auth_session_version FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_user_role ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_user_role ON shared.admin_user_role USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_user_role FORCE ROW LEVEL SECURITY;
@@ -1670,6 +1684,9 @@ COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
+COMMENT ON TABLE shared.auth_session_version IS '后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增';
+COMMENT ON COLUMN shared.auth_session_version.principal_type IS '主体类型：admin 后台用户，member 前台会员';
+COMMENT ON COLUMN shared.auth_session_version.version IS '单调递增会话版本，JWT 必须与数据库当前值一致';
 COMMENT ON TABLE shared.admin_user_role IS '用户角色关联表';
 COMMENT ON TABLE shared.admin_user_data_scope IS '用户可见部门数据权限表';
 COMMENT ON TABLE shared.cms_article IS 'CMS 文章表';
@@ -2312,8 +2329,16 @@ INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, d
 VALUES
   (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL);
 
--- CREATE 仅用于受权限保护的可视化建表；已有业务表仍由初始化/迁移管理账号拥有。
-GRANT USAGE, CREATE ON SCHEMA shared TO vogo_app;
+-- 运行角色只读写业务数据；vogo_ddl 只能执行固定结构化 SECURITY DEFINER 函数。
+REVOKE CREATE ON SCHEMA shared FROM vogo_app;
+REVOKE ALL ON SCHEMA shared FROM vogo_ddl;
+REVOKE ALL ON ALL TABLES IN SCHEMA shared FROM vogo_ddl;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA shared FROM vogo_ddl;
+GRANT USAGE ON SCHEMA shared TO vogo_app;
+GRANT USAGE, CREATE ON SCHEMA shared TO vogo_schema_owner;
+-- NOLOGIN owner 用于 CREATE TABLE ... LIKE 和受控可视化建表；不授予业务写权限。
+GRANT SELECT ON ALL TABLES IN SCHEMA shared TO vogo_schema_owner;
+ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT SELECT ON TABLES TO vogo_schema_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO vogo_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA shared TO vogo_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;

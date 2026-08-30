@@ -2,11 +2,15 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -16,7 +20,85 @@ import (
 	"vogo/internal/model"
 )
 
-const maxCSVImportBytes = 5 << 20
+const (
+	maxCSVImportBytes             = 5 << 20
+	maxCSVExportBytes       int64 = 256 << 20
+	maxConcurrentCSVExports       = 4
+)
+
+var csvExportSlots = make(chan struct{}, maxConcurrentCSVExports)
+
+// CSVDownload 表示已完整暂存、关闭后自动删除私有临时文件的 CSV 导出。
+type CSVDownload struct {
+	file      *os.File
+	path      string
+	release   func()
+	closeOnce sync.Once
+	closeErr  error
+}
+
+// Read 读取已完成的导出内容，不暴露临时路径。
+func (d *CSVDownload) Read(buffer []byte) (int, error) {
+	return d.file.Read(buffer)
+}
+
+// WriteResponse 将完整导出写入响应，并在成功或失败后清理临时文件。
+func (d *CSVDownload) WriteResponse(output io.Writer) error {
+	defer func() {
+		_ = d.Close()
+	}()
+	if output == nil {
+		return gerror.New("CSV 响应输出不能为空")
+	}
+	_, writeErr := io.Copy(output, d)
+	closeErr := d.Close()
+	if writeErr != nil && closeErr != nil {
+		return gerror.Wrap(errors.Join(writeErr, closeErr), "写入 CSV 响应且清理临时文件失败")
+	}
+	if writeErr != nil {
+		return gerror.Wrap(writeErr, "写入 CSV 响应失败")
+	}
+	return closeErr
+}
+
+// Close 在响应结束后删除私有临时文件。
+func (d *CSVDownload) Close() error {
+	if d == nil {
+		return nil
+	}
+	d.closeOnce.Do(func() {
+		if d.release != nil {
+			defer d.release()
+		}
+		closeErr := d.file.Close()
+		removeErr := os.Remove(d.path)
+		if os.IsNotExist(removeErr) {
+			removeErr = nil
+		}
+		if err := errors.Join(closeErr, removeErr); err != nil {
+			d.closeErr = gerror.Wrap(err, "清理 CSV 临时文件失败")
+		}
+	})
+	return d.closeErr
+}
+
+type boundedCSVExportWriter struct {
+	output  io.Writer
+	written int64
+}
+
+func (w *boundedCSVExportWriter) Write(content []byte) (int, error) {
+	if int64(len(content)) > maxCSVExportBytes-w.written {
+		return 0, gerror.NewCodef(
+			gcode.New(consts.CodeParamInvalid, "", nil),
+			"CSV 导出文件不能超过 %d MB，请缩小导出范围",
+			maxCSVExportBytes>>20,
+		)
+	}
+	written, err := w.output.Write(content)
+	w.written += int64(written)
+	return written, err
+}
 
 type csvDownloadWriter struct {
 	output io.Writer
@@ -50,6 +132,73 @@ func (w *csvDownloadWriter) Flush() error {
 		flusher.Flush()
 	}
 	return nil
+}
+
+func acquireCSVExportSlot(ctx context.Context) (func(), error) {
+	if ctx == nil {
+		return nil, gerror.New("CSV 导出上下文不能为空")
+	}
+	select {
+	case csvExportSlots <- struct{}{}:
+		var once sync.Once
+		return func() {
+			once.Do(func() {
+				<-csvExportSlots
+			})
+		}, nil
+	case <-ctx.Done():
+		return nil, gerror.Wrap(ctx.Err(), "等待 CSV 导出资源失败")
+	}
+}
+
+func prepareCSVDownload(ctx context.Context, build func(*csvDownloadWriter) error) (*CSVDownload, int64, error) {
+	if build == nil {
+		return nil, 0, gerror.New("CSV 导出构建器不能为空")
+	}
+	release, err := acquireCSVExportSlot(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	file, err := os.CreateTemp("", "vogo-csv-export-*")
+	if err != nil {
+		release()
+		return nil, 0, gerror.Wrap(err, "创建 CSV 导出临时文件失败")
+	}
+	download := &CSVDownload{file: file, path: file.Name(), release: release}
+	prepared := false
+	defer func() {
+		if !prepared {
+			_ = download.Close()
+		}
+	}()
+	fail := func(cause error) (*CSVDownload, int64, error) {
+		if cleanupErr := download.Close(); cleanupErr != nil {
+			return nil, 0, gerror.Wrap(errors.Join(cause, cleanupErr), "CSV 导出暂存且清理临时文件失败")
+		}
+		return nil, 0, cause
+	}
+	if err := file.Chmod(0o600); err != nil {
+		return fail(gerror.Wrap(err, "设置 CSV 导出临时文件权限失败"))
+	}
+	writer, err := newCSVDownloadWriter(&boundedCSVExportWriter{output: file})
+	if err != nil {
+		return fail(err)
+	}
+	if err := build(writer); err != nil {
+		return fail(err)
+	}
+	if err := writer.Flush(); err != nil {
+		return fail(err)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return fail(gerror.Wrap(err, "读取 CSV 导出临时文件信息失败"))
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return fail(gerror.Wrap(err, "重置 CSV 导出临时文件失败"))
+	}
+	prepared = true
+	return download, info.Size(), nil
 }
 
 func encodeCSVForDownload(rows [][]string) ([]byte, error) {

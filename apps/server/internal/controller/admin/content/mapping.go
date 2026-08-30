@@ -146,7 +146,10 @@ func mapPortalMemberProfileInput(claims *utility.MemberJwtClaims) *model.MemberP
 	if claims == nil {
 		return nil
 	}
-	return &model.MemberPortalProfileInput{TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username, SessionId: claims.SessionId}
+	return &model.MemberPortalProfileInput{
+		TenantId: claims.TenantId, MemberId: claims.MemberId, Username: claims.Username,
+		SessionId: claims.SessionId, SessionVersion: claims.SessionVersion,
+	}
 }
 
 func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.PortalMemberProfileRes {

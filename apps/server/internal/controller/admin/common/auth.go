@@ -23,6 +23,13 @@ type cAuth struct{}
 
 const refreshTokenCookieName = "jwt"
 
+type logoutSessionClaims struct {
+	TenantID       string
+	UserID         int64
+	SessionID      string
+	SessionVersion int64
+}
+
 // Login 用户登录
 func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
 	output, err := service.Auth().Login(ctx, model.LoginInput{Username: req.Username, Password: req.Password, TenantID: req.TenantId})
@@ -63,8 +70,14 @@ func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRe
 	refreshToken := r.Cookie.Get(refreshTokenCookieName).String()
 
 	// 登出接口是幂等的：优先使用 AccessToken，无可用 AccessToken 时使用 HttpOnly 刷新 Cookie 定位会话。
-	if tenantID, userID, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken); ok {
-		if removeErr := service.Online().RemoveSession(ctx, tenantID, userID); removeErr != nil {
+	if identity, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken); ok {
+		if removeErr := service.Online().LogoutSession(
+			ctx,
+			identity.TenantID,
+			identity.UserID,
+			identity.SessionID,
+			identity.SessionVersion,
+		); removeErr != nil {
 			return nil, removeErr
 		}
 	}
@@ -73,19 +86,29 @@ func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRe
 	return &v1.LogoutRes{}, nil
 }
 
-func logoutSessionIdentity(ctx context.Context, authHeader, refreshToken string) (tenantID string, userID int64, ok bool) {
+func logoutSessionIdentity(ctx context.Context, authHeader, refreshToken string) (identity logoutSessionClaims, ok bool) {
 	parts := strings.Fields(authHeader)
 	if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
 		if claims, err := utility.ParseAccessToken(ctx, parts[1]); err == nil {
-			return claims.TenantId, claims.UserId, true
+			return logoutSessionClaims{
+				TenantID:       claims.TenantId,
+				UserID:         claims.UserId,
+				SessionID:      claims.SessionId,
+				SessionVersion: claims.SessionVersion,
+			}, true
 		}
 	}
 	if claims, err := utility.ParseRefreshToken(ctx, refreshToken); err == nil && len(claims.Audience) == 1 {
 		if parsedUserID, parseErr := strconv.ParseInt(claims.Subject, 10, 64); parseErr == nil && parsedUserID > 0 {
-			return claims.Audience[0], parsedUserID, true
+			return logoutSessionClaims{
+				TenantID:       claims.Audience[0],
+				UserID:         parsedUserID,
+				SessionID:      claims.ID,
+				SessionVersion: claims.SessionVersion,
+			}, true
 		}
 	}
-	return "", 0, false
+	return logoutSessionClaims{}, false
 }
 
 func validateRefreshRequestOrigin(ctx context.Context, request *ghttp.Request) error {

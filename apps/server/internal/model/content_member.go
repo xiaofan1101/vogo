@@ -332,10 +332,11 @@ type MemberPortalLoginOutput struct {
 }
 
 type MemberPortalProfileInput struct {
-	TenantId  string
-	MemberId  int64
-	Username  string
-	SessionId string
+	TenantId       string
+	MemberId       int64
+	Username       string
+	SessionId      string
+	SessionVersion int64
 }
 
 type MemberPortalProfileOutput struct {
@@ -356,4 +357,5 @@ type MemberPortalProfileOutput struct {
 	Status             int    `json:"status"`
 	RegisterAt         string `json:"register_at"`
 	RegisterIp         string `json:"register_ip"`
+	SessionVersion     int64  `json:"-"`
 }

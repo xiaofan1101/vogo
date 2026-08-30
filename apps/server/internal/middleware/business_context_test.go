@@ -55,3 +55,22 @@ func TestBusinessContextMiddlewareIsRegisteredAndIdentityIsSynchronized(t *testi
 		t.Fatal("TenantResolver must synchronize resolved tenant identity")
 	}
 }
+
+func TestAdminSessionVersionFlowsFromJWTIntoAccountGuard(t *testing.T) {
+	authSource, err := os.ReadFile("auth.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guardSource, err := os.ReadFile("permission.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(authSource), "CtxKeySessionVersion, claims.SessionVersion") {
+		t.Fatal("AdminAuth must preserve the JWT session version for the account guard")
+	}
+	for _, fragment := range []string{"auth_session_version", "SessionVersionsMatch", "CtxKeySessionVersion"} {
+		if !strings.Contains(string(guardSource), fragment) {
+			t.Fatalf("AccountGuard missing database session version check %q", fragment)
+		}
+	}
+}

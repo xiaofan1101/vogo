@@ -97,6 +97,12 @@ describe('visual code generator mode', () => {
     }
     expect(createTableSource).toContain('<a-auto-complete');
     expect(createTableSource).toContain('create-table-designer__table');
+    expect(createTableSource).toContain('tenantIsolationFieldCannotBeRemoved');
+    expect(createTableSource).toContain('tenantIsolationFieldIsRequired');
+    expect(createTableSource).toContain(':disabled="isTenantIsolationColumn(record)"');
+    expect(createTableSource).toContain('locked?: boolean');
+    expect(createTableSource).toContain('return column.locked === true');
+    expect(createTableSource).not.toContain(`defaultValue: "'default'"`);
     expect(createTableSource).not.toContain(
       'v-model:value="formState.schemaName" placeholder="shared"',
     );

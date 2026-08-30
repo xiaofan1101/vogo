@@ -16,16 +16,30 @@ SELECT set_config('app.tenant_id', 'default', false);
 DO $vogo_app_role$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'vogo_app') THEN
-        CREATE ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '123456';
+        CREATE ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT PASSWORD '123456';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'vogo_ddl') THEN
+        CREATE ROLE vogo_ddl LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT PASSWORD '123456';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'vogo_schema_owner') THEN
+        CREATE ROLE vogo_schema_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT;
     END IF;
 END
 $vogo_app_role$;
-ALTER ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS;
+ALTER ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT;
+ALTER ROLE vogo_ddl LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT;
+ALTER ROLE vogo_schema_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT;
+REVOKE vogo_schema_owner FROM vogo_app, vogo_ddl;
 DO $vogo_app_database$
 BEGIN
-    EXECUTE format('GRANT CONNECT, CREATE ON DATABASE %I TO vogo_app', current_database());
+    EXECUTE format('REVOKE CREATE ON DATABASE %I FROM vogo_app', current_database());
+    EXECUTE format('REVOKE CREATE ON DATABASE %I FROM vogo_ddl', current_database());
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO vogo_app', current_database());
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO vogo_ddl', current_database());
+    EXECUTE format('GRANT CREATE ON DATABASE %I TO vogo_schema_owner', current_database());
 END
 $vogo_app_database$;
+GRANT USAGE, CREATE ON SCHEMA public TO vogo_schema_owner;
 
 -- public.cron_distributed_lock
 CREATE TABLE public.cron_distributed_lock (
@@ -364,6 +378,7 @@ CREATE INDEX idx_server_node_lease_until ON public.server_node_lease USING btree
 -- public.tenant indexes
 CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
 CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
+CREATE UNIQUE INDEX uk_tenant_isolated_schema_name ON public.tenant USING btree (schema_name) WHERE (schema_mode = 'isolated' AND deleted_at IS NULL);
 -- public.tenant_backup_record indexes
 CREATE INDEX idx_tenant_backup_created ON public.tenant_backup_record USING btree (created_at);
 CREATE INDEX idx_tenant_backup_status ON public.tenant_backup_record USING btree (status);
@@ -474,7 +489,356 @@ INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, 
 VALUES
   ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL, '');
 
+-- isolated schema 的 DDL 必须与租户元数据处于同一事务。函数 owner 无登录能力，
+-- 运行角色只能执行该固定流程，不能直接获得数据库 CREATE 或任意 DDL 权限。
+GRANT SELECT ON public.tenant TO vogo_schema_owner;
+CREATE OR REPLACE FUNCTION public.vogo_provision_tenant_schema(target_schema text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $vogo_provision_tenant_schema$
+DECLARE
+    source_table record;
+    isolation_policy name;
+BEGIN
+    IF target_schema IS NULL OR octet_length(target_schema) > 63 OR target_schema !~ '^tenant_[a-z0-9_]+$' THEN
+        RAISE EXCEPTION 'invalid isolated tenant schema' USING ERRCODE = '22023';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1
+          FROM public.tenant
+         WHERE schema_mode = 'isolated'
+           AND schema_name = target_schema
+           AND deleted_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'isolated tenant schema is not registered' USING ERRCODE = '42501';
+    END IF;
+
+    EXECUTE format('CREATE SCHEMA %I AUTHORIZATION vogo_schema_owner', target_schema);
+    IF NOT EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_namespace namespace
+          JOIN pg_catalog.pg_roles schema_owner ON schema_owner.oid = namespace.nspowner
+         WHERE namespace.nspname = target_schema
+           AND schema_owner.rolname = 'vogo_schema_owner'
+    ) THEN
+        RAISE EXCEPTION 'isolated tenant schema owner verification failed' USING ERRCODE = '42501';
+    END IF;
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO vogo_app', target_schema);
+    EXECUTE format('REVOKE ALL ON SCHEMA %I FROM vogo_ddl', target_schema);
+
+    FOR source_table IN
+        SELECT table_info.tablename AS table_name
+          FROM pg_catalog.pg_tables table_info
+          JOIN pg_catalog.pg_namespace namespace ON namespace.nspname = table_info.schemaname
+          JOIN pg_catalog.pg_class relation
+            ON relation.relnamespace = namespace.oid
+           AND relation.relname = table_info.tablename
+         WHERE table_info.schemaname = 'shared'
+           AND relation.relrowsecurity
+           AND relation.relforcerowsecurity
+           AND EXISTS (
+               SELECT 1
+                 FROM pg_catalog.pg_policies policy
+                WHERE policy.schemaname = table_info.schemaname
+                  AND policy.tablename = table_info.tablename
+                  AND policy.policyname = ('tenant_isolation_' || table_info.tablename)::name
+           )
+         ORDER BY table_info.tablename
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE %I.%I (LIKE %I.%I INCLUDING ALL)',
+            target_schema,
+            source_table.table_name,
+            'shared',
+            source_table.table_name
+        );
+        IF NOT EXISTS (
+            SELECT 1
+              FROM pg_catalog.pg_attribute attribute
+              JOIN pg_catalog.pg_class relation ON relation.oid = attribute.attrelid
+              JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
+             WHERE namespace.nspname = target_schema
+               AND relation.relname = source_table.table_name
+               AND attribute.attname = 'tenant_id'
+               AND attribute.attnum > 0
+               AND NOT attribute.attisdropped
+        ) THEN
+            RAISE EXCEPTION 'isolated tenant table % lacks tenant_id', source_table.table_name USING ERRCODE = '42501';
+        END IF;
+        isolation_policy := ('tenant_isolation_' || source_table.table_name)::name;
+        EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', target_schema, source_table.table_name);
+        EXECUTE format('ALTER TABLE %I.%I FORCE ROW LEVEL SECURITY', target_schema, source_table.table_name);
+        EXECUTE format(
+            'CREATE POLICY %I ON %I.%I USING ((tenant_id)::text = current_setting(''app.tenant_id''::text, true)) WITH CHECK ((tenant_id)::text = current_setting(''app.tenant_id''::text, true))',
+            isolation_policy,
+            target_schema,
+            source_table.table_name
+        );
+    END LOOP;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_class relation
+          JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
+          JOIN pg_catalog.pg_roles table_owner ON table_owner.oid = relation.relowner
+         WHERE namespace.nspname = target_schema
+           AND relation.relkind = 'r'
+           AND (
+               table_owner.rolname <> 'vogo_schema_owner'
+               OR NOT relation.relrowsecurity
+               OR NOT relation.relforcerowsecurity
+               OR NOT EXISTS (
+                   SELECT 1
+                     FROM pg_catalog.pg_attribute attribute
+                    WHERE attribute.attrelid = relation.oid
+                      AND attribute.attname = 'tenant_id'
+                      AND attribute.attnum > 0
+                      AND NOT attribute.attisdropped
+               )
+               OR NOT EXISTS (
+                   SELECT 1
+                     FROM pg_catalog.pg_policies policy
+                    WHERE policy.schemaname = target_schema
+                      AND policy.tablename = relation.relname
+                      AND policy.policyname = ('tenant_isolation_' || relation.relname)::name
+                      AND policy.qual LIKE '%tenant_id%current_setting%app.tenant_id%'
+                      AND policy.with_check LIKE '%tenant_id%current_setting%app.tenant_id%'
+               )
+           )
+    ) THEN
+        RAISE EXCEPTION 'isolated tenant schema security verification failed' USING ERRCODE = '42501';
+    END IF;
+
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO vogo_app', target_schema);
+    EXECUTE format('GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA %I TO vogo_app', target_schema);
+    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app', target_schema);
+    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app', target_schema);
+END
+$vogo_provision_tenant_schema$;
+ALTER FUNCTION public.vogo_provision_tenant_schema(text) OWNER TO vogo_schema_owner;
+REVOKE ALL ON FUNCTION public.vogo_provision_tenant_schema(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.vogo_provision_tenant_schema(text) FROM vogo_ddl;
+GRANT EXECUTE ON FUNCTION public.vogo_provision_tenant_schema(text) TO vogo_app;
+
+-- 可视化建表只接受结构化列定义。登录角色 vogo_ddl 没有任何业务 schema CREATE，
+-- 新表天然归属 NOLOGIN 的 vogo_schema_owner，不能由 DDL 登录凭据 ALTER/DROP 或绕过 RLS。
+CREATE OR REPLACE FUNCTION public.vogo_create_visual_table(
+    target_schema text,
+    target_table text,
+    column_specs jsonb,
+    table_description text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $vogo_create_visual_table$
+DECLARE
+    column_spec jsonb;
+    column_name text;
+    column_type text;
+    column_comment text;
+    default_value text;
+    default_literal text;
+    column_definition text;
+    column_definitions text[] := ARRAY[]::text[];
+    seen_names text[] := ARRAY[]::text[];
+    numeric_parts text[];
+    precision_value integer;
+    scale_value integer;
+    primary_count integer := 0;
+    tenant_column_count integer := 0;
+    column_nullable boolean;
+    column_primary boolean;
+    policy_name text;
+    sequence_info record;
+BEGIN
+    IF target_schema IS NULL
+       OR octet_length(target_schema) > 63
+       OR target_schema !~ '^[A-Za-z_][A-Za-z0-9_]*$'
+       OR (
+           target_schema <> 'shared'
+           AND (
+               target_schema !~ '^tenant_[a-z0-9_]+$'
+               OR NOT EXISTS (
+                   SELECT 1
+                     FROM public.tenant
+                    WHERE schema_mode = 'isolated'
+                      AND schema_name = target_schema
+                      AND deleted_at IS NULL
+               )
+           )
+       ) THEN
+        RAISE EXCEPTION 'invalid or unmanaged visual table schema' USING ERRCODE = '22023';
+    END IF;
+    IF target_table IS NULL
+       OR octet_length(target_table) > 46
+       OR target_table !~ '^[A-Za-z_][A-Za-z0-9_]*$' THEN
+        RAISE EXCEPTION 'invalid visual table name' USING ERRCODE = '22023';
+    END IF;
+    IF table_description IS NOT NULL AND octet_length(table_description) > 4096 THEN
+        RAISE EXCEPTION 'visual table comment is too long' USING ERRCODE = '22023';
+    END IF;
+    IF COALESCE(jsonb_typeof(column_specs), '') <> 'array'
+       OR octet_length(column_specs::text) > 524288
+       OR jsonb_array_length(column_specs) = 0
+       OR jsonb_array_length(column_specs) > 128 THEN
+        RAISE EXCEPTION 'visual table columns must be a non-empty array of at most 128 items' USING ERRCODE = '22023';
+    END IF;
+    IF to_regclass(format('%I.%I', target_schema, target_table)) IS NOT NULL THEN
+        RAISE EXCEPTION 'visual table already exists' USING ERRCODE = '42P07';
+    END IF;
+
+    FOR column_spec IN SELECT value FROM jsonb_array_elements(column_specs)
+    LOOP
+        IF jsonb_typeof(column_spec) <> 'object'
+           OR COALESCE(jsonb_typeof(column_spec -> 'isPrimary'), '') <> 'boolean'
+           OR COALESCE(jsonb_typeof(column_spec -> 'nullable'), '') <> 'boolean' THEN
+            RAISE EXCEPTION 'invalid visual table column object' USING ERRCODE = '22023';
+        END IF;
+
+        column_name := btrim(column_spec ->> 'name');
+        column_type := lower(btrim(column_spec ->> 'sqlType'));
+        column_comment := COALESCE(column_spec ->> 'comment', '');
+        default_value := btrim(COALESCE(column_spec ->> 'defaultValue', ''));
+        column_primary := (column_spec ->> 'isPrimary')::boolean;
+        column_nullable := (column_spec ->> 'nullable')::boolean;
+
+        IF column_name IS NULL
+           OR octet_length(column_name) > 63
+           OR column_name !~ '^[A-Za-z_][A-Za-z0-9_]*$' THEN
+            RAISE EXCEPTION 'invalid visual table column name' USING ERRCODE = '22023';
+        END IF;
+        IF column_name = ANY(seen_names) THEN
+            RAISE EXCEPTION 'duplicate visual table column name' USING ERRCODE = '42701';
+        END IF;
+        seen_names := array_append(seen_names, column_name);
+        IF octet_length(column_comment) > 1024 OR octet_length(default_value) > 1024 THEN
+            RAISE EXCEPTION 'visual table column comment or default is too long' USING ERRCODE = '22023';
+        END IF;
+
+        IF column_type IN ('bigint', 'bigserial', 'integer', 'serial', 'smallint', 'boolean', 'text', 'jsonb', 'date', 'timestamp', 'timestamptz') THEN
+            NULL;
+        ELSIF column_type ~ '^varchar\([1-9][0-9]{0,3}\)$' THEN
+            NULL;
+        ELSIF column_type ~ '^numeric\([1-9][0-9]?(,[0-9]+)?\)$' THEN
+            numeric_parts := regexp_match(column_type, '^numeric\(([1-9][0-9]?)(?:,([0-9]+))?\)$');
+            precision_value := numeric_parts[1]::integer;
+            scale_value := COALESCE(numeric_parts[2], '0')::integer;
+            IF precision_value > 38 OR scale_value > precision_value THEN
+                RAISE EXCEPTION 'invalid numeric precision or scale' USING ERRCODE = '22023';
+            END IF;
+        ELSE
+            RAISE EXCEPTION 'unsupported visual table column type' USING ERRCODE = '22023';
+        END IF;
+
+        IF column_primary THEN
+            primary_count := primary_count + 1;
+        END IF;
+        IF column_name = 'tenant_id' THEN
+            tenant_column_count := tenant_column_count + 1;
+            IF column_type <> 'varchar(32)' OR column_nullable OR column_primary THEN
+                RAISE EXCEPTION 'tenant_id must be varchar(32) NOT NULL and not primary key' USING ERRCODE = '22023';
+            END IF;
+        END IF;
+
+        IF column_type = 'serial' THEN
+            column_definition := format('%I integer GENERATED BY DEFAULT AS IDENTITY', column_name);
+        ELSIF column_type = 'bigserial' THEN
+            column_definition := format('%I bigint GENERATED BY DEFAULT AS IDENTITY', column_name);
+        ELSE
+            column_definition := format('%I %s', column_name, column_type);
+        END IF;
+        IF column_primary THEN
+            column_definition := column_definition || ' PRIMARY KEY';
+        ELSIF NOT column_nullable THEN
+            column_definition := column_definition || ' NOT NULL';
+        END IF;
+        IF column_name = 'tenant_id' THEN
+            column_definition := column_definition || ' DEFAULT current_setting(''app.tenant_id''::text, true)';
+        ELSIF default_value <> '' THEN
+            IF lower(default_value) IN ('null', 'true', 'false', 'now()') THEN
+                column_definition := column_definition || ' DEFAULT ' || lower(default_value);
+            ELSIF lower(default_value) = 'current_timestamp' THEN
+                column_definition := column_definition || ' DEFAULT CURRENT_TIMESTAMP';
+            ELSIF default_value ~ '^-?[0-9]+(\.[0-9]+)?$' THEN
+                column_definition := column_definition || ' DEFAULT ' || default_value;
+            ELSIF left(default_value, 1) = '''' AND right(default_value, 1) = '''' AND length(default_value) >= 2 THEN
+                default_literal := substring(default_value FROM 2 FOR length(default_value) - 2);
+                IF default_literal ~ E'[;\n\r\\\\]' THEN
+                    RAISE EXCEPTION 'invalid visual table string default' USING ERRCODE = '22023';
+                END IF;
+                column_definition := column_definition || format(' DEFAULT %L', default_literal);
+            ELSE
+                RAISE EXCEPTION 'unsupported visual table default' USING ERRCODE = '22023';
+            END IF;
+        END IF;
+        column_definitions := array_append(column_definitions, column_definition);
+    END LOOP;
+
+    IF primary_count > 1 THEN
+        RAISE EXCEPTION 'visual table supports at most one primary key column' USING ERRCODE = '22023';
+    END IF;
+    IF tenant_column_count <> 1 THEN
+        RAISE EXCEPTION 'visual tenant table requires exactly one tenant_id column' USING ERRCODE = '22023';
+    END IF;
+
+    EXECUTE format(
+        'CREATE TABLE %I.%I (%s)',
+        target_schema,
+        target_table,
+        array_to_string(column_definitions, ', ')
+    );
+    IF COALESCE(table_description, '') <> '' THEN
+        EXECUTE format('COMMENT ON TABLE %I.%I IS %L', target_schema, target_table, table_description);
+    END IF;
+    FOR column_spec IN SELECT value FROM jsonb_array_elements(column_specs)
+    LOOP
+        column_name := btrim(column_spec ->> 'name');
+        column_comment := COALESCE(column_spec ->> 'comment', '');
+        IF column_comment <> '' THEN
+            EXECUTE format('COMMENT ON COLUMN %I.%I.%I IS %L', target_schema, target_table, column_name, column_comment);
+        END IF;
+    END LOOP;
+
+    policy_name := 'tenant_isolation_' || target_table;
+    EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', target_schema, target_table);
+    EXECUTE format('ALTER TABLE %I.%I FORCE ROW LEVEL SECURITY', target_schema, target_table);
+    EXECUTE format(
+        'CREATE POLICY %I ON %I.%I USING ((tenant_id)::text = current_setting(''app.tenant_id''::text, true)) WITH CHECK ((tenant_id)::text = current_setting(''app.tenant_id''::text, true))',
+        policy_name,
+        target_schema,
+        target_table
+    );
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE %I.%I TO vogo_app', target_schema, target_table);
+
+    FOR sequence_info IN
+        SELECT sequence_namespace.nspname AS schema_name, sequence_relation.relname AS sequence_name
+          FROM pg_catalog.pg_class table_relation
+          JOIN pg_catalog.pg_namespace table_namespace ON table_namespace.oid = table_relation.relnamespace
+          JOIN pg_catalog.pg_depend dependency
+            ON dependency.refobjid = table_relation.oid
+           AND dependency.deptype IN ('a', 'i')
+          JOIN pg_catalog.pg_class sequence_relation
+            ON sequence_relation.oid = dependency.objid
+           AND sequence_relation.relkind = 'S'
+          JOIN pg_catalog.pg_namespace sequence_namespace ON sequence_namespace.oid = sequence_relation.relnamespace
+         WHERE table_namespace.nspname = target_schema
+           AND table_relation.relname = target_table
+    LOOP
+        EXECUTE format('GRANT USAGE, SELECT, UPDATE ON SEQUENCE %I.%I TO vogo_app', sequence_info.schema_name, sequence_info.sequence_name);
+    END LOOP;
+END
+$vogo_create_visual_table$;
+ALTER FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) OWNER TO vogo_schema_owner;
+REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) FROM vogo_app;
+GRANT EXECUTE ON FUNCTION public.vogo_create_visual_table(text, text, jsonb, text) TO vogo_ddl;
+
 GRANT USAGE ON SCHEMA public TO vogo_app;
+GRANT USAGE ON SCHEMA public TO vogo_ddl;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vogo_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO vogo_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;

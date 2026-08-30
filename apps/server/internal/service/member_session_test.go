@@ -33,7 +33,7 @@ func TestMemberSecurityMutationsRevokePortalSessions(t *testing.T) {
 		t.Fatalf("read member.go: %v", err)
 	}
 	content := string(source)
-	if count := strings.Count(content, "revokePortalMemberSessions("); count < 4 {
+	if count := strings.Count(content, "cleanupPortalMemberSessions("); count < 4 {
 		t.Fatalf("member password, status and delete mutations must revoke portal sessions; found %d call sites", count)
 	}
 }
@@ -78,6 +78,18 @@ func TestPortalMemberSessionValueMustMatchTokenSession(t *testing.T) {
 		if portalMemberSessionValueMatches(tc.stored, tc.current) {
 			t.Fatalf("unexpected session match for stored=%q current=%q", tc.stored, tc.current)
 		}
+	}
+}
+
+func TestPortalMemberSessionRejectsStaleDatabaseVersionEvenWhenRedisEntryRemains(t *testing.T) {
+	if !portalMemberSessionValueMatches("session-1", "session-1") || !SessionVersionsMatch(3, 3) {
+		t.Fatal("current database session version should accept the matching Redis session")
+	}
+	if portalMemberSessionValueMatches("session-1", "session-1") && SessionVersionsMatch(4, 3) {
+		t.Fatal("stale member token must be rejected even when its Redis session remains")
+	}
+	if portalMemberSessionValueMatches("session-1", "session-1") && SessionVersionsMatch(0, 0) {
+		t.Fatal("missing session version authority must fail closed")
 	}
 }
 

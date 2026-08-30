@@ -2,7 +2,12 @@ package service
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +20,14 @@ import (
 type flushingCSVBuffer struct {
 	bytes.Buffer
 	flushes int
+}
+
+type failingCSVOutput struct {
+	err error
+}
+
+func (w failingCSVOutput) Write([]byte) (int, error) {
+	return 0, w.err
 }
 
 func (b *flushingCSVBuffer) Flush() {
@@ -58,6 +71,167 @@ func TestCSVDownloadWriterFlushesBoundedOutput(t *testing.T) {
 	if !bytes.HasPrefix(output.Bytes(), []byte{0xEF, 0xBB, 0xBF}) || !strings.Contains(output.String(), "'=1+1") {
 		t.Fatalf("unexpected streamed CSV: %q", output.String())
 	}
+}
+
+func TestPrepareCSVDownloadDoesNotPublishPartialFileOnBuildFailure(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("TMPDIR", tempDir)
+	expectedErr := errors.New("database page failed")
+
+	download, size, err := prepareCSVDownload(context.Background(), func(writer *csvDownloadWriter) error {
+		if err := writer.Write([]string{"username"}); err != nil {
+			return err
+		}
+		if err := writer.Flush(); err != nil {
+			return err
+		}
+		return expectedErr
+	})
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected database error, got %v", err)
+	}
+	if download != nil || size != 0 {
+		t.Fatal("failed export must not publish a partial download")
+	}
+	matches, globErr := filepath.Glob(filepath.Join(tempDir, "vogo-csv-export-*"))
+	if globErr != nil {
+		t.Fatal(globErr)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("failed export leaked temporary files: %v", matches)
+	}
+}
+
+func TestPrepareCSVDownloadPanicStillRemovesTemporaryFile(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("TMPDIR", tempDir)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("expected export builder panic")
+			}
+		}()
+		_, _, _ = prepareCSVDownload(context.Background(), func(writer *csvDownloadWriter) error {
+			if err := writer.Write([]string{"username"}); err != nil {
+				return err
+			}
+			panic("database driver panic")
+		})
+	}()
+	matches, err := filepath.Glob(filepath.Join(tempDir, "vogo-csv-export-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("panicking export leaked temporary files: %v", matches)
+	}
+}
+
+func TestPrepareCSVDownloadUsesPrivateBoundedTemporaryFile(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("TMPDIR", tempDir)
+
+	download, size, err := prepareCSVDownload(context.Background(), func(writer *csvDownloadWriter) error {
+		return writer.Write([]string{"username", "alice"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if download == nil || size <= 0 {
+		t.Fatalf("unexpected staged download: %#v, size=%d", download, size)
+	}
+	path := download.file.Name()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("temporary export permissions must be 0600, got %o", info.Mode().Perm())
+	}
+	if size > maxCSVExportBytes {
+		t.Fatalf("temporary export exceeded limit: %d", size)
+	}
+	content, err := io.ReadAll(download)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int64(len(content)) != size || !bytes.HasPrefix(content, []byte{0xEF, 0xBB, 0xBF}) {
+		t.Fatalf("unexpected staged CSV content: size=%d content=%q", size, content)
+	}
+	if err := download.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("closed export must remove its temporary file, got %v", err)
+	}
+}
+
+func TestBoundedCSVExportWriterRejectsContentAboveLimit(t *testing.T) {
+	output := &bytes.Buffer{}
+	writer := &boundedCSVExportWriter{output: output, written: maxCSVExportBytes}
+	written, err := writer.Write([]byte("x"))
+	if err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("expected bounded export error, got written=%d err=%v", written, err)
+	}
+	if written != 0 || output.Len() != 0 {
+		t.Fatal("CSV export limit must reject a chunk before writing partial data")
+	}
+}
+
+func TestCSVDownloadWriteFailureStillRemovesTemporaryFile(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	download, _, err := prepareCSVDownload(context.Background(), func(writer *csvDownloadWriter) error {
+		return writer.Write([]string{"username", "alice"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := download.file.Name()
+	expectedErr := errors.New("client disconnected")
+	if err := download.WriteResponse(failingCSVOutput{err: expectedErr}); !errors.Is(err, expectedErr) {
+		t.Fatalf("expected response write error, got %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("response failure leaked temporary export: %v", err)
+	}
+}
+
+func TestCSVExportConcurrencyStaysBoundedUntilDownloadsClose(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	downloads := make([]*CSVDownload, 0, maxConcurrentCSVExports)
+	for range maxConcurrentCSVExports {
+		download, _, err := prepareCSVDownload(context.Background(), func(writer *csvDownloadWriter) error {
+			return writer.Write([]string{"username"})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		downloads = append(downloads, download)
+	}
+	defer func() {
+		for _, download := range downloads {
+			_ = download.Close()
+		}
+	}()
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	blocked, _, err := prepareCSVDownload(canceled, func(writer *csvDownloadWriter) error {
+		return writer.Write([]string{"blocked"})
+	})
+	if !errors.Is(err, context.Canceled) || blocked != nil {
+		t.Fatalf("expected canceled wait at concurrency limit, got download=%#v err=%v", blocked, err)
+	}
+	if err := downloads[0].Close(); err != nil {
+		t.Fatal(err)
+	}
+	replacement, _, err := prepareCSVDownload(context.Background(), func(writer *csvDownloadWriter) error {
+		return writer.Write([]string{"replacement"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	downloads = append(downloads, replacement)
 }
 
 func TestCSVImportClientErrorHidesParserDetailsAndKeepsCode(t *testing.T) {

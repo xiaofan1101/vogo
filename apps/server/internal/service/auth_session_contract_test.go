@@ -4,8 +4,36 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
+	"strings"
 	"testing"
 )
+
+func TestAuthenticationBindsAdminAndMemberTokensToDatabaseSessionVersion(t *testing.T) {
+	authSource, err := os.ReadFile("auth.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberSource, err := os.ReadFile("member.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{
+		"ensureAdminSessionVersionTx", "GenerateAccessTokenWithSessionVersionAndExpireSeconds",
+		"GenerateRefreshTokenWithSessionVersionAndExpireSeconds", "SessionVersionsMatch",
+	} {
+		if !strings.Contains(string(authSource), fragment) {
+			t.Fatalf("admin authentication missing session version binding %q", fragment)
+		}
+	}
+	for _, fragment := range []string{
+		"ensureMemberSessionVersionTx", "GenerateMemberAccessTokenWithSessionVersion", "SessionVersionsMatch",
+	} {
+		if !strings.Contains(string(memberSource), fragment) {
+			t.Fatalf("member authentication missing session version binding %q", fragment)
+		}
+	}
+}
 
 func TestLoginDoesNotWriteRedisOrFailureLocksInsideTenantTransaction(t *testing.T) {
 	fileSet := token.NewFileSet()

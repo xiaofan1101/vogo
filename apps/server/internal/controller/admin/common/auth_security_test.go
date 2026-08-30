@@ -28,13 +28,14 @@ func TestLogoutCanInvalidateSessionFromRefreshCookie(t *testing.T) {
 
 func TestLogoutSessionIdentityFallsBackToValidRefreshToken(t *testing.T) {
 	ctx := gctx.New()
-	token, err := utility.GenerateRefreshTokenWithExpireSeconds(ctx, 42, "tenant-a", "session-a", 60)
+	token, err := utility.GenerateRefreshTokenWithSessionVersionAndExpireSeconds(ctx, 42, "tenant-a", "session-a", 1, 60)
 	if err != nil {
 		t.Fatalf("generate refresh token: %v", err)
 	}
-	tenantID, userID, ok := logoutSessionIdentity(ctx, "", token)
-	if !ok || tenantID != "tenant-a" || userID != 42 {
-		t.Fatalf("logout identity = (%q, %d, %t)", tenantID, userID, ok)
+	identity, ok := logoutSessionIdentity(ctx, "", token)
+	if !ok || identity.TenantID != "tenant-a" || identity.UserID != 42 ||
+		identity.SessionID != "session-a" || identity.SessionVersion != 1 {
+		t.Fatalf("logout identity = (%+v, %t)", identity, ok)
 	}
 }
 
@@ -59,7 +60,7 @@ func TestLogoutDoesNotReportSuccessWhenServerSessionRemovalFails(t *testing.T) {
 		t.Fatal("Logout method not found")
 	}
 	logoutSource := content[logoutStart:]
-	removeIndex := strings.Index(logoutSource, "service.Online().RemoveSession")
+	removeIndex := strings.Index(logoutSource, "service.Online().LogoutSession")
 	clearCookieIndex := strings.Index(logoutSource, `newRefreshTokenCookie("", -1)`)
 	if removeIndex < 0 || clearCookieIndex < 0 || clearCookieIndex < removeIndex {
 		t.Fatal("a valid logout identity must keep its refresh cookie until server-side session revocation succeeds")

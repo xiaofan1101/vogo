@@ -16,7 +16,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	if strings.Count(authSource, "AccountEffectiveStatusAt(") < 2 {
 		t.Fatal("login and refresh must both enforce account validity")
 	}
-	for _, snippet := range []string{"validateAccountValidityWindow", "EffectiveStatus", "Online().RemoveSession"} {
+	for _, snippet := range []string{"validateAccountValidityWindow", "EffectiveStatus", "bumpAdminSessionVersionTx", "cleanupAdminSessionCache"} {
 		if !strings.Contains(userSource, snippet) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
@@ -30,11 +30,18 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 		t.Fatal("online session must persist the already-capped lifetime atomically")
 	}
 	if !strings.Contains(middlewareSource, "func AccountGuard") ||
-		!strings.Contains(middlewareSource, "AccountEffectiveStatusAt(") {
-		t.Fatal("authenticated requests must enforce current account validity")
+		!strings.Contains(middlewareSource, "AccountEffectiveStatusAt(") ||
+		!strings.Contains(middlewareSource, "SessionVersionsMatch(") {
+		t.Fatal("authenticated requests must enforce current account validity and database session version")
 	}
 	if !strings.Contains(cmdSource, "middleware.AccountGuard") {
 		t.Fatal("account guard must be registered in the admin middleware chain")
+	}
+	authIndex := strings.Index(cmdSource, "group.Middleware(middleware.AdminAuth)")
+	guardIndex := strings.Index(cmdSource, "group.Middleware(middleware.AccountGuard)")
+	permissionIndex := strings.Index(cmdSource, "group.Middleware(middleware.Permission)")
+	if authIndex < 0 || guardIndex < authIndex || permissionIndex < guardIndex {
+		t.Fatal("all protected admin routes must validate the database session version before permission checks")
 	}
 }
 

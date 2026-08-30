@@ -316,43 +316,63 @@ func formatOptionalGTime(value *gtime.Time) string {
 	return value.Time.Format("2006-01-02 15:04:05")
 }
 
-func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput, output io.Writer) error {
-	writer, err := newCSVDownloadWriter(output)
-	if err != nil {
-		return err
-	}
-	if err := writer.Write([]string{
-		"username", "password", "real_name", "email", "phone", "gender", "dept_id",
-		"post_ids", "role_ids", "valid_from", "valid_until", "effective_status", "status", "sort", "remark", "created_at",
-	}); err != nil {
-		return err
-	}
-	for page := 1; ; page++ {
-		result, err := s.List(ctx, &model.UserListInput{
+func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*CSVDownload, int64, error) {
+	return prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
+		if err := writer.Write([]string{
+			"username", "password", "real_name", "email", "phone", "gender", "dept_id",
+			"post_ids", "role_ids", "valid_from", "valid_until", "effective_status", "status", "sort", "remark", "created_at",
+		}); err != nil {
+			return err
+		}
+		for page := 1; ; page++ {
+			result, err := s.exportCSVPage(ctx, input, page)
+			if err != nil {
+				return err
+			}
+			for _, item := range result.Items {
+				if err := writer.Write([]string{
+					item.Username, "", item.RealName, item.Email, item.Phone,
+					strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
+					strings.Join(item.RoleIds, ","), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
+					item.EffectiveStatus, strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
+					item.Remark, item.CreatedAt,
+				}); err != nil {
+					return err
+				}
+			}
+			if err := writer.Flush(); err != nil {
+				return err
+			}
+			if page*100 >= result.Total {
+				return validateAdminCSVExportActor(
+					ctx,
+					tenantIdFromContext(ctx),
+					input.ActorUserId,
+					input.ActorSessionVersion,
+				)
+			}
+		}
+	})
+}
+
+func (s *sUser) exportCSVPage(ctx context.Context, input model.UserCSVExportInput, page int) (*model.UserListOutput, error) {
+	tenantId := tenantIdFromContext(ctx)
+	var result *model.UserListOutput
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := validateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion); err != nil {
+			return err
+		}
+		var err error
+		result, err = s.listTx(ctx, tx, tenantId, &model.UserListInput{
 			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
 			DeptId: input.DeptId, Status: input.Status, EffectiveStatus: input.EffectiveStatus,
 		})
 		if err != nil {
 			return err
 		}
-		for _, item := range result.Items {
-			if err := writer.Write([]string{
-				item.Username, "", item.RealName, item.Email, item.Phone,
-				strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
-				strings.Join(item.RoleIds, ","), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
-				item.EffectiveStatus, strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
-				item.Remark, item.CreatedAt,
-			}); err != nil {
-				return err
-			}
-		}
-		if err := writer.Flush(); err != nil {
-			return err
-		}
-		if page*100 >= result.Total {
-			return nil
-		}
-	}
+		return validateAdminCSVExportActorTx(ctx, tx, tenantId, input.ActorUserId, input.ActorSessionVersion)
+	})
+	return result, err
 }
 
 func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
@@ -466,12 +486,13 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 			var currentAccess struct {
 				Id         int64       `json:"id"`
+				Username   string      `json:"username"`
 				Status     int         `json:"status"`
 				ValidFrom  *gtime.Time `json:"valid_from"`
 				ValidUntil *gtime.Time `json:"valid_until"`
 			}
 			if err := dao.AdminUser.Ctx(ctx).TX(tx).
-				Fields("id, status, valid_from, valid_until").
+				Fields("id, username, status, valid_from, valid_until").
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
 				Scan(&currentAccess); err != nil {
 				return err
@@ -506,7 +527,8 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
 				return err
 			}
-			accountAccessChanged = currentAccess.Status != req.Status ||
+			accountAccessChanged = currentAccess.Username != req.Username ||
+				currentAccess.Status != req.Status ||
 				!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) ||
 				!sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil) ||
 				accountAccessChanged
@@ -617,6 +639,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 		}
 		invalidateSessions = invalidateSessions || accountAccessChanged
+		if invalidateSessions {
+			return bumpAdminSessionVersionTx(ctx, tx, tenantId, targetUserId)
+		}
 		return nil
 	})
 	if err != nil {
@@ -629,7 +654,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		}
 	}
 	if invalidateSessions {
-		return Online().RemoveSession(ctx, tenantId, targetUserId)
+		cleanupAdminSessionCache(ctx, tenantId, targetUserId)
 	}
 
 	return nil
@@ -902,6 +927,9 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, false, otherPermanentSuperCount); err != nil {
 				return err
 			}
+			if err = bumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).
 				Where(do.AdminUser{Id: id, TenantId: tenantId}).
 				Data(do.AdminUser{DeletedBy: userId}).
@@ -931,9 +959,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 	}
 
 	for _, id := range ids {
-		if err := Online().RemoveSession(ctx, tenantId, id); err != nil {
-			return err
-		}
+		cleanupAdminSessionCache(ctx, tenantId, id)
 	}
 	return nil
 }
@@ -978,13 +1004,16 @@ func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
 			Where(do.AdminUser{Id: id, TenantId: tenantId}).
 			Data(do.AdminUser{Status: status, UpdatedBy: userId}).
 			Update()
-		return err
+		if err != nil || status == consts.StatusEnabled {
+			return err
+		}
+		return bumpAdminSessionVersionTx(ctx, tx, tenantId, id)
 	})
 	if err != nil {
 		return err
 	}
 	if status != consts.StatusEnabled {
-		return Online().RemoveSession(ctx, tenantId, id)
+		cleanupAdminSessionCache(ctx, tenantId, id)
 	}
 	return nil
 }
@@ -1026,12 +1055,16 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 				UpdatedBy:          userId,
 			}).
 			Update()
-		return err
+		if err != nil {
+			return err
+		}
+		return bumpAdminSessionVersionTx(ctx, tx, tenantId, id)
 	})
 	if err != nil {
 		return err
 	}
-	return Online().RemoveSession(ctx, tenantId, id)
+	cleanupAdminSessionCache(ctx, tenantId, id)
+	return nil
 }
 
 // ChangePassword 修改当前用户密码。
@@ -1072,10 +1105,14 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Data(do.AdminUser{Password: hash, MustChangePassword: false, UpdatedBy: userId}).
 			Update()
-		return err
+		if err != nil {
+			return err
+		}
+		return bumpAdminSessionVersionTx(ctx, tx, tenantId, userId)
 	})
 	if err != nil {
 		return err
 	}
-	return Online().RemoveSession(ctx, tenantId, userId)
+	cleanupAdminSessionCache(ctx, tenantId, userId)
+	return nil
 }

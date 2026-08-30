@@ -19,4 +19,5 @@ type LoginOutput struct {
 	SingleSessionOnly  bool
 	MustChangePassword bool
 	SessionID          string
+	SessionVersion     int64
 }

@@ -24,6 +24,16 @@ database:
     createdAt: "created_at"
     updatedAt: "updated_at"
     deletedAt: "deleted_at"
+  ddl:
+    # 仅可执行固定的结构化可视化建表函数；无数据库/schema CREATE、无业务表 DML、无角色继承，不能绕过 RLS。
+    type: "pgsql"
+    host: "127.0.0.1"
+    port: "5432"
+    user: "vogo_ddl"
+    pass: "123456"
+    name: "vogo"
+    timezone: "Asia/Shanghai"
+    extra: "sslmode=disable"
   admin:
     # 仅供初始化、迁移和受控管理操作，不得作为 Server 默认连接。
     type: "pgsql"

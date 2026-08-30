@@ -7,24 +7,27 @@ import (
 	"testing"
 )
 
-func TestSecurityMutationsRevokeSessionsAfterTenantTransaction(t *testing.T) {
+func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransaction(t *testing.T) {
 	targets := []struct {
-		file       string
-		receiver   string
-		methods    []string
-		revokeCall string
+		file        string
+		receiver    string
+		methods     []string
+		versionCall string
+		cleanupCall string
 	}{
 		{
-			file:       "user.go",
-			receiver:   "sUser",
-			methods:    []string{"Edit", "Delete", "SetStatus", "ResetPassword", "ChangePassword"},
-			revokeCall: "RemoveSession",
+			file:        "user.go",
+			receiver:    "sUser",
+			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword", "ChangePassword"},
+			versionCall: "bumpAdminSessionVersionTx",
+			cleanupCall: "cleanupAdminSessionCache",
 		},
 		{
-			file:       "member.go",
-			receiver:   "sMember",
-			methods:    []string{"Edit", "Delete", "SetStatus", "ResetPassword"},
-			revokeCall: "revokePortalMemberSessions",
+			file:        "member.go",
+			receiver:    "sMember",
+			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword"},
+			versionCall: "bumpMemberSessionVersionTx",
+			cleanupCall: "cleanupPortalMemberSessions",
 		},
 	}
 
@@ -43,11 +46,14 @@ func TestSecurityMutationsRevokeSessionsAfterTenantTransaction(t *testing.T) {
 			if !callbackUsesExplicitTX(callback) {
 				t.Errorf("%s.%s tenant transaction must bind database changes to .TX(tx)", target.receiver, method)
 			}
-			if blockCallsMethod(callback.Body, target.revokeCall) {
-				t.Errorf("%s.%s must not revoke Redis sessions inside the tenant database transaction", target.receiver, method)
+			if !blockCallsMethod(callback.Body, target.versionCall) {
+				t.Errorf("%s.%s must advance the authoritative session version inside the tenant database transaction", target.receiver, method)
 			}
-			if !blockCallsMethodOutside(function.Body, callback.Body, target.revokeCall) {
-				t.Errorf("%s.%s must propagate session revocation after the tenant database transaction commits", target.receiver, method)
+			if blockCallsMethod(callback.Body, target.cleanupCall) {
+				t.Errorf("%s.%s must not perform Redis cleanup inside the tenant database transaction", target.receiver, method)
+			}
+			if !blockCallsMethodOutside(function.Body, callback.Body, target.cleanupCall) {
+				t.Errorf("%s.%s must clean stale Redis session keys after the tenant database transaction commits", target.receiver, method)
 			}
 		}
 	}

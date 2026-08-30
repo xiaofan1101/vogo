@@ -109,16 +109,16 @@ func TestMonitorClosesTenantTransactionBeforeSystemAndRedisIO(t *testing.T) {
 	}
 }
 
-func TestCSVExportsStreamBoundedPagesAndSkipUnusedAvatarSigning(t *testing.T) {
+func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
 	for _, file := range []string{"user.go", "member.go"} {
 		source := readServiceSource(t, file)
 		body := serviceMethodBody(t, source, "ExportCSV")
-		for _, expected := range []string{"newCSVDownloadWriter", ".Flush()"} {
+		for _, expected := range []string{"prepareCSVDownload", ".Flush()"} {
 			if !strings.Contains(body, expected) {
-				t.Fatalf("%s ExportCSV must stream each bounded page, missing %s", file, expected)
+				t.Fatalf("%s ExportCSV must stage each bounded page before publishing the response, missing %s", file, expected)
 			}
 		}
-		for _, forbidden := range []string{"[][]string", "encodeCSVForDownload"} {
+		for _, forbidden := range []string{"[][]string", "encodeCSVForDownload", "io.Writer"} {
 			if strings.Contains(body, forbidden) {
 				t.Fatalf("%s ExportCSV must not retain the complete export in memory: found %s", file, forbidden)
 			}
@@ -128,8 +128,103 @@ func TestCSVExportsStreamBoundedPagesAndSkipUnusedAvatarSigning(t *testing.T) {
 	memberSource := readServiceSource(t, "member.go")
 	memberExport := serviceMethodBody(t, memberSource, "ExportCSV")
 	if strings.Contains(memberExport, "s.List(") || strings.Contains(memberExport, "memberAvatarURL") ||
-		!strings.Contains(memberExport, "listSnapshot") {
+		!strings.Contains(memberExport, "exportCSVPage") {
 		t.Fatal("member export must use its database snapshot directly without generating unused avatar URLs")
+	}
+
+	controllers := []struct {
+		file        string
+		serviceCall string
+	}{
+		{file: "../controller/admin/system/user.go", serviceCall: "service.User().ExportCSV"},
+		{file: "../controller/admin/member/member.go", serviceCall: "service.Member().ExportCSV"},
+	}
+	for _, controller := range controllers {
+		source := readServiceSource(t, controller.file)
+		body := serviceMethodBody(t, source, "ExportCSV")
+		prepareIndex := strings.Index(body, controller.serviceCall)
+		headerIndex := strings.Index(body, `Header().Set("Content-Type"`)
+		copyIndex := strings.Index(body, "download.WriteResponse(")
+		if prepareIndex < 0 || headerIndex < 0 || copyIndex < 0 || prepareIndex > headerIndex || headerIndex > copyIndex {
+			t.Fatalf("%s must finish all database reads before setting download headers and writing response bytes", controller.file)
+		}
+		if strings.Contains(body, "}, r.Response.BufferWriter)") {
+			t.Fatalf("%s must not pass the live HTTP response into database-backed CSV generation", controller.file)
+		}
+		if strings.Contains(body, "r.Response.BufferWriter") || !strings.Contains(body, "r.Response.RawWriter()") {
+			t.Fatalf("%s must stream the completed temporary file through GoFrame's raw writer instead of duplicating it in the response buffer", controller.file)
+		}
+	}
+}
+
+func TestCSVExportsRevalidateActorSessionForEveryBoundedPage(t *testing.T) {
+	modelSource := readServiceSource(t, "../model/bulk_data.go")
+	for _, field := range []string{"ActorUserId", "ActorSessionVersion"} {
+		if strings.Count(modelSource, field) < 2 {
+			t.Fatalf("both CSV export inputs must carry the authenticated actor %s", field)
+		}
+	}
+
+	controllers := []string{
+		"../controller/admin/system/user.go",
+		"../controller/admin/member/member.go",
+	}
+	for _, file := range controllers {
+		source := readServiceSource(t, file)
+		body := serviceMethodBody(t, source, "ExportCSV")
+		for _, expected := range []string{
+			"CtxKeyUserId",
+			"CtxKeySessionVersion",
+			"ActorUserId:",
+			"ActorSessionVersion:",
+		} {
+			if !strings.Contains(body, expected) {
+				t.Fatalf("%s must pass the authenticated actor into CSV staging, missing %s", file, expected)
+			}
+		}
+	}
+
+	exports := []struct {
+		file       string
+		pageMethod string
+	}{
+		{file: "user.go", pageMethod: "exportCSVPage"},
+		{file: "member.go", pageMethod: "exportCSVPage"},
+	}
+	for _, export := range exports {
+		source := readServiceSource(t, export.file)
+		body := serviceMethodBody(t, source, "ExportCSV")
+		if !strings.Contains(body, "s."+export.pageMethod+"(") ||
+			!strings.Contains(body, "validateAdminCSVExportActor(") {
+			t.Fatalf("%s ExportCSV must use guarded page reads and revalidate once more before publishing", export.file)
+		}
+
+		page := serviceMethodBody(t, source, export.pageMethod)
+		if !strings.Contains(page, "WithTenantContext") || !strings.Contains(page, "listTx(ctx, tx") {
+			t.Fatalf("%s %s must read each page in one bounded tenant transaction", export.file, export.pageMethod)
+		}
+		if strings.Count(page, "validateAdminCSVExportActorTx(") != 2 {
+			t.Fatalf("%s %s must validate the actor before and after every page read", export.file, export.pageMethod)
+		}
+		firstCheck := strings.Index(page, "validateAdminCSVExportActorTx(")
+		readPage := strings.Index(page, "listTx(ctx, tx")
+		lastCheck := strings.LastIndex(page, "validateAdminCSVExportActorTx(")
+		if firstCheck < 0 || readPage < firstCheck || lastCheck < readPage {
+			t.Fatalf("%s %s must validate, read, then validate in that order", export.file, export.pageMethod)
+		}
+	}
+
+	authoritySource := readServiceSource(t, "session_version.go")
+	authority := serviceFunctionBody(t, authoritySource, "validateAdminCSVExportActorTx")
+	for _, expected := range []string{"dao.AdminUser.Ctx(ctx).TX(tx)", "auth_session_version", "AccountEffectiveStatusAt"} {
+		if !strings.Contains(authority, expected) {
+			t.Fatalf("CSV export actor validation must verify account plus DB session authority in the page transaction, missing %s", expected)
+		}
+	}
+	stateCheck := serviceFunctionBody(t, authoritySource, "validateAdminCSVExportActorState")
+	if !strings.Contains(stateCheck, "SessionVersionsMatch") ||
+		!strings.Contains(stateCheck, "accountSessionUnavailableError") {
+		t.Fatal("CSV export actor validation must reject stale sessions and unavailable accounts")
 	}
 }
 

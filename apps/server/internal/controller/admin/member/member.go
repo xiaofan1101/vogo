@@ -2,6 +2,7 @@ package member
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -55,17 +56,25 @@ func (c *cMember) ResetPassword(ctx context.Context, req *v1.TenantMemberResetPa
 
 func (c *cMember) ExportCSV(ctx context.Context, req *v1.TenantMemberCSVExportReq) (*v1.TenantMemberCSVExportRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	r.Response.Header().Set("Content-Disposition", `attachment; filename="members.csv"`)
-	err := service.Member().ExportCSV(ctx, model.MemberCSVExportInput{
-		Keyword: req.Keyword,
-		Status:  req.Status,
-		LevelId: req.LevelId,
-	}, r.Response.BufferWriter)
+	download, size, err := service.Member().ExportCSV(ctx, model.MemberCSVExportInput{
+		ActorUserId:         r.GetCtxVar(consts.CtxKeyUserId).Int64(),
+		ActorSessionVersion: r.GetCtxVar(consts.CtxKeySessionVersion).Int64(),
+		Keyword:             req.Keyword,
+		Status:              req.Status,
+		LevelId:             req.LevelId,
+	})
 	if err != nil {
 		return nil, err
 	}
-	return nil, nil
+	defer func() {
+		_ = download.Close()
+	}()
+	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	r.Response.Header().Set("Content-Disposition", `attachment; filename="members.csv"`)
+	r.Response.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	r.Response.Header().Set("Cache-Control", "no-store")
+	r.Response.Header().Set("X-Content-Type-Options", "nosniff")
+	return nil, download.WriteResponse(r.Response.RawWriter())
 }
 
 func (c *cMember) ImportCSV(ctx context.Context, req *v1.TenantMemberCSVImportReq) (*v1.TenantMemberCSVImportRes, error) {

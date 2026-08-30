@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"fmt"
+	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -12,8 +12,11 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
 	"vogo/internal/model"
+	"vogo/internal/model/do"
 )
 
 var (
@@ -24,92 +27,168 @@ var (
 	genDecimalPattern    = regexp.MustCompile(`^-?[0-9]+\.[0-9]+$`)
 )
 
+const (
+	maxGenTenantTableNameLength = 46
+	maxGenVisualTableColumns    = 128
+	maxGenTableCommentBytes     = 4096
+	maxGenColumnCommentBytes    = 1024
+	maxGenDefaultValueBytes     = 1024
+)
+
+type genVisualTableColumnSpec struct {
+	Name         string `json:"name"`
+	SqlType      string `json:"sqlType"`
+	Comment      string `json:"comment"`
+	IsPrimary    bool   `json:"isPrimary"`
+	Nullable     bool   `json:"nullable"`
+	DefaultValue string `json:"defaultValue"`
+}
+
 // CreateTable 根据可视化字段配置创建 PostgreSQL 表。
 func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*model.GenCreateTableOutput, error) {
-	stmts, err := buildCreateTableSQL(in)
+	if err := validateGenCreateTableAccess(bizctx.TenantID(ctx)); err != nil {
+		return nil, err
+	}
+	schemaName, tableName, columns, err := normalizeGenCreateTableInput(in)
 	if err != nil {
 		return nil, err
 	}
+	if err = validateGenTargetSchema(ctx, schemaName); err != nil {
+		return nil, err
+	}
+	columnsJSON, err := json.Marshal(columns)
+	if err != nil {
+		return nil, gerror.Wrap(err, "序列化可视化建表字段失败")
+	}
 
-	if err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		for _, stmt := range stmts {
-			if _, err := tx.ExecContext(ctx, stmt); err != nil {
-				return err
-			}
+	if err := g.DB("ddl").Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO pg_catalog, pg_temp"); err != nil {
+			return gerror.Wrap(err, "收紧可视化建表 search_path 失败")
+		}
+		if _, err := tx.ExecContext(
+			ctx,
+			"SELECT public.vogo_create_visual_table($1, $2, $3::jsonb, $4)",
+			schemaName,
+			tableName,
+			string(columnsJSON),
+			in.TableComment,
+		); err != nil {
+			return gerror.Wrap(err, "执行受控可视化建表失败")
 		}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 
-	return &model.GenCreateTableOutput{TableName: in.TableName}, nil
+	return &model.GenCreateTableOutput{TableName: tableName}, nil
 }
 
-func buildCreateTableSQL(in model.GenCreateTableInput) ([]string, error) {
+func validateGenCreateTableAccess(tenantId string) error {
+	if tenantId != consts.DefaultTenantId {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "只有平台管理员可以执行可视化建表")
+	}
+	return nil
+}
+
+func validateGenTargetSchema(ctx context.Context, schemaName string) error {
+	if schemaName == "shared" {
+		return nil
+	}
+	count, err := dao.Tenant.Ctx(ctx).Schema("public").
+		Where(do.Tenant{SchemaMode: "isolated", SchemaName: schemaName}).
+		Count()
+	if err != nil {
+		return gerror.Wrap(err, "校验可视化建表目标 schema 失败")
+	}
+	if count == 0 {
+		return newGenParamErrorf("目标 schema 不是已登记的独立租户 schema")
+	}
+	return nil
+}
+
+func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, string, []genVisualTableColumnSpec, error) {
 	schemaName := strings.TrimSpace(in.SchemaName)
 	if schemaName == "" {
 		schemaName = "shared"
 	}
 	tableName := strings.TrimSpace(in.TableName)
-	if !validateGenIdentifier(schemaName) || !validateGenIdentifier(tableName) {
-		return nil, newGenParamErrorf("schema 或表名格式不合法")
+	if !validateManagedGenSchema(schemaName) || !validateGenIdentifier(tableName) || len(tableName) > maxGenTenantTableNameLength {
+		return "", "", nil, newGenParamErrorf("schema 或表名格式不合法")
 	}
-	if len(in.Columns) == 0 {
-		return nil, newGenParamErrorf("字段不能为空")
+	if len(in.TableComment) > maxGenTableCommentBytes {
+		return "", "", nil, newGenParamErrorf("表注释不能超过 %d 字节", maxGenTableCommentBytes)
+	}
+	if len(in.Columns) == 0 || len(in.Columns) > maxGenVisualTableColumns {
+		return "", "", nil, newGenParamErrorf("字段数量必须在 1 到 %d 之间", maxGenVisualTableColumns)
 	}
 
-	var columnDefs []string
+	var (
+		columns      = make([]genVisualTableColumnSpec, 0, len(in.Columns))
+		seenNames    = make(map[string]struct{}, len(in.Columns))
+		hasTenantId  bool
+		primaryCount int
+	)
 	for _, column := range in.Columns {
 		name := strings.TrimSpace(column.Name)
 		if !validateGenIdentifier(name) {
-			return nil, newGenParamErrorf("字段名 %s 格式不合法", column.Name)
+			return "", "", nil, newGenParamErrorf("字段名 %s 格式不合法", column.Name)
 		}
-		sqlType, err := normalizeGenColumnType(column.SqlType)
-		if err != nil {
-			return nil, err
+		if _, exists := seenNames[name]; exists {
+			return "", "", nil, newGenParamErrorf("字段名 %s 重复", name)
+		}
+		seenNames[name] = struct{}{}
+		if len(column.Comment) > maxGenColumnCommentBytes {
+			return "", "", nil, newGenParamErrorf("字段 %s 注释不能超过 %d 字节", name, maxGenColumnCommentBytes)
+		}
+		if len(column.DefaultValue) > maxGenDefaultValueBytes {
+			return "", "", nil, newGenParamErrorf("字段 %s 默认值不能超过 %d 字节", name, maxGenDefaultValueBytes)
+		}
+		if column.IsPrimary {
+			primaryCount++
+			if primaryCount > 1 {
+				return "", "", nil, newGenParamErrorf("最多只能配置一个主键字段")
+			}
 		}
 
-		def := quotePgIdentifier(name) + " " + sqlType
-		if column.IsPrimary {
-			def += " PRIMARY KEY"
-		}
-		if !column.Nullable && !column.IsPrimary {
-			def += " NOT NULL"
+		sqlType, err := normalizeGenColumnType(column.SqlType)
+		if err != nil {
+			return "", "", nil, err
 		}
 		defaultValue, err := normalizeGenDefaultValue(column.DefaultValue)
 		if err != nil {
-			return nil, newGenParamErrorf("字段 %s 默认值不合法: %v", name, err)
+			return "", "", nil, newGenParamErrorf("字段 %s 默认值不合法: %v", name, err)
 		}
-		if defaultValue != "" {
-			def += " DEFAULT " + defaultValue
+		if name == "tenant_id" {
+			if sqlType != "varchar(32)" || column.Nullable || column.IsPrimary {
+				return "", "", nil, newGenParamErrorf("tenant_id 必须是 varchar(32) NOT NULL 且不能作为主键")
+			}
+			// tenant_id 始终由数据库函数绑定当前租户上下文，忽略旧客户端传入的固定默认值。
+			defaultValue = ""
+			hasTenantId = true
 		}
-		columnDefs = append(columnDefs, def)
+		columns = append(columns, genVisualTableColumnSpec{
+			Name:         name,
+			SqlType:      sqlType,
+			Comment:      column.Comment,
+			IsPrimary:    column.IsPrimary,
+			Nullable:     column.Nullable,
+			DefaultValue: defaultValue,
+		})
 	}
+	if !hasTenantId {
+		return "", "", nil, newGenParamErrorf("租户业务表必须包含 tenant_id varchar(32) NOT NULL 字段")
+	}
+	return schemaName, tableName, columns, nil
+}
 
-	qualifiedTable := quotePgIdentifier(schemaName) + "." + quotePgIdentifier(tableName)
-	stmts := []string{
-		fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", quotePgIdentifier(schemaName)),
-		fmt.Sprintf("CREATE TABLE %s (\n  %s\n)", qualifiedTable, strings.Join(columnDefs, ",\n  ")),
-	}
-	if in.TableComment != "" {
-		stmts = append(stmts, fmt.Sprintf("COMMENT ON TABLE %s IS %s", qualifiedTable, quotePgLiteral(in.TableComment)))
-	}
-	for _, column := range in.Columns {
-		if column.Comment == "" {
-			continue
-		}
-		stmts = append(stmts, fmt.Sprintf(
-			"COMMENT ON COLUMN %s.%s IS %s",
-			qualifiedTable,
-			quotePgIdentifier(column.Name),
-			quotePgLiteral(column.Comment),
-		))
-	}
-	return stmts, nil
+func validateManagedGenSchema(name string) bool {
+	name = strings.TrimSpace(name)
+	return name == "shared" || tenantScopeSchemaPattern.MatchString(name)
 }
 
 func validateGenIdentifier(name string) bool {
-	return genIdentifierPattern.MatchString(strings.TrimSpace(name))
+	name = strings.TrimSpace(name)
+	return len(name) <= 63 && genIdentifierPattern.MatchString(name)
 }
 
 func normalizeGenColumnType(sqlType string) (string, error) {
@@ -165,10 +244,6 @@ func normalizeGenDefaultValue(value string) (string, error) {
 
 func newGenParamErrorf(format string, args ...interface{}) error {
 	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
-}
-
-func quotePgIdentifier(name string) string {
-	return `"` + strings.ReplaceAll(strings.TrimSpace(name), `"`, `""`) + `"`
 }
 
 func quotePgLiteral(value string) string {

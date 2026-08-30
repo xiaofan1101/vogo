@@ -644,6 +644,15 @@ func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testi
 	}
 }
 
+func TestStartupPayloadMigrationDoesNotRunSchemaDDL(t *testing.T) {
+	migration := readJobCenterServiceSource(t, "encryption_migration.go")
+	for _, forbidden := range []string{"DROP INDEX", "CREATE UNIQUE INDEX"} {
+		if strings.Contains(migration, forbidden) {
+			t.Fatalf("application startup must not require table-owner DDL privileges: found %s", forbidden)
+		}
+	}
+}
+
 func TestTenantScansContinueAfterIsolatedFailures(t *testing.T) {
 	service := readJobCenterServiceSource(t, "service.go")
 	if !strings.Contains(service, "runTenantBatch(ctx, \"scheduler\", tenantIds") {

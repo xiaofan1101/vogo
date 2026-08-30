@@ -31,6 +31,7 @@ func TestAgentRuntimeAndJobCenterSchemasAreTenantScoped(t *testing.T) {
 			t.Assert(strings.Contains(publicSQL, "CREATE TABLE public."+removed), false)
 			t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared."+removed), false)
 		}
+		t.Assert(strings.Contains(sharedSQL, "CREATE UNIQUE INDEX uk_job_alert_event_dedupe_v2 ON shared.job_alert_event"), true)
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
@@ -65,7 +66,7 @@ func tenantMenuBusinessKey(row tenantMenuSeedRow) string {
 // List 获取套餐分页列表
 func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListInput) (*model.TenantPackageListOutput, error) {
 	buildModel := func() *gdb.Model {
-		model := dao.TenantPackage.Ctx(ctx).Schema("public").
+		model := dbmodel.Public(ctx, dao.TenantPackage).
 			As("tp").
 			LeftJoin("(SELECT package_id,COUNT(*) AS cnt FROM public.tenant WHERE deleted_at IS NULL GROUP BY package_id) tc", "tc.package_id=tp.id")
 		if req.Name != "" {
@@ -107,7 +108,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 // Detail 获取套餐详情
 func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPackageDetailOutput, error) {
 	var result model.TenantPackageDetailOutput
-	err := dao.TenantPackage.Ctx(ctx).Schema("public").
+	err := dbmodel.Public(ctx, dao.TenantPackage).
 		Fields(`id, name, code, COALESCE(version, 1) AS version,
 		        max_users, max_storage, COALESCE(monthly_price_cents, 0) AS monthly_price_cents,
 		        menu_ids, status, sort, remark, created_at`).
@@ -132,7 +133,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 	}
 
 	if req.Id != "" {
-		_, err := dao.TenantPackage.Ctx(ctx).Schema("public").
+		_, err := dbmodel.Public(ctx, dao.TenantPackage).
 			Where(do.TenantPackage{Id: req.Id}).
 			Data(do.TenantPackage{
 				Name:              req.Name,
@@ -156,7 +157,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 
 	// 创建
 	id := fmt.Sprintf("%d", utility.GenID())
-	_, err := dao.TenantPackage.Ctx(ctx).Schema("public").Data(do.TenantPackage{
+	_, err := dbmodel.Public(ctx, dao.TenantPackage).Data(do.TenantPackage{
 		Id:                id,
 		Name:              req.Name,
 		Code:              req.Code,
@@ -181,7 +182,7 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 
 	for _, id := range ids {
 		// 检查是否有关联的启用中租户
-		count, err := dao.Tenant.Ctx(ctx).Schema("public").
+		count, err := dbmodel.Public(ctx, dao.Tenant).
 			Where(do.Tenant{PackageId: id, Status: consts.TenantStatusEnabled}).
 			Count()
 		if err != nil {
@@ -191,13 +192,13 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 			return tenantParamError("套餐下存在启用中的租户，无法删除")
 		}
 
-		if _, err = dao.TenantPackage.Ctx(ctx).Schema("public").
+		if _, err = dbmodel.Public(ctx, dao.TenantPackage).
 			Where(do.TenantPackage{Id: id}).
 			Data(do.TenantPackage{DeletedBy: userId}).
 			Update(); err != nil {
 			return err
 		}
-		if _, err = dao.TenantPackage.Ctx(ctx).Schema("public").
+		if _, err = dbmodel.Public(ctx, dao.TenantPackage).
 			Where(do.TenantPackage{Id: id}).
 			Delete(); err != nil {
 			return err
@@ -213,7 +214,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, id string, status int) e
 
 	// 停用时检查是否有关联的启用中租户
 	if status == consts.StatusDisabled {
-		count, err := dao.Tenant.Ctx(ctx).Schema("public").
+		count, err := dbmodel.Public(ctx, dao.Tenant).
 			Where(do.Tenant{PackageId: id, Status: consts.TenantStatusEnabled}).
 			Count()
 		if err != nil {
@@ -224,7 +225,7 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, id string, status int) e
 		}
 	}
 
-	_, err := dao.TenantPackage.Ctx(ctx).Schema("public").
+	_, err := dbmodel.Public(ctx, dao.TenantPackage).
 		Where(do.TenantPackage{Id: id}).
 		Data(do.TenantPackage{Status: status, UpdatedBy: userId}).
 		Update()
@@ -240,7 +241,7 @@ func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*model.Ten
 	if err != nil {
 		return nil, err
 	}
-	count, err := dao.Tenant.Ctx(ctx).Schema("public").Where(do.Tenant{PackageId: id}).Count()
+	count, err := dbmodel.Public(ctx, dao.Tenant).Where(do.Tenant{PackageId: id}).Count()
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +268,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncI
 	}
 
 	var tenants []tenantScope
-	err = dao.Tenant.Ctx(ctx).Schema("public").
+	err = dbmodel.Public(ctx, dao.Tenant).
 		Fields("id, schema_mode, schema_name").
 		Where(do.Tenant{PackageId: req.Id}).
 		Order("id ASC").

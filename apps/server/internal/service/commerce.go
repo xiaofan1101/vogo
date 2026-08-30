@@ -21,6 +21,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -269,7 +270,7 @@ func canTransitCommerceContractStatus(from, to string) bool {
 }
 
 func (s *sCommerce) SubscriptionList(ctx context.Context, req *model.CommerceSubscriptionListInput) (*model.CommerceSubscriptionListOutput, error) {
-	query := dao.TenantSubscription.Ctx(ctx).Schema("public").As("ts").WhereNull("ts.deleted_at")
+	query := dbmodel.Public(ctx, dao.TenantSubscription).As("ts").WhereNull("ts.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("ts.tenant_id", req.TenantId)
 	}
@@ -302,7 +303,7 @@ func (s *sCommerce) SubscriptionList(ctx context.Context, req *model.CommerceSub
 }
 
 func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
-	query := dao.TenantOrder.Ctx(ctx).Schema("public").As("o").WhereNull("o.deleted_at")
+	query := dbmodel.Public(ctx, dao.TenantOrder).As("o").WhereNull("o.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("o.tenant_id", req.TenantId)
 	}
@@ -342,7 +343,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		Id   string `json:"id"`
 		Name string `json:"name"`
 	}
-	if err := dao.Tenant.Ctx(ctx).Schema("public").
+	if err := dbmodel.Public(ctx, dao.Tenant).
 		Fields("id, name").
 		Where(do.Tenant{Id: req.TenantId}).
 		WhereNull("deleted_at").
@@ -354,7 +355,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		Name              string `json:"name"`
 		MonthlyPriceCents int64  `json:"monthly_price_cents"`
 	}
-	if err := dao.TenantPackage.Ctx(ctx).Schema("public").
+	if err := dbmodel.Public(ctx, dao.TenantPackage).
 		Fields("id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents").
 		Where(do.TenantPackage{Id: req.PackageId}).
 		WhereNull("deleted_at").
@@ -378,7 +379,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 	id := fmt.Sprintf("%d", utility.GenID())
 	orderNo := buildCommerceOrderNo(req.TenantId, now, utility.GenID()%1000000)
 	subject := normalizeCommerceSubject(req.Subject, tenant.Name, tenantPackage.Name, req.Months)
-	_, err = dao.TenantOrder.Ctx(ctx).Schema("public").Data(do.TenantOrder{
+	_, err = dbmodel.Public(ctx, dao.TenantOrder).Data(do.TenantOrder{
 		Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
 		Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
 		Months: req.Months, Status: commerceOrderStatusPending, CreatedBy: ctxUserId(ctx),
@@ -537,7 +538,7 @@ func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider,
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`
 	}
-	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+	if err := dbmodel.Public(ctx, dao.TenantOrder).
 		Fields("id, amount_cents").
 		Where(do.TenantOrder{OrderNo: strings.TrimSpace(orderNo)}).
 		WhereNull("deleted_at").
@@ -567,7 +568,7 @@ func (s *sCommerce) PaymentChannelList(ctx context.Context, req *model.CommerceP
 }
 
 func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentListInput) (*model.CommercePaymentListOutput, error) {
-	query := dao.TenantPayment.Ctx(ctx).Schema("public").As("p")
+	query := dbmodel.Public(ctx, dao.TenantPayment).As("p")
 	if req.TenantId != "" {
 		query = query.Where("p.tenant_id", req.TenantId)
 	}
@@ -601,7 +602,7 @@ func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentL
 }
 
 func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundListInput) (*model.CommerceRefundListOutput, error) {
-	query := dao.TenantRefund.Ctx(ctx).Schema("public").As("r")
+	query := dbmodel.Public(ctx, dao.TenantRefund).As("r")
 	if req.TenantId != "" {
 		query = query.Where("r.tenant_id", req.TenantId)
 	}
@@ -823,7 +824,7 @@ func finalizeCommerceRefund(ctx context.Context, refundId string) error {
 
 func (s *sCommerce) PaymentReconcile(ctx context.Context, req *model.CommercePaymentReconcileInput) (*model.CommercePaymentReconcileOutput, error) {
 	offset, limit := normalizeCommerceReconcileWindow(req.Offset, req.Limit)
-	query := dao.TenantPayment.Ctx(ctx).Schema("public").As("p").Where("p.status", "success")
+	query := dbmodel.Public(ctx, dao.TenantPayment).As("p").Where("p.status", "success")
 	if strings.TrimSpace(req.Provider) != "" {
 		query = query.Where("p.provider", strings.ToLower(strings.TrimSpace(req.Provider)))
 	}
@@ -889,7 +890,7 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *model.CommercePay
 		if status == "mismatch" {
 			result.Mismatch++
 		}
-		_, err := dao.TenantPaymentReconcile.Ctx(ctx).Schema("public").Data(do.TenantPaymentReconcile{
+		_, err := dbmodel.Public(ctx, dao.TenantPaymentReconcile).Data(do.TenantPaymentReconcile{
 			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: row.TenantId, PaymentId: row.Id,
 			OrderId: row.OrderId, Provider: row.Provider, ProviderTradeNo: row.ProviderTrade,
 			Status: status, DiffCents: diffCents,
@@ -925,7 +926,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`
 	}
-	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+	if err := dbmodel.Public(ctx, dao.TenantOrder).
 		Fields("id, amount_cents").
 		Where(do.TenantOrder{Id: req.OrderId}).
 		WhereNull("deleted_at").
@@ -951,7 +952,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 }
 
 func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceListInput) (*model.CommerceInvoiceListOutput, error) {
-	query := dao.TenantInvoice.Ctx(ctx).Schema("public").As("i").WhereNull("i.deleted_at")
+	query := dbmodel.Public(ctx, dao.TenantInvoice).As("i").WhereNull("i.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("i.tenant_id", req.TenantId)
 	}
@@ -991,7 +992,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 		AmountCents int64  `json:"amount_cents"`
 		Status      int    `json:"status"`
 	}
-	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+	if err := dbmodel.Public(ctx, dao.TenantOrder).
 		Fields("id, tenant_id, amount_cents, status").
 		Where(do.TenantOrder{Id: req.OrderId}).
 		WhereNull("deleted_at").
@@ -1002,7 +1003,7 @@ func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoice
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能为已支付订单申请发票")
 	}
 	id := fmt.Sprintf("%d", utility.GenID())
-	_, err := dao.TenantInvoice.Ctx(ctx).Schema("public").Data(do.TenantInvoice{
+	_, err := dbmodel.Public(ctx, dao.TenantInvoice).Data(do.TenantInvoice{
 		Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
 		TaxNo: req.TaxNo, AmountCents: order.AmountCents, Status: commerceInvoiceStatusApplied,
 		Remark: req.Remark, CreatedBy: ctxUserId(ctx),
@@ -1077,7 +1078,7 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 }
 
 func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContractListInput) (*model.CommerceContractListOutput, error) {
-	query := dao.TenantContract.Ctx(ctx).Schema("public").As("c").WhereNull("c.deleted_at")
+	query := dbmodel.Public(ctx, dao.TenantContract).As("c").WhereNull("c.deleted_at")
 	if req.TenantId != "" {
 		query = query.Where("c.tenant_id", req.TenantId)
 	}
@@ -1115,7 +1116,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 		Id       string `json:"id"`
 		TenantId string `json:"tenant_id"`
 	}
-	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+	if err := dbmodel.Public(ctx, dao.TenantOrder).
 		Fields("id, tenant_id").
 		Where(do.TenantOrder{Id: req.OrderId}).
 		WhereNull("deleted_at").
@@ -1143,7 +1144,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 	}
 	if id == "" {
 		id = fmt.Sprintf("%d", utility.GenID())
-		_, err := dao.TenantContract.Ctx(ctx).Schema("public").Data(do.TenantContract{
+		_, err := dbmodel.Public(ctx, dao.TenantContract).Data(do.TenantContract{
 			Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
 			AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
 			Remark: req.Remark, CreatedBy: ctxUserId(ctx),
@@ -1156,7 +1157,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 			Id     string `json:"id"`
 			Status string `json:"status"`
 		}
-		if err := dao.TenantContract.Ctx(ctx).Schema("public").
+		if err := dbmodel.Public(ctx, dao.TenantContract).
 			Fields("id, status").
 			Where(do.TenantContract{Id: id}).
 			WhereNull("deleted_at").
@@ -1169,7 +1170,7 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 		if current.Status != commerceContractStatusDraft && current.Status != commerceContractStatusRejected {
 			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只有草稿或已驳回合同可以编辑")
 		}
-		_, err := dao.TenantContract.Ctx(ctx).Schema("public").
+		_, err := dbmodel.Public(ctx, dao.TenantContract).
 			Data(do.TenantContract{
 				Name: req.Name, AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl,
 				Status: status, Remark: req.Remark, UpdatedBy: ctxUserId(ctx),

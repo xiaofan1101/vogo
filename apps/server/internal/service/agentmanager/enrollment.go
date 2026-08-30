@@ -21,6 +21,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -201,7 +202,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	var tenant struct {
 		Status int `json:"status"`
 	}
-	if err = normalizeOptionalScan(dao.Tenant.Ctx(ctx).Schema("public").
+	if err = normalizeOptionalScan(dbmodel.Public(ctx, dao.Tenant).
 		Fields("status").Where(do.Tenant{Id: auth.TenantID}).Scan(&tenant)); err != nil {
 		return nil, err
 	}
@@ -360,7 +361,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if matchErr := ensureEnrollmentPublicKeyMatches(txCtx, tx, auth.TenantID, node.Id, publicKey); matchErr != nil {
 				return matchErr
 			}
-			if _, deleteErr := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			if _, deleteErr := dbmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
 				Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: auth.TenantID}).Delete(); deleteErr != nil {
 				return deleteErr
 			}
@@ -413,7 +414,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		if nodeStatus == "pending" {
 			locatorStatus = "disabled"
 		}
-		if _, insertErr := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+		if _, insertErr := dbmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
 			Data(do.AgentIdentityLocator{
 				TokenId: credential.TokenID, TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
 				NodeId: node.Id, AgentType: agentType, Status: locatorStatus,

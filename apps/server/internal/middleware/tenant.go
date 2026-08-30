@@ -14,6 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/security/safelog"
 )
 
@@ -60,7 +61,7 @@ func TenantResolver(r *ghttp.Request) {
 	// 查询租户信息
 	var tenant tenantIsolationInfo
 	tenantColumns := dao.Tenant.Columns()
-	err := dao.Tenant.Ctx(ctx).Schema("public").
+	err := dbmodel.Public(ctx, dao.Tenant).
 		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName, tenantColumns.Status).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).

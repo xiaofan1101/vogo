@@ -9,6 +9,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model/entity"
 )
 
@@ -37,7 +38,7 @@ func (s *Service) cleanupDiagnostics(ctx context.Context, now time.Time) error {
 	var tenants []struct {
 		Id string `json:"id"`
 	}
-	if err := dao.Tenant.Ctx(ctx).Schema("public").Fields("id").Order("id").Scan(&tenants); err != nil {
+	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id").Order("id").Scan(&tenants); err != nil {
 		return err
 	}
 	for _, tenant := range tenants {

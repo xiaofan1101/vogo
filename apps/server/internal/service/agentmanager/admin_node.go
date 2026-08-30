@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -109,7 +110,7 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 			Data(do.AgentNode{Status: status, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
-		if _, err := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+		if _, err := dbmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
 			Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID}).
 			Data(do.AgentIdentityLocator{Status: locatorStatus}).Update(); err != nil {
 			return err
@@ -171,7 +172,7 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 			Data(do.AgentNode{Status: "offline", AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
-		result, err := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+		result, err := dbmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
 			Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID, NodeId: node.Id, Status: "disabled"}).
 			Data(do.AgentIdentityLocator{Status: "active"}).Update()
 		if err != nil {
@@ -235,7 +236,7 @@ func (s *Service) NodeDelete(ctx context.Context, id int64) error {
 		if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
 			return err
 		}
-		if _, err := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+		if _, err := dbmodel.PublicTX(txCtx, tx, dao.AgentIdentityLocator).
 			Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID}).Delete(); err != nil {
 			return err
 		}

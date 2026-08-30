@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
@@ -412,7 +413,7 @@ func (s *Service) JobDelete(ctx context.Context, id int64) error {
 			return err
 		}
 		if row.TokenId != "" {
-			_, err = tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			_, err = dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
 				Where(do.JobTriggerIdentityLocator{TokenId: row.TokenId, TenantId: tenantId}).
 				Data(do.JobTriggerIdentityLocator{Status: "revoked"}).Update()
 		}
@@ -499,7 +500,7 @@ func (s *Service) JobAPICredential(ctx context.Context, id int64) (*jobmodel.Cre
 			return businessError("任务未启用 API 触发")
 		}
 		if current.ApiTokenId != "" {
-			if _, err := tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			if _, err := dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
 				Where(do.JobTriggerIdentityLocator{TokenId: current.ApiTokenId, TenantId: tenantId}).Delete(); err != nil {
 				return err
 			}
@@ -507,7 +508,7 @@ func (s *Service) JobAPICredential(ctx context.Context, id int64) (*jobmodel.Cre
 		if _, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).Data(do.JobDefinition{ApiTokenId: credential.TokenID, ApiTokenHash: credential.SecretHash, UpdatedBy: userIdFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
-		_, err := tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+		_, err := dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
 			Data(do.JobTriggerIdentityLocator{TokenId: credential.TokenID, TenantId: tenantId, JobId: id, Status: "active"}).Insert()
 		return err
 	})

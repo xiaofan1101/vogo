@@ -15,6 +15,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 )
@@ -94,7 +95,7 @@ func validateGenTargetSchema(ctx context.Context, schemaName string) error {
 	if schemaName == "shared" {
 		return nil
 	}
-	count, err := dao.Tenant.Ctx(ctx).Schema("public").
+	count, err := dbmodel.Public(ctx, dao.Tenant).
 		Where(do.Tenant{SchemaMode: "isolated", SchemaName: schemaName}).
 		Count()
 	if err != nil {

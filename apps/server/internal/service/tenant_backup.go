@@ -21,6 +21,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/agentsecret"
@@ -399,9 +400,7 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 
 func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (record tenantBackupTransferRecord, err error) {
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		return dao.TenantBackupRecord.Ctx(ctx).
-			Schema("public").
-			TX(tx).
+		return dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Fields("tenant_id, status, driver, path, url").
 			Where(do.TenantBackupRecord{Id: id}).
 			Scan(&record)

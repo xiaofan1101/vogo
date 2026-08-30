@@ -16,6 +16,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 	coreService "vogo/internal/service"
 )
@@ -97,7 +98,7 @@ func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, pr
 
 func loadRuntimeTenantRoute(ctx context.Context, tenantID string) (runtimeTenantRoute, error) {
 	var route runtimeTenantRoute
-	err := normalizeOptionalScan(dao.Tenant.Ctx(ctx).Schema("public").
+	err := normalizeOptionalScan(dbmodel.Public(ctx, dao.Tenant).
 		Fields("id,schema_mode,schema_name").
 		Where(do.Tenant{Id: strings.TrimSpace(tenantID)}).
 		Scan(&route))

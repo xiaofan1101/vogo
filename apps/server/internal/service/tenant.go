@@ -23,6 +23,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -67,7 +68,7 @@ func Tenant() *sTenant {
 // List 获取租户分页列表
 func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
 	buildModel := func() *gdb.Model {
-		query := dao.Tenant.Ctx(ctx).Schema("public").As("t").
+		query := dbmodel.Public(ctx, dao.Tenant).As("t").
 			LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL")
 		if req.Name != "" {
 			query = query.Where("t.name ILIKE ?", "%"+req.Name+"%")
@@ -115,7 +116,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 // Detail 获取租户详情
 func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOutput, error) {
 	var result model.TenantDetailOutput
-	err := dao.Tenant.Ctx(ctx).Schema("public").As("t").
+	err := dbmodel.Public(ctx, dao.Tenant).As("t").
 		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
 		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,t.schema_mode,t.schema_name,
 			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.logo,t.theme,t.expire_at,
@@ -144,7 +145,7 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	}
 	if packageId != "" {
 		pkgCols := dao.TenantPackage.Columns()
-		_ = dao.TenantPackage.Ctx(ctx).Schema("public").
+		_ = dbmodel.Public(ctx, dao.TenantPackage).
 			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage).
 			Where(do.TenantPackage{Id: packageId}).
 			Scan(&pkg)
@@ -157,7 +158,7 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	}
 	var overrides []quotaRow
 	quotaCols := dao.TenantQuota.Columns()
-	_ = dao.TenantQuota.Ctx(ctx).Schema("public").
+	_ = dbmodel.Public(ctx, dao.TenantQuota).
 		Fields(quotaCols.QuotaKey, quotaCols.QuotaValue).
 		Where(do.TenantQuota{TenantId: tenantId}).
 		Scan(&overrides)
@@ -309,7 +310,7 @@ func (s *sTenant) getEffectiveQuotaLimit(ctx context.Context, tenantId, key stri
 		return 0, err
 	}
 
-	overrideVal, err := dao.TenantQuota.Ctx(ctx).Schema("public").
+	overrideVal, err := dbmodel.Public(ctx, dao.TenantQuota).
 		Where(do.TenantQuota{TenantId: tenantId, QuotaKey: key}).
 		Value(dao.TenantQuota.Columns().QuotaValue)
 	if err != nil {
@@ -524,13 +525,13 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	// 判断是创建还是更新：查询数据库看 Id 是否已存在
 	isUpdate := false
 	if req.Id != "" {
-		existCount, _ := dao.Tenant.Ctx(ctx).Schema("public").Where(do.Tenant{Id: req.Id}).Count()
+		existCount, _ := dbmodel.Public(ctx, dao.Tenant).Where(do.Tenant{Id: req.Id}).Count()
 		isUpdate = existCount > 0
 	}
 
 	if isUpdate {
 		// 更新（不允许修改 schema_mode）
-		_, err := dao.Tenant.Ctx(ctx).Schema("public").
+		_, err := dbmodel.Public(ctx, dao.Tenant).
 			Where(do.Tenant{Id: req.Id}).
 			Data(do.Tenant{
 				Name: req.Name, PackageId: req.PackageId, ContactName: req.ContactName,
@@ -580,7 +581,7 @@ func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.
 	forcePasswordChange := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
 
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		_, err := dao.Tenant.Ctx(ctx).TX(tx).Schema("public").Data(do.Tenant{
+		_, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Data(do.Tenant{
 			Id: tenantId, Name: req.Name, SchemaMode: req.SchemaMode, SchemaName: schemaName,
 			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
 			ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: gjson.New(req.Theme),
@@ -673,7 +674,7 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 	if packageId == "" {
 		return []int64{}, nil
 	}
-	val, err := dao.TenantPackage.Ctx(ctx).Schema("public").
+	val, err := dbmodel.Public(ctx, dao.TenantPackage).
 		Where(do.TenantPackage{Id: packageId}).
 		Value(dao.TenantPackage.Columns().MenuIds)
 	if err != nil {
@@ -692,7 +693,7 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]tenantMenuSeedRow, error) {
 	var rows []tenantMenuSeedRow
 	columns := dao.AdminMenu.Columns()
-	err := dao.AdminMenu.Ctx(ctx).Schema("shared").
+	err := dbmodel.Shared(ctx, dao.AdminMenu).
 		Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
 			columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
 			columns.HideInMenu, columns.AffixTab, columns.Status, columns.Sort, columns.Remark).
@@ -815,7 +816,7 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 			return fmt.Errorf("删除前归档失败: %w", err)
 		}
 		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-			tenantModel := dao.Tenant.Ctx(ctx).TX(tx).Schema("public").Where(do.Tenant{Id: id})
+			tenantModel := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id})
 			if _, err := tenantModel.Data(do.Tenant{
 				DeletedBy: userId, ArchiveStatus: "pending", PurgeAfter: gtime.New(purgeAfter),
 			}).Update(); err != nil {
@@ -842,7 +843,7 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 	}
 	userId := bizctx.UserID(ctx)
 
-	_, err := dao.Tenant.Ctx(ctx).Schema("public").
+	_, err := dbmodel.Public(ctx, dao.Tenant).
 		Where(do.Tenant{Id: id}).
 		Data(do.Tenant{Status: status, UpdatedBy: userId}).
 		Update()
@@ -865,7 +866,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 		ExpireAt *gtime.Time `json:"expire_at"`
 	}
 	tenantColumns := dao.Tenant.Columns()
-	err := dao.Tenant.Ctx(ctx).Schema("public").
+	err := dbmodel.Public(ctx, dao.Tenant).
 		Fields(tenantColumns.Id, tenantColumns.ExpireAt).
 		Where(do.Tenant{Id: req.Id}).
 		Scan(&row)
@@ -891,7 +892,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			PurgeAfter    any         `json:"purge_after"`
 			UpdatedBy     int64       `json:"updated_by"`
 		}
-		if _, err := dao.Tenant.Ctx(ctx).TX(tx).Schema("public").
+		if _, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).
 			Where(do.Tenant{Id: req.Id}).
 			Data(renewTenantData{
 				ExpireAt: gtime.New(newExpireAt), Status: consts.TenantStatusEnabled,
@@ -900,7 +901,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 			return err
 		}
 
-		_, err := dao.TenantRenewalRecord.Ctx(ctx).TX(tx).Schema("public").Data(do.TenantRenewalRecord{
+		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantRenewalRecord).Data(do.TenantRenewalRecord{
 			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: req.Id, Months: req.Months,
 			OldExpireAt: row.ExpireAt, NewExpireAt: gtime.New(newExpireAt), OperatorId: userId, Remark: req.Remark,
 		}).Insert()
@@ -919,7 +920,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 
 // RenewRecords 获取租户续费记录。
 func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecordListInput) (*model.TenantRenewRecordListOutput, error) {
-	query := dao.TenantRenewalRecord.Ctx(ctx).Schema("public").
+	query := dbmodel.Public(ctx, dao.TenantRenewalRecord).
 		Where(do.TenantRenewalRecord{TenantId: req.TenantId}).
 		Order(dao.TenantRenewalRecord.Columns().CreatedAt + " DESC")
 	total, err := query.Clone().Count()
@@ -949,7 +950,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 	for _, q := range req.Quotas {
 		if q.Value == nil {
 			// 删除覆盖（软删除）
-			quotaModel := dao.TenantQuota.Ctx(ctx).Schema("public").
+			quotaModel := dbmodel.Public(ctx, dao.TenantQuota).
 				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key})
 			if _, err := quotaModel.Data(do.TenantQuota{DeletedBy: userId}).Update(); err != nil {
 				return err
@@ -959,7 +960,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 			}
 		} else {
 			// 尝试更新，如果不存在则插入
-			result, err := dao.TenantQuota.Ctx(ctx).Schema("public").
+			result, err := dbmodel.Public(ctx, dao.TenantQuota).
 				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key}).
 				Data(do.TenantQuota{QuotaValue: *q.Value, UpdatedBy: userId}).
 				Update()
@@ -969,7 +970,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
 				id := fmt.Sprintf("%d", utility.GenID())
-				_, err = dao.TenantQuota.Ctx(ctx).Schema("public").Data(do.TenantQuota{
+				_, err = dbmodel.Public(ctx, dao.TenantQuota).Data(do.TenantQuota{
 					Id: id, TenantId: req.TenantId, QuotaKey: q.Key, QuotaValue: *q.Value, CreatedBy: userId,
 				}).Insert()
 				if err != nil {

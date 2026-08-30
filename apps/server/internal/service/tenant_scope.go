@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 )
 
@@ -142,7 +143,7 @@ func (s *sTenant) getTenantScope(ctx context.Context, tenantId string) (tenantSc
 	tenantId = normalizeTenantId(tenantId)
 	tenantColumns := dao.Tenant.Columns()
 	var scope tenantScope
-	err := dao.Tenant.Ctx(ctx).Schema("public").
+	err := dbmodel.Public(ctx, dao.Tenant).
 		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName).
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
@@ -208,7 +209,7 @@ func (s *sTenant) WithNewTenantContext(ctx context.Context, tenantId string, fn 
 func (s *sTenant) listTenantScopes(ctx context.Context, enabledOnly bool) ([]tenantScope, error) {
 	tenantColumns := dao.Tenant.Columns()
 	var scopes []tenantScope
-	scopeModel := dao.Tenant.Ctx(ctx).Schema("public").
+	scopeModel := dbmodel.Public(ctx, dao.Tenant).
 		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName).
 		WhereNull(tenantColumns.DeletedAt)
 	if enabledOnly {

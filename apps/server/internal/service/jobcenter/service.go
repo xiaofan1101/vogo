@@ -18,6 +18,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
 )
 
@@ -152,7 +153,7 @@ func (s *Service) withTenant(ctx context.Context, tenantId string, fn func(conte
 		SchemaMode string `json:"schema_mode"`
 		SchemaName string `json:"schema_name"`
 	}
-	if err := optionalScanError(dao.Tenant.Ctx(ctx).Schema("public").
+	if err := optionalScanError(dbmodel.Public(ctx, dao.Tenant).
 		Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: tenantId}).Scan(&route)); err != nil {
 		return err
 	}
@@ -190,7 +191,7 @@ func ensureActiveTenant(ctx context.Context, tenantId string) error {
 	var row struct {
 		Status int `json:"status"`
 	}
-	if err := optionalScanError(dao.Tenant.Ctx(ctx).Schema("public").
+	if err := optionalScanError(dbmodel.Public(ctx, dao.Tenant).
 		Fields("status").Where(do.Tenant{Id: tenantId}).Scan(&row)); err != nil {
 		return err
 	}
@@ -242,7 +243,7 @@ func activeTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := dao.Tenant.Ctx(ctx).Schema("public").Fields("id").
+	if err := dbmodel.Public(ctx, dao.Tenant).Fields("id").
 		Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id ASC").Scan(&rows); err != nil {
 		return nil, err
 	}

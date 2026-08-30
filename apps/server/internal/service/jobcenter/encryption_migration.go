@@ -46,7 +46,7 @@ func (s *Service) backfillEncryptedPayloads(ctx context.Context, key []byte) err
 			return fmt.Errorf("encrypt legacy job payloads for tenant %s: %w", tenantId, err)
 		}
 	}
-	return s.ensureAlertEventDedupeIndexes(ctx, tenantIds)
+	return nil
 }
 
 func (s *Service) preflightEncryptedPayloads(ctx context.Context, key []byte, tenantIds []string) error {
@@ -177,22 +177,6 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		}
 	}
 
-}
-
-func (s *Service) ensureAlertEventDedupeIndexes(ctx context.Context, tenantIds []string) error {
-	for _, tenantId := range tenantIds {
-		if err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
-			if _, err := tx.ExecContext(tenantCtx, `DROP INDEX IF EXISTS uk_job_alert_event_dedupe`); err != nil {
-				return err
-			}
-			_, err := tx.ExecContext(tenantCtx, `CREATE UNIQUE INDEX IF NOT EXISTS uk_job_alert_event_dedupe_v2
-				ON job_alert_event (tenant_id,dedupe_key,channel) WHERE deleted_at IS NULL`)
-			return err
-		}); err != nil {
-			return fmt.Errorf("upgrade alert event dedupe index for tenant %s: %w", tenantId, err)
-		}
-	}
-	return nil
 }
 
 func (s *Service) backfillTenantEncryptedPayloads(ctx context.Context, key []byte, tenantId string) error {

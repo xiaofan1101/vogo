@@ -19,7 +19,7 @@ func TestTenantBackupTransferLoadsRecordInIndependentShortTransaction(t *testing
 	}
 
 	helper := serviceFunctionBody(t, source, "loadTenantBackupRecordInShortTransaction")
-	for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew", `Schema("public")`, "TX(tx)"} {
+	for _, expected := range []string{"TransactionWithOptions", "gdb.PropagationRequiresNew", "dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord)"} {
 		if !strings.Contains(helper, expected) {
 			t.Fatalf("backup record loader must use an explicit independent public-schema transaction, missing %s", expected)
 		}

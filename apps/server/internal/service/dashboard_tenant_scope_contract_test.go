@@ -23,7 +23,8 @@ func TestDashboardAggregatesInShortTenantTransactionBeforeRedis(t *testing.T) {
 			t.Fatalf("Dashboard.GetStats must collect %s inside the tenant transaction", helper)
 		}
 	}
-	if strings.Count(source, ".TX(tx)") < 5 {
+	transactionBoundModels := strings.Count(source, ".TX(tx)") + strings.Count(source, "dbmodel.PublicTX(ctx, tx")
+	if transactionBoundModels < 5 {
 		t.Fatal("every Dashboard DAO aggregate must bind the explicit tenant transaction")
 	}
 }

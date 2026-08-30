@@ -28,7 +28,6 @@ export namespace SystemStatusApi {
     driver: string;
     fileCount: number;
     totalSize: number;
-    publicPrefix: string;
   }
 }
 

@@ -27,7 +27,7 @@ func (s *Service) Overview(ctx context.Context) (*jobmodel.OverviewOutput, error
 		return nil, err
 	}
 	if len(environmentIDs) > 0 {
-		nodes := dao.AgentNode.Ctx(ctx).Where("tenant_id", tenantID).WhereIn("runtime_environment_id", environmentIDs).Where("deleted_at IS NULL")
+		nodes := dao.AgentNode.Ctx(ctx).Where("tenant_id", tenantID).WhereIn("runtime_environment_id", environmentIDs)
 		if output.AgentCount, err = nodes.Clone().Count(); err != nil {
 			return nil, err
 		}

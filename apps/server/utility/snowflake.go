@@ -12,6 +12,8 @@ import (
 	"github.com/bwmarrin/snowflake"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/security/safelog"
 )
 
 const (
@@ -149,7 +151,7 @@ func startSnowflakeLeaseRenewal(ctx context.Context, nodeID int64, instanceID st
 			case <-ticker.C:
 				ok, err := renewSnowflakeNodeLease(renewCtx, nodeID, instanceID, ttl)
 				if err != nil || !ok {
-					g.Log().Errorf(renewCtx, "Snowflake nodeId 租约续期失败 nodeId=%d owner=%s err=%v", nodeID, instanceID, err)
+					g.Log().Errorf(renewCtx, "Snowflake nodeId 租约续期失败 nodeId=%d owner=%s error=%s", nodeID, instanceID, safelog.DiagnosticError(err))
 					os.Exit(1)
 				}
 			}

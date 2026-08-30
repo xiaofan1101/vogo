@@ -13,12 +13,16 @@ type cCron struct{}
 
 // List 获取定时任务列表
 func (c *cCron) List(ctx context.Context, req *v1.CronListReq) (res *v1.CronListRes, err error) {
-	return service.Cron().List(ctx, req)
+	output, err := service.Cron().List(ctx, mapCronListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapCronListOutput(output), nil
 }
 
 // Edit 创建或更新定时任务
 func (c *cCron) Edit(ctx context.Context, req *v1.CronEditReq) (res *v1.CronEditRes, err error) {
-	err = service.Cron().Edit(ctx, req)
+	err = service.Cron().Edit(ctx, mapCronEditInput(req))
 	return &v1.CronEditRes{}, err
 }
 

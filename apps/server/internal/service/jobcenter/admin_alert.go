@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
@@ -184,7 +184,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 	}
 	data := do.JobAlertRule{TenantId: tenantId, JobId: input.JobId, Name: strings.TrimSpace(input.Name), EventTypes: gjson.New(eventTypes), Channels: gjson.New(channels), Receivers: gjson.New(encryptedReceivers), CooldownSeconds: input.CooldownSeconds, Status: normalizeStatus(input.Enabled), UpdatedBy: userId}
 	if !creating {
-		result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Where("deleted_at IS NULL").Data(data).Update()
+		result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
 		if err != nil {
 			return 0, err
 		}
@@ -202,21 +202,28 @@ func (s *Service) AlertRuleDelete(ctx context.Context, id int64) error {
 	if _, err := ensureAlertRuleAccess(ctx, id); err != nil {
 		return err
 	}
-	result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: id, TenantId: tenantIdFromContext(ctx)}).Where("deleted_at IS NULL").Data(do.JobAlertRule{Status: jobmodel.StatusDisabled, DeletedAt: gtime.Now(), DeletedBy: userIdFromContext(ctx), UpdatedBy: userIdFromContext(ctx)}).Update()
-	if err != nil {
+	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		model := tx.Model(dao.JobAlertRule.Table()).Ctx(txCtx).Where(do.JobAlertRule{Id: id, TenantId: tenantID})
+		result, err := model.Data(do.JobAlertRule{
+			Status: jobmodel.StatusDisabled, DeletedBy: userID, UpdatedBy: userID,
+		}).Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return businessError("告警规则不存在")
+		}
+		_, err = model.Delete()
 		return err
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return businessError("告警规则不存在")
-	}
-	return nil
+	})
 }
 
 func (s *Service) AlertRuleStatus(ctx context.Context, id int64, enabled bool) error {
 	if _, err := ensureAlertRuleAccess(ctx, id); err != nil {
 		return err
 	}
-	result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: id, TenantId: tenantIdFromContext(ctx)}).Where("deleted_at IS NULL").Data(do.JobAlertRule{Status: normalizeStatus(enabled), UpdatedBy: userIdFromContext(ctx)}).Update()
+	result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: id, TenantId: tenantIdFromContext(ctx)}).Data(do.JobAlertRule{Status: normalizeStatus(enabled), UpdatedBy: userIdFromContext(ctx)}).Update()
 	if err != nil {
 		return err
 	}

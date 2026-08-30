@@ -16,7 +16,7 @@ func TestPublicJobTriggerContract(t *testing.T) {
 		t.Fatal("TriggerReq is missing g.Meta")
 	}
 	tag := string(meta.Tag)
-	if !strings.Contains(tag, `path:"/job/v1/trigger"`) || !strings.Contains(tag, `method:"post"`) {
+	if !strings.Contains(tag, `path:"/job/trigger"`) || !strings.Contains(tag, `method:"post"`) {
 		t.Fatalf("TriggerReq meta = %s", tag)
 	}
 	field, ok := reflect.TypeOf(TriggerRes{}).FieldByName("ExecutionId")

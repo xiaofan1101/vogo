@@ -74,7 +74,7 @@ func TestAgentManagerStartLoadsFallbackBeforeMigratingAndStartsGatewayLast(t *te
 	}
 	text := string(migrationSource)
 	for _, required := range []string{
-		"FROM public.tenant", "agentManagerEncryptionMigrationBatchSize", `Where("deleted_at IS NULL")`,
+		"FROM public.tenant", "agentManagerEncryptionMigrationBatchSize",
 		"LockUpdate()", "remaining_old=%d", "preflightAgentManagerEncryptionKeyring", "auditAgentManagerEncryptionKeyring",
 	} {
 		if !strings.Contains(text, required) {
@@ -85,5 +85,8 @@ func TestAgentManagerStartLoadsFallbackBeforeMigratingAndStartsGatewayLast(t *te
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("startup key migration excludes disabled encrypted records via %q", forbidden)
 		}
+	}
+	if strings.Contains(text, `Where("deleted_at IS NULL")`) {
+		t.Fatal("startup key migration must rely on GoFrame automatic soft-delete scoping for ORM models")
 	}
 }

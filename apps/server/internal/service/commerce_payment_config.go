@@ -16,10 +16,11 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/commerce"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/model"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -38,14 +39,21 @@ var paymentConfigSecretFields = map[string]bool{
 	"privateKey":         true,
 }
 
-func (s *sCommerce) PaymentConfig(ctx context.Context, req *v1.CommercePaymentConfigReq) (*v1.CommercePaymentConfigRes, error) {
+func paymentConfigAuditSummary(enabled, manualConfirm bool) map[string]any {
+	return map[string]any{
+		"enabled":       enabled,
+		"manualConfirm": manualConfirm,
+	}
+}
+
+func (s *sCommerce) PaymentConfig(ctx context.Context, req *model.CommercePaymentConfigInput) (*model.CommercePaymentConfigOutput, error) {
 	codes := make([]string, 0, len(paymentProviderDefinitions))
 	for code := range paymentProviderDefinitions {
 		codes = append(codes, code)
 	}
 	sort.Strings(codes)
 
-	items := make([]v1.CommercePaymentProviderConfigItem, 0, len(codes))
+	items := make([]model.CommercePaymentProviderConfigItem, 0, len(codes))
 	for _, code := range codes {
 		cfg, err := paymentProviderConfigFromCtx(ctx, code)
 		if err != nil {
@@ -53,10 +61,10 @@ func (s *sCommerce) PaymentConfig(ctx context.Context, req *v1.CommercePaymentCo
 		}
 		items = append(items, buildPaymentProviderConfigItem(cfg))
 	}
-	return &v1.CommercePaymentConfigRes{Items: items}, nil
+	return &model.CommercePaymentConfigOutput{Items: items}, nil
 }
 
-func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePaymentConfigSaveReq) (*v1.CommercePaymentConfigSaveRes, error) {
+func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *model.CommercePaymentConfigSaveInput) (*model.CommercePaymentConfigSaveOutput, error) {
 	cfg, err := defaultPaymentProviderConfig(req.Code)
 	if err != nil {
 		return nil, err
@@ -68,11 +76,7 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePayme
 		return nil, paymentConfigError("支付配置 AES Key 未配置")
 	}
 
-	r := ghttp.RequestFromCtx(ctx)
-	userId := int64(0)
-	if r != nil {
-		userId = r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	}
+	userId := bizctx.UserID(ctx)
 	now := time.Now().UTC()
 	for field, rawValue := range values {
 		value := strings.TrimSpace(rawValue)
@@ -88,11 +92,16 @@ func (s *sCommerce) PaymentConfigSave(ctx context.Context, req *v1.CommercePayme
 			return nil, err
 		}
 	}
-	return &v1.CommercePaymentConfigSaveRes{}, nil
+	if auditErr := Audit().RecordPlatform(
+		ctx, "commerce_payment_config", "save", code, nil, paymentConfigAuditSummary(req.Enabled, req.ManualConfirm),
+	); auditErr != nil {
+		g.Log().Errorf(ctx, "记录支付配置平台审计失败 provider=%s error=%s", code, safelog.DiagnosticError(auditErr))
+	}
+	return &model.CommercePaymentConfigSaveOutput{}, nil
 }
 
-func buildPaymentProviderConfigItem(cfg paymentProviderConfig) v1.CommercePaymentProviderConfigItem {
-	return v1.CommercePaymentProviderConfigItem{
+func buildPaymentProviderConfigItem(cfg paymentProviderConfig) model.CommercePaymentProviderConfigItem {
+	return model.CommercePaymentProviderConfigItem{
 		Code:                         cfg.Code,
 		Name:                         cfg.Name,
 		Enabled:                      cfg.Enabled,
@@ -113,7 +122,7 @@ func buildPaymentProviderConfigItem(cfg paymentProviderConfig) v1.CommercePaymen
 	}
 }
 
-func paymentProviderConfigSaveValues(req *v1.CommercePaymentConfigSaveReq) map[string]string {
+func paymentProviderConfigSaveValues(req *model.CommercePaymentConfigSaveInput) map[string]string {
 	return map[string]string{
 		"alipayPublicKey":    req.AlipayPublicKey,
 		"apiV3Key":           req.ApiV3Key,
@@ -138,6 +147,7 @@ func upsertPaymentConfigValue(ctx context.Context, providerCode, field, value st
 	configKey := paymentProviderConfigKey(providerCode, field)
 	name := paymentProviderConfigName(providerCode, field)
 	id := utility.GenID()
+	// sys_config 使用 deleted_at IS NULL 的部分唯一索引，GoFrame Save/Replace 无法表达该冲突目标，保留参数化 ON CONFLICT。
 	_, err := g.DB().Ctx(ctx).Exec(ctx, `
 		INSERT INTO sys_config
 			(id, tenant_id, group_name, name, key, value, type, status, sort, remark, created_by, created_at, updated_by, updated_at)
@@ -287,6 +297,7 @@ func loadPaymentProviderConfigOverrides(ctx context.Context, cfg *paymentProvide
 		Key   string `json:"key"`
 		Value string `json:"value"`
 	}
+	// 读取 shared schema 前必须在同一事务设置平台租户上下文，属于允许保留的跨 schema Raw SQL。
 	if err := withPlatformPaymentConfigScope(ctx, func(ctx context.Context, tx gdb.TX) error {
 		return tx.Ctx(ctx).Raw(`
 			SELECT key, value

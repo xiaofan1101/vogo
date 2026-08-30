@@ -15,7 +15,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 const (
@@ -129,26 +132,18 @@ func (s *Service) loadRuntimeConfig(ctx context.Context) error {
 }
 
 func tenantIdFromContext(ctx context.Context) string {
-	if r := g.RequestFromCtx(ctx); r != nil {
-		if tenantId := strings.TrimSpace(r.GetCtxVar(consts.CtxKeyTenantId).String()); tenantId != "" {
-			return tenantId
-		}
+	if tenantId := bizctx.TenantID(ctx); tenantId != "" {
+		return tenantId
 	}
 	return "default"
 }
 
 func userIdFromContext(ctx context.Context) int64 {
-	if r := g.RequestFromCtx(ctx); r != nil {
-		return r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	}
-	return 0
+	return bizctx.UserID(ctx)
 }
 
 func traceIdFromContext(ctx context.Context) string {
-	if r := g.RequestFromCtx(ctx); r != nil {
-		return strings.TrimSpace(r.GetCtxVar(consts.CtxKeyTraceId).String())
-	}
-	return ""
+	return bizctx.TraceID(ctx)
 }
 
 func (s *Service) withTenant(ctx context.Context, tenantId string, fn func(context.Context, gdb.TX) error) error {
@@ -157,10 +152,8 @@ func (s *Service) withTenant(ctx context.Context, tenantId string, fn func(conte
 		SchemaMode string `json:"schema_mode"`
 		SchemaName string `json:"schema_name"`
 	}
-	if err := optionalScanError(g.DB().Ctx(ctx).Raw(
-		"SELECT id,schema_mode,schema_name FROM public.tenant WHERE id=$1 AND deleted_at IS NULL",
-		tenantId,
-	).Scan(&route)); err != nil {
+	if err := optionalScanError(dao.Tenant.Ctx(ctx).Schema("public").
+		Fields("id,schema_mode,schema_name").Where(do.Tenant{Id: tenantId}).Scan(&route)); err != nil {
 		return err
 	}
 	if route.Id == "" {
@@ -197,10 +190,8 @@ func ensureActiveTenant(ctx context.Context, tenantId string) error {
 	var row struct {
 		Status int `json:"status"`
 	}
-	if err := optionalScanError(g.DB().Ctx(ctx).Raw(
-		"SELECT status FROM public.tenant WHERE id=$1 AND deleted_at IS NULL",
-		tenantId,
-	).Scan(&row)); err != nil {
+	if err := optionalScanError(dao.Tenant.Ctx(ctx).Schema("public").
+		Fields("status").Where(do.Tenant{Id: tenantId}).Scan(&row)); err != nil {
 		return err
 	}
 	return validateActiveTenantStatus(row.Status)
@@ -251,11 +242,8 @@ func activeTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id FROM public.tenant
-		 WHERE status = 1 AND deleted_at IS NULL
-		 ORDER BY id ASC
-	`).Scan(&rows); err != nil {
+	if err := dao.Tenant.Ctx(ctx).Schema("public").Fields("id").
+		Where(do.Tenant{Status: consts.TenantStatusEnabled}).Order("id ASC").Scan(&rows); err != nil {
 		return nil, err
 	}
 	result := make([]string, 0, len(rows))

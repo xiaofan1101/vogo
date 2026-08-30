@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,20 @@ import (
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/jobpayload"
 )
+
+func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
+	source, err := os.ReadFile("tenant_backup.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	if strings.Contains(text, "http.DefaultClient.Do(httpReq)") {
+		t.Fatal("tenant-configured backup endpoints must not use the default HTTP client")
+	}
+	if strings.Count(text, "attachmentOutboundHTTPClient(ctx)") < 2 {
+		t.Fatal("both S3-compatible and OSS backup uploads must use the SSRF-safe client")
+	}
+}
 
 func TestTenantBackupFileNameUsesSafeTenantIdAndTimestamp(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {

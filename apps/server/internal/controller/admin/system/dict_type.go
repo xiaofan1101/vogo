@@ -13,12 +13,16 @@ type cDictType struct{}
 
 // List 获取字典类型列表
 func (c *cDictType) List(ctx context.Context, req *v1.DictTypeListReq) (res *v1.DictTypeListRes, err error) {
-	return service.DictType().List(ctx, req)
+	output, err := service.DictType().List(ctx, mapDictTypeListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapDictTypeListOutput(output), nil
 }
 
 // Edit 创建或更新字典类型
 func (c *cDictType) Edit(ctx context.Context, req *v1.DictTypeEditReq) (res *v1.DictTypeEditRes, err error) {
-	err = service.DictType().Edit(ctx, req)
+	err = service.DictType().Edit(ctx, mapDictTypeEditInput(req))
 	return &v1.DictTypeEditRes{}, err
 }
 

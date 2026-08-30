@@ -13,7 +13,11 @@ type cOnline struct{}
 
 // List 获取在线用户列表
 func (c *cOnline) List(ctx context.Context, req *v1.OnlineListReq) (res *v1.OnlineListRes, err error) {
-	return service.Online().List(ctx)
+	output, err := service.Online().List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return mapOnlineListOutput(output), nil
 }
 
 // Kick 踢出在线用户

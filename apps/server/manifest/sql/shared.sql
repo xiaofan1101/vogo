@@ -351,7 +351,7 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     attachment_id bigint NOT NULL,
     driver character varying(32) DEFAULT ''::character varying NOT NULL,
     path character varying(512) DEFAULT ''::character varying NOT NULL,
-    url character varying(512) DEFAULT ''::character varying NOT NULL,
+    url text DEFAULT ''::text NOT NULL,
     status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
     error text DEFAULT ''::text NOT NULL,
     retry_count integer DEFAULT 0 NOT NULL,
@@ -1351,6 +1351,7 @@ CREATE INDEX idx_sys_attachment_deleted_at ON shared.sys_attachment USING btree 
 CREATE INDEX idx_sys_attachment_tenant_id ON shared.sys_attachment USING btree (tenant_id);
 -- shared.sys_attachment_delete_queue indexes
 CREATE INDEX idx_sys_attachment_delete_queue_status ON shared.sys_attachment_delete_queue USING btree (status);
+CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
 CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_delete_queue USING btree (tenant_id);
 -- shared.sys_config indexes
 CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
@@ -1689,7 +1690,7 @@ COMMENT ON COLUMN shared.gen_codes.schema_name IS 'Schema名称';
 COMMENT ON COLUMN shared.gen_codes.master_columns IS '主表字段配置JSON数组';
 COMMENT ON COLUMN shared.gen_codes.gen_status IS '生成状态: 0=未生成 1=已生成';
 COMMENT ON TABLE shared.sys_attachment IS '附件表';
-COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件远端对象延迟删除队列表';
+COMMENT ON TABLE shared.sys_attachment_delete_queue IS '附件对象上传补偿与延迟删除队列表';
 COMMENT ON TABLE shared.sys_config IS '系统配置表';
 COMMENT ON TABLE shared.app_config IS '应用配置表';
 COMMENT ON TABLE shared.config_app IS '租户配置中心应用表';
@@ -1760,7 +1761,6 @@ VALUES
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120054, 'default', 'upload', '签名链接有效秒数', 'upload.signUrlExpireSeconds', '300', 'number', 1, 4, '私有文件临时访问链接有效时间', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120055, 'default', 'upload', '本地存储目录', 'upload.localPath', './resource/upload', 'string', 1, 5, '本地附件存储目录', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120056, 'default', 'upload', '本地访问前缀', 'upload.publicPrefix', '/api/v1/upload', 'string', 1, 6, '本地附件访问 URL 前缀', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120071, 'default', 'object-storage', 'S3 Endpoint', 'upload.s3.endpoint', '', 'string', 1, 1, 'S3 兼容对象存储 Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120072, 'default', 'object-storage', 'S3 Bucket', 'upload.s3.bucket', '', 'string', 1, 2, 'S3 Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120073, 'default', 'object-storage', 'S3 Region', 'upload.s3.region', 'us-east-1', 'string', 1, 3, 'S3 区域', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1768,7 +1768,7 @@ VALUES
   (120075, 'default', 'object-storage', 'OSS Endpoint', 'upload.oss.endpoint', '', 'string', 1, 5, 'OSS Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120076, 'default', 'object-storage', 'OSS Bucket', 'upload.oss.bucket', '', 'string', 1, 6, 'OSS Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120077, 'default', 'object-storage', 'OSS 公开访问域名', 'upload.oss.publicBaseUrl', '', 'string', 1, 7, 'OSS 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,attachment,cron,notice,member,cms', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
@@ -2311,5 +2311,12 @@ VALUES
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
   (610001, 'default', '普通会员', 'normal', 0, '1.00', 1, 1, '', NULL, NULL, NULL, NOW(), NOW(), NULL);
+
+-- CREATE 仅用于受权限保护的可视化建表；已有业务表仍由初始化/迁移管理账号拥有。
+GRANT USAGE, CREATE ON SCHEMA shared TO vogo_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO vogo_app;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA shared TO vogo_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app;
 
 COMMIT;

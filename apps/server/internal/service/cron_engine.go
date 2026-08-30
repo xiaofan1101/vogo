@@ -7,18 +7,22 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gcron"
 	"github.com/gogf/gf/v2/os/gctx"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
 // CronFunc 定时任务函数签名
-type CronFunc func(ctx context.Context) error
+type CronFunc func(ctx context.Context, tx gdb.TX) error
 
 type sCronEngine struct {
 	mu       sync.RWMutex
@@ -55,7 +59,7 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 
 	for _, task := range tasks {
 		if err := s.addTaskInternal(ctx, task.TenantId, task.Id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent, task.MisfirePolicy); err != nil {
-			g.Log().Errorf(ctx, "加载定时任务 [%s] 失败: %v", task.Name, err)
+			g.Log().Errorf(ctx, "加载定时任务 [%s] 失败 error=%s", task.Name, safelog.DiagnosticError(err))
 		}
 	}
 
@@ -65,11 +69,11 @@ func (s *sCronEngine) Start(ctx context.Context) error {
 
 func builtInCronFuncs() map[string]CronFunc {
 	return map[string]CronFunc{
-		"cleanExpiredLogs":        cleanExpiredLogs,
-		"refreshConfigCache":      refreshConfigCache,
-		"tenant_expire_check":     TenantCron().CheckExpire,
-		"tenant_expire_notify":    TenantCron().NotifyExpiring,
-		"attachment_delete_queue": Attachment().ProcessDeleteQueue,
+		"cleanExpiredLogs":        func(ctx context.Context, _ gdb.TX) error { return cleanExpiredLogs(ctx) },
+		"refreshConfigCache":      func(ctx context.Context, _ gdb.TX) error { return refreshConfigCache(ctx) },
+		"tenant_expire_check":     func(ctx context.Context, _ gdb.TX) error { return TenantCron().CheckExpire(ctx) },
+		"tenant_expire_notify":    func(ctx context.Context, _ gdb.TX) error { return TenantCron().NotifyExpiring(ctx) },
+		"attachment_delete_queue": func(ctx context.Context, _ gdb.TX) error { return Attachment().ProcessDeleteQueue(ctx) },
 	}
 }
 
@@ -92,9 +96,9 @@ func (s *sCronEngine) loadEnabledTasks(ctx context.Context) ([]cronTaskRow, erro
 	var tasks []cronTaskRow
 	for _, scope := range scopes {
 		scope := scope
-		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
+		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
 			var tenantTasks []cronTaskRow
-			err := g.DB().Ctx(ctx).Raw(
+			err := tx.Ctx(ctx).Raw(
 				"SELECT tenant_id, id, name, invoke_target, cron_expression, misfire_policy, concurrent FROM sys_cron WHERE tenant_id = $1 AND status = 1 AND deleted_at IS NULL",
 				scope.Id,
 			).Scan(&tenantTasks)
@@ -114,6 +118,9 @@ func (s *sCronEngine) loadEnabledTasks(ctx context.Context) ([]cronTaskRow, erro
 }
 
 func (s *sCronEngine) addTaskInternal(ctx context.Context, tenantId string, taskId int64, name, invokeTarget, cronExpression string, concurrent bool, misfirePolicy int) error {
+	if err := validateCronInvocationScope(tenantId, invokeTarget); err != nil {
+		return err
+	}
 	s.mu.RLock()
 	fn, ok := s.registry[invokeTarget]
 	s.mu.RUnlock()
@@ -152,9 +159,30 @@ func (s *sCronEngine) addTaskInternal(ctx context.Context, tenantId string, task
 	return nil
 }
 
+// ValidateTask validates both the registered handler and the GoFrame cron
+// expression without mutating the live scheduler.
+func (s *sCronEngine) ValidateTask(ctx context.Context, invokeTarget, cronExpression string) error {
+	s.mu.RLock()
+	_, ok := s.registry[invokeTarget]
+	s.mu.RUnlock()
+	if !ok {
+		_, ok = builtInCronFuncs()[invokeTarget]
+	}
+	if !ok {
+		return fmt.Errorf("未注册的任务函数: %s", invokeTarget)
+	}
+	validator := gcron.New()
+	entry, err := validator.Add(ctx, cronExpression, func(context.Context) {}, "validation")
+	if entry != nil {
+		validator.Remove(entry.Name)
+	}
+	validator.Close()
+	return err
+}
+
 func (s *sCronEngine) executeTask(ctx context.Context, tenantId, name, invokeTarget string, fn CronFunc, concurrent bool) {
 	if err := s.executeRegisteredTask(ctx, tenantId, name, invokeTarget, fn, 0); err != nil {
-		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败: %v", name, err)
+		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败 error=%s", name, safelog.DiagnosticError(err))
 	}
 }
 
@@ -170,13 +198,13 @@ func (s *sCronEngine) executeRegisteredTask(ctx context.Context, tenantId, name,
 	}
 	defer func() {
 		if err := releaseCronLock(ctx, lockKey, lockOwner); err != nil {
-			g.Log().Warningf(ctx, "定时任务 [%s] 释放分布式锁失败: %v", name, err)
+			g.Log().Warningf(ctx, "定时任务 [%s] 释放分布式锁失败 error=%s", name, safelog.DiagnosticError(err))
 		}
 	}()
 
 	logId, logErr := recordCronStart(ctx, tenantId, name, invokeTarget, start, retryOf)
 	if logErr != nil {
-		g.Log().Warningf(ctx, "定时任务 [%s] 写入开始日志失败: %v", name, logErr)
+		g.Log().Warningf(ctx, "定时任务 [%s] 写入开始日志失败 error=%s", name, safelog.DiagnosticError(logErr))
 	}
 
 	// recover panic
@@ -184,17 +212,17 @@ func (s *sCronEngine) executeRegisteredTask(ctx context.Context, tenantId, name,
 		if r := recover(); r != nil {
 			runErr = fmt.Errorf("panic: %v", r)
 			if logId > 0 {
-				_ = recordCronFinish(ctx, tenantId, logId, 2, runErr.Error(), time.Since(start))
+				_ = recordCronFinish(ctx, tenantId, logId, 2, safelog.DiagnosticError(runErr), time.Since(start))
 			}
-			g.Log().Errorf(ctx, "定时任务 [%s] panic: %v", name, r)
+			g.Log().Errorf(ctx, "定时任务 [%s] panic error=%s", name, safelog.DiagnosticError(runErr))
 		}
 	}()
 
 	if isGlobalCronFunc(invokeTarget) {
-		runErr = fn(ctx)
+		runErr = fn(ctx, nil)
 	} else {
-		runErr = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-			return fn(ctx)
+		runErr = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+			return fn(ctx, tx)
 		})
 	}
 	duration := time.Since(start)
@@ -203,14 +231,14 @@ func (s *sCronEngine) executeRegisteredTask(ctx context.Context, tenantId, name,
 
 	if runErr != nil {
 		status = 2
-		errText = runErr.Error()
-		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败，耗时 %v: %v", name, duration, runErr)
+		errText = safelog.DiagnosticError(runErr)
+		g.Log().Errorf(ctx, "定时任务 [%s] 执行失败，耗时 %v error=%s", name, duration, safelog.DiagnosticError(runErr))
 	} else {
 		g.Log().Infof(ctx, "定时任务 [%s] 执行成功，耗时 %v", name, duration)
 	}
 	if logId > 0 {
 		if err := recordCronFinish(ctx, tenantId, logId, status, errText, duration); err != nil {
-			g.Log().Warningf(ctx, "定时任务 [%s] 写入结束日志失败: %v", name, err)
+			g.Log().Warningf(ctx, "定时任务 [%s] 写入结束日志失败 error=%s", name, safelog.DiagnosticError(err))
 		}
 	}
 	return runErr
@@ -237,6 +265,9 @@ func (s *sCronEngine) RunInvokeTarget(ctx context.Context, tenantId, invokeTarge
 	if invokeTarget == "" {
 		return fmt.Errorf("定时任务执行目标不能为空")
 	}
+	if err := validateCronInvocationScope(tenantId, invokeTarget); err != nil {
+		return err
+	}
 	s.mu.RLock()
 	fn, ok := s.registry[invokeTarget]
 	s.mu.RUnlock()
@@ -250,10 +281,10 @@ func (s *sCronEngine) RunInvokeTarget(ctx context.Context, tenantId, invokeTarge
 		return fmt.Errorf("未注册的任务函数: %s", invokeTarget)
 	}
 	if isGlobalCronFunc(invokeTarget) {
-		return fn(ctx)
+		return fn(ctx, nil)
 	}
-	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		return fn(ctx)
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return fn(ctx, tx)
 	})
 }
 
@@ -261,6 +292,9 @@ func (s *sCronEngine) RunTaskNow(ctx context.Context, tenantId, name, invokeTarg
 	invokeTarget = strings.TrimSpace(invokeTarget)
 	if invokeTarget == "" {
 		return fmt.Errorf("定时任务执行目标不能为空")
+	}
+	if err := validateCronInvocationScope(tenantId, invokeTarget); err != nil {
+		return err
 	}
 	s.mu.RLock()
 	fn, ok := s.registry[invokeTarget]
@@ -319,8 +353,8 @@ func releaseCronLock(ctx context.Context, lockKey, owner string) error {
 
 func recordCronStart(ctx context.Context, tenantId, name, invokeTarget string, startedAt time.Time, retryOf int64) (int64, error) {
 	id := utility.GenID()
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx,
 			`INSERT INTO sys_cron_log (id, tenant_id, task_name, invoke_target, status, started_at, retry_of)
 			 VALUES ($1, $2, $3, $4, 0, $5, $6)`,
 			id, normalizeTenantId(tenantId), name, invokeTarget, startedAt, retryOf,
@@ -331,8 +365,8 @@ func recordCronStart(ctx context.Context, tenantId, name, invokeTarget string, s
 }
 
 func recordCronFinish(ctx context.Context, tenantId string, logId int64, status int, errText string, duration time.Duration) error {
-	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		_, err := tx.ExecContext(ctx,
 			`UPDATE sys_cron_log
 			    SET status=$1, error=$2, duration=$3, finished_at=$4
 			  WHERE id=$5 AND tenant_id=$6`,
@@ -343,10 +377,8 @@ func recordCronFinish(ctx context.Context, tenantId string, logId int64, status 
 }
 
 func tenantIdFromContext(ctx context.Context) string {
-	if r := ghttp.RequestFromCtx(ctx); r != nil {
-		if v := r.GetCtxVar(consts.CtxKeyTenantId); !v.IsEmpty() {
-			return v.String()
-		}
+	if tenantId := bizctx.TenantID(ctx); tenantId != "" {
+		return tenantId
 	}
 	return "default"
 }
@@ -360,6 +392,13 @@ func isGlobalCronFunc(invokeTarget string) bool {
 	}
 }
 
+func validateCronInvocationScope(tenantId, invokeTarget string) error {
+	if normalizeTenantId(tenantId) != "default" && isGlobalCronFunc(strings.TrimSpace(invokeTarget)) {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "当前租户无权执行平台级定时任务")
+	}
+	return nil
+}
+
 // ---- 内置任务 ----
 
 // cleanExpiredLogs 按系统配置清理过期日志
@@ -370,20 +409,20 @@ func cleanExpiredLogs(ctx context.Context) error {
 	}
 	for _, scope := range scopes {
 		scope := scope
-		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context) error {
-			operCutoff := retentionCutoff(ctx, "audit.operLog.retentionDays", 180)
-			loginCutoff := retentionCutoff(ctx, "audit.loginLog.retentionDays", 180)
-			cronCutoff := retentionCutoff(ctx, "audit.cronLog.retentionDays", 180)
-			_, err := dao.SysLog.Ctx(ctx).Where("created_at < ?", operCutoff).Delete()
+		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
+			operCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.operLog.retentionDays", 180)
+			loginCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.loginLog.retentionDays", 180)
+			cronCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.cronLog.retentionDays", 180)
+			_, err := dao.SysLog.Ctx(ctx).TX(tx).Where("created_at < ?", operCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理操作日志失败: %w", err)
 			}
 
-			_, err = dao.SysLoginLog.Ctx(ctx).Where("login_time < ?", loginCutoff).Delete()
+			_, err = dao.SysLoginLog.Ctx(ctx).TX(tx).Where("login_time < ?", loginCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理登录日志失败: %w", err)
 			}
-			_, err = dao.SysCronLog.Ctx(ctx).Where("started_at < ?", cronCutoff).Delete()
+			_, err = dao.SysCronLog.Ctx(ctx).TX(tx).Where("started_at < ?", cronCutoff).Delete()
 			if err != nil {
 				return fmt.Errorf("清理定时任务日志失败: %w", err)
 			}
@@ -400,8 +439,8 @@ func cleanExpiredLogs(ctx context.Context) error {
 	return nil
 }
 
-func retentionCutoff(ctx context.Context, key string, fallbackDays int) string {
-	days := Config().RuntimeInt(ctx, key, "", fallbackDays)
+func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallbackDays int) string {
+	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, "", fallbackDays)
 	if days <= 0 {
 		days = fallbackDays
 	}

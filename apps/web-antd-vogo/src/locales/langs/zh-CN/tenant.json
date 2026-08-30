@@ -80,6 +80,7 @@
     "validateNewTenantId": "请输入新租户ID"
   },
   "commerce": {
+    "retryRefund": "重试退款",
     "amount": "金额",
     "applyInvoice": "申请发票",
     "approve": "通过",
@@ -139,6 +140,7 @@
     "payments": "支付流水",
     "providerTransactionNo": "渠道流水号",
     "reconcile": "支付对账",
+    "reconcileBatchComplete": "本批已检查 {checked} 笔，异常 {mismatch} 笔；仍有后续记录，请再次点击继续",
     "reconcileComplete": "对账完成：检查 {checked} 笔，异常 {mismatch} 笔",
     "refundAmount": "退款金额",
     "refundAmountCents": "退款金额(分)",

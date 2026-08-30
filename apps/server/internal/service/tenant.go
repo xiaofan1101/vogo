@@ -17,14 +17,16 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/grand"
 
-	v1 "vogo/api/admin/tenant"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -33,6 +35,10 @@ type sTenant struct{}
 var tenantService = &sTenant{}
 
 var tenantIdPattern = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
+
+func tenantParamError(message string) error {
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+}
 
 type tenantMenuSeedRow struct {
 	Id         int64  `json:"id"`
@@ -59,93 +65,63 @@ func Tenant() *sTenant {
 }
 
 // List 获取租户分页列表
-func (s *sTenant) List(ctx context.Context, req *v1.TenantListReq) (*v1.TenantListRes, error) {
-	where := "t.deleted_at IS NULL"
-	args := []interface{}{}
-	argIdx := 1
-
-	if req.Name != "" {
-		where += fmt.Sprintf(" AND t.name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Name+"%")
-		argIdx++
-	}
-	if req.Id != "" {
-		where += fmt.Sprintf(" AND t.id ILIKE $%d", argIdx)
-		args = append(args, "%"+req.Id+"%")
-		argIdx++
-	}
-	if req.PackageId != "" {
-		where += fmt.Sprintf(" AND t.package_id = $%d", argIdx)
-		args = append(args, req.PackageId)
-		argIdx++
-	}
-	if req.Status > 0 {
-		where += fmt.Sprintf(" AND t.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
-	}
-	if req.SchemaMode != "" {
-		where += fmt.Sprintf(" AND t.schema_mode = $%d", argIdx)
-		args = append(args, req.SchemaMode)
-		argIdx++
-	}
-	if req.ContactName != "" {
-		where += fmt.Sprintf(" AND t.contact_name ILIKE $%d", argIdx)
-		args = append(args, "%"+req.ContactName+"%")
-		argIdx++
+func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.TenantListOutput, error) {
+	buildModel := func() *gdb.Model {
+		query := dao.Tenant.Ctx(ctx).Schema("public").As("t").
+			LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL")
+		if req.Name != "" {
+			query = query.Where("t.name ILIKE ?", "%"+req.Name+"%")
+		}
+		if req.Id != "" {
+			query = query.Where("t.id ILIKE ?", "%"+req.Id+"%")
+		}
+		if req.PackageId != "" {
+			query = query.Where("t.package_id", req.PackageId)
+		}
+		if req.Status > 0 {
+			query = query.Where("t.status", req.Status)
+		}
+		if req.SchemaMode != "" {
+			query = query.Where("t.schema_mode", req.SchemaMode)
+		}
+		if req.ContactName != "" {
+			query = query.Where("t.contact_name ILIKE ?", "%"+req.ContactName+"%")
+		}
+		return query
 	}
 
-	// 查询总数
-	countArgs := make([]interface{}, len(args))
-	copy(countArgs, args)
-	totalVal, err := g.DB().Ctx(ctx).Raw(
-		"SELECT COUNT(*) FROM public.tenant t WHERE "+where, countArgs...,
-	).Value()
+	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
 	}
-	total := totalVal.Int()
 
-	// 查询列表
-	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT t.id, t.name, COALESCE(t.system_name, '') AS system_name,
-		       t.package_id, COALESCE(tp.name, '') AS package_name,
-		       t.schema_mode, t.contact_name, t.contact_phone, t.domain,
-		       t.expire_at, t.status, t.created_at
-		FROM public.tenant t
-		LEFT JOIN public.tenant_package tp ON tp.id = t.package_id AND tp.deleted_at IS NULL
-		WHERE %s
-		ORDER BY t.sort ASC, t.created_at DESC
-		LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var result []v1.TenantItem
-	err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&result)
-	if err != nil {
+	var result []model.TenantItem
+	if err = buildModel().
+		Fields(`t.id,t.name,COALESCE(t.system_name,'') AS system_name,t.package_id,
+			COALESCE(tp.name,'') AS package_name,t.schema_mode,t.contact_name,t.contact_phone,
+			t.domain,t.expire_at,t.status,t.created_at`).
+		Order("t.sort ASC,t.created_at DESC").
+		Page(req.Page, req.PageSize).
+		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.TenantItem{}
+		result = []model.TenantItem{}
 	}
 
-	return &v1.TenantListRes{Items: result, Total: total}, nil
+	return &model.TenantListOutput{Items: result, Total: total}, nil
 }
 
 // Detail 获取租户详情
-func (s *sTenant) Detail(ctx context.Context, id string) (*v1.TenantDetailRes, error) {
-	var result v1.TenantDetailRes
-	err := g.DB().Ctx(ctx).Raw(`
-		SELECT t.id, t.name, t.package_id, COALESCE(tp.name, '') AS package_name,
-		       t.schema_mode, t.schema_name, t.contact_name, t.contact_phone,
-		       t.contact_email, t.domain, t.logo, t.theme, t.expire_at,
-		       t.grace_days, t.status, t.sort, t.remark, t.created_at,
-		       COALESCE(t.system_name, '') AS system_name
-		FROM public.tenant t
-		LEFT JOIN public.tenant_package tp ON tp.id = t.package_id AND tp.deleted_at IS NULL
-		WHERE t.id = $1 AND t.deleted_at IS NULL
-	`, id).Scan(&result)
+func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOutput, error) {
+	var result model.TenantDetailOutput
+	err := dao.Tenant.Ctx(ctx).Schema("public").As("t").
+		LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL").
+		Fields(`t.id,t.name,t.package_id,COALESCE(tp.name,'') AS package_name,t.schema_mode,t.schema_name,
+			t.contact_name,t.contact_phone,t.contact_email,t.domain,t.logo,t.theme,t.expire_at,
+			t.grace_days,t.status,t.sort,t.remark,t.created_at,COALESCE(t.system_name,'') AS system_name`).
+		Where("t.id", id).
+		Scan(&result)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +136,7 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*v1.TenantDetailRes, e
 }
 
 // getQuotas 获取租户配额信息（含套餐默认值、覆盖值、当前用量）
-func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]v1.TenantQuotaInfo, error) {
+func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]model.TenantQuotaInfo, error) {
 	// 查询套餐默认值
 	var pkg struct {
 		MaxUsers   int64 `json:"maxUsers"`
@@ -168,7 +144,7 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	}
 	if packageId != "" {
 		pkgCols := dao.TenantPackage.Columns()
-		_ = dao.TenantPackage.Ctx(ctx).
+		_ = dao.TenantPackage.Ctx(ctx).Schema("public").
 			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage).
 			Where(do.TenantPackage{Id: packageId}).
 			Scan(&pkg)
@@ -181,7 +157,7 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	}
 	var overrides []quotaRow
 	quotaCols := dao.TenantQuota.Columns()
-	_ = dao.TenantQuota.Ctx(ctx).
+	_ = dao.TenantQuota.Ctx(ctx).Schema("public").
 		Fields(quotaCols.QuotaKey, quotaCols.QuotaValue).
 		Where(do.TenantQuota{TenantId: tenantId}).
 		Scan(&overrides)
@@ -199,7 +175,7 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 		storageUsage = stats.StorageUsage
 	}
 
-	quotas := []v1.TenantQuotaInfo{
+	quotas := []model.TenantQuotaInfo{
 		{Key: "max_users", PackageValue: pkg.MaxUsers, CurrentUsage: userCount},
 		{Key: "max_storage", PackageValue: pkg.MaxStorage, CurrentUsage: storageUsage},
 	}
@@ -283,9 +259,27 @@ func parseTenantTime(value string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("无效的时间格式: %s", value)
 }
 
+func parseTenantGTime(value string) (*gtime.Time, error) {
+	if strings.TrimSpace(value) == "" {
+		return nil, nil
+	}
+	parsed, err := parseTenantTime(value)
+	if err != nil {
+		return nil, err
+	}
+	return gtime.New(parsed), nil
+}
+
+func formatTenantGTime(value *gtime.Time) string {
+	if value == nil {
+		return ""
+	}
+	return value.Time.UTC().Format(time.RFC3339)
+}
+
 func calculateRenewExpireAt(currentExpireAt string, months int, now time.Time) (time.Time, error) {
 	if months <= 0 {
-		return time.Time{}, fmt.Errorf("续费月数必须大于0")
+		return time.Time{}, tenantParamError("续费月数必须大于0")
 	}
 	base := now
 	current, err := parseTenantTime(currentExpireAt)
@@ -315,7 +309,7 @@ func (s *sTenant) getEffectiveQuotaLimit(ctx context.Context, tenantId, key stri
 		return 0, err
 	}
 
-	overrideVal, err := dao.TenantQuota.Ctx(ctx).
+	overrideVal, err := dao.TenantQuota.Ctx(ctx).Schema("public").
 		Where(do.TenantQuota{TenantId: tenantId, QuotaKey: key}).
 		Value(dao.TenantQuota.Columns().QuotaValue)
 	if err != nil {
@@ -393,12 +387,10 @@ func (s *sTenant) EnsureQuotaAvailable(ctx context.Context, tenantId, key string
 }
 
 // PublicConfig 获取登录页可公开读取的租户品牌配置。
-func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigReq) (*v1.TenantPublicConfigRes, error) {
+func (s *sTenant) PublicConfig(ctx context.Context, req *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
 	host := normalizeTenantHost(req.Host)
 	if host == "" {
-		if r := ghttp.RequestFromCtx(ctx); r != nil {
-			host = normalizeTenantHost(r.Host)
-		}
+		host = normalizeTenantHost(bizctx.Host(ctx))
 	}
 
 	where := "deleted_at IS NULL"
@@ -414,7 +406,7 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 	}
 
 	var row struct {
-		v1.TenantPublicConfigRes
+		model.TenantPublicConfigOutput
 		Status int `json:"status"`
 	}
 	err := g.DB().Ctx(ctx).Raw(buildTenantPublicConfigQuery(where), args...).Scan(&row)
@@ -426,33 +418,33 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *v1.TenantPublicConfigRe
 	if err != nil {
 		return nil, err
 	}
-	result := row.TenantPublicConfigRes
+	result := row.TenantPublicConfigOutput
 	if result.TenantId == "" {
-		return nil, fmt.Errorf("未找到租户公开配置")
+		return nil, tenantParamError("未找到租户公开配置")
 	}
 	if row.Status != consts.TenantStatusEnabled && result.TenantId != "default" {
-		return nil, fmt.Errorf("租户未启用")
+		return nil, tenantParamError("租户未启用")
 	}
 	if result.Theme == nil {
 		result.Theme = map[string]interface{}{}
 	}
 	if err := s.applyPublicSystemConfig(ctx, &result); err != nil {
-		g.Log().Warningf(ctx, "加载租户公开系统配置失败: %v", err)
+		g.Log().Warningf(ctx, "加载租户公开系统配置失败 error=%s", safelog.DiagnosticError(err))
 	}
 	return &result, nil
 }
 
-func (s *sTenant) applyPublicSystemConfig(ctx context.Context, result *v1.TenantPublicConfigRes) error {
-	return s.WithTenantContext(ctx, result.TenantId, func(ctx context.Context) error {
-		siteName := strings.TrimSpace(Config().RuntimeStringForTenant(ctx, result.TenantId, "site.name", "", result.SystemName))
+func (s *sTenant) applyPublicSystemConfig(ctx context.Context, result *model.TenantPublicConfigOutput) error {
+	return s.WithTenantContext(ctx, result.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		siteName := strings.TrimSpace(Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "site.name", "", result.SystemName))
 		if siteName != "" {
 			result.SystemName = siteName
 		}
-		result.AdminEntryEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "site.adminEntryEnabled", "", true)
-		result.DefaultHomePath = Config().RuntimeStringForTenant(ctx, result.TenantId, "tenant.defaultHomePath", "", "/analytics")
-		result.RememberAccountEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "auth.rememberAccountEnabled", "", true)
-		result.MaintenanceEnabled = Config().RuntimeBoolForTenant(ctx, result.TenantId, "system.maintenance.enabled", "", false)
-		result.MaintenanceMessage = Config().RuntimeStringForTenant(ctx, result.TenantId, "system.maintenance.message", "", "系统维护中，请稍后再试")
+		result.AdminEntryEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "site.adminEntryEnabled", "", true)
+		result.DefaultHomePath = Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "tenant.defaultHomePath", "", "/analytics")
+		result.RememberAccountEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "auth.rememberAccountEnabled", "", true)
+		result.MaintenanceEnabled = Config().RuntimeBoolForTenantTx(ctx, tx, result.TenantId, "system.maintenance.enabled", "", false)
+		result.MaintenanceMessage = Config().RuntimeStringForTenantTx(ctx, tx, result.TenantId, "system.maintenance.message", "", "系统维护中，请稍后再试")
 		return nil
 	})
 }
@@ -493,23 +485,21 @@ func (s *sTenant) NotifyQuotaThreshold(ctx context.Context, tenantId, key string
 	}
 
 	remark := fmt.Sprintf("quota:%s:%s", key, level)
-	count, err := dao.AdminNotice.Ctx(ctx).
-		Where(do.AdminNotice{TenantId: tenantId, Remark: remark}).
-		Count()
-	if err != nil {
-		return err
-	}
-	if count > 0 {
-		return nil
-	}
-
 	title := fmt.Sprintf("配额使用已达到 %s%%", level)
 	content := fmt.Sprintf("租户 %s 的 %s 配额使用量已达到 %s%%（%d/%d），请及时处理。", tenantId, quotaDisplayName(key), level, usage, limit)
-	_, err = dao.AdminNotice.Ctx(ctx).Data(do.AdminNotice{
-		Id: utility.GenID(), TenantId: tenantId, Title: title, Content: content,
-		Type: 2, Status: 1, Sort: 0, Remark: remark,
-	}).Insert()
-	return err
+	return s.WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		count, err := dao.AdminNotice.Ctx(ctx).TX(tx).
+			Where(do.AdminNotice{TenantId: tenantId, Remark: remark}).
+			Count()
+		if err != nil || count > 0 {
+			return err
+		}
+		_, err = dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
+			Id: utility.GenID(), TenantId: tenantId, Title: title, Content: content,
+			Type: 2, Status: 1, Sort: 0, Remark: remark,
+		}).Insert()
+		return err
+	})
 }
 
 func quotaDisplayName(key string) string {
@@ -524,37 +514,36 @@ func quotaDisplayName(key string) string {
 }
 
 // Edit 创建或更新租户
-func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEditRes, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
-
-	themeJson, _ := gjson.New(req.Theme).ToJsonString()
+func (s *sTenant) Edit(ctx context.Context, req *model.TenantEditInput) (*model.TenantEditOutput, error) {
+	userId := bizctx.UserID(ctx)
+	expireAt, err := parseTenantGTime(req.ExpireAt)
+	if err != nil {
+		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "租户到期时间格式无效")
+	}
 
 	// 判断是创建还是更新：查询数据库看 Id 是否已存在
 	isUpdate := false
 	if req.Id != "" {
-		existCount, _ := dao.Tenant.Ctx(ctx).Where(do.Tenant{Id: req.Id}).Count()
+		existCount, _ := dao.Tenant.Ctx(ctx).Schema("public").Where(do.Tenant{Id: req.Id}).Count()
 		isUpdate = existCount > 0
 	}
 
 	if isUpdate {
 		// 更新（不允许修改 schema_mode）
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE public.tenant
-			 SET name=$1, package_id=$2, contact_name=$3, contact_phone=$4, contact_email=$5,
-			     domain=$6, logo=$7, theme=$8, expire_at=$9, grace_days=$10,
-			     status=$11, sort=$12, remark=$13, system_name=$14, updated_by=$15, updated_at=$16
-			 WHERE id=$17 AND deleted_at IS NULL`,
-			req.Name, req.PackageId, req.ContactName, req.ContactPhone, req.ContactEmail,
-			req.Domain, req.Logo, themeJson, req.ExpireAt, req.GraceDays,
-			req.Status, req.Sort, req.Remark, req.SystemName, userId, now, req.Id,
-		)
+		_, err := dao.Tenant.Ctx(ctx).Schema("public").
+			Where(do.Tenant{Id: req.Id}).
+			Data(do.Tenant{
+				Name: req.Name, PackageId: req.PackageId, ContactName: req.ContactName,
+				ContactPhone: req.ContactPhone, ContactEmail: req.ContactEmail, Domain: req.Domain,
+				Logo: req.Logo, Theme: gjson.New(req.Theme), ExpireAt: expireAt, GraceDays: req.GraceDays,
+				Status: req.Status, Sort: req.Sort, Remark: req.Remark, SystemName: req.SystemName,
+				UpdatedBy: userId,
+			}).Update()
 		if err != nil {
 			return nil, err
 		}
 		_ = Audit().RecordPlatform(ctx, "tenant", "edit", req.Id, nil, req)
-		return &v1.TenantEditRes{}, nil
+		return &model.TenantEditOutput{}, nil
 	}
 
 	// 创建新租户
@@ -588,17 +577,16 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 	hashedPwdBytes, _ := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.DefaultCost)
 	hashedPwd := string(hashedPwdBytes)
 	adminId := utility.GenID()
+	forcePasswordChange := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
 
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		_, err := tx.ExecContext(ctx,
-			`INSERT INTO public.tenant (id, name, schema_mode, schema_name, package_id, contact_name, contact_phone, contact_email,
-			 domain, logo, theme, expire_at, grace_days, status, sort, remark, system_name, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
-			tenantId, req.Name, req.SchemaMode, schemaName, req.PackageId,
-			req.ContactName, req.ContactPhone, req.ContactEmail,
-			req.Domain, req.Logo, themeJson, req.ExpireAt, req.GraceDays,
-			req.Status, req.Sort, req.Remark, req.SystemName, userId, now,
-		)
+		_, err := dao.Tenant.Ctx(ctx).TX(tx).Schema("public").Data(do.Tenant{
+			Id: tenantId, Name: req.Name, SchemaMode: req.SchemaMode, SchemaName: schemaName,
+			PackageId: req.PackageId, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
+			ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: gjson.New(req.Theme),
+			ExpireAt: expireAt, GraceDays: req.GraceDays, Status: req.Status, Sort: req.Sort,
+			Remark: req.Remark, SystemName: req.SystemName, CreatedBy: userId,
+		}).Insert()
 		if err != nil {
 			return err
 		}
@@ -615,26 +603,25 @@ func (s *sTenant) Edit(ctx context.Context, req *v1.TenantEditReq) (*v1.TenantEd
 		if err = setTenantScopeTx(ctx, tx, tenantId, schemaName); err != nil {
 			return err
 		}
-		if err = s.initTenantAgentRuntime(ctx, tx, tenantId, userId, now); err != nil {
+		if err = s.initTenantAgentRuntime(ctx, tx, tenantId, userId); err != nil {
 			return err
 		}
 
-		if _, err = tx.ExecContext(ctx,
-			`INSERT INTO admin_user (id, tenant_id, username, password, real_name, status, must_change_password, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $8)`,
-			adminId, tenantId, "admin", hashedPwd, req.ContactName, Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true), userId, now,
-		); err != nil {
+		if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
+			Id: adminId, TenantId: tenantId, Username: "admin", Password: hashedPwd,
+			RealName: req.ContactName, Status: 1, MustChangePassword: forcePasswordChange, CreatedBy: userId,
+		}).Insert(); err != nil {
 			return fmt.Errorf("创建租户管理员失败: %v", err)
 		}
 
-		return s.initTenantAccess(ctx, tx, tenantId, packageMenuIds, defaultMenus, adminId, userId, now)
+		return s.initTenantAccess(ctx, tx, tenantId, packageMenuIds, defaultMenus, adminId, userId)
 	})
 	if err != nil {
 		return nil, err
 	}
 	_ = Audit().RecordPlatform(ctx, "tenant", "create", tenantId, nil, req)
 
-	return &v1.TenantEditRes{Id: tenantId, AdminPassword: adminPassword}, nil
+	return &model.TenantEditOutput{Id: tenantId, AdminPassword: adminPassword}, nil
 }
 
 func (s *sTenant) initTenantAgentRuntime(
@@ -642,23 +629,21 @@ func (s *sTenant) initTenantAgentRuntime(
 	tx gdb.TX,
 	tenantId string,
 	userId int64,
-	now string,
 ) error {
 	environmentId := utility.GenID()
-	if _, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).Data(do.AgentRuntimeEnvironment{
+	if _, err := dao.AgentRuntimeEnvironment.Ctx(ctx).TX(tx).Data(do.AgentRuntimeEnvironment{
 		Id: environmentId, TenantId: tenantId, Code: "default", Name: "Default Runtime",
 		Description: "Default Agent runtime environment", IsDefault: true, Status: "enabled",
-		CreatedBy: userId, UpdatedBy: userId, CreatedAt: gtime.NewFromStr(now), UpdatedAt: gtime.NewFromStr(now),
+		CreatedBy: userId, UpdatedBy: userId,
 	}).Insert(); err != nil {
 		return fmt.Errorf("创建默认 Agent 运行环境失败: %w", err)
 	}
-	if _, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).Data(do.AgentConfiguration{
+	if _, err := dao.AgentConfiguration.Ctx(ctx).TX(tx).Data(do.AgentConfiguration{
 		Id: utility.GenID(), TenantId: tenantId, RuntimeEnvironmentId: environmentId,
 		AgentType: "task", RouteStrategy: "round_robin", BlockStrategy: "serial",
 		MaxConcurrency: 100, TrustedExecution: false,
 		Settings: gjson.New(map[string]any{"diagnosticIntervalSeconds": 30, "diagnosticRetentionDays": 30}),
 		Revision: 1, Status: "enabled", CreatedBy: userId, UpdatedBy: userId,
-		CreatedAt: gtime.NewFromStr(now), UpdatedAt: gtime.NewFromStr(now),
 	}).Insert(); err != nil {
 		return fmt.Errorf("创建默认 Task Agent 配置失败: %w", err)
 	}
@@ -687,7 +672,7 @@ func (s *sTenant) initIsolatedSchemaTx(ctx context.Context, tx gdb.TX, schemaNam
 
 func validateTenantId(tenantId string) error {
 	if !tenantIdPattern.MatchString(tenantId) {
-		return fmt.Errorf("租户ID只能包含小写字母、数字和下划线，长度 1-32 位")
+		return tenantParamError("租户ID只能包含小写字母、数字和下划线，长度 1-32 位")
 	}
 	return nil
 }
@@ -696,10 +681,9 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 	if packageId == "" {
 		return []int64{}, nil
 	}
-	val, err := g.DB().Ctx(ctx).Raw(
-		`SELECT COALESCE(menu_ids::text, '[]') FROM public.tenant_package WHERE id = $1 AND deleted_at IS NULL`,
-		packageId,
-	).Value()
+	val, err := dao.TenantPackage.Ctx(ctx).Schema("public").
+		Where(do.TenantPackage{Id: packageId}).
+		Value(dao.TenantPackage.Columns().MenuIds)
 	if err != nil {
 		return nil, err
 	}
@@ -715,13 +699,14 @@ func (s *sTenant) getPackageMenuIds(ctx context.Context, packageId string) ([]in
 
 func (s *sTenant) getDefaultMenuSeedRows(ctx context.Context) ([]tenantMenuSeedRow, error) {
 	var rows []tenantMenuSeedRow
-	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, pid, level, tree_path, name, title, path, component, icon, type, auth_code,
-		        redirect, hide_in_menu, affix_tab, status, sort, remark
-		   FROM shared.admin_menu
-		  WHERE tenant_id = 'default' AND deleted_at IS NULL
-		  ORDER BY level ASC, sort ASC, id ASC`,
-	).Scan(&rows)
+	columns := dao.AdminMenu.Columns()
+	err := dao.AdminMenu.Ctx(ctx).Schema("shared").
+		Fields(columns.Id, columns.Pid, columns.Level, columns.TreePath, columns.Name, columns.Title,
+			columns.Path, columns.Component, columns.Icon, columns.Type, columns.AuthCode, columns.Redirect,
+			columns.HideInMenu, columns.AffixTab, columns.Status, columns.Sort, columns.Remark).
+		Where(do.AdminMenu{TenantId: consts.DefaultTenantId}).
+		Order(columns.Level + " ASC," + columns.Sort + " ASC," + columns.Id + " ASC").
+		Scan(&rows)
 	if err != nil {
 		return nil, err
 	}
@@ -758,21 +743,19 @@ func buildTenantSeedMenuAllowSet(rows []tenantMenuSeedRow, packageMenuIds []int6
 	return allowed
 }
 
-func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []tenantMenuSeedRow, adminUserId, actorUserId int64, now string) error {
+func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId string, packageMenuIds []int64, defaultMenus []tenantMenuSeedRow, adminUserId, actorUserId int64) error {
 	roleId := utility.GenID()
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO admin_role (id, tenant_id, name, code, is_builtin, data_scope, status, sort, remark, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, TRUE, 1, 1, 1, $5, $6, $7)`,
-		roleId, tenantId, "租户管理员", consts.RoleCodeTenantAdmin, "租户初始化默认管理员角色", actorUserId, now,
-	); err != nil {
+	if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
+		Id: roleId, TenantId: tenantId, Name: "租户管理员", Code: consts.RoleCodeTenantAdmin,
+		IsBuiltin: true, DataScope: 1, Status: 1, Sort: 1,
+		Remark: "租户初始化默认管理员角色", CreatedBy: actorUserId,
+	}).Insert(); err != nil {
 		return fmt.Errorf("创建租户管理员角色失败: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO admin_user_role (id, tenant_id, user_id, role_id, created_at)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		utility.GenID(), tenantId, adminUserId, roleId, now,
-	); err != nil {
+	if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
+		Id: utility.GenID(), TenantId: tenantId, UserId: adminUserId, RoleId: roleId,
+	}).Insert(); err != nil {
 		return fmt.Errorf("绑定租户管理员角色失败: %w", err)
 	}
 
@@ -801,23 +784,18 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 			treePath = fmt.Sprintf("%s%d/", treePathMap[row.Pid], parentNewId)
 		}
 
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO admin_menu
-			 (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code,
-			  redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
-			newId, tenantId, newPid, row.Level, treePath, row.Name, row.Title, row.Path, row.Component, row.Icon,
-			row.Type, row.AuthCode, row.Redirect, row.HideInMenu, row.AffixTab, row.Status, row.Sort,
-			row.Remark, actorUserId, now,
-		); err != nil {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
+			Id: newId, TenantId: tenantId, Pid: newPid, Level: row.Level, TreePath: treePath,
+			Name: row.Name, Title: row.Title, Path: row.Path, Component: row.Component, Icon: row.Icon,
+			Type: row.Type, AuthCode: row.AuthCode, Redirect: row.Redirect, HideInMenu: row.HideInMenu,
+			AffixTab: row.AffixTab, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
+		}).Insert(); err != nil {
 			return fmt.Errorf("初始化租户菜单失败: %w", err)
 		}
 
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
-			 VALUES ($1, $2, $3, $4, $5)`,
-			utility.GenID(), tenantId, roleId, newId, now,
-		); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+			Id: utility.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: newId,
+		}).Insert(); err != nil {
 			return fmt.Errorf("绑定租户菜单权限失败: %w", err)
 		}
 
@@ -830,28 +808,30 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 
 // Delete 删除租户（软删除）
 func (s *sTenant) Delete(ctx context.Context, ids []string) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	userId := bizctx.UserID(ctx)
 	now := time.Now()
-	nowText := now.Format("2006-01-02 15:04:05")
 	purgeAfter := tenantArchivePurgeAfter(now)
 
 	for _, id := range ids {
 		if id == "default" {
-			return fmt.Errorf("默认租户不允许删除")
+			return tenantParamError("默认租户不允许删除")
 		}
-		if _, err := TenantBackup().Export(ctx, &v1.TenantBackupExportReq{
+		if _, err := TenantBackup().Export(ctx, &model.TenantBackupExportInput{
 			TenantId: id,
 			Remark:   "删除前自动归档",
 		}); err != nil {
 			return fmt.Errorf("删除前归档失败: %w", err)
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx,
-			`UPDATE public.tenant
-			    SET deleted_by=$1, deleted_at=$2, archive_status='pending', purge_after=$3
-			  WHERE id=$4 AND deleted_at IS NULL`,
-			userId, nowText, purgeAfter, id,
-		)
+		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			tenantModel := dao.Tenant.Ctx(ctx).TX(tx).Schema("public").Where(do.Tenant{Id: id})
+			if _, err := tenantModel.Data(do.Tenant{
+				DeletedBy: userId, ArchiveStatus: "pending", PurgeAfter: gtime.New(purgeAfter),
+			}).Update(); err != nil {
+				return err
+			}
+			_, err := tenantModel.Delete()
+			return err
+		})
 		if err != nil {
 			return err
 		}
@@ -866,12 +846,11 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 // SetStatus 修改租户状态
 func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 	if id == "default" {
-		return fmt.Errorf("默认租户状态不允许修改")
+		return tenantParamError("默认租户状态不允许修改")
 	}
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	userId := bizctx.UserID(ctx)
 
-	_, err := dao.Tenant.Ctx(ctx).
+	_, err := dao.Tenant.Ctx(ctx).Schema("public").
 		Where(do.Tenant{Id: id}).
 		Data(do.Tenant{Status: status, UpdatedBy: userId}).
 		Update()
@@ -882,133 +861,113 @@ func (s *sTenant) SetStatus(ctx context.Context, id string, status int) error {
 }
 
 // Renew 租户续费，并把已过期/停用租户恢复为启用。
-func (s *sTenant) Renew(ctx context.Context, req *v1.TenantRenewReq) (*v1.TenantRenewRes, error) {
+func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*model.TenantRenewOutput, error) {
 	if req.Id == "default" {
-		return nil, fmt.Errorf("默认租户不需要续费")
+		return nil, tenantParamError("默认租户不需要续费")
 	}
 
-	r := ghttp.RequestFromCtx(ctx)
-	userId := int64(0)
-	if r != nil {
-		userId = r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	}
+	userId := bizctx.UserID(ctx)
 
 	var row struct {
-		Id       string `json:"id"`
-		ExpireAt string `json:"expire_at"`
+		Id       string      `json:"id"`
+		ExpireAt *gtime.Time `json:"expire_at"`
 	}
-	err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, COALESCE(to_char(expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at
-		   FROM public.tenant
-		  WHERE id = $1 AND deleted_at IS NULL`,
-		req.Id,
-	).Scan(&row)
+	tenantColumns := dao.Tenant.Columns()
+	err := dao.Tenant.Ctx(ctx).Schema("public").
+		Fields(tenantColumns.Id, tenantColumns.ExpireAt).
+		Where(do.Tenant{Id: req.Id}).
+		Scan(&row)
 	if err != nil {
 		return nil, err
 	}
 	if row.Id == "" {
-		return nil, fmt.Errorf("租户不存在")
+		return nil, tenantParamError("租户不存在")
 	}
 
 	now := time.Now().UTC()
-	newExpireAt, err := calculateRenewExpireAt(row.ExpireAt, req.Months, now)
+	oldExpireAtText := formatTenantGTime(row.ExpireAt)
+	newExpireAt, err := calculateRenewExpireAt(oldExpireAtText, req.Months, now)
 	if err != nil {
 		return nil, err
 	}
 
-	var oldExpireAt interface{}
-	if row.ExpireAt != "" {
-		parsed, err := parseTenantTime(row.ExpireAt)
-		if err != nil {
-			return nil, err
-		}
-		oldExpireAt = parsed
-	}
-
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE public.tenant
-			    SET expire_at=$1, status=$2, archive_status='active', purge_after=NULL,
-			        updated_by=$3, updated_at=$4
-			  WHERE id=$5 AND deleted_at IS NULL`,
-			newExpireAt, consts.TenantStatusEnabled, userId, now, req.Id,
-		); err != nil {
+		type renewTenantData struct {
+			ExpireAt      *gtime.Time `json:"expire_at"`
+			Status        int         `json:"status"`
+			ArchiveStatus string      `json:"archive_status"`
+			PurgeAfter    any         `json:"purge_after"`
+			UpdatedBy     int64       `json:"updated_by"`
+		}
+		if _, err := dao.Tenant.Ctx(ctx).TX(tx).Schema("public").
+			Where(do.Tenant{Id: req.Id}).
+			Data(renewTenantData{
+				ExpireAt: gtime.New(newExpireAt), Status: consts.TenantStatusEnabled,
+				ArchiveStatus: "active", PurgeAfter: nil, UpdatedBy: userId,
+			}).Update(); err != nil {
 			return err
 		}
 
-		_, err := tx.ExecContext(ctx,
-			`INSERT INTO public.tenant_renewal_record
-				(id, tenant_id, months, old_expire_at, new_expire_at, operator_id, remark, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			fmt.Sprintf("%d", utility.GenID()), req.Id, req.Months, oldExpireAt, newExpireAt, userId, req.Remark, now,
-		)
+		_, err := dao.TenantRenewalRecord.Ctx(ctx).TX(tx).Schema("public").Data(do.TenantRenewalRecord{
+			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: req.Id, Months: req.Months,
+			OldExpireAt: row.ExpireAt, NewExpireAt: gtime.New(newExpireAt), OperatorId: userId, Remark: req.Remark,
+		}).Insert()
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	_ = Audit().RecordPlatform(ctx, "tenant", "renew", req.Id, map[string]interface{}{"expireAt": row.ExpireAt}, map[string]interface{}{
+	_ = Audit().RecordPlatform(ctx, "tenant", "renew", req.Id, map[string]interface{}{"expireAt": oldExpireAtText}, map[string]interface{}{
 		"expireAt": newExpireAt.Format(time.RFC3339),
 		"months":   req.Months,
 	})
 
-	return &v1.TenantRenewRes{ExpireAt: newExpireAt.Format(time.RFC3339)}, nil
+	return &model.TenantRenewOutput{ExpireAt: newExpireAt.Format(time.RFC3339)}, nil
 }
 
 // RenewRecords 获取租户续费记录。
-func (s *sTenant) RenewRecords(ctx context.Context, req *v1.TenantRenewRecordListReq) (*v1.TenantRenewRecordListRes, error) {
-	total, err := dao.TenantRenewalRecord.Ctx(ctx).
+func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecordListInput) (*model.TenantRenewRecordListOutput, error) {
+	query := dao.TenantRenewalRecord.Ctx(ctx).Schema("public").
 		Where(do.TenantRenewalRecord{TenantId: req.TenantId}).
-		Count()
+		Order(dao.TenantRenewalRecord.Columns().CreatedAt + " DESC")
+	total, err := query.Clone().Count()
 	if err != nil {
 		return nil, err
 	}
 
-	args := []interface{}{req.TenantId}
-
-	offset := (req.Page - 1) * req.PageSize
-	args = append(args, req.PageSize, offset)
-	var items []v1.TenantRenewRecordItem
-	err = g.DB().Ctx(ctx).Raw(`
-		SELECT id, tenant_id, months,
-		       COALESCE(to_char(old_expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS old_expire_at,
-		       to_char(new_expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS new_expire_at,
-		       operator_id, remark,
-		       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at
-		  FROM public.tenant_renewal_record
-		 WHERE tenant_id = $1
-		 ORDER BY created_at DESC
-		 LIMIT $2 OFFSET $3
-	`, args...).Scan(&items)
-	if err != nil {
+	var rows []entity.TenantRenewalRecord
+	if err = query.Page(req.Page, req.PageSize).Scan(&rows); err != nil {
 		return nil, err
 	}
-	if items == nil {
-		items = []v1.TenantRenewRecordItem{}
+	items := make([]model.TenantRenewRecordItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, model.TenantRenewRecordItem{
+			Id: row.Id, TenantId: row.TenantId, Months: row.Months,
+			OldExpireAt: formatTenantGTime(row.OldExpireAt), NewExpireAt: formatTenantGTime(row.NewExpireAt),
+			OperatorId: row.OperatorId, Remark: row.Remark, CreatedAt: formatTenantGTime(row.CreatedAt),
+		})
 	}
-	return &v1.TenantRenewRecordListRes{Items: items, Total: total}, nil
+	return &model.TenantRenewRecordListOutput{Items: items, Total: total}, nil
 }
 
 // QuotaEdit 更新租户配额覆盖
-func (s *sTenant) QuotaEdit(ctx context.Context, req *v1.TenantQuotaEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	now := time.Now().Format("2006-01-02 15:04:05")
+func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput) error {
+	userId := bizctx.UserID(ctx)
 
 	for _, q := range req.Quotas {
 		if q.Value == nil {
 			// 删除覆盖（软删除）
-			_, err := g.DB().Ctx(ctx).Exec(ctx,
-				`UPDATE public.tenant_quota SET deleted_by=$1, deleted_at=$2
-				 WHERE tenant_id=$3 AND quota_key=$4 AND deleted_at IS NULL`,
-				userId, now, req.TenantId, q.Key,
-			)
-			if err != nil {
+			quotaModel := dao.TenantQuota.Ctx(ctx).Schema("public").
+				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key})
+			if _, err := quotaModel.Data(do.TenantQuota{DeletedBy: userId}).Update(); err != nil {
+				return err
+			}
+			if _, err := quotaModel.Delete(); err != nil {
 				return err
 			}
 		} else {
 			// 尝试更新，如果不存在则插入
-			result, err := dao.TenantQuota.Ctx(ctx).
+			result, err := dao.TenantQuota.Ctx(ctx).Schema("public").
 				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key}).
 				Data(do.TenantQuota{QuotaValue: *q.Value, UpdatedBy: userId}).
 				Update()
@@ -1018,7 +977,7 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *v1.TenantQuotaEditReq) err
 			affected, _ := result.RowsAffected()
 			if affected == 0 {
 				id := fmt.Sprintf("%d", utility.GenID())
-				_, err = dao.TenantQuota.Ctx(ctx).Data(do.TenantQuota{
+				_, err = dao.TenantQuota.Ctx(ctx).Schema("public").Data(do.TenantQuota{
 					Id: id, TenantId: req.TenantId, QuotaKey: q.Key, QuotaValue: *q.Value, CreatedBy: userId,
 				}).Insert()
 				if err != nil {
@@ -1032,8 +991,8 @@ func (s *sTenant) QuotaEdit(ctx context.Context, req *v1.TenantQuotaEditReq) err
 }
 
 // Stats 获取租户统计
-func (s *sTenant) Stats(ctx context.Context, tenantId string) (*v1.TenantStatsRes, error) {
-	var result v1.TenantStatsRes
+func (s *sTenant) Stats(ctx context.Context, tenantId string) (*model.TenantStatsOutput, error) {
+	var result model.TenantStatsOutput
 
 	// 用户数
 	userTable, err := s.QualifiedTable(ctx, tenantId, "admin_user")

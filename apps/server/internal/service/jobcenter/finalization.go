@@ -51,7 +51,7 @@ func (s *Service) finalizeTerminalExecution(
 
 	var execution entity.JobExecution
 	if err = tx.Model(dao.JobExecution.Table()).Ctx(ctx).
-		Where(do.JobExecution{Id: executionID, TenantId: tenantID}).Where("deleted_at IS NULL").Scan(&execution); err != nil {
+		Where(do.JobExecution{Id: executionID, TenantId: tenantID}).Scan(&execution); err != nil {
 		return "", false, err
 	}
 	if errorMessage != "" {
@@ -68,7 +68,7 @@ func (s *Service) finalizeTerminalExecution(
 	if next != nil {
 		if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(ctx).
 			Where(do.JobDefinition{Id: execution.JobId, TenantId: tenantID, Status: jobmodel.StatusEnabled}).
-			Where("deleted_at IS NULL AND next_trigger_at IS NULL").
+			Where("next_trigger_at IS NULL").
 			Data(do.JobDefinition{NextTriggerAt: gtime.New(*next)}).Update(); err != nil {
 			return "", false, err
 		}

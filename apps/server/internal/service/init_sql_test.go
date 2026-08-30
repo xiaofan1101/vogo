@@ -102,7 +102,7 @@ func TestSharedInitSQLSeedsExplicitPlatformAndTenantRoleIdentities(t *testing.T)
 		tenantSource, err := os.ReadFile("tenant.go")
 		t.AssertNil(err)
 		t.Assert(strings.Contains(string(tenantSource), "consts.RoleCodeTenantAdmin"), true)
-		t.Assert(strings.Contains(string(tenantSource), "is_builtin"), true)
+		t.Assert(strings.Contains(string(tenantSource), "IsBuiltin: true"), true)
 	})
 }
 

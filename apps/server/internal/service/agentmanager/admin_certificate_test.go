@@ -57,21 +57,23 @@ func TestCertificateAuthorityDeactivateAndDeleteShareRowLockGuard(t *testing.T) 
 		"dao.AgentNodeCertificate.Table()",
 		"certificateAuthorityIDSetting",
 		`Status: "enabled"`,
-		`Where("deleted_at IS NULL")`,
 	} {
 		if !strings.Contains(guard, required) {
 			t.Fatalf("CA reference guard is missing %q", required)
 		}
 	}
+	if strings.Contains(guard, `Where("deleted_at IS NULL")`) {
+		t.Fatal("CA reference guard must rely on GoFrame automatic soft-delete scoping")
+	}
 
 	configurationSource := mustReadAgentManagerSource(t, "admin_environment.go")
 	configurationSave := agentManagerFunctionSource(t, configurationSource, "ConfigurationSave")
-	if !strings.Contains(configurationSave, ".LockUpdate().Scan(&authority)") {
+	if !strings.Contains(configurationSave, "LockUpdate().Scan(&authority)") {
 		t.Fatal("Agent configuration binding must lock the enabled CA row to serialize with CA deactivation")
 	}
 
 	enrollmentSource := mustReadAgentManagerSource(t, "enrollment.go")
-	if !strings.Contains(enrollmentSource, ".LockUpdate().Scan(&authority)") {
+	if !strings.Contains(enrollmentSource, "LockUpdate().Scan(&authority)") {
 		t.Fatal("Agent certificate issuance must lock the enabled CA row to serialize with CA deactivation")
 	}
 }

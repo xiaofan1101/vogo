@@ -182,7 +182,7 @@ describe('job center frontend contract', () => {
     const jobs = source('src/views/task-center/jobs/index.vue');
     const executions = source('src/views/task-center/executions/index.vue');
     expect(jobs).toContain('credentialCurl');
-    expect(jobs).toContain('/job/v1/trigger');
+    expect(jobs).toContain('/job/trigger');
     expect(jobs).toContain('requestId');
     expect(executions).toContain('filters.triggerType');
     expect(executions).toContain('startedRange');

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -12,12 +11,16 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/security/safelog"
 )
 
 var schemaNamePattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 
 type tenantIsolationInfo struct {
+	Id         string `json:"id"`
 	SchemaMode string `json:"schema_mode"`
 	SchemaName string `json:"schema_name"`
 	Status     int    `json:"status"`
@@ -51,14 +54,23 @@ func TenantResolver(r *ghttp.Request) {
 
 	// 将 tenantId 存入上下文
 	r.SetCtxVar(consts.CtxKeyTenantId, tenantId)
+	syncBusinessContext(r, bizctx.Values{TenantID: tenantId})
+	ctx = r.GetCtx()
 
 	// 查询租户信息
 	var tenant tenantIsolationInfo
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT schema_mode, schema_name, status FROM public.tenant WHERE id = ?", tenantId,
-	).Scan(&tenant)
+	tenantColumns := dao.Tenant.Columns()
+	err := dao.Tenant.Ctx(ctx).Schema("public").
+		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName, tenantColumns.Status).
+		Where(tenantColumns.Id, tenantId).
+		WhereNull(tenantColumns.DeletedAt).
+		Scan(&tenant)
 	if err != nil {
-		r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户不存在"))
+		r.SetError(tenantResolverInternalError(ctx, "查询租户信息失败", err))
+		return
+	}
+	if tenant.Id == "" {
+		r.SetError(tenantAccessError("租户不存在"))
 		return
 	}
 
@@ -69,27 +81,27 @@ func TenantResolver(r *ghttp.Request) {
 		// 正常通过
 	case consts.TenantStatusExpired: // 已过期（只读模式）
 		if r.Method != "GET" && tenantId != "default" {
-			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户已过期，请续费后操作"))
+			r.SetError(tenantAccessError("租户已过期，请续费后操作"))
 			return
 		}
 	case consts.TenantStatusGrace: // 宽限期（同已过期，只读）
 		if r.Method != "GET" && tenantId != "default" {
-			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户处于宽限期，请尽快续费"))
+			r.SetError(tenantAccessError("租户处于宽限期，请尽快续费"))
 			return
 		}
 	default: // 停用
 		if tenantId != "default" {
-			r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "租户已禁用"))
+			r.SetError(tenantAccessError("租户已禁用"))
 			return
 		}
 	}
 
 	if _, err := resolveTenantSearchPath(tenant.SchemaMode, tenant.SchemaName); err != nil {
-		r.SetError(gerror.NewCode(gcode.New(-1, "", nil), "无效的租户 schema"))
+		r.SetError(tenantResolverInternalError(ctx, "解析租户 schema 失败", err))
 		return
 	}
 	if !shouldUseTenantTransaction(r.Method, r.URL.Path) {
-		// SSE 订阅不访问数据库，不能用长事务占住连接直到客户端断开。
+		// 长连接、长 I/O 及提交后执行外部副作用的路由由下游开启有界事务，避免请求事务覆盖整个处理过程。
 		r.Middleware.Next()
 		return
 	}
@@ -104,23 +116,66 @@ func TenantResolver(r *ghttp.Request) {
 	})
 	if err != nil {
 		if r.GetError() == nil {
-			g.Log().Errorf(ctx, "设置租户隔离失败: %v", err)
-			r.SetError(gerror.NewCode(gcode.New(50001, "", nil), "系统内部错误"))
+			r.SetError(tenantResolverInternalError(ctx, "设置租户隔离失败", err))
 		}
 		return
 	}
 }
 
+func tenantAccessError(message string) error {
+	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+}
+
+func tenantResolverInternalError(ctx context.Context, operation string, cause error) error {
+	g.Log().Errorf(ctx, "%s error=%s", operation, safelog.DiagnosticError(cause))
+	return gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "租户解析失败")
+}
+
 func shouldUseTenantTransaction(method, path string) bool {
-	if strings.ToUpper(method) != "GET" {
-		return true
-	}
-	switch normalizePermissionPath(path) {
-	case "/admin/notice/inbox/stream", "/admin/job-center/executions/logs/stream":
+	key := method + " " + normalizePermissionPath(path)
+	switch key {
+	case "GET /admin/notice/inbox/stream",
+		"GET /admin/job-center/executions/logs/stream",
+		"GET /admin/attachment/sign-url",
+		"POST /admin/user/edit",
+		"POST /admin/user/delete",
+		"POST /admin/user/status",
+		"POST /admin/user/reset-password",
+		"POST /admin/user/change-password",
+		"GET /admin/user/export",
+		"POST /admin/user/import",
+		"GET /admin/member/list",
+		"POST /admin/member/edit",
+		"POST /admin/member/delete",
+		"POST /admin/member/status",
+		"POST /admin/member/reset-password",
+		"GET /admin/member/export",
+		"POST /admin/member/import",
+		"POST /admin/member/avatar/upload",
+		"POST /admin/attachment/upload",
+		"POST /admin/agent-manager/configurations/package",
+		"GET /admin/agent-manager/configurations/package-readiness",
+		"POST /admin/agent-manager/configurations/secrets/test",
+		"POST /admin/agent-manager/nodes/status",
+		"POST /admin/agent-manager/nodes/delete",
+		"GET /admin/platform/agent-manager/gateway-certificate",
+		"POST /admin/platform/agent-manager/gateway-certificate/save",
+		"POST /admin/platform/commerce/refund/create",
+		"POST /admin/platform/commerce/payment/reconcile",
+		"GET /admin/dashboard/stats",
+		"GET /admin/monitor/info",
+		"GET /admin/platform/backup/download",
+		"POST /admin/platform/backup/restore",
+		"POST /admin/gen/execute",
+		"POST /admin/platform/gen/execute",
+		"GET /admin/online/list",
+		"POST /admin/online/kick",
+		"POST /admin/auth/logout",
+		"POST /admin/cron/run",
+		"POST /admin/system/cron-log/retry":
 		return false
-	default:
-		return true
 	}
+	return true
 }
 
 func applyTenantIsolation(ctx context.Context, tx gdb.TX, tenantId string, tenant tenantIsolationInfo) error {

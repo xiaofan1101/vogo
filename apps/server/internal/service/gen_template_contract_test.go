@@ -5,7 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+
 	"vogo/hack/cli/generator"
+	"vogo/internal/consts"
 )
 
 func TestGeneratorTemplatesFollowProjectLayering(t *testing.T) {
@@ -104,6 +107,8 @@ func TestGeneratorRejectsUnsupportedGenerationTypes(t *testing.T) {
 	}
 	if err := validateGenerationType(11); err == nil {
 		t.Fatal("tree generation must not silently emit CRUD code")
+	} else if gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("unsupported generation type must be a client-safe parameter error, got %v", err)
 	}
 }
 

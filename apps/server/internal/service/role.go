@@ -9,14 +9,13 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	v1 "vogo/api/admin/system"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -122,8 +121,8 @@ func applyRoleEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Model 
 }
 
 // List 获取角色分页列表
-func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.RoleListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	buildModel := func() *gdb.Model {
 		model := dao.AdminRole.Ctx(ctx).
@@ -144,7 +143,7 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	var result []v1.RoleItem
+	var result []model.RoleItem
 	if err := buildModel().
 		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_at").
 		Order("r.sort ASC, r.id ASC").
@@ -153,7 +152,7 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.RoleItem{}
+		result = []model.RoleItem{}
 	}
 	now := time.Now()
 	for i := range result {
@@ -170,14 +169,14 @@ func (s *sRole) List(ctx context.Context, req *v1.RoleListReq) (*v1.RoleListRes,
 		result[i].DeptIds = stringifyInt64Slice(deptIds)
 	}
 
-	return &v1.RoleListRes{Items: result, Total: total}, nil
+	return &model.RoleListOutput{Items: result, Total: total}, nil
 }
 
 // Edit 创建或更新角色
-func (s *sRole) Edit(ctx context.Context, req *v1.RoleEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 	var validFrom, validUntil *time.Time
 	if req.ValidFrom != nil {
 		value := req.ValidFrom.Time
@@ -330,9 +329,9 @@ func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet
 
 // Delete 删除角色
 func (s *sRole) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	for _, id := range ids {
 		current, err := loadRoleProtectionState(ctx, tenantId, id, true)
@@ -353,18 +352,24 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 			Delete(); err != nil {
 			return err
 		}
-		_, _ = dao.AdminRoleMenu.Ctx(ctx).Where(do.AdminRoleMenu{RoleId: id, TenantId: tenantId}).Delete()
-		_, _ = dao.AdminRoleDept.Ctx(ctx).Where(do.AdminRoleDept{RoleId: id, TenantId: tenantId}).Delete()
-		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{RoleId: id, TenantId: tenantId}).Delete()
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).Where(do.AdminRoleMenu{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminRoleDept.Ctx(ctx).Where(do.AdminRoleDept{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // SetStatus 修改角色状态
 func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	current, err := loadRoleProtectionState(ctx, tenantId, id, true)
 	if err != nil {
@@ -383,7 +388,7 @@ func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
 
 // GetMenuIds 获取角色关联的菜单ID列表
 func (s *sRole) GetMenuIds(ctx context.Context, roleId int64) ([]int64, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 
 	menuVals, err := dao.AdminRoleMenu.Ctx(ctx).
 		Fields("menu_id").

@@ -7,11 +7,13 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "vogo/api/admin/devtool"
-
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/consts"
+	"vogo/internal/model"
 )
 
 var (
@@ -23,8 +25,8 @@ var (
 )
 
 // CreateTable 根据可视化字段配置创建 PostgreSQL 表。
-func (s *sGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (*v1.GenCreateTableRes, error) {
-	stmts, err := buildCreateTableSQL(req)
+func (s *sGen) CreateTable(ctx context.Context, in model.GenCreateTableInput) (*model.GenCreateTableOutput, error) {
+	stmts, err := buildCreateTableSQL(in)
 	if err != nil {
 		return nil, err
 	}
@@ -40,30 +42,27 @@ func (s *sGen) CreateTable(ctx context.Context, req *v1.GenCreateTableReq) (*v1.
 		return nil, err
 	}
 
-	return &v1.GenCreateTableRes{TableName: req.TableName}, nil
+	return &model.GenCreateTableOutput{TableName: in.TableName}, nil
 }
 
-func buildCreateTableSQL(req *v1.GenCreateTableReq) ([]string, error) {
-	if req == nil {
-		return nil, gerror.New("建表参数不能为空")
-	}
-	schemaName := strings.TrimSpace(req.SchemaName)
+func buildCreateTableSQL(in model.GenCreateTableInput) ([]string, error) {
+	schemaName := strings.TrimSpace(in.SchemaName)
 	if schemaName == "" {
 		schemaName = "shared"
 	}
-	tableName := strings.TrimSpace(req.TableName)
+	tableName := strings.TrimSpace(in.TableName)
 	if !validateGenIdentifier(schemaName) || !validateGenIdentifier(tableName) {
-		return nil, gerror.New("schema 或表名格式不合法")
+		return nil, newGenParamErrorf("schema 或表名格式不合法")
 	}
-	if len(req.Columns) == 0 {
-		return nil, gerror.New("字段不能为空")
+	if len(in.Columns) == 0 {
+		return nil, newGenParamErrorf("字段不能为空")
 	}
 
 	var columnDefs []string
-	for _, column := range req.Columns {
+	for _, column := range in.Columns {
 		name := strings.TrimSpace(column.Name)
 		if !validateGenIdentifier(name) {
-			return nil, gerror.Newf("字段名 %s 格式不合法", column.Name)
+			return nil, newGenParamErrorf("字段名 %s 格式不合法", column.Name)
 		}
 		sqlType, err := normalizeGenColumnType(column.SqlType)
 		if err != nil {
@@ -79,7 +78,7 @@ func buildCreateTableSQL(req *v1.GenCreateTableReq) ([]string, error) {
 		}
 		defaultValue, err := normalizeGenDefaultValue(column.DefaultValue)
 		if err != nil {
-			return nil, gerror.Newf("字段 %s 默认值不合法: %v", name, err)
+			return nil, newGenParamErrorf("字段 %s 默认值不合法: %v", name, err)
 		}
 		if defaultValue != "" {
 			def += " DEFAULT " + defaultValue
@@ -92,10 +91,10 @@ func buildCreateTableSQL(req *v1.GenCreateTableReq) ([]string, error) {
 		fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", quotePgIdentifier(schemaName)),
 		fmt.Sprintf("CREATE TABLE %s (\n  %s\n)", qualifiedTable, strings.Join(columnDefs, ",\n  ")),
 	}
-	if req.TableComment != "" {
-		stmts = append(stmts, fmt.Sprintf("COMMENT ON TABLE %s IS %s", qualifiedTable, quotePgLiteral(req.TableComment)))
+	if in.TableComment != "" {
+		stmts = append(stmts, fmt.Sprintf("COMMENT ON TABLE %s IS %s", qualifiedTable, quotePgLiteral(in.TableComment)))
 	}
-	for _, column := range req.Columns {
+	for _, column := range in.Columns {
 		if column.Comment == "" {
 			continue
 		}
@@ -125,17 +124,17 @@ func normalizeGenColumnType(sqlType string) (string, error) {
 	if matches := genNumericPattern.FindStringSubmatch(normalized); matches != nil {
 		precision, _ := strconv.Atoi(matches[1])
 		if precision > 38 {
-			return "", gerror.New("numeric 精度不能超过 38")
+			return "", newGenParamErrorf("numeric 精度不能超过 38")
 		}
 		if matches[3] != "" {
 			scale, _ := strconv.Atoi(matches[3])
 			if scale > precision {
-				return "", gerror.New("numeric 小数位不能大于精度")
+				return "", newGenParamErrorf("numeric 小数位不能大于精度")
 			}
 		}
 		return normalized, nil
 	}
-	return "", gerror.Newf("不支持的字段类型: %s", sqlType)
+	return "", newGenParamErrorf("不支持的字段类型: %s", sqlType)
 }
 
 func normalizeGenDefaultValue(value string) (string, error) {
@@ -157,11 +156,15 @@ func normalizeGenDefaultValue(value string) (string, error) {
 	if strings.HasPrefix(normalized, "'") && strings.HasSuffix(normalized, "'") && len(normalized) >= 2 {
 		inner := strings.Trim(normalized, "'")
 		if strings.ContainsAny(inner, ";\n\r\\") {
-			return "", gerror.New("字符串默认值包含非法字符")
+			return "", newGenParamErrorf("字符串默认值包含非法字符")
 		}
 		return quotePgLiteral(inner), nil
 	}
-	return "", gerror.New("仅支持数字、布尔值、now()、CURRENT_TIMESTAMP 或单引号字符串")
+	return "", newGenParamErrorf("仅支持数字、布尔值、now()、CURRENT_TIMESTAMP 或单引号字符串")
+}
+
+func newGenParamErrorf(format string, args ...interface{}) error {
+	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
 }
 
 func quotePgIdentifier(name string) string {

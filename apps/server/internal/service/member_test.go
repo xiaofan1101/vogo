@@ -9,9 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/test/gtest"
 	"github.com/lib/pq"
+
+	"vogo/internal/consts"
 )
 
 func TestNormalizeMemberIdentity(t *testing.T) {
@@ -107,7 +110,7 @@ func TestValidateMemberAvatarUpload(t *testing.T) {
 	})
 }
 
-func testMemberUploadFile(t *gtest.T, name string, content []byte) *ghttp.UploadFile {
+func testMemberUploadFile(t *gtest.T, name string, content []byte) *multipart.FileHeader {
 	body := bytes.NewBuffer(nil)
 	w := multipart.NewWriter(body)
 	part, err := w.CreateFormFile("file", name)
@@ -119,7 +122,7 @@ func testMemberUploadFile(t *gtest.T, name string, content []byte) *ghttp.Upload
 	req := httptest.NewRequest("POST", "/upload", body)
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	t.AssertNil(req.ParseMultipartForm(int64(len(content) + 1024)))
-	return &ghttp.UploadFile{FileHeader: req.MultipartForm.File["file"][0]}
+	return req.MultipartForm.File["file"][0]
 }
 
 func TestMemberUserIDConflictRecognition(t *testing.T) {
@@ -146,4 +149,47 @@ func TestMemberAdjustPointsUpdateSQLDoesNotUseReturning(t *testing.T) {
 		t.Assert(strings.Contains(upper, "RETURNING"), false)
 		t.Assert(strings.Contains(upper, "LIMIT"), false)
 	})
+}
+
+func TestPortalLoginAuditMessageOnlyKeepsSafeBusinessErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "safe password error",
+			err:  gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "账号或密码错误"),
+			want: "账号或密码错误",
+		},
+		{
+			name: "internal database error",
+			err:  errors.New("dial database.internal password=database-secret"),
+			want: "登录失败",
+		},
+		{
+			name: "coded database error",
+			err:  gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "password=database-secret"),
+			want: "登录失败",
+		},
+		{
+			name: "unrelated parameter error",
+			err:  gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "password=database-secret"),
+			want: "登录失败",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := portalLoginAuditMessage(test.err); got != test.want {
+				t.Fatalf("portalLoginAuditMessage() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestPortalMemberInsertUsesTargetedConflictHandling(t *testing.T) {
+	upper := strings.ToUpper(portalMemberInsertSQL)
+	if !strings.Contains(upper, "ON CONFLICT (TENANT_ID,USER_ID) DO NOTHING") {
+		t.Fatalf("portal insert must retry only generated user-id conflicts: %s", portalMemberInsertSQL)
+	}
 }

@@ -6,8 +6,8 @@ data:
   config.yaml: |
     server:
       address:     ":8888"
-      openapiPath: "/api.json"
-      swaggerPath: "/swagger"
+      openapiPath: ""
+      swaggerPath: ""
 
     logger:
       level : "all"

@@ -12,7 +12,11 @@ var SystemStatus = cSystemStatus{}
 type cSystemStatus struct{}
 
 func (c *cSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogListReq) (res *v1.SystemCronLogListRes, err error) {
-	return service.SystemStatus().CronLogList(ctx, req)
+	output, err := service.SystemStatus().CronLogList(ctx, mapSystemCronLogListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapSystemCronLogListOutput(output), nil
 }
 
 func (c *cSystemStatus) CronLogDetail(ctx context.Context, req *v1.SystemCronLogDetailReq) (*v1.SystemCronLogDetailRes, error) {
@@ -20,7 +24,7 @@ func (c *cSystemStatus) CronLogDetail(ctx context.Context, req *v1.SystemCronLog
 	if err != nil {
 		return nil, err
 	}
-	return &v1.SystemCronLogDetailRes{Item: *item}, nil
+	return &v1.SystemCronLogDetailRes{Item: mapSystemCronLogItem(*item)}, nil
 }
 
 func (c *cSystemStatus) CronLogRetry(ctx context.Context, req *v1.SystemCronLogRetryReq) (*v1.SystemCronLogRetryRes, error) {
@@ -32,9 +36,17 @@ func (c *cSystemStatus) CronLogClear(ctx context.Context, req *v1.SystemCronLogC
 }
 
 func (c *cSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrationListReq) (res *v1.SystemMigrationListRes, err error) {
-	return service.SystemStatus().MigrationList(ctx, req)
+	output, err := service.SystemStatus().MigrationList(ctx, mapSystemMigrationListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapSystemMigrationListOutput(output), nil
 }
 
 func (c *cSystemStatus) Storage(ctx context.Context, req *v1.SystemStorageReq) (res *v1.SystemStorageRes, err error) {
-	return service.SystemStatus().Storage(ctx)
+	output, err := service.SystemStatus().Storage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return mapSystemStorageOutput(output), nil
 }

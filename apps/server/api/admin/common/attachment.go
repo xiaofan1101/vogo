@@ -37,12 +37,10 @@ type AttachmentSignUrlRes struct {
 type AttachmentItem struct {
 	Id        int64  `json:"id,string"`
 	Name      string `json:"name"`
-	Url       string `json:"url"`
 	Size      int64  `json:"size"`
 	Ext       string `json:"ext"`
 	MimeType  string `json:"mimeType"`
 	Driver    string `json:"driver"`
-	Path      string `json:"path"`
 	Status    int    `json:"status"`
 	CreatedBy int64  `json:"createdBy,string"`
 	CreatedAt string `json:"createdAt"`
@@ -59,15 +57,8 @@ type AttachmentDeleteRes struct{}
 
 // AttachmentUploadReq 附件上传请求
 type AttachmentUploadReq struct {
-	g.Meta   `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件"`
-	File     *ghttp.UploadFile `json:"file" type:"file"`
-	Name     string            `json:"name"`
-	Url      string            `json:"url"`
-	Size     int64             `json:"size"`
-	Ext      string            `json:"ext"`
-	MimeType string            `json:"mimeType"`
-	Driver   string            `json:"driver" d:"local"`
-	Path     string            `json:"path"`
+	g.Meta `path:"/upload" method:"post" tags:"文件管理" summary:"上传附件"`
+	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择要上传的文件" dc:"上传文件；存储驱动和对象路径由服务端配置生成"`
 }
 
 // AttachmentUploadRes 附件上传响应

@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	v1 "vogo/api/admin/system"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -20,7 +20,7 @@ func DictData() *sDictData {
 }
 
 // List 获取字典数据分页列表
-func (s *sDictData) List(ctx context.Context, req *v1.DictDataListReq) (*v1.DictDataListRes, error) {
+func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*model.DictDataListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.SysDictData.Ctx(ctx).Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)})
 		if req.DictType != "" {
@@ -41,7 +41,7 @@ func (s *sDictData) List(ctx context.Context, req *v1.DictDataListReq) (*v1.Dict
 	}
 	offset := (req.Page - 1) * req.PageSize
 
-	var result []v1.DictDataItem
+	var result []model.DictDataItem
 	if err := buildModel().
 		Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_at").
 		Order("sort ASC, id ASC").
@@ -50,14 +50,14 @@ func (s *sDictData) List(ctx context.Context, req *v1.DictDataListReq) (*v1.Dict
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.DictDataItem{}
+		result = []model.DictDataItem{}
 	}
 
-	return &v1.DictDataListRes{Items: result, Total: total}, nil
+	return &model.DictDataListOutput{Items: result, Total: total}, nil
 }
 
 // Edit 创建或更新字典数据
-func (s *sDictData) Edit(ctx context.Context, req *v1.DictDataEditReq) error {
+func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) error {
 	if req.Id > 0 {
 		_, err := dao.SysDictData.Ctx(ctx).
 			Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
@@ -126,8 +126,8 @@ func (s *sDictData) SetStatus(ctx context.Context, id int64, status int) error {
 }
 
 // GetByType 根据字典类型获取字典数据列表
-func (s *sDictData) GetByType(ctx context.Context, dictType string) ([]v1.DictDataItem, error) {
-	var result []v1.DictDataItem
+func (s *sDictData) GetByType(ctx context.Context, dictType string) ([]model.DictDataItem, error) {
+	var result []model.DictDataItem
 	if err := dao.SysDictData.Ctx(ctx).
 		Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_at").
 		Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
@@ -138,7 +138,7 @@ func (s *sDictData) GetByType(ctx context.Context, dictType string) ([]v1.DictDa
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.DictDataItem{}
+		result = []model.DictDataItem{}
 	}
 	return result, nil
 }

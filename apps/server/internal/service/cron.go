@@ -7,9 +7,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -23,25 +23,38 @@ func Cron() *sCron {
 }
 
 func (s *sCron) RunNow(ctx context.Context, id int64) error {
-	var task struct {
-		Id           int64  `json:"id"`
-		Name         string `json:"name"`
-		InvokeTarget string `json:"invoke_target"`
-	}
-	if err := dao.SysCron.Ctx(ctx).
-		Fields("id, name, invoke_target").
-		Where(do.SysCron{Id: id, TenantId: tenantIdFromContext(ctx)}).
-		Scan(&task); err != nil {
+	tenantId := tenantIdFromContext(ctx)
+	task, err := s.loadCronTaskForRun(ctx, tenantId, id)
+	if err != nil {
 		return err
 	}
 	if task.Id == 0 {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务不存在")
 	}
-	return CronEngine().RunTaskNow(ctx, tenantIdFromContext(ctx), task.Name, task.InvokeTarget, 0)
+	return CronEngine().RunTaskNow(ctx, tenantId, task.Name, task.InvokeTarget, 0)
+}
+
+func (s *sCron) loadCronTaskForRun(ctx context.Context, tenantId string, id int64) (*struct {
+	Id           int64  `json:"id"`
+	Name         string `json:"name"`
+	InvokeTarget string `json:"invoke_target"`
+}, error) {
+	var task struct {
+		Id           int64  `json:"id"`
+		Name         string `json:"name"`
+		InvokeTarget string `json:"invoke_target"`
+	}
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.SysCron.Ctx(ctx).TX(tx).
+			Fields("id, name, invoke_target").
+			Where(do.SysCron{Id: id, TenantId: tenantId}).
+			Scan(&task)
+	})
+	return &task, err
 }
 
 // List 获取定时任务分页列表
-func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes, error) {
+func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.CronListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -62,7 +75,7 @@ func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes,
 	}
 	offset := (req.Page - 1) * req.PageSize
 
-	var result []v1.CronItem
+	var result []model.CronItem
 	if err := buildModel().
 		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_at").
 		Order("sort ASC, id ASC").
@@ -71,14 +84,22 @@ func (s *sCron) List(ctx context.Context, req *v1.CronListReq) (*v1.CronListRes,
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.CronItem{}
+		result = []model.CronItem{}
 	}
 
-	return &v1.CronListRes{Items: result, Total: total}, nil
+	return &model.CronListOutput{Items: result, Total: total}, nil
 }
 
 // Edit 创建或更新定时任务
-func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
+func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
+	if err := validateCronInvocationScope(tenantIdFromContext(ctx), req.InvokeTarget); err != nil {
+		return err
+	}
+	if req.Status == consts.StatusEnabled {
+		if err := CronEngine().ValidateTask(ctx, req.InvokeTarget, req.CronExpression); err != nil {
+			return err
+		}
+	}
 	if req.Id > 0 {
 		_, err := dao.SysCron.Ctx(ctx).
 			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
@@ -102,7 +123,9 @@ func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
 		// 同步更新引擎调度
 		CronEngine().RemoveTask(ctx, req.Id)
 		if req.Status == consts.StatusEnabled {
-			_ = CronEngine().AddTask(ctx, req.Id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent)
+			if err := CronEngine().AddTask(ctx, req.Id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent); err != nil {
+				return err
+			}
 		}
 		return nil
 	}
@@ -126,7 +149,9 @@ func (s *sCron) Edit(ctx context.Context, req *v1.CronEditReq) error {
 		return err
 	}
 	if req.Status == consts.StatusEnabled {
-		_ = CronEngine().AddTask(ctx, id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent)
+		if err := CronEngine().AddTask(ctx, id, req.Name, req.InvokeTarget, req.CronExpression, req.Concurrent); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -154,6 +179,31 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 
 // SetStatus 修改定时任务状态
 func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
+	var task struct {
+		Name           string `json:"name"`
+		InvokeTarget   string `json:"invoke_target"`
+		CronExpression string `json:"cron_expression"`
+		Concurrent     bool   `json:"concurrent"`
+	}
+	if status == consts.StatusEnabled {
+		if err := dao.SysCron.Ctx(ctx).
+			Fields("name,invoke_target,cron_expression,concurrent").
+			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
+			Where("id", id).
+			Scan(&task); err != nil {
+			return err
+		}
+		if task.Name == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务不存在")
+		}
+		if err := validateCronInvocationScope(tenantIdFromContext(ctx), task.InvokeTarget); err != nil {
+			return err
+		}
+		if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+			return err
+		}
+	}
+
 	_, err := dao.SysCron.Ctx(ctx).
 		Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
 		Where("id", id).
@@ -164,19 +214,9 @@ func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
 	}
 
 	if status == consts.StatusEnabled {
-		var task struct {
-			Name           string `json:"name"`
-			InvokeTarget   string `json:"invoke_target"`
-			CronExpression string `json:"cron_expression"`
-			Concurrent     bool   `json:"concurrent"`
-		}
-		err = dao.SysCron.Ctx(ctx).
-			Fields("name,invoke_target,cron_expression,concurrent").
-			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Scan(&task)
-		if err == nil && task.Name != "" {
-			_ = CronEngine().AddTask(ctx, id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent)
+		CronEngine().RemoveTask(ctx, id)
+		if err := CronEngine().AddTask(ctx, id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent); err != nil {
+			return err
 		}
 	} else {
 		CronEngine().RemoveTask(ctx, id)

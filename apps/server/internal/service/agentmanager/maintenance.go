@@ -37,9 +37,7 @@ func (s *Service) cleanupDiagnostics(ctx context.Context, now time.Time) error {
 	var tenants []struct {
 		Id string `json:"id"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(
-		"SELECT id FROM public.tenant WHERE deleted_at IS NULL ORDER BY id",
-	).Scan(&tenants); err != nil {
+	if err := dao.Tenant.Ctx(ctx).Schema("public").Fields("id").Order("id").Scan(&tenants); err != nil {
 		return err
 	}
 	for _, tenant := range tenants {
@@ -50,7 +48,7 @@ func (s *Service) cleanupDiagnostics(ctx context.Context, now time.Time) error {
 			var configurations []entity.AgentConfiguration
 			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 				Fields("runtime_environment_id,settings").Where("tenant_id", tenant.Id).
-				Where("deleted_at IS NULL").Scan(&configurations); err != nil {
+				Scan(&configurations); err != nil {
 				return err
 			}
 			for _, configuration := range configurations {

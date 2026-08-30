@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -93,8 +95,8 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 	// 为每个即将到期的租户写入通知
 	for _, t := range tenants {
 		noticeId := utility.GenID()
-		err := Tenant().WithTenantContext(ctx, t.Id, func(ctx context.Context) error {
-			_, err := dao.AdminNotice.Ctx(ctx).Data(do.AdminNotice{
+		err := Tenant().WithTenantContext(ctx, t.Id, func(ctx context.Context, tx gdb.TX) error {
+			_, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
 				Id:       noticeId,
 				TenantId: t.Id,
 				Title:    "租户即将到期提醒",
@@ -106,7 +108,7 @@ func (s *sTenantCron) NotifyExpiring(ctx context.Context) error {
 			return err
 		})
 		if err != nil {
-			g.Log().Errorf(ctx, "定时任务[tenant_expire_notify]: 写入租户 %s 通知失败: %v", t.Id, err)
+			g.Log().Errorf(ctx, "定时任务[tenant_expire_notify]: 写入租户 %s 通知失败 error=%s", t.Id, safelog.DiagnosticError(err))
 			// 单条失败不影响其他租户
 			continue
 		}

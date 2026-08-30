@@ -4,12 +4,14 @@ import (
 	"context"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	v1 "vogo/api/admin/dashboard"
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 )
 
 type sDashboard struct{}
@@ -21,52 +23,68 @@ func Dashboard() *sDashboard {
 }
 
 // GetStats 获取 Dashboard 统计数据
-func (s *sDashboard) GetStats(ctx context.Context) (*v1.DashboardStatsRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sDashboard) GetStats(ctx context.Context) (*model.DashboardStatsOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 	today := time.Now().Format("2006-01-02")
 
-	tenantTotal := 0
-	if tenantId == "default" {
-		// 租户总数属于平台视角，普通租户不能看到该统计。
-		count, err := dao.Tenant.Ctx(ctx).Where(do.Tenant{Status: 1}).Count()
-		if err != nil {
-			g.Log().Warningf(ctx, "查询租户总数失败: %v", err)
-		} else {
-			tenantTotal = count
+	var (
+		tenantTotal     int
+		userTotal       int
+		todayLoginCount int
+		registerTrend   []model.DashboardTrend
+		activeTrend     []model.DashboardTrend
+	)
+	if err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		if tenantId == "default" {
+			// 租户总数属于平台视角，普通租户不能看到该统计。
+			tenantTotal, err = dao.Tenant.Ctx(ctx).TX(tx).Schema("public").Where(do.Tenant{Status: 1}).Count()
+			if err != nil {
+				g.Log().Warningf(ctx, "查询租户总数失败 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
 		}
+
+		userTotal, err = dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{TenantId: tenantId}).
+			Count()
+		if err != nil {
+			g.Log().Warningf(ctx, "查询用户总数失败 error=%s", safelog.DiagnosticError(err))
+			return err
+		}
+
+		todayLoginCount, err = dao.SysLoginLog.Ctx(ctx).TX(tx).
+			Where(do.SysLoginLog{TenantId: tenantId}).
+			Where("login_time >= ?", today).
+			Count()
+		if err != nil {
+			g.Log().Warningf(ctx, "查询今日登录数失败 error=%s", safelog.DiagnosticError(err))
+			return err
+		}
+
+		registerTrend, err = s.getRegisterTrendTx(ctx, tx, tenantId)
+		if err != nil {
+			return err
+		}
+		activeTrend, err = s.getTrendTx(ctx, tx, tenantId, "sys_login_log", 29)
+		return err
+	}); err != nil {
+		return nil, err
 	}
 
-	// 用户总数
-	userTotal, err := dao.AdminUser.Ctx(ctx).Count()
-	if err != nil {
-		g.Log().Warningf(ctx, "查询用户总数失败: %v", err)
-	}
-
-	// 在线用户数
+	// Redis 在线会话扫描必须在短数据库事务提交后执行。
 	onlineCount := Online().OnlineCount(ctx, tenantId)
-
-	// 今日登录数
-	todayLoginCount, err := dao.SysLoginLog.Ctx(ctx).Where("login_time >= ?", today).Count()
-	if err != nil {
-		g.Log().Warningf(ctx, "查询今日登录数失败: %v", err)
-	}
-
 	overview := buildDashboardOverview(tenantId, tenantTotal, userTotal, onlineCount, todayLoginCount)
 
-	// 近 30 天注册趋势（按用户创建时间统计）
-	registerTrend, _ := s.getRegisterTrend(ctx)
-	// 近 30 天活跃趋势（按登录日志统计）
-	activeTrend, _ := s.getTrend(ctx, "sys_login_log", 29)
-
-	return &v1.DashboardStatsRes{
+	return &model.DashboardStatsOutput{
 		Overview:      overview,
 		RegisterTrend: registerTrend,
 		ActiveTrend:   activeTrend,
 	}, nil
 }
 
-func buildDashboardOverview(tenantId string, tenantTotal int, userTotal int, onlineCount int, todayLoginCount int) v1.DashboardOverview {
-	overview := v1.DashboardOverview{
+func buildDashboardOverview(tenantId string, tenantTotal int, userTotal int, onlineCount int, todayLoginCount int) model.DashboardOverview {
+	overview := model.DashboardOverview{
 		Scope:           "tenant",
 		UserTotal:       userTotal,
 		OnlineCount:     onlineCount,
@@ -79,43 +97,45 @@ func buildDashboardOverview(tenantId string, tenantTotal int, userTotal int, onl
 	return overview
 }
 
-func (s *sDashboard) getTrend(ctx context.Context, table string, days int) ([]v1.DashboardTrend, error) {
+func (s *sDashboard) getTrendTx(ctx context.Context, tx gdb.TX, tenantId, table string, days int) ([]model.DashboardTrend, error) {
 	startDate := time.Now().AddDate(0, 0, -days).Format("2006-01-02")
 
 	if table != "sys_login_log" {
-		return []v1.DashboardTrend{}, nil
+		return []model.DashboardTrend{}, nil
 	}
 
-	var result []v1.DashboardTrend
-	if err := dao.SysLoginLog.Ctx(ctx).
+	var result []model.DashboardTrend
+	if err := dao.SysLoginLog.Ctx(ctx).TX(tx).
 		Fields("DATE(login_time) AS date, COUNT(*) AS count").
+		Where(do.SysLoginLog{TenantId: tenantId}).
 		Where("login_time >= ?", startDate).
 		Group("DATE(login_time)").
 		Order("date ASC").
 		Scan(&result); err != nil {
-		return []v1.DashboardTrend{}, err
+		return []model.DashboardTrend{}, err
 	}
 	if result == nil {
-		result = []v1.DashboardTrend{}
+		result = []model.DashboardTrend{}
 	}
 	return result, nil
 }
 
 // getRegisterTrend 获取近 30 天注册趋势
-func (s *sDashboard) getRegisterTrend(ctx context.Context) ([]v1.DashboardTrend, error) {
+func (s *sDashboard) getRegisterTrendTx(ctx context.Context, tx gdb.TX, tenantId string) ([]model.DashboardTrend, error) {
 	startDate := time.Now().AddDate(0, 0, -29).Format("2006-01-02")
 
-	var result []v1.DashboardTrend
-	if err := dao.AdminUser.Ctx(ctx).
+	var result []model.DashboardTrend
+	if err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Fields("DATE(created_at) AS date, COUNT(*) AS count").
+		Where(do.AdminUser{TenantId: tenantId}).
 		Where("created_at >= ?", startDate).
 		Group("DATE(created_at)").
 		Order("date ASC").
 		Scan(&result); err != nil {
-		return []v1.DashboardTrend{}, err
+		return []model.DashboardTrend{}, err
 	}
 	if result == nil {
-		result = []v1.DashboardTrend{}
+		result = []model.DashboardTrend{}
 	}
 	return result, nil
 }

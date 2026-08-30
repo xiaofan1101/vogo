@@ -13,12 +13,16 @@ type cConfig struct{}
 
 // List 获取系统配置列表
 func (c *cConfig) List(ctx context.Context, req *v1.ConfigListReq) (res *v1.ConfigListRes, err error) {
-	return service.Config().List(ctx, req)
+	output, err := service.Config().List(ctx, mapConfigListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapConfigListOutput(output), nil
 }
 
 // Edit 创建或更新系统配置
 func (c *cConfig) Edit(ctx context.Context, req *v1.ConfigEditReq) (res *v1.ConfigEditRes, err error) {
-	err = service.Config().Edit(ctx, req)
+	err = service.Config().Edit(ctx, mapConfigEditInput(req))
 	return &v1.ConfigEditRes{}, err
 }
 

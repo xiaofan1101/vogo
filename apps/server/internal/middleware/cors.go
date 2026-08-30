@@ -1,11 +1,42 @@
 package middleware
 
 import (
+	"net/http"
+	"time"
+
+	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/net/ghttp"
+
+	"vogo/internal/security/requestorigin"
 )
 
 // CORS 跨域资源共享中间件
 func CORS(r *ghttp.Request) {
-	r.Response.CORSDefault()
+	origin := r.GetHeader("Origin")
+	if origin == "" {
+		r.Middleware.Next()
+		return
+	}
+	if !requestorigin.IsTrustedRequest(r.GetCtx(), r.Request) {
+		r.Response.Status = http.StatusForbidden
+		r.Response.WriteJson(JsonResponse{
+			Code:      gcode.CodeSecurityReason.Code(),
+			Message:   "跨域来源不受信任",
+			Timestamp: time.Now().UnixMilli(),
+			TraceId:   responseTraceId(r),
+		})
+		r.ExitAll()
+		return
+	}
+
+	r.Response.Header().Add("Vary", "Origin")
+	r.Response.CORS(ghttp.CORSOptions{
+		AllowOrigin:      origin,
+		AllowCredentials: "true",
+		ExposeHeaders:    requestIDHeader,
+		MaxAge:           600,
+		AllowMethods:     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+		AllowHeaders:     "Authorization,Content-Type,Accept,Accept-Language,X-Tenant-Id,X-Request-Id",
+	})
 	r.Middleware.Next()
 }

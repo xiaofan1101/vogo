@@ -16,21 +16,51 @@ type Endpoint struct {
 	Method      string
 	Path        string
 	Request     string
+	Response    string
 	Summary     string
 	Tag         string
 	OperationId string
 	Permission  string
+
+	requestSchema  string
+	responseSchema string
+	requestFields  []schemaField
+	requestMime    string
 }
 
 type Spec struct {
 	Endpoints []Endpoint
+	Schemas   map[string]interface{}
 }
 
 type apiMeta struct {
+	Ref     typeRef
 	Path    string
 	Method  string
 	Tag     string
 	Summary string
+	Mime    string
+}
+
+type controllerMethod struct {
+	Request  typeRef
+	Response typeRef
+}
+
+type typeRef struct {
+	PackagePath string
+	Name        string
+}
+
+func (r typeRef) key() string {
+	return r.PackagePath + "." + r.Name
+}
+
+type schemaField struct {
+	Name     string
+	In       string
+	Required bool
+	Schema   map[string]interface{}
 }
 
 type routeBinding struct {
@@ -40,34 +70,23 @@ type routeBinding struct {
 }
 
 var (
-	typePattern       = regexp.MustCompile(`^type\s+(\w+Req)\s+struct\s+\{`)
-	metaPattern       = regexp.MustCompile("`[^`]*path:\"([^\"]+)\"[^`]*method:\"([^\"]+)\"[^`]*tags:\"([^\"]*)\"[^`]*summary:\"([^\"]*)\"[^`]*`")
-	controllerPattern = regexp.MustCompile(`^var\s+(\w+)\s*=\s*(c\w+)\{\}`)
-	methodPattern     = regexp.MustCompile(`^func\s+\(\w+\s+\*(c\w+)\)\s+(\w+)\s*\(\s*ctx\s+context\.Context,\s*[A-Za-z_]\w*\s+\*\w+\.(\w+Req)\)`)
-	groupPattern      = regexp.MustCompile(`(?:s|group)\.Group\("([^"]+)"`)
-	bindPattern       = regexp.MustCompile(`group\.Bind\((?:\w+\.)?(\w+)\.(\w+)\)`)
-	permissionPattern = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)
-	codesPattern      = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
-	createPattern     = regexp.MustCompile(`createCode:\s+"([^"]+)"`)
-	updatePattern     = regexp.MustCompile(`updateCode:\s+"([^"]+)"`)
-	exemptKeyPattern  = regexp.MustCompile(`"([A-Z]+ /admin/[^"]+)"`)
+	groupPattern                = regexp.MustCompile(`(?:s|group)\.Group\("([^"]+)"`)
+	bindPattern                 = regexp.MustCompile(`group\.Bind\((?:\w+\.)?(\w+)\.(\w+)\)`)
+	permissionPattern           = regexp.MustCompile(`^"([A-Z]+) ([^"]+)":\s+\{(.+)\},?$`)
+	codesPattern                = regexp.MustCompile(`codes:\s+\[\]string\{([^}]*)\}`)
+	createPattern               = regexp.MustCompile(`createCode:\s+"([^"]+)"`)
+	updatePattern               = regexp.MustCompile(`updateCode:\s+"([^"]+)"`)
+	exemptKeyPattern            = regexp.MustCompile(`"([A-Z]+ /admin/[^"]+)"`)
+	pathParamPattern            = regexp.MustCompile(`\{([^{}]+)\}`)
+	operationIDSeparatorPattern = regexp.MustCompile(`[^A-Za-z0-9]+`)
 )
 
 func Generate(serverRoot string) (Spec, error) {
-	apiMetas := make(map[string]apiMeta)
-	for _, dir := range []string{
-		filepath.Join(serverRoot, "api", "admin"),
-		filepath.Join(serverRoot, "api", "api"),
-	} {
-		items, err := parseAPIMetas(dir)
-		if err != nil {
-			return Spec{}, err
-		}
-		for name, meta := range items {
-			apiMetas[name] = meta
-		}
+	registry, err := parseAPIRegistry(serverRoot)
+	if err != nil {
+		return Spec{}, err
 	}
-	controllerMethods := make(map[string]string)
+	controllerMethods := make(map[string]controllerMethod)
 	for _, dir := range []string{
 		filepath.Join(serverRoot, "internal", "controller", "admin"),
 		filepath.Join(serverRoot, "internal", "controller", "api"),
@@ -76,8 +95,8 @@ func Generate(serverRoot string) (Spec, error) {
 		if err != nil {
 			return Spec{}, err
 		}
-		for name, request := range items {
-			controllerMethods[name] = request
+		for name, method := range items {
+			controllerMethods[name] = method
 		}
 	}
 	bindings, err := parseRouteBindings(filepath.Join(serverRoot, "internal", "cmd", "cmd.go"))
@@ -96,21 +115,29 @@ func Generate(serverRoot string) (Spec, error) {
 
 	endpoints := make([]Endpoint, 0, len(bindings))
 	for _, binding := range bindings {
-		reqName := controllerMethods[binding.Controller+"."+binding.Method]
-		meta, ok := apiMetas[reqName]
+		controllerMethod, ok := controllerMethods[binding.Controller+"."+binding.Method]
 		if !ok {
-			continue
+			return Spec{}, fmt.Errorf("bound controller method %s.%s was not discovered", binding.Controller, binding.Method)
+		}
+		meta, ok := registry.metas[controllerMethod.Request.key()]
+		if !ok {
+			return Spec{}, fmt.Errorf("bound request type %s has no GoFrame route metadata", controllerMethod.Request.key())
 		}
 		fullPath := joinRoute(binding.Prefix, meta.Path)
 		method := strings.ToUpper(meta.Method)
 		endpoints = append(endpoints, Endpoint{
-			Method:      method,
-			Path:        fullPath,
-			Request:     reqName,
-			Summary:     meta.Summary,
-			Tag:         meta.Tag,
-			OperationId: strings.TrimSuffix(reqName, "Req"),
-			Permission:  permissionFor(permissions, exemptRoutes, method, fullPath),
+			Method:         method,
+			Path:           fullPath,
+			Request:        controllerMethod.Request.Name,
+			Response:       controllerMethod.Response.Name,
+			Summary:        meta.Summary,
+			Tag:            meta.Tag,
+			OperationId:    strings.TrimSuffix(controllerMethod.Request.Name, "Req"),
+			Permission:     permissionFor(permissions, exemptRoutes, method, fullPath),
+			requestSchema:  registry.componentName(controllerMethod.Request),
+			responseSchema: registry.componentName(controllerMethod.Response),
+			requestFields:  registry.fields(controllerMethod.Request),
+			requestMime:    meta.Mime,
 		})
 	}
 
@@ -120,7 +147,22 @@ func Generate(serverRoot string) (Spec, error) {
 		}
 		return endpoints[i].Path < endpoints[j].Path
 	})
-	return Spec{Endpoints: endpoints}, nil
+	assignUniqueOperationIDs(endpoints)
+	return Spec{Endpoints: endpoints, Schemas: registry.schemas()}, nil
+}
+
+func assignUniqueOperationIDs(endpoints []Endpoint) {
+	counts := make(map[string]int, len(endpoints))
+	for _, endpoint := range endpoints {
+		counts[endpoint.OperationId]++
+	}
+	for i := range endpoints {
+		if counts[endpoints[i].OperationId] < 2 {
+			continue
+		}
+		suffix := operationIDSeparatorPattern.ReplaceAllString(endpoints[i].Method+"_"+endpoints[i].Path, "_")
+		endpoints[i].OperationId += "_" + strings.Trim(suffix, "_")
+	}
 }
 
 func RenderMarkdown(spec Spec) []byte {
@@ -128,12 +170,13 @@ func RenderMarkdown(spec Spec) []byte {
 	out.WriteString("# Vogo API Contract\n\n")
 	out.WriteString("> Generated by `cd apps/server && go run ./hack/gen_api_contract.go` from GoFrame API metadata and route bindings.\n\n")
 
-	rows := [][]string{{"Method", "Path", "Request", "Permission", "Summary"}}
+	rows := [][]string{{"Method", "Path", "Request", "Response", "Permission", "Summary"}}
 	for _, endpoint := range spec.Endpoints {
 		rows = append(rows, []string{
 			fmt.Sprintf("`%s`", endpoint.Method),
 			fmt.Sprintf("`%s`", endpoint.Path),
 			fmt.Sprintf("`%s`", endpoint.Request),
+			fmt.Sprintf("`%s`", endpoint.Response),
 			fmt.Sprintf("`%s`", endpoint.Permission),
 			escapeMarkdownCell(endpoint.Summary),
 		})
@@ -204,30 +247,428 @@ func isWideMarkdownRune(r rune) bool {
 }
 
 func RenderOpenAPI(spec Spec) ([]byte, error) {
+	components := openAPIComponents()
+	componentSchemas := components["schemas"].(map[string]interface{})
+	for name, schema := range spec.Schemas {
+		componentSchemas[name] = schema
+	}
 	doc := map[string]interface{}{
 		"openapi": "3.0.3",
 		"info": map[string]string{
 			"title":   "Vogo Admin API",
-			"version": "0.1.0",
+			"version": "1.0.0",
 		},
-		"paths": map[string]map[string]interface{}{},
+		"components": components,
+		"paths":      map[string]map[string]interface{}{},
 	}
 	paths := doc["paths"].(map[string]map[string]interface{})
 	for _, endpoint := range spec.Endpoints {
 		if paths[endpoint.Path] == nil {
 			paths[endpoint.Path] = map[string]interface{}{}
 		}
-		paths[endpoint.Path][strings.ToLower(endpoint.Method)] = map[string]interface{}{
-			"operationId":  endpoint.OperationId,
-			"summary":      endpoint.Summary,
-			"tags":         []string{endpoint.Tag},
-			"x-permission": endpoint.Permission,
-			"responses": map[string]interface{}{
-				"200": map[string]string{"description": "ok"},
+		operation := map[string]interface{}{
+			"operationId":     endpoint.OperationId,
+			"summary":         endpoint.Summary,
+			"tags":            []string{endpoint.Tag},
+			"x-permission":    endpoint.Permission,
+			"x-request-type":  endpoint.Request,
+			"x-response-type": endpoint.Response,
+			"responses":       openAPIResponses(endpoint),
+		}
+		if endpointRequiresBearerAuth(endpoint) {
+			operation["security"] = []map[string][]string{{"bearerAuth": {}}}
+		}
+		if isOptionalBearerEndpoint(endpoint) {
+			operation["security"] = []map[string][]string{{}, {"bearerAuth": {}}}
+			operation["description"] = "Authorization Bearer Token 可选；未携带或会话已失效时仍按幂等退出处理。"
+		}
+		if isRefreshTokenEndpoint(endpoint) {
+			operation["security"] = []map[string][]string{{"refreshCookie": {}}}
+			operation["description"] = "RefreshToken 由 HttpOnly jwt Cookie 提供；Origin 必须是服务端信任的请求来源。"
+		}
+		if parameters := openAPIParameters(endpoint); len(parameters) > 0 {
+			operation["parameters"] = parameters
+		}
+		if methodHasJSONBody(endpoint.Method) && endpoint.requestSchema != "" && requestHasBodyFields(endpoint) {
+			contentType := endpoint.requestMime
+			if contentType == "" {
+				if requestHasBinaryField(endpoint) {
+					contentType = "multipart/form-data"
+				} else {
+					contentType = "application/json"
+				}
+			}
+			requestBody := map[string]interface{}{
+				"content": map[string]interface{}{
+					contentType: map[string]interface{}{
+						"schema": map[string]interface{}{"$ref": "#/components/schemas/" + endpoint.requestSchema},
+					},
+				},
+			}
+			if requestBodyRequired(endpoint) {
+				requestBody["required"] = true
+			}
+			operation["requestBody"] = requestBody
+		}
+		applyDirectRequestContract(operation, endpoint)
+		paths[endpoint.Path][strings.ToLower(endpoint.Method)] = operation
+	}
+	return json.MarshalIndent(doc, "", "  ")
+}
+
+func openAPIComponents() map[string]interface{} {
+	responseProperties := map[string]interface{}{
+		"code":      map[string]string{"type": "integer"},
+		"message":   map[string]string{"type": "string"},
+		"timestamp": map[string]string{"type": "integer", "format": "int64"},
+		"traceId":   map[string]string{"type": "string"},
+	}
+	successProperties := cloneOpenAPIProperties(responseProperties)
+	successProperties["data"] = map[string]interface{}{"nullable": true}
+	errorProperties := cloneOpenAPIProperties(responseProperties)
+	errorProperties["data"] = map[string]interface{}{"nullable": true}
+	return map[string]interface{}{
+		"securitySchemes": map[string]interface{}{
+			"bearerAuth": map[string]string{
+				"type":         "http",
+				"scheme":       "bearer",
+				"bearerFormat": "JWT",
+			},
+			"refreshCookie": map[string]string{
+				"type":        "apiKey",
+				"in":          "cookie",
+				"name":        "jwt",
+				"description": "HttpOnly RefreshToken Cookie",
+			},
+		},
+		"schemas": map[string]interface{}{
+			"SuccessResponse": map[string]interface{}{
+				"type":       "object",
+				"required":   []string{"code", "message", "timestamp", "traceId"},
+				"properties": successProperties,
+			},
+			"ErrorResponse": map[string]interface{}{
+				"type":       "object",
+				"required":   []string{"code", "message", "timestamp", "traceId"},
+				"properties": errorProperties,
+			},
+		},
+	}
+}
+
+func cloneOpenAPIProperties(source map[string]interface{}) map[string]interface{} {
+	result := make(map[string]interface{}, len(source)+1)
+	for key, value := range source {
+		result[key] = value
+	}
+	return result
+}
+
+func openAPIResponses(endpoint Endpoint) map[string]interface{} {
+	if mode, ok := directResponseModes[endpoint.Method+" "+endpoint.Path]; ok {
+		return directResponses(endpoint, mode)
+	}
+	responses := map[string]interface{}{
+		"200": openAPISuccessResponse(endpoint.responseSchema),
+		"400": openAPIJSONResponse("请求参数或业务校验失败", "ErrorResponse"),
+		"500": openAPIJSONResponse("服务器内部错误", "ErrorResponse"),
+	}
+	if endpointRequiresBearerAuth(endpoint) {
+		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
+		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
+	}
+	if isRefreshTokenEndpoint(endpoint) {
+		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
+		responses["403"] = openAPIJSONResponse("请求来源不受信任", "ErrorResponse")
+	}
+	return responses
+}
+
+func openAPISuccessResponse(responseSchema string) map[string]interface{} {
+	schema := map[string]interface{}{"$ref": "#/components/schemas/SuccessResponse"}
+	if responseSchema != "" {
+		schema = map[string]interface{}{
+			"allOf": []interface{}{
+				map[string]interface{}{"$ref": "#/components/schemas/SuccessResponse"},
+				map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"data": map[string]interface{}{"$ref": "#/components/schemas/" + responseSchema},
+					},
+				},
 			},
 		}
 	}
-	return json.MarshalIndent(doc, "", "  ")
+	return map[string]interface{}{
+		"description": "请求成功",
+		"content": map[string]interface{}{
+			"application/json": map[string]interface{}{"schema": schema},
+		},
+	}
+}
+
+func endpointRequiresBearerAuth(endpoint Endpoint) bool {
+	if isOptionalBearerEndpoint(endpoint) {
+		return false
+	}
+	if endpoint.Permission != "public" {
+		return true
+	}
+	if endpoint.Path == "/api/v1/job/trigger" || endpoint.Path == "/api/v1/member/profile" || endpoint.Path == "/api/v1/notifications/v2" {
+		return true
+	}
+	return strings.HasPrefix(endpoint.Path, "/api/v1/configs/") || strings.HasPrefix(endpoint.Path, "/api/v1/configfiles/")
+}
+
+func isOptionalBearerEndpoint(endpoint Endpoint) bool {
+	return endpoint.Method == "POST" && endpoint.Path == "/api/v1/admin/auth/logout"
+}
+
+func openAPIJSONResponse(description, schema string) map[string]interface{} {
+	return map[string]interface{}{
+		"description": description,
+		"content": map[string]interface{}{
+			"application/json": map[string]interface{}{
+				"schema": map[string]string{"$ref": "#/components/schemas/" + schema},
+			},
+		},
+	}
+}
+
+func openAPIParameters(endpoint Endpoint) []map[string]interface{} {
+	parameters := make([]map[string]interface{}, 0, len(endpoint.requestFields))
+	seen := make(map[string]struct{})
+	for _, field := range endpoint.requestFields {
+		location := field.In
+		if location == "" && !methodHasJSONBody(endpoint.Method) {
+			location = "query"
+		}
+		if location != "path" && location != "query" {
+			continue
+		}
+		required := field.Required
+		if location == "path" {
+			required = true
+		}
+		parameters = append(parameters, map[string]interface{}{
+			"name":     field.Name,
+			"in":       location,
+			"required": required,
+			"schema":   cloneSchema(field.Schema),
+		})
+		seen[location+":"+field.Name] = struct{}{}
+	}
+	for _, match := range pathParamPattern.FindAllStringSubmatch(endpoint.Path, -1) {
+		if _, ok := seen["path:"+match[1]]; ok {
+			continue
+		}
+		parameters = append(parameters, map[string]interface{}{
+			"name":     match[1],
+			"in":       "path",
+			"required": true,
+			"schema":   map[string]interface{}{"type": "string"},
+		})
+	}
+	if isRefreshTokenEndpoint(endpoint) {
+		parameters = append(parameters, map[string]interface{}{
+			"name":        "Origin",
+			"in":          "header",
+			"required":    true,
+			"description": "必须是服务端信任的请求来源",
+			"schema":      map[string]interface{}{"type": "string", "format": "uri"},
+		})
+	}
+	return parameters
+}
+
+func isRefreshTokenEndpoint(endpoint Endpoint) bool {
+	return endpoint.Method == "POST" && endpoint.Path == "/api/v1/admin/auth/refresh"
+}
+
+func requestHasBodyFields(endpoint Endpoint) bool {
+	for _, field := range endpoint.requestFields {
+		if field.In != "path" && field.In != "query" {
+			return true
+		}
+	}
+	return false
+}
+
+func requestHasBinaryField(endpoint Endpoint) bool {
+	for _, field := range endpoint.requestFields {
+		if field.Schema["format"] == "binary" {
+			return true
+		}
+	}
+	return false
+}
+
+func requestBodyRequired(endpoint Endpoint) bool {
+	for _, field := range endpoint.requestFields {
+		if field.Required && field.In != "path" && field.In != "query" {
+			return true
+		}
+	}
+	return false
+}
+
+func methodHasJSONBody(method string) bool {
+	switch strings.ToUpper(method) {
+	case "POST", "PUT", "PATCH":
+		return true
+	default:
+		return false
+	}
+}
+
+type directResponseMode string
+
+const (
+	directCSV           directResponseMode = "csv"
+	directBinary        directResponseMode = "binary"
+	directAttachment    directResponseMode = "attachment"
+	directDownload      directResponseMode = "download"
+	directSSE           directResponseMode = "sse"
+	directJSON          directResponseMode = "json"
+	directRawConfig     directResponseMode = "raw-config"
+	directPlainCallback directResponseMode = "plain-callback"
+	directJSONCallback  directResponseMode = "json-callback"
+)
+
+var directResponseModes = map[string]directResponseMode{
+	"GET /api/v1/admin/user/export":                                  directCSV,
+	"GET /api/v1/admin/member/export":                                directCSV,
+	"POST /api/v1/admin/agent-manager/configurations/package":        directBinary,
+	"GET /api/v1/attachment/download":                                directAttachment,
+	"GET /api/v1/admin/platform/backup/download":                     directDownload,
+	"GET /api/v1/admin/job-center/executions/logs/stream":            directSSE,
+	"GET /api/v1/admin/notice/inbox/stream":                          directSSE,
+	"GET /api/v1/configs/{appId}/{cluster}/{namespace}":              directJSON,
+	"GET /api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}": directRawConfig,
+	"GET /api/v1/notifications/v2":                                   directJSON,
+	"POST /api/v1/payment/alipay/callback":                           directPlainCallback,
+	"POST /api/v1/payment/wechat-pay/callback":                       directJSONCallback,
+}
+
+func applyDirectRequestContract(operation map[string]interface{}, endpoint Endpoint) {
+	switch endpoint.Method + " " + endpoint.Path {
+	case "POST /api/v1/payment/alipay/callback":
+		operation["requestBody"] = map[string]interface{}{
+			"required": true,
+			"content": map[string]interface{}{
+				"application/x-www-form-urlencoded": map[string]interface{}{
+					"schema": map[string]interface{}{
+						"type":                 "object",
+						"additionalProperties": map[string]interface{}{"type": "string"},
+					},
+				},
+			},
+		}
+	case "POST /api/v1/payment/wechat-pay/callback":
+		operation["requestBody"] = map[string]interface{}{
+			"required": true,
+			"content": map[string]interface{}{
+				"application/json": map[string]interface{}{
+					"schema": map[string]interface{}{"type": "object", "additionalProperties": true},
+				},
+			},
+		}
+		parameters, _ := operation["parameters"].([]map[string]interface{})
+		for _, name := range []string{"Wechatpay-Timestamp", "Wechatpay-Nonce", "Wechatpay-Signature"} {
+			parameters = append(parameters, map[string]interface{}{
+				"name": name, "in": "header", "required": true,
+				"schema": map[string]interface{}{"type": "string"},
+			})
+		}
+		operation["parameters"] = parameters
+	}
+}
+
+func directResponses(endpoint Endpoint, mode directResponseMode) map[string]interface{} {
+	responses := map[string]interface{}{
+		"400": openAPIJSONResponse("请求参数或业务校验失败", "ErrorResponse"),
+		"500": openAPIJSONResponse("服务器内部错误", "ErrorResponse"),
+	}
+	if endpointRequiresBearerAuth(endpoint) {
+		responses["401"] = openAPIJSONResponse("身份认证失败", "ErrorResponse")
+		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
+	}
+	switch mode {
+	case directCSV:
+		responses["200"] = openAPIRawResponse("CSV 文件", map[string]interface{}{
+			"text/csv": openAPIMediaSchema(map[string]interface{}{"type": "string"}),
+		})
+	case directBinary:
+		responses["200"] = openAPIRawResponse("二进制安装包", map[string]interface{}{
+			"application/octet-stream": openAPIMediaSchema(map[string]interface{}{"type": "string", "format": "binary"}),
+		})
+	case directAttachment:
+		responses["200"] = openAPIRawResponse("本地附件文件", map[string]interface{}{
+			"application/octet-stream": openAPIMediaSchema(map[string]interface{}{"type": "string", "format": "binary"}),
+		})
+	case directDownload:
+		responses["200"] = openAPIRawResponse("备份文件", map[string]interface{}{
+			"application/octet-stream": openAPIMediaSchema(map[string]interface{}{"type": "string", "format": "binary"}),
+		})
+		responses["302"] = map[string]interface{}{"description": "重定向至远程备份文件"}
+	case directSSE:
+		responses["200"] = openAPIRawResponse("Server-Sent Events 事件流", map[string]interface{}{
+			"text/event-stream": openAPIMediaSchema(map[string]interface{}{"type": "string"}),
+		})
+	case directJSON:
+		responses["200"] = openAPIRawResponse("请求成功", map[string]interface{}{
+			"application/json": openAPIMediaSchema(map[string]interface{}{"$ref": "#/components/schemas/" + endpoint.responseSchema}),
+		})
+		responses["304"] = map[string]interface{}{"description": "配置未变化"}
+	case directRawConfig:
+		content := map[string]interface{}{
+			"application/json": openAPIMediaSchema(map[string]interface{}{}),
+		}
+		for _, contentType := range []string{"text/plain", "application/xml", "application/yaml"} {
+			content[contentType] = openAPIMediaSchema(map[string]interface{}{"type": "string"})
+		}
+		responses["200"] = openAPIRawResponse("原始格式配置", content)
+		responses["304"] = map[string]interface{}{"description": "配置未变化"}
+	case directPlainCallback:
+		responses["200"] = openAPIRawResponse("回调处理成功", map[string]interface{}{
+			"text/plain": openAPIMediaSchema(map[string]interface{}{"type": "string", "enum": []string{"success"}}),
+		})
+		responses["400"] = openAPIRawResponse("回调处理失败", map[string]interface{}{
+			"text/plain": openAPIMediaSchema(map[string]interface{}{"type": "string", "enum": []string{"fail"}}),
+		})
+	case directJSONCallback:
+		callbackSchema := map[string]interface{}{
+			"type":     "object",
+			"required": []string{"code", "message"},
+			"properties": map[string]interface{}{
+				"code":    map[string]interface{}{"type": "string"},
+				"message": map[string]interface{}{"type": "string"},
+			},
+		}
+		responses["200"] = openAPIRawResponse("回调处理结果", map[string]interface{}{
+			"application/json": openAPIMediaSchema(callbackSchema),
+		})
+		responses["400"] = openAPIRawResponse("回调处理失败", map[string]interface{}{
+			"application/json": openAPIMediaSchema(callbackSchema),
+		})
+	}
+	return responses
+}
+
+func openAPIRawResponse(description string, content map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{"description": description, "content": content}
+}
+
+func openAPIMediaSchema(schema map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{"schema": schema}
+}
+
+func cloneSchema(schema map[string]interface{}) map[string]interface{} {
+	result := make(map[string]interface{}, len(schema))
+	for key, value := range schema {
+		result[key] = value
+	}
+	return result
 }
 
 func WriteGenerated(serverRoot string) error {
@@ -246,74 +687,12 @@ func WriteGenerated(serverRoot string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(outputDir, "admin-openapi.json"), append(openAPI, '\n'), 0o644)
-}
-
-func parseAPIMetas(dir string) (map[string]apiMeta, error) {
-	files, err := goFiles(dir)
-	if err != nil {
-		return nil, err
+	openAPI = append(openAPI, '\n')
+	if err := os.WriteFile(filepath.Join(outputDir, "admin-openapi.json"), openAPI, 0o644); err != nil {
+		return err
 	}
-	result := map[string]apiMeta{}
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		if err := scanLines(file, func(line string) {
-			line = strings.TrimSpace(line)
-			if match := typePattern.FindStringSubmatch(line); len(match) == 2 {
-				currentReqType = match[1]
-				return
-			}
-			if currentReqType == "" {
-				return
-			}
-			if match := metaPattern.FindStringSubmatch(line); len(match) == 5 {
-				result[currentReqType] = apiMeta{
-					Path:    match[1],
-					Method:  strings.ToUpper(match[2]),
-					Tag:     match[3],
-					Summary: match[4],
-				}
-				currentReqType = ""
-			}
-		}); err != nil {
-			return nil, err
-		}
-		currentReqType = ""
-	}
-	return result, nil
-}
-
-var currentReqType string
-
-func parseControllerMethods(dir string) (map[string]string, error) {
-	typeToVar := map[string]string{}
-	methodToReq := map[string]string{}
-	files, err := goFiles(dir)
-	if err != nil {
-		return nil, err
-	}
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		if err := scanLines(file, func(line string) {
-			line = strings.TrimSpace(line)
-			if match := controllerPattern.FindStringSubmatch(line); len(match) == 3 {
-				typeToVar[match[2]] = match[1]
-				return
-			}
-			if match := methodPattern.FindStringSubmatch(line); len(match) == 4 {
-				if controllerVar := typeToVar[match[1]]; controllerVar != "" {
-					methodToReq[controllerVar+"."+match[2]] = match[3]
-				}
-			}
-		}); err != nil {
-			return nil, err
-		}
-	}
-	return methodToReq, nil
+	runtimeOutput := filepath.Join(serverRoot, "internal", "cmd", "admin-openapi.json")
+	return os.WriteFile(runtimeOutput, openAPI, 0o644)
 }
 
 func goFiles(dir string) ([]string, error) {

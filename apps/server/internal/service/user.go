@@ -13,14 +13,14 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/system"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -99,8 +99,8 @@ func (s *sUser) UpdateNotificationPreferences(ctx context.Context, preferences m
 }
 
 // GetUserInfo 获取当前用户信息
-func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserInfoRes, err error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserInfoOutput, err error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	var user struct {
 		Id                 int64  `json:"id"`
@@ -137,7 +137,7 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *v1.GetUserI
 		}
 	}
 
-	return &v1.GetUserInfoRes{
+	return &model.UserInfoOutput{
 		UserId:             user.Id,
 		TenantId:           tenantId,
 		Username:           user.Username,
@@ -173,16 +173,25 @@ func applyAccountEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Mod
 }
 
 // List 获取用户分页列表
-func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sUser) List(ctx context.Context, req *model.UserListInput) (*model.UserListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
+	var result *model.UserListOutput
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		result, err = s.listTx(ctx, tx, tenantId, req)
+		return err
+	})
+	return result, err
+}
 
+func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.UserListInput) (*model.UserListOutput, error) {
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	buildModel := func() *gdb.Model {
-		model := dao.AdminUser.Ctx(ctx).
+		model := dao.AdminUser.Ctx(ctx).TX(tx).
 			As("u").
 			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.deleted_at IS NULL").
 			Where("u.tenant_id", tenantId)
@@ -251,7 +260,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		return nil, err
 	}
 
-	result := make([]v1.UserItem, 0, len(items))
+	result := make([]model.UserItem, 0, len(items))
 	now := time.Now()
 	for _, item := range items {
 		if !fieldPermissions.Allows("system:user:email") {
@@ -272,7 +281,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 			return nil, err
 		}
 
-		result = append(result, v1.UserItem{
+		result = append(result, model.UserItem{
 			Id:                       item.Id,
 			Username:                 item.Username,
 			RealName:                 item.RealName,
@@ -297,7 +306,7 @@ func (s *sUser) List(ctx context.Context, req *v1.UserListReq) (*v1.UserListRes,
 		})
 	}
 
-	return &v1.UserListRes{Items: result, Total: total}, nil
+	return &model.UserListOutput{Items: result, Total: total}, nil
 }
 
 func formatOptionalGTime(value *gtime.Time) string {
@@ -307,39 +316,49 @@ func formatOptionalGTime(value *gtime.Time) string {
 	return value.Time.Format("2006-01-02 15:04:05")
 }
 
-func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) ([]byte, error) {
-	rows := [][]string{{
+func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput, output io.Writer) error {
+	writer, err := newCSVDownloadWriter(output)
+	if err != nil {
+		return err
+	}
+	if err := writer.Write([]string{
 		"username", "password", "real_name", "email", "phone", "gender", "dept_id",
 		"post_ids", "role_ids", "valid_from", "valid_until", "effective_status", "status", "sort", "remark", "created_at",
-	}}
+	}); err != nil {
+		return err
+	}
 	for page := 1; ; page++ {
-		result, err := s.List(ctx, &v1.UserListReq{
+		result, err := s.List(ctx, &model.UserListInput{
 			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
 			DeptId: input.DeptId, Status: input.Status, EffectiveStatus: input.EffectiveStatus,
 		})
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, item := range result.Items {
-			rows = append(rows, []string{
+			if err := writer.Write([]string{
 				item.Username, "", item.RealName, item.Email, item.Phone,
 				strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
 				strings.Join(item.RoleIds, ","), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
 				item.EffectiveStatus, strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
 				item.Remark, item.CreatedAt,
-			})
+			}); err != nil {
+				return err
+			}
+		}
+		if err := writer.Flush(); err != nil {
+			return err
 		}
 		if page*100 >= result.Total {
-			break
+			return nil
 		}
 	}
-	return encodeCSVForDownload(rows)
 }
 
 func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImportResult, error) {
 	records, err := decodeCSVImport(reader, []string{"username", "password"}, 2000)
 	if err != nil {
-		return model.CSVImportResult{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), err.Error())
+		return model.CSVImportResult{}, csvImportClientError(err)
 	}
 	result := model.CSVImportResult{Errors: []string{}}
 	seen := make(map[string]struct{}, len(records))
@@ -374,7 +393,7 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 			continue
 		}
 
-		err = s.Edit(ctx, &v1.UserEditReq{
+		err = s.Edit(ctx, &model.UserEditInput{
 			Username: username, Password: password, RealName: record["real_name"],
 			Email: record["email"], Phone: record["phone"], Gender: gender, DeptId: deptId,
 			PostIds: record["post_ids"], RoleIds: roleIds, ValidFrom: validFrom, ValidUntil: validUntil,
@@ -391,234 +410,251 @@ func (s *sUser) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImpor
 }
 
 // Edit 创建或更新用户
-func (s *sUser) Edit(ctx context.Context, req *v1.UserEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 	if err := validateOptionalPhone(req.Phone); err != nil {
 		return err
 	}
 	if err := validateAccountValidityWindow(req.ValidFrom, req.ValidUntil); err != nil {
 		return err
 	}
-	if req.RoleIds != nil {
-		if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
-			return err
-		}
+	if req.Id == 0 && req.Password == "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建用户时密码不能为空")
 	}
-	if req.DeptScopeIds != nil {
-		if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
+	passwordHash := ""
+	if req.Password != "" {
+		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
 			return err
 		}
-		if err := ensureDeptScopeGrantAssignable(ctx, req.DeptScopeIds); err != nil {
+		hash, err := Auth().HashPassword(req.Password)
+		if err != nil {
 			return err
 		}
-	}
-	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
-	if err != nil {
-		return err
+		passwordHash = hash
 	}
 
 	var (
 		targetUserId         int64
 		createdUser          bool
 		accountAccessChanged bool
+		invalidateSessions   bool
 	)
-
-	if req.Id > 0 {
-		if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
-			return err
-		}
-		var currentAccess struct {
-			Id         int64       `json:"id"`
-			Status     int         `json:"status"`
-			ValidFrom  *gtime.Time `json:"valid_from"`
-			ValidUntil *gtime.Time `json:"valid_until"`
-		}
-		if err := dao.AdminUser.Ctx(ctx).
-			Fields("id, status, valid_from, valid_until").
-			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-			Scan(&currentAccess); err != nil {
-			return err
-		}
-		if currentAccess.Id == 0 {
-			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
-		}
-		currentRoleIds, err := loadUserRoleIds(ctx, tenantId, req.Id)
-		if err != nil {
-			return err
-		}
-		nextRoleIds := currentRoleIds
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if req.RoleIds != nil {
-			nextRoleIds = req.RoleIds
-			accountAccessChanged = !sameInt64Set(currentRoleIds, nextRoleIds)
+			if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
+				return err
+			}
 		}
-		currentHasSuperRole := containsInt64(currentRoleIds, superRoleId)
-		nextHasSuperRole := containsInt64(nextRoleIds, superRoleId)
-		if err = validatePlatformSuperAdminMutationActor(
-			ctx, tenantId, userId, superRoleId, currentHasSuperRole || nextHasSuperRole,
-		); err != nil {
-			return err
+		if req.DeptScopeIds != nil {
+			if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptScopeIds); err != nil {
+				return err
+			}
+			if err := ensureDeptScopeGrantAssignable(ctx, req.DeptScopeIds); err != nil {
+				return err
+			}
 		}
-		currentPermanentSuper := currentHasSuperRole &&
-			isPermanentPlatformSuperAdminAccount(currentAccess.Status, currentAccess.ValidFrom, currentAccess.ValidUntil)
-		nextPermanentSuper := nextHasSuperRole &&
-			isPermanentPlatformSuperAdminAccount(req.Status, req.ValidFrom, req.ValidUntil)
-		otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, req.Id)
+		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
-			return err
-		}
-		if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
-			return err
-		}
-		accountAccessChanged = currentAccess.Status != req.Status ||
-			!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) ||
-			!sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil) ||
-			accountAccessChanged
-		targetUserId = req.Id
-		_, err = dao.AdminUser.Ctx(ctx).
-			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-			Data(do.AdminUser{
-				Username:  req.Username,
-				RealName:  req.RealName,
-				Avatar:    req.Avatar,
-				Email:     req.Email,
-				Phone:     req.Phone,
-				Gender:    req.Gender,
-				DeptId:    req.DeptId,
-				PostIds:   req.PostIds,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: userId,
-			}).
-			Update()
-		if err != nil {
-			return err
-		}
-		if _, err := dao.AdminUser.Ctx(ctx).
-			Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-			Data(struct {
-				ValidFrom  any `orm:"valid_from"`
-				ValidUntil any `orm:"valid_until"`
-			}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
-			Update(); err != nil {
 			return err
 		}
 
-		// 如果密码不为空则更新密码
-		if req.Password != "" {
-			if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
+		if req.Id > 0 {
+			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
-			hash, err := Auth().HashPassword(req.Password)
-			if err != nil {
-				return err
+			var currentAccess struct {
+				Id         int64       `json:"id"`
+				Status     int         `json:"status"`
+				ValidFrom  *gtime.Time `json:"valid_from"`
+				ValidUntil *gtime.Time `json:"valid_until"`
 			}
-			mustChangePassword := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
-			_, err = dao.AdminUser.Ctx(ctx).
+			if err := dao.AdminUser.Ctx(ctx).TX(tx).
+				Fields("id, status, valid_from, valid_until").
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-				Data(do.AdminUser{Password: hash, MustChangePassword: mustChangePassword}).
-				Update()
+				Scan(&currentAccess); err != nil {
+				return err
+			}
+			if currentAccess.Id == 0 {
+				return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			}
+			currentRoleIds, err := loadUserRoleIds(ctx, tenantId, req.Id)
 			if err != nil {
 				return err
 			}
-			if err := Online().RemoveSession(ctx, tenantId, req.Id); err != nil {
-				g.Log().Warningf(ctx, "重置用户会话失败: %v", err)
+			nextRoleIds := currentRoleIds
+			if req.RoleIds != nil {
+				nextRoleIds = req.RoleIds
+				accountAccessChanged = !sameInt64Set(currentRoleIds, nextRoleIds)
 			}
-		}
-	} else {
-		// 创建用户 - 密码必填
-		if req.Password == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "创建用户时密码不能为空")
-		}
-		if err := Auth().ValidatePassword(ctx, req.Password); err != nil {
-			return err
-		}
+			currentHasSuperRole := containsInt64(currentRoleIds, superRoleId)
+			nextHasSuperRole := containsInt64(nextRoleIds, superRoleId)
+			if err = validatePlatformSuperAdminMutationActor(
+				ctx, tenantId, userId, superRoleId, currentHasSuperRole || nextHasSuperRole,
+			); err != nil {
+				return err
+			}
+			currentPermanentSuper := currentHasSuperRole &&
+				isPermanentPlatformSuperAdminAccount(currentAccess.Status, currentAccess.ValidFrom, currentAccess.ValidUntil)
+			nextPermanentSuper := nextHasSuperRole &&
+				isPermanentPlatformSuperAdminAccount(req.Status, req.ValidFrom, req.ValidUntil)
+			otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, req.Id)
+			if err != nil {
+				return err
+			}
+			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
+				return err
+			}
+			accountAccessChanged = currentAccess.Status != req.Status ||
+				!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) ||
+				!sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil) ||
+				accountAccessChanged
+			targetUserId = req.Id
+			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
+				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+				Data(do.AdminUser{
+					Username:  req.Username,
+					RealName:  req.RealName,
+					Avatar:    req.Avatar,
+					Email:     req.Email,
+					Phone:     req.Phone,
+					Gender:    req.Gender,
+					DeptId:    req.DeptId,
+					PostIds:   req.PostIds,
+					Status:    req.Status,
+					Sort:      req.Sort,
+					Remark:    req.Remark,
+					UpdatedBy: userId,
+				}).
+				Update(); err != nil {
+				return err
+			}
+			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
+				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+				Data(struct {
+					ValidFrom  any `orm:"valid_from"`
+					ValidUntil any `orm:"valid_until"`
+				}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
+				Update(); err != nil {
+				return err
+			}
 
-		// 检查用户名是否重复
-		count, err := dao.AdminUser.Ctx(ctx).
-			Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).
-			Count()
-		if err != nil {
-			return err
-		}
-		if count > 0 {
-			return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
-		}
-		if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_users", 1); err != nil {
-			return err
-		}
+			if req.Password != "" {
+				mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true)
+				if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
+					Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
+					Data(do.AdminUser{Password: passwordHash, MustChangePassword: mustChangePassword}).
+					Update(); err != nil {
+					return err
+				}
+				invalidateSessions = true
+			}
+		} else {
+			count, err := dao.AdminUser.Ctx(ctx).TX(tx).
+				Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).
+				Count()
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
+			}
+			if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_users", 1); err != nil {
+				return err
+			}
 
-		hash, err := Auth().HashPassword(req.Password)
-		if err != nil {
-			return err
-		}
-
-		targetUserId = utility.GenID()
-		if err = validatePlatformSuperAdminMutationActor(
-			ctx, tenantId, userId, superRoleId, containsInt64(req.RoleIds, superRoleId),
-		); err != nil {
-			return err
-		}
-		mustChangePassword := Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true)
-		_, err = dao.AdminUser.Ctx(ctx).Data(do.AdminUser{
-			Id:                 targetUserId,
-			TenantId:           tenantId,
-			Username:           req.Username,
-			Password:           hash,
-			RealName:           req.RealName,
-			Avatar:             req.Avatar,
-			Email:              req.Email,
-			Phone:              req.Phone,
-			Gender:             req.Gender,
-			DeptId:             req.DeptId,
-			PostIds:            req.PostIds,
-			ValidFrom:          req.ValidFrom,
-			ValidUntil:         req.ValidUntil,
-			Status:             req.Status,
-			Sort:               req.Sort,
-			Remark:             req.Remark,
-			MustChangePassword: mustChangePassword,
-			CreatedBy:          userId,
-		}).Insert()
-		if err != nil {
-			return err
-		}
-		createdUser = true
-	}
-
-	// 更新用户角色关联
-	if req.RoleIds != nil {
-		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{UserId: targetUserId, TenantId: tenantId}).Delete()
-		for _, roleId := range req.RoleIds {
-			if _, err := dao.AdminUserRole.Ctx(ctx).Data(do.AdminUserRole{
-				Id:       utility.GenID(),
-				TenantId: tenantId,
-				UserId:   targetUserId,
-				RoleId:   roleId,
+			targetUserId = utility.GenID()
+			if err = validatePlatformSuperAdminMutationActor(
+				ctx, tenantId, userId, superRoleId, containsInt64(req.RoleIds, superRoleId),
+			); err != nil {
+				return err
+			}
+			mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true)
+			if _, err = dao.AdminUser.Ctx(ctx).TX(tx).Data(do.AdminUser{
+				Id:                 targetUserId,
+				TenantId:           tenantId,
+				Username:           req.Username,
+				Password:           passwordHash,
+				RealName:           req.RealName,
+				Avatar:             req.Avatar,
+				Email:              req.Email,
+				Phone:              req.Phone,
+				Gender:             req.Gender,
+				DeptId:             req.DeptId,
+				PostIds:            req.PostIds,
+				ValidFrom:          req.ValidFrom,
+				ValidUntil:         req.ValidUntil,
+				Status:             req.Status,
+				Sort:               req.Sort,
+				Remark:             req.Remark,
+				MustChangePassword: mustChangePassword,
+				CreatedBy:          userId,
 			}).Insert(); err != nil {
 				return err
 			}
+			createdUser = true
 		}
-	}
-	if req.DeptScopeIds != nil {
-		if err := replaceUserDeptScopeIds(ctx, tenantId, targetUserId, req.DeptScopeIds, userId); err != nil {
-			return err
+
+		if req.RoleIds != nil {
+			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{UserId: targetUserId, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+			for _, roleId := range req.RoleIds {
+				if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
+					Id:       utility.GenID(),
+					TenantId: tenantId,
+					UserId:   targetUserId,
+					RoleId:   roleId,
+				}).Insert(); err != nil {
+					return err
+				}
+			}
 		}
+		if req.DeptScopeIds != nil {
+			if err := replaceUserDeptScopeIdsTx(ctx, tx, tenantId, targetUserId, req.DeptScopeIds, userId); err != nil {
+				return err
+			}
+		}
+		invalidateSessions = invalidateSessions || accountAccessChanged
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
 	if createdUser {
 		if err := Tenant().NotifyQuotaThreshold(ctx, tenantId, "max_users"); err != nil {
-			g.Log().Warningf(ctx, "生成用户数配额通知失败: %v", err)
+			g.Log().Warningf(ctx, "生成用户数配额通知失败 error=%s", safelog.DiagnosticError(err))
 		}
 	}
-	if accountAccessChanged {
-		if err := Online().RemoveSession(ctx, tenantId, targetUserId); err != nil {
-			g.Log().Warningf(ctx, "更新账号访问权限后清理会话失败: %v", err)
-		}
+	if invalidateSessions {
+		return Online().RemoveSession(ctx, tenantId, targetUserId)
 	}
 
+	return nil
+}
+
+func replaceUserDeptScopeIdsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, deptIds []int64, createdBy int64) error {
+	if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).
+		Where(do.AdminUserDataScope{UserId: userId, TenantId: tenantId}).
+		Delete(); err != nil {
+		return err
+	}
+	for _, deptId := range uniqueInt64s(deptIds) {
+		if deptId <= 0 {
+			continue
+		}
+		if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).Data(do.AdminUserDataScope{
+			Id:        utility.GenID(),
+			TenantId:  tenantId,
+			UserId:    userId,
+			DeptId:    deptId,
+			CreatedBy: createdBy,
+		}).Insert(); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -833,16 +869,86 @@ func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds
 
 // Delete 删除用户
 func (s *sUser) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		if err != nil {
+			return err
+		}
+
+		for _, id := range ids {
+			if err := checkUserDataScopeAccess(ctx, id); err != nil {
+				return err
+			}
+			state, err := loadUserProtectionState(ctx, tenantId, id, true)
+			if err != nil {
+				return err
+			}
+			hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
+			if err != nil {
+				return err
+			}
+			if err = validatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+				return err
+			}
+			currentPermanentSuper := hasSuperRole &&
+				isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+			otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
+			if err != nil {
+				return err
+			}
+			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, false, otherPermanentSuperCount); err != nil {
+				return err
+			}
+			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).
+				Where(do.AdminUser{Id: id, TenantId: tenantId}).
+				Data(do.AdminUser{DeletedBy: userId}).
+				Update(); err != nil {
+				return err
+			}
+			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).
+				Where(do.AdminUser{Id: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).
+				Where(do.AdminUserRole{UserId: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+			if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).
+				Where(do.AdminUserDataScope{UserId: id, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
 
 	for _, id := range ids {
+		if err := Online().RemoveSession(ctx, tenantId, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetStatus 修改用户状态
+func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := checkUserDataScopeAccess(ctx, id); err != nil {
+			return err
+		}
+		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		if err != nil {
 			return err
 		}
 		state, err := loadUserProtectionState(ctx, tenantId, id, true)
@@ -858,99 +964,36 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 		}
 		currentPermanentSuper := hasSuperRole &&
 			isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+		nextPermanentSuper := hasSuperRole &&
+			isPermanentPlatformSuperAdminAccount(status, state.ValidFrom, state.ValidUntil)
 		otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
 		if err != nil {
 			return err
 		}
-		if err = validateLastPlatformSuperAdmin(currentPermanentSuper, false, otherPermanentSuperCount); err != nil {
+		if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
 			return err
 		}
-		if _, err := dao.AdminUser.Ctx(ctx).
+
+		_, err = dao.AdminUser.Ctx(ctx).TX(tx).
 			Where(do.AdminUser{Id: id, TenantId: tenantId}).
-			Data(do.AdminUser{DeletedBy: userId}).
-			Update(); err != nil {
-			return err
-		}
-		if _, err := dao.AdminUser.Ctx(ctx).
-			Where(do.AdminUser{Id: id, TenantId: tenantId}).
-			Delete(); err != nil {
-			return err
-		}
-		_, _ = dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{UserId: id, TenantId: tenantId}).Delete()
-		_, _ = dao.AdminUserDataScope.Ctx(ctx).Where(do.AdminUserDataScope{UserId: id, TenantId: tenantId}).Delete()
-		if err := Online().RemoveSession(ctx, tenantId, id); err != nil {
-			g.Log().Warningf(ctx, "删除用户会话失败: %v", err)
-		}
+			Data(do.AdminUser{Status: status, UpdatedBy: userId}).
+			Update()
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if status != consts.StatusEnabled {
+		return Online().RemoveSession(ctx, tenantId, id)
 	}
 	return nil
 }
 
-// SetStatus 修改用户状态
-func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	if err := checkUserDataScopeAccess(ctx, id); err != nil {
-		return err
-	}
-	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
-	if err != nil {
-		return err
-	}
-	state, err := loadUserProtectionState(ctx, tenantId, id, true)
-	if err != nil {
-		return err
-	}
-	hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
-	if err != nil {
-		return err
-	}
-	if err = validatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
-		return err
-	}
-	currentPermanentSuper := hasSuperRole &&
-		isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
-	nextPermanentSuper := hasSuperRole &&
-		isPermanentPlatformSuperAdminAccount(status, state.ValidFrom, state.ValidUntil)
-	otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
-	if err != nil {
-		return err
-	}
-	if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
-		return err
-	}
-
-	_, err = dao.AdminUser.Ctx(ctx).
-		Where(do.AdminUser{Id: id, TenantId: tenantId}).
-		Data(do.AdminUser{Status: status, UpdatedBy: userId}).
-		Update()
-	if err == nil && status != consts.StatusEnabled {
-		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
-			g.Log().Warningf(ctx, "禁用用户会话失败: %v", removeErr)
-		}
-	}
-	return err
-}
-
 // ResetPassword 重置密码
 func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	if err := checkUserDataScopeAccess(ctx, id); err != nil {
-		return err
-	}
-	superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
-	if err != nil {
-		return err
-	}
-	hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
-	if err != nil {
-		return err
-	}
-	if err = validatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
-		return err
-	}
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 	if err := Auth().ValidatePassword(ctx, password); err != nil {
 		return err
 	}
@@ -960,47 +1003,43 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 		return err
 	}
 
-	_, err = dao.AdminUser.Ctx(ctx).
-		Where(do.AdminUser{Id: id, TenantId: tenantId}).
-		Data(do.AdminUser{
-			Password:           hash,
-			MustChangePassword: Config().RuntimeBool(ctx, "security.password.forceChangeOnReset", "", true),
-			UpdatedBy:          userId,
-		}).
-		Update()
-	if err == nil {
-		if removeErr := Online().RemoveSession(ctx, tenantId, id); removeErr != nil {
-			g.Log().Warningf(ctx, "重置密码会话失败: %v", removeErr)
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := checkUserDataScopeAccess(ctx, id); err != nil {
+			return err
 		}
+		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
+		if err != nil {
+			return err
+		}
+		hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
+		if err != nil {
+			return err
+		}
+		if err = validatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+			return err
+		}
+		_, err = dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{Id: id, TenantId: tenantId}).
+			Data(do.AdminUser{
+				Password:           hash,
+				MustChangePassword: Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true),
+				UpdatedBy:          userId,
+			}).
+			Update()
+		return err
+	})
+	if err != nil {
+		return err
 	}
-	return err
+	return Online().RemoveSession(ctx, tenantId, id)
 }
 
 // ChangePassword 修改当前用户密码。
 func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword string) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
-	var user struct {
-		Id       int64  `json:"id"`
-		Password string `json:"password"`
-	}
-	if err := dao.AdminUser.Ctx(ctx).
-		Fields("id, password").
-		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-		Scan(&user); err != nil {
-		return err
-	}
-	if user.Id == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
-	}
-	if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
-		return err
-	}
-	if oldPassword == newPassword {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "新密码不能与旧密码相同")
-	}
 	if err := Auth().ValidatePassword(ctx, newPassword); err != nil {
 		return err
 	}
@@ -1008,14 +1047,35 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	if err != nil {
 		return err
 	}
-	_, err = dao.AdminUser.Ctx(ctx).
-		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-		Data(do.AdminUser{Password: hash, MustChangePassword: false, UpdatedBy: userId}).
-		Update()
-	if err == nil {
-		if removeErr := Online().RemoveSession(ctx, tenantId, userId); removeErr != nil {
-			g.Log().Warningf(ctx, "修改密码会话失效失败: %v", removeErr)
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var user struct {
+			Id       int64  `json:"id"`
+			Password string `json:"password"`
 		}
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).
+			Fields("id, password").
+			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+			LockUpdate().
+			Scan(&user); err != nil {
+			return err
+		}
+		if user.Id == 0 {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		}
+		if err := Auth().VerifyPassword(user.Password, oldPassword); err != nil {
+			return err
+		}
+		if oldPassword == newPassword {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "新密码不能与旧密码相同")
+		}
+		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
+			Data(do.AdminUser{Password: hash, MustChangePassword: false, UpdatedBy: userId}).
+			Update()
+		return err
+	})
+	if err != nil {
+		return err
 	}
-	return err
+	return Online().RemoveSession(ctx, tenantId, userId)
 }

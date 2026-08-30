@@ -79,8 +79,7 @@ type SystemStorageReq struct {
 }
 
 type SystemStorageRes struct {
-	Driver       string `json:"driver"`
-	FileCount    int64  `json:"fileCount"`
-	TotalSize    int64  `json:"totalSize"`
-	PublicPrefix string `json:"publicPrefix"`
+	Driver    string `json:"driver"`
+	FileCount int64  `json:"fileCount"`
+	TotalSize int64  `json:"totalSize"`
 }

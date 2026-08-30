@@ -2,10 +2,24 @@ package service
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/consts"
 )
+
+type flushingCSVBuffer struct {
+	bytes.Buffer
+	flushes int
+}
+
+func (b *flushingCSVBuffer) Flush() {
+	b.flushes++
+}
 
 func TestEncodeCSVForDownload(t *testing.T) {
 	content, err := encodeCSVForDownload([][]string{
@@ -20,6 +34,43 @@ func TestEncodeCSVForDownload(t *testing.T) {
 	}
 	if !strings.Contains(string(content), "'=HYPERLINK") {
 		t.Fatal("CSV formulas must be neutralized")
+	}
+}
+
+func TestCSVDownloadWriterFlushesBoundedOutput(t *testing.T) {
+	output := &flushingCSVBuffer{}
+	writer, err := newCSVDownloadWriter(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Write([]string{"username", "remark"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Write([]string{"alice", "=1+1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if output.flushes != 1 {
+		t.Fatalf("expected one downstream flush, got %d", output.flushes)
+	}
+	if !bytes.HasPrefix(output.Bytes(), []byte{0xEF, 0xBB, 0xBF}) || !strings.Contains(output.String(), "'=1+1") {
+		t.Fatalf("unexpected streamed CSV: %q", output.String())
+	}
+}
+
+func TestCSVImportClientErrorHidesParserDetailsAndKeepsCode(t *testing.T) {
+	cause := fmt.Errorf("csv parser failed near secret-looking payload")
+	err := csvImportClientError(cause)
+	if gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("unexpected error code: %v", err)
+	}
+	if current := gerror.Current(err).Error(); current != "CSV 文件格式无效" {
+		t.Fatalf("client message leaked parser details: %q", current)
+	}
+	if !strings.Contains(fmt.Sprintf("%+v", err), cause.Error()) {
+		t.Fatal("wrapped diagnostic cause was lost")
 	}
 }
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -53,4 +54,29 @@ func TestPaymentProviderConfigItemMasksSecrets(t *testing.T) {
 		gt.Assert(item.ApiV3KeyConfigured, true)
 		gt.Assert(item.PlatformPublicKeyConfigured, true)
 	})
+}
+
+func TestPaymentConfigSaveWritesOnlyMetadataPlatformAudit(t *testing.T) {
+	source, err := os.ReadFile("commerce_payment_config.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := serviceMethodBody(t, string(source), "PaymentConfigSave")
+	for _, expected := range []string{"Audit().RecordPlatform", "paymentConfigAuditSummary(req.Enabled, req.ManualConfirm)"} {
+		if !strings.Contains(save, expected) {
+			t.Fatalf("payment config save must write a metadata-only platform audit, missing %s", expected)
+		}
+	}
+
+	summary := serviceFunctionBody(t, string(source), "paymentConfigAuditSummary")
+	for _, expected := range []string{"enabled", "manualConfirm"} {
+		if !strings.Contains(summary, expected) {
+			t.Fatalf("payment config audit summary is missing %s", expected)
+		}
+	}
+	for _, forbidden := range []string{"PrivateKey", "ApiV3Key", "CallbackSecret", "AppAuthToken", "MerchantPrivateKey", "req."} {
+		if strings.Contains(summary, forbidden) {
+			t.Fatalf("payment config audit summary must never contain %s", forbidden)
+		}
+	}
 }

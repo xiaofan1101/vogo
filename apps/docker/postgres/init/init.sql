@@ -1,8 +1,8 @@
--- 创建普通用户 vogo
-CREATE USER vogo WITH PASSWORD '123456';
+-- Server 运行账号：强制经过 RLS，不拥有数据库。
+CREATE ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '123456';
 
--- 修改数据库 owner 为 vogo
-ALTER DATABASE vogo OWNER TO vogo;
+-- isolated 租户需要创建 tenant_xxx schema；对象初始化仍由 postgres 管理账号执行。
+GRANT CONNECT, CREATE ON DATABASE vogo TO vogo_app;
 
--- 授予 public schema 的权限 (PG 15+ 需要显式授予)
-GRANT ALL ON SCHEMA public TO vogo;
+-- PG 15+ 需要显式授予 schema 权限；具体表和序列权限由 manifest/sql 初始化脚本授予。
+GRANT USAGE ON SCHEMA public TO vogo_app;

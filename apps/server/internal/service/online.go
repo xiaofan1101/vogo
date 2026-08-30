@@ -6,16 +6,29 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gogf/gf/v2/container/gvar"
+	"github.com/gogf/gf/v2/database/gredis"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	v1 "vogo/api/admin/monitor"
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
+	"vogo/internal/model"
+	"vogo/internal/security/safelog"
 )
 
 type sOnline struct{}
+
+type onlineSessionStore interface {
+	Del(ctx context.Context, keys ...string) (int64, error)
+	Scan(ctx context.Context, cursor uint64, option ...gredis.ScanOption) (uint64, []string, error)
+	SetEX(ctx context.Context, key string, value any, ttlInSeconds int64) error
+}
+
+type redisPatternSessionStore interface {
+	Do(ctx context.Context, command string, args ...any) (*gvar.Var, error)
+	Del(ctx context.Context, keys ...string) (int64, error)
+}
 
 var onlineService = &sOnline{}
 
@@ -43,7 +56,7 @@ func onlineSessionKey(tenantId string, userId int64, sessionId string) string {
 }
 
 // SaveSession 保存在线会话到 Redis
-func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string, validUntil *gtime.Time) error {
+func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string, ttl int, singleSessionOnly bool) error {
 	session := onlineSession{
 		UserId:    userId,
 		SessionId: sessionId,
@@ -59,30 +72,74 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 		return err
 	}
 
-	ttl := capAccountLifetimeSeconds(Auth().RefreshTokenMaxAgeSecondsForTenant(ctx, tenantId), validUntil)
 	if ttl <= 0 {
 		return accountSessionUnavailableError(AccountEffectiveStatusExpired)
 	}
 
-	key := onlineKey(tenantId, userId)
-	if !Config().RuntimeBoolForTenant(ctx, tenantId, "auth.singleSessionOnly", "", false) {
-		key = onlineSessionKey(tenantId, userId, sessionId)
-	}
-	_, err = g.Redis().Set(ctx, key, string(data))
-	if err != nil {
+	return saveOnlineSessionWithStore(
+		ctx,
+		g.Redis(),
+		tenantId,
+		userId,
+		sessionId,
+		string(data),
+		int64(ttl),
+		singleSessionOnly,
+	)
+}
+
+func saveOnlineSessionWithStore(
+	ctx context.Context,
+	store onlineSessionStore,
+	tenantId string,
+	userId int64,
+	sessionId string,
+	data string,
+	ttl int64,
+	singleSessionOnly bool,
+) error {
+	key := onlineSessionKey(tenantId, userId, sessionId)
+	if singleSessionOnly {
+		if err := removeOnlineSessionsWithStore(ctx, store, tenantId, userId); err != nil {
+			return err
+		}
+		key = onlineKey(tenantId, userId)
+	} else if _, err := store.Del(ctx, onlineKey(tenantId, userId)); err != nil {
 		return err
 	}
-	_, err = g.Redis().Expire(ctx, key, int64(ttl))
-	return err
+	return store.SetEX(ctx, key, data, ttl)
 }
 
 // RemoveSession 移除在线会话
 func (s *sOnline) RemoveSession(ctx context.Context, tenantId string, userId int64) error {
-	if _, err := g.Redis().Del(ctx, onlineKey(tenantId, userId)); err != nil {
+	return removeOnlineSessionsWithStore(ctx, g.Redis(), tenantId, userId)
+}
+
+func removeOnlineSessionsWithStore(ctx context.Context, store onlineSessionStore, tenantId string, userId int64) error {
+	if _, err := store.Del(ctx, onlineKey(tenantId, userId)); err != nil {
 		return err
 	}
 	pattern := fmt.Sprintf("online:%s:%d:*", tenantId, userId)
-	return s.deleteSessionKeysByPattern(ctx, pattern)
+	var (
+		cursor uint64
+		keys   []string
+	)
+	for {
+		nextCursor, page, err := store.Scan(ctx, cursor, gredis.ScanOption{Match: pattern, Count: 100})
+		if err != nil {
+			return err
+		}
+		keys = append(keys, page...)
+		cursor = nextCursor
+		if cursor == 0 {
+			break
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	_, err := store.Del(ctx, keys...)
+	return err
 }
 
 // IsOnline 检查用户是否在线
@@ -110,8 +167,8 @@ func onlineSessionValueMatches(value string, sessionId string) bool {
 }
 
 func onlineSessionValuesMatch(legacyValue, currentValue, sessionId string) bool {
-	if onlineSessionValueMatches(legacyValue, sessionId) {
-		return true
+	if legacyValue != "" {
+		return onlineSessionValueMatches(legacyValue, sessionId)
 	}
 	return onlineSessionValueMatches(currentValue, sessionId)
 }
@@ -133,24 +190,27 @@ func (s *sOnline) MatchSession(ctx context.Context, tenantId string, userId int6
 	val, err := g.Redis().Get(ctx, onlineKey(tenantId, userId))
 	if err == nil && !val.IsEmpty() {
 		legacyValue = val.String()
+	} else if err != nil {
+		g.Log().Warningf(ctx, "读取后台在线会话失败 key=legacy error=%s", safelog.DiagnosticError(err))
 	}
 
 	currentValue := ""
 	val, err = g.Redis().Get(ctx, onlineSessionKey(tenantId, userId, sessionId))
 	if err == nil && !val.IsEmpty() {
 		currentValue = val.String()
+	} else if err != nil {
+		g.Log().Warningf(ctx, "读取后台在线会话失败 key=session error=%s", safelog.DiagnosticError(err))
 	}
 	return onlineSessionValuesMatch(legacyValue, currentValue, sessionId)
 }
 
 // List 获取在线用户列表
-func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
-	r := g.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sOnline) List(ctx context.Context) (*model.OnlineListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	pattern := fmt.Sprintf("online:%s:*", tenantId)
 	var cursor uint64
-	var items []v1.OnlineItem
+	var items []model.OnlineItem
 
 	for {
 		result, err := g.Redis().Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
@@ -172,7 +232,7 @@ func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
 			if err := json.Unmarshal([]byte(val.String()), &session); err != nil {
 				continue
 			}
-			items = append(items, v1.OnlineItem{
+			items = append(items, model.OnlineItem{
 				UserId:    session.UserId,
 				Username:  session.Username,
 				RealName:  session.RealName,
@@ -188,23 +248,26 @@ func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
 	}
 
 	if items == nil {
-		items = []v1.OnlineItem{}
+		items = []model.OnlineItem{}
 	}
 
-	return &v1.OnlineListRes{Items: items, Total: len(items)}, nil
+	return &model.OnlineListOutput{Items: items, Total: len(items)}, nil
 }
 
 // Kick 踢出在线用户
 func (s *sOnline) Kick(ctx context.Context, userId int64) error {
-	r := g.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 	return s.RemoveSession(ctx, tenantId, userId)
 }
 
-func (s *sOnline) deleteSessionKeysByPattern(ctx context.Context, pattern string) error {
+func deleteRedisKeysByPattern(ctx context.Context, pattern string) error {
+	return deleteRedisKeysByPatternWithStore(ctx, g.Redis(), pattern)
+}
+
+func deleteRedisKeysByPatternWithStore(ctx context.Context, store redisPatternSessionStore, pattern string) error {
 	var cursor uint64
 	for {
-		result, err := g.Redis().Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
+		result, err := store.Do(ctx, "SCAN", cursor, "MATCH", pattern, "COUNT", 100)
 		if err != nil {
 			return err
 		}
@@ -214,7 +277,9 @@ func (s *sOnline) deleteSessionKeysByPattern(ctx context.Context, pattern string
 		}
 		cursor = nextCursor
 		for _, key := range keys {
-			_, _ = g.Redis().Del(ctx, key)
+			if _, err := store.Del(ctx, key); err != nil {
+				return err
+			}
 		}
 		if cursor == 0 {
 			return nil

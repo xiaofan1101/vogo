@@ -13,7 +13,10 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 	coreService "vogo/internal/service"
 )
 
@@ -29,32 +32,29 @@ type runtimeTenantRoute struct {
 }
 
 func tenantIDFromContext(ctx context.Context) string {
-	if request := g.RequestFromCtx(ctx); request != nil {
-		if tenantID := strings.TrimSpace(request.GetCtxVar(consts.CtxKeyTenantId).String()); tenantID != "" {
-			return tenantID
-		}
+	if tenantID := bizctx.TenantID(ctx); tenantID != "" {
+		return tenantID
 	}
 	return "default"
 }
 
 func userIDFromContext(ctx context.Context) int64 {
-	if request := g.RequestFromCtx(ctx); request != nil {
-		return request.GetCtxVar(consts.CtxKeyUserId).Int64()
-	}
-	return 0
+	return bizctx.UserID(ctx)
 }
 
 func traceIDFromContext(ctx context.Context) string {
-	if request := g.RequestFromCtx(ctx); request != nil {
-		if traceID := strings.TrimSpace(request.GetCtxVar(consts.CtxKeyTraceId).String()); traceID != "" {
-			return traceID
-		}
-		return strings.TrimSpace(request.GetHeader("X-Request-Id"))
-	}
-	return ""
+	return bizctx.TraceID(ctx)
 }
 
 func (s *Service) withTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
+	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequired, fn)
+}
+
+func (s *Service) withNewTenant(ctx context.Context, tenantID string, fn func(context.Context, gdb.TX) error) error {
+	return s.withTenantPropagation(ctx, tenantID, gdb.PropagationRequiresNew, fn)
+}
+
+func (s *Service) withTenantPropagation(ctx context.Context, tenantID string, propagation gdb.Propagation, fn func(context.Context, gdb.TX) error) error {
 	route, err := loadRuntimeTenantRoute(ctx, tenantID)
 	if err != nil {
 		return err
@@ -81,7 +81,7 @@ func (s *Service) withTenant(ctx context.Context, tenantID string, fn func(conte
 			return routeErr
 		}
 	}
-	return g.DB().Ctx(ctx).Transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+	return g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(txCtx context.Context, tx gdb.TX) error {
 		if err := applyRuntimeTenantScope(txCtx, tx, route.Id, schemaName); err != nil {
 			return err
 		}
@@ -97,21 +97,22 @@ func (s *Service) withTenant(ctx context.Context, tenantID string, fn func(conte
 
 func loadRuntimeTenantRoute(ctx context.Context, tenantID string) (runtimeTenantRoute, error) {
 	var route runtimeTenantRoute
-	err := normalizeOptionalScan(g.DB().Ctx(ctx).Raw(
-		"SELECT id,schema_mode,schema_name FROM public.tenant WHERE id=$1 AND deleted_at IS NULL", strings.TrimSpace(tenantID),
-	).Scan(&route))
+	err := normalizeOptionalScan(dao.Tenant.Ctx(ctx).Schema("public").
+		Fields("id,schema_mode,schema_name").
+		Where(do.Tenant{Id: strings.TrimSpace(tenantID)}).
+		Scan(&route))
 	return route, err
 }
 
 func runtimeTenantSchema(route runtimeTenantRoute) (string, error) {
 	if strings.TrimSpace(route.SchemaMode) == "isolated" {
 		if !runtimeSchemaPattern.MatchString(route.SchemaName) {
-			return "", adminBusinessError("无效的租户 schema")
+			return "", fmt.Errorf("invalid persisted tenant schema")
 		}
 		return route.SchemaName, nil
 	}
 	if route.SchemaMode != "" && route.SchemaMode != "shared" {
-		return "", adminBusinessError("无效的租户 schema 模式")
+		return "", fmt.Errorf("invalid persisted tenant schema mode")
 	}
 	return "shared", nil
 }
@@ -125,11 +126,31 @@ func applyRuntimeTenantScope(ctx context.Context, tx gdb.TX, tenantID, schemaNam
 }
 
 func requireAllDataScope(ctx context.Context) error {
-	scope, err := coreService.Role().CurrentDataScope(ctx)
+	tenantID := tenantIDFromContext(ctx)
+	userID := userIDFromContext(ctx)
+	hasAllDataScope := false
+	err := AgentManager().withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		count, err := tx.Model(dao.AdminRole.Table()).Ctx(txCtx).As("r").
+			InnerJoin(dao.AdminUserRole.Table()+" ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id").
+			Where("ur.user_id", userID).
+			Where("ur.tenant_id", tenantID).
+			Where("r.tenant_id", tenantID).
+			Where("r.status", 1).
+			Where("r.data_scope", coreService.DataScopeAll).
+			Where("r.deleted_at IS NULL").
+			Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
+			Where("(r.valid_until IS NULL OR r.valid_until >= NOW())").
+			Count()
+		if err != nil {
+			return err
+		}
+		hasAllDataScope = count > 0
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if scope.Scope != coreService.DataScopeAll {
+	if !hasAllDataScope {
 		return adminPermissionError("该操作仅允许全数据范围用户执行")
 	}
 	return nil
@@ -159,6 +180,13 @@ func platformRuntimeTenantFromContext(ctx context.Context, targetTenantID string
 
 func adminInputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
+}
+
+func adminInputWrap(message string, cause error) error {
+	if cause == nil {
+		return adminInputError(message)
+	}
+	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, message)
 }
 
 func adminBusinessError(message string) error {

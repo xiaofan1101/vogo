@@ -144,7 +144,7 @@ func prepareSecretSettingsWithCryptor(cryptor secretCryptor, tenantID string, co
 				return nil, err
 			}
 			if err = agentsecret.ValidateKMSConfig(stored.kmsConfig(resolvedAuth)); err != nil {
-				return nil, adminInputError(err.Error())
+				return nil, adminInputWrap("云 KMS 认证配置无效", err)
 			}
 		default:
 			return nil, adminInputError("Agent 敏感配置来源不受支持")
@@ -350,7 +350,7 @@ func applySecretSettingsMode(masterKey []byte, tenantID string, configurationID 
 		return nil, err
 	}
 	if err = validateStoredKMSSettingsWithCryptor(cryptor, tenantID, configurationID, result); err != nil {
-		return nil, adminInputError(err.Error())
+		return nil, err
 	}
 	return result, nil
 }
@@ -369,7 +369,7 @@ func applySecretSettingsModeWithKeyring(keyring agentsecret.Keyring, tenantID st
 		return nil, err
 	}
 	if err = validateStoredKMSSettingsWithCryptor(cryptor, tenantID, configurationID, result); err != nil {
-		return nil, adminInputError(err.Error())
+		return nil, err
 	}
 	return result, nil
 }
@@ -387,7 +387,7 @@ func validateStoredKMSSettingsWithCryptor(cryptor secretCryptor, tenantID string
 			return fmt.Errorf("Agent sensitive setting %q authentication cannot be opened: %w", item.Key, err)
 		}
 		if err = agentsecret.ValidateKMSConfig(item.kmsConfig(auth)); err != nil {
-			return fmt.Errorf("Agent sensitive setting %q contains unsafe KMS authentication: %w", item.Key, err)
+			return adminInputWrap("云 KMS 认证配置无效", err)
 		}
 	}
 	return nil

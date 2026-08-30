@@ -84,10 +84,10 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 	}
 	tenantID := tenantIDFromContext(ctx)
 	var identity agentmodel.Identity
-	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withNewTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var node entity.AgentNode
 		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
+			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&node)); err != nil {
 			return err
 		}
 		if node.Id == 0 {
@@ -109,7 +109,9 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 			Data(do.AgentNode{Status: status, AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(txCtx, "UPDATE public.agent_identity_locator SET status=$1,updated_at=NOW() WHERE token_id=$2 AND tenant_id=$3", locatorStatus, node.TokenId, tenantID); err != nil {
+		if _, err := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID}).
+			Data(do.AgentIdentityLocator{Status: locatorStatus}).Update(); err != nil {
 			return err
 		}
 		identity = agentmodel.Identity{TenantId: tenantID, RuntimeEnvironmentId: node.RuntimeEnvironmentId, AgentType: node.AgentType, AgentId: node.AgentId}
@@ -132,7 +134,7 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var node entity.AgentNode
 		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
+			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&node)); err != nil {
 			return err
 		}
 		if node.Id == 0 {
@@ -169,9 +171,9 @@ func (s *Service) NodeApprove(ctx context.Context, input agentmodel.NodeApproveI
 			Data(do.AgentNode{Status: "offline", AvailableSlots: 0, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
-		result, err := tx.ExecContext(txCtx, `UPDATE public.agent_identity_locator
-			SET status='active',updated_at=NOW() WHERE token_id=$1 AND tenant_id=$2 AND node_id=$3 AND status='disabled'`,
-			node.TokenId, tenantID, node.Id)
+		result, err := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID, NodeId: node.Id, Status: "disabled"}).
+			Data(do.AgentIdentityLocator{Status: "active"}).Update()
 		if err != nil {
 			return err
 		}
@@ -193,7 +195,7 @@ func (s *Service) NodeDrain(ctx context.Context, input agentmodel.NodeDrainInput
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var node entity.AgentNode
 		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
+			Where(do.AgentNode{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&node)); err != nil {
 			return err
 		}
 		if node.Id == 0 {
@@ -221,10 +223,10 @@ func (s *Service) NodeDelete(ctx context.Context, id int64) error {
 	}
 	tenantID := tenantIDFromContext(ctx)
 	var identity agentmodel.Identity
-	err := s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+	err := s.withNewTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var node entity.AgentNode
 		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
-			Where(do.AgentNode{Id: id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); err != nil {
+			Where(do.AgentNode{Id: id, TenantId: tenantID}).LockUpdate().Scan(&node)); err != nil {
 			return err
 		}
 		if node.Id == 0 {
@@ -233,18 +235,28 @@ func (s *Service) NodeDelete(ctx context.Context, id int64) error {
 		if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(txCtx, "DELETE FROM public.agent_identity_locator WHERE token_id=$1 AND tenant_id=$2", node.TokenId, tenantID); err != nil {
+		if _, err := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: tenantID}).Delete(); err != nil {
 			return err
 		}
-		now := gtime.Now()
-		if _, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
-			Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: node.Id}).Where("deleted_at IS NULL").
-			Data(do.AgentNodeCertificate{Status: "revoked", RevokedAt: now, DeletedAt: now, DeletedBy: userIDFromContext(ctx), UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
-			return err
-		}
-		if _, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).Data(do.AgentNode{
-			Status: "revoked", AvailableSlots: 0, DeletedAt: now, DeletedBy: userIDFromContext(ctx), UpdatedBy: userIDFromContext(ctx),
+		now, userID := gtime.Now(), userIDFromContext(ctx)
+		certificateModel := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
+			Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: node.Id})
+		if _, err := certificateModel.Data(do.AgentNodeCertificate{
+			Status: "revoked", RevokedAt: now, DeletedBy: userID, UpdatedBy: userID,
 		}).Update(); err != nil {
+			return err
+		}
+		if _, err := certificateModel.Delete(); err != nil {
+			return err
+		}
+		nodeModel := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID})
+		if _, err := nodeModel.Data(do.AgentNode{
+			Status: "revoked", AvailableSlots: 0, DeletedBy: userID, UpdatedBy: userID,
+		}).Update(); err != nil {
+			return err
+		}
+		if _, err := nodeModel.Delete(); err != nil {
 			return err
 		}
 		identity = agentmodel.Identity{TenantId: tenantID, RuntimeEnvironmentId: node.RuntimeEnvironmentId, AgentType: node.AgentType, AgentId: node.AgentId}
@@ -273,7 +285,7 @@ func validateTrustedCredentialPermission(ctx context.Context, trusted bool) erro
 func ensureNoActiveNodeAttempts(ctx context.Context, tx gdb.TX, tenantID string, nodeID int64) error {
 	count, err := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).
 		Where(do.JobExecutionAttempt{TenantId: tenantID, AgentId: nodeID}).
-		WhereIn("status", []string{"dispatching", "running", "cancelling"}).Where("deleted_at IS NULL").Count()
+		WhereIn("status", []string{"dispatching", "running", "cancelling"}).Count()
 	if err != nil {
 		return err
 	}

@@ -4,15 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gctx"
 
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/internal/service"
 	"vogo/utility"
 )
@@ -31,32 +35,58 @@ var operTitleMap = map[string]string{
 	"refresh": "刷新Token",
 }
 
+const (
+	operationLogReadLimitBytes  = 64 * 1024
+	operationLogStoreLimitBytes = 4096
+	operationLogQueueCapacity   = 1024
+	operationLogWorkerCount     = 2
+)
+
+type operationLogEntry struct {
+	Id           int64
+	TenantId     string
+	Title        string
+	Method       string
+	Url          string
+	Ip           string
+	UserAgent    string
+	RequestBody  string
+	ResponseBody string
+	Status       int
+	Duration     int
+	UserId       int64
+	Username     string
+	TraceId      string
+}
+
+var (
+	operationLogQueue       = make(chan operationLogEntry, operationLogQueueCapacity)
+	operationLogWorkersOnce sync.Once
+)
+
 // OperLog 操作日志记录中间件
 func OperLog(r *ghttp.Request) {
 	// 必须在 Next() 之前捕获请求数据，Next() 之后 request 可能被回收
 	start := time.Now()
 	method := r.Method
 	path := r.URL.Path
-	ip := r.GetClientIp()
-	userAgent := r.UserAgent()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	username := r.GetCtxVar(consts.CtxKeyUsername).String()
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
+	requestContext := bizctx.Current(r.GetCtx())
+	ip := requestContext.ClientIP
+	userAgent := requestContext.UserAgent
+	userId := requestContext.UserID
+	username := requestContext.Username
+	tenantId := requestContext.TenantID
 
-	// 获取请求体（仅 POST，必须在 Next 前读取）
-	requestBody := ""
-	if method == "POST" {
-		requestBody = r.GetBodyString()
-		requestBody = sanitizeOperationBody(path, requestBody)
-		if len(requestBody) > 4096 {
-			requestBody = requestBody[:4096]
-		}
-	}
+	// 获取可能修改状态的请求体，必须在 Next 前读取，并严格限制审计副本大小。
+	requestBody := operationLogRequestBody(method, path, r.ContentLength, r.GetBodyString)
 
 	r.Middleware.Next()
 
 	// Next() 之后读取响应数据
-	responseBuffer := r.Response.BufferString()
+	responseBuffer := "***"
+	if r.Response.BufferLength() <= operationLogReadLimitBytes {
+		responseBuffer = r.Response.BufferString()
+	}
 
 	// 提取模块名：/admin/{module}/xxx
 	normalizedPath := normalizePermissionPath(path)
@@ -85,10 +115,7 @@ func OperLog(r *ghttp.Request) {
 	// 响应体处理
 	responseBody := ""
 	if !(method == "GET" && action == "list") {
-		responseBody = sanitizeOperationBody(path, responseBuffer)
-		if len(responseBody) > 4096 {
-			responseBody = responseBody[:4096]
-		}
+		responseBody = operationLogStoredBody(path, responseBuffer)
 	}
 
 	// 判断状态
@@ -103,31 +130,100 @@ func OperLog(r *ghttp.Request) {
 	duration := int(time.Since(start).Milliseconds())
 	id := utility.GenID()
 
-	// 异步写入日志（使用独立 context，避免请求结束后 ctx 被取消）
-	go func() {
-		asyncCtx := gctx.New()
-		err := service.Tenant().WithTenantContext(asyncCtx, tenantId, func(ctx context.Context) error {
-			_, err := dao.SysLog.Ctx(ctx).Data(do.SysLog{
-				Id:           id,
-				TenantId:     tenantId,
-				Title:        title,
-				Method:       method,
-				Url:          path,
-				Ip:           ip,
-				UserAgent:    userAgent,
-				RequestBody:  requestBody,
-				ResponseBody: responseBody,
-				Status:       status,
-				Duration:     duration,
-				UserId:       userId,
-				Username:     username,
-			}).Insert()
-			return err
-		})
-		if err != nil {
-			g.Log().Errorf(asyncCtx, "写入操作日志失败: %v", err)
-		}
-	}()
+	entry := operationLogEntry{
+		Id: id, TenantId: tenantId, Title: title, Method: method, Url: path,
+		Ip: ip, UserAgent: userAgent, RequestBody: requestBody, ResponseBody: responseBody,
+		Status: status, Duration: duration, UserId: userId, Username: username,
+		TraceId: responseTraceId(r),
+	}
+	enqueueOperationLog(entry)
+}
+
+func operationLogRequestBody(method, path string, contentLength int64, body func() string) string {
+	switch strings.ToUpper(method) {
+	case "POST", "PUT", "PATCH", "DELETE":
+	default:
+		return ""
+	}
+	if contentLength < 0 || contentLength > operationLogReadLimitBytes {
+		return "***"
+	}
+	raw := body()
+	if len(raw) > operationLogReadLimitBytes {
+		return "***"
+	}
+	return operationLogStoredBody(path, raw)
+}
+
+func operationLogStoredBody(path, body string) string {
+	if body == "" {
+		return ""
+	}
+	if len(body) > operationLogReadLimitBytes {
+		return "***"
+	}
+	return truncateOperationLogBody(sanitizeOperationBody(path, body), operationLogStoreLimitBytes)
+}
+
+func truncateOperationLogBody(value string, limit int) string {
+	if len(value) <= limit {
+		return value
+	}
+	value = value[:limit]
+	for !utf8.ValidString(value) {
+		value = value[:len(value)-1]
+	}
+	return value
+}
+
+func enqueueOperationLog(entry operationLogEntry) {
+	operationLogWorkersOnce.Do(startOperationLogWorkers)
+	if !tryQueueOperationLog(operationLogQueue, entry) {
+		ctx := bizctx.WithValues(gctx.New(), bizctx.Values{TraceID: entry.TraceId})
+		g.Log().Warningf(ctx, "操作日志队列已满，丢弃日志 traceId=%s url=%s", entry.TraceId, entry.Url)
+	}
+}
+
+func tryQueueOperationLog(queue chan operationLogEntry, entry operationLogEntry) bool {
+	select {
+	case queue <- entry:
+		return true
+	default:
+		return false
+	}
+}
+
+func startOperationLogWorkers() {
+	for i := 0; i < operationLogWorkerCount; i++ {
+		go func() {
+			for entry := range operationLogQueue {
+				persistOperationLog(entry)
+			}
+		}()
+	}
+}
+
+func persistOperationLog(entry operationLogEntry) {
+	asyncCtx := bizctx.WithValues(gctx.New(), bizctx.Values{
+		TenantID:  entry.TenantId,
+		UserID:    entry.UserId,
+		Username:  entry.Username,
+		TraceID:   entry.TraceId,
+		ClientIP:  entry.Ip,
+		UserAgent: entry.UserAgent,
+	})
+	err := service.Tenant().WithTenantContext(asyncCtx, entry.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		_, err := dao.SysLog.Ctx(ctx).TX(tx).Data(do.SysLog{
+			Id: entry.Id, TenantId: entry.TenantId, Title: entry.Title, Method: entry.Method,
+			Url: entry.Url, Ip: entry.Ip, UserAgent: entry.UserAgent,
+			RequestBody: entry.RequestBody, ResponseBody: entry.ResponseBody,
+			Status: entry.Status, Duration: entry.Duration, UserId: entry.UserId, Username: entry.Username,
+		}).Insert()
+		return err
+	})
+	if err != nil {
+		g.Log().Errorf(asyncCtx, "写入操作日志失败 error=%s", safelog.DiagnosticError(err))
+	}
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
@@ -147,13 +243,11 @@ func sanitizeBody(body string) string {
 
 func sanitizeOperationBody(path, body string) string {
 	normalizedPath := normalizePermissionPath(path)
-	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager")
+	agentManager := strings.HasPrefix(normalizedPath, "/admin/agent-manager") ||
+		strings.HasPrefix(normalizedPath, "/admin/platform/agent-manager")
 	var data any
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
-		if strings.HasPrefix(normalizedPath, "/admin/job-center") || agentManager {
-			return "***"
-		}
-		return body
+		return "***"
 	}
 	redactOperationValue(
 		data,
@@ -164,7 +258,7 @@ func sanitizeOperationBody(path, body string) string {
 
 	result, err := json.Marshal(data)
 	if err != nil {
-		return body
+		return "***"
 	}
 	return string(result)
 }
@@ -174,7 +268,7 @@ func redactOperationValue(value any, configCenter, jobCenter, agentManager bool)
 	case map[string]any:
 		for key, item := range data {
 			lower := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
-			genericSensitive := strings.Contains(lower, "password") || strings.Contains(lower, "token") || (strings.Contains(lower, "secret") && lower != "issecret")
+			genericSensitive := isGenericOperationSensitiveKey(lower)
 			configSensitive := configCenter && (lower == "value" || lower == "oldvalue" || lower == "newvalue" || lower == "configurations" || lower == "snapshot")
 			jobCenterSensitive := jobCenter && isJobCenterOperationSensitiveKey(lower)
 			agentManagerSensitive := agentManager && (lower == "privatekeypem" || lower == "settings")
@@ -189,6 +283,16 @@ func redactOperationValue(value any, configCenter, jobCenter, agentManager bool)
 			redactOperationValue(item, configCenter, jobCenter, agentManager)
 		}
 	}
+}
+
+func isGenericOperationSensitiveKey(normalizedKey string) bool {
+	privateKey := (normalizedKey == "privatekeypem" || strings.HasSuffix(normalizedKey, "privatekey")) &&
+		!strings.HasSuffix(normalizedKey, "configured")
+	return strings.Contains(normalizedKey, "password") ||
+		strings.Contains(normalizedKey, "token") ||
+		(strings.Contains(normalizedKey, "secret") && normalizedKey != "issecret") ||
+		privateKey ||
+		normalizedKey == "apiv3key"
 }
 
 func isJobCenterOperationSensitiveKey(normalizedKey string) bool {

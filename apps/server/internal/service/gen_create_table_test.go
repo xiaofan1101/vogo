@@ -4,9 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	v1 "vogo/api/admin/devtool"
-
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/test/gtest"
+
+	"vogo/internal/consts"
+	"vogo/internal/model"
 )
 
 func TestValidateGenIdentifierRejectsUnsafeName(t *testing.T) {
@@ -17,6 +19,18 @@ func TestValidateGenIdentifierRejectsUnsafeName(t *testing.T) {
 		t.Assert(validateGenIdentifier("admin_dept;drop table sys_user"), false)
 		t.Assert(validateGenIdentifier(""), false)
 	})
+}
+
+func TestBuildCreateTableSQLReturnsCodedClientErrors(t *testing.T) {
+	for _, input := range []model.GenCreateTableInput{
+		{SchemaName: "bad-schema", TableName: "demo", Columns: []model.GenCreateTableColumn{{Name: "id", SqlType: "bigint"}}},
+		{SchemaName: "shared", TableName: "demo"},
+	} {
+		_, err := buildCreateTableSQL(input)
+		if gerror.Code(err).Code() != consts.CodeParamInvalid {
+			t.Fatalf("expected coded parameter error, got %v", err)
+		}
+	}
 }
 
 func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
@@ -36,11 +50,11 @@ func TestNormalizeGenColumnTypeRejectsUnsafeType(t *testing.T) {
 
 func TestBuildCreateTableSQLQuotesIdentifiersAndComments(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		stmts, err := buildCreateTableSQL(&v1.GenCreateTableReq{
+		stmts, err := buildCreateTableSQL(model.GenCreateTableInput{
 			SchemaName:   "shared",
 			TableName:    "demo_order",
 			TableComment: "订单'测试",
-			Columns: []v1.GenCreateTableColumn{
+			Columns: []model.GenCreateTableColumn{
 				{Name: "id", SqlType: "bigserial", Comment: "主键", IsPrimary: true},
 				{Name: "name", SqlType: "varchar(64)", Comment: "名称", Nullable: false, DefaultValue: "'new'"},
 				{Name: "created_at", SqlType: "timestamp", Comment: "创建时间", Nullable: false, DefaultValue: "now()"},
@@ -60,10 +74,10 @@ func TestBuildCreateTableSQLQuotesIdentifiersAndComments(t *testing.T) {
 
 func TestBuildCreateTableSQLCreatesSchemaIfMissing(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		stmts, err := buildCreateTableSQL(&v1.GenCreateTableReq{
+		stmts, err := buildCreateTableSQL(model.GenCreateTableInput{
 			SchemaName: "custom_schema",
 			TableName:  "demo_order",
-			Columns: []v1.GenCreateTableColumn{
+			Columns: []model.GenCreateTableColumn{
 				{Name: "id", SqlType: "bigserial", IsPrimary: true},
 			},
 		})

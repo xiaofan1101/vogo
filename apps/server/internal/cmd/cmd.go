@@ -27,6 +27,10 @@ var (
 		Usage: "main",
 		Brief: "Vogo 后台管理系统",
 		Func: func(ctx context.Context, parser *gcmd.Parser) (err error) {
+			if err := utility.ValidateStartupSecurity(ctx); err != nil {
+				g.Log().Errorf(ctx, "启动安全配置校验失败 error=%s", safelog.DiagnosticError(err))
+				return err
+			}
 			if nodeID, err := utility.InitSnowflakeWithDBLease(ctx); err != nil {
 				g.Log().Errorf(ctx, "初始化 Snowflake 节点租约失败 error=%s", safelog.DiagnosticError(err))
 				return err
@@ -45,23 +49,17 @@ var (
 				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
 			}
 
-			uploadPath := service.Config().RuntimeString(ctx, "upload.localPath", "upload.localPath", "./resource/upload")
-			uploadPrefix := strings.TrimRight(service.Config().RuntimeString(ctx, "upload.publicPrefix", "upload.publicPrefix", "/api/v1/upload"), "/")
-			if err := gfile.Mkdir(uploadPath); err != nil {
-				g.Log().Warningf(ctx, "创建上传目录失败 error=%s", safelog.DiagnosticError(err))
-			} else {
-				s.AddStaticPath(uploadPrefix, uploadPath)
-			}
-
 			// 全局中间件
+			s.Use(middleware.TraceID)
+			s.Use(middleware.BusinessContext)
 			s.Use(middleware.CORS)
 			s.Use(middleware.ResponseHandler)
+			bindAPIReference(s)
 
 			// API v1 路由。官网公开接口直接挂在 /api/v1，后台接口挂在 /api/v1/admin。
 			s.Group("/api/v1", func(group *ghttp.RouterGroup) {
-				group.GET("/health", func(r *ghttp.Request) {
-					r.Response.WriteJson(g.Map{"status": "ok"})
-				})
+				group.Bind(clientApi.Health.Check)
+				group.Bind(clientApi.Attachment.Download)
 				group.Group("/tenant", func(group *ghttp.RouterGroup) {
 					group.Bind(admin.TenantPublic.Config)
 				})

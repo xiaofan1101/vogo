@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/service"
 	"vogo/utility"
@@ -38,6 +39,11 @@ func AdminAuth(r *ghttp.Request) {
 	r.SetCtxVar(consts.CtxKeyUsername, claims.Username)
 	r.SetCtxVar(consts.CtxKeyTenantId, claims.TenantId)
 	r.SetCtxVar(consts.CtxKeyRoleIds, claims.RoleIds)
+	syncBusinessContext(r, bizctx.Values{
+		TenantID: claims.TenantId,
+		UserID:   claims.UserId,
+		Username: claims.Username,
+	})
 
 	// 检查 token 绑定的会话是否仍然有效。
 	if !service.Online().MatchSession(ctx, claims.TenantId, claims.UserId, claims.SessionId) {

@@ -12,11 +12,15 @@ var Cms = cCms{}
 type cCms struct{}
 
 func (c *cCms) CategoryList(ctx context.Context, req *v1.CmsCategoryListReq) (res *v1.CmsCategoryListRes, err error) {
-	return service.Cms().CategoryList(ctx, req)
+	output, err := service.Cms().CategoryList(ctx, mapCmsCategoryListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapCmsCategoryListOutput(output), nil
 }
 
 func (c *cCms) CategoryEdit(ctx context.Context, req *v1.CmsCategoryEditReq) (res *v1.CmsCategoryEditRes, err error) {
-	err = service.Cms().CategoryEdit(ctx, req)
+	err = service.Cms().CategoryEdit(ctx, mapCmsCategoryEditInput(req))
 	return &v1.CmsCategoryEditRes{}, err
 }
 
@@ -26,11 +30,15 @@ func (c *cCms) CategoryDelete(ctx context.Context, req *v1.CmsCategoryDeleteReq)
 }
 
 func (c *cCms) ArticleList(ctx context.Context, req *v1.CmsArticleListReq) (res *v1.CmsArticleListRes, err error) {
-	return service.Cms().ArticleList(ctx, req)
+	output, err := service.Cms().ArticleList(ctx, mapCmsArticleListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapCmsArticleListOutput(output), nil
 }
 
 func (c *cCms) ArticleEdit(ctx context.Context, req *v1.CmsArticleEditReq) (res *v1.CmsArticleEditRes, err error) {
-	err = service.Cms().ArticleEdit(ctx, req)
+	err = service.Cms().ArticleEdit(ctx, mapCmsArticleEditInput(req))
 	return &v1.CmsArticleEditRes{}, err
 }
 
@@ -45,11 +53,15 @@ func (c *cCms) ArticleStatus(ctx context.Context, req *v1.CmsArticleStatusReq) (
 }
 
 func (c *cCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (res *v1.CmsBlockListRes, err error) {
-	return service.Cms().BlockList(ctx, req)
+	output, err := service.Cms().BlockList(ctx, mapCmsBlockListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapCmsBlockListOutput(output), nil
 }
 
 func (c *cCms) BlockEdit(ctx context.Context, req *v1.CmsBlockEditReq) (res *v1.CmsBlockEditRes, err error) {
-	err = service.Cms().BlockEdit(ctx, req)
+	err = service.Cms().BlockEdit(ctx, mapCmsBlockEditInput(req))
 	return &v1.CmsBlockEditRes{}, err
 }
 

@@ -31,12 +31,13 @@ func TestMemberProfileFieldsAreExposedAcrossAdminPortalAndCSV(t *testing.T) {
 	})
 }
 
-func TestMemberGeneratedUserIDRetriesUseNestedTransactions(t *testing.T) {
+func TestMemberGeneratedUserIDRetriesKeepPortalInsideTenantTransaction(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source := readMemberContractFile(t, "member.go")
 
 		t.Assert(strings.Contains(source, "Propagation: gdb.PropagationNested"), true)
-		t.Assert(strings.Count(source, "insertMemberInNestedTransaction(ctx, do.TenantMember{") == 2, true)
+		t.Assert(strings.Count(source, "insertMemberInNestedTransaction(ctx, tx, do.TenantMember{") == 1, true)
+		t.Assert(strings.Contains(source, "insertPortalMemberTx(ctx, tx, do.TenantMember{"), true)
 	})
 }
 

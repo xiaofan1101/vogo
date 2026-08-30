@@ -15,9 +15,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/lib/pq"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 )
 
@@ -39,19 +39,11 @@ func ConfigCenter() *Service {
 }
 
 func tenantIDFromContext(ctx context.Context) string {
-	r := ghttp.RequestFromCtx(ctx)
-	if r == nil {
-		return ""
-	}
-	return strings.TrimSpace(r.GetCtxVar(consts.CtxKeyTenantId).String())
+	return bizctx.TenantID(ctx)
 }
 
 func userIDFromContext(ctx context.Context) int64 {
-	r := ghttp.RequestFromCtx(ctx)
-	if r == nil {
-		return 0
-	}
-	return r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	return bizctx.UserID(ctx)
 }
 
 func configCenterError(message string) error {

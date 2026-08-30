@@ -8,8 +8,8 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/system"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -22,7 +22,7 @@ func AuthLock() *sAuthLock {
 	return authLockService
 }
 
-func (s *sAuthLock) List(ctx context.Context, req *v1.AccountLockListReq) (*v1.AccountLockListRes, error) {
+func (s *sAuthLock) List(ctx context.Context, req *model.AccountLockListInput) (*model.AccountLockListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	buildModel := func() *gdb.Model {
 		model := dao.SysSecurityAccountLock.Ctx(ctx).Where(do.SysSecurityAccountLock{TenantId: tenantId})
@@ -42,7 +42,7 @@ func (s *sAuthLock) List(ctx context.Context, req *v1.AccountLockListReq) (*v1.A
 	if err != nil {
 		return nil, err
 	}
-	items := make([]v1.AccountLockItem, 0)
+	items := make([]model.AccountLockItem, 0)
 	if err := buildModel().
 		Fields(`id, username, user_id, reason, expires_at,
 			CASE WHEN status = 1 AND expires_at <= NOW() THEN 2 ELSE status END AS status,
@@ -52,18 +52,33 @@ func (s *sAuthLock) List(ctx context.Context, req *v1.AccountLockListReq) (*v1.A
 		Scan(&items); err != nil {
 		return nil, err
 	}
-	return &v1.AccountLockListRes{Items: items, Total: total}, nil
+	return &model.AccountLockListOutput{Items: items, Total: total}, nil
 }
 
 func (s *sAuthLock) Unlock(ctx context.Context, id int64) error {
+	tenantId := tenantIdFromContext(ctx)
+	var target struct {
+		Username string `json:"username"`
+		UserId   int64  `json:"user_id"`
+	}
+	if err := dao.SysSecurityAccountLock.Ctx(ctx).
+		Fields("username, user_id").
+		Where(do.SysSecurityAccountLock{Id: id, TenantId: tenantId}).
+		Scan(&target); err != nil {
+		return err
+	}
+	if target.Username == "" && target.UserId == 0 {
+		return nil
+	}
 	_, err := dao.SysSecurityAccountLock.Ctx(ctx).
-		Where(do.SysSecurityAccountLock{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Where(do.SysSecurityAccountLock{TenantId: tenantId, Status: 1}).
+		Where("(username = ? OR (? > 0 AND user_id = ?))", target.Username, target.UserId, target.UserId).
 		Data(do.SysSecurityAccountLock{Status: 2, UpdatedBy: userIdFromContext(ctx)}).
 		Update()
 	return err
 }
 
-func (s *sAuthLock) IsLocked(ctx context.Context, tenantId, username string, userId int64) (bool, string, error) {
+func (s *sAuthLock) IsLocked(ctx context.Context, tx gdb.TX, tenantId, username string, userId int64) (bool, string, error) {
 	username = strings.TrimSpace(username)
 	if username == "" && userId == 0 {
 		return false, "", nil
@@ -73,7 +88,7 @@ func (s *sAuthLock) IsLocked(ctx context.Context, tenantId, username string, use
 		Id     int64  `json:"id"`
 		Reason string `json:"reason"`
 	}
-	err := dao.SysSecurityAccountLock.Ctx(ctx).
+	err := dao.SysSecurityAccountLock.Ctx(ctx).TX(tx).
 		Fields("id, reason").
 		Where(do.SysSecurityAccountLock{TenantId: tenantId, Status: 1}).
 		Where("(expires_at IS NULL OR expires_at > NOW())").
@@ -85,35 +100,59 @@ func (s *sAuthLock) IsLocked(ctx context.Context, tenantId, username string, use
 	return row.Id > 0, row.Reason, nil
 }
 
-func (s *sAuthLock) RecordFailure(ctx context.Context, tenantId, username string, userId int64) error {
-	maxAttempts := Config().RuntimeIntForTenant(ctx, tenantId, "security.login.maxFailedAttempts", "", 5)
+func (s *sAuthLock) RecordFailure(ctx context.Context, tx gdb.TX, tenantId, username string, userId int64) error {
+	maxAttempts := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.maxFailedAttempts", "", 5)
 	if maxAttempts <= 0 {
 		return nil
 	}
-	lockMinutes := Config().RuntimeIntForTenant(ctx, tenantId, "security.login.lockMinutes", "", 30)
+	lockMinutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "security.login.lockMinutes", "", 30)
 	if lockMinutes <= 0 {
 		lockMinutes = 30
 	}
+	lockScope := tenantId + "\x00" + strings.TrimSpace(username)
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", lockScope); err != nil {
+		return err
+	}
 
-	failures, err := dao.SysLoginLog.Ctx(ctx).
+	failures, err := dao.SysLoginLog.Ctx(ctx).TX(tx).
 		Where(do.SysLoginLog{TenantId: tenantId, Username: username, Status: 2}).
 		Where("login_time >= ?", gtime.Now().Add(-time.Duration(lockMinutes)*time.Minute)).
 		Count()
 	if err != nil {
 		return err
 	}
-	if failures+1 < maxAttempts {
+	if failures < maxAttempts {
 		return nil
 	}
 
-	_, err = dao.SysSecurityAccountLock.Ctx(ctx).Data(do.SysSecurityAccountLock{
-		Id:        utility.GenID(),
+	var active struct {
+		Id int64 `json:"id"`
+	}
+	if err := dao.SysSecurityAccountLock.Ctx(ctx).TX(tx).
+		Fields("id").
+		Where(do.SysSecurityAccountLock{TenantId: tenantId, Username: username, Status: 1}).
+		Where("(expires_at IS NULL OR expires_at > NOW())").
+		Order("id ASC").
+		Limit(1).
+		Scan(&active); err != nil && !isNoRowsError(err) {
+		return err
+	}
+	lockData := do.SysSecurityAccountLock{
 		TenantId:  tenantId,
 		Username:  username,
 		UserId:    userId,
 		Reason:    "登录失败次数过多",
 		ExpiresAt: gtime.Now().Add(time.Duration(lockMinutes) * time.Minute),
 		Status:    1,
-	}).Insert()
+	}
+	if active.Id > 0 {
+		_, err = dao.SysSecurityAccountLock.Ctx(ctx).TX(tx).
+			Where(do.SysSecurityAccountLock{Id: active.Id, TenantId: tenantId}).
+			Data(lockData).
+			Update()
+		return err
+	}
+	lockData.Id = utility.GenID()
+	_, err = dao.SysSecurityAccountLock.Ctx(ctx).TX(tx).Data(lockData).Insert()
 	return err
 }

@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/consts"
 	"vogo/internal/model"
 )
 
@@ -28,6 +31,9 @@ func TestValidateConfigCenterValue(t *testing.T) {
 			err := validateConfigCenterValue(tt.valueType, tt.value)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("validateConfigCenterValue() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantErr && gerror.Code(err).Code() != consts.CodeParamInvalid {
+				t.Fatalf("validation error must be safe for the client, got code=%d error=%v", gerror.Code(err).Code(), err)
 			}
 		})
 	}
@@ -89,6 +95,9 @@ func TestConfigCenterAccessTokenRoundTrip(t *testing.T) {
 	if verifyConfigCenterAccessToken(token+"x", hash) {
 		t.Fatal("modified token must not verify")
 	}
+	if _, err = parseConfigCenterAccessToken("invalid"); gerror.Code(err).Code() != consts.CodeInvalidToken {
+		t.Fatalf("invalid access token must use the client-safe invalid-token code, got %v", err)
+	}
 }
 
 func TestConfigCenterSnapshotDiffMasksSecretsAndSortsKeys(t *testing.T) {
@@ -149,7 +158,7 @@ func TestClientDataCenterCandidatesPreferRequestedThenDefault(t *testing.T) {
 
 func TestClientAppBindingIsCheckedBeforeConfigurationLookup(t *testing.T) {
 	identity := model.ConfigCenterClientIdentity{AppCode: "order-service"}
-	_, err := serviceInstance.clientConfigInTenant(context.Background(), identity, model.ConfigCenterClientConfigInput{AppCode: "billing-service"})
+	_, err := serviceInstance.clientConfigInTenant(context.Background(), nil, identity, model.ConfigCenterClientConfigInput{AppCode: "billing-service"})
 	if err == nil {
 		t.Fatal("mismatched app id must be rejected")
 	}

@@ -3,20 +3,23 @@ package service
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
 	"golang.org/x/crypto/bcrypt"
 
-	v1 "vogo/api/admin/common"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -53,22 +56,23 @@ func accountSessionUnavailableError(status string) error {
 }
 
 // Login 用户登录
-func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-	tenantId := normalizeTenantId(req.TenantId)
+func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.LoginOutput, err error) {
+	tenantId := normalizeTenantId(in.TenantID)
+	loginAuditRecorded := false
 	defer func() {
+		if loginAuditRecorded {
+			return
+		}
 		success := err == nil
 		msg := "登录成功"
 		if !success {
-			msg = "登录失败"
-			if err != nil {
-				msg = err.Error()
-			}
+			msg = adminLoginAuditMessage(err)
 		}
-		if res != nil && res.TenantId != "" {
-			tenantId = res.TenantId
+		if res != nil && res.TenantID != "" {
+			tenantId = res.TenantID
 		}
-		if logErr := LoginLog().Record(ctx, tenantId, req.Username, success, msg); logErr != nil {
-			g.Log().Warningf(ctx, "写入登录日志失败: %v", logErr)
+		if logErr := LoginLog().Record(ctx, tenantId, in.Username, success, msg); logErr != nil {
+			g.Log().Warningf(ctx, "写入登录日志失败 error=%s", safelog.DiagnosticError(logErr))
 		}
 	}()
 
@@ -84,11 +88,12 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		ValidFrom          *gtime.Time `json:"valid_from"`
 		ValidUntil         *gtime.Time `json:"valid_until"`
 	}
+	passwordFailed := false
 
-	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		err = dao.AdminUser.Ctx(ctx).
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		err = dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password, valid_from, valid_until").
-			Where(do.AdminUser{Username: req.Username, TenantId: tenantId}).
+			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			Scan(&user)
 		if err != nil || user.Id == 0 {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
@@ -98,7 +103,7 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 		if accountStatus != AccountEffectiveStatusActive {
 			return accountLoginUnavailableError(accountStatus)
 		}
-		if locked, reason, lockErr := AuthLock().IsLocked(ctx, tenantId, user.Username, user.Id); lockErr != nil {
+		if locked, reason, lockErr := AuthLock().IsLocked(ctx, tx, tenantId, user.Username, user.Id); lockErr != nil {
 			return lockErr
 		} else if locked {
 			if strings.TrimSpace(reason) == "" {
@@ -107,56 +112,90 @@ func (s *sAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, 
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), reason)
 		}
 
-		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
-			if recordErr := AuthLock().RecordFailure(ctx, tenantId, user.Username, user.Id); recordErr != nil {
-				g.Log().Warningf(ctx, "记录登录失败锁定失败: %v", recordErr)
-			}
+		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
+			passwordFailed = true
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
 
-		roleIds, err := roleIdsForUser(ctx, user.TenantId, user.Id)
+		roleIds, err := roleIdsForUserTx(ctx, tx, user.TenantId, user.Id)
 		if err != nil {
 			return err
 		}
 
 		sessionId := fmt.Sprintf("%d", utility.GenID())
-		accessToken, err := s.generateAccessToken(ctx, user.Id, user.TenantId, user.Username, roleIds, sessionId, user.ValidUntil)
+		accessToken, err := s.generateAccessToken(ctx, tx, user.Id, user.TenantId, user.Username, roleIds, sessionId, user.ValidUntil)
 		if err != nil {
-			return gerror.NewCode(gcode.New(consts.CodeError, "", nil), "生成 Token 失败")
+			return gerror.Wrap(err, "生成 AccessToken 失败")
 		}
+		refreshToken, refreshMaxAge, err := s.generateRefreshToken(ctx, tx, user.Id, user.TenantId, sessionId, user.ValidUntil)
+		if err != nil {
+			return gerror.Wrap(err, "生成 RefreshToken 失败")
+		}
+		singleSessionOnly := Config().RuntimeBoolForTenantTx(ctx, tx, user.TenantId, "auth.singleSessionOnly", "", false)
 
-		roleCodes, err := roleCodesForIds(ctx, user.TenantId, roleIds)
+		roleCodes, err := roleCodesForIdsTx(ctx, tx, user.TenantId, roleIds)
 		if err != nil {
 			return err
 		}
 
-		// 保存在线会话到 Redis
-		if r := ghttp.RequestFromCtx(ctx); r != nil {
-			if saveErr := Online().SaveSession(ctx, user.TenantId, user.Id, sessionId, user.Username, user.RealName, r.GetClientIp(), r.UserAgent(), user.ValidUntil); saveErr != nil {
-				g.Log().Warningf(ctx, "保存在线会话失败: %v", saveErr)
-			}
-		}
-
-		res = &v1.LoginRes{
-			UserId:             user.Id,
-			TenantId:           user.TenantId,
+		res = &model.LoginOutput{
+			UserID:             user.Id,
+			TenantID:           user.TenantId,
 			Username:           user.Username,
 			RealName:           user.RealName,
 			Avatar:             user.Avatar,
 			Roles:              roleCodes,
 			AccessToken:        accessToken,
+			RefreshToken:       refreshToken,
+			RefreshMaxAge:      refreshMaxAge,
+			SingleSessionOnly:  singleSessionOnly,
 			MustChangePassword: user.MustChangePassword,
-			SessionId:          sessionId,
+			SessionID:          sessionId,
 		}
 		return nil
 	})
+	if passwordFailed {
+		if recordErr := s.recordFailedLoginAndLock(ctx, tenantId, user.Username, user.Id); recordErr != nil {
+			return nil, gerror.Wrap(recordErr, "记录登录失败锁定失败")
+		}
+		loginAuditRecorded = true
+	}
 	if err != nil {
 		return nil, err
 	}
 	if res == nil {
 		return nil, gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 	}
+	requestContext := bizctx.Current(ctx)
+	if saveErr := Online().SaveSession(
+		ctx, res.TenantID, res.UserID, res.SessionID, res.Username, res.RealName,
+		requestContext.ClientIP, requestContext.UserAgent, res.RefreshMaxAge, res.SingleSessionOnly,
+	); saveErr != nil {
+		return nil, gerror.Wrap(saveErr, "保存在线会话失败")
+	}
 	return
+}
+
+func adminLoginAuditMessage(err error) string {
+	if err == nil {
+		return "登录成功"
+	}
+	switch gerror.Code(err).Code() {
+	case consts.CodePasswordWrong, consts.CodeNoPermission, consts.CodeUserNotFound:
+		if current := gerror.Current(err); current != nil {
+			return current.Error()
+		}
+	}
+	return "登录失败"
+}
+
+func (s *sAuth) recordFailedLoginAndLock(ctx context.Context, tenantId, username string, userId int64) error {
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := LoginLog().recordTx(ctx, tx, tenantId, username, false, "用户名或密码错误"); err != nil {
+			return err
+		}
+		return AuthLock().RecordFailure(ctx, tx, tenantId, username, userId)
+	})
 }
 
 // RefreshToken 刷新 Token
@@ -170,7 +209,10 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		return "", gerror.NewCode(gcode.New(consts.CodeTokenExpired, "", nil), "RefreshToken 已过期")
 	}
 
-	userId := claims.Subject
+	userId, err := strconv.ParseInt(claims.Subject, 10, 64)
+	if err != nil || userId <= 0 {
+		return "", authSessionExpiredError()
+	}
 	tenantId := ""
 	if len(claims.Audience) > 0 {
 		tenantId = claims.Audience[0]
@@ -178,6 +220,9 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	tenantId = normalizeTenantId(tenantId)
 	sessionId := claims.ID
 	if sessionId == "" {
+		return "", authSessionExpiredError()
+	}
+	if !Online().MatchSession(ctx, tenantId, userId, sessionId) {
 		return "", authSessionExpiredError()
 	}
 
@@ -189,9 +234,12 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 		ValidUntil *gtime.Time `json:"valid_until"`
 	}
 
-	var token string
-	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		err = dao.AdminUser.Ctx(ctx).
+	var (
+		token         string
+		accountStatus string
+	)
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		err = dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, username, status, valid_from, valid_until").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&user)
@@ -199,30 +247,33 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			return authSessionExpiredError()
 		}
 
-		accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
+		accountStatus = AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
 		if accountStatus != AccountEffectiveStatusActive {
-			if removeErr := Online().RemoveSession(ctx, tenantId, user.Id); removeErr != nil {
-				g.Log().Warningf(ctx, "清理失效账号会话失败: %v", removeErr)
-			}
-			return accountSessionUnavailableError(accountStatus)
-		}
-		if !Online().MatchSession(ctx, tenantId, user.Id, sessionId) {
-			return authSessionExpiredError()
+			return nil
 		}
 
-		refreshRoleIds, roleErr := roleIdsForUser(ctx, tenantId, user.Id)
+		refreshRoleIds, roleErr := roleIdsForUserTx(ctx, tx, tenantId, user.Id)
 		if roleErr != nil {
 			return roleErr
 		}
 
-		token, err = s.generateAccessToken(ctx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId, user.ValidUntil)
+		token, err = s.generateAccessToken(ctx, tx, user.Id, tenantId, user.Username, refreshRoleIds, sessionId, user.ValidUntil)
 		return err
 	})
-	return token, err
+	if err != nil {
+		return "", err
+	}
+	if accountStatus != AccountEffectiveStatusActive {
+		if removeErr := Online().RemoveSession(ctx, tenantId, user.Id); removeErr != nil {
+			return "", gerror.Wrap(removeErr, "清理失效账号会话失败")
+		}
+		return "", accountSessionUnavailableError(accountStatus)
+	}
+	return token, nil
 }
 
-func (s *sAuth) generateAccessToken(ctx context.Context, userId int64, tenantId, username string, roleIds []int64, sessionId string, validUntil *gtime.Time) (string, error) {
-	minutes := Config().RuntimeIntForTenant(ctx, tenantId, "auth.accessTokenExpireMinutes", "", 120)
+func (s *sAuth) generateAccessToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, username string, roleIds []int64, sessionId string, validUntil *gtime.Time) (string, error) {
+	minutes := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.accessTokenExpireMinutes", "", 120)
 	if minutes <= 0 {
 		minutes = 120
 	}
@@ -233,34 +284,16 @@ func (s *sAuth) generateAccessToken(ctx context.Context, userId int64, tenantId,
 	return utility.GenerateAccessTokenWithExpireSeconds(ctx, userId, tenantId, username, roleIds, sessionId, expireSeconds)
 }
 
-func (s *sAuth) GenerateRefreshToken(ctx context.Context, userId int64, tenantId, sessionId string) (token string, maxAge int, err error) {
-	var user struct {
-		Id         int64       `json:"id"`
-		Status     int         `json:"status"`
-		ValidFrom  *gtime.Time `json:"valid_from"`
-		ValidUntil *gtime.Time `json:"valid_until"`
+func (s *sAuth) generateRefreshToken(ctx context.Context, tx gdb.TX, userId int64, tenantId, sessionId string, validUntil *gtime.Time) (string, int, error) {
+	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, "auth.refreshTokenExpireDays", "", 7)
+	if days <= 0 {
+		days = 7
 	}
-	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		return dao.AdminUser.Ctx(ctx).
-			Fields("id, status, valid_from, valid_until").
-			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-			Scan(&user)
-	})
-	if err != nil {
-		return "", 0, err
-	}
-	if user.Id == 0 {
-		return "", 0, authSessionExpiredError()
-	}
-	accountStatus := AccountEffectiveStatusAt(time.Now(), user.Status, user.ValidFrom, user.ValidUntil)
-	if accountStatus != AccountEffectiveStatusActive {
-		return "", 0, accountSessionUnavailableError(accountStatus)
-	}
-	maxAge = capAccountLifetimeSeconds(s.RefreshTokenMaxAgeSecondsForTenant(ctx, tenantId), user.ValidUntil)
+	maxAge := capAccountLifetimeSeconds(days*24*60*60, validUntil)
 	if maxAge <= 0 {
 		return "", 0, accountSessionUnavailableError(AccountEffectiveStatusExpired)
 	}
-	token, err = utility.GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, maxAge)
+	token, err := utility.GenerateRefreshTokenWithExpireSeconds(ctx, userId, tenantId, sessionId, maxAge)
 	return token, maxAge, err
 }
 
@@ -275,23 +308,9 @@ func capAccountLifetimeSeconds(configuredSeconds int, validUntil *gtime.Time) in
 	return configuredSeconds
 }
 
-func (s *sAuth) RefreshTokenMaxAgeSeconds(ctx context.Context) int {
-	return s.RefreshTokenMaxAgeSecondsForTenant(ctx, tenantIdFromContext(ctx))
-}
-
-func (s *sAuth) RefreshTokenMaxAgeSecondsForTenant(ctx context.Context, tenantId string) int {
-	days := Config().RuntimeIntForTenant(ctx, tenantId, "auth.refreshTokenExpireDays", "", 7)
-	if days <= 0 {
-		days = 7
-	}
-	return days * 24 * 60 * 60
-}
-
 // GetAccessCodes 获取权限码（从数据库查询真实权限）
 func (s *sAuth) GetAccessCodes(ctx context.Context) ([]string, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	return Menu().GetAccessCodes(ctx, userId)
+	return Menu().GetAccessCodes(ctx, bizctx.UserID(ctx))
 }
 
 // HashPassword 对密码进行 bcrypt 哈希

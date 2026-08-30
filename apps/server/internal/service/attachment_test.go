@@ -1,15 +1,318 @@
 package service
 
 import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"mime/multipart"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/test/gtest"
+
+	commonv1 "vogo/api/admin/common"
+	"vogo/internal/bizctx"
+	"vogo/internal/model"
 )
+
+func TestLocalAttachmentDownloadTokenRejectsTamperingExpiryAndCrossTenant(t *testing.T) {
+	key := []byte("attachment-download-test-key-32bytes")
+	now := time.Date(2026, 8, 30, 10, 0, 0, 0, time.UTC)
+	token, err := encodeLocalAttachmentDownloadToken(key, "tenant-a", 42, now.Add(5*time.Minute).Unix())
+	if err != nil {
+		t.Fatalf("encode token: %v", err)
+	}
+
+	payload, err := decodeLocalAttachmentDownloadToken(key, token, now)
+	if err != nil {
+		t.Fatalf("decode token: %v", err)
+	}
+	if payload.TenantID != "tenant-a" || payload.AttachmentID != 42 {
+		t.Fatalf("unexpected payload: %#v", payload)
+	}
+
+	parts := strings.Split(token, ".")
+	if len(parts) != 2 {
+		t.Fatalf("unexpected token format: %q", token)
+	}
+	var raw map[string]interface{}
+	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		t.Fatalf("decode payload: %v", err)
+	}
+	if err := json.Unmarshal(payloadBytes, &raw); err != nil {
+		t.Fatalf("unmarshal payload: %v", err)
+	}
+	raw["tenantId"] = "tenant-b"
+	tamperedPayload, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatalf("marshal tampered payload: %v", err)
+	}
+	tampered := base64.RawURLEncoding.EncodeToString(tamperedPayload) + "." + parts[1]
+	if _, err := decodeLocalAttachmentDownloadToken(key, tampered, now); err == nil {
+		t.Fatal("tenant tampering must invalidate the signature")
+	}
+	if _, err := decodeLocalAttachmentDownloadToken(key, token, now.Add(6*time.Minute)); err == nil {
+		t.Fatal("expired download token must be rejected")
+	}
+	if _, err := decodeLocalAttachmentDownloadToken([]byte("different-tenant-or-purpose-key-32"), token, now); err == nil {
+		t.Fatal("a token signed for another key/domain must be rejected")
+	}
+}
+
+func TestLocalAttachmentDownloadPathIsTenantBoundAndCanonical(t *testing.T) {
+	root := t.TempDir()
+	tenantRoot := filepath.Join(root, "tenant-a")
+	if err := os.MkdirAll(tenantRoot, 0o700); err != nil {
+		t.Fatalf("create tenant root: %v", err)
+	}
+	inside := filepath.Join(tenantRoot, "file.txt")
+	if err := os.WriteFile(inside, []byte("ok"), 0o600); err != nil {
+		t.Fatalf("write inside file: %v", err)
+	}
+	resolved, err := resolveLocalAttachmentDownloadPath(inside, root, "tenant-a")
+	if err != nil {
+		t.Fatalf("resolve tenant attachment: %v", err)
+	}
+	want, err := canonicalAttachmentPath(inside)
+	if err != nil {
+		t.Fatalf("canonicalize expected path: %v", err)
+	}
+	if resolved != want {
+		t.Fatalf("resolved path = %q, want %q", resolved, want)
+	}
+
+	otherTenant := filepath.Join(root, "tenant-b")
+	if err := os.MkdirAll(otherTenant, 0o700); err != nil {
+		t.Fatalf("create other tenant root: %v", err)
+	}
+	outside := filepath.Join(otherTenant, "file.txt")
+	if err := os.WriteFile(outside, []byte("private"), 0o600); err != nil {
+		t.Fatalf("write other tenant file: %v", err)
+	}
+	for _, candidate := range []string{outside, filepath.Join(tenantRoot, "..", "tenant-b", "file.txt")} {
+		if _, err := resolveLocalAttachmentDownloadPath(candidate, root, "tenant-a"); err == nil {
+			t.Fatalf("cross-tenant path was accepted: %s", candidate)
+		}
+	}
+}
+
+func TestLocalAttachmentDownloadRejectsSymlinkedTenantRootEscape(t *testing.T) {
+	uploadRoot := t.TempDir()
+	outsideRoot := t.TempDir()
+	outsideFile := filepath.Join(outsideRoot, "secret.txt")
+	if err := os.WriteFile(outsideFile, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideRoot, filepath.Join(uploadRoot, "tenant-a")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := resolveLocalAttachmentDownloadPath(outsideFile, uploadRoot, "tenant-a"); err == nil {
+		t.Fatal("symlinked tenant root escaped the configured upload root")
+	}
+}
+
+func TestAttachmentObjectLocatorSnapshotSurvivesConfigurationChanges(t *testing.T) {
+	oldRoot := t.TempDir()
+	newRoot := t.TempDir()
+	tenantID := "tenant-a"
+	oldTenantRoot := filepath.Join(oldRoot, tenantID)
+	newTenantRoot := filepath.Join(newRoot, tenantID)
+	if err := os.MkdirAll(oldTenantRoot, 0o700); err != nil {
+		t.Fatalf("create old root: %v", err)
+	}
+	if err := os.MkdirAll(newTenantRoot, 0o700); err != nil {
+		t.Fatalf("create new root: %v", err)
+	}
+	oldFile := filepath.Join(oldTenantRoot, "old.txt")
+	newFile := filepath.Join(newTenantRoot, "new.txt")
+	if err := os.WriteFile(oldFile, []byte("old"), 0o600); err != nil {
+		t.Fatalf("write old file: %v", err)
+	}
+	if err := os.WriteFile(newFile, []byte("new"), 0o600); err != nil {
+		t.Fatalf("write new file: %v", err)
+	}
+
+	locator := attachmentObjectLocator{Version: 1, Driver: "local", Path: oldFile, LocalRoot: oldRoot, CredentialRef: "none"}
+	raw, err := encodeAttachmentObjectLocator(locator)
+	if err != nil {
+		t.Fatalf("encode locator: %v", err)
+	}
+	decoded, err := decodeAttachmentObjectLocator(raw)
+	if err != nil {
+		t.Fatalf("decode locator: %v", err)
+	}
+	if decoded.LocalRoot != oldRoot {
+		t.Fatalf("locator root changed: %#v", decoded)
+	}
+	resolvedRoot, ok := localAttachmentRootFromLocator(raw, oldFile)
+	if !ok || resolvedRoot != oldRoot {
+		t.Fatalf("download did not retain the upload-time root: root=%q ok=%v", resolvedRoot, ok)
+	}
+	if _, err := resolveLocalAttachmentDownloadPath(oldFile, resolvedRoot, tenantID); err != nil {
+		t.Fatalf("historical attachment became unavailable after localPath changed: %v", err)
+	}
+	if err := deleteAttachmentObjectByLocatorOutsideTransaction(context.Background(), tenantID, decoded); err != nil {
+		t.Fatalf("delete from snapshotted root: %v", err)
+	}
+	if _, err := os.Stat(oldFile); !os.IsNotExist(err) {
+		t.Fatalf("old object was not removed: %v", err)
+	}
+	if content, err := os.ReadFile(newFile); err != nil || string(content) != "new" {
+		t.Fatalf("new-root object was modified: content=%q err=%v", content, err)
+	}
+}
+
+func TestAttachmentRemoteSignUsesUploadTimeLocatorAfterConfigurationChanges(t *testing.T) {
+	now := time.Date(2026, 8, 30, 10, 0, 0, 0, time.UTC)
+	uploadTimeLocator := attachmentObjectLocator{
+		Version:       attachmentLocatorVersion,
+		Driver:        "s3",
+		Path:          "tenant-a/20260830/invoice.pdf",
+		Endpoint:      "https://old-objects.example",
+		Bucket:        "old-bucket",
+		Region:        "ap-southeast-1",
+		CredentialRef: "server-config:upload.s3",
+	}
+	currentLocator := uploadTimeLocator
+	currentLocator.Endpoint = "https://new-objects.example"
+	currentLocator.Bucket = "new-bucket"
+
+	signedURL, err := buildAttachmentPresignedURLFromLocator(
+		uploadTimeLocator,
+		s3Credentials{AccessKey: "AK", SecretKey: "SK"},
+		"",
+		"",
+		300,
+		now,
+	)
+	if err != nil {
+		t.Fatalf("sign historical attachment: %v", err)
+	}
+	parsed, err := url.Parse(signedURL)
+	if err != nil {
+		t.Fatalf("parse signed URL: %v", err)
+	}
+	if parsed.Host != "old-objects.example" || parsed.EscapedPath() != "/old-bucket/tenant-a/20260830/invoice.pdf" {
+		t.Fatalf("signed URL did not use upload-time locator: %s", signedURL)
+	}
+	if strings.Contains(signedURL, currentLocator.Endpoint) || strings.Contains(signedURL, "/"+currentLocator.Bucket+"/") {
+		t.Fatalf("signed URL unexpectedly used current storage configuration: %s", signedURL)
+	}
+}
+
+func TestStageMultipartUploadHasBoundedMemoryAndCleansTemporaryFiles(t *testing.T) {
+	const (
+		payloadSize = 8 << 20
+		workers     = 4
+	)
+	payload := bytes.Repeat([]byte("attachment-payload"), payloadSize/len("attachment-payload")+1)[:payloadSize]
+	header := testAttachmentMultipartFileHeader(t, "large.bin", payload)
+	wantHash := sha256.Sum256(payload)
+
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+
+	errorsCh := make(chan error, workers)
+	var wait sync.WaitGroup
+	for index := 0; index < workers; index++ {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			staged, payloadHash, cleanup, err := stageMultipartUpload(header)
+			if err != nil {
+				errorsCh <- err
+				return
+			}
+			path := staged.Name()
+			if payloadHash != hex.EncodeToString(wantHash[:]) {
+				cleanup()
+				errorsCh <- errors.New("staged payload hash mismatch")
+				return
+			}
+			info, err := staged.Stat()
+			if err != nil || info.Mode().Perm() != 0o600 {
+				cleanup()
+				errorsCh <- errors.New("staged file permissions are not 0600")
+				return
+			}
+			cleanup()
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				errorsCh <- errors.New("staged file was not removed")
+			}
+		}()
+	}
+	wait.Wait()
+	close(errorsCh)
+	for err := range errorsCh {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated >= 2*payloadSize {
+		t.Fatalf("staging allocated %d bytes for %d concurrent %d-byte uploads", allocated, workers, payloadSize)
+	}
+}
+
+func testAttachmentMultipartFileHeader(t *testing.T, name string, content []byte) *multipart.FileHeader {
+	t.Helper()
+	body := bytes.NewBuffer(nil)
+	writer := multipart.NewWriter(body)
+	part, err := writer.CreateFormFile("file", name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest("POST", "/upload", body)
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	if err := request.ParseMultipartForm(int64(len(content) + 1024)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if request.MultipartForm != nil {
+			_ = request.MultipartForm.RemoveAll()
+		}
+	})
+	return request.MultipartForm.File["file"][0]
+}
+
+func TestAttachmentUploadRequiresServerManagedFile(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		err := validateAttachmentUploadRequest(&model.AttachmentUploadInput{})
+		t.AssertNE(err, nil)
+		upload := testMemberUploadFile(t, "report.txt", []byte("content"))
+		t.AssertNil(validateAttachmentUploadRequest(&model.AttachmentUploadInput{File: upload}))
+
+		typeOfRequest := reflect.TypeOf(commonv1.AttachmentUploadReq{})
+		for _, forbidden := range []string{"Name", "Url", "Size", "Ext", "MimeType", "Driver", "Path"} {
+			_, exposed := typeOfRequest.FieldByName(forbidden)
+			t.Assert(exposed, false)
+		}
+	})
+}
 
 func TestSanitizeUploadFilename(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
@@ -36,6 +339,23 @@ func TestValidateUploadExtension(t *testing.T) {
 	})
 }
 
+func TestSaveMultipartFileCreatesDestinationExclusively(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		upload := testMemberUploadFile(t, "report.txt", []byte("first"))
+		destination := filepath.Join(t.TempDir(), "nested", "report.txt")
+		t.AssertNil(saveMultipartFile(upload, destination))
+		content, err := os.ReadFile(destination)
+		t.AssertNil(err)
+		t.Assert(string(content), "first")
+
+		replacement := testMemberUploadFile(t, "report.txt", []byte("replacement"))
+		t.AssertNE(saveMultipartFile(replacement, destination), nil)
+		content, err = os.ReadFile(destination)
+		t.AssertNil(err)
+		t.Assert(string(content), "first")
+	})
+}
+
 func TestAttachmentServiceDoesNotImplementVirusScanning(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("attachment.go")
@@ -47,6 +367,120 @@ func TestAttachmentServiceDoesNotImplementVirusScanning(t *testing.T) {
 		t.Assert(strings.Contains(strings.ToLower(text), "eicar"), false)
 		t.Assert(strings.Contains(text, "scanUploadContent"), false)
 	})
+}
+
+func TestAttachmentWriteLifecycleUsesExplicitTransactionAndCompensation(t *testing.T) {
+	source, err := os.ReadFile("attachment.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	quotaIndex := strings.Index(text, `EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(input.File.Size))`)
+	saveIndex := strings.Index(text, "driver.Save(ctx, object, locator, input.File)")
+	if quotaIndex < 0 || saveIndex < 0 || quotaIndex > saveIndex {
+		t.Fatal("upload must validate quota from file size before writing storage")
+	}
+	for _, expected := range []string{
+		"gdb.PropagationRequiresNew",
+		`Status:       attachmentQueueStatusProvisioning`,
+		"encodeAttachmentObjectLocator(locator)",
+		"dao.SysAttachment.Ctx(ctx).TX(tx)",
+		"dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx)",
+		"markAttachmentCompensationPending",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("attachment lifecycle is missing %q", expected)
+		}
+	}
+}
+
+func TestAttachmentDeleteQueuePersistsVersionedLocatorSnapshot(t *testing.T) {
+	source, err := os.ReadFile("attachment.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	for _, expected := range []string{
+		"attachmentObjectLocator",
+		"CredentialRef",
+		"attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, item.Url, item.Driver, item.Path)",
+		"deleteAttachmentObjectByLocatorOutsideTransaction(ctx, scope.Id, item.Locator)",
+		"attachmentQueueStatusProvisioning",
+		"attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, queueItem.Url, item.Driver, item.Path)",
+		"Url:          locatorSnapshot",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("attachment locator/outbox lifecycle is missing %q", expected)
+		}
+	}
+}
+
+func TestAttachmentDeleteQueueClaimsWorkWithoutRemoteIOInTransaction(t *testing.T) {
+	source, err := os.ReadFile("attachment.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	for _, expected := range []string{
+		"LockUpdateSkipLocked()",
+		"attachmentQueueStatusProcessing",
+		"claimAttachmentDeleteQueueItem",
+		"finishAttachmentDeleteQueueItem",
+		"item.LeaseAt",
+		`Where("processed_at", leaseAt)`,
+	} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("attachment delete queue claiming is missing %q", expected)
+		}
+	}
+	processStart := strings.Index(text, "func (s *sAttachment) ProcessDeleteQueue")
+	claimStart := strings.Index(text, "func (s *sAttachment) claimAttachmentDeleteQueueItem")
+	if processStart < 0 || claimStart < 0 || claimStart <= processStart {
+		t.Fatal("attachment delete queue functions are missing")
+	}
+	processBody := text[processStart:claimStart]
+	if strings.Contains(processBody, "func(ctx context.Context, tx gdb.TX) error {") {
+		t.Fatal("remote delete processing must not run inside one tenant transaction")
+	}
+}
+
+func TestValidateAttachmentTenantSegment(t *testing.T) {
+	for _, tenantID := range []string{"default", "tenant_01", "tenant-01", "A1_b-2"} {
+		if err := validateAttachmentTenantSegment(tenantID); err != nil {
+			t.Fatalf("valid tenant segment %q was rejected: %v", tenantID, err)
+		}
+	}
+	for _, tenantID := range []string{"", ".", "..", "tenant/a", `tenant\\a`, "/absolute", `C:\\absolute`} {
+		if err := validateAttachmentTenantSegment(tenantID); err == nil {
+			t.Fatalf("unsafe tenant segment %q was accepted", tenantID)
+		}
+	}
+}
+
+func TestRemoteDeleteValidationRejectsMissingConfiguration(t *testing.T) {
+	for _, test := range []struct {
+		endpoint string
+		bucket   string
+		key      string
+	}{
+		{endpoint: "", bucket: "bucket", key: "tenant/a.txt"},
+		{endpoint: "https://objects.example", bucket: "", key: "tenant/a.txt"},
+		{endpoint: "https://objects.example", bucket: "bucket", key: ""},
+	} {
+		if err := validateRemoteDeleteTarget(test.endpoint, test.bucket, test.key); err == nil {
+			t.Fatalf("missing remote delete configuration was accepted: %+v", test)
+		}
+	}
+	if err := validateRemoteDeleteTarget("https://objects.example", "bucket", "tenant/a.txt"); err != nil {
+		t.Fatalf("valid remote delete configuration was rejected: %v", err)
+	}
+}
+
+func TestAttachmentDeleteQueueErrorIsSafeForPersistence(t *testing.T) {
+	got := attachmentDeleteQueueError(errors.New("delete failed password=storage-secret host=objects.internal"))
+	if strings.Contains(got, "storage-secret") || !strings.Contains(got, "objects.internal") {
+		t.Fatalf("delete queue error was not safely redacted: %s", got)
+	}
 }
 
 func TestObjectStoragePublicURL(t *testing.T) {
@@ -107,19 +541,101 @@ func TestBuildOssPresignedGetURL(t *testing.T) {
 	})
 }
 
-func TestDeleteLocalAttachmentObjectIgnoresMissingFile(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "delete-me.txt")
+func TestDeleteLocalAttachmentObjectOnlyDeletesInsideUploadRoot(t *testing.T) {
+	parent := t.TempDir()
+	uploadRoot := filepath.Join(parent, "uploads")
+	if err := os.MkdirAll(uploadRoot, 0o700); err != nil {
+		t.Fatalf("create upload root failed: %v", err)
+	}
+	path := filepath.Join(uploadRoot, "delete-me.txt")
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatalf("write temp file failed: %v", err)
 	}
-	if err := deleteAttachmentObject(t.Context(), "local", path, ""); err != nil {
+	if err := deleteLocalAttachmentObject(path, uploadRoot); err != nil {
 		t.Fatalf("delete local object failed: %v", err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("expected file removed, stat error: %v", err)
 	}
-	if err := deleteAttachmentObject(t.Context(), "local", path, ""); err != nil {
+	if err := deleteLocalAttachmentObject(path, uploadRoot); err != nil {
 		t.Fatalf("delete missing local object should be idempotent: %v", err)
+	}
+}
+
+func TestDeleteLocalAttachmentObjectRejectsOutsideAndTraversalPaths(t *testing.T) {
+	parent := t.TempDir()
+	uploadRoot := filepath.Join(parent, "uploads")
+	if err := os.MkdirAll(uploadRoot, 0o700); err != nil {
+		t.Fatalf("create upload root failed: %v", err)
+	}
+	outside := filepath.Join(parent, "outside.txt")
+	if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
+		t.Fatalf("write outside file failed: %v", err)
+	}
+
+	for _, path := range []string{outside, filepath.Join(uploadRoot, "..", "outside.txt"), uploadRoot} {
+		if err := deleteLocalAttachmentObject(path, uploadRoot); err == nil {
+			t.Fatalf("expected unsafe local attachment path to be rejected: %s", path)
+		}
+	}
+	if err := deleteLocalAttachmentObject(outside, ""); err == nil {
+		t.Fatal("expected empty upload root to be rejected")
+	}
+	if content, err := os.ReadFile(outside); err != nil || string(content) != "keep" {
+		t.Fatalf("outside file was modified: content=%q err=%v", string(content), err)
+	}
+}
+
+func TestDeleteLocalAttachmentObjectRejectsSymlinkEscape(t *testing.T) {
+	parent := t.TempDir()
+	uploadRoot := filepath.Join(parent, "uploads")
+	outsideDir := filepath.Join(parent, "outside")
+	if err := os.MkdirAll(uploadRoot, 0o700); err != nil {
+		t.Fatalf("create upload root failed: %v", err)
+	}
+	if err := os.MkdirAll(outsideDir, 0o700); err != nil {
+		t.Fatalf("create outside directory failed: %v", err)
+	}
+	outside := filepath.Join(outsideDir, "keep.txt")
+	if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
+		t.Fatalf("write outside file failed: %v", err)
+	}
+	link := filepath.Join(uploadRoot, "escape")
+	if err := os.Symlink(outsideDir, link); err != nil {
+		t.Skipf("symlink is unavailable: %v", err)
+	}
+
+	if err := deleteLocalAttachmentObject(filepath.Join(link, "keep.txt"), uploadRoot); err == nil {
+		t.Fatal("expected symlink escape to be rejected")
+	}
+	if err := deleteLocalAttachmentObject(filepath.Join(link, "missing.txt"), uploadRoot); err == nil {
+		t.Fatal("expected missing target below symlink escape to be rejected")
+	}
+	if content, err := os.ReadFile(outside); err != nil || string(content) != "keep" {
+		t.Fatalf("outside file was modified: content=%q err=%v", string(content), err)
+	}
+}
+
+func TestAttachmentSignURLRejectsSameTenantRecordOutsideDataScope(t *testing.T) {
+	denied := errors.New("same tenant, different department")
+	called := false
+	service := &sAttachment{
+		checkCreatorAccess: func(_ context.Context, _ gdb.TX, tableName, alias string, id int64) error {
+			called = true
+			if tableName != "sys_attachment" || alias != "a" || id != 42 {
+				t.Fatalf("unexpected data-scope target: table=%s alias=%s id=%d", tableName, alias, id)
+			}
+			return denied
+		},
+	}
+	request := &ghttp.Request{Request: httptest.NewRequest("GET", "/admin/attachment/sign-url?id=42", nil)}
+	request.SetCtx(bizctx.WithValues(request.GetCtx(), bizctx.Values{TenantID: "tenant-a"}))
+
+	_, err := service.loadAuthorizedAttachmentSignTargetTx(request.Context(), nil, "tenant-a", 42)
+	if !errors.Is(err, denied) {
+		t.Fatalf("expected data-scope denial, got %v", err)
+	}
+	if !called {
+		t.Fatal("expected attachment creator data-scope check")
 	}
 }

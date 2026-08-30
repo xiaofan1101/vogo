@@ -8,6 +8,9 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
 )
 
 type tenantScope struct {
@@ -20,10 +23,12 @@ var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 
 var tenantScopedTables = []string{
 	"admin_user",
+	"admin_user_data_scope",
 	"admin_role",
 	"admin_user_role",
 	"admin_menu",
 	"admin_role_menu",
+	"admin_role_dept",
 	"admin_dept",
 	"admin_post",
 	"sys_dict_type",
@@ -37,6 +42,7 @@ var tenantScopedTables = []string{
 	"sys_cron_log",
 	"sys_security_account_lock",
 	"admin_notice",
+	"admin_notice_recipient",
 	"tenant_member_level",
 	"tenant_member",
 	"tenant_member_points_log",
@@ -133,11 +139,13 @@ func setTenantScopeTx(ctx context.Context, tx gdb.TX, tenantId, schemaName strin
 
 func (s *sTenant) getTenantScope(ctx context.Context, tenantId string) (tenantScope, error) {
 	tenantId = normalizeTenantId(tenantId)
+	tenantColumns := dao.Tenant.Columns()
 	var scope tenantScope
-	err := g.DB().Ctx(ctx).Raw(
-		"SELECT id, schema_mode, schema_name FROM public.tenant WHERE id = $1 AND deleted_at IS NULL",
-		tenantId,
-	).Scan(&scope)
+	err := dao.Tenant.Ctx(ctx).Schema("public").
+		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName).
+		Where(tenantColumns.Id, tenantId).
+		WhereNull(tenantColumns.DeletedAt).
+		Scan(&scope)
 	if err != nil {
 		return tenantScope{}, err
 	}
@@ -159,7 +167,7 @@ func (s *sTenant) QualifiedTable(ctx context.Context, tenantId, table string) (s
 	return tenantQualifiedTable(schemaName, table)
 }
 
-func (s *sTenant) WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context) error) error {
+func (s *sTenant) WithTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
 	scope, err := s.getTenantScope(ctx, tenantId)
 	if err != nil {
 		return err
@@ -169,26 +177,43 @@ func (s *sTenant) WithTenantContext(ctx context.Context, tenantId string, fn fun
 		return err
 	}
 
-	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequired}, func(ctx context.Context, tx gdb.TX) error {
 		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
 			return err
 		}
-		return fn(ctx)
+		return fn(ctx, tx)
+	})
+}
+
+// WithNewTenantContext 始终开启独立的租户事务，用于外部副作用完成后的短时数据库收尾。
+func (s *sTenant) WithNewTenantContext(ctx context.Context, tenantId string, fn func(ctx context.Context, tx gdb.TX) error) error {
+	scope, err := s.getTenantScope(ctx, tenantId)
+	if err != nil {
+		return err
+	}
+	schemaName, err := resolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
+	if err != nil {
+		return err
+	}
+
+	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+			return err
+		}
+		return fn(ctx, tx)
 	})
 }
 
 func (s *sTenant) listTenantScopes(ctx context.Context, enabledOnly bool) ([]tenantScope, error) {
+	tenantColumns := dao.Tenant.Columns()
 	var scopes []tenantScope
-	where := "deleted_at IS NULL"
+	scopeModel := dao.Tenant.Ctx(ctx).Schema("public").
+		Fields(tenantColumns.Id, tenantColumns.SchemaMode, tenantColumns.SchemaName).
+		WhereNull(tenantColumns.DeletedAt)
 	if enabledOnly {
-		where = "status = 1 AND " + where
+		scopeModel = scopeModel.Where(do.Tenant{Status: 1})
 	}
-	err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(
-		`SELECT id, schema_mode, schema_name
-		   FROM public.tenant
-		  WHERE %s
-		  ORDER BY id ASC`, where,
-	)).Scan(&scopes)
+	err := scopeModel.Order("id ASC").Scan(&scopes)
 	if err != nil {
 		return nil, err
 	}

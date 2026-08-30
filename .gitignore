@@ -85,3 +85,4 @@ skills-lock.json
 .atomcode
 datalog
 .playwright-mcp
+.playwright-cli

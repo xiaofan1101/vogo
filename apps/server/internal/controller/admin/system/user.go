@@ -2,8 +2,9 @@ package system
 
 import (
 	"context"
-	"fmt"
 
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/system"
@@ -20,17 +21,25 @@ type cUser struct{}
 func (c *cUser) GetUserInfo(ctx context.Context, req *v1.GetUserInfoReq) (res *v1.GetUserInfoRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	return service.User().GetUserInfo(ctx, userId)
+	output, err := service.User().GetUserInfo(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+	return mapUserInfoOutput(output), nil
 }
 
 // List 获取用户列表
 func (c *cUser) List(ctx context.Context, req *v1.UserListReq) (res *v1.UserListRes, err error) {
-	return service.User().List(ctx, req)
+	output, err := service.User().List(ctx, mapUserListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapUserListOutput(output), nil
 }
 
 // Edit 创建或更新用户
 func (c *cUser) Edit(ctx context.Context, req *v1.UserEditReq) (res *v1.UserEditRes, err error) {
-	err = service.User().Edit(ctx, req)
+	err = service.User().Edit(ctx, mapUserEditInput(req))
 	return &v1.UserEditRes{}, err
 }
 
@@ -53,26 +62,25 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 }
 
 func (c *cUser) ExportCSV(ctx context.Context, req *v1.UserCSVExportReq) (*v1.UserCSVExportRes, error) {
-	content, err := service.User().ExportCSV(ctx, model.UserCSVExportInput{
+	r := ghttp.RequestFromCtx(ctx)
+	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	r.Response.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
+	err := service.User().ExportCSV(ctx, model.UserCSVExportInput{
 		Username:        req.Username,
 		RealName:        req.RealName,
 		DeptId:          req.DeptId,
 		Status:          req.Status,
 		EffectiveStatus: req.EffectiveStatus,
-	})
+	}, r.Response.BufferWriter)
 	if err != nil {
 		return nil, err
 	}
-	r := ghttp.RequestFromCtx(ctx)
-	r.Response.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	r.Response.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
-	r.Response.Write(content)
 	return nil, nil
 }
 
 func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.UserCSVImportRes, error) {
 	if req.File == nil {
-		return nil, fmt.Errorf("请选择 CSV 文件")
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择 CSV 文件")
 	}
 	file, err := req.File.Open()
 	if err != nil {

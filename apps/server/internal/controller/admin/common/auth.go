@@ -3,12 +3,16 @@ package common
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
-	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	v1 "vogo/api/admin/common"
+	"vogo/internal/model"
+	"vogo/internal/security/requestorigin"
 	"vogo/internal/service"
 	"vogo/utility"
 )
@@ -17,37 +21,30 @@ var Auth = cAuth{}
 
 type cAuth struct{}
 
+const refreshTokenCookieName = "jwt"
+
 // Login 用户登录
 func (c *cAuth) Login(ctx context.Context, req *v1.LoginReq) (res *v1.LoginRes, err error) {
-	res, err = service.Auth().Login(ctx, req)
-	if err != nil {
-		return
-	}
-
-	// 生成 RefreshToken 并设置到 Cookie
-	r := ghttp.RequestFromCtx(ctx)
-	refreshToken, maxAge, err := service.Auth().GenerateRefreshToken(ctx, res.UserId, res.TenantId, res.SessionId)
+	output, err := service.Auth().Login(ctx, model.LoginInput{Username: req.Username, Password: req.Password, TenantID: req.TenantId})
 	if err != nil {
 		return nil, err
 	}
-
-	r.Cookie.SetHttpCookie(&http.Cookie{
-		Name:     "jwt",
-		Value:    refreshToken,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   maxAge,
-	})
-
-	return
+	r := ghttp.RequestFromCtx(ctx)
+	r.Cookie.SetHttpCookie(newRefreshTokenCookie(output.RefreshToken, output.RefreshMaxAge))
+	return &v1.LoginRes{
+		UserId: output.UserID, TenantId: output.TenantID, Username: output.Username, RealName: output.RealName,
+		Avatar: output.Avatar, Roles: output.Roles, AccessToken: output.AccessToken,
+		MustChangePassword: output.MustChangePassword, SessionId: output.SessionID,
+	}, nil
 }
 
 // RefreshToken 刷新 Token
 func (c *cAuth) RefreshToken(ctx context.Context, req *v1.RefreshTokenReq) (res *v1.RefreshTokenRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
-	refreshTokenStr := r.Cookie.Get("jwt").String()
+	if err = validateRefreshRequestOrigin(ctx, r); err != nil {
+		return nil, err
+	}
+	refreshTokenStr := r.Cookie.Get(refreshTokenCookieName).String()
 
 	newAccessToken, err := service.Auth().RefreshToken(ctx, refreshTokenStr)
 	if err != nil {
@@ -63,29 +60,51 @@ func (c *cAuth) RefreshToken(ctx context.Context, req *v1.RefreshTokenReq) (res 
 // Logout 退出登录
 func (c *cAuth) Logout(ctx context.Context, req *v1.LogoutReq) (res *v1.LogoutRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
-	r.Cookie.SetHttpCookie(&http.Cookie{
-		Name:     "jwt",
-		Value:    "",
+	refreshToken := r.Cookie.Get(refreshTokenCookieName).String()
+
+	// 登出接口是幂等的：优先使用 AccessToken，无可用 AccessToken 时使用 HttpOnly 刷新 Cookie 定位会话。
+	if tenantID, userID, ok := logoutSessionIdentity(ctx, r.GetHeader("Authorization"), refreshToken); ok {
+		if removeErr := service.Online().RemoveSession(ctx, tenantID, userID); removeErr != nil {
+			return nil, removeErr
+		}
+	}
+	r.Cookie.SetHttpCookie(newRefreshTokenCookie("", -1))
+
+	return &v1.LogoutRes{}, nil
+}
+
+func logoutSessionIdentity(ctx context.Context, authHeader, refreshToken string) (tenantID string, userID int64, ok bool) {
+	parts := strings.Fields(authHeader)
+	if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+		if claims, err := utility.ParseAccessToken(ctx, parts[1]); err == nil {
+			return claims.TenantId, claims.UserId, true
+		}
+	}
+	if claims, err := utility.ParseRefreshToken(ctx, refreshToken); err == nil && len(claims.Audience) == 1 {
+		if parsedUserID, parseErr := strconv.ParseInt(claims.Subject, 10, 64); parseErr == nil && parsedUserID > 0 {
+			return claims.Audience[0], parsedUserID, true
+		}
+	}
+	return "", 0, false
+}
+
+func validateRefreshRequestOrigin(ctx context.Context, request *ghttp.Request) error {
+	if request == nil || !requestorigin.IsTrustedRequest(ctx, request.Request) {
+		return gerror.NewCode(gcode.CodeSecurityReason, "刷新令牌请求来源不受信任")
+	}
+	return nil
+}
+
+func newRefreshTokenCookie(value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     refreshTokenCookieName,
+		Value:    value,
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		MaxAge:   -1,
-	})
-
-	// 登出接口是幂等的：无 token 时只清 Cookie；有 token 时顺手清理在线会话。
-	authHeader := r.GetHeader("Authorization")
-	parts := strings.SplitN(authHeader, " ", 2)
-	if len(parts) == 2 && parts[0] == "Bearer" {
-		claims, parseErr := utility.ParseAccessToken(ctx, parts[1])
-		if parseErr == nil {
-			if removeErr := service.Online().RemoveSession(ctx, claims.TenantId, claims.UserId); removeErr != nil {
-				g.Log().Warningf(ctx, "移除在线会话失败: %v", removeErr)
-			}
-		}
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   maxAge,
 	}
-
-	return &v1.LogoutRes{}, nil
 }
 
 // GetAccessCodes 获取权限码

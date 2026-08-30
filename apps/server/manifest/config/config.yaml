@@ -1,14 +1,22 @@
 server:
   address: ":8888"
-  openapiPath: "/api.json"
-  swaggerPath: "/swagger"
+  # /api.json 与 /swagger 由内置的生成契约提供，关闭 GoFrame 运行时自动推导。
+  openapiPath: ""
+  swaggerPath: ""
+  cors:
+    # 仅填写需要跨域访问 API 的前端 Origin；同源请求自动允许，禁止使用 *。
+    # 生产环境也可用 VOGO_CORS_ALLOWED_ORIGINS（逗号分隔）覆盖。
+    allowedOrigins:
+      - "http://localhost:5666"
+      - "http://127.0.0.1:5666"
 
 database:
   default:
     type: "pgsql"
     host: "127.0.0.1"
     port: "5432"
-    user: "postgres"
+    # Server 请求只使用受限角色；生产环境通过密钥管理覆盖密码。
+    user: "vogo_app"
     pass: "123456"
     name: "vogo"
     timezone: "Asia/Shanghai"
@@ -17,6 +25,7 @@ database:
     updatedAt: "updated_at"
     deletedAt: "deleted_at"
   admin:
+    # 仅供初始化、迁移和受控管理操作，不得作为 Server 默认连接。
     type: "pgsql"
     host: "127.0.0.1"
     port: "5432"
@@ -127,12 +136,19 @@ tenant:
   defaultTenantId: "default"
   backupPath: "./storage/backups"
 
+security:
+  outboundHttp:
+    # S3/MinIO/OSS 端点默认只能解析到公网地址。私网对象存储必须由平台运维在这里显式放行；
+    # 该配置只从服务端启动配置读取，不能由租户动态配置覆盖。
+    allowedPrivateOrigins: []
+    allowedPrivateCidrs: []
+    timeoutSeconds: 30
+
 upload:
   driver: "local"
   maxSizeMb: 100
   allowedExt: ".jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip"
   localPath: "./resource/upload"
-  publicPrefix: "/api/v1/upload"
   s3:
     endpoint: ""
     bucket: ""
@@ -159,8 +175,10 @@ upload:
 jwt:
   accessSecret: "vogo-access-secret-key-change-in-production"
   refreshSecret: "vogo-refresh-secret-key-change-in-production"
+  memberAccessSecret: "vogo-member-access-secret-key-change-in-production"
   accessExpire: 7200
   refreshExpire: 604800
+  memberAccessExpire: 7200
 
 logger:
   path: "./logs"

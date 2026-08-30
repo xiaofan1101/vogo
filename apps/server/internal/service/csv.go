@@ -12,26 +12,58 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
 
+	"vogo/internal/consts"
 	"vogo/internal/model"
 )
 
 const maxCSVImportBytes = 5 << 20
 
+type csvDownloadWriter struct {
+	output io.Writer
+	writer *csv.Writer
+}
+
+func newCSVDownloadWriter(output io.Writer) (*csvDownloadWriter, error) {
+	if output == nil {
+		return nil, fmt.Errorf("CSV 输出不能为空")
+	}
+	if _, err := output.Write([]byte{0xEF, 0xBB, 0xBF}); err != nil {
+		return nil, err
+	}
+	return &csvDownloadWriter{output: output, writer: csv.NewWriter(output)}, nil
+}
+
+func (w *csvDownloadWriter) Write(row []string) error {
+	safeRow := make([]string, len(row))
+	for index, value := range row {
+		safeRow[index] = neutralizeCSVFormula(value)
+	}
+	return w.writer.Write(safeRow)
+}
+
+func (w *csvDownloadWriter) Flush() error {
+	w.writer.Flush()
+	if err := w.writer.Error(); err != nil {
+		return err
+	}
+	if flusher, ok := w.output.(interface{ Flush() }); ok {
+		flusher.Flush()
+	}
+	return nil
+}
+
 func encodeCSVForDownload(rows [][]string) ([]byte, error) {
 	var buffer bytes.Buffer
-	buffer.Write([]byte{0xEF, 0xBB, 0xBF})
-	writer := csv.NewWriter(&buffer)
+	writer, err := newCSVDownloadWriter(&buffer)
+	if err != nil {
+		return nil, err
+	}
 	for _, row := range rows {
-		safeRow := make([]string, len(row))
-		for index, value := range row {
-			safeRow[index] = neutralizeCSVFormula(value)
-		}
-		if err := writer.Write(safeRow); err != nil {
+		if err := writer.Write(row); err != nil {
 			return nil, err
 		}
 	}
-	writer.Flush()
-	if err := writer.Error(); err != nil {
+	if err := writer.Flush(); err != nil {
 		return nil, err
 	}
 	return buffer.Bytes(), nil
@@ -125,6 +157,10 @@ func safeCSVWriteError(err error) error {
 		return fmt.Errorf("写入失败")
 	}
 	return err
+}
+
+func csvImportClientError(err error) error {
+	return gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "CSV 文件格式无效")
 }
 
 func neutralizeCSVFormula(value string) string {

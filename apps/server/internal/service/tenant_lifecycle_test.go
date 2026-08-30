@@ -31,3 +31,16 @@ func TestTenantArchivePurgeAfter(t *testing.T) {
 		t.Assert(tenantArchivePurgeAfter(now), now.AddDate(0, 0, 30))
 	})
 }
+
+func TestTenantTimeORMConversionKeepsUTCAPIFormat(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		value, err := parseTenantGTime("2026-08-30T08:30:00+08:00")
+		t.AssertNil(err)
+		t.Assert(formatTenantGTime(value), "2026-08-30T00:30:00Z")
+
+		empty, err := parseTenantGTime("")
+		t.AssertNil(err)
+		t.AssertNil(empty)
+		t.Assert(formatTenantGTime(empty), "")
+	})
+}

@@ -8,9 +8,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/lib/pq"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
@@ -62,8 +62,7 @@ func (s *sAppConfig) List(ctx context.Context, in model.AppConfigListInput) (*mo
 
 // Edit 创建或更新应用配置项
 func (s *sAppConfig) Edit(ctx context.Context, in model.AppConfigEditInput) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	userId := bizctx.UserID(ctx)
 	configKey := strings.TrimSpace(in.ConfigKey)
 	if isInternalAppConfigKey(configKey) {
 		return internalAppConfigAccessError()
@@ -129,8 +128,7 @@ func (s *sAppConfig) Edit(ctx context.Context, in model.AppConfigEditInput) erro
 
 // Delete 删除应用配置项
 func (s *sAppConfig) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	userId := bizctx.UserID(ctx)
 	reserved, err := dao.AppConfig.Ctx(ctx).WhereIn("id", ids).
 		Where("LEFT(LOWER(config_key), ?) = ?", internalAppConfigPrefixLength, internalAppConfigPrefix).Count()
 	if err != nil {

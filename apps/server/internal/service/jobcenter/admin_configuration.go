@@ -114,7 +114,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 		var existing entity.AgentConfiguration
 		if err := optionalScanError(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{Id: input.Id, TenantId: tenantID, AgentType: taskAgentType}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&existing)); err != nil {
+			LockUpdate().Scan(&existing)); err != nil {
 			return err
 		}
 		if existing.Id == 0 {
@@ -124,7 +124,7 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
 				Where(do.JobDefinition{TenantId: tenantID, RuntimeEnvironmentId: existing.RuntimeEnvironmentId}).
 				WhereIn("handler_type", []string{"command", "shell", "python", "nodejs", "php", "powershell"}).
-				Where("deleted_at IS NULL").Count()
+				Count()
 			if err != nil {
 				return err
 			}

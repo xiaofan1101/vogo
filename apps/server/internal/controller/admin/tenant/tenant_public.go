@@ -13,5 +13,9 @@ type cTenantPublic struct{}
 
 // Config 获取租户公开配置
 func (c *cTenantPublic) Config(ctx context.Context, req *v1.TenantPublicConfigReq) (res *v1.TenantPublicConfigRes, err error) {
-	return service.Tenant().PublicConfig(ctx, req)
+	output, err := service.Tenant().PublicConfig(ctx, tenantPublicConfigInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return tenantPublicConfigResponse(output), nil
 }

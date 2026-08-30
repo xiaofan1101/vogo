@@ -18,17 +18,25 @@ type cMenu struct{}
 func (c *cMenu) GetAllMenus(ctx context.Context, req *v1.GetAllMenusReq) (res v1.GetAllMenusRes, err error) {
 	r := ghttp.RequestFromCtx(ctx)
 	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	return service.Menu().GetAllMenus(ctx, userId)
+	items, err := service.Menu().GetAllMenus(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+	return mapMenuItems(items), nil
 }
 
 // List 获取菜单管理列表
 func (c *cMenu) List(ctx context.Context, req *v1.MenuListReq) (res v1.MenuListRes, err error) {
-	return service.Menu().List(ctx)
+	items, err := service.Menu().List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return mapMenuListItems(items), nil
 }
 
 // Edit 创建或更新菜单
 func (c *cMenu) Edit(ctx context.Context, req *v1.MenuEditReq) (res *v1.MenuEditRes, err error) {
-	err = service.Menu().Edit(ctx, req)
+	err = service.Menu().Edit(ctx, mapMenuEditInput(req))
 	return &v1.MenuEditRes{}, err
 }
 

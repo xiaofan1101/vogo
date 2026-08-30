@@ -17,10 +17,13 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/commerce"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -56,6 +59,7 @@ type paymentCallbackSignPayload struct {
 var (
 	commerceService          = &sCommerce{}
 	orderNoTenantSanitizer   = regexp.MustCompile(`[^A-Za-z0-9]+`)
+	refundRequestIDPattern   = regexp.MustCompile(`^[A-Za-z0-9_-]{16,32}$`)
 	commerceDefaultStartTime = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
 )
 
@@ -64,10 +68,7 @@ func Commerce() *sCommerce {
 }
 
 func ctxUserId(ctx context.Context) int64 {
-	if r := ghttp.RequestFromCtx(ctx); r != nil {
-		return r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	}
-	return 0
+	return bizctx.UserID(ctx)
 }
 
 func buildCommerceOrderNo(tenantId string, now time.Time, seq int64) string {
@@ -154,11 +155,30 @@ func validateRefundAmountCents(amount, paidAmount, refundedAmount int64) error {
 	return nil
 }
 
+func validateRefundRequestID(requestID string) error {
+	if !refundRequestIDPattern.MatchString(strings.TrimSpace(requestID)) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款请求号格式无效")
+	}
+	return nil
+}
+
 func reconcilePaymentStatus(orderAmount, paymentAmount int64, orderStatus int) string {
 	if orderStatus == commerceOrderStatusPaid && orderAmount == paymentAmount {
 		return "matched"
 	}
 	return "mismatch"
+}
+
+func normalizeCommerceReconcileWindow(offset, limit int) (int, int) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		limit = 20
+	} else if limit > 100 {
+		limit = 100
+	}
+	return offset, limit
 }
 
 func normalizeCommerceInvoiceStatus(status string) (string, error) {
@@ -248,127 +268,106 @@ func canTransitCommerceContractStatus(from, to string) bool {
 	}
 }
 
-func (s *sCommerce) SubscriptionList(ctx context.Context, req *v1.CommerceSubscriptionListReq) (*v1.CommerceSubscriptionListRes, error) {
-	where := "ts.deleted_at IS NULL"
-	args := []interface{}{}
-	argIdx := 1
+func (s *sCommerce) SubscriptionList(ctx context.Context, req *model.CommerceSubscriptionListInput) (*model.CommerceSubscriptionListOutput, error) {
+	query := dao.TenantSubscription.Ctx(ctx).Schema("public").As("ts").WhereNull("ts.deleted_at")
 	if req.TenantId != "" {
-		where += fmt.Sprintf(" AND ts.tenant_id = $%d", argIdx)
-		args = append(args, req.TenantId)
-		argIdx++
+		query = query.Where("ts.tenant_id", req.TenantId)
 	}
 	if req.Status != "" {
-		where += fmt.Sprintf(" AND ts.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
+		query = query.Where("ts.status", req.Status)
 	}
-
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_subscription ts WHERE "+where, args...).Value()
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
-
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT ts.id, ts.tenant_id, COALESCE(t.name, '') AS tenant_name,
-		       ts.package_id, COALESCE(tp.name, '') AS package_name, ts.status,
-		       COALESCE(to_char(ts.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS start_at,
-		       COALESCE(to_char(ts.expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at,
-		       ts.auto_renew, COALESCE(to_char(ts.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_subscription ts
-		  LEFT JOIN public.tenant t ON t.id = ts.tenant_id
-		  LEFT JOIN public.tenant_package tp ON tp.id = ts.package_id
-		 WHERE %s
-		 ORDER BY ts.created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var items []v1.CommerceSubscriptionItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	var items []model.CommerceSubscriptionItem
+	if err = query.
+		LeftJoin("public.tenant", "t", "t.id = ts.tenant_id").
+		LeftJoin("public.tenant_package", "tp", "tp.id = ts.package_id").
+		Fields(`ts.id, ts.tenant_id, COALESCE(t.name, '') AS tenant_name,
+			ts.package_id, COALESCE(tp.name, '') AS package_name, ts.status,
+			COALESCE(to_char(ts.start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS start_at,
+			COALESCE(to_char(ts.expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at,
+			ts.auto_renew, COALESCE(to_char(ts.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		OrderDesc("ts.created_at").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CommerceSubscriptionItem{}
+		items = []model.CommerceSubscriptionItem{}
 	}
-	return &v1.CommerceSubscriptionListRes{Items: items, Total: totalVal.Int()}, nil
+	return &model.CommerceSubscriptionListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) OrderList(ctx context.Context, req *v1.CommerceOrderListReq) (*v1.CommerceOrderListRes, error) {
-	where := "o.deleted_at IS NULL"
-	args := []interface{}{}
-	argIdx := 1
+func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListInput) (*model.CommerceOrderListOutput, error) {
+	query := dao.TenantOrder.Ctx(ctx).Schema("public").As("o").WhereNull("o.deleted_at")
 	if req.TenantId != "" {
-		where += fmt.Sprintf(" AND o.tenant_id = $%d", argIdx)
-		args = append(args, req.TenantId)
-		argIdx++
+		query = query.Where("o.tenant_id", req.TenantId)
 	}
 	if req.Status > 0 {
-		where += fmt.Sprintf(" AND o.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
+		query = query.Where("o.status", req.Status)
 	}
 	if req.OrderNo != "" {
-		where += fmt.Sprintf(" AND o.order_no ILIKE $%d", argIdx)
-		args = append(args, "%"+req.OrderNo+"%")
-		argIdx++
+		query = query.Where("o.order_no ILIKE ?", "%"+req.OrderNo+"%")
 	}
-
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_order o WHERE "+where, args...).Value()
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
-
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT o.id, o.order_no, o.tenant_id, COALESCE(t.name, '') AS tenant_name,
-		       o.package_id, COALESCE(tp.name, '') AS package_name, o.subject,
-		       o.amount_cents, o.currency, o.months, o.status, o.pay_method,
-		       COALESCE(to_char(o.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
-		       COALESCE(to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_order o
-		  LEFT JOIN public.tenant t ON t.id = o.tenant_id
-		  LEFT JOIN public.tenant_package tp ON tp.id = o.package_id
-		 WHERE %s
-		 ORDER BY o.created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var items []v1.CommerceOrderItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	var items []model.CommerceOrderItem
+	if err = query.
+		LeftJoin("public.tenant", "t", "t.id = o.tenant_id").
+		LeftJoin("public.tenant_package", "tp", "tp.id = o.package_id").
+		Fields(`o.id, o.order_no, o.tenant_id, COALESCE(t.name, '') AS tenant_name,
+			o.package_id, COALESCE(tp.name, '') AS package_name, o.subject,
+			o.amount_cents, o.currency, o.months, o.status, o.pay_method,
+			COALESCE(to_char(o.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
+			COALESCE(to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		OrderDesc("o.created_at").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CommerceOrderItem{}
+		items = []model.CommerceOrderItem{}
 	}
-	return &v1.CommerceOrderListRes{Items: items, Total: totalVal.Int()}, nil
+	return &model.CommerceOrderListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreateReq) (*v1.CommerceOrderCreateRes, error) {
-	var target struct {
-		TenantId          string `json:"tenant_id"`
-		TenantName        string `json:"tenant_name"`
-		PackageId         string `json:"package_id"`
-		PackageName       string `json:"package_name"`
-		MonthlyPriceCents int64  `json:"monthly_price_cents"`
+func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCreateInput) (*model.CommerceOrderCreateOutput, error) {
+	var tenant struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT t.id AS tenant_id, t.name AS tenant_name,
-		       tp.id AS package_id, tp.name AS package_name, COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents
-		  FROM public.tenant t
-		  JOIN public.tenant_package tp ON tp.id = $2 AND tp.deleted_at IS NULL
-		 WHERE t.id = $1 AND t.deleted_at IS NULL
-	`, req.TenantId, req.PackageId).Scan(&target); err != nil {
+	if err := dao.Tenant.Ctx(ctx).Schema("public").
+		Fields("id, name").
+		Where(do.Tenant{Id: req.TenantId}).
+		WhereNull("deleted_at").
+		Scan(&tenant); err != nil {
 		return nil, err
 	}
-	if target.TenantId == "" {
+	var tenantPackage struct {
+		Id                string `json:"id"`
+		Name              string `json:"name"`
+		MonthlyPriceCents int64  `json:"monthly_price_cents"`
+	}
+	if err := dao.TenantPackage.Ctx(ctx).Schema("public").
+		Fields("id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents").
+		Where(do.TenantPackage{Id: req.PackageId}).
+		WhereNull("deleted_at").
+		Scan(&tenantPackage); err != nil {
+		return nil, err
+	}
+	if tenant.Id == "" || tenantPackage.Id == "" {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户或套餐不存在")
 	}
 
 	unitAmount := req.UnitAmountCents
 	if unitAmount == 0 {
-		unitAmount = target.MonthlyPriceCents
+		unitAmount = tenantPackage.MonthlyPriceCents
 	}
 	amount, err := calculateOrderAmountCents(unitAmount, req.Months)
 	if err != nil {
@@ -378,20 +377,20 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *v1.CommerceOrderCreate
 	now := time.Now().UTC()
 	id := fmt.Sprintf("%d", utility.GenID())
 	orderNo := buildCommerceOrderNo(req.TenantId, now, utility.GenID()%1000000)
-	subject := normalizeCommerceSubject(req.Subject, target.TenantName, target.PackageName, req.Months)
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO public.tenant_order
-			(id, order_no, tenant_id, package_id, subject, amount_cents, currency, months, status, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
-	`, id, orderNo, req.TenantId, req.PackageId, subject, amount, normalizeCommerceCurrency(req.Currency), req.Months, commerceOrderStatusPending, ctxUserId(ctx), now)
+	subject := normalizeCommerceSubject(req.Subject, tenant.Name, tenantPackage.Name, req.Months)
+	_, err = dao.TenantOrder.Ctx(ctx).Schema("public").Data(do.TenantOrder{
+		Id: id, OrderNo: orderNo, TenantId: req.TenantId, PackageId: req.PackageId,
+		Subject: subject, AmountCents: amount, Currency: normalizeCommerceCurrency(req.Currency),
+		Months: req.Months, Status: commerceOrderStatusPending, CreatedBy: ctxUserId(ctx),
+	}).Insert()
 	if err != nil {
 		return nil, err
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_order", "create", id, nil, req)
-	return &v1.CommerceOrderCreateRes{Id: id, OrderNo: orderNo, AmountCents: amount}, nil
+	return &model.CommerceOrderCreateOutput{Id: id, OrderNo: orderNo, AmountCents: amount}, nil
 }
 
-func (s *sCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (*v1.CommerceOrderPayRes, error) {
+func (s *sCommerce) OrderPay(ctx context.Context, req *model.CommerceOrderPayInput) (*model.CommerceOrderPayOutput, error) {
 	providerCfg, err := paymentProviderConfigFromCtx(ctx, req.Provider)
 	if err != nil {
 		return nil, err
@@ -417,12 +416,13 @@ func (s *sCommerce) OrderPay(ctx context.Context, req *v1.CommerceOrderPayReq) (
 	return result, nil
 }
 
-func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string) (*v1.CommerceOrderPayRes, error) {
+func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider, providerTradeNo string) (*model.CommerceOrderPayOutput, error) {
 	callbackKey, err := normalizePaymentCallbackKey(provider, providerTradeNo)
 	if err != nil {
 		return nil, err
 	}
-	var result v1.CommerceOrderPayRes
+	var result model.CommerceOrderPayOutput
+	// 订单支付包含行锁、幂等 ON CONFLICT 以及多表原子更新，ORM 无法清晰表达该事务语义，保留参数化 Raw SQL。
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
 			Id          string `json:"id"`
@@ -532,16 +532,16 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 	return &result, nil
 }
 
-func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider, orderNo, providerTradeNo string, amountCents int64) (*v1.CommerceOrderPayRes, error) {
+func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider, orderNo, providerTradeNo string, amountCents int64) (*model.CommerceOrderPayOutput, error) {
 	var order struct {
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, amount_cents
-		  FROM public.tenant_order
-		 WHERE order_no = $1 AND deleted_at IS NULL
-	`, strings.TrimSpace(orderNo)).Scan(&order); err != nil {
+	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+		Fields("id, amount_cents").
+		Where(do.TenantOrder{OrderNo: strings.TrimSpace(orderNo)}).
+		WhereNull("deleted_at").
+		Scan(&order); err != nil {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -553,118 +553,149 @@ func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider,
 	return s.completeOrderPayment(ctx, order.Id, provider, providerTradeNo)
 }
 
-func (s *sCommerce) PaymentChannelList(ctx context.Context, req *v1.CommercePaymentChannelListReq) (*v1.CommercePaymentChannelListRes, error) {
+func (s *sCommerce) PaymentChannelList(ctx context.Context, req *model.CommercePaymentChannelListInput) (*model.CommercePaymentChannelListOutput, error) {
 	providers := enabledPaymentProviderConfigs(ctx)
-	items := make([]v1.CommercePaymentChannelItem, 0, len(providers))
+	items := make([]model.CommercePaymentChannelItem, 0, len(providers))
 	for _, provider := range providers {
-		items = append(items, v1.CommercePaymentChannelItem{
+		items = append(items, model.CommercePaymentChannelItem{
 			Code:          provider.Code,
 			Name:          provider.Name,
 			ManualConfirm: provider.ManualConfirm,
 		})
 	}
-	return &v1.CommercePaymentChannelListRes{Items: items}, nil
+	return &model.CommercePaymentChannelListOutput{Items: items}, nil
 }
 
-func (s *sCommerce) PaymentList(ctx context.Context, req *v1.CommercePaymentListReq) (*v1.CommercePaymentListRes, error) {
-	where := "1=1"
-	args := []interface{}{}
-	argIdx := 1
+func (s *sCommerce) PaymentList(ctx context.Context, req *model.CommercePaymentListInput) (*model.CommercePaymentListOutput, error) {
+	query := dao.TenantPayment.Ctx(ctx).Schema("public").As("p")
 	if req.TenantId != "" {
-		where += fmt.Sprintf(" AND p.tenant_id = $%d", argIdx)
-		args = append(args, req.TenantId)
-		argIdx++
+		query = query.Where("p.tenant_id", req.TenantId)
 	}
 	if req.OrderId != "" {
-		where += fmt.Sprintf(" AND p.order_id = $%d", argIdx)
-		args = append(args, req.OrderId)
-		argIdx++
+		query = query.Where("p.order_id", req.OrderId)
 	}
 	if req.Provider != "" {
-		where += fmt.Sprintf(" AND p.provider = $%d", argIdx)
-		args = append(args, strings.ToLower(req.Provider))
-		argIdx++
+		query = query.Where("p.provider", strings.ToLower(req.Provider))
 	}
-
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_payment p WHERE "+where, args...).Value()
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT p.id, p.tenant_id, p.order_id, COALESCE(o.order_no, '') AS order_no,
-		       p.provider, p.provider_trade_no, p.amount_cents, p.status,
-		       COALESCE(to_char(p.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
-		       COALESCE(to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_payment p
-		  LEFT JOIN public.tenant_order o ON o.id = p.order_id
-		 WHERE %s
-		 ORDER BY p.created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var items []v1.CommercePaymentItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	var items []model.CommercePaymentItem
+	if err = query.
+		LeftJoin("public.tenant_order", "o", "o.id = p.order_id").
+		Fields(`p.id, p.tenant_id, p.order_id, COALESCE(o.order_no, '') AS order_no,
+			p.provider, p.provider_trade_no, p.amount_cents, p.status,
+			COALESCE(to_char(p.paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS paid_at,
+			COALESCE(to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		OrderDesc("p.created_at").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CommercePaymentItem{}
+		items = []model.CommercePaymentItem{}
 	}
-	return &v1.CommercePaymentListRes{Items: items, Total: totalVal.Int()}, nil
+	return &model.CommercePaymentListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) RefundList(ctx context.Context, req *v1.CommerceRefundListReq) (*v1.CommerceRefundListRes, error) {
-	where := "1=1"
-	args := []interface{}{}
-	argIdx := 1
+func (s *sCommerce) RefundList(ctx context.Context, req *model.CommerceRefundListInput) (*model.CommerceRefundListOutput, error) {
+	query := dao.TenantRefund.Ctx(ctx).Schema("public").As("r")
 	if req.TenantId != "" {
-		where += fmt.Sprintf(" AND r.tenant_id = $%d", argIdx)
-		args = append(args, req.TenantId)
-		argIdx++
+		query = query.Where("r.tenant_id", req.TenantId)
 	}
 	if req.OrderId != "" {
-		where += fmt.Sprintf(" AND r.order_id = $%d", argIdx)
-		args = append(args, req.OrderId)
-		argIdx++
+		query = query.Where("r.order_id", req.OrderId)
 	}
 	if req.Status != "" {
-		where += fmt.Sprintf(" AND r.status = $%d", argIdx)
-		args = append(args, req.Status)
-		argIdx++
+		query = query.Where("r.status", req.Status)
 	}
-
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_refund r WHERE "+where, args...).Value()
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT r.id, r.tenant_id, r.order_id, COALESCE(o.order_no, '') AS order_no,
-		       r.amount_cents, r.status, r.reason,
-		       COALESCE(to_char(r.refunded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS refunded_at,
-		       COALESCE(to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_refund r
-		  LEFT JOIN public.tenant_order o ON o.id = r.order_id
-		 WHERE %s
-		 ORDER BY r.created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var items []v1.CommerceRefundItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	var items []model.CommerceRefundItem
+	if err = query.
+		LeftJoin("public.tenant_order", "o", "o.id = r.order_id").
+		Fields(`r.id, r.tenant_id, r.order_id, COALESCE(o.order_no, '') AS order_no,
+			r.amount_cents, r.status, r.reason,
+			COALESCE(to_char(r.refunded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS refunded_at,
+			COALESCE(to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		OrderDesc("r.created_at").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CommerceRefundItem{}
+		items = []model.CommerceRefundItem{}
 	}
-	return &v1.CommerceRefundListRes{Items: items, Total: totalVal.Int()}, nil
+	return &model.CommerceRefundListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCreateReq) (*v1.CommerceRefundCreateRes, error) {
-	id := fmt.Sprintf("%d", utility.GenID())
-	status := "success"
+type commerceRefundPlan struct {
+	Id                string
+	TenantId          string
+	OrderId           string
+	OrderNo           string
+	Currency          string
+	AmountCents       int64
+	OrderAmountCents  int64
+	Reason            string
+	Provider          string
+	ProviderTradeNo   string
+	AlreadySuccessful bool
+}
+
+func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundCreateInput) (*model.CommerceRefundCreateOutput, error) {
+	if err := validateRefundRequestID(req.RequestId); err != nil {
+		return nil, err
+	}
+	plan, err := prepareCommerceRefund(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if !plan.AlreadySuccessful && isOfficialPaymentProvider(plan.Provider) {
+		providerCfg, err := paymentProviderConfigFromCtx(ctx, plan.Provider)
+		if err != nil {
+			g.Log().Errorf(ctx, "加载退款渠道配置失败 provider=%s refund_id=%s error=%s", plan.Provider, plan.Id, safelog.DiagnosticError(err))
+			return nil, err
+		}
+		if !providerCfg.Enabled {
+			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
+		}
+		if err := refundPaymentProvider(ctx, providerCfg, paymentProviderRefundRequest{
+			AmountCents:      plan.AmountCents,
+			OrderAmountCents: plan.OrderAmountCents,
+			OrderNo:          plan.OrderNo,
+			ProviderTradeNo:  plan.ProviderTradeNo,
+			RefundNo:         plan.Id,
+			Reason:           plan.Reason,
+			Currency:         plan.Currency,
+		}); err != nil {
+			g.Log().Errorf(ctx, "调用支付渠道退款失败 provider=%s refund_id=%s error=%s", plan.Provider, plan.Id, safelog.DiagnosticError(err))
+			// pending 记录和稳定 RefundNo 会保留；重试会用同一退款号调用渠道，
+			// 避免“渠道成功但本地未知”时生成第二笔退款。
+			return nil, err
+		}
+	}
+	if !plan.AlreadySuccessful {
+		if err := finalizeCommerceRefund(ctx, plan.Id); err != nil {
+			return nil, err
+		}
+	}
+	_ = Audit().RecordPlatform(ctx, "commerce_refund", "create", plan.Id, nil, req)
+	return &model.CommerceRefundCreateOutput{Id: plan.Id, Status: "success"}, nil
+}
+
+func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateInput) (commerceRefundPlan, error) {
+	plan := commerceRefundPlan{
+		Id:          strings.TrimSpace(req.RequestId),
+		OrderId:     strings.TrimSpace(req.OrderId),
+		AmountCents: req.AmountCents,
+		Reason:      strings.TrimSpace(req.Reason),
+	}
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var order struct {
 			Id          string `json:"id"`
@@ -679,23 +710,52 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 			  FROM public.tenant_order
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, req.OrderId).Scan(&order); err != nil {
+		`, plan.OrderId).Scan(&order); err != nil {
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能退款已支付订单")
 		}
-		refundedVal, err := tx.Ctx(ctx).Raw(`
+
+		var existing struct {
+			Id          string `json:"id"`
+			OrderId     string `json:"order_id"`
+			AmountCents int64  `json:"amount_cents"`
+			Status      string `json:"status"`
+			Reason      string `json:"reason"`
+		}
+		if err := tx.Ctx(ctx).Raw(`
+			SELECT id, order_id, amount_cents, status, reason
+			  FROM public.tenant_refund
+			 WHERE id = $1
+			 FOR UPDATE
+		`, plan.Id).Scan(&existing); err != nil {
+			return err
+		}
+		if existing.Id != "" {
+			if existing.OrderId != plan.OrderId || existing.AmountCents != plan.AmountCents || strings.TrimSpace(existing.Reason) != plan.Reason {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "退款请求号已被其他请求使用")
+			}
+			if existing.Status == "success" {
+				plan.AlreadySuccessful = true
+				return nil
+			}
+		}
+
+		reserved, err := tx.Ctx(ctx).Raw(`
 			SELECT COALESCE(SUM(amount_cents), 0)
 			  FROM public.tenant_refund
-			 WHERE order_id = $1 AND status = 'success'
-		`, order.Id).Value()
+			 WHERE order_id = $1
+			   AND id <> $2
+			   AND status IN ('pending', 'success')
+		`, order.Id, plan.Id).Value()
 		if err != nil {
 			return err
 		}
-		if err = validateRefundAmountCents(req.AmountCents, order.AmountCents, refundedVal.Int64()); err != nil {
+		if err := validateRefundAmountCents(plan.AmountCents, order.AmountCents, reserved.Int64()); err != nil {
 			return err
 		}
+
 		var payment struct {
 			Provider        string `json:"provider"`
 			ProviderTradeNo string `json:"provider_trade_no"`
@@ -709,49 +769,63 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *v1.CommerceRefundCrea
 		`, order.Id).Scan(&payment); err != nil {
 			return err
 		}
-		if isOfficialPaymentProvider(payment.Provider) {
-			providerCfg, err := paymentProviderConfigFromCtx(ctx, payment.Provider)
-			if err != nil {
-				return err
-			}
-			if !providerCfg.Enabled {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "支付渠道未启用")
-			}
-			if err := refundPaymentProvider(ctx, providerCfg, paymentProviderRefundRequest{
-				AmountCents:      req.AmountCents,
-				OrderAmountCents: order.AmountCents,
-				OrderNo:          order.OrderNo,
-				ProviderTradeNo:  payment.ProviderTradeNo,
-				RefundNo:         id,
-				Reason:           req.Reason,
-				Currency:         order.Currency,
-			}); err != nil {
-				return err
-			}
+		if strings.TrimSpace(payment.Provider) == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单缺少成功支付记录，无法发起退款")
 		}
-		now := time.Now().UTC()
-		_, err = tx.ExecContext(ctx, `
-			INSERT INTO public.tenant_refund
-				(id, tenant_id, order_id, amount_cents, status, reason, refunded_at, created_by, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7)
-		`, id, order.TenantId, order.Id, req.AmountCents, status, req.Reason, now, ctxUserId(ctx))
-		return err
+		if existing.Id == "" {
+			now := time.Now().UTC()
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO public.tenant_refund
+					(id, tenant_id, order_id, amount_cents, status, reason, refunded_at, created_by, created_at)
+				VALUES ($1, $2, $3, $4, 'pending', $5, NULL, $6, $7)
+			`, plan.Id, order.TenantId, order.Id, plan.AmountCents, plan.Reason, ctxUserId(ctx), now); err != nil {
+				return err
+			}
+		} else if _, err := tx.ExecContext(ctx, `
+			UPDATE public.tenant_refund
+			   SET status = 'pending', refunded_at = NULL
+			 WHERE id = $1
+		`, plan.Id); err != nil {
+			return err
+		}
+
+		plan.TenantId = order.TenantId
+		plan.OrderNo = order.OrderNo
+		plan.Currency = order.Currency
+		plan.OrderAmountCents = order.AmountCents
+		plan.Provider = payment.Provider
+		plan.ProviderTradeNo = payment.ProviderTradeNo
+		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	_ = Audit().RecordPlatform(ctx, "commerce_refund", "create", id, nil, req)
-	return &v1.CommerceRefundCreateRes{Id: id, Status: status}, nil
+	return plan, err
 }
 
-func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymentReconcileReq) (*v1.CommercePaymentReconcileRes, error) {
-	where := "p.status = 'success'"
-	args := []interface{}{}
-	argIdx := 1
+func finalizeCommerceRefund(ctx context.Context, refundId string) error {
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		result, err := tx.ExecContext(ctx, `
+			UPDATE public.tenant_refund
+			   SET status = 'success', refunded_at = $2
+			 WHERE id = $1 AND status = 'pending'
+		`, refundId, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if rows != 1 {
+			return gerror.New("退款状态已变化，请对账确认")
+		}
+		return nil
+	})
+}
+
+func (s *sCommerce) PaymentReconcile(ctx context.Context, req *model.CommercePaymentReconcileInput) (*model.CommercePaymentReconcileOutput, error) {
+	offset, limit := normalizeCommerceReconcileWindow(req.Offset, req.Limit)
+	query := dao.TenantPayment.Ctx(ctx).Schema("public").As("p").Where("p.status", "success")
 	if strings.TrimSpace(req.Provider) != "" {
-		where += fmt.Sprintf(" AND p.provider = $%d", argIdx)
-		args = append(args, strings.ToLower(strings.TrimSpace(req.Provider)))
-		argIdx++
+		query = query.Where("p.provider", strings.ToLower(strings.TrimSpace(req.Provider)))
 	}
 	var rows []struct {
 		Id            string `json:"id"`
@@ -764,44 +838,62 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 		ProviderTrade string `json:"provider_trade_no"`
 		OrderNo       string `json:"order_no"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(fmt.Sprintf(`
-		SELECT p.id, p.tenant_id, p.order_id, p.amount_cents,
-		       COALESCE(o.amount_cents, 0) AS order_amount,
-		       COALESCE(o.status, 0) AS order_status,
-		       p.provider, p.provider_trade_no,
-		       COALESCE(o.order_no, '') AS order_no
-		  FROM public.tenant_payment p
-		  LEFT JOIN public.tenant_order o ON o.id = p.order_id
-		 WHERE %s
-	`, where), args...).Scan(&rows); err != nil {
+	if err := query.
+		LeftJoin("public.tenant_order", "o", "o.id = p.order_id").
+		Fields(`p.id, p.tenant_id, p.order_id, p.amount_cents,
+			COALESCE(o.amount_cents, 0) AS order_amount,
+			COALESCE(o.status, 0) AS order_status,
+			p.provider, p.provider_trade_no,
+			COALESCE(o.order_no, '') AS order_no`).
+		Order("p.created_at DESC, p.id DESC").
+		Limit(offset, limit+1).
+		Scan(&rows); err != nil {
 		return nil, err
 	}
-	result := &v1.CommercePaymentReconcileRes{Checked: len(rows)}
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+	result := &model.CommercePaymentReconcileOutput{
+		Checked: len(rows),
+		HasMore: hasMore,
+	}
+	if hasMore {
+		result.NextOffset = offset + len(rows)
+	}
 	for _, row := range rows {
 		status := reconcilePaymentStatus(row.OrderAmount, row.AmountCents, row.OrderStatus)
 		diffCents := row.AmountCents - row.OrderAmount
 		if isOfficialPaymentProvider(row.Provider) && row.OrderNo != "" {
 			providerCfg, err := paymentProviderConfigFromCtx(ctx, row.Provider)
-			if err != nil || !providerCfg.Enabled {
+			if err != nil {
+				g.Log().Errorf(ctx, "加载对账渠道配置失败 provider=%s payment_id=%s error=%s", row.Provider, row.Id, safelog.DiagnosticError(err))
 				status = "mismatch"
-			} else if remote, err := queryPaymentProvider(ctx, providerCfg, row.OrderNo); err != nil || !remote.Paid {
+			} else if !providerCfg.Enabled {
 				status = "mismatch"
 			} else {
-				diffCents = row.AmountCents - remote.AmountCents
-				if diffCents != 0 || (row.ProviderTrade != "" && remote.ProviderTradeNo != "" && row.ProviderTrade != remote.ProviderTradeNo) {
+				remote, queryErr := queryPaymentProvider(ctx, providerCfg, row.OrderNo)
+				if queryErr != nil {
+					g.Log().Errorf(ctx, "调用支付渠道对账失败 provider=%s payment_id=%s error=%s", row.Provider, row.Id, safelog.DiagnosticError(queryErr))
 					status = "mismatch"
+				} else if !remote.Paid {
+					status = "mismatch"
+				} else {
+					diffCents = row.AmountCents - remote.AmountCents
+					if diffCents != 0 || (row.ProviderTrade != "" && remote.ProviderTradeNo != "" && row.ProviderTrade != remote.ProviderTradeNo) {
+						status = "mismatch"
+					}
 				}
 			}
 		}
 		if status == "mismatch" {
 			result.Mismatch++
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			INSERT INTO public.tenant_payment_reconcile
-				(id, tenant_id, payment_id, order_id, provider, provider_trade_no, status, diff_cents, checked_at, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
-		`, fmt.Sprintf("%d", utility.GenID()), row.TenantId, row.Id, row.OrderId, row.Provider, row.ProviderTrade,
-			status, diffCents)
+		_, err := dao.TenantPaymentReconcile.Ctx(ctx).Schema("public").Data(do.TenantPaymentReconcile{
+			Id: fmt.Sprintf("%d", utility.GenID()), TenantId: row.TenantId, PaymentId: row.Id,
+			OrderId: row.OrderId, Provider: row.Provider, ProviderTradeNo: row.ProviderTrade,
+			Status: status, DiffCents: diffCents,
+		}).Insert()
 		if err != nil {
 			return nil, err
 		}
@@ -810,7 +902,7 @@ func (s *sCommerce) PaymentReconcile(ctx context.Context, req *v1.CommercePaymen
 	return result, nil
 }
 
-func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePaymentCallbackReq) (*v1.CommercePaymentCallbackRes, error) {
+func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaymentCallbackInput) (*model.CommercePaymentCallbackOutput, error) {
 	providerCfg, err := paymentProviderConfigFromCtx(ctx, req.Provider)
 	if err != nil {
 		return nil, err
@@ -833,10 +925,11 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePayment
 		Id          string `json:"id"`
 		AmountCents int64  `json:"amount_cents"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, amount_cents FROM public.tenant_order WHERE id = $1 AND deleted_at IS NULL`,
-		req.OrderId,
-	).Scan(&order); err != nil {
+	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+		Fields("id, amount_cents").
+		Where(do.TenantOrder{Id: req.OrderId}).
+		WhereNull("deleted_at").
+		Scan(&order); err != nil {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -850,77 +943,78 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *v1.CommercePayment
 	if err != nil {
 		return nil, err
 	}
-	return &v1.CommercePaymentCallbackRes{
+	return &model.CommercePaymentCallbackOutput{
 		OrderId:  payRes.OrderId,
 		Status:   payRes.Status,
 		ExpireAt: payRes.ExpireAt,
 	}, nil
 }
 
-func (s *sCommerce) InvoiceList(ctx context.Context, req *v1.CommerceInvoiceListReq) (*v1.CommerceInvoiceListRes, error) {
-	where, args, argIdx := commerceTenantStatusWhere("i", req.TenantId, req.Status)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_invoice i WHERE "+where, args...).Value()
+func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceListInput) (*model.CommerceInvoiceListOutput, error) {
+	query := dao.TenantInvoice.Ctx(ctx).Schema("public").As("i").WhereNull("i.deleted_at")
+	if req.TenantId != "" {
+		query = query.Where("i.tenant_id", req.TenantId)
+	}
+	if req.Status != "" {
+		query = query.Where("i.status", req.Status)
+	}
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT i.id, i.tenant_id, COALESCE(t.name, '') AS tenant_name, i.order_id,
-		       COALESCE(o.order_no, '') AS order_no, i.title, i.tax_no, i.invoice_no,
-		       i.amount_cents, i.status, i.remark,
-		       COALESCE(i.attachment_id, 0) AS attachment_id, COALESCE(i.file_url, '') AS file_url,
-		       COALESCE(to_char(i.issued_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS issued_at,
-		       COALESCE(to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_invoice i
-		  LEFT JOIN public.tenant t ON t.id = i.tenant_id
-		  LEFT JOIN public.tenant_order o ON o.id = i.order_id
-		 WHERE %s
-		 ORDER BY i.created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var items []v1.CommerceInvoiceItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	var items []model.CommerceInvoiceItem
+	if err = query.
+		LeftJoin("public.tenant", "t", "t.id = i.tenant_id").
+		LeftJoin("public.tenant_order", "o", "o.id = i.order_id").
+		Fields(`i.id, i.tenant_id, COALESCE(t.name, '') AS tenant_name, i.order_id,
+			COALESCE(o.order_no, '') AS order_no, i.title, i.tax_no, i.invoice_no,
+			i.amount_cents, i.status, i.remark,
+			COALESCE(i.attachment_id, 0) AS attachment_id, COALESCE(i.file_url, '') AS file_url,
+			COALESCE(to_char(i.issued_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS issued_at,
+			COALESCE(to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		OrderDesc("i.created_at").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CommerceInvoiceItem{}
+		items = []model.CommerceInvoiceItem{}
 	}
-	return &v1.CommerceInvoiceListRes{Items: items, Total: totalVal.Int()}, nil
+	return &model.CommerceInvoiceListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) InvoiceApply(ctx context.Context, req *v1.CommerceInvoiceApplyReq) (*v1.CommerceInvoiceApplyRes, error) {
+func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoiceApplyInput) (*model.CommerceInvoiceApplyOutput, error) {
 	var order struct {
 		Id          string `json:"id"`
 		TenantId    string `json:"tenant_id"`
 		AmountCents int64  `json:"amount_cents"`
 		Status      int    `json:"status"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`
-		SELECT id, tenant_id, amount_cents, status
-		  FROM public.tenant_order
-		 WHERE id = $1 AND deleted_at IS NULL
-	`, req.OrderId).Scan(&order); err != nil {
+	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+		Fields("id, tenant_id, amount_cents, status").
+		Where(do.TenantOrder{Id: req.OrderId}).
+		WhereNull("deleted_at").
+		Scan(&order); err != nil {
 		return nil, err
 	}
 	if order.Id == "" || order.Status != commerceOrderStatusPaid {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能为已支付订单申请发票")
 	}
 	id := fmt.Sprintf("%d", utility.GenID())
-	_, err := g.DB().Ctx(ctx).Exec(ctx, `
-		INSERT INTO public.tenant_invoice
-			(id, tenant_id, order_id, title, tax_no, amount_cents, status, remark, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, 'applied', $7, $8, NOW(), NOW())
-	`, id, order.TenantId, order.Id, req.Title, req.TaxNo, order.AmountCents, req.Remark, ctxUserId(ctx))
+	_, err := dao.TenantInvoice.Ctx(ctx).Schema("public").Data(do.TenantInvoice{
+		Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
+		TaxNo: req.TaxNo, AmountCents: order.AmountCents, Status: commerceInvoiceStatusApplied,
+		Remark: req.Remark, CreatedBy: ctxUserId(ctx),
+	}).Insert()
 	if err != nil {
 		return nil, err
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_invoice", "apply", id, nil, req)
-	return &v1.CommerceInvoiceApplyRes{Id: id}, nil
+	return &model.CommerceInvoiceApplyOutput{Id: id}, nil
 }
 
-func (s *sCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceStatusReq) (*v1.CommerceInvoiceStatusRes, error) {
+func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoiceStatusInput) (*model.CommerceInvoiceStatusOutput, error) {
 	status, err := normalizeCommerceInvoiceStatus(req.Status)
 	if err != nil {
 		return nil, err
@@ -934,7 +1028,8 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceSt
 		return nil, err
 	}
 
-	var result v1.CommerceInvoiceStatusRes
+	var result model.CommerceInvoiceStatusOutput
+	// 状态流转依赖 FOR UPDATE 与条件 CASE 更新，保留参数化 Raw SQL 以确保并发状态机原子性。
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var invoice struct {
 			Id     string `json:"id"`
@@ -981,48 +1076,50 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *v1.CommerceInvoiceSt
 	return &result, nil
 }
 
-func (s *sCommerce) ContractList(ctx context.Context, req *v1.CommerceContractListReq) (*v1.CommerceContractListRes, error) {
-	where, args, argIdx := commerceTenantStatusWhere("c", req.TenantId, req.Status)
-	totalVal, err := g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM public.tenant_contract c WHERE "+where, args...).Value()
+func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContractListInput) (*model.CommerceContractListOutput, error) {
+	query := dao.TenantContract.Ctx(ctx).Schema("public").As("c").WhereNull("c.deleted_at")
+	if req.TenantId != "" {
+		query = query.Where("c.tenant_id", req.TenantId)
+	}
+	if req.Status != "" {
+		query = query.Where("c.status", req.Status)
+	}
+	total, err := query.Count()
 	if err != nil {
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	query := fmt.Sprintf(`
-		SELECT c.id, c.tenant_id, COALESCE(t.name, '') AS tenant_name, c.order_id,
-		       COALESCE(o.order_no, '') AS order_no, c.name, c.attachment_id,
-		       c.attachment_url, c.status, c.remark,
-		       COALESCE(to_char(c.reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS reviewed_at,
-		       COALESCE(to_char(c.archived_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS archived_at,
-		       COALESCE(to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at
-		  FROM public.tenant_contract c
-		  LEFT JOIN public.tenant t ON t.id = c.tenant_id
-		  LEFT JOIN public.tenant_order o ON o.id = c.order_id
-		 WHERE %s
-		 ORDER BY c.created_at DESC
-		 LIMIT $%d OFFSET $%d
-	`, where, argIdx, argIdx+1)
-	args = append(args, req.PageSize, offset)
-
-	var items []v1.CommerceContractItem
-	if err = g.DB().Ctx(ctx).Raw(query, args...).Scan(&items); err != nil {
+	var items []model.CommerceContractItem
+	if err = query.
+		LeftJoin("public.tenant", "t", "t.id = c.tenant_id").
+		LeftJoin("public.tenant_order", "o", "o.id = c.order_id").
+		Fields(`c.id, c.tenant_id, COALESCE(t.name, '') AS tenant_name, c.order_id,
+			COALESCE(o.order_no, '') AS order_no, c.name, c.attachment_id,
+			c.attachment_url, c.status, c.remark,
+			COALESCE(to_char(c.reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS reviewed_at,
+			COALESCE(to_char(c.archived_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS archived_at,
+			COALESCE(to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
+		OrderDesc("c.created_at").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CommerceContractItem{}
+		items = []model.CommerceContractItem{}
 	}
-	return &v1.CommerceContractListRes{Items: items, Total: totalVal.Int()}, nil
+	return &model.CommerceContractListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSaveReq) (*v1.CommerceContractSaveRes, error) {
+func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContractSaveInput) (*model.CommerceContractSaveOutput, error) {
 	var order struct {
 		Id       string `json:"id"`
 		TenantId string `json:"tenant_id"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(
-		`SELECT id, tenant_id FROM public.tenant_order WHERE id = $1 AND deleted_at IS NULL`,
-		req.OrderId,
-	).Scan(&order); err != nil {
+	if err := dao.TenantOrder.Ctx(ctx).Schema("public").
+		Fields("id, tenant_id").
+		Where(do.TenantOrder{Id: req.OrderId}).
+		WhereNull("deleted_at").
+		Scan(&order); err != nil {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -1046,11 +1143,11 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 	}
 	if id == "" {
 		id = fmt.Sprintf("%d", utility.GenID())
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			INSERT INTO public.tenant_contract
-				(id, tenant_id, order_id, name, attachment_id, attachment_url, status, remark, created_by, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-		`, id, order.TenantId, order.Id, req.Name, attachmentId, req.AttachmentUrl, status, req.Remark, ctxUserId(ctx))
+		_, err := dao.TenantContract.Ctx(ctx).Schema("public").Data(do.TenantContract{
+			Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
+			AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
+			Remark: req.Remark, CreatedBy: ctxUserId(ctx),
+		}).Insert()
 		if err != nil {
 			return nil, err
 		}
@@ -1059,10 +1156,11 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 			Id     string `json:"id"`
 			Status string `json:"status"`
 		}
-		if err := g.DB().Ctx(ctx).Raw(
-			`SELECT id, status FROM public.tenant_contract WHERE id = $1 AND deleted_at IS NULL`,
-			id,
-		).Scan(&current); err != nil {
+		if err := dao.TenantContract.Ctx(ctx).Schema("public").
+			Fields("id, status").
+			Where(do.TenantContract{Id: id}).
+			WhereNull("deleted_at").
+			Scan(&current); err != nil {
 			return nil, err
 		}
 		if current.Id == "" {
@@ -1071,21 +1169,23 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *v1.CommerceContractSa
 		if current.Status != commerceContractStatusDraft && current.Status != commerceContractStatusRejected {
 			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只有草稿或已驳回合同可以编辑")
 		}
-		_, err := g.DB().Ctx(ctx).Exec(ctx, `
-			UPDATE public.tenant_contract
-			   SET name = $1, attachment_id = $2, attachment_url = $3, status = $4,
-			       remark = $5, updated_by = $6, updated_at = NOW()
-			 WHERE id = $7 AND deleted_at IS NULL
-		`, req.Name, attachmentId, req.AttachmentUrl, status, req.Remark, ctxUserId(ctx), id)
+		_, err := dao.TenantContract.Ctx(ctx).Schema("public").
+			Data(do.TenantContract{
+				Name: req.Name, AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl,
+				Status: status, Remark: req.Remark, UpdatedBy: ctxUserId(ctx),
+			}).
+			Where(do.TenantContract{Id: id}).
+			WhereNull("deleted_at").
+			Update()
 		if err != nil {
 			return nil, err
 		}
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_contract", "save", id, nil, req)
-	return &v1.CommerceContractSaveRes{Id: id}, nil
+	return &model.CommerceContractSaveOutput{Id: id}, nil
 }
 
-func (s *sCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContractStatusReq) (*v1.CommerceContractStatusRes, error) {
+func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContractStatusInput) (*model.CommerceContractStatusOutput, error) {
 	status, err := normalizeCommerceContractStatus(req.Status)
 	if err != nil {
 		return nil, err
@@ -1094,7 +1194,8 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContract
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同状态不能回退为草稿")
 	}
 
-	var result v1.CommerceContractStatusRes
+	var result model.CommerceContractStatusOutput
+	// 合同状态机依赖 FOR UPDATE 和条件时间字段更新，保留参数化 Raw SQL 以保证并发流转原子性。
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var contract struct {
 			Id            string `json:"id"`
@@ -1143,21 +1244,4 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *v1.CommerceContract
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_contract", "status", req.Id, nil, req)
 	return &result, nil
-}
-
-func commerceTenantStatusWhere(alias, tenantId, status string) (string, []interface{}, int) {
-	where := alias + ".deleted_at IS NULL"
-	args := []interface{}{}
-	argIdx := 1
-	if tenantId != "" {
-		where += fmt.Sprintf(" AND %s.tenant_id = $%d", alias, argIdx)
-		args = append(args, tenantId)
-		argIdx++
-	}
-	if status != "" {
-		where += fmt.Sprintf(" AND %s.status = $%d", alias, argIdx)
-		args = append(args, status)
-		argIdx++
-	}
-	return where, args, argIdx
 }

@@ -10,12 +10,10 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
-	"github.com/gogf/gf/v2/net/ghttp"
-	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/platform"
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -65,17 +63,10 @@ func auditPayloadJSON(payload interface{}) string {
 }
 
 func (s *sAudit) RecordPlatform(ctx context.Context, module, action, targetId string, beforeData, afterData interface{}) error {
-	r := ghttp.RequestFromCtx(ctx)
-	var (
-		actorId   int64
-		actorName string
-		traceId   string
-	)
-	if r != nil {
-		actorId = r.GetCtxVar(consts.CtxKeyUserId).Int64()
-		actorName = r.GetCtxVar(consts.CtxKeyUsername).String()
-		traceId = r.GetCtxVar(consts.CtxKeyTraceId).String()
-	}
+	requestContext := bizctx.Current(ctx)
+	actorId := requestContext.UserID
+	actorName := requestContext.Username
+	traceId := requestContext.TraceID
 	_, err := dao.PlatformAuditLog.Ctx(ctx).Data(do.PlatformAuditLog{
 		Id:         strconv.FormatInt(utility.GenID(), 10),
 		Module:     module,
@@ -86,12 +77,11 @@ func (s *sAudit) RecordPlatform(ctx context.Context, module, action, targetId st
 		TraceId:    traceId,
 		BeforeData: gjson.New(auditPayloadJSON(beforeData)),
 		AfterData:  gjson.New(auditPayloadJSON(afterData)),
-		CreatedAt:  gtime.Now(),
 	}).Insert()
 	return err
 }
 
-func (s *sAudit) List(ctx context.Context, req *v1.PlatformAuditListReq) (*v1.PlatformAuditListRes, error) {
+func (s *sAudit) List(ctx context.Context, req *model.PlatformAuditListInput) (*model.PlatformAuditListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.PlatformAuditLog.Ctx(ctx)
 		if req.Module != "" {
@@ -121,7 +111,7 @@ func (s *sAudit) List(ctx context.Context, req *v1.PlatformAuditListReq) (*v1.Pl
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	var items []v1.PlatformAuditItem
+	var items []model.PlatformAuditItem
 	if err := buildModel().
 		Fields("id, module, action, target_id, actor_id, actor_name, trace_id, before_data::text AS before_data, after_data::text AS after_data, created_at").
 		Order("created_at DESC").
@@ -130,9 +120,9 @@ func (s *sAudit) List(ctx context.Context, req *v1.PlatformAuditListReq) (*v1.Pl
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.PlatformAuditItem{}
+		items = []model.PlatformAuditItem{}
 	}
-	return &v1.PlatformAuditListRes{Items: items, Total: total}, nil
+	return &model.PlatformAuditListOutput{Items: items, Total: total}, nil
 }
 
 func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {

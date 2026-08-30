@@ -7,6 +7,9 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/dao"
+	"vogo/internal/security/safelog"
 )
 
 type maintenanceRuntimeConfig struct {
@@ -63,7 +66,7 @@ func (s *Service) maintenanceLoop(ctx context.Context, config maintenanceRuntime
 	defer ticker.Stop()
 	for {
 		if err := s.cleanupJobData(ctx, config, alertMaxAttempts, time.Now().UTC()); err != nil && ctx.Err() == nil {
-			g.Log().Errorf(ctx, "任务中心历史数据清理失败: %v", err)
+			g.Log().Errorf(ctx, "任务中心历史数据清理失败 error=%s", safelog.DiagnosticError(err))
 		}
 		select {
 		case <-ctx.Done():
@@ -89,7 +92,7 @@ func maintenanceTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
 		Id string `json:"id"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(`SELECT id FROM public.tenant WHERE deleted_at IS NULL ORDER BY id`).Scan(&rows); err != nil {
+	if err := dao.Tenant.Ctx(ctx).Schema("public").Fields("id").Order("id").Scan(&rows); err != nil {
 		return nil, err
 	}
 	result := make([]string, 0, len(rows))

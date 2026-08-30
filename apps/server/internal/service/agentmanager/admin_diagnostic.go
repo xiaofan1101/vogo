@@ -104,7 +104,7 @@ func (s *Service) AgentConfiguration(ctx context.Context, identity agentmodel.Id
 	err = s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
 		if err := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId,
-				AgentType: identity.AgentType, Status: "enabled"}).Where("deleted_at IS NULL").LockUpdate().Scan(&row)); err != nil {
+				AgentType: identity.AgentType, Status: "enabled"}).LockUpdate().Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id > 0 {
@@ -196,7 +196,7 @@ func (s *Service) AgentDiagnostic(ctx context.Context, identity agentmodel.Ident
 		if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId,
 				RuntimeEnvironmentId: identity.RuntimeEnvironmentId, AgentType: identity.AgentType}).
-			Where("deleted_at IS NULL").Scan(&node)); err != nil {
+			Scan(&node)); err != nil {
 			return err
 		}
 		if node.Id == 0 || node.Status == "disabled" || node.Status == "revoked" {

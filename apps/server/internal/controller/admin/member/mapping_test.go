@@ -1,0 +1,58 @@
+package member
+
+import (
+	"context"
+	"mime/multipart"
+	"testing"
+
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/net/ghttp"
+
+	v1 "vogo/api/admin/member"
+	"vogo/internal/consts"
+	"vogo/internal/model"
+)
+
+func TestMemberMappingPreservesPublicContract(t *testing.T) {
+	input := mapMemberEditInput(&v1.TenantMemberEditReq{
+		Id: 7, Username: "alice", Phone: "123", Email: "a@example.com", Password: "secret",
+		Nickname: "Ali", RealName: "Alice", AvatarAttachmentId: 11, Gender: 2,
+		Birthday: "2000-01-02", LevelId: 3, Status: 1, Remark: "remark",
+	})
+	if input.Id != 7 || input.Username != "alice" || input.Email != "a@example.com" || input.AvatarAttachmentId != 11 || input.Birthday != "2000-01-02" || input.LevelId != 3 || input.Remark != "remark" {
+		t.Fatalf("member edit input mapping lost fields: %+v", input)
+	}
+
+	response := mapMemberListOutput(&model.MemberListOutput{Items: []model.MemberItem{{
+		Id: 7, UserId: "u1", Username: "alice", Phone: "123", Email: "a@example.com",
+		Nickname: "Ali", RealName: "Alice", AvatarAttachmentId: 11, AvatarUrl: "https://example/avatar",
+		Gender: 2, Birthday: "2000-01-02", LevelId: 3, LevelName: "Gold", Points: 99,
+		Status: 1, RegisterAt: "register", RegisterIp: "127.0.0.1", LastLoginAt: "last",
+		Remark: "remark", CreatedAt: "created",
+	}}, Total: 1})
+	if response.Total != 1 || len(response.Items) != 1 {
+		t.Fatalf("unexpected member response: %+v", response)
+	}
+	item := response.Items[0]
+	if item.Id != 7 || item.UserId != "u1" || item.AvatarAttachmentId != 11 || item.AvatarUrl != "https://example/avatar" || item.LevelName != "Gold" || item.LastLoginAt != "last" {
+		t.Fatalf("member output mapping lost fields: %+v", item)
+	}
+}
+
+func TestMemberAvatarMappingUnwrapsOnlyFileHeader(t *testing.T) {
+	header := &multipart.FileHeader{Filename: "avatar.png", Size: 10}
+	input := mapMemberAvatarUploadInput(&v1.TenantMemberAvatarUploadReq{File: &ghttp.UploadFile{FileHeader: header}})
+	if input.File != header {
+		t.Fatalf("avatar mapping did not preserve file header: %+v", input)
+	}
+	if nilInput := mapMemberAvatarUploadInput(&v1.TenantMemberAvatarUploadReq{}); nilInput.File != nil {
+		t.Fatalf("nil upload should remain nil: %+v", nilInput)
+	}
+}
+
+func TestMemberImportCSVRejectsMissingFileWithClientErrorCode(t *testing.T) {
+	_, err := Member.ImportCSV(context.Background(), &v1.TenantMemberCSVImportReq{})
+	if gerror.Code(err).Code() != consts.CodeParamMissing {
+		t.Fatalf("expected missing CSV file to use client-safe parameter code, got %v", err)
+	}
+}

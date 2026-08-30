@@ -5,9 +5,11 @@ import (
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/security/safelog"
 	"vogo/internal/service"
 )
 
@@ -16,11 +18,22 @@ func MaintenanceGuard(r *ghttp.Request) {
 		r.Middleware.Next()
 		return
 	}
-	if !service.Config().RuntimeBool(r.GetCtx(), "system.maintenance.enabled", "", false) {
+	enabled, err := service.Config().RuntimeBoolStrict(r.GetCtx(), "system.maintenance.enabled", "", false)
+	if err != nil {
+		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 key=system.maintenance.enabled error=%s", safelog.DiagnosticError(err))
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "系统配置暂时不可用，请稍后重试"))
+		return
+	}
+	if !enabled {
 		r.Middleware.Next()
 		return
 	}
-	message := strings.TrimSpace(service.Config().RuntimeString(r.GetCtx(), "system.maintenance.message", "", "系统维护中，请稍后再试"))
+	messageValue, err := service.Config().RuntimeStringStrict(r.GetCtx(), "system.maintenance.message", "", "系统维护中，请稍后再试")
+	if err != nil {
+		g.Log().Errorf(r.GetCtx(), "读取系统维护配置失败 key=system.maintenance.message error=%s", safelog.DiagnosticError(err))
+		messageValue = "系统维护中，请稍后再试"
+	}
+	message := strings.TrimSpace(messageValue)
 	if message == "" {
 		message = "系统维护中，请稍后再试"
 	}

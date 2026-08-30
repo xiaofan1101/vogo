@@ -4,11 +4,9 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/frame/g"
-
-	v1 "vogo/api/admin/monitor"
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 )
 
@@ -21,8 +19,8 @@ func OperLog() *sOperLog {
 }
 
 // List 获取操作日志分页列表
-func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLogListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -58,7 +56,7 @@ func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLo
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	var result []v1.OperLogItem
+	var result []model.OperLogItem
 	if err := buildModel().
 		Fields("l.id, l.title, l.method, l.url, l.ip, l.user_agent, l.request_body, l.response_body, l.status, l.duration, l.user_id, l.username, l.created_at").
 		Order("l.created_at DESC, l.id DESC").
@@ -67,15 +65,15 @@ func (s *sOperLog) List(ctx context.Context, req *v1.OperLogListReq) (*v1.OperLo
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.OperLogItem{}
+		result = []model.OperLogItem{}
 	}
 
-	return &v1.OperLogListRes{Items: result, Total: total}, nil
+	return &model.OperLogListOutput{Items: result, Total: total}, nil
 }
 
 // Delete 删除操作日志
 func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 
 	for _, id := range ids {
 		_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{Id: id, TenantId: tenantId}).Delete()
@@ -88,7 +86,7 @@ func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
 
 // Clean 清空操作日志
 func (s *sOperLog) Clean(ctx context.Context) error {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 
 	_, err := dao.SysLog.Ctx(ctx).Where(do.SysLog{TenantId: tenantId}).Delete()
 	return err

@@ -7,12 +7,20 @@ import (
 )
 
 func TestTaskCenterAuditIsEnabledByDefault(t *testing.T) {
+	const requiredModules = "config-center,job-center,agent-manager,attachment"
 	source, err := os.ReadFile("oper_log.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), "config-center,job-center,agent-manager,attachment") {
+	if !strings.Contains(string(source), requiredModules) {
 		t.Fatal("task-center and Agent Manager operations must be included in the default audit module list")
+	}
+	initSQL, err := os.ReadFile("../../manifest/sql/shared.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(initSQL), requiredModules) {
+		t.Fatal("fresh databases must enable task-center and Agent Manager operation logs by default")
 	}
 }
 
@@ -35,6 +43,57 @@ func TestSanitizeOperationBodyRedactsAgentManagerPrivateKeysAndSettings(t *testi
 	}
 	if !strings.Contains(got, `"secretSettings":"***"`) {
 		t.Fatalf("Agent sensitive settings must be redacted as one write-only unit: %s", got)
+	}
+}
+
+func TestOperationLogStoredBodyRedactsPlatformPrivateKeysRecursively(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		body       string
+		secrets    []string
+		observable []string
+	}{
+		{
+			name: "agent gateway certificate",
+			path: "/api/v1/admin/platform/agent-manager/gateway-certificate/save",
+			body: `{
+				"certificatePem":"public-server-certificate",
+				"privateKeyPem":"gateway-private-key",
+				"nested":{"privateKey":"nested-private-key"},
+				"settings":{"accessKey":"setting-access-key"}
+			}`,
+			secrets:    []string{"gateway-private-key", "nested-private-key", "setting-access-key"},
+			observable: []string{"public-server-certificate"},
+		},
+		{
+			name: "payment provider",
+			path: "/api/v1/admin/platform/commerce/payment/config/save",
+			body: `{
+				"code":"wechat",
+				"privateKey":"provider-private-key",
+				"credentials":{"merchantPrivateKey":"merchant-private-key","apiV3Key":"api-v3-key"},
+				"platformPublicKey":"public-platform-key"
+			}`,
+			secrets:    []string{"provider-private-key", "merchant-private-key", "api-v3-key"},
+			observable: []string{`"code":"wechat"`, "public-platform-key"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := operationLogStoredBody(tt.path, tt.body)
+			for _, secret := range tt.secrets {
+				if strings.Contains(got, secret) {
+					t.Fatalf("operation request_body leaked %q: %s", secret, got)
+				}
+			}
+			for _, value := range tt.observable {
+				if !strings.Contains(got, value) {
+					t.Fatalf("non-sensitive audit metadata %q was removed: %s", value, got)
+				}
+			}
+		})
 	}
 }
 
@@ -97,6 +156,38 @@ func TestSanitizeOperationBodyDoesNotLogMalformedJobCenterPayload(t *testing.T) 
 	body := `{"handlerParams":{"Authorization":"Bearer secret"}`
 	if got := sanitizeOperationBody("/api/v1/admin/job-center/jobs/save", body); got != "***" {
 		t.Fatalf("malformed job-center body must fail closed, got %q", got)
+	}
+}
+
+func TestSanitizeOperationBodyFailsClosedForEveryMalformedJSONPayload(t *testing.T) {
+	body := `{"password":"must-not-enter-log"`
+	if got := sanitizeOperationBody("/api/v1/admin/user/edit", body); got != "***" {
+		t.Fatalf("malformed JSON must fail closed, got %q", got)
+	}
+}
+
+func TestOperationLogBodyCaptureIsBounded(t *testing.T) {
+	body := `{"password":"` + strings.Repeat("x", operationLogReadLimitBytes) + `"}`
+	read := false
+	got := operationLogRequestBody("POST", "/api/v1/admin/user/edit", int64(len(body)), func() string {
+		read = true
+		return body
+	})
+	if got != "***" {
+		t.Fatalf("oversized request body must not be loaded into the audit record, got length %d", len(got))
+	}
+	if read {
+		t.Fatal("oversized request body getter was called")
+	}
+}
+
+func TestOperationLogQueueRejectsWhenFull(t *testing.T) {
+	queue := make(chan operationLogEntry, 1)
+	if !tryQueueOperationLog(queue, operationLogEntry{Id: 1}) {
+		t.Fatal("first operation log entry was not queued")
+	}
+	if tryQueueOperationLog(queue, operationLogEntry{Id: 2}) {
+		t.Fatal("full operation log queue accepted another entry")
 	}
 }
 

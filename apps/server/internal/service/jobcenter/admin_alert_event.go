@@ -115,7 +115,7 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 		return businessError("仅失败的告警投递可以重试")
 	}
 	result, err := dao.JobAlertEvent.Ctx(ctx).
-		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).Where("deleted_at IS NULL").
+		Where(do.JobAlertEvent{Id: id, TenantId: tenantId, Status: alertStatusFailed}).
 		Data(do.JobAlertEvent{Status: alertStatusQueued, RetryCount: 0, ScheduledAt: gtime.Now(), ErrorMessage: "", UpdatedBy: userIdFromContext(ctx)}).Update()
 	if err != nil {
 		return err

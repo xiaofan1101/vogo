@@ -8,9 +8,9 @@ import (
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
-	v1 "vogo/api/admin/monitor"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 )
 
@@ -22,7 +22,7 @@ func SystemStatus() *sSystemStatus {
 	return systemStatusService
 }
 
-func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogListReq) (*v1.SystemCronLogListRes, error) {
+func (s *sSystemStatus) CronLogList(ctx context.Context, req *model.SystemCronLogListInput) (*model.SystemCronLogListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 
 	buildModel := func() *gdb.Model {
@@ -41,7 +41,7 @@ func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogLi
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	var items []v1.SystemCronLogItem
+	var items []model.SystemCronLogItem
 	if err := buildModel().
 		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
 		Order("started_at DESC, id DESC").
@@ -50,13 +50,13 @@ func (s *sSystemStatus) CronLogList(ctx context.Context, req *v1.SystemCronLogLi
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.SystemCronLogItem{}
+		items = []model.SystemCronLogItem{}
 	}
-	return &v1.SystemCronLogListRes{Items: items, Total: total}, nil
+	return &model.SystemCronLogListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sSystemStatus) CronLogDetail(ctx context.Context, id int64) (*v1.SystemCronLogItem, error) {
-	item := &v1.SystemCronLogItem{}
+func (s *sSystemStatus) CronLogDetail(ctx context.Context, id int64) (*model.SystemCronLogItem, error) {
+	item := &model.SystemCronLogItem{}
 	if err := dao.SysCronLog.Ctx(ctx).
 		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
 		Where(do.SysCronLog{Id: id, TenantId: tenantIdFromContext(ctx)}).
@@ -70,14 +70,32 @@ func (s *sSystemStatus) CronLogDetail(ctx context.Context, id int64) (*v1.System
 }
 
 func (s *sSystemStatus) RetryCronLog(ctx context.Context, id int64) error {
-	item, err := s.CronLogDetail(ctx, id)
+	tenantId := tenantIdFromContext(ctx)
+	item, err := s.loadCronLogForRetry(ctx, tenantId, id)
 	if err != nil {
 		return err
 	}
 	if item.Status != 2 {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能重试失败任务")
 	}
-	return CronEngine().RunTaskNow(ctx, tenantIdFromContext(ctx), item.TaskName, item.InvokeTarget, item.Id)
+	return CronEngine().RunTaskNow(ctx, tenantId, item.TaskName, item.InvokeTarget, item.Id)
+}
+
+func (s *sSystemStatus) loadCronLogForRetry(ctx context.Context, tenantId string, id int64) (*model.SystemCronLogItem, error) {
+	item := &model.SystemCronLogItem{}
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.SysCronLog.Ctx(ctx).TX(tx).
+			Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
+			Where(do.SysCronLog{Id: id, TenantId: tenantId}).
+			Scan(item)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
+	}
+	return item, nil
 }
 
 func (s *sSystemStatus) ClearCronLogs(ctx context.Context, ids []int64) error {
@@ -89,7 +107,7 @@ func (s *sSystemStatus) ClearCronLogs(ctx context.Context, ids []int64) error {
 	return err
 }
 
-func (s *sSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrationListReq) (*v1.SystemMigrationListRes, error) {
+func (s *sSystemStatus) MigrationList(ctx context.Context, req *model.SystemMigrationListInput) (*model.SystemMigrationListOutput, error) {
 	currentTenantId := tenantIdFromContext(ctx)
 
 	buildModel := func() *gdb.Model {
@@ -111,7 +129,7 @@ func (s *sSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrati
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	var items []v1.SystemMigrationItem
+	var items []model.SystemMigrationItem
 	if err := buildModel().
 		Fields("tenant_id, schema_name, version, status, error, applied_at, updated_at").
 		Order("updated_at DESC").
@@ -120,12 +138,12 @@ func (s *sSystemStatus) MigrationList(ctx context.Context, req *v1.SystemMigrati
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.SystemMigrationItem{}
+		items = []model.SystemMigrationItem{}
 	}
-	return &v1.SystemMigrationListRes{Items: items, Total: total}, nil
+	return &model.SystemMigrationListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sSystemStatus) Storage(ctx context.Context) (*v1.SystemStorageRes, error) {
+func (s *sSystemStatus) Storage(ctx context.Context) (*model.SystemStorageOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	var row struct {
 		FileCount int64 `json:"file_count"`
@@ -135,10 +153,9 @@ func (s *sSystemStatus) Storage(ctx context.Context) (*v1.SystemStorageRes, erro
 		Fields("COUNT(*) AS file_count, COALESCE(SUM(size), 0) AS total_size").
 		Where(do.SysAttachment{TenantId: tenantId}).
 		Scan(&row)
-	return &v1.SystemStorageRes{
-		Driver:       Config().RuntimeString(ctx, "upload.driver", "upload.driver", "local"),
-		FileCount:    row.FileCount,
-		TotalSize:    row.TotalSize,
-		PublicPrefix: Config().RuntimeString(ctx, "upload.publicPrefix", "upload.publicPrefix", "/api/v1/upload"),
+	return &model.SystemStorageOutput{
+		Driver:    Config().RuntimeString(ctx, "upload.driver", "upload.driver", "local"),
+		FileCount: row.FileCount,
+		TotalSize: row.TotalSize,
 	}, nil
 }

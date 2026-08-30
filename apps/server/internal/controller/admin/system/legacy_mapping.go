@@ -1,0 +1,170 @@
+package system
+
+import (
+	v1 "vogo/api/admin/system"
+	"vogo/internal/model"
+)
+
+func mapAccountLockListInput(req *v1.AccountLockListReq) *model.AccountLockListInput {
+	return &model.AccountLockListInput{Page: req.Page, PageSize: req.PageSize, Username: req.Username, Status: req.Status}
+}
+
+func mapAccountLockListOutput(output *model.AccountLockListOutput) *v1.AccountLockListRes {
+	items := make([]v1.AccountLockItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.AccountLockItem{Id: item.Id, Username: item.Username, UserId: item.UserId, Reason: item.Reason, ExpiresAt: item.ExpiresAt, Status: item.Status, CreatedAt: item.CreatedAt})
+	}
+	return &v1.AccountLockListRes{Items: items, Total: output.Total}
+}
+
+func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
+	result := make([]v1.DeptItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.DeptItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Leader: item.Leader, Phone: item.Phone, Email: item.Email, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt, Children: mapDeptItems(item.Children)})
+	}
+	return result
+}
+
+func mapDeptEditInput(req *v1.DeptEditReq) *model.DeptEditInput {
+	return &model.DeptEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Leader: req.Leader, Phone: req.Phone, Email: req.Email, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapPostListInput(req *v1.PostListReq) *model.PostListInput {
+	return &model.PostListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status}
+}
+
+func mapPostListOutput(output *model.PostListOutput) *v1.PostListRes {
+	items := make([]v1.PostItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.PostItem{Id: item.Id, Name: item.Name, Code: item.Code, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return &v1.PostListRes{Items: items, Total: output.Total}
+}
+
+func mapPostEditInput(req *v1.PostEditReq) *model.PostEditInput {
+	return &model.PostEditInput{Id: req.Id, Name: req.Name, Code: req.Code, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapDictDataListInput(req *v1.DictDataListReq) *model.DictDataListInput {
+	return &model.DictDataListInput{Page: req.Page, PageSize: req.PageSize, DictType: req.DictType, Label: req.Label, Status: req.Status}
+}
+
+func mapDictDataItems(items []model.DictDataItem) []v1.DictDataItem {
+	result := make([]v1.DictDataItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.DictDataItem{Id: item.Id, DictType: item.DictType, Label: item.Label, Value: item.Value, CssClass: item.CssClass, ListClass: item.ListClass, IsDefault: item.IsDefault, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return result
+}
+
+func mapDictDataListOutput(output *model.DictDataListOutput) *v1.DictDataListRes {
+	return &v1.DictDataListRes{Items: mapDictDataItems(output.Items), Total: output.Total}
+}
+
+func mapDictDataEditInput(req *v1.DictDataEditReq) *model.DictDataEditInput {
+	return &model.DictDataEditInput{Id: req.Id, DictType: req.DictType, Label: req.Label, Value: req.Value, CssClass: req.CssClass, ListClass: req.ListClass, IsDefault: req.IsDefault, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapNoticeListInput(req *v1.NoticeListReq) *model.NoticeListInput {
+	return &model.NoticeListInput{Page: req.Page, PageSize: req.PageSize, Title: req.Title, Type: req.Type, Status: req.Status}
+}
+
+func mapNoticeListOutput(output *model.NoticeListOutput) *v1.NoticeListRes {
+	items := make([]v1.NoticeItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.NoticeItem{Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return &v1.NoticeListRes{Items: items, Total: output.Total}
+}
+
+func mapNoticeEditInput(req *v1.NoticeEditReq) *model.NoticeEditInput {
+	return &model.NoticeEditInput{Id: req.Id, Title: req.Title, Content: req.Content, Type: req.Type, TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapConfigListInput(req *v1.ConfigListReq) *model.ConfigListInput {
+	return &model.ConfigListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Key: req.Key, GroupName: req.GroupName}
+}
+
+func mapConfigListOutput(output *model.ConfigListOutput) *v1.ConfigListRes {
+	items := make([]v1.ConfigItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.ConfigItem{Id: item.Id, GroupName: item.GroupName, Name: item.Name, Key: item.Key, Value: item.Value, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return &v1.ConfigListRes{Items: items, Total: output.Total}
+}
+
+func mapConfigEditInput(req *v1.ConfigEditReq) *model.ConfigEditInput {
+	return &model.ConfigEditInput{Id: req.Id, GroupName: req.GroupName, Name: req.Name, Key: req.Key, Value: req.Value, Type: req.Type, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
+	return &model.DictTypeListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Type: req.Type, Status: req.Status}
+}
+
+func mapDictTypeListOutput(output *model.DictTypeListOutput) *v1.DictTypeListRes {
+	items := make([]v1.DictTypeItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.DictTypeItem{Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return &v1.DictTypeListRes{Items: items, Total: output.Total}
+}
+
+func mapDictTypeEditInput(req *v1.DictTypeEditReq) *model.DictTypeEditInput {
+	return &model.DictTypeEditInput{Id: req.Id, Name: req.Name, Type: req.Type, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
+	result := make([]v1.MenuItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.MenuItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Component: item.Component, Redirect: item.Redirect, Meta: v1.MenuMeta{Title: item.Meta.Title, Icon: item.Meta.Icon, HideInMenu: item.Meta.HideInMenu, AffixTab: item.Meta.AffixTab, AuthCode: item.Meta.AuthCode, Order: item.Meta.Order}, Children: mapMenuItems(item.Children)})
+	}
+	return result
+}
+
+func mapMenuListItems(items []model.MenuListItem) []v1.MenuListItem {
+	result := make([]v1.MenuListItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.MenuListItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt, Children: mapMenuListItems(item.Children)})
+	}
+	return result
+}
+
+func mapMenuEditInput(req *v1.MenuEditReq) *model.MenuEditInput {
+	return &model.MenuEditInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Title: req.Title, Path: req.Path, Component: req.Component, Icon: req.Icon, Type: req.Type, AuthCode: req.AuthCode, Redirect: req.Redirect, HideInMenu: req.HideInMenu, AffixTab: req.AffixTab, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}
+
+func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
+	return &model.RoleListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status, EffectiveStatus: req.EffectiveStatus}
+}
+
+func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
+	items := make([]v1.RoleItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.RoleItem{Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, EffectiveStatus: item.EffectiveStatus, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return &v1.RoleListRes{Items: items, Total: output.Total}
+}
+
+func mapRoleEditInput(req *v1.RoleEditReq) *model.RoleEditInput {
+	return &model.RoleEditInput{Id: req.Id, Name: req.Name, Code: req.Code, DataScope: req.DataScope, DeptIds: req.DeptIds, FieldPermissions: req.FieldPermissions, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark, MenuIds: req.MenuIds}
+}
+
+func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {
+	return &v1.GetUserInfoRes{UserId: output.UserId, TenantId: output.TenantId, Username: output.Username, RealName: output.RealName, Avatar: output.Avatar, Roles: output.Roles, HomePath: output.HomePath, Desc: output.Desc, MustChangePassword: output.MustChangePassword}
+}
+
+func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
+	return &model.UserListInput{Page: req.Page, PageSize: req.PageSize, Username: req.Username, RealName: req.RealName, DeptId: req.DeptId, Status: req.Status, EffectiveStatus: req.EffectiveStatus}
+}
+
+func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
+	items := make([]v1.UserItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.UserItem{Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, EffectiveStatus: item.EffectiveStatus, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+	}
+	return &v1.UserListRes{Items: items, Total: output.Total}
+}
+
+func mapUserEditInput(req *v1.UserEditReq) *model.UserEditInput {
+	return &model.UserEditInput{Id: req.Id, Username: req.Username, Password: req.Password, RealName: req.RealName, Avatar: req.Avatar, Email: req.Email, Phone: req.Phone, Gender: req.Gender, DeptId: req.DeptId, PostIds: req.PostIds, RoleIds: req.RoleIds, DeptScopeIds: req.DeptScopeIds, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+}

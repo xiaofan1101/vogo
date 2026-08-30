@@ -69,6 +69,7 @@
     "validateNewTenantId": "Enter a new tenant ID"
   },
   "commerce": {
+    "retryRefund": "Retry refund",
     "amount": "Amount",
     "applyInvoice": "Request Invoice",
     "approve": "Approve",
@@ -128,6 +129,7 @@
     "payments": "Payments",
     "providerTransactionNo": "Channel Transaction No.",
     "reconcile": "Reconcile Payments",
+    "reconcileBatchComplete": "Batch complete: {checked} checked, {mismatch} mismatched. More records remain; run again to continue",
     "reconcileComplete": "Reconciliation complete: {checked} checked, {mismatch} mismatched",
     "refundAmount": "Refund Amount",
     "refundAmountCents": "Refund Amount (cents)",

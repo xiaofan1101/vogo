@@ -77,7 +77,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 		var configuration entity.AgentConfiguration
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID, Status: "enabled"}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&configuration)); scanErr != nil {
+			LockUpdate().Scan(&configuration)); scanErr != nil {
 			return scanErr
 		}
 		if configuration.Id == 0 {
@@ -89,7 +89,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 		var environment entity.AgentRuntimeEnvironment
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
 			Where(do.AgentRuntimeEnvironment{Id: configuration.RuntimeEnvironmentId, TenantId: tenantID, Status: "enabled"}).
-			Where("deleted_at IS NULL").Scan(&environment)); scanErr != nil {
+			Scan(&environment)); scanErr != nil {
 			return scanErr
 		}
 		if environment.Id == 0 {
@@ -110,7 +110,7 @@ func (s *Service) ConfigurationEnrollmentTicket(ctx context.Context, configurati
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: tenantID,
 				RuntimeEnvironmentId: configuration.RuntimeEnvironmentId, Status: "enabled"}).
-			Where("deleted_at IS NULL").Scan(&authority)); scanErr != nil {
+			Scan(&authority)); scanErr != nil {
 			return scanErr
 		}
 		if authority.Id == 0 {
@@ -201,9 +201,8 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 	var tenant struct {
 		Status int `json:"status"`
 	}
-	if err = normalizeOptionalScan(g.DB().Ctx(ctx).Raw(
-		"SELECT status FROM public.tenant WHERE id=$1 AND deleted_at IS NULL", auth.TenantID,
-	).Scan(&tenant)); err != nil {
+	if err = normalizeOptionalScan(dao.Tenant.Ctx(ctx).Schema("public").
+		Fields("status").Where(do.Tenant{Id: auth.TenantID}).Scan(&tenant)); err != nil {
 		return nil, err
 	}
 	if tenant.Status != 1 {
@@ -223,7 +222,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		var environment entity.AgentRuntimeEnvironment
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
 			Where(do.AgentRuntimeEnvironment{TenantId: auth.TenantID, Code: environmentCode, Status: "enabled"}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&environment)); scanErr != nil {
+			LockUpdate().Scan(&environment)); scanErr != nil {
 			return scanErr
 		}
 		if environment.Id == 0 {
@@ -232,7 +231,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		var configuration entity.AgentConfiguration
 		configurationQuery := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
-				AgentType: agentType, Status: "enabled"}).Where("deleted_at IS NULL")
+				AgentType: agentType, Status: "enabled"})
 		if auth.ConfigurationID > 0 {
 			configurationQuery = configurationQuery.Where("id", auth.ConfigurationID)
 		}
@@ -256,7 +255,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if scanErr := normalizeOptionalScan(tx.Model(dao.AgentEnrollmentTicket.Table()).Ctx(txCtx).
 				Where(do.AgentEnrollmentTicket{Id: auth.Ticket.TicketID, TenantId: auth.TenantID,
 					RuntimeEnvironmentId: environment.Id, ConfigurationId: configuration.Id}).
-				Where("deleted_at IS NULL").LockUpdate().Scan(&ticket)); scanErr != nil {
+				LockUpdate().Scan(&ticket)); scanErr != nil {
 				return scanErr
 			}
 			idempotent := ticket.Status == "consumed" && ticket.UsedMachineId == machineID && ticket.UsedAgentId == agentID
@@ -270,7 +269,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		var node entity.AgentNode
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
-				AgentType: agentType, AgentId: agentID}).Where("deleted_at IS NULL").LockUpdate().Scan(&node)); scanErr != nil {
+				AgentType: agentType, AgentId: agentID}).LockUpdate().Scan(&node)); scanErr != nil {
 			return scanErr
 		}
 		if !ticketAccepted && node.Id == 0 {
@@ -291,7 +290,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		var authority entity.AgentCertificateAuthority
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: auth.TenantID,
-				RuntimeEnvironmentId: environment.Id, Status: "enabled"}).Where("deleted_at IS NULL").LockUpdate().Scan(&authority)); scanErr != nil {
+				RuntimeEnvironmentId: environment.Id, Status: "enabled"}).LockUpdate().Scan(&authority)); scanErr != nil {
 			return scanErr
 		}
 		if authority.Id == 0 {
@@ -361,7 +360,8 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 			if matchErr := ensureEnrollmentPublicKeyMatches(txCtx, tx, auth.TenantID, node.Id, publicKey); matchErr != nil {
 				return matchErr
 			}
-			if _, deleteErr := tx.ExecContext(txCtx, "DELETE FROM public.agent_identity_locator WHERE token_id=$1 AND tenant_id=$2", node.TokenId, auth.TenantID); deleteErr != nil {
+			if _, deleteErr := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+				Where(do.AgentIdentityLocator{TokenId: node.TokenId, TenantId: auth.TenantID}).Delete(); deleteErr != nil {
 				return deleteErr
 			}
 			name := node.Name
@@ -389,7 +389,7 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		}
 		if _, revokeErr := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
 			Where(do.AgentNodeCertificate{TenantId: auth.TenantID, NodeId: node.Id, Status: "enabled"}).
-			Where("deleted_at IS NULL").Data(do.AgentNodeCertificate{Status: "revoked", RevokedAt: now}).Update(); revokeErr != nil {
+			Data(do.AgentNodeCertificate{Status: "revoked", RevokedAt: now}).Update(); revokeErr != nil {
 			return revokeErr
 		}
 		certificateID := utility.GenID()
@@ -413,10 +413,11 @@ func (s *Service) EnrollAgent(ctx context.Context, token, tenantID, environmentC
 		if nodeStatus == "pending" {
 			locatorStatus = "disabled"
 		}
-		if _, insertErr := tx.ExecContext(txCtx, `INSERT INTO public.agent_identity_locator
-			(token_id,tenant_id,runtime_environment_id,node_id,agent_type,status,created_at,updated_at)
-			VALUES($1,$2,$3,$4,$5,$6,NOW(),NOW())`, credential.TokenID, auth.TenantID,
-			environment.Id, node.Id, agentType, locatorStatus); insertErr != nil {
+		if _, insertErr := tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Data(do.AgentIdentityLocator{
+				TokenId: credential.TokenID, TenantId: auth.TenantID, RuntimeEnvironmentId: environment.Id,
+				NodeId: node.Id, AgentType: agentType, Status: locatorStatus,
+			}).Insert(); insertErr != nil {
 			return insertErr
 		}
 		if ticketAccepted && ticket.Status == "issued" {
@@ -513,7 +514,7 @@ func ensureEnrollmentPublicKeyMatches(ctx context.Context, tx gdb.TX, tenantID s
 	var certificate entity.AgentNodeCertificate
 	if err := normalizeOptionalScan(tx.Model(dao.AgentNodeCertificate.Table()).Ctx(ctx).
 		Where(do.AgentNodeCertificate{TenantId: tenantID, NodeId: nodeID, Status: "enabled"}).
-		Where("deleted_at IS NULL").Order("created_at DESC").Scan(&certificate)); err != nil {
+		Order("created_at DESC").Scan(&certificate)); err != nil {
 		return err
 	}
 	if certificate.Id == 0 {

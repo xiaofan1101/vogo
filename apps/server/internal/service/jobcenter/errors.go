@@ -42,5 +42,5 @@ func businessErrorWrap(cause error, message string) error {
 }
 
 func internalError(message string) error {
-	return gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), message)
+	return gerror.New(message)
 }

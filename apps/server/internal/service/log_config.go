@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/gogf/gf/v2/database/gdb"
+
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
 )
@@ -24,8 +26,8 @@ func LogConfig() *sLogConfig {
 // Load 从数据库加载日志配置
 func (s *sLogConfig) Load(ctx context.Context) error {
 	modules := make(map[string]bool)
-	if err := Tenant().WithTenantContext(ctx, "default", func(ctx context.Context) error {
-		val, err := dao.SysConfig.Ctx(ctx).
+	if err := Tenant().WithTenantContext(ctx, "default", func(ctx context.Context, tx gdb.TX) error {
+		val, err := dao.SysConfig.Ctx(ctx).TX(tx).
 			Fields("value").
 			Where(do.SysConfig{Key: "sys.log.module", Status: 1}).
 			Value()

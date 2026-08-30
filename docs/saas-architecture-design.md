@@ -48,6 +48,9 @@
 - `tenant_xxx` schema 用于独立租户，创建租户时复制 shared 表结构。
 - `public.tenant_package` 保存套餐、配额默认值和可用菜单。
 - `public.tenant_quota` 保存单租户配额覆盖。
+- Server 的 `database.default` 固定使用 `vogo_app` 运行角色。该角色是 `NOSUPERUSER NOBYPASSRLS`，因此 shared 表的强制 RLS 对真实请求生效。
+- `database.admin` 保留独立的 PostgreSQL 管理账号，只用于初始化、迁移和受控管理操作，不能作为请求默认连接。生产模式启动时会查询 `pg_roles`，发现默认连接具备 `SUPERUSER` 或 `BYPASSRLS` 会拒绝启动。
+- `public.sql`、`shared.sql` 必须由管理账号执行；脚本会创建/收紧 `vogo_app` 并授予 public/shared 表、序列和后续对象的最小数据权限。因为系统支持 isolated schema 和受权限保护的可视化建表，运行角色还具有当前数据库的 `CREATE` 以及 shared schema 的 `CREATE`，但不拥有数据库和初始化表。
 
 ## 3. 租户模型
 
@@ -242,6 +245,16 @@ flowchart LR
 - 前端按钮权限：关键 SaaS 页面已为套餐、租户、商业化和备份写操作按钮补齐 `v-access:code`，并新增静态单测防止权限码回退。
 
 剩余生产级增强主要是：支付宝/微信真实商户参数、公网回调和沙箱/生产环境联调，生产级密钥管理/KMS，以及云厂商内容安全服务对接。
+
+### 8.2 2026-08-30 GoFrame 分层与安全闭环
+
+- 分层：后台接口保持 `api -> controller -> service -> dao`；API DTO 与 Service 内部模型解耦，不再由 Service 依赖 `api` 或 `ghttp`，`dao/do/entity` 继续只由 GoFrame CLI 生成。
+- 租户事务：普通数据库请求仍由租户中间件包裹；流式响应、文件/网络/进程/Redis/WebSocket 等长 I/O 路由改为精确豁免，由 Service 在独立短事务内完成租户上下文和数据库快照，提交后再执行外部副作用。
+- 运行配置：启用 RLS 后，租户运行配置也必须在独立短事务内读取；影响维护模式、附件驱动、大小、后缀、签名和云凭据的安全配置读取失败时不再静默使用默认值。
+- 附件：数据库只保存不可变对象定位信息；下载统一经过权限、数据范围和短时签名，local 文件不再暴露静态目录，S3/MinIO/OSS 请求在事务提交后执行；远端删除继续通过 outbox 重试。
+- 审计与日志：请求日志异步有界入队，并递归脱敏密码、Token、密钥、支付配置、任务参数和 Agent 配置；平台证书轮换只记录指纹、有效期等非敏感摘要。
+- 大数据导出：用户和会员 CSV 使用固定分页流式写出，避免把全部结果和全部头像签名一次性积压在内存中。
+- 契约文档：OpenAPI、接口契约和 Server 内嵌 `/api.json` 由同一个 AST 生成器生成，避免运行时文档与仓库生成物漂移。
 
 ## 9. 目标原则
 

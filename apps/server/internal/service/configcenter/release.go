@@ -179,9 +179,9 @@ func (s *Service) Publish(ctx context.Context, in model.ConfigCenterPublishInput
 			ReleaseKey: releaseKey, Version: version, SourceDraftVersion: scope.DraftVersion,
 			Title: strings.TrimSpace(in.Title), Comment: strings.TrimSpace(in.Comment), ReleaseType: releaseType,
 			Snapshot: gjson.New(string(raw)), Checksum: checksum, GrayRule: gjson.New(grayRule), Status: status,
-			BaseReleaseId: baseReleaseID, RequestedBy: userID, RequestedAt: gtime.Now(), CreatedAt: gtime.Now(), UpdatedAt: gtime.Now(),
+			BaseReleaseId: baseReleaseID, RequestedBy: userID, RequestedAt: gtime.Now(),
 		}
-		if _, insertErr := tx.Model(dao.ConfigRelease.Table()).Data(release).Insert(); insertErr != nil {
+		if _, insertErr := tx.Model(dao.ConfigRelease.Table()).Data(configReleaseData(release)).Insert(); insertErr != nil {
 			return insertErr
 		}
 		if status == "published" {
@@ -210,7 +210,7 @@ func (s *Service) Review(ctx context.Context, in model.ConfigCenterReviewInput) 
 		if !in.Approve {
 			_, err = tx.Model(dao.ConfigRelease.Table()).
 				Where(do.ConfigRelease{TenantId: tenantID, Id: in.ReleaseId, Status: "pending"}).
-				Data(do.ConfigRelease{Status: "rejected", ReviewedBy: reviewerID, ReviewComment: strings.TrimSpace(in.Comment), ReviewedAt: now, UpdatedAt: now}).Update()
+				Data(do.ConfigRelease{Status: "rejected", ReviewedBy: reviewerID, ReviewComment: strings.TrimSpace(in.Comment), ReviewedAt: now}).Update()
 			return err
 		}
 		scope, err := loadConfigCenterReleaseScopeTx(ctx, tx, tenantID, release.NamespaceId, true)
@@ -278,9 +278,7 @@ func (s *Service) Rollback(ctx context.Context, in model.ConfigCenterRollbackInp
 		release.RequestedAt = gtime.Now()
 		release.ReviewedAt = nil
 		release.PublishedAt = nil
-		release.CreatedAt = gtime.Now()
-		release.UpdatedAt = gtime.Now()
-		if _, err = tx.Model(dao.ConfigRelease.Table()).Data(release).Insert(); err != nil {
+		if _, err = tx.Model(dao.ConfigRelease.Table()).Data(configReleaseData(release)).Insert(); err != nil {
 			return err
 		}
 		if status == "published" {
@@ -305,9 +303,8 @@ func (s *Service) StopGrayRelease(ctx context.Context, releaseID int64) error {
 		if err != nil {
 			return err
 		}
-		now := gtime.Now()
 		if _, err = tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID}).
-			Data(do.ConfigRelease{Status: "stopped", UpdatedAt: now}).Update(); err != nil {
+			Data(do.ConfigRelease{Status: "stopped"}).Update(); err != nil {
 			return err
 		}
 		if scope.CurrentGrayId == releaseID {
@@ -432,7 +429,7 @@ func workspaceSnapshotTx(ctx context.Context, tx gdb.TX, tenantID string, namesp
 
 func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release entity.ConfigRelease, scope configCenterReleaseScope, actorID int64) error {
 	now := gtime.Now()
-	update := do.ConfigRelease{Status: "published", PublishedAt: now, UpdatedAt: now}
+	update := do.ConfigRelease{Status: "published", PublishedAt: now}
 	rollbackSync := release.ReleaseType == "rollback" && scope.DraftVersion == release.SourceDraftVersion
 	if rollbackSync {
 		release.SourceDraftVersion++
@@ -458,7 +455,7 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 		if scope.CurrentGrayId > 0 && scope.CurrentGrayId != release.Id {
 			if _, err = tx.Model(dao.ConfigRelease.Table()).
 				Where(do.ConfigRelease{TenantId: tenantID, Id: scope.CurrentGrayId, Status: "published", ReleaseType: "gray"}).
-				Data(do.ConfigRelease{Status: "stopped", UpdatedAt: now}).Update(); err != nil {
+				Data(do.ConfigRelease{Status: "stopped"}).Update(); err != nil {
 				return err
 			}
 		}
@@ -466,7 +463,7 @@ func activateReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, release 
 	} else {
 		if _, err = tx.Model(dao.ConfigRelease.Table()).
 			Where(do.ConfigRelease{TenantId: tenantID, NamespaceId: release.NamespaceId, ReleaseType: "gray", Status: "published"}).
-			Data(do.ConfigRelease{Status: "stopped", UpdatedAt: now}).Update(); err != nil {
+			Data(do.ConfigRelease{Status: "stopped"}).Update(); err != nil {
 			return err
 		}
 		namespaceUpdate.CurrentReleaseId = release.Id
@@ -512,9 +509,34 @@ func insertReleaseMessageTx(ctx context.Context, tx gdb.TX, tenantID string, sco
 	_, err := tx.Model(dao.ConfigReleaseMessage.Table()).Data(do.ConfigReleaseMessage{
 		Id: utility.GenID(), TenantId: tenantID, AppId: scope.AppId, EnvironmentId: scope.EnvironmentId,
 		ClusterId: scope.ClusterId, NamespaceId: scope.NamespaceId, NamespaceName: scope.NamespaceName,
-		ReleaseId: releaseID, CreatedAt: gtime.Now(),
+		ReleaseId: releaseID,
 	}).Insert()
 	return err
+}
+
+func configReleaseData(release entity.ConfigRelease) do.ConfigRelease {
+	return do.ConfigRelease{
+		Id:                 release.Id,
+		TenantId:           release.TenantId,
+		NamespaceId:        release.NamespaceId,
+		ReleaseKey:         release.ReleaseKey,
+		Version:            release.Version,
+		SourceDraftVersion: release.SourceDraftVersion,
+		Title:              release.Title,
+		Comment:            release.Comment,
+		ReleaseType:        release.ReleaseType,
+		Snapshot:           release.Snapshot,
+		Checksum:           release.Checksum,
+		GrayRule:           release.GrayRule,
+		Status:             release.Status,
+		BaseReleaseId:      release.BaseReleaseId,
+		RequestedBy:        release.RequestedBy,
+		ReviewedBy:         release.ReviewedBy,
+		ReviewComment:      release.ReviewComment,
+		RequestedAt:        release.RequestedAt,
+		ReviewedAt:         release.ReviewedAt,
+		PublishedAt:        release.PublishedAt,
+	}
 }
 
 func normalizeGrayRule(rule model.ConfigCenterGrayRule) (configCenterGrayRule, error) {

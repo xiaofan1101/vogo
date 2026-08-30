@@ -1,4 +1,4 @@
-import { requestClient } from "#/api/request";
+import { requestClient } from '#/api/request';
 
 export namespace CommerceApi {
   export interface Subscription {
@@ -90,6 +90,19 @@ export namespace CommerceApi {
     privateKey?: string;
   }
 
+  export interface PaymentReconcileParams {
+    limit?: number;
+    offset?: number;
+    provider?: string;
+  }
+
+  export interface PaymentReconcileResult {
+    checked: number;
+    hasMore: boolean;
+    mismatch: number;
+    nextOffset: number;
+  }
+
   export interface Refund {
     id: string;
     tenantId: string;
@@ -100,6 +113,13 @@ export namespace CommerceApi {
     reason: string;
     refundedAt: string;
     createdAt: string;
+  }
+
+  export interface RefundCreateParams {
+    amountCents: number;
+    orderId: string;
+    reason: string;
+    requestId: string;
   }
 
   export interface Invoice {
@@ -139,21 +159,21 @@ export namespace CommerceApi {
 
 export async function getSubscriptionListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Subscription[]; total: number }>(
-    "/admin/platform/commerce/subscription/list",
+    '/admin/platform/commerce/subscription/list',
     { params },
   );
 }
 
 export async function getCommerceOrderListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Order[]; total: number }>(
-    "/admin/platform/commerce/order/list",
+    '/admin/platform/commerce/order/list',
     { params },
   );
 }
 
 export async function createCommerceOrderApi(data: Record<string, any>) {
   return requestClient.post<{ amountCents: number; id: string; orderNo: string }>(
-    "/admin/platform/commerce/order/create",
+    '/admin/platform/commerce/order/create',
     data,
   );
 }
@@ -163,7 +183,7 @@ export async function payCommerceOrderApi(
   provider: string,
   providerTradeNo?: string,
 ) {
-  return requestClient.post("/admin/platform/commerce/order/pay", {
+  return requestClient.post('/admin/platform/commerce/order/pay', {
     orderId,
     provider,
     providerTradeNo,
@@ -172,71 +192,71 @@ export async function payCommerceOrderApi(
 
 export async function getCommercePaymentChannelListApi() {
   return requestClient.get<{ items: CommerceApi.PaymentChannel[] }>(
-    "/admin/platform/commerce/payment/channel-list",
+    '/admin/platform/commerce/payment/channel-list',
   );
 }
 
 export async function getCommercePaymentConfigApi() {
   return requestClient.get<{ items: CommerceApi.PaymentConfig[] }>(
-    "/admin/platform/commerce/payment/config",
+    '/admin/platform/commerce/payment/config',
   );
 }
 
 export async function saveCommercePaymentConfigApi(data: CommerceApi.PaymentConfigSaveParams) {
-  return requestClient.post("/admin/platform/commerce/payment/config/save", data);
+  return requestClient.post('/admin/platform/commerce/payment/config/save', data);
 }
 
 export async function getCommercePaymentListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Payment[]; total: number }>(
-    "/admin/platform/commerce/payment/list",
+    '/admin/platform/commerce/payment/list',
     { params },
   );
 }
 
-export async function reconcileCommercePaymentApi(provider?: string) {
-  return requestClient.post<{ checked: number; mismatch: number }>(
-    "/admin/platform/commerce/payment/reconcile",
-    { provider },
+export async function reconcileCommercePaymentApi(data: CommerceApi.PaymentReconcileParams = {}) {
+  return requestClient.post<CommerceApi.PaymentReconcileResult>(
+    '/admin/platform/commerce/payment/reconcile',
+    data,
   );
 }
 
 export async function getCommerceRefundListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Refund[]; total: number }>(
-    "/admin/platform/commerce/refund/list",
+    '/admin/platform/commerce/refund/list',
     { params },
   );
 }
 
-export async function createCommerceRefundApi(data: Record<string, any>) {
-  return requestClient.post("/admin/platform/commerce/refund/create", data);
+export async function createCommerceRefundApi(data: CommerceApi.RefundCreateParams) {
+  return requestClient.post('/admin/platform/commerce/refund/create', data);
 }
 
 export async function getCommerceInvoiceListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Invoice[]; total: number }>(
-    "/admin/platform/commerce/invoice/list",
+    '/admin/platform/commerce/invoice/list',
     { params },
   );
 }
 
 export async function applyCommerceInvoiceApi(data: Record<string, any>) {
-  return requestClient.post("/admin/platform/commerce/invoice/apply", data);
+  return requestClient.post('/admin/platform/commerce/invoice/apply', data);
 }
 
 export async function updateCommerceInvoiceStatusApi(data: Record<string, any>) {
-  return requestClient.post("/admin/platform/commerce/invoice/status", data);
+  return requestClient.post('/admin/platform/commerce/invoice/status', data);
 }
 
 export async function getCommerceContractListApi(params: Record<string, any>) {
   return requestClient.get<{ items: CommerceApi.Contract[]; total: number }>(
-    "/admin/platform/commerce/contract/list",
+    '/admin/platform/commerce/contract/list',
     { params },
   );
 }
 
 export async function saveCommerceContractApi(data: Record<string, any>) {
-  return requestClient.post("/admin/platform/commerce/contract/save", data);
+  return requestClient.post('/admin/platform/commerce/contract/save', data);
 }
 
 export async function updateCommerceContractStatusApi(data: Record<string, any>) {
-  return requestClient.post("/admin/platform/commerce/contract/status", data);
+  return requestClient.post('/admin/platform/commerce/contract/status', data);
 }

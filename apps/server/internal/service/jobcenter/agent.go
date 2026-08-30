@@ -43,8 +43,9 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		Status               string `json:"status"`
 	}
 	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		return optionalScanError(tx.Model("public.agent_identity_locator").Ctx(txCtx).
-			Fields("tenant_id,runtime_environment_id,node_id,agent_type,status").Where("token_id", tokenID).Scan(&locator))
+		return optionalScanError(tx.Model(dao.AgentIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Fields("tenant_id,runtime_environment_id,node_id,agent_type,status").
+			Where(do.AgentIdentityLocator{TokenId: tokenID}).Scan(&locator))
 	}); err != nil {
 		return identity, err
 	}
@@ -58,7 +59,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		var agent entity.AgentNode
 		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: locator.NodeId, TenantId: locator.TenantId, RuntimeEnvironmentId: locator.RuntimeEnvironmentId, AgentType: locator.AgentType, TokenId: tokenID}).
-			Where("deleted_at IS NULL").Scan(&agent)); scanErr != nil {
+			Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "revoked" || agent.Status == "disabled" ||
@@ -69,7 +70,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		var environment entity.AgentRuntimeEnvironment
 		if scanErr := optionalScanError(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
 			Where(do.AgentRuntimeEnvironment{Id: agent.RuntimeEnvironmentId, TenantId: locator.TenantId, Status: jobmodel.StatusEnabled}).
-			Where("deleted_at IS NULL").Scan(&environment)); scanErr != nil {
+			Scan(&environment)); scanErr != nil {
 			return scanErr
 		}
 		if environment.Id == 0 {
@@ -78,7 +79,7 @@ func (s *Service) AuthenticateAgent(ctx context.Context, bearer string) (jobmode
 		var configuration entity.AgentConfiguration
 		if scanErr := optionalScanError(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 			Where(do.AgentConfiguration{TenantId: locator.TenantId, RuntimeEnvironmentId: environment.Id, AgentType: locator.AgentType, Status: jobmodel.StatusEnabled}).
-			Where("deleted_at IS NULL").Scan(&configuration)); scanErr != nil {
+			Scan(&configuration)); scanErr != nil {
 			return scanErr
 		}
 		if configuration.Id == 0 {
@@ -105,8 +106,8 @@ func (s *Service) AuthenticateTrigger(ctx context.Context, bearer string) (jobmo
 		Status   string `json:"status"`
 	}
 	if err = s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		return optionalScanError(tx.Model("public.job_trigger_identity_locator").Ctx(txCtx).
-			Fields("tenant_id,job_id,status").Where("token_id", tokenID).Scan(&locator))
+		return optionalScanError(tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Fields("tenant_id,job_id,status").Where(do.JobTriggerIdentityLocator{TokenId: tokenID}).Scan(&locator))
 	}); err != nil {
 		return identity, err
 	}
@@ -120,7 +121,7 @@ func (s *Service) AuthenticateTrigger(ctx context.Context, bearer string) (jobmo
 		var job entity.JobDefinition
 		if scanErr := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
 			Where(do.JobDefinition{Id: locator.JobId, TenantId: locator.TenantId, ApiTokenId: tokenID}).
-			Where("deleted_at IS NULL").Scan(&job)); scanErr != nil {
+			Scan(&job)); scanErr != nil {
 			return scanErr
 		}
 		if job.Id == 0 || job.Status != jobmodel.StatusEnabled || !job.ApiTriggerEnabled ||
@@ -158,7 +159,7 @@ func (s *Service) AgentRegister(ctx context.Context, identity jobmodel.AgentIden
 		var agent entity.AgentNode
 		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId, AgentId: identity.AgentId}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&agent)); scanErr != nil {
+			LockUpdate().Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "disabled" || agent.Status == "revoked" {
@@ -200,7 +201,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 		var agent entity.AgentNode
 		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&agent)); scanErr != nil {
+			LockUpdate().Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "pending" || agent.Status == "disabled" || agent.Status == "revoked" {
@@ -225,7 +226,7 @@ func (s *Service) AgentHeartbeat(ctx context.Context, identity jobmodel.AgentIde
 				Where(do.JobExecutionAttempt{Id: running.AttemptId, TenantId: identity.TenantId, ExecutionId: running.ExecutionId,
 					ShardId: running.ShardId, AgentId: identity.AgentRecordId, LeaseToken: running.LeaseToken}).
 				WhereIn("status", []string{jobmodel.ExecutionStatusRunning, jobmodel.ExecutionStatusCancelling}).
-				Where("deleted_at IS NULL").Data(do.JobExecutionAttempt{LastHeartbeatAt: now}).Update()
+				Data(do.JobExecutionAttempt{LastHeartbeatAt: now}).Update()
 			if updateErr != nil {
 				return updateErr
 			}
@@ -246,7 +247,7 @@ func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIden
 		var agent entity.AgentNode
 		if scanErr := optionalScanError(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
 			Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId}).
-			Where("deleted_at IS NULL").Scan(&agent)); scanErr != nil {
+			Scan(&agent)); scanErr != nil {
 			return scanErr
 		}
 		if agent.Id == 0 || agent.Status == "disabled" || agent.Status == "revoked" {
@@ -258,7 +259,7 @@ func (s *Service) AgentCommands(ctx context.Context, identity jobmodel.AgentIden
 		}
 		if scanErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).Fields("id,lease_token").
 			Where(do.JobExecutionAttempt{TenantId: identity.TenantId, AgentId: identity.AgentRecordId, Status: jobmodel.ExecutionStatusCancelling}).
-			Where("deleted_at IS NULL").Order("id ASC").Limit(maxAgentSlots).Scan(&cancelling); scanErr != nil {
+			Order("id ASC").Limit(maxAgentSlots).Scan(&cancelling); scanErr != nil {
 			return scanErr
 		}
 		for _, attempt := range cancelling {
@@ -355,7 +356,7 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 		var attempt entity.JobExecutionAttempt
 		if scanErr := optionalScanError(tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
 			Where(do.JobExecutionAttempt{Id: input.AttemptId, TenantId: identity.TenantId}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&attempt)); scanErr != nil {
+			LockUpdate().Scan(&attempt)); scanErr != nil {
 			return scanErr
 		}
 		if !attemptIdentityMatches(attempt, identity, input.ExecutionId, input.ShardId, input.LeaseToken) {
@@ -373,7 +374,7 @@ func (s *Service) AgentStart(ctx context.Context, identity jobmodel.AgentIdentit
 		var execution entity.JobExecution
 		if scanErr := optionalScanError(tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
 			Where(do.JobExecution{Id: input.ExecutionId, TenantId: identity.TenantId, JobId: input.JobId}).
-			Where("deleted_at IS NULL").Scan(&execution)); scanErr != nil {
+			Scan(&execution)); scanErr != nil {
 			return scanErr
 		}
 		if execution.Id == 0 {
@@ -424,7 +425,7 @@ func (s *Service) AgentRenew(ctx context.Context, identity jobmodel.AgentIdentit
 			result, updateErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
 				Where(do.JobExecutionAttempt{Id: item.AttemptId, TenantId: identity.TenantId, AgentId: identity.AgentRecordId, LeaseToken: item.LeaseToken}).
 				Where("status", jobmodel.ExecutionStatusRunning).
-				Where("lease_expires_at>NOW() AND deleted_at IS NULL").Data(do.JobExecutionAttempt{
+				Where("lease_expires_at>NOW()").Data(do.JobExecutionAttempt{
 				LeaseExpiresAt: gtime.New(expiresAt), LastHeartbeatAt: gtime.New(now),
 			}).Update()
 			if updateErr != nil {
@@ -462,7 +463,7 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 			if scanErr := optionalScanError(tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
 				Where(do.JobExecutionAttempt{Id: chunk.AttemptId, TenantId: identity.TenantId, ExecutionId: chunk.ExecutionId,
 					ShardId: chunk.ShardId, AgentId: identity.AgentRecordId, LeaseToken: chunk.LeaseToken}).
-				Where("deleted_at IS NULL").Scan(&attempt)); scanErr != nil {
+				Scan(&attempt)); scanErr != nil {
 				return scanErr
 			}
 			if attempt.Id == 0 {
@@ -474,7 +475,7 @@ func (s *Service) AgentLogs(ctx context.Context, identity jobmodel.AgentIdentity
 			var execution entity.JobExecution
 			if scanErr := optionalScanError(tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
 				Where(do.JobExecution{Id: chunk.ExecutionId, TenantId: identity.TenantId, JobId: chunk.JobId}).
-				Where("deleted_at IS NULL").Scan(&execution)); scanErr != nil {
+				Scan(&execution)); scanErr != nil {
 				return scanErr
 			}
 			if execution.Id == 0 {
@@ -556,8 +557,7 @@ func (s *Service) AgentCommandAck(ctx context.Context, identity jobmodel.AgentId
 			return parseErr
 		}
 		count, countErr := tx.Model(dao.JobExecutionAttempt.Table()).Ctx(txCtx).
-			Where(do.JobExecutionAttempt{Id: attemptID, TenantId: identity.TenantId, AgentId: identity.AgentRecordId, LeaseToken: leaseToken}).
-			Where("deleted_at IS NULL").Count()
+			Where(do.JobExecutionAttempt{Id: attemptID, TenantId: identity.TenantId, AgentId: identity.AgentRecordId, LeaseToken: leaseToken}).Count()
 		if countErr != nil {
 			return countErr
 		}
@@ -594,7 +594,7 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	var agent entity.AgentNode
 	if err := tx.Model(dao.AgentNode.Table()).Ctx(ctx).
 		Where(do.AgentNode{Id: identity.AgentRecordId, TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId, Status: "online"}).
-		Where("deleted_at IS NULL").LockUpdate().Scan(&agent); err != nil {
+		LockUpdate().Scan(&agent); err != nil {
 		if isNoAssignmentError(err) {
 			return []jobmodel.AgentAssignment{}, nil
 		}
@@ -623,7 +623,7 @@ func (s *Service) claimAgentAssignments(ctx context.Context, tx gdb.TX, identity
 	var configuration entity.AgentConfiguration
 	if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
 		Where(do.AgentConfiguration{TenantId: identity.TenantId, RuntimeEnvironmentId: identity.RuntimeEnvironmentId, AgentType: agentmodel.AgentTypeTask, Status: jobmodel.StatusEnabled}).
-		Where("deleted_at IS NULL").LockUpdate().Scan(&configuration); err != nil {
+		LockUpdate().Scan(&configuration); err != nil {
 		if isNoAssignmentError(err) {
 			return []jobmodel.AgentAssignment{}, nil
 		}
@@ -765,7 +765,7 @@ func (s *Service) completeAgentAttempt(ctx context.Context, tx gdb.TX, identity 
 	var attempt entity.JobExecutionAttempt
 	if err := optionalScanError(tx.Model(dao.JobExecutionAttempt.Table()).Ctx(ctx).
 		Where(do.JobExecutionAttempt{Id: input.AttemptId, TenantId: identity.TenantId}).
-		Where("deleted_at IS NULL").LockUpdate().Scan(&attempt)); err != nil {
+		LockUpdate().Scan(&attempt)); err != nil {
 		return err
 	}
 	if !attemptIdentityMatches(attempt, identity, input.ExecutionId, input.ShardId, input.LeaseToken) {
@@ -789,7 +789,7 @@ func (s *Service) completeAgentAttempt(ctx context.Context, tx gdb.TX, identity 
 	var execution entity.JobExecution
 	if err := optionalScanError(tx.Model(dao.JobExecution.Table()).Ctx(ctx).
 		Where(do.JobExecution{Id: input.ExecutionId, TenantId: identity.TenantId, JobId: input.JobId}).
-		Where("deleted_at IS NULL").LockUpdate().Scan(&execution)); err != nil {
+		LockUpdate().Scan(&execution)); err != nil {
 		return err
 	}
 	if execution.Id == 0 {
@@ -900,7 +900,7 @@ func aggregateExecution(ctx context.Context, tx gdb.TX, tenantID string, executi
 	}
 	var rows []shardStatus
 	if err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Fields("status,COUNT(*) AS count").
-		Where(do.JobExecutionShard{TenantId: tenantID, ExecutionId: executionID}).Where("deleted_at IS NULL").
+		Where(do.JobExecutionShard{TenantId: tenantID, ExecutionId: executionID}).
 		Group("status").Scan(&rows); err != nil {
 		return "", false, err
 	}
@@ -957,7 +957,7 @@ func aggregateExecution(ctx context.Context, tx gdb.TX, tenantID string, executi
 		Result     *gjson.Json `json:"result"`
 	}
 	if err := tx.Model(dao.JobExecutionShard.Table()).Ctx(ctx).Fields("shard_index,status,result").
-		Where(do.JobExecutionShard{TenantId: tenantID, ExecutionId: executionID}).Where("deleted_at IS NULL").
+		Where(do.JobExecutionShard{TenantId: tenantID, ExecutionId: executionID}).
 		Order("shard_index ASC,id ASC").Scan(&shardRows); err != nil {
 		return "", false, err
 	}
@@ -984,7 +984,7 @@ func (s *Service) triggerDependentJobs(ctx context.Context, tx gdb.TX, tenantID 
 	var dependencies []entity.JobDependency
 	if err := tx.Model(dao.JobDependency.Table()).Ctx(ctx).
 		Where(do.JobDependency{TenantId: tenantID, ParentJobId: parentJobID, Status: jobmodel.StatusEnabled}).
-		Where("deleted_at IS NULL").Order("sort ASC,id ASC").Scan(&dependencies); err != nil {
+		Order("sort ASC,id ASC").Scan(&dependencies); err != nil {
 		return err
 	}
 	for _, dependency := range dependencies {
@@ -1020,7 +1020,7 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, jobID, e
 	}
 	var rules []entity.JobAlertRule
 	if err := tx.Model(dao.JobAlertRule.Table()).Ctx(ctx).
-		Where("tenant_id=? AND status=? AND (job_id IS NULL OR job_id=?) AND deleted_at IS NULL", tenantID, jobmodel.StatusEnabled, jobID).
+		Where("tenant_id=? AND status=? AND (job_id IS NULL OR job_id=?)", tenantID, jobmodel.StatusEnabled, jobID).
 		Order("id ASC").Scan(&rules); err != nil {
 		return err
 	}
@@ -1143,7 +1143,7 @@ func countAgentActiveAttempts(ctx context.Context, tx gdb.TX, tenantID string, a
 			jobmodel.ExecutionStatusDispatching,
 			jobmodel.ExecutionStatusRunning,
 			jobmodel.ExecutionStatusCancelling,
-		}).Where("deleted_at IS NULL").Count()
+		}).Count()
 }
 
 func effectiveAgentAvailableSlots(total, reported, active int) int {

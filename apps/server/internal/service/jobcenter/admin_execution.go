@@ -107,7 +107,7 @@ func (s *Service) ExecutionDetail(ctx context.Context, id int64) (*jobmodel.Exec
 	}
 	err = dao.JobExecutionAttempt.Ctx(ctx).Fields(`id,execution_id,shard_id,agent_id,attempt_no,status,dispatched_at,started_at,finished_at,
 		CASE WHEN started_at IS NULL THEN 0 ELSE (EXTRACT(EPOCH FROM (COALESCE(finished_at,NOW())-started_at))*1000)::bigint END AS duration_ms,error_message AS error`).
-		Where("tenant_id", tenantIdFromContext(ctx)).Where("execution_id", id).Where("deleted_at IS NULL").Order("shard_id ASC,attempt_no ASC").Scan(&output.Attempts)
+		Where("tenant_id", tenantIdFromContext(ctx)).Where("execution_id", id).Order("shard_id ASC,attempt_no ASC").Scan(&output.Attempts)
 	return output, err
 }
 

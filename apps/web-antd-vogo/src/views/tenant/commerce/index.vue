@@ -48,6 +48,8 @@ const orders = ref<CommerceApi.Order[]>([]);
 const payments = ref<CommerceApi.Payment[]>([]);
 const paymentChannels = ref<CommerceApi.PaymentChannel[]>([]);
 const refunds = ref<CommerceApi.Refund[]>([]);
+const reconcileOffset = ref(0);
+const reconciling = ref(false);
 const invoices = ref<CommerceApi.Invoice[]>([]);
 const contracts = ref<CommerceApi.Contract[]>([]);
 
@@ -73,6 +75,7 @@ const refundForm = reactive({
   amountCents: 0,
   orderId: '',
   reason: '',
+  requestId: '',
 });
 
 const payOpen = ref(false);
@@ -185,6 +188,7 @@ const refundColumns = computed(() => [
   { dataIndex: 'status', title: $t('tenant.common.status') },
   { dataIndex: 'reason', title: $t('tenant.commerce.reason') },
   { dataIndex: 'refundedAt', title: $t('tenant.commerce.refundedAt') },
+  { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 
 function money(cents: number): string {
@@ -304,6 +308,15 @@ function openRefund(order: CommerceApi.Order) {
   refundForm.orderId = order.id;
   refundForm.amountCents = order.amountCents;
   refundForm.reason = '';
+  refundForm.requestId = globalThis.crypto.randomUUID().replaceAll('-', '');
+  refundOpen.value = true;
+}
+
+function retryRefund(refund: CommerceApi.Refund) {
+  refundForm.orderId = refund.orderId;
+  refundForm.amountCents = refund.amountCents;
+  refundForm.reason = refund.reason;
+  refundForm.requestId = refund.id;
   refundOpen.value = true;
 }
 
@@ -319,13 +332,21 @@ async function handleRefund() {
 }
 
 async function handleReconcile() {
-  const res = await reconcileCommercePaymentApi();
-  message.success(
-    $t('tenant.commerce.reconcileComplete', {
-      checked: res.checked,
-      mismatch: res.mismatch,
-    }),
-  );
+  if (reconciling.value) return;
+  reconciling.value = true;
+  try {
+    const res = await reconcileCommercePaymentApi({ limit: 20, offset: reconcileOffset.value });
+    const params = { checked: res.checked, mismatch: res.mismatch };
+    if (res.hasMore) {
+      reconcileOffset.value = res.nextOffset;
+      message.info($t('tenant.commerce.reconcileBatchComplete', params));
+      return;
+    }
+    reconcileOffset.value = 0;
+    message.success($t('tenant.commerce.reconcileComplete', params));
+  } finally {
+    reconciling.value = false;
+  }
 }
 
 async function handleInvoiceApply() {
@@ -486,7 +507,12 @@ onMounted(async () => {
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">{{ $t('tenant.commerce.title') }}</span>
         <div>
-          <a-button v-access:code="'tenant:commerce:pay'" class="mr-2" @click="handleReconcile">
+          <a-button
+            v-access:code="'tenant:commerce:pay'"
+            class="mr-2"
+            :loading="reconciling"
+            @click="handleReconcile"
+          >
             {{ $t('tenant.commerce.reconcile') }}
           </a-button>
           <a-button
@@ -624,6 +650,17 @@ onMounted(async () => {
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'amountCents'">
                 {{ money(record.amountCents) }}
+              </template>
+              <template v-if="column.key === 'action'">
+                <a-button
+                  v-access:code="'tenant:commerce:pay'"
+                  v-if="record.status === 'pending'"
+                  size="small"
+                  type="link"
+                  @click="retryRefund(record)"
+                >
+                  {{ $t('tenant.commerce.retryRefund') }}
+                </a-button>
               </template>
             </template>
           </a-table>

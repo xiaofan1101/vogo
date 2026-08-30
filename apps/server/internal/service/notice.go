@@ -12,7 +12,6 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	v1 "vogo/api/admin/system"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
@@ -28,7 +27,7 @@ func Notice() *sNotice {
 	return noticeService
 }
 
-func (s *sNotice) List(ctx context.Context, req *v1.NoticeListReq) (*v1.NoticeListRes, error) {
+func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.NoticeListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: tenantIdFromContext(ctx)})
 		if req.Title != "" {
@@ -47,7 +46,7 @@ func (s *sNotice) List(ctx context.Context, req *v1.NoticeListReq) (*v1.NoticeLi
 	if err != nil {
 		return nil, err
 	}
-	result := make([]v1.NoticeItem, 0)
+	result := make([]model.NoticeItem, 0)
 	if err := buildModel().
 		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_at").
 		Order("sort ASC, id DESC").
@@ -55,10 +54,10 @@ func (s *sNotice) List(ctx context.Context, req *v1.NoticeListReq) (*v1.NoticeLi
 		Scan(&result); err != nil {
 		return nil, err
 	}
-	return &v1.NoticeListRes{Items: result, Total: total}, nil
+	return &model.NoticeListOutput{Items: result, Total: total}, nil
 }
 
-func (s *sNotice) Edit(ctx context.Context, req *v1.NoticeEditReq) error {
+func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	targetType := strings.TrimSpace(req.TargetType)

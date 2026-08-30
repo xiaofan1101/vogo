@@ -1,0 +1,304 @@
+package outboundhttp
+
+import (
+	"context"
+	"crypto/tls"
+	"fmt"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type lookupIPAddrFunc func(ctx context.Context, host string) ([]net.IPAddr, error)
+
+type Policy struct {
+	allowedPrivateOrigins map[string]struct{}
+	allowedPrivateCIDRs   []*net.IPNet
+	lookupIPAddr          lookupIPAddrFunc
+}
+
+type requestOriginContextKey struct{}
+
+var neverAllowedPrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("127.0.0.0/8"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("192.31.196.0/24"),
+	netip.MustParsePrefix("192.52.193.0/24"),
+	netip.MustParsePrefix("192.88.99.0/24"),
+	netip.MustParsePrefix("192.175.48.0/24"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("224.0.0.0/4"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("::/128"),
+	netip.MustParsePrefix("::1/128"),
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("100::/64"),
+	netip.MustParsePrefix("2001::/23"),
+	netip.MustParsePrefix("2001:db8::/32"),
+	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("fe80::/10"),
+	netip.MustParsePrefix("ff00::/8"),
+}
+
+var restrictedPrivatePrefixes = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("fc00::/7"),
+}
+
+func NewPolicy(allowedPrivateOrigins, allowedPrivateCIDRs []string) (Policy, error) {
+	return NewPolicyWithResolver(allowedPrivateOrigins, allowedPrivateCIDRs, net.DefaultResolver.LookupIPAddr)
+}
+
+func NewPolicyWithResolver(allowedPrivateOrigins, allowedPrivateCIDRs []string, lookup lookupIPAddrFunc) (Policy, error) {
+	if lookup == nil {
+		return Policy{}, fmt.Errorf("outbound HTTP DNS resolver is required")
+	}
+	policy := Policy{
+		allowedPrivateOrigins: make(map[string]struct{}, len(allowedPrivateOrigins)),
+		allowedPrivateCIDRs:   make([]*net.IPNet, 0, len(allowedPrivateCIDRs)),
+		lookupIPAddr:          lookup,
+	}
+	for _, rawOrigin := range allowedPrivateOrigins {
+		rawOrigin = strings.TrimSpace(rawOrigin)
+		if rawOrigin == "" {
+			continue
+		}
+		parsed, err := url.Parse(rawOrigin)
+		if err != nil {
+			return Policy{}, fmt.Errorf("invalid outbound HTTP origin %q: %w", rawOrigin, err)
+		}
+		if parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+			return Policy{}, fmt.Errorf("outbound HTTP allowlist entry must be an exact origin: %q", rawOrigin)
+		}
+		origin, err := normalizedOrigin(parsed)
+		if err != nil {
+			return Policy{}, err
+		}
+		policy.allowedPrivateOrigins[origin] = struct{}{}
+	}
+	for _, rawCIDR := range allowedPrivateCIDRs {
+		rawCIDR = strings.TrimSpace(rawCIDR)
+		if rawCIDR == "" {
+			continue
+		}
+		_, network, err := net.ParseCIDR(rawCIDR)
+		if err != nil {
+			return Policy{}, fmt.Errorf("invalid outbound HTTP CIDR %q: %w", rawCIDR, err)
+		}
+		policy.allowedPrivateCIDRs = append(policy.allowedPrivateCIDRs, network)
+	}
+	return policy, nil
+}
+
+func NewClient(policy Policy, timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.DialContext = policy.dialContext
+	transport.TLSClientConfig = cloneTLSConfig(transport.TLSClientConfig)
+	transport.ResponseHeaderTimeout = timeout
+	return &http.Client{
+		Transport: safeRoundTripper{policy: policy, next: transport},
+		Timeout:   timeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return fmt.Errorf("stopped after 10 redirects")
+			}
+			return policy.ValidateURL(req.Context(), req.URL.String())
+		},
+	}
+}
+
+func cloneTLSConfig(source *tls.Config) *tls.Config {
+	if source == nil {
+		return &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	result := source.Clone()
+	if result.MinVersion < tls.VersionTLS12 {
+		result.MinVersion = tls.VersionTLS12
+	}
+	return result
+}
+
+type safeRoundTripper struct {
+	policy Policy
+	next   http.RoundTripper
+}
+
+func (t safeRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req == nil || req.URL == nil {
+		return nil, fmt.Errorf("outbound HTTP request URL is required")
+	}
+	if err := t.policy.ValidateURL(req.Context(), req.URL.String()); err != nil {
+		return nil, err
+	}
+	origin, err := normalizedOrigin(req.URL)
+	if err != nil {
+		return nil, err
+	}
+	request := req.Clone(context.WithValue(req.Context(), requestOriginContextKey{}, origin))
+	return t.next.RoundTrip(request)
+}
+
+func (p Policy) ValidateURL(ctx context.Context, rawURL string) error {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return fmt.Errorf("invalid outbound HTTP URL: %w", err)
+	}
+	origin, err := normalizedOrigin(parsed)
+	if err != nil {
+		return err
+	}
+	ips, err := p.resolve(ctx, parsed.Hostname())
+	if err != nil {
+		return err
+	}
+	return p.validateResolvedIPs(origin, ips)
+}
+
+func (p Policy) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, fmt.Errorf("invalid outbound HTTP address %q: %w", address, err)
+	}
+	ips, err := p.resolve(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	origin, _ := ctx.Value(requestOriginContextKey{}).(string)
+	if err := p.validateResolvedIPs(origin, ips); err != nil {
+		return nil, err
+	}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	var lastErr error
+	for _, ip := range ips {
+		connection, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.IP.String(), port))
+		if dialErr == nil {
+			return connection, nil
+		}
+		lastErr = dialErr
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("outbound HTTP host %q has no IP address", host)
+	}
+	return nil, lastErr
+}
+
+func (p Policy) resolve(ctx context.Context, host string) ([]net.IPAddr, error) {
+	host = strings.TrimSpace(strings.Trim(host, "[]"))
+	if host == "" {
+		return nil, fmt.Errorf("outbound HTTP host is required")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return []net.IPAddr{{IP: ip}}, nil
+	}
+	addresses, err := p.lookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, fmt.Errorf("resolve outbound HTTP host %q: %w", host, err)
+	}
+	if len(addresses) == 0 {
+		return nil, fmt.Errorf("outbound HTTP host %q has no IP address", host)
+	}
+	return addresses, nil
+}
+
+func (p Policy) validateResolvedIPs(origin string, addresses []net.IPAddr) error {
+	_, originAllowed := p.allowedPrivateOrigins[origin]
+	for _, address := range addresses {
+		ip := address.IP
+		if ip == nil {
+			return fmt.Errorf("outbound HTTP DNS returned an invalid address")
+		}
+		if isNeverAllowedIP(ip) {
+			return fmt.Errorf("outbound HTTP endpoint resolves to a forbidden address")
+		}
+		if !isRestrictedIP(ip) {
+			continue
+		}
+		if originAllowed || p.ipAllowedByCIDR(ip) {
+			continue
+		}
+		return fmt.Errorf("outbound HTTP endpoint resolves to a restricted address")
+	}
+	return nil
+}
+
+func (p Policy) ipAllowedByCIDR(ip net.IP) bool {
+	for _, network := range p.allowedPrivateCIDRs {
+		if network.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func isRestrictedIP(ip net.IP) bool {
+	address, ok := normalizedNetIP(ip)
+	if !ok {
+		return true
+	}
+	for _, prefix := range restrictedPrivatePrefixes {
+		if prefix.Contains(address) {
+			return true
+		}
+	}
+	return ip.IsPrivate() || ip.IsLoopback()
+}
+
+func isNeverAllowedIP(ip net.IP) bool {
+	address, ok := normalizedNetIP(ip)
+	if !ok {
+		return true
+	}
+	for _, prefix := range neverAllowedPrefixes {
+		if prefix.Contains(address) {
+			return true
+		}
+	}
+	return !ip.IsGlobalUnicast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast()
+}
+
+func normalizedNetIP(ip net.IP) (netip.Addr, bool) {
+	if ipv4 := ip.To4(); ipv4 != nil {
+		return netip.AddrFrom4([4]byte(ipv4)), true
+	}
+	address, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return netip.Addr{}, false
+	}
+	return address.Unmap(), true
+}
+
+func normalizedOrigin(parsed *url.URL) (string, error) {
+	if parsed == nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
+		return "", fmt.Errorf("outbound HTTP endpoint must use http(s) without userinfo")
+	}
+	port := parsed.Port()
+	if port == "" {
+		if parsed.Scheme == "https" {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		return "", fmt.Errorf("invalid outbound HTTP port")
+	}
+	host := strings.ToLower(parsed.Hostname())
+	return strings.ToLower(parsed.Scheme) + "://" + net.JoinHostPort(host, port), nil
+}

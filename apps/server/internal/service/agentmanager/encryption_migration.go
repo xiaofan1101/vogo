@@ -139,7 +139,7 @@ func (s *Service) inspectTenantEncryptionKeyring(ctx context.Context, keyring ag
 			var rows []entity.AgentCertificateAuthority
 			if err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 				Fields("id,private_key_ciphertext").Where("tenant_id", tenantID).
-				Where("deleted_at IS NULL").Where("id>?", cursor).Order("id ASC").
+				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -182,7 +182,7 @@ func (s *Service) inspectTenantEncryptionKeyring(ctx context.Context, keyring ag
 			var rows []entity.AgentConfiguration
 			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 				Fields("id,settings").Where("tenant_id", tenantID).
-				Where("deleted_at IS NULL").Where("id>?", cursor).Order("id ASC").
+				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
@@ -327,7 +327,7 @@ func (s *Service) migrateTenantEncryptionKeyring(ctx context.Context, keyring ag
 			var rows []entity.AgentCertificateAuthority
 			if err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 				Fields("id,private_key_ciphertext").Where("tenant_id", tenantID).
-				Where("deleted_at IS NULL").Where("id>?", cursor).Order("id ASC").
+				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).LockUpdate().Scan(&rows); err != nil {
 				return err
 			}
@@ -384,7 +384,7 @@ func (s *Service) migrateTenantEncryptionKeyring(ctx context.Context, keyring ag
 			var rows []entity.AgentConfiguration
 			if err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
 				Fields("id,settings").Where("tenant_id", tenantID).
-				Where("deleted_at IS NULL").Where("id>?", cursor).Order("id ASC").
+				Where("id>?", cursor).Order("id ASC").
 				Limit(agentManagerEncryptionMigrationBatchSize).LockUpdate().Scan(&rows); err != nil {
 				return err
 			}

@@ -7,11 +7,14 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+
+	"vogo/internal/consts"
 	"vogo/internal/model"
 )
 
@@ -40,20 +43,24 @@ func validateConfigCenterValue(valueType, value string) error {
 		return nil
 	case "number":
 		if _, err := strconv.ParseFloat(strings.TrimSpace(value), 64); err != nil {
-			return fmt.Errorf("配置值不是有效数字")
+			return newConfigCenterParamErrorf("配置值不是有效数字")
 		}
 	case "boolean":
 		if value != "true" && value != "false" {
-			return fmt.Errorf("布尔配置值只能是 true 或 false")
+			return newConfigCenterParamErrorf("布尔配置值只能是 true 或 false")
 		}
 	case "json":
 		if !json.Valid([]byte(value)) {
-			return fmt.Errorf("配置值不是有效 JSON")
+			return newConfigCenterParamErrorf("配置值不是有效 JSON")
 		}
 	default:
-		return fmt.Errorf("不支持的配置值类型: %s", valueType)
+		return newConfigCenterParamErrorf("不支持的配置值类型: %s", valueType)
 	}
 	return nil
+}
+
+func newConfigCenterParamErrorf(format string, args ...interface{}) error {
+	return gerror.NewCodef(gcode.New(consts.CodeParamInvalid, "", nil), format, args...)
 }
 
 func matchConfigCenterGrayRule(rule configCenterGrayRule, ip string, labels map[string]string) bool {
@@ -175,13 +182,17 @@ func newConfigCenterAccessToken() (token, keyID, hash string, err error) {
 
 func parseConfigCenterAccessToken(token string) (string, error) {
 	if !strings.HasPrefix(token, accessTokenPrefix) {
-		return "", fmt.Errorf("无效的配置中心接入令牌")
+		return "", newConfigCenterInvalidTokenError()
 	}
 	parts := strings.Split(strings.TrimPrefix(token, accessTokenPrefix), ".")
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return "", fmt.Errorf("无效的配置中心接入令牌")
+		return "", newConfigCenterInvalidTokenError()
 	}
 	return parts[0], nil
+}
+
+func newConfigCenterInvalidTokenError() error {
+	return gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "无效的配置中心接入令牌")
 }
 
 func hashConfigCenterAccessToken(token string) string {

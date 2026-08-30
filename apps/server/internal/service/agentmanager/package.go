@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,7 +75,7 @@ func (s *Service) ConfigurationPackage(ctx context.Context, input agentmodel.Con
 	}
 	templateName, err := agentTemplateFileName(agentmodel.AgentTypeTask, input.OS, input.Arch)
 	if err != nil {
-		return nil, adminInputError(err.Error())
+		return nil, err
 	}
 	tenantID := tenantIDFromContext(ctx)
 	var configuration struct {
@@ -158,10 +159,11 @@ func (s *Service) loadAgentPackageReadinessState(ctx context.Context, tenantID s
 	if err != nil {
 		return state, err
 	}
+	var authority entity.AgentCertificateAuthority
 	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var configuration entity.AgentConfiguration
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
-			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID}).Where("deleted_at IS NULL").Scan(&configuration)); scanErr != nil {
+			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID}).Scan(&configuration)); scanErr != nil {
 			return scanErr
 		}
 		if configuration.Id == 0 || configuration.AgentType != agentmodel.AgentTypeTask {
@@ -172,7 +174,7 @@ func (s *Service) loadAgentPackageReadinessState(ctx context.Context, tenantID s
 
 		var environment entity.AgentRuntimeEnvironment
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: configuration.RuntimeEnvironmentId, TenantId: tenantID}).Where("deleted_at IS NULL").Scan(&environment)); scanErr != nil {
+			Where(do.AgentRuntimeEnvironment{Id: configuration.RuntimeEnvironmentId, TenantId: tenantID}).Scan(&environment)); scanErr != nil {
 			return scanErr
 		}
 		state.EnvironmentEnabled = environment.Id > 0 && environment.Status == "enabled"
@@ -191,59 +193,79 @@ func (s *Service) loadAgentPackageReadinessState(ctx context.Context, tenantID s
 		if authorityID <= 0 {
 			return nil
 		}
-		var authority entity.AgentCertificateAuthority
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
 			Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: tenantID,
-				RuntimeEnvironmentId: configuration.RuntimeEnvironmentId}).Where("deleted_at IS NULL").LockUpdate().Scan(&authority)); scanErr != nil {
+				RuntimeEnvironmentId: configuration.RuntimeEnvironmentId}).Scan(&authority)); scanErr != nil {
 			return scanErr
 		}
-		if authority.Id == 0 || authority.Status != "enabled" || authority.NotBefore == nil || authority.NotAfter == nil ||
-			authority.NotBefore.After(gtime.Now()) || !authority.NotAfter.After(gtime.Now()) {
-			return nil
-		}
-		certificate, _, parseErr := parseCACertificate(authority.CertificatePem)
-		if parseErr != nil {
-			g.Log().Errorf(txCtx, "解析 Agent CA 证书失败 configuration=%d authority=%d error=%s", configurationID, authorityID, agentManagerLogDetail(parseErr))
-			return nil
-		}
-		state.AuthorityAvailable = true
-		if authority.PrivateKeyCiphertext == nil || strings.TrimSpace(authority.PrivateKeyCiphertext.String()) == "" {
-			return nil
-		}
-		envelope, parseErr := decodeSecretEnvelope(authority.PrivateKeyCiphertext)
-		if parseErr != nil {
-			g.Log().Errorf(txCtx, "解析 Agent CA 私钥密文失败 configuration=%d authority=%d error=%s", configurationID, authorityID, agentManagerLogDetail(parseErr))
-			return nil
-		}
-		plaintext, needsRotation, decryptErr := agentsecret.DecryptWithKeyring(keyring, tenantID, authorityID, agentsecret.PurposeCAPrivateKey, envelope)
-		if decryptErr != nil {
-			g.Log().Errorf(txCtx, "解密 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authorityID, agentManagerLogDetail(decryptErr))
-			return nil
-		}
-		defer clear(plaintext)
-		if needsRotation {
-			rotated, encryptErr := agentsecret.EncryptWithKeyring(keyring, tenantID, authorityID, agentsecret.PurposeCAPrivateKey, plaintext)
-			if encryptErr != nil {
-				return encryptErr
-			}
-			if _, updateErr := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-				Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: tenantID}).
-				Data(do.AgentCertificateAuthority{PrivateKeyCiphertext: gjson.New(rotated)}).Update(); updateErr != nil {
-				return updateErr
-			}
-		}
-		signer, parseErr := parsePrivateKey(string(plaintext))
-		if parseErr != nil || !publicKeysEqual(certificate.PublicKey, signer.Public()) {
-			if parseErr == nil {
-				parseErr = fmt.Errorf("Agent CA private key does not match certificate")
-			}
-			g.Log().Errorf(txCtx, "校验 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authorityID, agentManagerLogDetail(parseErr))
-			return nil
-		}
-		state.PrivateKeyAvailable = true
 		return nil
 	})
-	return state, err
+	if err != nil || !state.AuthorityConfigured {
+		return state, err
+	}
+	return s.validateAgentPackageAuthority(ctx, tenantID, configurationID, keyring, state, authority)
+}
+
+func (s *Service) validateAgentPackageAuthority(
+	ctx context.Context,
+	tenantID string,
+	configurationID int64,
+	keyring agentsecret.Keyring,
+	state agentPackageReadinessState,
+	authority entity.AgentCertificateAuthority,
+) (agentPackageReadinessState, error) {
+	if authority.Id == 0 || authority.Status != "enabled" || authority.NotBefore == nil || authority.NotAfter == nil ||
+		authority.NotBefore.After(gtime.Now()) || !authority.NotAfter.After(gtime.Now()) {
+		return state, nil
+	}
+	certificate, _, parseErr := parseCACertificate(authority.CertificatePem)
+	if parseErr != nil {
+		g.Log().Errorf(ctx, "解析 Agent CA 证书失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
+		return state, nil
+	}
+	state.AuthorityAvailable = true
+	if authority.PrivateKeyCiphertext == nil || strings.TrimSpace(authority.PrivateKeyCiphertext.String()) == "" {
+		return state, nil
+	}
+	envelope, parseErr := decodeSecretEnvelope(authority.PrivateKeyCiphertext)
+	if parseErr != nil {
+		g.Log().Errorf(ctx, "解析 Agent CA 私钥密文失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
+		return state, nil
+	}
+	plaintext, needsRotation, decryptErr := agentsecret.DecryptWithKeyring(keyring, tenantID, authority.Id, agentsecret.PurposeCAPrivateKey, envelope)
+	if decryptErr != nil {
+		g.Log().Errorf(ctx, "解密 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(decryptErr))
+		return state, nil
+	}
+	defer clear(plaintext)
+	if needsRotation {
+		rotated, encryptErr := agentsecret.EncryptWithKeyring(keyring, tenantID, authority.Id, agentsecret.PurposeCAPrivateKey, plaintext)
+		if encryptErr != nil {
+			return state, encryptErr
+		}
+		if err := s.rotateAgentPackageAuthorityKey(ctx, tenantID, authority.Id, rotated); err != nil {
+			return state, err
+		}
+	}
+	signer, parseErr := parsePrivateKey(string(plaintext))
+	if parseErr != nil || !publicKeysEqual(certificate.PublicKey, signer.Public()) {
+		if parseErr == nil {
+			parseErr = fmt.Errorf("Agent CA private key does not match certificate")
+		}
+		g.Log().Errorf(ctx, "校验 Agent CA 私钥失败 configuration=%d authority=%d error=%s", configurationID, authority.Id, agentManagerLogDetail(parseErr))
+		return state, nil
+	}
+	state.PrivateKeyAvailable = true
+	return state, nil
+}
+
+func (s *Service) rotateAgentPackageAuthorityKey(ctx context.Context, tenantID string, authorityID int64, rotated agentsecret.Envelope) error {
+	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+			Where(do.AgentCertificateAuthority{Id: authorityID, TenantId: tenantID}).
+			Data(do.AgentCertificateAuthority{PrivateKeyCiphertext: gjson.New(rotated)}).Update()
+		return err
+	})
 }
 
 func buildAgentPackageReadiness(ctx context.Context, state agentPackageReadinessState, version string) *agentmodel.ConfigurationPackageReadinessOutput {
@@ -266,11 +288,11 @@ func buildAgentPackageReadiness(ctx context.Context, state agentPackageReadiness
 	availableTargets := 0
 	for _, target := range agentPackageTargets {
 		name, _ := agentTemplateFileName(agentmodel.AgentTypeTask, target[0], target[1])
-		content, reason, _ := inspectAgentTemplate(ctx, name)
+		templateSHA256, reason, _ := inspectAgentTemplateSHA256(ctx, name)
 		item := agentmodel.PackageTarget{OS: target[0], Arch: target[1], FileName: name, Version: result.Version}
 		if reason == "" {
 			item.Available = true
-			item.TemplateSHA256 = fmt.Sprintf("%x", sha256.Sum256(content))
+			item.TemplateSHA256 = templateSHA256
 			availableTargets++
 		} else {
 			item.Reason = reason
@@ -413,7 +435,6 @@ func (s *Service) revokeIssuedEnrollmentTicket(ctx context.Context, tenantID, to
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		result, err := tx.Model(dao.AgentEnrollmentTicket.Table()).Ctx(txCtx).
 			Where(do.AgentEnrollmentTicket{TenantId: tenantID, TokenHash: enrollmentTicketHash(token), Status: "issued"}).
-			Where("deleted_at IS NULL").
 			Data(do.AgentEnrollmentTicket{Status: "revoked", UpdatedBy: userIDFromContext(ctx)}).
 			Update()
 		if err != nil {
@@ -435,13 +456,13 @@ func agentTemplateFileName(agentType, targetOS, targetArch string) (string, erro
 	targetOS = strings.TrimSpace(targetOS)
 	targetArch = strings.TrimSpace(targetArch)
 	if agentType != agentmodel.AgentTypeTask {
-		return "", gerror.New("暂不支持该 Agent 类型")
+		return "", adminInputError("暂不支持该 Agent 类型")
 	}
 	if targetOS != "linux" && targetOS != "windows" && targetOS != "darwin" {
-		return "", gerror.New("Agent 操作系统无效")
+		return "", adminInputError("Agent 操作系统无效")
 	}
 	if targetArch != "amd64" && targetArch != "arm64" {
-		return "", gerror.New("Agent 架构无效")
+		return "", adminInputError("Agent 架构无效")
 	}
 	suffix := ""
 	if targetOS == "windows" {
@@ -458,7 +479,7 @@ func readAgentTemplate(ctx context.Context, name string) ([]byte, error) {
 func requireAgentPackageTemplate(ctx context.Context, targetOS, targetArch string) ([]byte, error) {
 	name, err := agentTemplateFileName(agentmodel.AgentTypeTask, targetOS, targetArch)
 	if err != nil {
-		return nil, adminInputError(err.Error())
+		return nil, err
 	}
 	content, _, err := inspectAgentTemplate(ctx, name)
 	if err != nil {
@@ -468,25 +489,51 @@ func requireAgentPackageTemplate(ctx context.Context, targetOS, targetArch strin
 }
 
 func inspectAgentTemplate(ctx context.Context, name string) ([]byte, string, error) {
-	directory := configString(ctx, "agentManager.packaging.templateDir", "./agents")
-	if value, exists := os.LookupEnv("VOGO_AGENT_TEMPLATE_DIR"); exists {
-		directory = strings.TrimSpace(value)
-	}
-	if directory == "" {
-		err := gerror.New("Agent 模板目录未配置")
-		return nil, packageReasonTemplateMissing, err
-	}
-	path := filepath.Join(directory, name)
-	info, err := os.Lstat(path)
+	path, reason, err := validatedAgentTemplatePath(ctx, name)
 	if err != nil {
-		return nil, packageReasonTemplateMissing, gerror.Wrapf(err, "读取 Agent 模板失败: %s", name)
-	}
-	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxAgentTemplateBytes {
-		return nil, packageReasonTemplateInvalid, gerror.Newf("Agent 模板不是有效的常规文件: %s", name)
+		return nil, reason, err
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, packageReasonTemplateInvalid, gerror.Wrapf(err, "读取 Agent 模板内容失败: %s", name)
 	}
 	return content, "", nil
+}
+
+func inspectAgentTemplateSHA256(ctx context.Context, name string) (string, string, error) {
+	path, reason, err := validatedAgentTemplatePath(ctx, name)
+	if err != nil {
+		return "", reason, err
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", packageReasonTemplateInvalid, gerror.Wrapf(err, "打开 Agent 模板失败: %s", name)
+	}
+	defer file.Close()
+
+	digest := sha256.New()
+	if _, err = io.Copy(digest, file); err != nil {
+		return "", packageReasonTemplateInvalid, gerror.Wrapf(err, "计算 Agent 模板摘要失败: %s", name)
+	}
+	return fmt.Sprintf("%x", digest.Sum(nil)), "", nil
+}
+
+func validatedAgentTemplatePath(ctx context.Context, name string) (string, string, error) {
+	directory := configString(ctx, "agentManager.packaging.templateDir", "./agents")
+	if value, exists := os.LookupEnv("VOGO_AGENT_TEMPLATE_DIR"); exists {
+		directory = strings.TrimSpace(value)
+	}
+	if directory == "" {
+		err := gerror.New("Agent 模板目录未配置")
+		return "", packageReasonTemplateMissing, err
+	}
+	path := filepath.Join(directory, name)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", packageReasonTemplateMissing, gerror.Wrapf(err, "读取 Agent 模板失败: %s", name)
+	}
+	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxAgentTemplateBytes {
+		return "", packageReasonTemplateInvalid, gerror.Newf("Agent 模板不是有效的常规文件: %s", name)
+	}
+	return path, "", nil
 }

@@ -14,14 +14,14 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/util/gconv"
 
-	v1 "vogo/api/admin/devtool"
 	"vogo/hack/cli/generator"
 	"vogo/hack/cli/parser"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -47,8 +47,8 @@ func (s *sGen) getDSN(ctx context.Context) string {
 }
 
 // GetTableList 获取数据库中未导入的表列表
-func (s *sGen) GetTableList(ctx context.Context, req *v1.GenTableListReq) (v1.GenTableListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sGen) GetTableList(ctx context.Context, in model.GenTableListInput) ([]model.GenTableItem, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	// 查询所有数据库表
 	query := `
@@ -83,29 +83,29 @@ func (s *sGen) GetTableList(ctx context.Context, req *v1.GenTableListReq) (v1.Ge
 	}
 
 	// 过滤
-	var result v1.GenTableListRes
+	var result []model.GenTableItem
 	for _, t := range tables {
 		if importedMap[t.TableName] {
 			continue
 		}
-		if req.TableName != "" {
-			if !contains(t.TableName, req.TableName) {
+		if in.TableName != "" {
+			if !contains(t.TableName, in.TableName) {
 				continue
 			}
 		}
-		result = append(result, v1.GenTableItem{
+		result = append(result, model.GenTableItem{
 			TableName:    t.TableName,
 			TableComment: t.TableComment,
 		})
 	}
 	if result == nil {
-		result = v1.GenTableListRes{}
+		result = []model.GenTableItem{}
 	}
 	return result, nil
 }
 
 // GetSchemaList 获取当前数据库可用于代码生成的 Schema 列表。
-func (s *sGen) GetSchemaList(ctx context.Context, req *v1.GenSchemaListReq) (v1.GenSchemaListRes, error) {
+func (s *sGen) GetSchemaList(ctx context.Context) ([]model.GenSchemaItem, error) {
 	query := `
 		SELECT schema_name
 		FROM information_schema.schemata
@@ -127,24 +127,24 @@ func (s *sGen) GetSchemaList(ctx context.Context, req *v1.GenSchemaListReq) (v1.
 		return nil, err
 	}
 
-	result := make(v1.GenSchemaListRes, 0, len(rows))
+	result := make([]model.GenSchemaItem, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, v1.GenSchemaItem{SchemaName: row.SchemaName})
+		result = append(result, model.GenSchemaItem{SchemaName: row.SchemaName})
 	}
 	return result, nil
 }
 
 // GetColumnList 获取表的列信息
-func (s *sGen) GetColumnList(ctx context.Context, req *v1.GenColumnListReq) (v1.GenColumnListRes, error) {
+func (s *sGen) GetColumnList(ctx context.Context, in model.GenColumnListInput) ([]model.GenColumnItem, error) {
 	dsn := s.getDSN(ctx)
-	tableInfo, err := parser.ParseTable(dsn, req.Schema, req.TableName)
+	tableInfo, err := parser.ParseTable(dsn, in.Schema, in.TableName)
 	if err != nil {
 		return nil, err
 	}
 
-	var result v1.GenColumnListRes
+	var result []model.GenColumnItem
 	for _, col := range tableInfo.Columns {
-		result = append(result, v1.GenColumnItem{
+		result = append(result, model.GenColumnItem{
 			Name:       col.Name,
 			Type:       col.Type,
 			SqlType:    col.SqlType,
@@ -158,25 +158,25 @@ func (s *sGen) GetColumnList(ctx context.Context, req *v1.GenColumnListReq) (v1.
 		})
 	}
 	if result == nil {
-		result = v1.GenColumnListRes{}
+		result = []model.GenColumnItem{}
 	}
 	return result, nil
 }
 
 // List 获取生成配置分页列表
-func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sGen) List(ctx context.Context, in model.GenCodesListInput) (*model.GenCodesListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	buildModel := func() *gdb.Model {
 		model := dao.GenCodes.Ctx(ctx).Where(do.GenCodes{TenantId: tenantId})
-		if req.GenType > 0 {
-			model = model.Where("gen_type", req.GenType)
+		if in.GenType > 0 {
+			model = model.Where("gen_type", in.GenType)
 		}
-		if req.VarName != "" {
-			model = model.Where("var_name ILIKE ?", "%"+req.VarName+"%")
+		if in.VarName != "" {
+			model = model.Where("var_name ILIKE ?", "%"+in.VarName+"%")
 		}
-		if req.GenStatus >= 0 {
-			model = model.Where("gen_status", req.GenStatus)
+		if in.GenStatus >= 0 {
+			model = model.Where("gen_status", in.GenStatus)
 		}
 		return model
 	}
@@ -186,30 +186,30 @@ func (s *sGen) List(ctx context.Context, req *v1.GenCodesListReq) (*v1.GenCodesL
 		return nil, err
 	}
 
-	offset := (req.Page - 1) * req.PageSize
-	var result []v1.GenCodesItem
+	offset := (in.Page - 1) * in.PageSize
+	var result []model.GenCodesItem
 	if err = buildModel().
 		Fields("id, gen_type, gen_template, var_name, db_name, table_name, table_comment, module_name, business_name, gen_status, created_at").
 		Order("id DESC").
-		Limit(offset, req.PageSize).
+		Limit(offset, in.PageSize).
 		Scan(&result); err != nil {
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.GenCodesItem{}
+		result = []model.GenCodesItem{}
 	}
 
-	return &v1.GenCodesListRes{Items: result, Total: total}, nil
+	return &model.GenCodesListOutput{Items: result, Total: total}, nil
 }
 
 // Detail 获取生成配置详情
-func (s *sGen) Detail(ctx context.Context, req *v1.GenDetailReq) (*v1.GenDetailRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
-	var result v1.GenDetailRes
+	var result model.GenDetailOutput
 	err := dao.GenCodes.Ctx(ctx).
 		Fields("id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at").
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Where(do.GenCodes{Id: id, TenantId: tenantId}).
 		Scan(&result)
 	if err != nil {
 		return nil, err
@@ -218,87 +218,87 @@ func (s *sGen) Detail(ctx context.Context, req *v1.GenDetailReq) (*v1.GenDetailR
 }
 
 // Edit 创建或更新生成配置
-func (s *sGen) Edit(ctx context.Context, req *v1.GenCodesEditReq) (*v1.GenCodesEditRes, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.GenCodesEditOutput, error) {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	// 新建时如果没有提供字段配置，自动推断
-	if req.Id == 0 && (req.MasterColumns == "" || req.MasterColumns == "[]") {
+	if in.Id == 0 && (in.MasterColumns == "" || in.MasterColumns == "[]") {
 		dsn := s.getDSN(ctx)
-		tableInfo, err := parser.ParseTable(dsn, req.SchemaName, req.TableName)
+		tableInfo, err := parser.ParseTable(dsn, in.SchemaName, in.TableName)
 		if err == nil && len(tableInfo.Columns) > 0 {
-			columns := InferColumns(tableInfo.Columns, req.GenType)
+			columns := InferColumns(tableInfo.Columns, in.GenType)
 			columnsJson, _ := json.Marshal(columns)
-			req.MasterColumns = string(columnsJson)
+			in.MasterColumns = string(columnsJson)
 		}
 	}
 	// VarName 兜底
-	if req.VarName == "" {
-		req.VarName = generator.SnakeToPascal(req.TableName)
+	if in.VarName == "" {
+		in.VarName = generator.SnakeToPascal(in.TableName)
 	}
 	// JSONB 字段不能为空字符串，需要合法的 JSON
-	if req.Options == "" {
-		req.Options = "{}"
+	if in.Options == "" {
+		in.Options = "{}"
 	}
-	if req.MasterColumns == "" {
-		req.MasterColumns = "[]"
+	if in.MasterColumns == "" {
+		in.MasterColumns = "[]"
 	}
 
-	if req.Id > 0 {
+	if in.Id > 0 {
 		_, err := dao.GenCodes.Ctx(ctx).
-			Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+			Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
 			Data(do.GenCodes{
-				GenType:       req.GenType,
-				GenTemplate:   req.GenTemplate,
-				VarName:       req.VarName,
-				DbName:        req.DbName,
-				TableName:     req.TableName,
-				TableComment:  req.TableComment,
-				ModuleName:    req.ModuleName,
-				BusinessName:  req.BusinessName,
-				SchemaName:    req.SchemaName,
-				Options:       gjson.New(req.Options),
-				MasterColumns: gjson.New(req.MasterColumns),
-				Remark:        req.Remark,
+				GenType:       in.GenType,
+				GenTemplate:   in.GenTemplate,
+				VarName:       in.VarName,
+				DbName:        in.DbName,
+				TableName:     in.TableName,
+				TableComment:  in.TableComment,
+				ModuleName:    in.ModuleName,
+				BusinessName:  in.BusinessName,
+				SchemaName:    in.SchemaName,
+				Options:       gjson.New(in.Options),
+				MasterColumns: gjson.New(in.MasterColumns),
+				Remark:        in.Remark,
 				UpdatedBy:     userId,
 			}).
 			Update()
 		if err != nil {
 			return nil, err
 		}
-		return &v1.GenCodesEditRes{Id: req.Id}, nil
+		return &model.GenCodesEditOutput{Id: in.Id}, nil
 	}
 
 	id := utility.GenID()
 	_, err := dao.GenCodes.Ctx(ctx).Data(do.GenCodes{
 		Id:            id,
 		TenantId:      tenantId,
-		GenType:       req.GenType,
-		GenTemplate:   req.GenTemplate,
-		VarName:       req.VarName,
-		DbName:        req.DbName,
-		TableName:     req.TableName,
-		TableComment:  req.TableComment,
-		ModuleName:    req.ModuleName,
-		BusinessName:  req.BusinessName,
-		SchemaName:    req.SchemaName,
-		Options:       gjson.New(req.Options),
-		MasterColumns: gjson.New(req.MasterColumns),
-		Remark:        req.Remark,
+		GenType:       in.GenType,
+		GenTemplate:   in.GenTemplate,
+		VarName:       in.VarName,
+		DbName:        in.DbName,
+		TableName:     in.TableName,
+		TableComment:  in.TableComment,
+		ModuleName:    in.ModuleName,
+		BusinessName:  in.BusinessName,
+		SchemaName:    in.SchemaName,
+		Options:       gjson.New(in.Options),
+		MasterColumns: gjson.New(in.MasterColumns),
+		Remark:        in.Remark,
 		CreatedBy:     userId,
 	}).Insert()
 	if err != nil {
 		return nil, err
 	}
-	return &v1.GenCodesEditRes{Id: id}, nil
+	return &model.GenCodesEditOutput{Id: id}, nil
 }
 
 // Delete 删除生成配置
 func (s *sGen) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	for _, id := range ids {
 		if _, err := dao.GenCodes.Ctx(ctx).
@@ -317,8 +317,8 @@ func (s *sGen) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SyncColumns 同步表字段
-func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) error {
+	tenantId := bizctx.TenantID(ctx)
 
 	// 查询配置记录
 	type configRow struct {
@@ -330,13 +330,13 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 	var cfg configRow
 	err := dao.GenCodes.Ctx(ctx).
 		Fields("table_name, schema_name, gen_type, master_columns").
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
 		Scan(&cfg)
 	if err != nil {
 		return err
 	}
 	if cfg.TableName == "" {
-		return fmt.Errorf("配置记录不存在")
+		return newGenParamErrorf("配置记录不存在")
 	}
 
 	// 解析数据库表结构
@@ -347,7 +347,7 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 	}
 
 	var newColumns []map[string]interface{}
-	if req.Reset {
+	if in.Reset {
 		// 重置模式：全部重新推断
 		newColumns = InferColumns(tableInfo.Columns, cfg.GenType)
 	} else {
@@ -366,7 +366,7 @@ func (s *sGen) SyncColumns(ctx context.Context, req *v1.GenSyncColumnsReq) error
 	}
 
 	_, err = dao.GenCodes.Ctx(ctx).
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantId}).
+		Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
 		Data(do.GenCodes{MasterColumns: gjson.New(string(columnsJson))}).
 		Update()
 	return err
@@ -397,10 +397,13 @@ type renderedGenerationArtifact struct {
 
 func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, generator.TplDataV2, error) {
 	var cfg genConfigRow
-	err := dao.GenCodes.Ctx(ctx).
-		Fields("table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
-		Where(do.GenCodes{Id: id, TenantId: tenantIdFromContext(ctx)}).
-		Scan(&cfg)
+	tenantId := tenantIdFromContext(ctx)
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.GenCodes.Ctx(ctx).TX(tx).
+			Fields("table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
+			Where(do.GenCodes{Id: id, TenantId: tenantId}).
+			Scan(&cfg)
+	})
 	if err != nil {
 		return cfg, generator.TplDataV2{}, err
 	}
@@ -432,7 +435,7 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 
 func validateGenerationType(genType int) error {
 	if genType != consts.GenTypeCrud {
-		return fmt.Errorf("当前仅支持增删改查列表代码生成")
+		return newGenParamErrorf("当前仅支持增删改查列表代码生成")
 	}
 	return nil
 }
@@ -478,8 +481,8 @@ func renderGenerationArtifacts(data generator.TplDataV2) ([]renderedGenerationAr
 	return result, nil
 }
 
-func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPreviewRes, error) {
-	_, data, err := s.loadGenerationData(ctx, req.Id)
+func (s *sGen) Preview(ctx context.Context, id int64) (*model.GenPreviewOutput, error) {
+	_, data, err := s.loadGenerationData(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -487,19 +490,19 @@ func (s *sGen) Preview(ctx context.Context, req *v1.GenPreviewReq) (*v1.GenPrevi
 	if err != nil {
 		return nil, err
 	}
-	files := make([]v1.GenPreviewFile, 0, len(artifacts))
+	files := make([]model.GenPreviewFile, 0, len(artifacts))
 	for _, artifact := range artifacts {
-		files = append(files, v1.GenPreviewFile{
+		files = append(files, model.GenPreviewFile{
 			Name:    artifact.spec.Name,
 			Path:    artifact.spec.DisplayPath,
 			Content: string(artifact.content),
 		})
 	}
-	return &v1.GenPreviewRes{Files: files}, nil
+	return &model.GenPreviewOutput{Files: files}, nil
 }
 
-func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecuteRes, error) {
-	cfg, data, err := s.loadGenerationData(ctx, req.Id)
+func (s *sGen) Execute(ctx context.Context, id int64) (*model.GenExecuteOutput, error) {
+	cfg, data, err := s.loadGenerationData(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -510,7 +513,7 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 	forcedCover := generationOptionEnabled(data.Options, "forcedCover")
 	for _, artifact := range artifacts {
 		if _, err := os.Stat(artifact.spec.OutputPath); err == nil && !forcedCover {
-			return nil, fmt.Errorf("目标文件已存在: %s；勾选强制覆盖后重试", artifact.spec.DisplayPath)
+			return nil, newGenParamErrorf("目标文件已存在: %s；勾选强制覆盖后重试", artifact.spec.DisplayPath)
 		} else if err != nil && !os.IsNotExist(err) {
 			return nil, err
 		}
@@ -526,7 +529,7 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 	daoPath := filepath.Join(generatorServerRoot(), "internal", "dao", cfg.TableName+".go")
 	if _, err := os.Stat(daoPath); err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("缺少生成 DAO %s，请勾选“生成前运行 gf gen dao”或手动执行 gf gen dao", daoPath)
+			return nil, newGenParamErrorf("缺少生成 DAO %s，请勾选“生成前运行 gf gen dao”或手动执行 gf gen dao", daoPath)
 		}
 		return nil, err
 	}
@@ -541,16 +544,25 @@ func (s *sGen) Execute(ctx context.Context, req *v1.GenExecuteReq) (*v1.GenExecu
 		}
 		generatedFiles = append(generatedFiles, artifact.spec.DisplayPath)
 	}
-	if err := ensureGeneratedMenu(ctx, data); err != nil {
+	if err := s.finalizeGenerationInNewTenantTransaction(ctx, id, data); err != nil {
 		return nil, err
 	}
-	if _, err := dao.GenCodes.Ctx(ctx).
-		Where(do.GenCodes{Id: req.Id, TenantId: tenantIdFromContext(ctx)}).
-		Data(do.GenCodes{GenStatus: 1}).
-		Update(); err != nil {
-		return nil, err
-	}
-	return &v1.GenExecuteRes{Files: generatedFiles}, nil
+	return &model.GenExecuteOutput{Files: generatedFiles}, nil
+}
+
+func (s *sGen) finalizeGenerationInNewTenantTransaction(ctx context.Context, id int64, data generator.TplDataV2) error {
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	return Tenant().WithNewTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureGeneratedMenuTx(ctx, tx, tenantId, userId, data); err != nil {
+			return err
+		}
+		_, err := dao.GenCodes.Ctx(ctx).TX(tx).
+			Where(do.GenCodes{Id: id, TenantId: tenantId}).
+			Data(do.GenCodes{GenStatus: 1}).
+			Update()
+		return err
+	})
 }
 
 func generationOptionEnabled(options map[string]interface{}, name string) bool {
@@ -573,9 +585,7 @@ func generationOptionEnabled(options map[string]interface{}, name string) bool {
 	return false
 }
 
-func ensureGeneratedMenu(ctx context.Context, data generator.TplDataV2) error {
-	tenantId := tenantIdFromContext(ctx)
-	userId := userIdFromContext(ctx)
+func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, data generator.TplDataV2) error {
 	menuOptions, _ := data.Options["menu"].(map[string]interface{})
 	pid := gconv.Int64(menuOptions["pid"])
 	title := strings.TrimSpace(gconv.String(menuOptions["name"]))
@@ -591,159 +601,157 @@ func ensureGeneratedMenu(ctx context.Context, data generator.TplDataV2) error {
 	path := "/" + data.ModulePath + "/" + data.ShortTable
 	component := "#/views/" + data.ModulePath + "/" + data.ShortTable + "/index.vue"
 
-	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		level := 1
-		treePath := "0/"
-		if pid > 0 {
-			var parent struct {
-				Id       int64  `json:"id"`
-				Level    int    `json:"level"`
-				TreePath string `json:"tree_path"`
-			}
-			if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-				Fields("id, level, tree_path").
-				Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
-				Scan(&parent); err != nil {
-				return err
-			}
-			if parent.Id == 0 {
-				return fmt.Errorf("生成菜单的上级菜单不存在")
-			}
-			level = parent.Level + 1
-			treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
+	level := 1
+	treePath := "0/"
+	if pid > 0 {
+		var parent struct {
+			Id       int64  `json:"id"`
+			Level    int    `json:"level"`
+			TreePath string `json:"tree_path"`
 		}
-
-		var menuId int64
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-			Fields("id").
-			Where(do.AdminMenu{TenantId: tenantId}).
-			Where("name = ? OR path = ?", name, path).
-			Scan(&menuId); err != nil {
+			Fields("id, level, tree_path").
+			Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
+			Scan(&parent); err != nil {
 			return err
 		}
-		menuData := do.AdminMenu{
-			Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
-			Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
+		if parent.Id == 0 {
+			return newGenParamErrorf("生成菜单的上级菜单不存在")
 		}
-		if menuId == 0 {
-			menuId = utility.GenID()
-			menuData.Id = menuId
-			menuData.TenantId = tenantId
-			menuData.CreatedBy = userId
-			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menuData).Insert(); err != nil {
-				return err
-			}
-		} else {
-			menuData.UpdatedBy = userId
-			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-				Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).
-				Data(menuData).
-				Update(); err != nil {
-				return err
-			}
-		}
+		level = parent.Level + 1
+		treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
+	}
 
-		buttonTreePath := fmt.Sprintf("%s%d/", treePath, menuId)
-		permissions := []struct {
+	var menuId int64
+	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+		Fields("id").
+		Where(do.AdminMenu{TenantId: tenantId}).
+		Where("name = ? OR path = ?", name, path).
+		Scan(&menuId); err != nil {
+		return err
+	}
+	menuData := do.AdminMenu{
+		Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
+		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
+	}
+	if menuId == 0 {
+		menuId = utility.GenID()
+		menuData.Id = menuId
+		menuData.TenantId = tenantId
+		menuData.CreatedBy = userId
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(menuData).Insert(); err != nil {
+			return err
+		}
+	} else {
+		menuData.UpdatedBy = userId
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{Id: menuId, TenantId: tenantId}).
+			Data(menuData).
+			Update(); err != nil {
+			return err
+		}
+	}
+
+	buttonTreePath := fmt.Sprintf("%s%d/", treePath, menuId)
+	permissions := []struct {
+		Name  string
+		Title string
+		Code  string
+		Sort  int
+	}{
+		{Name: data.EntityName + "List", Title: "查看" + title, Code: data.ModulePath + ":" + data.ShortTable + ":list", Sort: 0},
+		{Name: data.EntityName + "Add", Title: "新增" + title, Code: data.ModulePath + ":" + data.ShortTable + ":add", Sort: 1},
+		{Name: data.EntityName + "Edit", Title: "编辑" + title, Code: data.ModulePath + ":" + data.ShortTable + ":edit", Sort: 2},
+		{Name: data.EntityName + "Delete", Title: "删除" + title, Code: data.ModulePath + ":" + data.ShortTable + ":delete", Sort: 3},
+	}
+	if data.HasStatus {
+		permissions = append(permissions, struct {
 			Name  string
 			Title string
 			Code  string
 			Sort  int
-		}{
-			{Name: data.EntityName + "List", Title: "查看" + title, Code: data.ModulePath + ":" + data.ShortTable + ":list", Sort: 0},
-			{Name: data.EntityName + "Add", Title: "新增" + title, Code: data.ModulePath + ":" + data.ShortTable + ":add", Sort: 1},
-			{Name: data.EntityName + "Edit", Title: "编辑" + title, Code: data.ModulePath + ":" + data.ShortTable + ":edit", Sort: 2},
-			{Name: data.EntityName + "Delete", Title: "删除" + title, Code: data.ModulePath + ":" + data.ShortTable + ":delete", Sort: 3},
-		}
-		if data.HasStatus {
-			permissions = append(permissions, struct {
-				Name  string
-				Title string
-				Code  string
-				Sort  int
-			}{Name: data.EntityName + "Status", Title: "修改" + title + "状态", Code: data.ModulePath + ":" + data.ShortTable + ":status", Sort: 4})
-		}
-		menuIds := []int64{menuId}
-		for _, permission := range permissions {
-			var buttonId int64
-			if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-				Fields("id").
-				Where(do.AdminMenu{TenantId: tenantId}).
-				Where("auth_code", permission.Code).
-				Scan(&buttonId); err != nil {
-				return err
-			}
-			buttonData := do.AdminMenu{
-				Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
-				Title: permission.Title, Type: 3, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
-			}
-			if buttonId == 0 {
-				buttonId = utility.GenID()
-				buttonData.Id = buttonId
-				buttonData.TenantId = tenantId
-				buttonData.CreatedBy = userId
-				if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(buttonData).Insert(); err != nil {
-					return err
-				}
-			} else {
-				buttonData.UpdatedBy = userId
-				if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
-					Where(do.AdminMenu{Id: buttonId, TenantId: tenantId}).
-					Data(buttonData).
-					Update(); err != nil {
-					return err
-				}
-			}
-			menuIds = append(menuIds, buttonId)
-		}
-
-		roleValues, err := dao.AdminRole.Ctx(ctx).TX(tx).
+		}{Name: data.EntityName + "Status", Title: "修改" + title + "状态", Code: data.ModulePath + ":" + data.ShortTable + ":status", Sort: 4})
+	}
+	menuIds := []int64{menuId}
+	for _, permission := range permissions {
+		var buttonId int64
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id").
-			Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
-			Array()
-		if err != nil {
+			Where(do.AdminMenu{TenantId: tenantId}).
+			Where("auth_code", permission.Code).
+			Scan(&buttonId); err != nil {
 			return err
 		}
-		for _, roleValue := range roleValues {
-			for _, id := range menuIds {
-				if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-					Id: utility.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
-				}).InsertIgnore(); err != nil {
-					return err
-				}
+		buttonData := do.AdminMenu{
+			Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
+			Title: permission.Title, Type: 3, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,
+		}
+		if buttonId == 0 {
+			buttonId = utility.GenID()
+			buttonData.Id = buttonId
+			buttonData.TenantId = tenantId
+			buttonData.CreatedBy = userId
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(buttonData).Insert(); err != nil {
+				return err
+			}
+		} else {
+			buttonData.UpdatedBy = userId
+			if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: buttonId, TenantId: tenantId}).
+				Data(buttonData).
+				Update(); err != nil {
+				return err
 			}
 		}
-		return nil
-	})
+		menuIds = append(menuIds, buttonId)
+	}
+
+	roleValues, err := dao.AdminRole.Ctx(ctx).TX(tx).
+		Fields("id").
+		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
+		Array()
+	if err != nil {
+		return err
+	}
+	for _, roleValue := range roleValues {
+		for _, id := range menuIds {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+				Id: utility.GenID(), TenantId: tenantId, RoleId: roleValue.Int64(), MenuId: id,
+			}).InsertIgnore(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Selects 获取选项数据
-func (s *sGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (*v1.GenSelectsRes, error) {
-	res := &v1.GenSelectsRes{}
+func (s *sGen) Selects(ctx context.Context) (*model.GenSelectsOutput, error) {
+	res := &model.GenSelectsOutput{}
 
 	// 生成类型
 	for k, v := range consts.GenTypeNameMap {
-		res.GenTypes = append(res.GenTypes, v1.GenSelectOption{Value: k, Label: v})
+		res.GenTypes = append(res.GenTypes, model.GenSelectOption{Value: k, Label: v})
 	}
 
 	// 表单组件
 	for k, v := range consts.FormModeMap {
-		res.FormModes = append(res.FormModes, v1.GenSelectOption{Value: k, Label: v})
+		res.FormModes = append(res.FormModes, model.GenSelectOption{Value: k, Label: v})
 	}
 
 	// 表单验证
 	for k, v := range consts.FormRoleMap {
-		res.FormRoles = append(res.FormRoles, v1.GenSelectOption{Value: k, Label: v})
+		res.FormRoles = append(res.FormRoles, model.GenSelectOption{Value: k, Label: v})
 	}
 
 	// 查询方式
 	for k, v := range consts.WhereModeMap {
-		res.QueryWheres = append(res.QueryWheres, v1.GenSelectOption{Value: k, Label: v})
+		res.QueryWheres = append(res.QueryWheres, model.GenSelectOption{Value: k, Label: v})
 	}
 
 	// 表格对齐
 	for k, v := range consts.TableAlignMap {
-		res.TableAligns = append(res.TableAligns, v1.GenSelectOption{Value: k, Label: v})
+		res.TableAligns = append(res.TableAligns, model.GenSelectOption{Value: k, Label: v})
 	}
 
 	// 字典类型（从数据库查询）
@@ -758,10 +766,10 @@ func (s *sGen) Selects(ctx context.Context, req *v1.GenSelectsReq) (*v1.GenSelec
 		Order("id ASC").
 		Scan(&dicts)
 	for _, d := range dicts {
-		res.DictTypes = append(res.DictTypes, v1.GenSelectOption{Value: d.DictType, Label: d.DictName})
+		res.DictTypes = append(res.DictTypes, model.GenSelectOption{Value: d.DictType, Label: d.DictName})
 	}
 	if res.DictTypes == nil {
-		res.DictTypes = []v1.GenSelectOption{}
+		res.DictTypes = []model.GenSelectOption{}
 	}
 
 	return res, nil

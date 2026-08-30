@@ -1,6 +1,10 @@
 package service
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -150,10 +154,102 @@ func TestValidateRefundAmountCents(t *testing.T) {
 	})
 }
 
+func TestValidateRefundRequestID(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		t.AssertNil(validateRefundRequestID("0123456789abcdef0123456789abcdef"))
+		t.AssertNE(validateRefundRequestID(""), nil)
+		t.AssertNE(validateRefundRequestID("not/valid"), nil)
+	})
+}
+
+func TestRefundProviderCallRunsOutsideDatabaseTransaction(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "commerce.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, declaration := range file.Decls {
+		function, ok := declaration.(*ast.FuncDecl)
+		if !ok || function.Name.Name != "RefundCreate" {
+			continue
+		}
+		var inspect func(ast.Node, bool)
+		inspect = func(node ast.Node, insideFunctionLiteral bool) {
+			if node == nil {
+				return
+			}
+			if _, ok := node.(*ast.FuncLit); ok {
+				insideFunctionLiteral = true
+			}
+			if call, ok := node.(*ast.CallExpr); ok {
+				if name, ok := call.Fun.(*ast.Ident); ok && name.Name == "refundPaymentProvider" {
+					found = true
+					if insideFunctionLiteral {
+						t.Error("payment provider refund must not run inside a database transaction callback")
+					}
+				}
+			}
+			ast.Inspect(node, func(child ast.Node) bool {
+				if child == nil || child == node {
+					return true
+				}
+				inspect(child, insideFunctionLiteral)
+				return false
+			})
+		}
+		inspect(function.Body, false)
+	}
+	if !found {
+		t.Fatal("RefundCreate no longer calls refundPaymentProvider")
+	}
+}
+
+func TestRefundPreparationRequiresSuccessfulPaymentRecord(t *testing.T) {
+	source, err := os.ReadFile("commerce.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := serviceFunctionBody(t, string(source), "prepareCommerceRefund")
+	if !strings.Contains(body, `if strings.TrimSpace(payment.Provider) == ""`) {
+		t.Fatal("refund preparation must reject paid orders without a successful payment record")
+	}
+}
+
 func TestReconcilePaymentStatus(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		t.Assert(reconcilePaymentStatus(1000, 1000, commerceOrderStatusPaid), "matched")
 		t.Assert(reconcilePaymentStatus(1000, 900, commerceOrderStatusPaid), "mismatch")
 		t.Assert(reconcilePaymentStatus(1000, 1000, commerceOrderStatusPending), "mismatch")
 	})
+}
+
+func TestNormalizeCommerceReconcileWindow(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		offset, limit := normalizeCommerceReconcileWindow(-1, 0)
+		t.Assert(offset, 0)
+		t.Assert(limit, 20)
+
+		offset, limit = normalizeCommerceReconcileWindow(40, 500)
+		t.Assert(offset, 40)
+		t.Assert(limit, 100)
+	})
+}
+
+func TestPaymentReconcileUsesBoundedDeterministicWindow(t *testing.T) {
+	source, err := os.ReadFile("commerce.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := serviceMethodBody(t, string(source), "PaymentReconcile")
+	for _, expected := range []string{
+		"normalizeCommerceReconcileWindow",
+		`Order("p.created_at DESC, p.id DESC")`,
+		"Limit(offset, limit+1)",
+		"HasMore",
+		"NextOffset",
+	} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("payment reconciliation must use a bounded continuation window; missing %s", expected)
+		}
+	}
 }

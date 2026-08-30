@@ -4,12 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
-
-	v1 "vogo/api/admin/system"
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -23,9 +20,9 @@ func Dept() *sDept {
 }
 
 // List 获取部门树
-func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
-	model := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
+func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
+	query := dao.AdminDept.Ctx(ctx).As("d").Where("d.tenant_id", tenantId)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
@@ -36,9 +33,9 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 			deptIds = mergeDataScopeDeptIds([]int64{dataScope.DeptId}, deptIds)
 		}
 		if len(deptIds) > 0 {
-			model = model.Where(fmt.Sprintf("d.id IN (%s)", buildQuestionPlaceholders(len(deptIds))), int64Args(deptIds)...)
+			query = query.Where(fmt.Sprintf("d.id IN (%s)", buildQuestionPlaceholders(len(deptIds))), int64Args(deptIds)...)
 		} else {
-			model = model.Where("1 = 0")
+			query = query.Where("1 = 0")
 		}
 	}
 
@@ -55,7 +52,7 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 		CreatedAt string `json:"created_at"`
 	}
 
-	if err := model.
+	if err := query.
 		Fields("d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_at").
 		Order("d.sort ASC, d.id ASC").
 		Scan(&items); err != nil {
@@ -63,9 +60,9 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 	}
 
 	// 构建扁平列表
-	flat := make([]v1.DeptItem, 0, len(items))
+	flat := make([]model.DeptItem, 0, len(items))
 	for _, item := range items {
-		flat = append(flat, v1.DeptItem{
+		flat = append(flat, model.DeptItem{
 			Id:        item.Id,
 			Pid:       item.Pid,
 			Name:      item.Name,
@@ -83,10 +80,10 @@ func (s *sDept) List(ctx context.Context) (v1.DeptListRes, error) {
 }
 
 // Edit 创建或更新部门
-func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	// 计算 level 和 tree_path
 	level := 1
@@ -154,9 +151,9 @@ func (s *sDept) Edit(ctx context.Context, req *v1.DeptEditReq) error {
 
 // Delete 删除部门
 func (s *sDept) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	for _, id := range ids {
 		if err := checkDeptDataScopeAccess(ctx, id); err != nil {
@@ -178,8 +175,8 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 }
 
 // buildDeptTree 构建部门树
-func buildDeptTree(items []v1.DeptItem, pid int64) []v1.DeptItem {
-	var tree []v1.DeptItem
+func buildDeptTree(items []model.DeptItem, pid int64) []model.DeptItem {
+	var tree []model.DeptItem
 	for _, item := range items {
 		if item.Pid == pid {
 			children := buildDeptTree(items, item.Id)
@@ -192,12 +189,12 @@ func buildDeptTree(items []v1.DeptItem, pid int64) []v1.DeptItem {
 	return tree
 }
 
-func buildVisibleDeptTree(items []v1.DeptItem) []v1.DeptItem {
+func buildVisibleDeptTree(items []model.DeptItem) []model.DeptItem {
 	visible := make(map[int64]bool, len(items))
 	for _, item := range items {
 		visible[item.Id] = true
 	}
-	var roots []v1.DeptItem
+	var roots []model.DeptItem
 	for _, item := range items {
 		if item.Pid == 0 || !visible[item.Pid] {
 			children := buildDeptTree(items, item.Id)

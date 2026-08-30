@@ -22,6 +22,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/agentsecret"
+	coreService "vogo/internal/service"
 	"vogo/utility"
 )
 
@@ -49,6 +50,18 @@ type gatewayCertificateRecord struct {
 	RootFingerprint       string               `json:"rootFingerprint"`
 	ChainCertificateCount int                  `json:"chainCertificateCount"`
 	UpdatedAt             string               `json:"updatedAt"`
+}
+
+func gatewayCertificateAuditSummary(record gatewayCertificateRecord) map[string]any {
+	return map[string]any{
+		"fingerprint":           record.Fingerprint,
+		"subject":               record.Subject,
+		"notBefore":             record.NotBefore,
+		"notAfter":              record.NotAfter,
+		"rootFingerprint":       record.RootFingerprint,
+		"chainCertificateCount": record.ChainCertificateCount,
+		"updatedAt":             record.UpdatedAt,
+	}
 }
 
 func sealGatewayCertificateRecord(keyring agentsecret.Keyring, certificatePEM, privateKeyPEM string, updatedAt time.Time) (gatewayCertificateRecord, *tls.Certificate, error) {
@@ -271,8 +284,11 @@ func (s *Service) loadManagedMutualTLSConfig(ctx context.Context, config Config)
 
 func loadGatewayCertificateRecord(ctx context.Context) (gatewayCertificateRecord, bool, error) {
 	var row entity.AppConfig
-	if err := normalizeOptionalScan(g.DB().Model(gatewayCertificateAppConfigTable).Safe().Ctx(ctx).
-		Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey, Status: 1}).Where("deleted_at IS NULL").Scan(&row)); err != nil {
+	err := g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(txCtx context.Context, tx gdb.TX) error {
+		return normalizeOptionalScan(tx.Model(gatewayCertificateAppConfigTable).Safe().Ctx(txCtx).
+			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey, Status: 1}).Scan(&row))
+	})
+	if err != nil {
 		return gatewayCertificateRecord{}, false, err
 	}
 	if row.Id == 0 {
@@ -290,10 +306,10 @@ func storeGatewayCertificateRecord(ctx context.Context, record gatewayCertificat
 	if err != nil {
 		return err
 	}
-	return g.DB().Ctx(ctx).Transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+	return g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(txCtx context.Context, tx gdb.TX) error {
 		var existing entity.AppConfig
 		if scanErr := normalizeOptionalScan(tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).
-			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey}).Where("deleted_at IS NULL").LockUpdate().Scan(&existing)); scanErr != nil {
+			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey}).LockUpdate().Scan(&existing)); scanErr != nil {
 			return scanErr
 		}
 		if existing.Id > 0 {
@@ -319,11 +335,11 @@ func rotateGatewayCertificateRecord(ctx context.Context, expected, rotated gatew
 		return false, err
 	}
 	stored := false
-	err = g.DB().Ctx(ctx).Transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+	err = g.DB().Ctx(ctx).TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(txCtx context.Context, tx gdb.TX) error {
 		var existing entity.AppConfig
 		if scanErr := normalizeOptionalScan(tx.Model(gatewayCertificateAppConfigTable).Ctx(txCtx).
 			Where(do.AppConfig{ConfigKey: gatewayCertificateAppConfigKey, Status: 1}).
-			Where("deleted_at IS NULL").LockUpdate().Scan(&existing)); scanErr != nil {
+			LockUpdate().Scan(&existing)); scanErr != nil {
 			return scanErr
 		}
 		if existing.Id == 0 {
@@ -374,6 +390,11 @@ func (s *Service) PlatformGatewayCertificateSave(ctx context.Context, certificat
 		if startErr := s.startGateway(); startErr != nil {
 			g.Log().Errorf(ctx, "保存 Agent Gateway 证书后启动网关失败 error=%s", agentManagerLogDetail(startErr))
 		}
+	}
+	if auditErr := coreService.Audit().RecordPlatform(
+		ctx, "agent_gateway_certificate", "save", record.Fingerprint, nil, gatewayCertificateAuditSummary(record),
+	); auditErr != nil {
+		g.Log().Errorf(ctx, "记录 Agent Gateway 证书平台审计失败 fingerprint=%s error=%s", safeLogValue(record.Fingerprint), agentManagerLogDetail(auditErr))
 	}
 	return s.withGatewayRuntimeStatus(gatewayCertificateStatus(record, true, "database", "")), nil
 }

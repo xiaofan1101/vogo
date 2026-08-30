@@ -42,7 +42,7 @@ func loadTaskConfigurationTx(
 	environmentQuery := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).
 		Fields("id").Where(do.AgentRuntimeEnvironment{
 		Id: environmentID, TenantId: tenantID, Status: jobmodel.StatusEnabled,
-	}).Where("deleted_at IS NULL")
+	})
 	if lock {
 		environmentQuery = environmentQuery.LockUpdate()
 	}
@@ -57,7 +57,7 @@ func loadTaskConfigurationTx(
 		Where(do.AgentConfiguration{
 			TenantId: tenantID, RuntimeEnvironmentId: environmentID, AgentType: agentmodel.AgentTypeTask,
 			Status: jobmodel.StatusEnabled,
-		}).Where("deleted_at IS NULL")
+		})
 	if lock {
 		configurationQuery = configurationQuery.LockUpdate()
 	}
@@ -139,7 +139,7 @@ func (s *Service) triggerJob(
 			var job entity.JobDefinition
 			if scanErr := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
 				Fields("id,handler_type").Where(do.JobDefinition{Id: jobId, TenantId: tenantId}).
-				Where("deleted_at IS NULL").LockUpdate().Scan(&job)); scanErr != nil {
+				LockUpdate().Scan(&job)); scanErr != nil {
 				return scanErr
 			}
 			if job.Id == 0 {
@@ -173,7 +173,7 @@ func (s *Service) triggerJobTx(
 ) (*jobmodel.JobTriggerOutput, error) {
 	output := &jobmodel.JobTriggerOutput{}
 	var job entity.JobDefinition
-	model := tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where(do.JobDefinition{Id: jobId, TenantId: tenantId}).Where("deleted_at IS NULL").LockUpdate()
+	model := tx.Model(dao.JobDefinition.Table()).Ctx(ctx).Where(do.JobDefinition{Id: jobId, TenantId: tenantId}).LockUpdate()
 	if requireEnabled {
 		model = model.Where("status", jobmodel.StatusEnabled)
 	}
@@ -211,7 +211,7 @@ func (s *Service) triggerJobTx(
 	var existing struct {
 		Id int64 `json:"id"`
 	}
-	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("id").Where(do.JobExecution{TenantId: tenantId, TriggerKey: triggerKey}).Where("deleted_at IS NULL").Scan(&existing); err != nil {
+	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("id").Where(do.JobExecution{TenantId: tenantId, TriggerKey: triggerKey}).Scan(&existing); err != nil {
 		if !isNoAssignmentError(err) {
 			return nil, err
 		}
@@ -221,7 +221,7 @@ func (s *Service) triggerJobTx(
 		return output, nil
 	}
 	var activeIds []int64
-	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("id").Where(do.JobExecution{TenantId: tenantId, JobId: job.Id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Where("deleted_at IS NULL").Order("id ASC").Scan(&activeIds); err != nil {
+	if err := tx.Model(dao.JobExecution.Table()).Ctx(ctx).Fields("id").Where(do.JobExecution{TenantId: tenantId, JobId: job.Id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Order("id ASC").Scan(&activeIds); err != nil {
 		return nil, err
 	}
 	if len(activeIds) > 0 && blockStrategy == "cover_early" {

@@ -19,9 +19,9 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gfile"
 
-	v1 "vogo/api/admin/tenant"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/agentsecret"
 	"vogo/internal/security/jobpayload"
@@ -58,10 +58,12 @@ type tenantBackupStorageResult struct {
 	Url       string
 }
 
-type tenantBackupDownloadFile struct {
-	Path     string
-	Url      string
-	FileName string
+type tenantBackupTransferRecord struct {
+	TenantId string `json:"tenant_id"`
+	Status   string `json:"status"`
+	Driver   string `json:"driver"`
+	Path     string `json:"path"`
+	Url      string `json:"url"`
 }
 
 var tenantBackupService = &sTenantBackup{}
@@ -248,7 +250,7 @@ func tenantBackupStorageConfig(ctx context.Context, driver, key, fallback string
 	return strings.TrimSpace(g.Cfg().MustGet(ctx, "upload."+driver+"."+key, fallback).String())
 }
 
-func (s *sTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (*v1.TenantBackupListRes, error) {
+func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInput) (*model.TenantBackupListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.TenantBackupRecord.Ctx(ctx)
 		if req.TenantId != "" {
@@ -269,7 +271,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (
 	}
 	offset := (req.Page - 1) * req.PageSize
 
-	var items []v1.TenantBackupItem
+	var items []model.TenantBackupItem
 	if err = buildModel().
 		Fields(`id, tenant_id, type, status, driver, path, url, size, error, remark, created_by,
 		        COALESCE(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS created_at`).
@@ -279,12 +281,12 @@ func (s *sTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.TenantBackupItem{}
+		items = []model.TenantBackupItem{}
 	}
-	return &v1.TenantBackupListRes{Items: items, Total: total}, nil
+	return &model.TenantBackupListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportReq) (*v1.TenantBackupExportRes, error) {
+func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
 	if err := validateTenantId(req.TenantId); err != nil {
 		return nil, err
 	}
@@ -311,7 +313,7 @@ func (s *sTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportRe
 
 	go s.runExportJob(context.Background(), id, req.TenantId, path)
 	_ = Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": id, "path": path})
-	return &v1.TenantBackupExportRes{Id: id, Path: path, Size: 0, Status: "queued"}, nil
+	return &model.TenantBackupExportOutput{Id: id, Path: path, Size: 0, Status: "queued"}, nil
 }
 
 func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path string) {
@@ -345,16 +347,9 @@ func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path str
 		Update()
 }
 
-func (s *sTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestoreReq) (*v1.TenantBackupRestoreRes, error) {
-	var record struct {
-		TenantId string `json:"tenant_id"`
-		Path     string `json:"path"`
-		Status   string `json:"status"`
-	}
-	if err := dao.TenantBackupRecord.Ctx(ctx).
-		Fields("tenant_id, path, status").
-		Where(do.TenantBackupRecord{Id: req.Id}).
-		Scan(&record); err != nil {
+func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
+	record, err := loadTenantBackupRecordInShortTransaction(ctx, req.Id)
+	if err != nil {
 		return nil, err
 	}
 	if record.Path == "" || record.Status != "success" {
@@ -371,44 +366,47 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestore
 		return nil, err
 	}
 	_ = Audit().RecordPlatform(ctx, "tenant_backup", "restore", targetTenantId, nil, map[string]interface{}{"backupId": req.Id})
-	return &v1.TenantBackupRestoreRes{TenantId: targetTenantId}, nil
+	return &model.TenantBackupRestoreOutput{TenantId: targetTenantId}, nil
 }
 
-func (s *sTenantBackup) Download(ctx context.Context, id string) (tenantBackupDownloadFile, error) {
-	var record struct {
-		TenantId string `json:"tenant_id"`
-		Status   string `json:"status"`
-		Driver   string `json:"driver"`
-		Path     string `json:"path"`
-		Url      string `json:"url"`
-	}
-	if err := dao.TenantBackupRecord.Ctx(ctx).
-		Fields("tenant_id, status, driver, path, url").
-		Where(do.TenantBackupRecord{Id: id}).
-		Scan(&record); err != nil {
-		return tenantBackupDownloadFile{}, err
+func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
+	record, err := loadTenantBackupRecordInShortTransaction(ctx, id)
+	if err != nil {
+		return model.TenantBackupDownloadOutput{}, err
 	}
 	if record.Path == "" {
-		return tenantBackupDownloadFile{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份不存在")
+		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份不存在")
 	}
 	if record.Status != "success" {
-		return tenantBackupDownloadFile{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份未成功完成，不能下载")
+		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份未成功完成，不能下载")
 	}
 	fileName := filepath.Base(record.Path)
 	if strings.TrimSpace(record.Url) != "" && strings.ToLower(strings.TrimSpace(record.Driver)) != "local" {
 		_ = Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
-		return tenantBackupDownloadFile{Url: record.Url, FileName: fileName}, nil
+		return model.TenantBackupDownloadOutput{Url: record.Url, FileName: fileName}, nil
 	}
 	root := g.Cfg().MustGet(ctx, "tenant.backupPath", "./storage/backups").String()
 	path, err := validateTenantBackupDownloadPath(root, record.Path)
 	if err != nil {
-		return tenantBackupDownloadFile{}, err
+		return model.TenantBackupDownloadOutput{}, err
 	}
 	if !gfile.Exists(path) {
-		return tenantBackupDownloadFile{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件不存在")
+		return model.TenantBackupDownloadOutput{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份文件不存在")
 	}
 	_ = Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
-	return tenantBackupDownloadFile{Path: path, FileName: fileName}, nil
+	return model.TenantBackupDownloadOutput{Path: path, FileName: fileName}, nil
+}
+
+func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (record tenantBackupTransferRecord, err error) {
+	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
+		return dao.TenantBackupRecord.Ctx(ctx).
+			Schema("public").
+			TX(tx).
+			Fields("tenant_id, status, driver, path, url").
+			Where(do.TenantBackupRecord{Id: id}).
+			Scan(&record)
+	})
+	return record, err
 }
 
 func (s *sTenantBackup) exportToPath(ctx context.Context, tenantId, path string, now time.Time) (int64, error) {
@@ -513,7 +511,11 @@ func putTenantBackupS3Object(ctx context.Context, driver, tenantId, localPath st
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	signS3Request(httpReq, body, region, accessKey, secretKey, time.Now().UTC())
-	resp, err := http.DefaultClient.Do(httpReq)
+	client, err := attachmentOutboundHTTPClient(ctx)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}
@@ -553,7 +555,11 @@ func putTenantBackupOssObject(ctx context.Context, tenantId, localPath string) (
 	date := time.Now().UTC().Format(http.TimeFormat)
 	httpReq.Header.Set("Date", date)
 	signOssRequest(httpReq, bucket, key, "application/json", date, accessKey, secretKey)
-	resp, err := http.DefaultClient.Do(httpReq)
+	client, err := attachmentOutboundHTTPClient(ctx)
+	if err != nil {
+		return tenantBackupStorageResult{}, err
+	}
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		return tenantBackupStorageResult{}, err
 	}

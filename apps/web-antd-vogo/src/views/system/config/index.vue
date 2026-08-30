@@ -228,13 +228,6 @@ const configGroups = computed<ConfigGroupSchema[]>(() => [
         sort: 5,
         type: 'string',
       },
-      {
-        defaultValue: '/api/v1/upload',
-        key: 'upload.publicPrefix',
-        label: $t('system.texts.localAccessPrefix'),
-        sort: 6,
-        type: 'string',
-      },
     ],
   },
   {

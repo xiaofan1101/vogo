@@ -21,10 +21,13 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
 	}
-	for _, snippet := range []string{"validUntil", "ttl"} {
-		if !strings.Contains(onlineSource, snippet) {
-			t.Fatalf("online session lifetime is missing %q", snippet)
+	for _, snippet := range []string{"generateRefreshToken", "capAccountLifetimeSeconds", "validUntil", "RefreshMaxAge"} {
+		if !strings.Contains(authSource, snippet) {
+			t.Fatalf("authentication must cap the refresh and online-session lifetime by account validity: missing %q", snippet)
 		}
+	}
+	if !strings.Contains(onlineSource, "ttl") || !strings.Contains(onlineSource, "SetEX") {
+		t.Fatal("online session must persist the already-capped lifetime atomically")
 	}
 	if !strings.Contains(middlewareSource, "func AccountGuard") ||
 		!strings.Contains(middlewareSource, "AccountEffectiveStatusAt(") {

@@ -9,13 +9,12 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
-	"github.com/gogf/gf/v2/net/ghttp"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/content"
-	tenantpublicv1 "vogo/api/admin/tenant"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -41,7 +40,7 @@ func cmsSlugOrTitle(slug, title string) string {
 	return normalizeCmsSlug(title)
 }
 
-func (s *sCms) CategoryList(ctx context.Context, req *v1.CmsCategoryListReq) (*v1.CmsCategoryListRes, error) {
+func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -75,7 +74,7 @@ func (s *sCms) CategoryList(ctx context.Context, req *v1.CmsCategoryListReq) (*v
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	var items []v1.CmsCategoryItem
+	var items []model.CmsCategoryItem
 	if err := buildModel().
 		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_at").
 		Order("cat.sort ASC, cat.id ASC").
@@ -84,12 +83,12 @@ func (s *sCms) CategoryList(ctx context.Context, req *v1.CmsCategoryListReq) (*v
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CmsCategoryItem{}
+		items = []model.CmsCategoryItem{}
 	}
-	return &v1.CmsCategoryListRes{Items: items, Total: total}, nil
+	return &model.CmsCategoryListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCms) CategoryEdit(ctx context.Context, req *v1.CmsCategoryEditReq) error {
+func (s *sCms) CategoryEdit(ctx context.Context, req *model.CmsCategoryEditInput) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Name)
@@ -136,12 +135,12 @@ func (s *sCms) CategoryDelete(ctx context.Context, ids []int64) error {
 	return s.softDelete(ctx, "cms_category", ids)
 }
 
-func (s *sCms) ArticleList(ctx context.Context, req *v1.CmsArticleListReq) (*v1.CmsArticleListRes, error) {
+func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
-	return s.articleListForTenant(ctx, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, req.CategoryId, req.Status, false)
+	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, req.CategoryId, req.Status, false)
 }
 
-func (s *sCms) ArticleEdit(ctx context.Context, req *v1.CmsArticleEditReq) error {
+func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
@@ -244,7 +243,7 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 	return err
 }
 
-func (s *sCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (*v1.CmsBlockListRes, error) {
+func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*model.CmsBlockListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -278,7 +277,7 @@ func (s *sCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (*v1.CmsB
 		return nil, err
 	}
 	offset := (req.Page - 1) * req.PageSize
-	var items []v1.CmsBlockItem
+	var items []model.CmsBlockItem
 	if err := buildModel().
 		Fields("b.id, b.page_slug, b.code, b.title, b.subtitle, b.content, b.image, b.link_url, b.extra, b.status, b.sort, b.created_at").
 		Order("b.sort ASC, b.id ASC").
@@ -287,10 +286,10 @@ func (s *sCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (*v1.CmsB
 		return nil, err
 	}
 	normalizeCmsBlockItems(items)
-	return &v1.CmsBlockListRes{Items: items, Total: total}, nil
+	return &model.CmsBlockListOutput{Items: items, Total: total}, nil
 }
 
-func (s *sCms) BlockEdit(ctx context.Context, req *v1.CmsBlockEditReq) error {
+func (s *sCms) BlockEdit(ctx context.Context, req *model.CmsBlockEditInput) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	pageSlug := cmsSlugOrTitle(req.PageSlug, "home")
@@ -347,30 +346,26 @@ func (s *sCms) BlockDelete(ctx context.Context, ids []int64) error {
 	return s.softDelete(ctx, "cms_block", ids)
 }
 
-func (s *sCms) PortalSiteConfig(ctx context.Context, req *v1.PortalSiteConfigReq) (*v1.PortalSiteConfigRes, error) {
-	cfg, err := Tenant().PublicConfig(ctx, &tenantpublicv1.TenantPublicConfigReq{TenantId: req.TenantId, Host: req.Host})
-	if err != nil {
-		return nil, err
-	}
-	return (*v1.PortalSiteConfigRes)(cfg), nil
+func (s *sCms) PortalSiteConfig(ctx context.Context, input *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
+	return Tenant().PublicConfig(ctx, input)
 }
 
-func (s *sCms) PortalHome(ctx context.Context, req *v1.PortalHomeReq) (*v1.PortalHomeRes, error) {
-	site, err := Tenant().PublicConfig(ctx, &tenantpublicv1.TenantPublicConfigReq{TenantId: req.TenantId, Host: req.Host})
+func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) (*model.CmsPortalHomeOutput, error) {
+	site, err := Tenant().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
-	var blocks []v1.CmsBlockItem
-	var articles []v1.CmsArticleItem
-	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
-		if err := dao.CmsBlock.Ctx(ctx).
+	var blocks []model.CmsBlockItem
+	var articles []model.CmsArticleItem
+	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := dao.CmsBlock.Ctx(ctx).TX(tx).
 			Fields("id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_at").
 			Where(do.CmsBlock{TenantId: site.TenantId, PageSlug: "home", Status: 1}).
 			Order("sort ASC, id ASC").
 			Scan(&blocks); err != nil {
 			return err
 		}
-		list, err := s.articleListForTenant(ctx, site.TenantId, 1, 6, "", "", 0, 1, true)
+		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", "", 0, 1, true)
 		if err != nil {
 			return err
 		}
@@ -381,39 +376,39 @@ func (s *sCms) PortalHome(ctx context.Context, req *v1.PortalHomeReq) (*v1.Porta
 		return nil, err
 	}
 	normalizeCmsBlockItems(blocks)
-	return &v1.PortalHomeRes{Site: *site, Blocks: blocks, Articles: articles}, nil
+	return &model.CmsPortalHomeOutput{Site: *site, Blocks: blocks, Articles: articles}, nil
 }
 
-func (s *sCms) PortalArticleList(ctx context.Context, req *v1.PortalArticleListReq) (*v1.PortalArticleListRes, error) {
-	site, err := Tenant().PublicConfig(ctx, &tenantpublicv1.TenantPublicConfigReq{TenantId: req.TenantId, Host: req.Host})
+func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
+	site, err := Tenant().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
-	var res *v1.CmsArticleListRes
-	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
+	var output *model.CmsArticleListOutput
+	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		res, err = s.articleListForTenant(ctx, site.TenantId, req.Page, req.PageSize, req.Keyword, req.Type, 0, 1, true)
+		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, input.Type, 0, 1, true)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &v1.PortalArticleListRes{Items: res.Items, Total: res.Total}, nil
+	return output, nil
 }
 
-func (s *sCms) PortalArticleDetail(ctx context.Context, req *v1.PortalArticleDetailReq) (*v1.PortalArticleDetailRes, error) {
-	site, err := Tenant().PublicConfig(ctx, &tenantpublicv1.TenantPublicConfigReq{TenantId: req.TenantId, Host: req.Host})
+func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalArticleDetailInput) (*model.CmsArticleItem, error) {
+	site, err := Tenant().PublicConfig(ctx, &model.TenantPublicConfigInput{TenantId: input.TenantId, Host: input.Host})
 	if err != nil {
 		return nil, err
 	}
-	var item v1.CmsArticleItem
-	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context) error {
-		model := buildCmsArticleModel(ctx, site.TenantId, true).
+	var item model.CmsArticleItem
+	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		model := buildCmsArticleModel(ctx, tx, site.TenantId, true).
 			Where("a.status", 1)
-		if req.Id > 0 {
-			model = model.Where("a.id", req.Id)
-		} else if req.Slug != "" {
-			model = model.Where("a.slug", normalizeCmsSlug(req.Slug))
+		if input.Id > 0 {
+			model = model.Where("a.id", input.Id)
+		} else if input.Slug != "" {
+			model = model.Where("a.slug", normalizeCmsSlug(input.Slug))
 		} else {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
 		}
@@ -427,10 +422,10 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, req *v1.PortalArticleDet
 	if item.Id == 0 {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
 	}
-	return &v1.PortalArticleDetailRes{Item: item}, nil
+	return &item, nil
 }
 
-func (s *sCms) articleListForTenant(ctx context.Context, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool) (*v1.CmsArticleListRes, error) {
+func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool) (*model.CmsArticleListOutput, error) {
 	dataScope := dataScopeContext{Scope: DataScopeAll}
 	if !publicOnly {
 		var err error
@@ -440,7 +435,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tenantId string, page, 
 		}
 	}
 	buildModel := func() *gdb.Model {
-		model := buildCmsArticleModel(ctx, tenantId, !publicOnly)
+		model := buildCmsArticleModel(ctx, tx, tenantId, !publicOnly)
 		if keyword != "" {
 			keyword := "%" + strings.TrimSpace(keyword) + "%"
 			model = model.Where("(a.title ILIKE ? OR a.summary ILIKE ?)", keyword, keyword)
@@ -470,7 +465,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tenantId string, page, 
 		return nil, err
 	}
 	offset := (page - 1) * pageSize
-	var items []v1.CmsArticleItem
+	var items []model.CmsArticleItem
 	if err := buildModel().
 		Fields(cmsArticleListFields()).
 		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").
@@ -479,13 +474,17 @@ func (s *sCms) articleListForTenant(ctx context.Context, tenantId string, page, 
 		return nil, err
 	}
 	if items == nil {
-		items = []v1.CmsArticleItem{}
+		items = []model.CmsArticleItem{}
 	}
-	return &v1.CmsArticleListRes{Items: items, Total: total}, nil
+	return &model.CmsArticleListOutput{Items: items, Total: total}, nil
 }
 
-func buildCmsArticleModel(ctx context.Context, tenantId string, withCreator bool) *gdb.Model {
-	model := dao.CmsArticle.Ctx(ctx).
+func buildCmsArticleModel(ctx context.Context, tx gdb.TX, tenantId string, withCreator bool) *gdb.Model {
+	model := dao.CmsArticle.Ctx(ctx)
+	if tx != nil {
+		model = model.TX(tx)
+	}
+	model = model.
 		As("a").
 		LeftJoin("cms_category c", "c.id = a.category_id AND c.tenant_id = a.tenant_id AND c.deleted_at IS NULL").
 		Where("a.tenant_id", tenantId)
@@ -561,7 +560,7 @@ func softDeleteCmsBlock(ctx context.Context, tenantId string, userId, id int64) 
 	return err
 }
 
-func normalizeCmsBlockItems(items []v1.CmsBlockItem) {
+func normalizeCmsBlockItems(items []model.CmsBlockItem) {
 	for i := range items {
 		if items[i].Extra == nil {
 			items[i].Extra = map[string]interface{}{}
@@ -570,8 +569,5 @@ func normalizeCmsBlockItems(items []v1.CmsBlockItem) {
 }
 
 func portalHostFromRequest(ctx context.Context) string {
-	if r := ghttp.RequestFromCtx(ctx); r != nil {
-		return r.Host
-	}
-	return ""
+	return bizctx.Host(ctx)
 }

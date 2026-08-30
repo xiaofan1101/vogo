@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
@@ -39,10 +40,18 @@ type dataScopeColumns struct {
 }
 
 func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) {
-	r := g.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	username := r.GetCtxVar(consts.CtxKeyUsername).String()
+	return s.currentDataScope(ctx, nil)
+}
+
+func (s *sRole) currentDataScopeTx(ctx context.Context, tx gdb.TX) (dataScopeContext, error) {
+	return s.currentDataScope(ctx, tx)
+}
+
+func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (dataScopeContext, error) {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	username := requestContext.Username
 
 	scope := dataScopeContext{
 		Scope:    DataScopeSelf,
@@ -53,7 +62,7 @@ func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) 
 	var user struct {
 		DeptId int64 `json:"dept_id"`
 	}
-	if err := dao.AdminUser.Ctx(ctx).
+	if err := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
 		Fields("dept_id").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user); err != nil {
@@ -65,7 +74,7 @@ func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) 
 		RoleId    int64 `json:"role_id"`
 		DataScope int   `json:"data_scope"`
 	}
-	if err := dao.AdminRole.Ctx(ctx).
+	if err := bindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
 		As("r").
 		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
 		Fields("r.id AS role_id, r.data_scope").
@@ -94,7 +103,7 @@ func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) 
 		return scope, nil
 	case DataScopeDeptAndChildren:
 		if scope.DeptId > 0 {
-			deptIds, err = s.deptAndChildrenIds(ctx, tenantId, scope.DeptId)
+			deptIds, err = s.deptAndChildrenIds(ctx, tx, tenantId, scope.DeptId)
 			if err != nil {
 				return scope, err
 			}
@@ -105,12 +114,12 @@ func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) 
 		}
 	}
 
-	extraDeptIds, err := s.extraDeptScopeIds(ctx, tenantId, userId, roleIds)
+	extraDeptIds, err := s.extraDeptScopeIds(ctx, tx, tenantId, userId, roleIds)
 	if err != nil {
 		return scope, err
 	}
 	if len(extraDeptIds) > 0 {
-		expandedExtraDeptIds, err := s.expandDeptIdsWithChildren(ctx, tenantId, extraDeptIds)
+		expandedExtraDeptIds, err := s.expandDeptIdsWithChildren(ctx, tx, tenantId, extraDeptIds)
 		if err != nil {
 			return scope, err
 		}
@@ -118,6 +127,13 @@ func (s *sRole) CurrentDataScope(ctx context.Context) (dataScopeContext, error) 
 	}
 	scope.DeptTreeIds = deptIds
 	return scope, nil
+}
+
+func bindDataScopeTransaction(model *gdb.Model, tx gdb.TX) *gdb.Model {
+	if tx != nil {
+		return model.TX(tx)
+	}
+	return model
 }
 
 func reduceDataScope(scopes []int) int {
@@ -137,8 +153,8 @@ func reduceDataScope(scopes []int) int {
 	return result
 }
 
-func (s *sRole) deptAndChildrenIds(ctx context.Context, tenantId string, deptId int64) ([]int64, error) {
-	deptVals, err := dao.AdminDept.Ctx(ctx).
+func (s *sRole) deptAndChildrenIds(ctx context.Context, tx gdb.TX, tenantId string, deptId int64) ([]int64, error) {
+	deptVals, err := bindDataScopeTransaction(dao.AdminDept.Ctx(ctx), tx).
 		Fields("id").
 		Where(do.AdminDept{TenantId: tenantId}).
 		Where("(id = ? OR tree_path LIKE ?)", deptId, fmt.Sprintf("%%/%d/%%", deptId)).
@@ -157,11 +173,11 @@ func (s *sRole) deptAndChildrenIds(ctx context.Context, tenantId string, deptId 
 	return ids, nil
 }
 
-func (s *sRole) extraDeptScopeIds(ctx context.Context, tenantId string, userId int64, roleIds []int64) ([]int64, error) {
+func (s *sRole) extraDeptScopeIds(ctx context.Context, tx gdb.TX, tenantId string, userId int64, roleIds []int64) ([]int64, error) {
 	deptIds := []int64{}
 	if len(roleIds) > 0 {
 		roleIds = uniqueInt64s(roleIds)
-		roleVals, err := dao.AdminRoleDept.Ctx(ctx).
+		roleVals, err := bindDataScopeTransaction(dao.AdminRoleDept.Ctx(ctx), tx).
 			Fields("DISTINCT dept_id").
 			Where(do.AdminRoleDept{TenantId: tenantId}).
 			WhereIn("role_id", roleIds).
@@ -173,7 +189,7 @@ func (s *sRole) extraDeptScopeIds(ctx context.Context, tenantId string, userId i
 			deptIds = append(deptIds, value.Int64())
 		}
 	}
-	userVals, err := dao.AdminUserDataScope.Ctx(ctx).
+	userVals, err := bindDataScopeTransaction(dao.AdminUserDataScope.Ctx(ctx), tx).
 		Fields("DISTINCT dept_id").
 		Where(do.AdminUserDataScope{TenantId: tenantId, UserId: userId}).
 		Array()
@@ -186,13 +202,13 @@ func (s *sRole) extraDeptScopeIds(ctx context.Context, tenantId string, userId i
 	return uniqueInt64s(deptIds), nil
 }
 
-func (s *sRole) expandDeptIdsWithChildren(ctx context.Context, tenantId string, deptIds []int64) ([]int64, error) {
+func (s *sRole) expandDeptIdsWithChildren(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) ([]int64, error) {
 	expanded := []int64{}
 	for _, deptId := range uniqueInt64s(deptIds) {
 		if deptId <= 0 {
 			continue
 		}
-		ids, err := s.deptAndChildrenIds(ctx, tenantId, deptId)
+		ids, err := s.deptAndChildrenIds(ctx, tx, tenantId, deptId)
 		if err != nil {
 			return nil, err
 		}
@@ -288,24 +304,8 @@ func checkCreatorDataScopeAccess(ctx context.Context, tableName, recordAlias str
 	if scope.Scope == DataScopeAll {
 		return nil
 	}
-	tenantId := tenantIdFromContext(ctx)
-	creatorAlias := "creator"
-	creatorJoin := buildCreatorDataScopeJoin(recordAlias, creatorAlias)
-	dataScopeCondition, dataScopeArgs, _ := buildCreatorDataScopeCondition(creatorAlias, scope, 3)
-	args := append([]interface{}{id, tenantId}, dataScopeArgs...)
-	value, err := g.DB().Ctx(ctx).Raw(
-		fmt.Sprintf(
-			"SELECT COUNT(*) FROM %s %s%s WHERE %s.id = $1 AND %s.tenant_id = $2 AND %s.deleted_at IS NULL%s",
-			tableName,
-			recordAlias,
-			creatorJoin,
-			recordAlias,
-			recordAlias,
-			recordAlias,
-			dataScopeCondition,
-		),
-		args...,
-	).Value()
+	query, args := creatorDataScopeAccessQuery(scope, tenantIdFromContext(ctx), tableName, recordAlias, id)
+	value, err := g.DB().Ctx(ctx).Raw(query, args...).Value()
 	if err != nil {
 		return err
 	}
@@ -313,6 +313,43 @@ func checkCreatorDataScopeAccess(ctx context.Context, tableName, recordAlias str
 		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无数据权限")
 	}
 	return nil
+}
+
+func checkCreatorDataScopeAccessTx(ctx context.Context, tx gdb.TX, tableName, recordAlias string, id int64) error {
+	scope, err := Role().currentDataScopeTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if scope.Scope == DataScopeAll {
+		return nil
+	}
+	query, args := creatorDataScopeAccessQuery(scope, tenantIdFromContext(ctx), tableName, recordAlias, id)
+	value, err := tx.Raw(query, args...).Value()
+	if err != nil {
+		return err
+	}
+	if value.Int() == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无数据权限")
+	}
+	return nil
+}
+
+func creatorDataScopeAccessQuery(scope dataScopeContext, tenantId, tableName, recordAlias string, id int64) (string, []interface{}) {
+	creatorAlias := "creator"
+	creatorJoin := buildCreatorDataScopeJoin(recordAlias, creatorAlias)
+	dataScopeCondition, dataScopeArgs, _ := buildCreatorDataScopeCondition(creatorAlias, scope, 3)
+	args := append([]interface{}{id, tenantId}, dataScopeArgs...)
+	query := fmt.Sprintf(
+		"SELECT COUNT(*) FROM %s %s%s WHERE %s.id = $1 AND %s.tenant_id = $2 AND %s.deleted_at IS NULL%s",
+		tableName,
+		recordAlias,
+		creatorJoin,
+		recordAlias,
+		recordAlias,
+		recordAlias,
+		dataScopeCondition,
+	)
+	return query, args
 }
 
 func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {

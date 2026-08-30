@@ -37,3 +37,10 @@ func TestBusinessSentinelKeepsErrorsIsSemantics(t *testing.T) {
 		t.Fatalf("coded sentinel lost identity or business code: %v", err)
 	}
 }
+
+func TestInternalJobCenterFailureDoesNotCarryClientSafeCode(t *testing.T) {
+	err := internalError("Webhook 请求失败")
+	if code := gerror.Code(err).Code(); code == consts.CodeDbError || code == consts.CodeParamInvalid || code == jobCenterBusinessErrorCode {
+		t.Fatalf("internal failure unexpectedly carries client-safe code %d: %v", code, err)
+	}
+}

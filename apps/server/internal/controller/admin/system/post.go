@@ -13,12 +13,16 @@ type cPost struct{}
 
 // List 获取岗位列表
 func (c *cPost) List(ctx context.Context, req *v1.PostListReq) (res *v1.PostListRes, err error) {
-	return service.Post().List(ctx, req)
+	output, err := service.Post().List(ctx, mapPostListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapPostListOutput(output), nil
 }
 
 // Edit 创建或更新岗位
 func (c *cPost) Edit(ctx context.Context, req *v1.PostEditReq) (res *v1.PostEditRes, err error) {
-	err = service.Post().Edit(ctx, req)
+	err = service.Post().Edit(ctx, mapPostEditInput(req))
 	return &v1.PostEditRes{}, err
 }
 

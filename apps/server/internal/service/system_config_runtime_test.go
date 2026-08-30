@@ -26,14 +26,15 @@ func TestSystemConfigRuntimeKeysCoverVisibleConfigPage(t *testing.T) {
 	})
 }
 
-func TestBuildSystemConfigValueQueryUsesTenantScopedSysConfig(t *testing.T) {
-	gtest.C(t, func(t *gtest.T) {
-		query := buildSystemConfigValueQuery("shared.sys_config")
-		t.Assert(strings.Contains(query, "FROM shared.sys_config"), true)
-		t.Assert(strings.Contains(query, "tenant_id = $1"), true)
-		t.Assert(strings.Contains(query, "key = $2"), true)
-		t.Assert(strings.Contains(query, "status = 1"), true)
-		t.Assert(strings.Contains(query, "deleted_at IS NULL"), true)
-		t.Assert(strings.Contains(strings.ToUpper(query), "LIMIT"), false)
-	})
+func TestRuntimeConfigTransactionUsesTenantScopedDAO(t *testing.T) {
+	source, err := os.ReadFile("config.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := serviceMethodBody(t, string(source), "runtimeValueForTenantTx")
+	for _, expected := range []string{"dao.SysConfig.Ctx(ctx).TX(tx)", "TenantId: tenantId", "Key: key", "Status: 1"} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("runtime config query must use the generated tenant-scoped DAO, missing %s", expected)
+		}
+	}
 }

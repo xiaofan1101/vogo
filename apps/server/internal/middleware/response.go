@@ -15,7 +15,7 @@ import (
 	"vogo/internal/security/safelog"
 )
 
-const taskCenterInternalErrorMessage = "系统内部错误，请稍后重试"
+const internalErrorMessage = "系统内部错误，请稍后重试"
 
 // JsonResponse 统一响应结构
 type JsonResponse struct {
@@ -30,6 +30,26 @@ type JsonResponse struct {
 func ResponseHandler(r *ghttp.Request) {
 	r.Middleware.Next()
 
+	if err := r.GetError(); err != nil {
+		code, msg, status := secureErrorResponse(err)
+		logRequestError(r, err, status)
+		// A flushed response cannot be replaced safely. Buffered content has not
+		// reached the client yet, so discard it before writing the safe envelope.
+		if r.Response.BytesWritten() > 0 {
+			return
+		}
+		resetBufferedErrorResponse(r)
+		r.Response.Status = status
+		r.Response.WriteJson(JsonResponse{
+			Code:      code,
+			Message:   msg,
+			Data:      nil,
+			Timestamp: time.Now().UnixMilli(),
+			TraceId:   responseTraceId(r),
+		})
+		return
+	}
+
 	// 已经有自定义响应内容，或明确要求无正文时，不再包装。
 	if shouldSkipResponseBody(
 		r.Response.Status,
@@ -37,11 +57,6 @@ func ResponseHandler(r *ghttp.Request) {
 		r.Response.BytesWritten(),
 		r.Response.Header().Get("Content-Type"),
 	) {
-		if err := r.GetError(); err != nil {
-			if _, _, status, matched := taskCenterErrorResponse(r.URL.Path, err); matched {
-				logTaskCenterRequestError(r, err, status)
-			}
-		}
 		return
 	}
 
@@ -49,24 +64,9 @@ func ResponseHandler(r *ghttp.Request) {
 		code = 0
 		msg  = "success"
 		data = r.GetHandlerResponse()
-		err  = r.GetError()
 	)
 
-	if err != nil {
-		if taskCode, taskMessage, taskStatus, matched := taskCenterErrorResponse(r.URL.Path, err); matched {
-			code, msg = taskCode, taskMessage
-			r.Response.Status = taskStatus
-			logTaskCenterRequestError(r, err, taskStatus)
-		} else {
-			code = gerror.Code(err).Code()
-			if code == gcode.CodeNil.Code() {
-				code = -1
-			}
-			msg = err.Error()
-			r.Response.Status = httpStatusForErrorCode(code)
-		}
-		data = nil
-	} else if statusCode, statusMsg, ok := responseForUnhandledHttpStatus(r.Response.Status); ok {
+	if statusCode, statusMsg, ok := responseForUnhandledHttpStatus(r.Response.Status); ok {
 		code = statusCode
 		msg = statusMsg
 		data = nil
@@ -84,20 +84,33 @@ func ResponseHandler(r *ghttp.Request) {
 	})
 }
 
-func taskCenterInternalLogCode(err error) int {
+func resetBufferedErrorResponse(r *ghttp.Request) {
+	r.Response.ClearBuffer()
+	for _, name := range []string{
+		"Content-Disposition",
+		"Content-Encoding",
+		"Content-Length",
+		"Content-Type",
+		"Transfer-Encoding",
+	} {
+		r.Response.Header().Del(name)
+	}
+}
+
+func internalErrorLogCode(err error) int {
 	if err == nil {
 		return gcode.CodeNil.Code()
 	}
 	return gerror.Code(err).Code()
 }
 
-func taskCenterLogDetail(err error) string {
+func internalErrorLogDetail(err error) string {
 	return safelog.DiagnosticError(err)
 }
 
-func logTaskCenterRequestError(r *ghttp.Request, err error, status int) {
-	format := "任务与 Agent 管理请求失败 path=%s traceId=%s errorCode=%d error=%s"
-	args := []interface{}{r.URL.Path, responseTraceId(r), taskCenterInternalLogCode(err), taskCenterLogDetail(err)}
+func logRequestError(r *ghttp.Request, err error, status int) {
+	format := "HTTP 请求失败 path=%s traceId=%s errorCode=%d error=%s"
+	args := []interface{}{r.URL.Path, responseTraceId(r), internalErrorLogCode(err), internalErrorLogDetail(err)}
 	if status >= http.StatusInternalServerError {
 		g.Log().Errorf(r.GetCtx(), format, args...)
 		return
@@ -105,44 +118,30 @@ func logTaskCenterRequestError(r *ghttp.Request, err error, status int) {
 	g.Log().Warningf(r.GetCtx(), format, args...)
 }
 
-func responseTraceId(r *ghttp.Request) string {
-	traceId := r.GetCtxVar(consts.CtxKeyTraceId).String()
-	if traceId == "" {
-		traceId = r.GetHeader("X-Request-Id")
-	}
-	return traceId
-}
-
-func taskCenterErrorResponse(path string, err error) (code int, message string, status int, matched bool) {
-	if err == nil || !isTaskCenterAPIPath(path) {
-		return 0, "", 0, false
+func secureErrorResponse(err error) (code int, message string, status int) {
+	if err == nil {
+		return consts.CodeSuccess, "success", http.StatusOK
 	}
 	errorCode := gerror.Code(err).Code()
 	if isSafeClientErrorCode(errorCode) {
-		return errorCode, safeTaskCenterClientMessage(taskCenterClientErrorMessage(err)), taskCenterHTTPStatus(errorCode), true
+		return errorCode, safeClientMessage(clientErrorMessage(err)), clientErrorHTTPStatus(errorCode)
 	}
-	return consts.CodeError, taskCenterInternalErrorMessage, http.StatusInternalServerError, true
+	return consts.CodeError, internalErrorMessage, http.StatusInternalServerError
 }
 
-func taskCenterClientErrorMessage(err error) string {
+func clientErrorMessage(err error) string {
 	if current := gerror.Current(err); current != nil {
 		return current.Error()
 	}
 	return ""
 }
 
-func safeTaskCenterClientMessage(message string) string {
+func safeClientMessage(message string) string {
 	message = strings.TrimSpace(message)
 	if message == "" || len(message) > 512 || strings.ContainsAny(message, "\r\n\x00") {
 		return "请求处理失败"
 	}
 	return message
-}
-
-func isTaskCenterAPIPath(path string) bool {
-	return strings.HasPrefix(path, "/api/v1/admin/job-center/") || path == "/api/v1/admin/job-center" ||
-		strings.HasPrefix(path, "/api/v1/admin/agent-manager/") || path == "/api/v1/admin/agent-manager" ||
-		strings.HasPrefix(path, "/api/v1/job/v1/") || path == "/api/v1/job/v1"
 }
 
 func isSafeClientErrorCode(code int) bool {
@@ -152,12 +151,21 @@ func isSafeClientErrorCode(code int) bool {
 		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||
 		code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() ||
 		code == gcode.CodeNotFound.Code() || code == gcode.CodeInvalidRequest.Code() ||
-		code == gcode.CodeBusinessValidationFailed.Code()
+		code == gcode.CodeBusinessValidationFailed.Code() || code == gcode.CodeServerBusy.Code()
 }
 
-func taskCenterHTTPStatus(code int) int {
-	if code == gcode.CodeNotAuthorized.Code() || code == gcode.CodeSecurityReason.Code() || code == consts.CodeNoPermission {
+func clientErrorHTTPStatus(code int) int {
+	if code == consts.CodeNotLoggedIn || code == consts.CodeTokenExpired || code == consts.CodeInvalidToken || code == gcode.CodeNotAuthorized.Code() {
+		return http.StatusUnauthorized
+	}
+	if code == gcode.CodeSecurityReason.Code() || code == consts.CodeNoPermission {
 		return http.StatusForbidden
+	}
+	if code == gcode.CodeNotFound.Code() {
+		return http.StatusNotFound
+	}
+	if code == gcode.CodeServerBusy.Code() {
+		return http.StatusServiceUnavailable
 	}
 	if code == gcode.CodeValidationFailed.Code() || code == gcode.CodeInvalidParameter.Code() ||
 		code == gcode.CodeMissingParameter.Code() || code == gcode.CodeInvalidOperation.Code() ||

@@ -32,16 +32,16 @@ func TestUnhandledHttpStatusUsesErrorResponse(t *testing.T) {
 	})
 }
 
-func TestTaskCenterInternalErrorsUseGenericClientMessage(t *testing.T) {
+func TestGlobalInternalErrorsUseGenericClientMessage(t *testing.T) {
 	for name, err := range map[string]error{
 		"uncoded sql":        errors.New(`pq: duplicate key value violates unique constraint "uk_job_definition_code" (SQLSTATE 23505)`),
 		"coded database":     gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), `password=super-secret host=database.internal`),
 		"framework internal": gerror.NewCode(gcode.CodeInternalError, `SELECT * FROM agent_node WHERE secret_hash='secret'`),
 	} {
 		t.Run(name, func(t *testing.T) {
-			code, message, status, internal := taskCenterErrorResponse("/api/v1/job/v1/trigger", err)
-			if code != consts.CodeError || message != taskCenterInternalErrorMessage || status != http.StatusInternalServerError || !internal {
-				t.Fatalf("unexpected response: code=%d message=%q status=%d internal=%v", code, message, status, internal)
+			code, message, status := secureErrorResponse(err)
+			if code != consts.CodeError || message != internalErrorMessage || status != http.StatusInternalServerError {
+				t.Fatalf("unexpected response: code=%d message=%q status=%d", code, message, status)
 			}
 			for _, forbidden := range []string{"pq:", "SQLSTATE", "secret", "constraint", "SELECT"} {
 				if strings.Contains(message, forbidden) {
@@ -52,20 +52,20 @@ func TestTaskCenterInternalErrorsUseGenericClientMessage(t *testing.T) {
 	}
 }
 
-func TestAgentManagerErrorsUseTaskCenterSafetyBoundary(t *testing.T) {
+func TestAgentManagerErrorsUseGlobalSafetyBoundary(t *testing.T) {
 	err := errors.New(`pq: invalid input syntax containing private_key_ciphertext`)
-	code, message, status, matched := taskCenterErrorResponse("/api/v1/admin/agent-manager/certificate-authorities/save", err)
-	if !matched || code != consts.CodeError || status != http.StatusInternalServerError || message != taskCenterInternalErrorMessage {
-		t.Fatalf("Agent Manager internal error was not hidden: code=%d message=%q status=%d matched=%v", code, message, status, matched)
+	code, message, status := secureErrorResponse(err)
+	if code != consts.CodeError || status != http.StatusInternalServerError || message != internalErrorMessage {
+		t.Fatalf("Agent Manager internal error was not hidden: code=%d message=%q status=%d", code, message, status)
 	}
 }
 
-func TestTaskCenterServerLogKeepsOriginalCauseAfterRedaction(t *testing.T) {
+func TestServerLogKeepsOriginalCauseAfterRedaction(t *testing.T) {
 	err := gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "AWS KMS AccessDeniedException requestId=req-123 password=must-not-enter-log secret_hash='hash-secret' SQLSTATE 23505")
-	if got := taskCenterInternalLogCode(err); got != consts.CodeDbError {
+	if got := internalErrorLogCode(err); got != consts.CodeDbError {
 		t.Fatalf("internal log code = %d, want %d", got, consts.CodeDbError)
 	}
-	detail := taskCenterLogDetail(err)
+	detail := internalErrorLogDetail(err)
 	for _, expected := range []string{"AWS KMS AccessDeniedException", "requestId=req-123", "SQLSTATE 23505"} {
 		if !strings.Contains(detail, expected) {
 			t.Fatalf("server diagnostic log lost %q: %s", expected, detail)
@@ -76,78 +76,96 @@ func TestTaskCenterServerLogKeepsOriginalCauseAfterRedaction(t *testing.T) {
 			t.Fatalf("server diagnostic log leaked %q: %s", secret, detail)
 		}
 	}
-	if got := taskCenterInternalLogCode(errors.New("secret raw database error")); got != gcode.CodeNil.Code() {
+	if got := internalErrorLogCode(errors.New("secret raw database error")); got != gcode.CodeNil.Code() {
 		t.Fatalf("uncoded internal error log code = %d, want framework nil code", got)
 	}
 }
 
-func TestTaskCenterCodedBusinessAndValidationErrorsStayVisible(t *testing.T) {
+func TestCodedBusinessAndValidationErrorsStayVisible(t *testing.T) {
 	for _, testCase := range []struct {
-		path       string
 		err        error
 		wantCode   int
 		wantStatus int
 		wantText   string
 	}{
 		{
-			path: "/api/v1/admin/job-center/jobs/save", err: gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务参数无效"),
+			err:      gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务参数无效"),
 			wantCode: consts.CodeParamInvalid, wantStatus: http.StatusBadRequest, wantText: "任务参数无效",
 		},
 		{
-			path: "/api/v1/job/v1/trigger", err: gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "任务触发凭证无效"),
+			err:      gerror.NewCode(gcode.New(consts.CodeInvalidToken, "", nil), "任务触发凭证无效"),
 			wantCode: consts.CodeInvalidToken, wantStatus: http.StatusUnauthorized, wantText: "任务触发凭证无效",
 		},
 		{
-			path: "/api/v1/job/v1/trigger", err: gerror.NewCode(gcode.CodeValidationFailed, "请求幂等键不能为空"),
+			err:      gerror.NewCode(gcode.CodeValidationFailed, "请求幂等键不能为空"),
 			wantCode: gcode.CodeValidationFailed.Code(), wantStatus: http.StatusBadRequest, wantText: "请求幂等键不能为空",
 		},
+		{
+			err:      gerror.NewCode(gcode.CodeServerBusy, "服务暂不可用"),
+			wantCode: gcode.CodeServerBusy.Code(), wantStatus: http.StatusServiceUnavailable, wantText: "服务暂不可用",
+		},
 	} {
-		code, message, status, matched := taskCenterErrorResponse(testCase.path, testCase.err)
-		if code != testCase.wantCode || message != testCase.wantText || status != testCase.wantStatus || !matched {
-			t.Fatalf("unexpected response: code=%d message=%q status=%d matched=%v", code, message, status, matched)
+		code, message, status := secureErrorResponse(testCase.err)
+		if code != testCase.wantCode || message != testCase.wantText || status != testCase.wantStatus {
+			t.Fatalf("unexpected response: code=%d message=%q status=%d", code, message, status)
 		}
 	}
 }
 
-func TestTaskCenterWrappedInputErrorLogsCauseWithoutReturningIt(t *testing.T) {
+func TestWrappedInputErrorLogsCauseWithoutReturningIt(t *testing.T) {
 	cause := errors.New("json decoder failed near secret_hash='must-not-log'")
 	err := gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), cause, "消息格式无效")
-	_, message, status, matched := taskCenterErrorResponse("/api/v1/admin/agent-manager/configurations/save", err)
-	if !matched || status != http.StatusBadRequest || message != "消息格式无效" {
-		t.Fatalf("wrapped client error response changed: matched=%v status=%d message=%q", matched, status, message)
+	_, message, status := secureErrorResponse(err)
+	if status != http.StatusBadRequest || message != "消息格式无效" {
+		t.Fatalf("wrapped client error response changed: status=%d message=%q", status, message)
 	}
-	detail := taskCenterLogDetail(err)
+	detail := internalErrorLogDetail(err)
 	if !strings.Contains(detail, "json decoder failed") || strings.Contains(detail, "must-not-log") {
 		t.Fatalf("wrapped diagnostic cause was lost or leaked: %s", detail)
 	}
 }
 
-func TestTaskCenterInternalCodeIsNotTrustedAsClientSafe(t *testing.T) {
+func TestInternalCodeIsNotTrustedAsClientSafe(t *testing.T) {
 	for _, code := range []int{
 		gcode.CodeDbOperationError.Code(), gcode.CodeInternalError.Code(), gcode.CodeInternalPanic.Code(),
 		consts.CodeDbError, consts.CodeRedisError,
 	} {
 		err := gerror.NewCode(gcode.New(code, "", nil), "password=secret SQLSTATE 23505")
-		gotCode, message, status, matched := taskCenterErrorResponse("/api/v1/admin/job-center/jobs", err)
-		if !matched || gotCode != consts.CodeError || status != http.StatusInternalServerError || message != taskCenterInternalErrorMessage {
-			t.Fatalf("internal code %d leaked: code=%d message=%q status=%d matched=%v", code, gotCode, message, status, matched)
+		gotCode, message, status := secureErrorResponse(err)
+		if gotCode != consts.CodeError || status != http.StatusInternalServerError || message != internalErrorMessage {
+			t.Fatalf("internal code %d leaked: code=%d message=%q status=%d", code, gotCode, message, status)
 		}
 	}
 }
 
-func TestTaskCenterCodedClientErrorCannotInjectLogsOrUnboundedResponse(t *testing.T) {
+func TestCodedClientErrorCannotInjectLogsOrUnboundedResponse(t *testing.T) {
 	for _, message := range []string{"bad\r\nX-Fake: injected", strings.Repeat("x", 513), "\x00secret"} {
 		err := gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), message)
-		_, got, status, matched := taskCenterErrorResponse("/api/v1/job/v1/trigger", err)
-		if !matched || got != "请求处理失败" || status != http.StatusBadRequest {
+		_, got, status := secureErrorResponse(err)
+		if got != "请求处理失败" || status != http.StatusBadRequest {
 			t.Fatalf("unsafe coded message was returned: %q", got)
 		}
 	}
 }
 
-func TestTaskCenterErrorPolicyDoesNotChangeOtherRoutes(t *testing.T) {
-	if _, _, _, matched := taskCenterErrorResponse("/api/v1/admin/user/list", errors.New("database secret")); matched {
-		t.Fatal("task-center policy changed an unrelated route")
+func TestGlobalErrorPolicyHidesInternalErrorsOnEveryRoute(t *testing.T) {
+	for _, path := range []string{
+		"/api/v1/admin/user/list",
+		"/api/v1/admin/platform/agent-manager/gateway-certificate/save",
+		"/api/v1/admin/agent-manager/configurations/save",
+	} {
+		code, message, status := secureErrorResponse(errors.New("database password=secret SQLSTATE 23505"))
+		if code != consts.CodeError || message != internalErrorMessage || status != http.StatusInternalServerError {
+			t.Fatalf("internal error leaked on %s: code=%d message=%q status=%d", path, code, message, status)
+		}
+	}
+}
+
+func TestGlobalErrorPolicyKeepsCodedClientErrorsVisible(t *testing.T) {
+	err := gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "参数无效")
+	code, message, status := secureErrorResponse(err)
+	if code != consts.CodeParamInvalid || message != "参数无效" || status != http.StatusBadRequest {
+		t.Fatalf("safe business error changed: code=%d message=%q status=%d", code, message, status)
 	}
 }
 
@@ -204,5 +222,47 @@ func TestResponseHandlerDoesNotAppendJSONAfterExecutionLogStreamFlush(t *testing
 	}
 	if got, want := string(body), "event: snapshot\ndata: {}\n\n"; got != want {
 		t.Fatalf("stream response=%q, want exactly %q", got, want)
+	}
+}
+
+func TestResponseHandlerReplacesBufferedInternalError(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := g.Server(guid.S())
+	server.SetDumpRouterMap(false)
+	if err = server.SetListener(listener); err != nil {
+		t.Fatal(err)
+	}
+	server.BindMiddleware("/*", ResponseHandler)
+	server.BindHandler("/buffered-error", func(r *ghttp.Request) {
+		r.Response.Header().Set("Content-Disposition", `attachment; filename="secret.txt"`)
+		r.Response.Write("SQLSTATE 23505 password=must-not-leak")
+		r.SetError(errors.New("database password=must-not-leak"))
+	})
+	if err = server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Shutdown() })
+
+	client := http.Client{Timeout: 3 * time.Second}
+	response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/buffered-error", server.GetListenedPort()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("status=%d, want %d", response.StatusCode, http.StatusInternalServerError)
+	}
+	if disposition := response.Header.Get("Content-Disposition"); disposition != "" {
+		t.Fatalf("content disposition was retained: %q", disposition)
+	}
+	if got := string(body); strings.Contains(got, "must-not-leak") || !strings.Contains(got, internalErrorMessage) {
+		t.Fatalf("buffered internal error response=%q", got)
 	}
 }

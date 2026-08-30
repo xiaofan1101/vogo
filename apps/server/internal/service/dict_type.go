@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	v1 "vogo/api/admin/system"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -20,7 +20,7 @@ func DictType() *sDictType {
 }
 
 // List 获取字典类型分页列表
-func (s *sDictType) List(ctx context.Context, req *v1.DictTypeListReq) (*v1.DictTypeListRes, error) {
+func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*model.DictTypeListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.SysDictType.Ctx(ctx).Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -41,7 +41,7 @@ func (s *sDictType) List(ctx context.Context, req *v1.DictTypeListReq) (*v1.Dict
 	}
 	offset := (req.Page - 1) * req.PageSize
 
-	var result []v1.DictTypeItem
+	var result []model.DictTypeItem
 	if err := buildModel().
 		Fields("id,name,type,status,sort,remark,created_at").
 		Order("sort ASC, id ASC").
@@ -50,14 +50,14 @@ func (s *sDictType) List(ctx context.Context, req *v1.DictTypeListReq) (*v1.Dict
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.DictTypeItem{}
+		result = []model.DictTypeItem{}
 	}
 
-	return &v1.DictTypeListRes{Items: result, Total: total}, nil
+	return &model.DictTypeListOutput{Items: result, Total: total}, nil
 }
 
 // Edit 创建或更新字典类型
-func (s *sDictType) Edit(ctx context.Context, req *v1.DictTypeEditReq) error {
+func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) error {
 	if req.Id > 0 {
 		_, err := dao.SysDictType.Ctx(ctx).
 			Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).

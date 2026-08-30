@@ -95,17 +95,16 @@ func (s *Service) AccessKeyCreate(ctx context.Context, in model.ConfigCenterAcce
 			return scopeErr
 		}
 		id := utility.GenID()
-		now := gtime.Now()
 		if _, insertErr := tx.Model(dao.ConfigAccessKey.Table()).Data(do.ConfigAccessKey{
 			Id: id, TenantId: tenantID, AppId: in.AppId, EnvironmentId: in.EnvironmentId,
 			KeyId: keyID, Name: name, SecretHash: hash, NamespaceScopes: gjson.New(scopes),
-			Status: 1, ExpiresAt: expiresAt, CreatedBy: userID, UpdatedBy: userID, CreatedAt: now, UpdatedAt: now,
+			Status: 1, ExpiresAt: expiresAt, CreatedBy: userID, UpdatedBy: userID,
 		}).Insert(); insertErr != nil {
 			return insertErr
 		}
 		if _, insertErr := tx.Model("public.config_access_key_locator").Data(do.ConfigAccessKeyLocator{
 			KeyId: keyID, TenantId: tenantID, AppId: in.AppId, EnvironmentId: in.EnvironmentId,
-			Status: 1, CreatedAt: now, UpdatedAt: now,
+			Status: 1,
 		}).Insert(); insertErr != nil {
 			return insertErr
 		}
@@ -113,7 +112,7 @@ func (s *Service) AccessKeyCreate(ctx context.Context, in model.ConfigCenterAcce
 			Id: id, AppId: in.AppId, AppCode: app.AppCode, AppName: app.AppName,
 			EnvironmentId: in.EnvironmentId, EnvironmentCode: app.EnvironmentCode,
 			KeyId: keyID, Name: name, NamespaceScopes: scopes, Status: 1,
-			ExpiresAt: in.ExpiresAt, CreatedAt: now.String(),
+			ExpiresAt: in.ExpiresAt, CreatedAt: gtime.Now().String(),
 		}
 		return nil
 	})
@@ -139,7 +138,7 @@ func (s *Service) AccessKeySetStatus(ctx context.Context, id int64, status int) 
 			return err
 		}
 		_, err := tx.Model("public.config_access_key_locator").Where(do.ConfigAccessKeyLocator{KeyId: key.KeyId, TenantId: tenantID}).
-			Data(do.ConfigAccessKeyLocator{Status: status, UpdatedAt: gtime.Now()}).Update()
+			Data(do.ConfigAccessKeyLocator{Status: status}).Update()
 		return err
 	})
 }

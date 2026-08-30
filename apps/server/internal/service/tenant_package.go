@@ -4,16 +4,15 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"time"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
 
-	v1 "vogo/api/admin/tenant"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -64,11 +63,11 @@ func tenantMenuBusinessKey(row tenantMenuSeedRow) string {
 }
 
 // List 获取套餐分页列表
-func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq) (*v1.TenantPackageListRes, error) {
+func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListInput) (*model.TenantPackageListOutput, error) {
 	buildModel := func() *gdb.Model {
-		model := dao.TenantPackage.Ctx(ctx).
+		model := dao.TenantPackage.Ctx(ctx).Schema("public").
 			As("tp").
-			LeftJoin("(SELECT package_id, COUNT(*) AS cnt FROM tenant WHERE deleted_at IS NULL GROUP BY package_id) tc", "tc.package_id = tp.id")
+			LeftJoin("(SELECT package_id,COUNT(*) AS cnt FROM public.tenant WHERE deleted_at IS NULL GROUP BY package_id) tc", "tc.package_id=tp.id")
 		if req.Name != "" {
 			model = model.Where("tp.name ILIKE ?", "%"+req.Name+"%")
 		}
@@ -87,7 +86,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq)
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	var result []v1.TenantPackageItem
+	var result []model.TenantPackageItem
 	if err = buildModel().
 		Fields(`tp.id, tp.name, tp.code, tp.max_users, tp.max_storage,
 			        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents,
@@ -99,16 +98,16 @@ func (s *sTenantPackage) List(ctx context.Context, req *v1.TenantPackageListReq)
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.TenantPackageItem{}
+		result = []model.TenantPackageItem{}
 	}
 
-	return &v1.TenantPackageListRes{Items: result, Total: total}, nil
+	return &model.TenantPackageListOutput{Items: result, Total: total}, nil
 }
 
 // Detail 获取套餐详情
-func (s *sTenantPackage) Detail(ctx context.Context, id string) (*v1.TenantPackageDetailRes, error) {
-	var result v1.TenantPackageDetailRes
-	err := dao.TenantPackage.Ctx(ctx).
+func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPackageDetailOutput, error) {
+	var result model.TenantPackageDetailOutput
+	err := dao.TenantPackage.Ctx(ctx).Schema("public").
 		Fields(`id, name, code, COALESCE(version, 1) AS version,
 		        max_users, max_storage, COALESCE(monthly_price_cents, 0) AS monthly_price_cents,
 		        menu_ids, status, sort, remark, created_at`).
@@ -125,16 +124,15 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*v1.TenantPacka
 }
 
 // Edit 创建或更新套餐
-func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditInput) error {
+	userId := bizctx.UserID(ctx)
 
 	if err := ensurePackageMenuIdsAssignable(ctx, req.MenuIds); err != nil {
 		return err
 	}
 
 	if req.Id != "" {
-		_, err := dao.TenantPackage.Ctx(ctx).
+		_, err := dao.TenantPackage.Ctx(ctx).Schema("public").
 			Where(do.TenantPackage{Id: req.Id}).
 			Data(do.TenantPackage{
 				Name:              req.Name,
@@ -158,7 +156,7 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 
 	// 创建
 	id := fmt.Sprintf("%d", utility.GenID())
-	_, err := dao.TenantPackage.Ctx(ctx).Data(do.TenantPackage{
+	_, err := dao.TenantPackage.Ctx(ctx).Schema("public").Data(do.TenantPackage{
 		Id:                id,
 		Name:              req.Name,
 		Code:              req.Code,
@@ -179,28 +177,27 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *v1.TenantPackageEditReq)
 
 // Delete 删除套餐
 func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	userId := bizctx.UserID(ctx)
 
 	for _, id := range ids {
 		// 检查是否有关联的启用中租户
-		count, err := dao.Tenant.Ctx(ctx).
+		count, err := dao.Tenant.Ctx(ctx).Schema("public").
 			Where(do.Tenant{PackageId: id, Status: consts.TenantStatusEnabled}).
 			Count()
 		if err != nil {
 			return err
 		}
 		if count > 0 {
-			return fmt.Errorf("套餐下存在启用中的租户，无法删除")
+			return tenantParamError("套餐下存在启用中的租户，无法删除")
 		}
 
-		if _, err = dao.TenantPackage.Ctx(ctx).
+		if _, err = dao.TenantPackage.Ctx(ctx).Schema("public").
 			Where(do.TenantPackage{Id: id}).
 			Data(do.TenantPackage{DeletedBy: userId}).
 			Update(); err != nil {
 			return err
 		}
-		if _, err = dao.TenantPackage.Ctx(ctx).
+		if _, err = dao.TenantPackage.Ctx(ctx).Schema("public").
 			Where(do.TenantPackage{Id: id}).
 			Delete(); err != nil {
 			return err
@@ -212,23 +209,22 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 
 // SetStatus 修改套餐状态
 func (s *sTenantPackage) SetStatus(ctx context.Context, id string, status int) error {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	userId := bizctx.UserID(ctx)
 
 	// 停用时检查是否有关联的启用中租户
 	if status == consts.StatusDisabled {
-		count, err := dao.Tenant.Ctx(ctx).
+		count, err := dao.Tenant.Ctx(ctx).Schema("public").
 			Where(do.Tenant{PackageId: id, Status: consts.TenantStatusEnabled}).
 			Count()
 		if err != nil {
 			return err
 		}
 		if count > 0 {
-			return fmt.Errorf("套餐下存在启用中的租户，请先处理后再停用")
+			return tenantParamError("套餐下存在启用中的租户，请先处理后再停用")
 		}
 	}
 
-	_, err := dao.TenantPackage.Ctx(ctx).
+	_, err := dao.TenantPackage.Ctx(ctx).Schema("public").
 		Where(do.TenantPackage{Id: id}).
 		Data(do.TenantPackage{Status: status, UpdatedBy: userId}).
 		Update()
@@ -239,16 +235,16 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, id string, status int) e
 }
 
 // SyncPreview 预览套餐菜单同步影响。
-func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*v1.TenantPackageSyncPreviewRes, error) {
+func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*model.TenantPackageSyncPreviewOutput, error) {
 	detail, err := s.Detail(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	count, err := dao.Tenant.Ctx(ctx).Where(do.Tenant{PackageId: id}).Count()
+	count, err := dao.Tenant.Ctx(ctx).Schema("public").Where(do.Tenant{PackageId: id}).Count()
 	if err != nil {
 		return nil, err
 	}
-	return &v1.TenantPackageSyncPreviewRes{
+	return &model.TenantPackageSyncPreviewOutput{
 		PackageId:      id,
 		PackageVersion: detail.Version,
 		TenantCount:    count,
@@ -258,12 +254,8 @@ func (s *sTenantPackage) SyncPreview(ctx context.Context, id string) (*v1.Tenant
 }
 
 // Sync 将套餐菜单同步到已关联租户，默认只新增缺失菜单。
-func (s *sTenantPackage) Sync(ctx context.Context, req *v1.TenantPackageSyncReq) (*v1.TenantPackageSyncRes, error) {
-	r := ghttp.RequestFromCtx(ctx)
-	userId := int64(0)
-	if r != nil {
-		userId = r.GetCtxVar(consts.CtxKeyUserId).Int64()
-	}
+func (s *sTenantPackage) Sync(ctx context.Context, req *model.TenantPackageSyncInput) (*model.TenantPackageSyncOutput, error) {
+	userId := bizctx.UserID(ctx)
 
 	detail, err := s.Detail(ctx, req.Id)
 	if err != nil {
@@ -275,7 +267,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *v1.TenantPackageSyncReq)
 	}
 
 	var tenants []tenantScope
-	err = dao.Tenant.Ctx(ctx).
+	err = dao.Tenant.Ctx(ctx).Schema("public").
 		Fields("id, schema_mode, schema_name").
 		Where(do.Tenant{PackageId: req.Id}).
 		Order("id ASC").
@@ -298,7 +290,7 @@ func (s *sTenantPackage) Sync(ctx context.Context, req *v1.TenantPackageSyncReq)
 		"removeMissing": req.RemoveMissing,
 		"version":       detail.Version,
 	})
-	return &v1.TenantPackageSyncRes{TenantCount: len(tenants)}, nil
+	return &model.TenantPackageSyncOutput{TenantCount: len(tenants)}, nil
 }
 
 func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenantScope, packageMenuIds []int64, defaultMenus []tenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
@@ -307,17 +299,16 @@ func (s *sTenantPackage) syncTenantMenus(ctx context.Context, scope tenantScope,
 		return err
 	}
 	allowed := buildTenantSeedMenuAllowSet(defaultMenus, packageMenuIds)
-	now := time.Now().Format("2006-01-02 15:04:05")
 
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
 			return err
 		}
-		return s.syncTenantMenusTx(ctx, tx, scope.Id, allowed, defaultMenus, removeMissing, actorUserId, now)
+		return s.syncTenantMenusTx(ctx, tx, scope.Id, allowed, defaultMenus, removeMissing, actorUserId)
 	})
 }
 
-func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenantId string, allowed map[int64]bool, defaultMenus []tenantMenuSeedRow, removeMissing bool, actorUserId int64, now string) error {
+func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenantId string, allowed map[int64]bool, defaultMenus []tenantMenuSeedRow, removeMissing bool, actorUserId int64) error {
 	type existingMenuRow struct {
 		Id       int64  `json:"id"`
 		Name     string `json:"name"`
@@ -325,10 +316,11 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		AuthCode string `json:"auth_code"`
 	}
 	var existing []existingMenuRow
-	if err := tx.Ctx(ctx).Raw(
-		`SELECT id, name, path, auth_code FROM admin_menu WHERE tenant_id = $1 AND deleted_at IS NULL`,
-		tenantId,
-	).Scan(&existing); err != nil {
+	menuColumns := dao.AdminMenu.Columns()
+	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+		Fields(menuColumns.Id, menuColumns.Name, menuColumns.Path, menuColumns.AuthCode).
+		Where(do.AdminMenu{TenantId: tenantId}).
+		Scan(&existing); err != nil {
 		return err
 	}
 
@@ -337,11 +329,13 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		existingByKey[tenantMenuBusinessKey(tenantMenuSeedRow{Name: row.Name, Path: row.Path, AuthCode: row.AuthCode})] = row.Id
 	}
 
-	var adminRoleIds []int64
-	if err := tx.Ctx(ctx).Raw(
-		`SELECT id FROM admin_role WHERE tenant_id = $1 AND code = $2 AND deleted_at IS NULL`,
-		tenantId, consts.RoleCodeTenantAdmin,
-	).Scan(&adminRoleIds); err != nil {
+	var adminRoles []struct {
+		Id int64 `json:"id"`
+	}
+	if err := dao.AdminRole.Ctx(ctx).TX(tx).
+		Fields(dao.AdminRole.Columns().Id).
+		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodeTenantAdmin}).
+		Scan(&adminRoles); err != nil {
 		return err
 	}
 
@@ -377,24 +371,18 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		}
 
 		newId := utility.GenID()
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO admin_menu
-			 (id, tenant_id, pid, level, tree_path, name, title, path, component, icon, type, auth_code,
-			  redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
-			newId, tenantId, newPid, row.Level, treePath, row.Name, row.Title, row.Path, row.Component, row.Icon,
-			row.Type, row.AuthCode, row.Redirect, row.HideInMenu, row.AffixTab, row.Status, row.Sort,
-			row.Remark, actorUserId, now,
-		); err != nil {
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
+			Id: newId, TenantId: tenantId, Pid: newPid, Level: row.Level, TreePath: treePath,
+			Name: row.Name, Title: row.Title, Path: row.Path, Component: row.Component, Icon: row.Icon,
+			Type: row.Type, AuthCode: row.AuthCode, Redirect: row.Redirect, HideInMenu: row.HideInMenu,
+			AffixTab: row.AffixTab, Status: row.Status, Sort: row.Sort, Remark: row.Remark, CreatedBy: actorUserId,
+		}).Insert(); err != nil {
 			return err
 		}
-		for _, roleId := range adminRoleIds {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
-				 VALUES ($1, $2, $3, $4, $5)
-				 ON CONFLICT DO NOTHING`,
-				utility.GenID(), tenantId, roleId, newId, now,
-			); err != nil {
+		for _, role := range adminRoles {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+				Id: utility.GenID(), TenantId: tenantId, RoleId: role.Id, MenuId: newId,
+			}).InsertIgnore(); err != nil {
 				return err
 			}
 		}
@@ -413,16 +401,16 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		if _, ok := allowedKeys[key]; ok {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM admin_role_menu WHERE tenant_id = $1 AND menu_id = $2`,
-			tenantId, menuId,
-		); err != nil {
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminRoleMenu{TenantId: tenantId, MenuId: menuId}).
+			Delete(); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE admin_menu SET deleted_by=$1, deleted_at=$2 WHERE tenant_id = $3 AND id = $4 AND deleted_at IS NULL`,
-			actorUserId, now, tenantId, menuId,
-		); err != nil {
+		menuModel := dao.AdminMenu.Ctx(ctx).TX(tx).Where(do.AdminMenu{TenantId: tenantId, Id: menuId})
+		if _, err := menuModel.Data(do.AdminMenu{DeletedBy: actorUserId}).Update(); err != nil {
+			return err
+		}
+		if _, err := menuModel.Delete(); err != nil {
 			return err
 		}
 	}

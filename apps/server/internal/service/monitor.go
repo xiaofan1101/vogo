@@ -10,10 +10,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	v1 "vogo/api/admin/monitor"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 )
 
@@ -28,19 +29,34 @@ var monitorService = &sMonitor{startTime: time.Now()}
 
 func Monitor() *sMonitor { return monitorService }
 
-func (s *sMonitor) GetServerInfo(ctx context.Context) (*v1.ServerInfoRes, error) {
+func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, error) {
+	tenantId := tenantIdFromContext(ctx)
+	threshold := Config().RuntimeInt(ctx, "monitor.slowRequestThresholdMs", "", 1000)
+	if threshold < 1 {
+		threshold = 1000
+	}
+	var (
+		slowRequests    model.SlowRequestInfo
+		databaseHealthy bool
+	)
+	if err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		slowRequests, databaseHealthy = buildSlowRequestInfoTx(ctx, tx, tenantId, threshold)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 	hostname, _ := os.Hostname()
-	slowRequests, databaseHealthy := buildSlowRequestInfo(ctx)
 
-	return &v1.ServerInfoRes{
-		Os: v1.OsInfo{
+	return &model.ServerInfoOutput{
+		Os: model.OsInfo{
 			Hostname: hostname,
 			Os:       runtime.GOOS,
 			Arch:     runtime.GOARCH,
 		},
-		Runtime: v1.RuntimeInfo{
+		Runtime: model.RuntimeInfo{
 			GoVersion:    runtime.Version(),
 			GoroutineNum: runtime.NumGoroutine(),
 			CpuNum:       runtime.NumCPU(),
@@ -56,8 +72,8 @@ func (s *sMonitor) GetServerInfo(ctx context.Context) (*v1.ServerInfoRes, error)
 	}, nil
 }
 
-func buildMemoryInfo(mem runtime.MemStats) v1.MemoryInfo {
-	return v1.MemoryInfo{
+func buildMemoryInfo(mem runtime.MemStats) model.MemoryInfo {
+	return model.MemoryInfo{
 		Alloc:      mem.Alloc,
 		TotalAlloc: mem.TotalAlloc,
 		Sys:        mem.Sys,
@@ -65,10 +81,10 @@ func buildMemoryInfo(mem runtime.MemStats) v1.MemoryInfo {
 	}
 }
 
-func (s *sMonitor) buildCPUInfo() v1.CpuInfo {
+func (s *sMonitor) buildCPUInfo() model.CpuInfo {
 	var usage syscall.Rusage
 	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
-		return v1.CpuInfo{}
+		return model.CpuInfo{}
 	}
 	userTime := time.Duration(usage.Utime.Sec)*time.Second + time.Duration(usage.Utime.Usec)*time.Microsecond
 	systemTime := time.Duration(usage.Stime.Sec)*time.Second + time.Duration(usage.Stime.Usec)*time.Microsecond
@@ -85,7 +101,7 @@ func (s *sMonitor) buildCPUInfo() v1.CpuInfo {
 	s.lastCPUWall = now
 	s.cpuMu.Unlock()
 
-	return v1.CpuInfo{
+	return model.CpuInfo{
 		Available:     true,
 		UsagePercent:  calculateCPUUsagePercent(deltaCPU, deltaWall, runtime.NumCPU()),
 		UserSeconds:   userTime.Seconds(),
@@ -105,25 +121,25 @@ func calculateCPUUsagePercent(cpuTime, wallTime time.Duration, cpuCount int) flo
 	return usage
 }
 
-func buildDiskInfo() v1.DiskInfo {
+func buildDiskInfo() model.DiskInfo {
 	var stats syscall.Statfs_t
 	if err := syscall.Statfs(".", &stats); err != nil {
-		return v1.DiskInfo{Message: "磁盘信息不可用"}
+		return model.DiskInfo{Message: "磁盘信息不可用"}
 	}
 	blockSize := uint64(stats.Bsize)
 	total := stats.Blocks * blockSize
 	free := stats.Bavail * blockSize
 	used := (stats.Blocks - stats.Bfree) * blockSize
-	return v1.DiskInfo{Available: true, Total: total, Used: used, Free: free}
+	return model.DiskInfo{Available: true, Total: total, Used: used, Free: free}
 }
 
-func buildNetworkInfo() v1.NetworkInfo {
+func buildNetworkInfo() model.NetworkInfo {
 	if runtime.GOOS != "linux" {
-		return v1.NetworkInfo{Message: "当前操作系统不提供标准网络统计"}
+		return model.NetworkInfo{Message: "当前操作系统不提供标准网络统计"}
 	}
 	content, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
-		return v1.NetworkInfo{Message: "网络信息不可用"}
+		return model.NetworkInfo{Message: "网络信息不可用"}
 	}
 	var received, sent uint64
 	for _, line := range strings.Split(string(content), "\n") {
@@ -144,11 +160,11 @@ func buildNetworkInfo() v1.NetworkInfo {
 			sent += tx
 		}
 	}
-	return v1.NetworkInfo{Available: true, ReceivedBytes: received, SentBytes: sent}
+	return model.NetworkInfo{Available: true, ReceivedBytes: received, SentBytes: sent}
 }
 
-func buildDatabaseInfo(ctx context.Context, healthy bool) v1.DatabaseInfo {
-	info := v1.DatabaseInfo{Available: healthy}
+func buildDatabaseInfo(ctx context.Context, healthy bool) model.DatabaseInfo {
+	info := model.DatabaseInfo{Available: healthy}
 	if !healthy {
 		info.Message = "数据库监控查询失败"
 	}
@@ -164,32 +180,28 @@ func buildDatabaseInfo(ctx context.Context, healthy bool) v1.DatabaseInfo {
 	return info
 }
 
-func buildRedisInfo(ctx context.Context) v1.RedisInfo {
+func buildRedisInfo(ctx context.Context) model.RedisInfo {
 	startedAt := time.Now()
 	value, err := g.Redis().Do(ctx, "PING")
 	latency := time.Since(startedAt).Milliseconds()
 	if err != nil || !strings.EqualFold(value.String(), "PONG") {
-		return v1.RedisInfo{LatencyMs: latency, Message: "Redis 连接失败"}
+		return model.RedisInfo{LatencyMs: latency, Message: "Redis 连接失败"}
 	}
-	return v1.RedisInfo{Available: true, LatencyMs: latency}
+	return model.RedisInfo{Available: true, LatencyMs: latency}
 }
 
-func buildSlowRequestInfo(ctx context.Context) (v1.SlowRequestInfo, bool) {
-	threshold := Config().RuntimeInt(ctx, "monitor.slowRequestThresholdMs", "", 1000)
-	if threshold < 1 {
-		threshold = 1000
-	}
-	info := v1.SlowRequestInfo{ThresholdMs: threshold, Items: []v1.SlowRequestItem{}}
-	query := dao.SysLog.Ctx(ctx).
-		Where(do.SysLog{TenantId: tenantIdFromContext(ctx)}).
+func buildSlowRequestInfoTx(ctx context.Context, tx gdb.TX, tenantId string, threshold int) (model.SlowRequestInfo, bool) {
+	info := model.SlowRequestInfo{ThresholdMs: threshold, Items: []model.SlowRequestItem{}}
+	query := dao.SysLog.Ctx(ctx).TX(tx).
+		Where(do.SysLog{TenantId: tenantId}).
 		Where("duration >= ?", threshold)
 	count, err := query.Count()
 	if err != nil {
 		info.Message = "慢请求统计不可用"
 		return info, false
 	}
-	if err := dao.SysLog.Ctx(ctx).
-		Where(do.SysLog{TenantId: tenantIdFromContext(ctx)}).
+	if err := dao.SysLog.Ctx(ctx).TX(tx).
+		Where(do.SysLog{TenantId: tenantId}).
 		Where("duration >= ?", threshold).
 		Fields("method, url, status, duration, username, created_at").
 		Order("created_at DESC").

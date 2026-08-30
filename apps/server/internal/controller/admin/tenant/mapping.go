@@ -1,0 +1,203 @@
+package tenant
+
+import (
+	v1 "vogo/api/admin/tenant"
+	"vogo/internal/model"
+)
+
+func tenantListInput(req *v1.TenantListReq) *model.TenantListInput {
+	return &model.TenantListInput{
+		Page: req.Page, PageSize: req.PageSize, Name: req.Name, Id: req.Id,
+		PackageId: req.PackageId, Status: req.Status, SchemaMode: req.SchemaMode,
+		ContactName: req.ContactName,
+	}
+}
+
+func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
+	items := make([]v1.TenantItem, len(output.Items))
+	for i, item := range output.Items {
+		items[i] = v1.TenantItem{
+			Id: item.Id, Name: item.Name, SystemName: item.SystemName,
+			PackageId: item.PackageId, PackageName: item.PackageName,
+			SchemaMode: item.SchemaMode, ContactName: item.ContactName,
+			ContactPhone: item.ContactPhone, Domain: item.Domain, ExpireAt: item.ExpireAt,
+			Status: item.Status, CreatedAt: item.CreatedAt,
+		}
+	}
+	return &v1.TenantListRes{Items: items, Total: output.Total}
+}
+
+func tenantDetailResponse(output *model.TenantDetailOutput) *v1.TenantDetailRes {
+	quotas := make([]v1.TenantQuotaInfo, len(output.Quotas))
+	for i, quota := range output.Quotas {
+		quotas[i] = v1.TenantQuotaInfo{
+			Key: quota.Key, PackageValue: quota.PackageValue, OverrideVal: quota.OverrideVal,
+			CurrentUsage: quota.CurrentUsage, Limit: quota.Limit,
+			Percent: quota.Percent, WarnLevel: quota.WarnLevel,
+		}
+	}
+	return &v1.TenantDetailRes{
+		Id: output.Id, Name: output.Name, SystemName: output.SystemName,
+		PackageId: output.PackageId, PackageName: output.PackageName,
+		SchemaMode: output.SchemaMode, SchemaName: output.SchemaName,
+		ContactName: output.ContactName, ContactPhone: output.ContactPhone,
+		ContactEmail: output.ContactEmail, Domain: output.Domain, Logo: output.Logo,
+		Theme: output.Theme, ExpireAt: output.ExpireAt, GraceDays: output.GraceDays,
+		Status: output.Status, Sort: output.Sort, Remark: output.Remark,
+		CreatedAt: output.CreatedAt, Quotas: quotas,
+	}
+}
+
+func tenantEditInput(req *v1.TenantEditReq) *model.TenantEditInput {
+	return &model.TenantEditInput{
+		Id: req.Id, Name: req.Name, SystemName: req.SystemName, PackageId: req.PackageId,
+		SchemaMode: req.SchemaMode, ContactName: req.ContactName, ContactPhone: req.ContactPhone,
+		ContactEmail: req.ContactEmail, Domain: req.Domain, Logo: req.Logo, Theme: req.Theme,
+		ExpireAt: req.ExpireAt, GraceDays: req.GraceDays, Status: req.Status,
+		Sort: req.Sort, Remark: req.Remark,
+	}
+}
+
+func tenantEditResponse(output *model.TenantEditOutput) *v1.TenantEditRes {
+	return &v1.TenantEditRes{Id: output.Id, AdminPassword: output.AdminPassword}
+}
+
+func tenantQuotaEditInput(req *v1.TenantQuotaEditReq) *model.TenantQuotaEditInput {
+	var quotas []model.TenantQuotaParam
+	if req.Quotas != nil {
+		quotas = make([]model.TenantQuotaParam, len(req.Quotas))
+		for i, quota := range req.Quotas {
+			quotas[i] = model.TenantQuotaParam{Key: quota.Key, Value: quota.Value}
+		}
+	}
+	return &model.TenantQuotaEditInput{TenantId: req.TenantId, Quotas: quotas}
+}
+
+func tenantStatsResponse(output *model.TenantStatsOutput) *v1.TenantStatsRes {
+	return &v1.TenantStatsRes{UserCount: output.UserCount, StorageUsage: output.StorageUsage}
+}
+
+func tenantRenewInput(req *v1.TenantRenewReq) *model.TenantRenewInput {
+	return &model.TenantRenewInput{Id: req.Id, Months: req.Months, Remark: req.Remark}
+}
+
+func tenantRenewResponse(output *model.TenantRenewOutput) *v1.TenantRenewRes {
+	return &v1.TenantRenewRes{ExpireAt: output.ExpireAt}
+}
+
+func tenantRenewRecordListInput(req *v1.TenantRenewRecordListReq) *model.TenantRenewRecordListInput {
+	return &model.TenantRenewRecordListInput{TenantId: req.TenantId, Page: req.Page, PageSize: req.PageSize}
+}
+
+func tenantRenewRecordListResponse(output *model.TenantRenewRecordListOutput) *v1.TenantRenewRecordListRes {
+	items := make([]v1.TenantRenewRecordItem, len(output.Items))
+	for i, item := range output.Items {
+		items[i] = v1.TenantRenewRecordItem{
+			Id: item.Id, TenantId: item.TenantId, Months: item.Months,
+			OldExpireAt: item.OldExpireAt, NewExpireAt: item.NewExpireAt,
+			OperatorId: item.OperatorId, Remark: item.Remark, CreatedAt: item.CreatedAt,
+		}
+	}
+	return &v1.TenantRenewRecordListRes{Items: items, Total: output.Total}
+}
+
+func tenantPublicConfigInput(req *v1.TenantPublicConfigReq) *model.TenantPublicConfigInput {
+	return &model.TenantPublicConfigInput{TenantId: req.TenantId, Host: req.Host}
+}
+
+func tenantPublicConfigResponse(output *model.TenantPublicConfigOutput) *v1.TenantPublicConfigRes {
+	return &v1.TenantPublicConfigRes{
+		TenantId: output.TenantId, Name: output.Name, SystemName: output.SystemName,
+		Domain: output.Domain, Logo: output.Logo, Theme: output.Theme,
+		AdminEntryEnabled: output.AdminEntryEnabled, DefaultHomePath: output.DefaultHomePath,
+		RememberAccountEnabled: output.RememberAccountEnabled,
+		MaintenanceEnabled:     output.MaintenanceEnabled,
+		MaintenanceMessage:     output.MaintenanceMessage,
+	}
+}
+
+func tenantPackageListInput(req *v1.TenantPackageListReq) *model.TenantPackageListInput {
+	return &model.TenantPackageListInput{
+		Page: req.Page, PageSize: req.PageSize, Name: req.Name, Code: req.Code, Status: req.Status,
+	}
+}
+
+func tenantPackageListResponse(output *model.TenantPackageListOutput) *v1.TenantPackageListRes {
+	items := make([]v1.TenantPackageItem, len(output.Items))
+	for i, item := range output.Items {
+		items[i] = v1.TenantPackageItem{
+			Id: item.Id, Name: item.Name, Code: item.Code, MaxUsers: item.MaxUsers,
+			MaxStorage: item.MaxStorage, MonthlyPriceCents: item.MonthlyPriceCents,
+			Status: item.Status, Sort: item.Sort, Remark: item.Remark,
+			TenantCount: item.TenantCount, CreatedAt: item.CreatedAt,
+		}
+	}
+	return &v1.TenantPackageListRes{Items: items, Total: output.Total}
+}
+
+func tenantPackageDetailResponse(output *model.TenantPackageDetailOutput) *v1.TenantPackageDetailRes {
+	return &v1.TenantPackageDetailRes{
+		Id: output.Id, Name: output.Name, Code: output.Code, Version: output.Version,
+		MaxUsers: output.MaxUsers, MaxStorage: output.MaxStorage,
+		MonthlyPriceCents: output.MonthlyPriceCents, MenuIds: output.MenuIds,
+		Status: output.Status, Sort: output.Sort, Remark: output.Remark, CreatedAt: output.CreatedAt,
+	}
+}
+
+func tenantPackageEditInput(req *v1.TenantPackageEditReq) *model.TenantPackageEditInput {
+	return &model.TenantPackageEditInput{
+		Id: req.Id, Name: req.Name, Code: req.Code, MaxUsers: req.MaxUsers,
+		MaxStorage: req.MaxStorage, MonthlyPriceCents: req.MonthlyPriceCents,
+		MenuIds: req.MenuIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark,
+	}
+}
+
+func tenantPackageSyncPreviewResponse(output *model.TenantPackageSyncPreviewOutput) *v1.TenantPackageSyncPreviewRes {
+	return &v1.TenantPackageSyncPreviewRes{
+		PackageId: output.PackageId, PackageVersion: output.PackageVersion,
+		TenantCount: output.TenantCount, MenuCount: output.MenuCount, MenuIds: output.MenuIds,
+	}
+}
+
+func tenantPackageSyncInput(req *v1.TenantPackageSyncReq) *model.TenantPackageSyncInput {
+	return &model.TenantPackageSyncInput{Id: req.Id, RemoveMissing: req.RemoveMissing}
+}
+
+func tenantPackageSyncResponse(output *model.TenantPackageSyncOutput) *v1.TenantPackageSyncRes {
+	return &v1.TenantPackageSyncRes{TenantCount: output.TenantCount}
+}
+
+func tenantBackupListInput(req *v1.TenantBackupListReq) *model.TenantBackupListInput {
+	return &model.TenantBackupListInput{
+		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId,
+		Status: req.Status, Type: req.Type,
+	}
+}
+
+func tenantBackupListResponse(output *model.TenantBackupListOutput) *v1.TenantBackupListRes {
+	items := make([]v1.TenantBackupItem, len(output.Items))
+	for i, item := range output.Items {
+		items[i] = v1.TenantBackupItem{
+			Id: item.Id, TenantId: item.TenantId, Type: item.Type, Status: item.Status,
+			Driver: item.Driver, Path: item.Path, Url: item.Url, Size: item.Size,
+			Error: item.Error, Remark: item.Remark, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt,
+		}
+	}
+	return &v1.TenantBackupListRes{Items: items, Total: output.Total}
+}
+
+func tenantBackupExportInput(req *v1.TenantBackupExportReq) *model.TenantBackupExportInput {
+	return &model.TenantBackupExportInput{TenantId: req.TenantId, Remark: req.Remark}
+}
+
+func tenantBackupExportResponse(output *model.TenantBackupExportOutput) *v1.TenantBackupExportRes {
+	return &v1.TenantBackupExportRes{Id: output.Id, Path: output.Path, Size: output.Size, Status: output.Status}
+}
+
+func tenantBackupRestoreInput(req *v1.TenantBackupRestoreReq) *model.TenantBackupRestoreInput {
+	return &model.TenantBackupRestoreInput{Id: req.Id, TenantId: req.TenantId, Name: req.Name}
+}
+
+func tenantBackupRestoreResponse(output *model.TenantBackupRestoreOutput) *v1.TenantBackupRestoreRes {
+	return &v1.TenantBackupRestoreRes{TenantId: output.TenantId}
+}

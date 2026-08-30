@@ -58,10 +58,12 @@ func (s *Service) ConfigurationSecretTest(ctx context.Context, configurationID i
 		return nil, err
 	}
 	tenantID := tenantIDFromContext(ctx)
+	var selected storedSecretSetting
+	selectedFound := false
 	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var configuration entity.AgentConfiguration
 		if scanErr := normalizeOptionalScan(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
-			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID}).Where("deleted_at IS NULL").Scan(&configuration)); scanErr != nil {
+			Where(do.AgentConfiguration{Id: configurationID, TenantId: tenantID}).Scan(&configuration)); scanErr != nil {
 			return scanErr
 		}
 		if configuration.Id == 0 {
@@ -77,33 +79,35 @@ func (s *Service) ConfigurationSecretTest(ctx context.Context, configurationID i
 		if parseErr != nil {
 			return parseErr
 		}
-		var selected *storedSecretSetting
 		if stored != nil {
 			for index := range stored.Items {
 				if stored.Items[index].Key == key {
-					selected = &stored.Items[index]
+					selected = stored.Items[index]
+					selectedFound = true
 					break
 				}
 			}
 		}
-		if selected == nil {
+		if !selectedFound {
 			result.Code = secretTestCodeSecretNotFound
 			result.Message = "已保存的敏感配置不存在"
-			return nil
 		}
-		result.Provider = selected.Provider
-		provider, testErr := testStoredSecret(txCtx, keyringSecretCryptor(keyring), tenantID, configuration.Id, *selected, agentsecret.DecryptKMS)
-		result.Provider = provider
-		if testErr == nil {
-			result.Success = true
-			return nil
-		}
-		result.Code, result.Message, _ = classifySecretTestError(testErr)
-		g.Log().Errorf(txCtx, "测试 Agent 敏感配置失败 configuration=%d key=%s provider=%s code=%s error=%s",
-			configurationID, safeLogValue(key), safeLogValue(result.Provider), result.Code, agentManagerLogDetail(testErr))
 		return nil
 	})
-	return result, err
+	if err != nil || !selectedFound {
+		return result, err
+	}
+	result.Provider = selected.Provider
+	provider, testErr := testStoredSecret(ctx, keyringSecretCryptor(keyring), tenantID, configurationID, selected, agentsecret.DecryptKMS)
+	result.Provider = provider
+	if testErr == nil {
+		result.Success = true
+		return result, nil
+	}
+	result.Code, result.Message, _ = classifySecretTestError(testErr)
+	g.Log().Errorf(ctx, "测试 Agent 敏感配置失败 configuration=%d key=%s provider=%s code=%s error=%s",
+		configurationID, safeLogValue(key), safeLogValue(result.Provider), result.Code, agentManagerLogDetail(testErr))
+	return result, nil
 }
 
 func testStoredSecret(ctx context.Context, cryptor secretCryptor, tenantID string, configurationID int64, item storedSecretSetting, decryptKMS kmsDecryptFunc) (string, error) {

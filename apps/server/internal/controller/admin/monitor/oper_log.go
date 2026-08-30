@@ -13,7 +13,11 @@ type cOperLog struct{}
 
 // List 获取操作日志列表
 func (c *cOperLog) List(ctx context.Context, req *v1.OperLogListReq) (res *v1.OperLogListRes, err error) {
-	return service.OperLog().List(ctx, req)
+	output, err := service.OperLog().List(ctx, mapOperLogListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapOperLogListOutput(output), nil
 }
 
 // Delete 删除操作日志

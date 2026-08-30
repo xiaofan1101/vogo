@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/gogf/gf/v2/frame/g"
-	"github.com/gogf/gf/v2/net/ghttp"
+	"github.com/gogf/gf/v2/database/gdb"
 
-	v1 "vogo/api/admin/system"
+	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -45,8 +45,8 @@ type menuRow struct {
 }
 
 // GetAllMenus 获取当前用户的菜单树（前端动态路由用）
-func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (model.MenuTreeOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	// 1. 获取用户角色ID列表
 	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
@@ -57,7 +57,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	var rows []menuRow
 
 	if len(roleIds) == 0 {
-		return v1.GetAllMenusRes{}, nil
+		return model.MenuTreeOutput{}, nil
 	}
 
 	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
@@ -91,7 +91,7 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	}
 
 	if len(menuIds) == 0 {
-		return v1.GetAllMenusRes{}, nil
+		return model.MenuTreeOutput{}, nil
 	}
 
 	// 3. 查询菜单（排除按钮类型 type=3）
@@ -108,17 +108,17 @@ func (s *sMenu) GetAllMenus(ctx context.Context, userId int64) (v1.GetAllMenusRe
 	return buildFrontendMenuTree(rows), nil
 }
 
-func buildFrontendMenuTree(rows []menuRow) v1.GetAllMenusRes {
-	items := make([]v1.MenuItem, 0, len(rows))
+func buildFrontendMenuTree(rows []menuRow) model.MenuTreeOutput {
+	items := make([]model.MenuItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.MenuItem{
+		items = append(items, model.MenuItem{
 			Id:        row.Id,
 			Pid:       row.Pid,
 			Name:      row.Name,
 			Path:      row.Path,
 			Component: row.Component,
 			Redirect:  row.Redirect,
-			Meta: v1.MenuMeta{
+			Meta: model.MenuMeta{
 				Title:      row.Title,
 				Icon:       row.Icon,
 				HideInMenu: row.HideInMenu,
@@ -132,8 +132,8 @@ func buildFrontendMenuTree(rows []menuRow) v1.GetAllMenusRes {
 }
 
 // List 获取菜单管理列表（树结构）
-func (s *sMenu) List(ctx context.Context) (v1.MenuListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	var rows []menuRow
 	if err := dao.AdminMenu.Ctx(ctx).
@@ -144,9 +144,9 @@ func (s *sMenu) List(ctx context.Context) (v1.MenuListRes, error) {
 		return nil, err
 	}
 
-	items := make([]v1.MenuListItem, 0, len(rows))
+	items := make([]model.MenuListItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, v1.MenuListItem{
+		items = append(items, model.MenuListItem{
 			Id:         row.Id,
 			Pid:        row.Pid,
 			Name:       row.Name,
@@ -170,10 +170,10 @@ func (s *sMenu) List(ctx context.Context) (v1.MenuListRes, error) {
 }
 
 // Edit 创建或更新菜单
-func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	if isProtectedPlatformAuthCode(tenantId, req.AuthCode) {
 		return newProtectedPlatformPermissionError()
@@ -250,9 +250,9 @@ func (s *sMenu) Edit(ctx context.Context, req *v1.MenuEditReq) error {
 
 // Delete 删除菜单
 func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
-	r := ghttp.RequestFromCtx(ctx)
-	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
-	userId := r.GetCtxVar(consts.CtxKeyUserId).Int64()
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
 
 	for _, id := range ids {
 		if _, err := dao.AdminMenu.Ctx(ctx).
@@ -272,7 +272,7 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 
 // GetAccessCodes 获取用户权限码（按钮权限）
 func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 
 	// 获取用户角色ID
 	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
@@ -330,38 +330,62 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 		return true, nil
 	}
 
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
-	roleIds, err := roleIdsForUser(ctx, tenantId, userId)
-	if err != nil {
-		return false, err
-	}
-	roleCodes, err := roleCodesForIds(ctx, tenantId, roleIds)
-	if err != nil {
-		return false, err
-	}
-	if hasPlatformSuperRoleCode(tenantId, roleCodes) {
-		return true, nil
-	}
-
-	accessCodes, err := s.GetAccessCodes(ctx, userId)
-	if err != nil {
-		return false, err
-	}
-
-	accessCodeMap := make(map[string]bool, len(accessCodes))
-	for _, code := range accessCodes {
-		accessCodeMap[code] = true
-	}
-	for _, code := range requiredCodes {
-		if accessCodeMap[code] {
-			return true, nil
+	tenantId := bizctx.TenantID(ctx)
+	allowed := false
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		roleIds, err := roleIdsForUserTx(ctx, tx, tenantId, userId)
+		if err != nil {
+			return err
 		}
-	}
-	return false, nil
+		roleCodes, err := roleCodesForIdsTx(ctx, tx, tenantId, roleIds)
+		if err != nil {
+			return err
+		}
+		if hasPlatformSuperRoleCode(tenantId, roleCodes) {
+			allowed = true
+			return nil
+		}
+		if len(roleIds) == 0 {
+			return nil
+		}
+		codeVals, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			As("m").
+			InnerJoin("admin_role_menu rm", "rm.menu_id = m.id").
+			Fields("DISTINCT m.auth_code").
+			Where("rm.tenant_id", tenantId).
+			Where("m.tenant_id", tenantId).
+			Where(do.AdminMenu{Type: 3, Status: 1}).
+			Where("m.auth_code <> ''").
+			WhereIn("rm.role_id", roleIds).
+			Array()
+		if err != nil {
+			return err
+		}
+		accessCodeMap := make(map[string]struct{}, len(codeVals))
+		for _, code := range codeVals {
+			accessCodeMap[code.String()] = struct{}{}
+		}
+		for _, code := range requiredCodes {
+			if _, ok := accessCodeMap[code]; ok {
+				allowed = true
+				break
+			}
+		}
+		return nil
+	})
+	return allowed, err
 }
 
 func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64, error) {
-	roleVals, err := dao.AdminRole.Ctx(ctx).
+	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx), tenantId, userId)
+}
+
+func roleIdsForUserTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) ([]int64, error) {
+	return roleIdsForUserModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, userId)
+}
+
+func roleIdsForUserModel(roleModel *gdb.Model, tenantId string, userId int64) ([]int64, error) {
+	roleVals, err := roleModel.
 		As("r").
 		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
 		Fields("r.id").
@@ -383,10 +407,18 @@ func roleIdsForUser(ctx context.Context, tenantId string, userId int64) ([]int64
 }
 
 func roleCodesForIds(ctx context.Context, tenantId string, roleIds []int64) ([]string, error) {
+	return roleCodesForIdsModel(dao.AdminRole.Ctx(ctx), tenantId, roleIds)
+}
+
+func roleCodesForIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleIds []int64) ([]string, error) {
+	return roleCodesForIdsModel(dao.AdminRole.Ctx(ctx).TX(tx), tenantId, roleIds)
+}
+
+func roleCodesForIdsModel(roleModel *gdb.Model, tenantId string, roleIds []int64) ([]string, error) {
 	if len(roleIds) == 0 {
 		return []string{}, nil
 	}
-	vals, err := dao.AdminRole.Ctx(ctx).
+	vals, err := roleModel.
 		Fields("code").
 		Where(do.AdminRole{TenantId: tenantId, Status: 1}).
 		WhereIn("id", roleIds).
@@ -414,8 +446,8 @@ func hasPlatformSuperRoleCode(tenantId string, roleCodes []string) bool {
 }
 
 // buildMenuTree 构建前端路由菜单树
-func buildMenuTree(items []v1.MenuItem, pid int64) []v1.MenuItem {
-	var tree []v1.MenuItem
+func buildMenuTree(items []model.MenuItem, pid int64) []model.MenuItem {
+	var tree []model.MenuItem
 	for _, item := range items {
 		if item.Pid == pid {
 			children := buildMenuTree(items, item.Id)
@@ -429,8 +461,8 @@ func buildMenuTree(items []v1.MenuItem, pid int64) []v1.MenuItem {
 }
 
 // buildMenuListTree 构建菜单管理树
-func buildMenuListTree(items []v1.MenuListItem, pid int64) []v1.MenuListItem {
-	var tree []v1.MenuListItem
+func buildMenuListTree(items []model.MenuListItem, pid int64) []model.MenuListItem {
+	var tree []model.MenuListItem
 	for _, item := range items {
 		if item.Pid == pid {
 			children := buildMenuListTree(items, item.Id)

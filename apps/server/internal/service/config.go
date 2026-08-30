@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -10,9 +9,10 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 
-	v1 "vogo/api/admin/system"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -50,7 +50,6 @@ func systemRuntimeConfigKeys() map[string]string {
 		"upload.allowedExt":                    "附件上传允许后缀",
 		"upload.signUrlExpireSeconds":          "附件签名链接有效期",
 		"upload.localPath":                     "本地附件存储目录",
-		"upload.publicPrefix":                  "本地附件访问前缀",
 		"upload.s3.endpoint":                   "S3 Endpoint",
 		"upload.s3.bucket":                     "S3 Bucket",
 		"upload.s3.region":                     "S3 Region",
@@ -65,18 +64,8 @@ func systemRuntimeConfigKeys() map[string]string {
 	}
 }
 
-func buildSystemConfigValueQuery(tableName string) string {
-	return fmt.Sprintf(`
-		SELECT id, value
-		  FROM %s
-		 WHERE tenant_id = $1
-		   AND key = $2
-		   AND status = 1
-		   AND deleted_at IS NULL`, tableName)
-}
-
 // List 获取系统配置分页列表
-func (s *sConfig) List(ctx context.Context, req *v1.ConfigListReq) (*v1.ConfigListRes, error) {
+func (s *sConfig) List(ctx context.Context, req *model.ConfigListInput) (*model.ConfigListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.SysConfig.Ctx(ctx).Where(do.SysConfig{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -97,7 +86,7 @@ func (s *sConfig) List(ctx context.Context, req *v1.ConfigListReq) (*v1.ConfigLi
 	}
 	offset := (req.Page - 1) * req.PageSize
 
-	var result []v1.ConfigItem
+	var result []model.ConfigItem
 	if err := buildModel().
 		Fields("id,group_name,name,key,value,type,status,sort,remark,created_at").
 		Order("sort ASC, id ASC").
@@ -106,14 +95,14 @@ func (s *sConfig) List(ctx context.Context, req *v1.ConfigListReq) (*v1.ConfigLi
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.ConfigItem{}
+		result = []model.ConfigItem{}
 	}
 
-	return &v1.ConfigListRes{Items: result, Total: total}, nil
+	return &model.ConfigListOutput{Items: result, Total: total}, nil
 }
 
 // Edit 创建或更新系统配置
-func (s *sConfig) Edit(ctx context.Context, req *v1.ConfigEditReq) error {
+func (s *sConfig) Edit(ctx context.Context, req *model.ConfigEditInput) error {
 	if req.Id > 0 {
 		_, err := dao.SysConfig.Ctx(ctx).
 			Where(do.SysConfig{TenantId: tenantIdFromContext(ctx)}).
@@ -200,30 +189,36 @@ func (s *sConfig) runtimeValueForTenant(ctx context.Context, tenantId, key strin
 	}
 	tenantId = normalizeTenantId(tenantId)
 
-	var (
-		value string
-		ok    bool
-	)
-	tableName, err := Tenant().QualifiedTable(ctx, tenantId, "sys_config")
-	if err != nil {
-		return "", false, err
-	}
+	var value string
+	var ok bool
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		value, ok, err = s.runtimeValueForTenantTx(ctx, tx, tenantId, key)
+		return err
+	})
+	return value, ok, err
+}
 
+func (s *sConfig) runtimeValueForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key string) (string, bool, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", false, nil
+	}
+	tenantId = normalizeTenantId(tenantId)
 	var row struct {
 		Id    int64  `json:"id"`
 		Value string `json:"value"`
 	}
-	if err := g.DB().Ctx(ctx).Raw(buildSystemConfigValueQuery(tableName), tenantId, key).Scan(&row); err != nil {
+	if err := dao.SysConfig.Ctx(ctx).TX(tx).
+		Fields("id", "value").
+		Where(do.SysConfig{TenantId: tenantId, Key: key, Status: 1}).
+		Scan(&row); err != nil {
 		if isNoRowsError(err) {
 			return "", false, nil
 		}
 		return "", false, err
 	}
-	if row.Id > 0 {
-		value = row.Value
-		ok = true
-	}
-	return value, ok, nil
+	return row.Value, row.Id > 0, nil
 }
 
 func (s *sConfig) RuntimeString(ctx context.Context, key, cfgKey, fallback string) string {
@@ -231,10 +226,41 @@ func (s *sConfig) RuntimeString(ctx context.Context, key, cfgKey, fallback strin
 }
 
 func (s *sConfig) RuntimeStringForTenant(ctx context.Context, tenantId, key, cfgKey, fallback string) string {
-	if value, ok, err := s.runtimeValueForTenant(ctx, tenantId, key); err == nil && ok {
+	value, err := s.RuntimeStringForTenantStrict(ctx, tenantId, key, cfgKey, fallback)
+	if err == nil {
+		return value
+	}
+	if err != nil {
+		g.Log().Warningf(ctx, "读取系统配置失败 key=%s error=%s", key, safelog.DiagnosticError(err))
+	}
+	return runtimeConfigFallback(ctx, cfgKey, fallback)
+}
+
+func (s *sConfig) RuntimeStringStrict(ctx context.Context, key, cfgKey, fallback string) (string, error) {
+	return s.RuntimeStringForTenantStrict(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
+}
+
+func (s *sConfig) RuntimeStringForTenantStrict(ctx context.Context, tenantId, key, cfgKey, fallback string) (string, error) {
+	if value, ok, err := s.runtimeValueForTenant(ctx, tenantId, key); err != nil {
+		return "", err
+	} else if ok {
+		return value, nil
+	}
+	return runtimeConfigFallback(ctx, cfgKey, fallback), nil
+}
+
+func runtimeConfigFallback(ctx context.Context, cfgKey, fallback string) string {
+	if cfgKey != "" {
+		return g.Cfg().MustGet(ctx, cfgKey, fallback).String()
+	}
+	return fallback
+}
+
+func (s *sConfig) RuntimeStringForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey, fallback string) string {
+	if value, ok, err := s.runtimeValueForTenantTx(ctx, tx, tenantId, key); err == nil && ok {
 		return value
 	} else if err != nil {
-		g.Log().Warningf(ctx, "读取系统配置失败 key=%s: %v", key, err)
+		g.Log().Warningf(ctx, "读取系统配置失败 key=%s error=%s", key, safelog.DiagnosticError(err))
 	}
 	if cfgKey != "" {
 		return g.Cfg().MustGet(ctx, cfgKey, fallback).String()
@@ -247,7 +273,19 @@ func (s *sConfig) RuntimeBool(ctx context.Context, key, cfgKey string, fallback 
 }
 
 func (s *sConfig) RuntimeBoolForTenant(ctx context.Context, tenantId, key, cfgKey string, fallback bool) bool {
-	value := strings.TrimSpace(strings.ToLower(s.RuntimeStringForTenant(ctx, tenantId, key, cfgKey, strconv.FormatBool(fallback))))
+	return parseRuntimeBool(s.RuntimeStringForTenant(ctx, tenantId, key, cfgKey, strconv.FormatBool(fallback)), fallback)
+}
+
+func (s *sConfig) RuntimeBoolStrict(ctx context.Context, key, cfgKey string, fallback bool) (bool, error) {
+	value, err := s.RuntimeStringStrict(ctx, key, cfgKey, strconv.FormatBool(fallback))
+	if err != nil {
+		return false, err
+	}
+	return parseRuntimeBool(value, fallback), nil
+}
+
+func parseRuntimeBool(value string, fallback bool) bool {
+	value = strings.TrimSpace(strings.ToLower(value))
 	switch value {
 	case "1", "true", "yes", "y", "on", "启用":
 		return true
@@ -258,12 +296,24 @@ func (s *sConfig) RuntimeBoolForTenant(ctx context.Context, tenantId, key, cfgKe
 	}
 }
 
+func (s *sConfig) RuntimeBoolForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey string, fallback bool) bool {
+	return parseRuntimeBool(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, cfgKey, strconv.FormatBool(fallback)), fallback)
+}
+
 func (s *sConfig) RuntimeInt(ctx context.Context, key, cfgKey string, fallback int) int {
 	return s.RuntimeIntForTenant(ctx, tenantIdFromContext(ctx), key, cfgKey, fallback)
 }
 
 func (s *sConfig) RuntimeIntForTenant(ctx context.Context, tenantId, key, cfgKey string, fallback int) int {
 	value := strings.TrimSpace(s.RuntimeStringForTenant(ctx, tenantId, key, cfgKey, strconv.Itoa(fallback)))
+	if parsed, err := strconv.Atoi(value); err == nil {
+		return parsed
+	}
+	return fallback
+}
+
+func (s *sConfig) RuntimeIntForTenantTx(ctx context.Context, tx gdb.TX, tenantId, key, cfgKey string, fallback int) int {
+	value := strings.TrimSpace(s.RuntimeStringForTenantTx(ctx, tx, tenantId, key, cfgKey, strconv.Itoa(fallback)))
 	if parsed, err := strconv.Atoi(value); err == nil {
 		return parsed
 	}

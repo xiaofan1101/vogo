@@ -5,12 +5,11 @@ import (
 	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
-	v1 "vogo/api/admin/monitor"
-	"vogo/internal/consts"
+	"vogo/internal/bizctx"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -35,6 +34,12 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 	if tenantId == "" {
 		tenantId = "default"
 	}
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return s.recordTx(ctx, tx, tenantId, username, success, msg)
+	})
+}
+
+func (s *sLoginLog) recordTx(ctx context.Context, tx gdb.TX, tenantId, username string, success bool, msg string) error {
 	if msg == "" {
 		msg = "登录失败"
 		if success {
@@ -42,31 +47,22 @@ func (s *sLoginLog) Record(ctx context.Context, tenantId, username string, succe
 		}
 	}
 
-	var (
-		ip        string
-		userAgent string
-	)
-	if r := g.RequestFromCtx(ctx); r != nil {
-		ip = r.GetClientIp()
-		userAgent = r.UserAgent()
-	}
+	ip := bizctx.ClientIP(ctx)
+	userAgent := bizctx.UserAgent(ctx)
 	browser, osName := parseLoginUserAgent(userAgent)
 
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context) error {
-		_, err := dao.SysLoginLog.Ctx(ctx).Data(do.SysLoginLog{
-			Id:        utility.GenID(),
-			TenantId:  tenantId,
-			Username:  username,
-			Ip:        ip,
-			Location:  "",
-			Browser:   browser,
-			Os:        osName,
-			Status:    loginLogStatus(success),
-			Msg:       msg,
-			LoginTime: gtime.Now(),
-		}).Insert()
-		return err
-	})
+	_, err := dao.SysLoginLog.Ctx(ctx).TX(tx).Data(do.SysLoginLog{
+		Id:        utility.GenID(),
+		TenantId:  tenantId,
+		Username:  username,
+		Ip:        ip,
+		Location:  "",
+		Browser:   browser,
+		Os:        osName,
+		Status:    loginLogStatus(success),
+		Msg:       msg,
+		LoginTime: gtime.Now(),
+	}).Insert()
 	return err
 }
 
@@ -103,8 +99,8 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 }
 
 // List 获取登录日志分页列表
-func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.LoginLogListRes, error) {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	tenantId := bizctx.TenantID(ctx)
 
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -140,7 +136,7 @@ func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.Logi
 	}
 
 	offset := (req.Page - 1) * req.PageSize
-	var result []v1.LoginLogItem
+	var result []model.LoginLogItem
 	if err := buildModel().
 		Fields("l.id, l.username, l.ip, l.location, l.browser, l.os, l.status, l.msg, l.login_time").
 		Order("l.login_time DESC, l.id DESC").
@@ -149,15 +145,15 @@ func (s *sLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (*v1.Logi
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.LoginLogItem{}
+		result = []model.LoginLogItem{}
 	}
 
-	return &v1.LoginLogListRes{Items: result, Total: total}, nil
+	return &model.LoginLogListOutput{Items: result, Total: total}, nil
 }
 
 // Delete 删除登录日志
 func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 
 	for _, id := range ids {
 		_, err := dao.SysLoginLog.Ctx(ctx).Where(do.SysLoginLog{Id: id, TenantId: tenantId}).Delete()
@@ -170,7 +166,7 @@ func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
 
 // Clean 清空登录日志
 func (s *sLoginLog) Clean(ctx context.Context) error {
-	tenantId := g.RequestFromCtx(ctx).GetCtxVar(consts.CtxKeyTenantId).String()
+	tenantId := bizctx.TenantID(ctx)
 
 	_, err := dao.SysLoginLog.Ctx(ctx).Where(do.SysLoginLog{TenantId: tenantId}).Delete()
 	return err

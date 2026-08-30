@@ -149,7 +149,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 	err = s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var environment entity.AgentRuntimeEnvironment
 		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: input.RuntimeEnvironmentId, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&environment)); err != nil {
+			Where(do.AgentRuntimeEnvironment{Id: input.RuntimeEnvironmentId, TenantId: tenantID}).LockUpdate().Scan(&environment)); err != nil {
 			return err
 		}
 		if environment.Id == 0 {
@@ -157,7 +157,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 		}
 		var existing entity.AgentCertificateAuthority
 		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&existing)); err != nil {
+			Where(do.AgentCertificateAuthority{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&existing)); err != nil {
 			return err
 		}
 		if existing.Id == 0 {
@@ -181,8 +181,7 @@ func (s *Service) CertificateAuthoritySave(ctx context.Context, input agentmodel
 		certificateChanged := strings.TrimSpace(existing.CertificatePem) != certificatePEM
 		if certificateChanged {
 			count, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(txCtx).
-				Where(do.AgentNodeCertificate{TenantId: tenantID, CertificateAuthorityId: existing.Id, Status: "enabled"}).
-				Where("deleted_at IS NULL").Count()
+				Where(do.AgentNodeCertificate{TenantId: tenantID, CertificateAuthorityId: existing.Id, Status: "enabled"}).Count()
 			if err != nil {
 				return err
 			}
@@ -224,7 +223,7 @@ func (s *Service) CertificateAuthorityStatus(ctx context.Context, input agentmod
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var row entity.AgentCertificateAuthority
 		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: input.Id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&row)); err != nil {
+			Where(do.AgentCertificateAuthority{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id == 0 || row.Status == "revoked" {
@@ -253,7 +252,7 @@ func (s *Service) CertificateAuthorityDelete(ctx context.Context, id int64) erro
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		var row entity.AgentCertificateAuthority
 		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).Where("deleted_at IS NULL").LockUpdate().Scan(&row)); err != nil {
+			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id == 0 {
@@ -262,11 +261,15 @@ func (s *Service) CertificateAuthorityDelete(ctx context.Context, id int64) erro
 		if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
 			return err
 		}
-		now := gtime.Now()
-		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).Data(do.AgentCertificateAuthority{
-			Status: "revoked", DeletedAt: now, DeletedBy: userIDFromContext(ctx), UpdatedBy: userIDFromContext(ctx),
-		}).Update()
+		userID := userIDFromContext(ctx)
+		model := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID})
+		if _, err := model.Data(do.AgentCertificateAuthority{
+			Status: "revoked", DeletedBy: userID, UpdatedBy: userID,
+		}).Update(); err != nil {
+			return err
+		}
+		_, err := model.Delete()
 		return err
 	})
 }
@@ -277,7 +280,6 @@ func ensureCertificateAuthorityCanDeactivate(ctx context.Context, tx gdb.TX, ten
 	}).MustToJsonString()
 	enabledConfigurations, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(ctx).
 		Where(do.AgentConfiguration{TenantId: tenantID, Status: "enabled"}).
-		Where("deleted_at IS NULL").
 		Where("settings @> ?::jsonb", reference).
 		Count()
 	if err != nil {
@@ -285,7 +287,6 @@ func ensureCertificateAuthorityCanDeactivate(ctx context.Context, tx gdb.TX, ten
 	}
 	enabledCertificates, err := tx.Model(dao.AgentNodeCertificate.Table()).Ctx(ctx).
 		Where(do.AgentNodeCertificate{TenantId: tenantID, CertificateAuthorityId: authorityID, Status: "enabled"}).
-		Where("deleted_at IS NULL").
 		Count()
 	if err != nil {
 		return err

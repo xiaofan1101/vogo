@@ -17,12 +17,16 @@ type cNotice struct{}
 
 // List 获取通知公告列表
 func (c *cNotice) List(ctx context.Context, req *v1.NoticeListReq) (res *v1.NoticeListRes, err error) {
-	return service.Notice().List(ctx, req)
+	output, err := service.Notice().List(ctx, mapNoticeListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapNoticeListOutput(output), nil
 }
 
 // Edit 创建或更新通知公告
 func (c *cNotice) Edit(ctx context.Context, req *v1.NoticeEditReq) (res *v1.NoticeEditRes, err error) {
-	err = service.Notice().Edit(ctx, req)
+	err = service.Notice().Edit(ctx, mapNoticeEditInput(req))
 	return &v1.NoticeEditRes{}, err
 }
 

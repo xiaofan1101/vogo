@@ -66,7 +66,7 @@ const credentialEndpoint = computed(() => {
   const prefix = /^https?:\/\//u.test(base)
     ? base
     : `${globalThis.location?.origin ?? ''}${base.startsWith('/') ? '' : '/'}${base}`;
-  return `${prefix}/job/v1/trigger`;
+  return `${prefix}/job/trigger`;
 });
 const credentialRequestBody = computed(() =>
   JSON.stringify({ params: {}, requestId: globalThis.crypto.randomUUID() }, null, 2),

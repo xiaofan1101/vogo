@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
 
@@ -53,9 +54,9 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 	if locator.TenantId == "" || locator.Status != 1 || locator.TenantStatus == consts.TenantStatusDisabled {
 		return identity, configCenterPermissionError("配置中心接入令牌无效或已停用")
 	}
-	err = coreservice.Tenant().WithTenantContext(ctx, locator.TenantId, func(ctx context.Context) error {
+	err = coreservice.Tenant().WithTenantContext(ctx, locator.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var key entity.ConfigAccessKey
-		if queryErr := dao.ConfigAccessKey.Ctx(ctx).
+		if queryErr := dao.ConfigAccessKey.Ctx(ctx).TX(tx).
 			Where(do.ConfigAccessKey{TenantId: locator.TenantId, KeyId: keyID, AppId: locator.AppId, EnvironmentId: locator.EnvironmentId, Status: 1}).
 			Scan(&key); queryErr != nil {
 			return queryErr
@@ -69,7 +70,7 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 		var app struct {
 			AppCode string `json:"app_code"`
 		}
-		if queryErr := dao.ConfigEnvironment.Ctx(ctx).As("e").
+		if queryErr := dao.ConfigEnvironment.Ctx(ctx).TX(tx).As("e").
 			InnerJoin("config_app a", "a.id=e.app_id AND a.tenant_id=e.tenant_id AND a.deleted_at IS NULL").
 			Where("e.tenant_id", locator.TenantId).Where("e.id", locator.EnvironmentId).Where("e.app_id", locator.AppId).
 			Where("e.status", 1).Where("a.status", 1).Fields("a.app_id AS app_code").Scan(&app); queryErr != nil {
@@ -86,7 +87,7 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 			TenantId: locator.TenantId, AppId: locator.AppId, AppCode: app.AppCode,
 			EnvironmentId: locator.EnvironmentId, KeyId: keyID, Scopes: scopes,
 		}
-		_, queryErr := dao.ConfigAccessKey.Ctx(ctx).Where(do.ConfigAccessKey{TenantId: locator.TenantId, Id: key.Id}).
+		_, queryErr := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where(do.ConfigAccessKey{TenantId: locator.TenantId, Id: key.Id}).
 			Data(do.ConfigAccessKey{LastUsedAt: gtime.Now()}).Update()
 		return queryErr
 	})
@@ -95,9 +96,9 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 
 func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
 	var output *model.ConfigCenterClientConfigOutput
-	err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context) error {
+	err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		output, err = s.clientConfigInTenant(ctx, identity, in)
+		output, err = s.clientConfigInTenant(ctx, tx, identity, in)
 		return err
 	})
 	return output, err
@@ -121,9 +122,9 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 
 	for {
 		var changed []model.ConfigCenterClientNotification
-		err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context) error {
+		err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 			var queryErr error
-			changed, queryErr = clientNotificationState(ctx, identity, appCode, cluster, dataCenter, notifications)
+			changed, queryErr = clientNotificationState(ctx, tx, identity, appCode, cluster, dataCenter, notifications)
 			return queryErr
 		})
 		if err != nil {
@@ -142,7 +143,7 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 	}
 }
 
-func (s *Service) clientConfigInTenant(ctx context.Context, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
+func (s *Service) clientConfigInTenant(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, in model.ConfigCenterClientConfigInput) (*model.ConfigCenterClientConfigOutput, error) {
 	if in.AppCode != identity.AppCode {
 		return nil, configCenterPermissionError("令牌与请求应用不匹配")
 	}
@@ -154,16 +155,16 @@ func (s *Service) clientConfigInTenant(ctx context.Context, identity model.Confi
 	if !namespaceAllowed(identity.Scopes, namespaceName) {
 		return nil, configCenterPermissionError("令牌无权读取该命名空间")
 	}
-	clusterID, err := loadClientClusterID(ctx, identity, clusterCode, strings.TrimSpace(in.DataCenter))
+	clusterID, err := loadClientClusterID(ctx, tx, identity, clusterCode, strings.TrimSpace(in.DataCenter))
 	if err != nil {
 		return nil, err
 	}
 
-	local, err := loadClientLocalNamespace(ctx, identity, clusterID, namespaceName)
+	local, err := loadClientLocalNamespace(ctx, tx, identity, clusterID, namespaceName)
 	if err != nil {
 		return nil, err
 	}
-	shared, err := loadClientSharedNamespace(ctx, identity.TenantId, clusterID, namespaceName)
+	shared, err := loadClientSharedNamespace(ctx, tx, identity.TenantId, clusterID, namespaceName)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func (s *Service) clientConfigInTenant(ctx context.Context, identity model.Confi
 	releaseKeys := make([]string, 0, 2)
 	format := "properties"
 	if shared.Id > 0 {
-		snapshot, releaseKey, snapshotErr := effectiveNamespaceSnapshot(ctx, identity.TenantId, shared, in.ClientIp, in.Labels)
+		snapshot, releaseKey, snapshotErr := effectiveNamespaceSnapshot(ctx, tx, identity.TenantId, shared, in.ClientIp, in.Labels)
 		if snapshotErr != nil {
 			return nil, snapshotErr
 		}
@@ -186,7 +187,7 @@ func (s *Service) clientConfigInTenant(ctx context.Context, identity model.Confi
 		}
 	}
 	if local.Id > 0 {
-		snapshot, releaseKey, snapshotErr := effectiveNamespaceSnapshot(ctx, identity.TenantId, local, in.ClientIp, in.Labels)
+		snapshot, releaseKey, snapshotErr := effectiveNamespaceSnapshot(ctx, tx, identity.TenantId, local, in.ClientIp, in.Labels)
 		if snapshotErr != nil {
 			return nil, snapshotErr
 		}
@@ -216,16 +217,16 @@ func (s *Service) clientConfigInTenant(ctx context.Context, identity model.Confi
 		AppId: identity.AppCode, Cluster: clusterCode, NamespaceName: namespaceName,
 		Format: format, ReleaseKey: releaseKey, Configurations: configurations,
 	}
-	if err = upsertConfigCenterInstance(ctx, identity, clusterCode, strings.TrimSpace(in.DataCenter), namespaceName, in.ClientIp, in.Labels, releaseKey); err != nil {
+	if err = upsertConfigCenterInstance(ctx, tx, identity, clusterCode, strings.TrimSpace(in.DataCenter), namespaceName, in.ClientIp, in.Labels, releaseKey); err != nil {
 		return nil, err
 	}
 	return output, nil
 }
 
-func loadClientClusterID(ctx context.Context, identity model.ConfigCenterClientIdentity, clusterCode, dataCenter string) (int64, error) {
+func loadClientClusterID(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, clusterCode, dataCenter string) (int64, error) {
 	for _, candidate := range clientDataCenterCandidates(dataCenter) {
 		var cluster configCenterClientCluster
-		err := dao.ConfigCluster.Ctx(ctx).As("c").
+		err := dao.ConfigCluster.Ctx(ctx).TX(tx).As("c").
 			InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=c.tenant_id AND e.deleted_at IS NULL").
 			InnerJoin("config_app a", "a.id=e.app_id AND a.tenant_id=c.tenant_id AND a.deleted_at IS NULL").
 			Where("c.tenant_id", identity.TenantId).Where("c.environment_id", identity.EnvironmentId).
@@ -251,28 +252,28 @@ func clientDataCenterCandidates(dataCenter string) []string {
 	return []string{dataCenter, ""}
 }
 
-func loadClientLocalNamespace(ctx context.Context, identity model.ConfigCenterClientIdentity, clusterID int64, name string) (entity.ConfigNamespace, error) {
+func loadClientLocalNamespace(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, clusterID int64, name string) (entity.ConfigNamespace, error) {
 	var namespace entity.ConfigNamespace
-	err := dao.ConfigNamespace.Ctx(ctx).Where(do.ConfigNamespace{
+	err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{
 		TenantId: identity.TenantId, AppId: identity.AppId, ClusterId: clusterID, Name: name, Status: 1,
 	}).Scan(&namespace)
 	return namespace, err
 }
 
-func loadClientSharedNamespace(ctx context.Context, tenantID string, clusterID int64, alias string) (entity.ConfigNamespace, error) {
+func loadClientSharedNamespace(ctx context.Context, tx gdb.TX, tenantID string, clusterID int64, alias string) (entity.ConfigNamespace, error) {
 	var namespace entity.ConfigNamespace
-	err := dao.ConfigNamespaceLink.Ctx(ctx).As("l").
+	err := dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).As("l").
 		InnerJoin("config_namespace n", "n.id=l.source_namespace_id AND n.tenant_id=l.tenant_id AND n.deleted_at IS NULL AND n.is_public=TRUE AND n.status=1").
 		Where("l.tenant_id", tenantID).Where("l.target_cluster_id", clusterID).Where("l.namespace_name", alias).Where("l.status", 1).
 		Fields("n.*").Scan(&namespace)
 	return namespace, err
 }
 
-func effectiveNamespaceSnapshot(ctx context.Context, tenantID string, namespace entity.ConfigNamespace, ip string, labels map[string]string) (configCenterSnapshot, string, error) {
+func effectiveNamespaceSnapshot(ctx context.Context, tx gdb.TX, tenantID string, namespace entity.ConfigNamespace, ip string, labels map[string]string) (configCenterSnapshot, string, error) {
 	releaseID := namespace.CurrentReleaseId
 	if namespace.CurrentGrayReleaseId > 0 {
 		var gray entity.ConfigRelease
-		if err := dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentGrayReleaseId, Status: "published", ReleaseType: "gray"}).Scan(&gray); err != nil {
+		if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentGrayReleaseId, Status: "published", ReleaseType: "gray"}).Scan(&gray); err != nil {
 			return nil, "", err
 		}
 		if gray.Id > 0 {
@@ -289,7 +290,7 @@ func effectiveNamespaceSnapshot(ctx context.Context, tenantID string, namespace 
 		return configCenterSnapshot{}, "", nil
 	}
 	var release entity.ConfigRelease
-	if err := dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID, Status: "published"}).Scan(&release); err != nil {
+	if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID, Status: "published"}).Scan(&release); err != nil {
 		return nil, "", err
 	}
 	if release.Id == 0 {
@@ -319,12 +320,12 @@ func combinedReleaseKey(keys []string) string {
 	return "merged-" + hex.EncodeToString(sum[:16])
 }
 
-func upsertConfigCenterInstance(ctx context.Context, identity model.ConfigCenterClientIdentity, cluster, dataCenter, namespace, ip string, labels map[string]string, releaseKey string) error {
+func upsertConfigCenterInstance(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, cluster, dataCenter, namespace, ip string, labels map[string]string, releaseKey string) error {
 	labelsJSON, err := json.Marshal(labels)
 	if err != nil {
 		return err
 	}
-	_, err = g.DB().Ctx(ctx).Exec(ctx, `
+	_, err = tx.ExecContext(ctx, `
 		INSERT INTO config_instance
 			(id,tenant_id,app_id,environment_id,cluster_name,data_center,namespace_name,key_id,client_ip,labels,release_key,last_seen_at,created_at,updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,NOW(),NOW(),NOW())
@@ -336,14 +337,14 @@ func upsertConfigCenterInstance(ctx context.Context, identity model.ConfigCenter
 	return err
 }
 
-func clientNotificationState(ctx context.Context, identity model.ConfigCenterClientIdentity, appCode, clusterCode, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, error) {
+func clientNotificationState(ctx context.Context, tx gdb.TX, identity model.ConfigCenterClientIdentity, appCode, clusterCode, dataCenter string, notifications []model.ConfigCenterClientNotification) ([]model.ConfigCenterClientNotification, error) {
 	if appCode != identity.AppCode {
 		return nil, configCenterPermissionError("令牌与请求应用不匹配")
 	}
 	if clusterCode == "" {
 		clusterCode = "default"
 	}
-	clusterID, err := loadClientClusterID(ctx, identity, clusterCode, strings.TrimSpace(dataCenter))
+	clusterID, err := loadClientClusterID(ctx, tx, identity, clusterCode, strings.TrimSpace(dataCenter))
 	if err != nil {
 		return nil, err
 	}
@@ -352,11 +353,11 @@ func clientNotificationState(ctx context.Context, identity model.ConfigCenterCli
 		if !namespaceAllowed(identity.Scopes, notification.NamespaceName) {
 			return nil, configCenterPermissionError("令牌无权订阅该命名空间")
 		}
-		local, err := loadClientLocalNamespace(ctx, identity, clusterID, notification.NamespaceName)
+		local, err := loadClientLocalNamespace(ctx, tx, identity, clusterID, notification.NamespaceName)
 		if err != nil {
 			return nil, err
 		}
-		shared, err := loadClientSharedNamespace(ctx, identity.TenantId, clusterID, notification.NamespaceName)
+		shared, err := loadClientSharedNamespace(ctx, tx, identity.TenantId, clusterID, notification.NamespaceName)
 		if err != nil {
 			return nil, err
 		}
@@ -370,7 +371,7 @@ func clientNotificationState(ctx context.Context, identity model.ConfigCenterCli
 		if len(namespaceIDs) == 0 {
 			return nil, configCenterError("命名空间不存在: " + notification.NamespaceName)
 		}
-		value, err := dao.ConfigReleaseMessage.Ctx(ctx).Where("tenant_id", identity.TenantId).WhereIn("namespace_id", namespaceIDs).Fields("COALESCE(MAX(id),0)").Value()
+		value, err := dao.ConfigReleaseMessage.Ctx(ctx).TX(tx).Where("tenant_id", identity.TenantId).WhereIn("namespace_id", namespaceIDs).Fields("COALESCE(MAX(id),0)").Value()
 		if err != nil {
 			return nil, err
 		}

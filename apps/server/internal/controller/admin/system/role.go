@@ -14,12 +14,16 @@ type cRole struct{}
 
 // List 获取角色列表
 func (c *cRole) List(ctx context.Context, req *v1.RoleListReq) (res *v1.RoleListRes, err error) {
-	return service.Role().List(ctx, req)
+	output, err := service.Role().List(ctx, mapRoleListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapRoleListOutput(output), nil
 }
 
 // Edit 创建或更新角色
 func (c *cRole) Edit(ctx context.Context, req *v1.RoleEditReq) (res *v1.RoleEditRes, err error) {
-	err = service.Role().Edit(ctx, req)
+	err = service.Role().Edit(ctx, mapRoleEditInput(req))
 	return &v1.RoleEditRes{}, err
 }
 

@@ -22,5 +22,7 @@ export default defineConfig({
     '.npmrc',
     '*-lock.yaml',
     'skills-lock.json',
+    'apps/server/internal/cmd/admin-openapi.json',
+    'docs/generated/admin-openapi.json',
   ],
 });

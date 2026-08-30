@@ -13,7 +13,11 @@ type cLoginLog struct{}
 
 // List 获取登录日志列表
 func (c *cLoginLog) List(ctx context.Context, req *v1.LoginLogListReq) (res *v1.LoginLogListRes, err error) {
-	return service.LoginLog().List(ctx, req)
+	output, err := service.LoginLog().List(ctx, mapLoginLogListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapLoginLogListOutput(output), nil
 }
 
 // Delete 删除登录日志

@@ -1,0 +1,66 @@
+package bizctx
+
+import (
+	"context"
+)
+
+type contextKey struct{}
+
+// Values contains request-scoped data that business services may consume
+// without depending on the HTTP transport implementation.
+type Values struct {
+	TenantID  string
+	UserID    int64
+	Username  string
+	TraceID   string
+	ClientIP  string
+	UserAgent string
+	Host      string
+}
+
+func WithValues(ctx context.Context, values Values) context.Context {
+	current := Current(ctx)
+	if values.TenantID != "" {
+		current.TenantID = values.TenantID
+	}
+	if values.UserID != 0 {
+		current.UserID = values.UserID
+	}
+	if values.Username != "" {
+		current.Username = values.Username
+	}
+	if values.TraceID != "" {
+		current.TraceID = values.TraceID
+	}
+	if values.ClientIP != "" {
+		current.ClientIP = values.ClientIP
+	}
+	if values.UserAgent != "" {
+		current.UserAgent = values.UserAgent
+	}
+	if values.Host != "" {
+		current.Host = values.Host
+	}
+	return context.WithValue(ctx, contextKey{}, current)
+}
+
+func Current(ctx context.Context) Values {
+	if stored, ok := ctx.Value(contextKey{}).(Values); ok {
+		return stored
+	}
+	return Values{}
+}
+
+func TenantID(ctx context.Context) string { return Current(ctx).TenantID }
+
+func UserID(ctx context.Context) int64 { return Current(ctx).UserID }
+
+func Username(ctx context.Context) string { return Current(ctx).Username }
+
+func TraceID(ctx context.Context) string { return Current(ctx).TraceID }
+
+func ClientIP(ctx context.Context) string { return Current(ctx).ClientIP }
+
+func UserAgent(ctx context.Context) string { return Current(ctx).UserAgent }
+
+func Host(ctx context.Context) string { return Current(ctx).Host }

@@ -87,7 +87,7 @@ func uniquePositiveIDs(values []int64) []int64 {
 }
 
 func ensureJobAccess(ctx context.Context, tenantId string, jobId int64) (*entity.JobDefinition, error) {
-	model := dao.JobDefinition.Ctx(ctx).Where(do.JobDefinition{Id: jobId, TenantId: tenantId}).Where("deleted_at IS NULL")
+	model := dao.JobDefinition.Ctx(ctx).Where(do.JobDefinition{Id: jobId, TenantId: tenantId})
 	model, err := applyJobDataScope(ctx, model, "")
 	if err != nil {
 		return nil, err
@@ -136,7 +136,7 @@ func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int6
 	if deptId == 0 {
 		return 0, nil
 	}
-	count, err := dao.AdminDept.Ctx(ctx).Where(do.AdminDept{Id: deptId, TenantId: tenantId}).Where("deleted_at IS NULL").Count()
+	count, err := dao.AdminDept.Ctx(ctx).Where(do.AdminDept{Id: deptId, TenantId: tenantId}).Count()
 	if err != nil {
 		return 0, err
 	}
@@ -222,7 +222,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 		JobId     int64  `json:"job_id"`
 		Condition string `json:"condition"`
 	}
-	if err = dao.JobDependency.Ctx(ctx).Fields("parent_job_id AS job_id,condition").Where(do.JobDependency{TenantId: row.TenantId, ChildJobId: row.Id, Status: jobmodel.StatusEnabled}).Where("deleted_at IS NULL").Order("sort ASC,id ASC").Scan(&dependencies); err != nil {
+	if err = dao.JobDependency.Ctx(ctx).Fields("parent_job_id AS job_id,condition").Where(do.JobDependency{TenantId: row.TenantId, ChildJobId: row.Id, Status: jobmodel.StatusEnabled}).Order("sort ASC,id ASC").Scan(&dependencies); err != nil {
 		return nil, err
 	}
 	for _, dependency := range dependencies {
@@ -299,7 +299,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			}
 		}
 		for _, dependency := range input.Dependencies {
-			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: dependency.JobId, TenantId: tenantId}).Where("deleted_at IS NULL").Count()
+			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: dependency.JobId, TenantId: tenantId}).Count()
 			if err != nil || count == 0 {
 				if err != nil {
 					return err
@@ -349,7 +349,11 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 				return err
 			}
 		}
-		if _, err = tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where(do.JobDependency{TenantId: tenantId, ChildJobId: input.Id}).Where("deleted_at IS NULL").Data(do.JobDependency{DeletedAt: gtime.Now(), DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+		dependencyModel := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where(do.JobDependency{TenantId: tenantId, ChildJobId: input.Id})
+		if _, err = dependencyModel.Data(do.JobDependency{DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+			return err
+		}
+		if _, err = dependencyModel.Delete(); err != nil {
 			return err
 		}
 		for index, dependency := range input.Dependencies {
@@ -375,7 +379,7 @@ func (s *Service) JobDelete(ctx context.Context, id int64) error {
 			TokenId string `json:"api_token_id"`
 		}
 		model := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_token_id").
-			Where(do.JobDefinition{Id: id, TenantId: tenantId}).Where("deleted_at IS NULL")
+			Where(do.JobDefinition{Id: id, TenantId: tenantId})
 		model, err := applyJobDataScope(txCtx, model, "")
 		if err != nil {
 			return err
@@ -386,21 +390,31 @@ func (s *Service) JobDelete(ctx context.Context, id int64) error {
 		if row.Id == 0 {
 			return permissionError("任务不存在或无权访问")
 		}
-		active, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).Where(do.JobExecution{TenantId: tenantId, JobId: id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Where("deleted_at IS NULL").Count()
+		active, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).Where(do.JobExecution{TenantId: tenantId, JobId: id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Count()
 		if err != nil {
 			return err
 		}
 		if active > 0 {
 			return businessError("任务仍有未结束执行，不能删除")
 		}
-		if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedAt: gtime.Now(), DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+		jobModel := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId})
+		if _, err = jobModel.Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
 			return err
 		}
-		if _, err = tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where("tenant_id=? AND (parent_job_id=? OR child_job_id=?) AND deleted_at IS NULL", tenantId, id, id).Data(do.JobDependency{DeletedAt: gtime.Now(), DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+		if _, err = jobModel.Delete(); err != nil {
+			return err
+		}
+		dependencyModel := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where("tenant_id=? AND (parent_job_id=? OR child_job_id=?)", tenantId, id, id)
+		if _, err = dependencyModel.Data(do.JobDependency{DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+			return err
+		}
+		if _, err = dependencyModel.Delete(); err != nil {
 			return err
 		}
 		if row.TokenId != "" {
-			_, err = tx.ExecContext(txCtx, "UPDATE public.job_trigger_identity_locator SET status='revoked',updated_at=NOW() WHERE token_id=$1 AND tenant_id=$2", row.TokenId, tenantId)
+			_, err = tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+				Where(do.JobTriggerIdentityLocator{TokenId: row.TokenId, TenantId: tenantId}).
+				Data(do.JobTriggerIdentityLocator{Status: "revoked"}).Update()
 		}
 		return err
 	})
@@ -414,7 +428,7 @@ func (s *Service) JobStatus(ctx context.Context, id int64, enabled bool) error {
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
 		var row entity.JobDefinition
 		if err := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
-			Where(do.JobDefinition{Id: id, TenantId: tenantId}).Where("deleted_at IS NULL").LockUpdate().Scan(&row)); err != nil {
+			Where(do.JobDefinition{Id: id, TenantId: tenantId}).LockUpdate().Scan(&row)); err != nil {
 			return err
 		}
 		if row.Id == 0 {
@@ -472,7 +486,7 @@ func (s *Service) JobAPICredential(ctx context.Context, id int64) (*jobmodel.Cre
 		var current entity.JobDefinition
 		if scanErr := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
 			Fields("id,handler_type,api_trigger_enabled,api_token_id").
-			Where(do.JobDefinition{Id: id, TenantId: tenantId}).Where("deleted_at IS NULL").LockUpdate().Scan(&current)); scanErr != nil {
+			Where(do.JobDefinition{Id: id, TenantId: tenantId}).LockUpdate().Scan(&current)); scanErr != nil {
 			return scanErr
 		}
 		if current.Id == 0 {
@@ -485,14 +499,16 @@ func (s *Service) JobAPICredential(ctx context.Context, id int64) (*jobmodel.Cre
 			return businessError("任务未启用 API 触发")
 		}
 		if current.ApiTokenId != "" {
-			if _, err := tx.ExecContext(txCtx, "DELETE FROM public.job_trigger_identity_locator WHERE token_id=$1 AND tenant_id=$2", current.ApiTokenId, tenantId); err != nil {
+			if _, err := tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+				Where(do.JobTriggerIdentityLocator{TokenId: current.ApiTokenId, TenantId: tenantId}).Delete(); err != nil {
 				return err
 			}
 		}
 		if _, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).Data(do.JobDefinition{ApiTokenId: credential.TokenID, ApiTokenHash: credential.SecretHash, UpdatedBy: userIdFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(txCtx, `INSERT INTO public.job_trigger_identity_locator(token_id,tenant_id,job_id,status) VALUES($1,$2,$3,'active')`, credential.TokenID, tenantId, id)
+		_, err := tx.Model(dao.JobTriggerIdentityLocator.Table()).Schema("public").Ctx(txCtx).
+			Data(do.JobTriggerIdentityLocator{TokenId: credential.TokenID, TenantId: tenantId, JobId: id, Status: "active"}).Insert()
 		return err
 	})
 	return output, err

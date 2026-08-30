@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
@@ -16,6 +17,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model/do"
+	"vogo/internal/security/safelog"
 	"vogo/internal/service"
 )
 
@@ -405,8 +407,8 @@ func AccountGuard(r *ghttp.Request) {
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		MustChangePassword bool        `json:"must_change_password"`
 	}
-	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context) error {
-		return dao.AdminUser.Ctx(ctx).
+	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return dao.AdminUser.Ctx(ctx).TX(tx).
 			Fields("id, status, valid_from, valid_until, must_change_password").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row)
@@ -421,7 +423,7 @@ func AccountGuard(r *ghttp.Request) {
 	accountStatus := service.AccountEffectiveStatusAt(time.Now(), row.Status, row.ValidFrom, row.ValidUntil)
 	if accountStatus != service.AccountEffectiveStatusActive {
 		if removeErr := service.Online().RemoveSession(r.GetCtx(), tenantId, userId); removeErr != nil {
-			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败: %v", removeErr)
+			g.Log().Warningf(r.GetCtx(), "清理失效账号会话失败 error=%s", safelog.DiagnosticError(removeErr))
 		}
 		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), service.AccountEffectiveStatusMessage(accountStatus)))
 		return

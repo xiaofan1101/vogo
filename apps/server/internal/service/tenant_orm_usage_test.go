@@ -9,9 +9,9 @@ import (
 // TestTenantServiceSwitchedCrudUsesGoFrameOrm 锁定将 tenant.go 中标准 CRUD
 // 从 Raw SQL 切换到 GoFrame dao/do 的成果，防止后续被改回手写 SQL。
 //
-// 说明：tenant.go 仍保留合理的 Raw SQL（动态 schema 统计、to_char 时区格式化、
-// 跨 schema 建表、jsonb、复杂 JOIN 列表等），属于 CLAUDE.md 允许的场景，
-// 不在本测试断言范围内。本测试只覆盖本轮已切换的 10 处标准 CRUD。
+// 说明：tenant.go 仅保留动态 schema/白名单列统计、公开配置 jsonb 查询和建表 DDL。
+// 精确的 Raw SQL 函数边界由 tenant_raw_sql_contract_test.go 锁定；本测试保留
+// 已迁移 CRUD 的关键 dao/do 结构断言。
 func TestTenantServiceSwitchedCrudUsesGoFrameOrm(t *testing.T) {
 	content, err := os.ReadFile("tenant.go")
 	if err != nil {

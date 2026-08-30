@@ -12,7 +12,11 @@ var AccountLock = cAccountLock{}
 type cAccountLock struct{}
 
 func (c *cAccountLock) List(ctx context.Context, req *v1.AccountLockListReq) (*v1.AccountLockListRes, error) {
-	return service.AuthLock().List(ctx, req)
+	output, err := service.AuthLock().List(ctx, mapAccountLockListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapAccountLockListOutput(output), nil
 }
 
 func (c *cAccountLock) Unlock(ctx context.Context, req *v1.AccountLockUnlockReq) (*v1.AccountLockUnlockRes, error) {

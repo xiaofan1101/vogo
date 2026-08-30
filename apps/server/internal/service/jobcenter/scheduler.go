@@ -15,6 +15,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
+	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
 
@@ -55,7 +56,7 @@ func (s *Service) schedulerLoop(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if err := s.schedulerTick(ctx); err != nil && ctx.Err() == nil {
-			g.Log().Errorf(ctx, "任务中心调度扫描失败: %v", err)
+			g.Log().Errorf(ctx, "任务中心调度扫描失败 error=%s", safelog.DiagnosticError(err))
 		}
 		select {
 		case <-ctx.Done():
@@ -70,7 +71,7 @@ func (s *Service) alertDispatchLoop(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if err := s.dispatchAlertEvents(ctx); err != nil && ctx.Err() == nil {
-			g.Log().Errorf(ctx, "任务中心告警投递扫描失败: %v", err)
+			g.Log().Errorf(ctx, "任务中心告警投递扫描失败 error=%s", safelog.DiagnosticError(err))
 		}
 		select {
 		case <-ctx.Done():

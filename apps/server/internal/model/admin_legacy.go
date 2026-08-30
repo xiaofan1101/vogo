@@ -1,0 +1,711 @@
+package model
+
+import "github.com/gogf/gf/v2/os/gtime"
+
+type AccountLockListInput struct {
+	Page     int
+	PageSize int
+	Username string
+	Status   int
+}
+
+type AccountLockItem struct {
+	Id        int64
+	Username  string
+	UserId    int64
+	Reason    string
+	ExpiresAt string
+	Status    int
+	CreatedAt string
+}
+
+type AccountLockListOutput struct {
+	Items []AccountLockItem
+	Total int
+}
+
+type LoginLogListInput struct {
+	Page      int
+	PageSize  int
+	Username  string
+	Ip        string
+	Status    int
+	BeginTime string
+	EndTime   string
+}
+
+type LoginLogItem struct {
+	Id        int64
+	Username  string
+	Ip        string
+	Location  string
+	Browser   string
+	Os        string
+	Status    int
+	Msg       string
+	LoginTime string
+}
+
+type LoginLogListOutput struct {
+	Items []LoginLogItem
+	Total int
+}
+
+type OperLogListInput struct {
+	Page      int
+	PageSize  int
+	Title     string
+	Username  string
+	Status    int
+	BeginTime string
+	EndTime   string
+}
+
+type OperLogItem struct {
+	Id           int64
+	Title        string
+	Method       string
+	Url          string
+	Ip           string
+	UserAgent    string
+	RequestBody  string
+	ResponseBody string
+	Status       int
+	Duration     int
+	UserId       int64
+	Username     string
+	CreatedAt    string
+}
+
+type OperLogListOutput struct {
+	Items []OperLogItem
+	Total int
+}
+
+type DeptItem struct {
+	Id        int64
+	Pid       int64
+	Name      string
+	Leader    string
+	Phone     string
+	Email     string
+	Status    int
+	Sort      int
+	Remark    string
+	CreatedAt string
+	Children  []DeptItem
+}
+
+type DeptListOutput []DeptItem
+
+type DeptEditInput struct {
+	Id     int64
+	Pid    int64
+	Name   string
+	Leader string
+	Phone  string
+	Email  string
+	Status int
+	Sort   int
+	Remark string
+}
+
+type PostListInput struct {
+	Page     int
+	PageSize int
+	Name     string
+	Status   int
+}
+
+type PostItem struct {
+	Id        int64
+	Name      string
+	Code      string
+	Status    int
+	Sort      int
+	Remark    string
+	CreatedAt string
+}
+
+type PostListOutput struct {
+	Items []PostItem
+	Total int
+}
+
+type PostEditInput struct {
+	Id     int64
+	Name   string
+	Code   string
+	Status int
+	Sort   int
+	Remark string
+}
+
+type DictDataListInput struct {
+	Page     int
+	PageSize int
+	DictType string
+	Label    string
+	Status   int
+}
+
+type DictDataItem struct {
+	Id        int64
+	DictType  string
+	Label     string
+	Value     string
+	CssClass  string
+	ListClass string
+	IsDefault bool
+	Status    int
+	Sort      int
+	Remark    string
+	CreatedAt string
+}
+
+type DictDataListOutput struct {
+	Items []DictDataItem
+	Total int
+}
+
+type DictDataEditInput struct {
+	Id        int64
+	DictType  string
+	Label     string
+	Value     string
+	CssClass  string
+	ListClass string
+	IsDefault bool
+	Status    int
+	Sort      int
+	Remark    string
+}
+
+type DictTypeListInput struct {
+	Page     int
+	PageSize int
+	Name     string
+	Type     string
+	Status   int
+}
+
+type DictTypeItem struct {
+	Id        int64
+	Name      string
+	Type      string
+	Status    int
+	Sort      int
+	Remark    string
+	CreatedAt string
+}
+
+type DictTypeListOutput struct {
+	Items []DictTypeItem
+	Total int
+}
+
+type DictTypeEditInput struct {
+	Id     int64
+	Name   string
+	Type   string
+	Status int
+	Sort   int
+	Remark string
+}
+
+type ConfigListInput struct {
+	Page      int
+	PageSize  int
+	Name      string
+	Key       string
+	GroupName string
+}
+
+type ConfigItem struct {
+	Id        int64
+	GroupName string
+	Name      string
+	Key       string
+	Value     string
+	Type      string
+	Status    int
+	Sort      int
+	Remark    string
+	CreatedAt string
+}
+
+type ConfigListOutput struct {
+	Items []ConfigItem
+	Total int
+}
+
+type ConfigEditInput struct {
+	Id        int64
+	GroupName string
+	Name      string
+	Key       string
+	Value     string
+	Type      string
+	Status    int
+	Sort      int
+	Remark    string
+}
+
+type CronListInput struct {
+	Page      int
+	PageSize  int
+	Name      string
+	GroupName string
+	Status    int
+}
+
+type CronItem struct {
+	Id             int64
+	Name           string
+	GroupName      string
+	InvokeTarget   string
+	CronExpression string
+	MisfirePolicy  int
+	Concurrent     bool
+	Status         int
+	Sort           int
+	Remark         string
+	CreatedAt      string
+}
+
+type CronListOutput struct {
+	Items []CronItem
+	Total int
+}
+
+type CronEditInput struct {
+	Id             int64
+	Name           string
+	GroupName      string
+	InvokeTarget   string
+	CronExpression string
+	MisfirePolicy  int
+	Concurrent     bool
+	Status         int
+	Sort           int
+	Remark         string
+}
+
+type NoticeListInput struct {
+	Page     int
+	PageSize int
+	Title    string
+	Type     int
+	Status   int
+}
+
+type NoticeItem struct {
+	Id         int64
+	Title      string
+	Content    string
+	Type       int
+	TargetType string
+	TargetIds  []string
+	Status     int
+	Sort       int
+	Remark     string
+	CreatedAt  string
+}
+
+type NoticeListOutput struct {
+	Items []NoticeItem
+	Total int
+}
+
+type NoticeEditInput struct {
+	Id         int64
+	Title      string
+	Content    string
+	Type       int
+	TargetType string
+	TargetIds  []int64
+	Status     int
+	Sort       int
+	Remark     string
+}
+
+type RoleListInput struct {
+	Page            int
+	PageSize        int
+	Name            string
+	Status          int
+	EffectiveStatus string
+}
+
+type RoleItem struct {
+	Id               int64
+	Name             string
+	Code             string
+	IsBuiltin        bool
+	DataScope        int
+	DeptIds          []string
+	FieldPermissions []string
+	ValidFrom        *gtime.Time
+	ValidUntil       *gtime.Time
+	EffectiveStatus  string
+	Status           int
+	Sort             int
+	Remark           string
+	CreatedAt        string
+}
+
+type RoleListOutput struct {
+	Items []RoleItem
+	Total int
+}
+
+type RoleEditInput struct {
+	Id               int64
+	Name             string
+	Code             string
+	DataScope        int
+	DeptIds          []int64
+	FieldPermissions []string
+	ValidFrom        *gtime.Time
+	ValidUntil       *gtime.Time
+	Status           int
+	Sort             int
+	Remark           string
+	MenuIds          []int64
+}
+
+type MenuItem struct {
+	Id        int64
+	Pid       int64
+	Name      string
+	Path      string
+	Component string
+	Redirect  string
+	Meta      MenuMeta
+	Children  []MenuItem
+}
+
+type MenuTreeOutput []MenuItem
+
+type MenuMeta struct {
+	Title      string
+	Icon       string
+	HideInMenu bool
+	AffixTab   bool
+	AuthCode   string
+	Order      int
+}
+
+type MenuListItem struct {
+	Id         int64
+	Pid        int64
+	Name       string
+	Title      string
+	Path       string
+	Component  string
+	Icon       string
+	Type       int
+	AuthCode   string
+	Redirect   string
+	HideInMenu bool
+	AffixTab   bool
+	Status     int
+	Sort       int
+	Remark     string
+	CreatedAt  string
+	Children   []MenuListItem
+}
+
+type MenuListOutput []MenuListItem
+
+type MenuEditInput struct {
+	Id         int64
+	Pid        int64
+	Name       string
+	Title      string
+	Path       string
+	Component  string
+	Icon       string
+	Type       int
+	AuthCode   string
+	Redirect   string
+	HideInMenu bool
+	AffixTab   bool
+	Status     int
+	Sort       int
+	Remark     string
+}
+
+type UserInfoOutput struct {
+	UserId             int64
+	TenantId           string
+	Username           string
+	RealName           string
+	Avatar             string
+	Roles              []string
+	HomePath           string
+	Desc               string
+	MustChangePassword bool
+}
+
+type UserListInput struct {
+	Page            int
+	PageSize        int
+	Username        string
+	RealName        string
+	DeptId          int64
+	Status          int
+	EffectiveStatus string
+}
+
+type UserItem struct {
+	Id                       int64
+	Username                 string
+	RealName                 string
+	Avatar                   string
+	Email                    string
+	Phone                    string
+	Gender                   int
+	DeptId                   int64
+	DeptName                 string
+	PostIds                  string
+	RoleIds                  []string
+	IsPlatformSuperAdmin     bool
+	IsLastPlatformSuperAdmin bool
+	DeptScopeIds             []string
+	ValidFrom                *gtime.Time
+	ValidUntil               *gtime.Time
+	EffectiveStatus          string
+	Status                   int
+	Sort                     int
+	Remark                   string
+	CreatedAt                string
+}
+
+type UserListOutput struct {
+	Items []UserItem
+	Total int
+}
+
+type UserEditInput struct {
+	Id           int64
+	Username     string
+	Password     string
+	RealName     string
+	Avatar       string
+	Email        string
+	Phone        string
+	Gender       int
+	DeptId       int64
+	PostIds      string
+	RoleIds      []int64
+	DeptScopeIds []int64
+	ValidFrom    *gtime.Time
+	ValidUntil   *gtime.Time
+	Status       int
+	Sort         int
+	Remark       string
+}
+
+type OnlineItem struct {
+	UserId    int64
+	Username  string
+	RealName  string
+	Ip        string
+	UserAgent string
+	LoginTime string
+}
+
+type OnlineListOutput struct {
+	Items []OnlineItem
+	Total int
+}
+
+type DashboardStatsOutput struct {
+	Overview      DashboardOverview
+	RegisterTrend []DashboardTrend
+	ActiveTrend   []DashboardTrend
+}
+
+type DashboardOverview struct {
+	Scope           string
+	TenantTotal     *int
+	UserTotal       int
+	OnlineCount     int
+	TodayLoginCount int
+}
+
+type DashboardTrend struct {
+	Date  string
+	Count int
+}
+
+type ServerInfoOutput struct {
+	Os           OsInfo
+	Runtime      RuntimeInfo
+	Memory       MemoryInfo
+	Cpu          CpuInfo
+	Disk         DiskInfo
+	Network      NetworkInfo
+	Database     DatabaseInfo
+	Redis        RedisInfo
+	SlowRequests SlowRequestInfo
+}
+
+type OsInfo struct {
+	Hostname string
+	Os       string
+	Arch     string
+}
+
+type RuntimeInfo struct {
+	GoVersion    string
+	GoroutineNum int
+	CpuNum       int
+	Uptime       int64
+}
+
+type MemoryInfo struct {
+	Alloc      uint64
+	TotalAlloc uint64
+	Sys        uint64
+	NumGC      uint32
+}
+
+type CpuInfo struct {
+	Available     bool
+	UsagePercent  float64
+	UserSeconds   float64
+	SystemSeconds float64
+}
+
+type DiskInfo struct {
+	Available bool
+	Total     uint64
+	Used      uint64
+	Free      uint64
+	Message   string
+}
+
+type NetworkInfo struct {
+	Available     bool
+	ReceivedBytes uint64
+	SentBytes     uint64
+	Message       string
+}
+
+type DatabaseInfo struct {
+	Available       bool
+	OpenConnections int
+	InUse           int
+	Idle            int
+	WaitCount       int64
+	WaitDurationMs  int64
+	MaxOpen         int
+	Message         string
+}
+
+type RedisInfo struct {
+	Available bool
+	LatencyMs int64
+	Message   string
+}
+
+type SlowRequestInfo struct {
+	Available   bool
+	ThresholdMs int
+	Count       int
+	Items       []SlowRequestItem
+	Message     string
+}
+
+type SlowRequestItem struct {
+	Method    string
+	Url       string
+	Status    int
+	Duration  int
+	Username  string
+	CreatedAt string
+}
+
+type SystemCronLogListInput struct {
+	Page     int
+	PageSize int
+	Status   int
+	TaskName string
+}
+
+type SystemCronLogItem struct {
+	Id           int64
+	TenantId     string
+	TaskName     string
+	InvokeTarget string
+	Status       int
+	Error        string
+	Duration     int
+	StartedAt    string
+	FinishedAt   string
+	RetryOf      int64
+}
+
+type SystemCronLogListOutput struct {
+	Items []SystemCronLogItem
+	Total int
+}
+
+type SystemMigrationListInput struct {
+	Page     int
+	PageSize int
+	Status   string
+	TenantId string
+}
+
+type SystemMigrationItem struct {
+	TenantId   string
+	SchemaName string
+	Version    string
+	Status     string
+	Error      string
+	AppliedAt  string
+	UpdatedAt  string
+}
+
+type SystemMigrationListOutput struct {
+	Items []SystemMigrationItem
+	Total int
+}
+
+type SystemStorageOutput struct {
+	Driver    string
+	FileCount int64
+	TotalSize int64
+}
+
+type PlatformAuditListInput struct {
+	Page      int
+	PageSize  int
+	Module    string
+	Action    string
+	TargetId  string
+	TraceId   string
+	BeginTime string
+	EndTime   string
+}
+
+type PlatformAuditItem struct {
+	Id         string
+	Module     string
+	Action     string
+	TargetId   string
+	ActorId    int64
+	ActorName  string
+	TraceId    string
+	BeforeData string
+	AfterData  string
+	CreatedAt  string
+}
+
+type PlatformAuditListOutput struct {
+	Items []PlatformAuditItem
+	Total int
+}

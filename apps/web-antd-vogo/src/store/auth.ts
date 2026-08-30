@@ -1,25 +1,25 @@
-import type { Recordable, UserInfo } from "@vben/types";
+import type { Recordable, UserInfo } from '@vben/types';
 
-import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 
-import { LOGIN_PATH } from "@vben/constants";
-import { preferences } from "@vben/preferences";
-import { resetAllStores, useAccessStore, useUserStore } from "@vben/stores";
+import { LOGIN_PATH } from '@vben/constants';
+import { preferences } from '@vben/preferences';
+import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
 
-import { notification } from "ant-design-vue";
-import { defineStore } from "pinia";
+import { notification } from 'ant-design-vue';
+import { defineStore } from 'pinia';
 
-import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from "#/api";
-import { $t } from "#/locales";
+import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
+import { $t } from '#/locales';
 
-export const useAuthStore = defineStore("auth", () => {
+export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
   const userStore = useUserStore();
   const router = useRouter();
 
   const loginLoading = ref(false);
-  const forcePasswordPath = "/profile?tab=password&forcePassword=1";
+  const forcePasswordPath = '/profile?tab=password&forcePassword=1';
 
   /**
    * 异步处理登录操作
@@ -63,9 +63,9 @@ export const useAuthStore = defineStore("auth", () => {
 
         if (userInfo?.realName) {
           notification.success({
-            description: `${$t("authentication.loginSuccessDesc")}:${userInfo?.realName}`,
+            description: `${$t('authentication.loginSuccessDesc')}:${userInfo?.realName}`,
             duration: 3,
-            message: $t("authentication.loginSuccess"),
+            message: $t('authentication.loginSuccess'),
           });
         }
       }
@@ -79,11 +79,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   async function logout(redirect: boolean = true) {
-    try {
-      await logoutApi();
-    } catch {
-      // 不做任何处理
-    }
+    await logoutApi();
     resetAllStores();
     accessStore.setLoginExpired(false);
 

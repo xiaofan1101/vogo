@@ -6,11 +6,14 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+	"github.com/gogf/gf/v2/net/ghttp"
+
 	configv1 "vogo/api/api/config/v1"
+	"vogo/internal/consts"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
-
-	"github.com/gogf/gf/v2/net/ghttp"
 )
 
 var Config = cConfig{}
@@ -83,8 +86,8 @@ func (c *cConfig) Notifications(ctx context.Context, req *configv1.Notifications
 	if err != nil {
 		return nil, err
 	}
-	var input []configv1.ClientNotification
-	if err = json.Unmarshal([]byte(req.Notifications), &input); err != nil {
+	input, err := parseClientNotifications(req.Notifications)
+	if err != nil {
 		return nil, err
 	}
 	notifications := make([]model.ConfigCenterClientNotification, 0, len(input))
@@ -124,9 +127,17 @@ func parseClientLabels(value string) (map[string]string, error) {
 		return labels, nil
 	}
 	if err := json.Unmarshal([]byte(value), &labels); err != nil {
-		return nil, err
+		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "labels 必须是 JSON 对象")
 	}
 	return labels, nil
+}
+
+func parseClientNotifications(value string) ([]configv1.ClientNotification, error) {
+	var notifications []configv1.ClientNotification
+	if err := json.Unmarshal([]byte(value), &notifications); err != nil {
+		return nil, gerror.WrapCode(gcode.New(consts.CodeParamInvalid, "", nil), err, "notifications 格式无效")
+	}
+	return notifications, nil
 }
 
 func setClientCacheHeaders(r *ghttp.Request, releaseKey string) {

@@ -14,15 +14,27 @@ var TenantBackup = cTenantBackup{}
 type cTenantBackup struct{}
 
 func (c *cTenantBackup) List(ctx context.Context, req *v1.TenantBackupListReq) (res *v1.TenantBackupListRes, err error) {
-	return service.TenantBackup().List(ctx, req)
+	output, err := service.TenantBackup().List(ctx, tenantBackupListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return tenantBackupListResponse(output), nil
 }
 
 func (c *cTenantBackup) Export(ctx context.Context, req *v1.TenantBackupExportReq) (res *v1.TenantBackupExportRes, err error) {
-	return service.TenantBackup().Export(ctx, req)
+	output, err := service.TenantBackup().Export(ctx, tenantBackupExportInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return tenantBackupExportResponse(output), nil
 }
 
 func (c *cTenantBackup) Restore(ctx context.Context, req *v1.TenantBackupRestoreReq) (res *v1.TenantBackupRestoreRes, err error) {
-	return service.TenantBackup().Restore(ctx, req)
+	output, err := service.TenantBackup().Restore(ctx, tenantBackupRestoreInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return tenantBackupRestoreResponse(output), nil
 }
 
 func (c *cTenantBackup) Download(ctx context.Context, req *v1.TenantBackupDownloadReq) (res *v1.TenantBackupDownloadRes, err error) {

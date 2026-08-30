@@ -7,9 +7,25 @@
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS public;
-GRANT ALL ON SCHEMA public TO public;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
 
 SELECT set_config('app.tenant_id', 'default', false);
+
+-- Server 运行账号与初始化/迁移管理账号分离。默认密码仅用于本地开发，生产部署必须覆盖。
+DO $vogo_app_role$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'vogo_app') THEN
+        CREATE ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '123456';
+    END IF;
+END
+$vogo_app_role$;
+ALTER ROLE vogo_app LOGIN NOSUPERUSER NOBYPASSRLS;
+DO $vogo_app_database$
+BEGIN
+    EXECUTE format('GRANT CONNECT, CREATE ON DATABASE %I TO vogo_app', current_database());
+END
+$vogo_app_database$;
 
 -- public.cron_distributed_lock
 CREATE TABLE public.cron_distributed_lock (
@@ -458,5 +474,10 @@ INSERT INTO public.tenant (id, name, schema_mode, schema_name, db_host, status, 
 VALUES
   ('default', '默认租户', 'shared', 'shared', NULL, 1, NULL, NOW(), NOW(), NULL, NULL, NULL, NULL, NULL, NULL, '{}', NULL, 7, 0, NULL, NULL, NULL, NULL, 'active', NULL, NULL, '');
 
+GRANT USAGE ON SCHEMA public TO vogo_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vogo_app;
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO vogo_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app;
 
 COMMIT;

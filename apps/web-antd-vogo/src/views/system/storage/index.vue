@@ -45,9 +45,6 @@ onMounted(loadData);
           <a-descriptions-item :label="$t('system.texts.storageUsed')">
             {{ formatSize(storage?.totalSize ?? 0) }}
           </a-descriptions-item>
-          <a-descriptions-item :label="$t('system.texts.publicPath')">
-            {{ storage?.publicPrefix ?? '-' }}
-          </a-descriptions-item>
         </a-descriptions>
       </a-card>
     </a-spin>

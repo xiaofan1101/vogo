@@ -5,8 +5,8 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 
-	v1 "vogo/api/admin/system"
 	"vogo/internal/dao"
+	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/utility"
 )
@@ -20,7 +20,7 @@ func Post() *sPost {
 }
 
 // List 获取岗位分页列表
-func (s *sPost) List(ctx context.Context, req *v1.PostListReq) (*v1.PostListRes, error) {
+func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.PostListOutput, error) {
 	buildModel := func() *gdb.Model {
 		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -38,7 +38,7 @@ func (s *sPost) List(ctx context.Context, req *v1.PostListReq) (*v1.PostListRes,
 	}
 	offset := (req.Page - 1) * req.PageSize
 
-	var result []v1.PostItem
+	var result []model.PostItem
 	if err := buildModel().
 		Fields("id,name,code,status,sort,remark,created_at").
 		Order("sort ASC, id ASC").
@@ -47,14 +47,14 @@ func (s *sPost) List(ctx context.Context, req *v1.PostListReq) (*v1.PostListRes,
 		return nil, err
 	}
 	if result == nil {
-		result = []v1.PostItem{}
+		result = []model.PostItem{}
 	}
 
-	return &v1.PostListRes{Items: result, Total: total}, nil
+	return &model.PostListOutput{Items: result, Total: total}, nil
 }
 
 // Edit 创建或更新岗位
-func (s *sPost) Edit(ctx context.Context, req *v1.PostEditReq) error {
+func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 	if req.Id > 0 {
 		_, err := dao.AdminPost.Ctx(ctx).
 			Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)}).

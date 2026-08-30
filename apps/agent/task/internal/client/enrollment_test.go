@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"net"
 	"net/http"
@@ -23,6 +24,90 @@ import (
 
 	"vogo-task-agent/internal/config"
 )
+
+type enrollmentRetryTestLogger struct {
+	errors []error
+	delays []string
+}
+
+func (*enrollmentRetryTestLogger) Debug(string, ...any) {}
+func (*enrollmentRetryTestLogger) Info(string, ...any)  {}
+func (*enrollmentRetryTestLogger) Error(string, ...any) {}
+
+func (l *enrollmentRetryTestLogger) Warn(_ string, arguments ...any) {
+	for index := 0; index+1 < len(arguments); index += 2 {
+		switch arguments[index] {
+		case "error":
+			if value, ok := arguments[index+1].(error); ok {
+				l.errors = append(l.errors, value)
+			}
+		case "retryAfter":
+			if value, ok := arguments[index+1].(string); ok {
+				l.delays = append(l.delays, value)
+			}
+		}
+	}
+}
+
+func TestWaitForCredentialsRetriesWithOriginalErrorUntilReady(t *testing.T) {
+	original := errors.New("client certificate CA is not configured")
+	logger := &enrollmentRetryTestLogger{}
+	attempts := 0
+	err := waitForCredentials(context.Background(), time.Millisecond, 2*time.Millisecond, logger, func(context.Context) error {
+		attempts++
+		if attempts < 3 {
+			return original
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if attempts != 3 {
+		t.Fatalf("credential attempts=%d want=3", attempts)
+	}
+	if len(logger.errors) != 2 || !errors.Is(logger.errors[0], original) || !errors.Is(logger.errors[1], original) {
+		t.Fatalf("retry logs lost the original error: %#v", logger.errors)
+	}
+	if len(logger.delays) != 2 || logger.delays[0] != "1ms" || logger.delays[1] != "2ms" {
+		t.Fatalf("retry delays=%v want=[1ms 2ms]", logger.delays)
+	}
+}
+
+func TestWaitForCredentialsStopsPromptlyWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- waitForCredentials(ctx, time.Hour, time.Hour, &enrollmentRetryTestLogger{}, func(context.Context) error {
+			close(started)
+			return errors.New("Server unavailable")
+		})
+	}()
+	<-started
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled retry returned %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("credential retry ignored context cancellation")
+	}
+}
+
+func TestCredentialEnrollmentRetryBoundsAvoidBusyLoop(t *testing.T) {
+	cfg := config.Default().Server
+	cfg.ReconnectMin = 100 * time.Millisecond
+	cfg.ReconnectMax = 2 * time.Second
+	minimum, maximum := credentialEnrollmentRetryBounds(cfg)
+	if minimum != time.Second || maximum != 5*time.Second {
+		t.Fatalf("retry bounds=%s..%s want=1s..5s", minimum, maximum)
+	}
+	if nextCredentialEnrollmentRetry(4*time.Second, maximum) != maximum || nextCredentialEnrollmentRetry(maximum, maximum) != maximum {
+		t.Fatal("credential retry did not cap exponential backoff")
+	}
+}
 
 func TestEnsureCredentialsKeepsExistingProvisionedIdentity(t *testing.T) {
 	directory := t.TempDir()

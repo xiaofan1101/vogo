@@ -1,5 +1,5 @@
 {
-  "title": "Agent 管理",
+  "title": "Agent中心",
   "common": {
     "actions": "操作",
     "agentType": "Agent 类型",
@@ -75,7 +75,7 @@
     "runtime": "运行信息",
     "serverNode": "承载 Server 节点",
     "slots": "可用 / 总槽位",
-    "title": "Agent 节点"
+    "title": "Agent管理"
   },
   "configuration": {
     "activation": "首次接入方式",

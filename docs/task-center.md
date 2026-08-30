@@ -1,8 +1,8 @@
-# 任务中心与 Agent 管理
+# 任务中心与 Agent中心
 
 ## 架构边界
 
-任务中心负责 Task Agent 的任务定义、调度默认值、远程运行配置、执行记录、日志、重试和告警，不再维护“执行器组”或内嵌执行器。实际执行能力由独立发布的 `apps/agent/task` 提供；通用连接、接入安全、证书和诊断能力归 Agent 管理模块。
+任务中心负责 Task Agent 的任务定义、调度默认值、远程运行配置、执行记录、日志、重试和告警，不再维护“执行器组”或内嵌执行器。实际执行能力由独立发布的 `apps/agent/task` 提供；通用连接、接入安全、证书和诊断能力归 Agent中心模块。
 
 每个租户可以创建多个运行环境。运行环境是 Agent、任务和证书的强隔离边界：一个运行环境只属于一个租户，Agent 只能领取同一租户、同一运行环境的任务。创建租户时会在同一事务中创建 `default` 运行环境及 Task Agent 默认配置。
 
@@ -19,10 +19,10 @@ flowchart LR
 职责划分：
 
 - 任务中心：概览、任务、Task Agent 默认执行策略与远程配置、执行记录、日志、结果、重试、告警规则与告警投递记录。
-- Agent 管理 / 运行环境：租户管理员通过租户内接口自动绑定当前租户，不接收外部 `tenantId`；平台管理员通过独立平台接口显式选择目标租户后新增、启停和删除环境。
-- Agent 管理 / Agent 节点：展示自动接入的 Agent 节点，并管理待审核批准、状态、排空和连接；不在服务端手工创建节点或私钥。
-- Agent 管理 / Agent 配置：按“运行环境 + Agent 类型”管理自动签发 CA、证书有效期、一次性接入票据和需要加密/KMS 解密的敏感配置；同时管理环境 CA，不承载具体 Agent 类型的业务执行策略。
-- Agent 管理 / 性能诊断：查看 Agent 上报的 CPU、内存、磁盘、Go 运行时、任务、队列、重连与 WSS RTT 指标。
+- Agent中心 / 运行环境：租户管理员通过租户内接口自动绑定当前租户，不接收外部 `tenantId`；平台管理员通过独立平台接口显式选择目标租户后新增、启停和删除环境。
+- Agent中心 / Agent管理：展示自动接入的 Agent 节点，并管理待审核批准、状态、排空和连接；不在服务端手工创建节点或私钥。
+- Agent中心 / Agent 配置：按“运行环境 + Agent 类型”管理自动签发 CA、证书有效期、一次性接入票据和需要加密/KMS 解密的敏感配置；同时管理环境 CA，不承载具体 Agent 类型的业务执行策略。
+- Agent中心 / 性能诊断：查看 Agent 上报的 CPU、内存、磁盘、Go 运行时、任务、队列、重连与 WSS RTT 指标。
 - `apps/agent/task`：实现 command、shell、Python、Node.js、PHP、PowerShell 和 HTTP Handler，并负责租约、日志、结果、本地持久化与优雅排空。
 
 ## 任务调度
@@ -51,18 +51,18 @@ flowchart LR
 - `diagnosticIntervalSeconds`：Agent 性能采集间隔。
 - `diagnosticRetentionDays`：诊断数据保留天数，范围 1–365，默认 30 天。
 
-“Agent 管理 / Agent 配置”包含：
+“Agent中心 / Agent 配置”包含：
 
 - 自动签发客户端证书所使用的 CA、证书有效期（1–3650 天，默认 90 天）和短期一次性 Agent 接入票据。
 - 敏感运行配置：按配置键选择 `plaintext` 或六种云 KMS 密文来源，并在 UI 维护 KMS 参数与云认证方式。
 
-两处 UI 在内部维护同一条“运行环境 + Agent 类型”配置记录，但 API 和权限彼此隔离：任务中心只能修改 Task 执行字段及公开 JSON，Agent 管理只能修改接入、证书和敏感字段，任一侧保存都保留另一侧字段。Agent 通过独立 `config` 通道按 revision 拉取配置。Server 在响应 `config.get` 前解密敏感配置，并只把解密后的运行值放入保留字段 `__vogoRuntimeSecrets`；Agent 不加载云 SDK，也不会收到 KMS 密文、云认证材料或 Server 根密钥。
+两处 UI 在内部维护同一条“运行环境 + Agent 类型”配置记录，但 API 和权限彼此隔离：任务中心只能修改 Task 执行字段及公开 JSON，Agent中心只能修改接入、证书和敏感字段，任一侧保存都保留另一侧字段。Agent 通过独立 `config` 通道按 revision 拉取配置。Server 在响应 `config.get` 前解密敏感配置，并只把解密后的运行值放入保留字段 `__vogoRuntimeSecrets`；Agent 不加载云 SDK，也不会收到 KMS 密文、云认证材料或 Server 根密钥。
 
 Task Agent 会把同一 revision 中的诊断间隔、环境总并发上限、Handler/命令白名单、HTTP 限制、运行限制和运行时密钥作为一个整体校验并热更新；任一字段无效时整版拒绝并继续使用上一版。首次启动尚未成功应用一个有效 revision 时，Agent 上报零可用槽位且不领取任务。环境的 `maxConcurrency` 是 Server 对该环境全部 Task Agent 的总调度上限；单节点实际并发为“环境上限与该 Agent 二进制内置 `agent.slots` 的较小值”，不会因远程配置扩大本地安全上限。Server 每 10 分钟按租户、运行环境分批清理过期诊断样本。
 
 ## mTLS 与 CA 配置
 
-平台管理员在前端“Agent 管理 / Agent 配置 / Gateway 服务端证书”保存完整 Server 证书链和私钥。私钥由 Agent Manager AES 根密钥加密入库且不会回显；管理 Server 即使尚未配置证书也能启动，Agent Gateway 会保持未就绪，待证书保存并校验通过后再开始监听。运行中的 Gateway 会原子热换证书，其他 Server 实例每 30 秒从共享数据库检查并加载新版本；刷新失败时继续使用上一张有效证书，监听端口的瞬时冲突或 WSS 服务异常退出也会在同一刷新周期自动重试。`agentManager.tls.certFile/keyFile` 是数据库证书尚未配置或记录暂时无法读取时的部署文件回退。
+平台管理员在前端“Agent中心 / Agent 配置 / Gateway 服务端证书”保存完整 Server 证书链和私钥。私钥由 Agent Manager AES 根密钥加密入库且不会回显；管理 Server 即使尚未配置证书也能启动，Agent Gateway 会保持未就绪，待证书保存并校验通过后再开始监听。运行中的 Gateway 会原子热换证书，其他 Server 实例每 30 秒从共享数据库检查并加载新版本；刷新失败时继续使用上一张有效证书，监听端口的瞬时冲突或 WSS 服务异常退出也会在同一刷新周期自动重试。`agentManager.tls.certFile/keyFile` 是数据库证书尚未配置或记录暂时无法读取时的部署文件回退。
 
 Server 只能验证上传链本身、私钥匹配和 `serverAuth` 用途，无法读取已经交付出去的 Agent 二进制。因此部署人员必须把 UI 展示的根证书 SHA-256 指纹与实际编入 Agent 模板的 `server-ca.crt` 逐字核对。用于验证和签发 Agent 客户端证书的 CA 则在同一页面按运行环境保存：
 
@@ -87,7 +87,7 @@ Server 只能验证上传链本身、私钥匹配和 `serverAuth` 用途，无�
 2. 在“Agent 配置 / 证书 CA”新增 CA，提交 CA 证书 PEM 和 CA 私钥 PEM。私钥只允许写入，不会在列表、详情或日志中回显。
 3. 编辑该环境的 Agent 接入配置，选择自动签发 CA，并设置 1–3650 天的证书有效期。
 4. 点击 Agent 配置行的“下载 Agent”，选择 OS、架构和首次接入方式。选择“一次性票据”时，Server 即时签发票据并只追加到本次下载二进制的末尾；选择“人工审批”时不追加票据。
-5. Agent 启动后先读取二进制内置的共享 SaaS 地址与 Server 根 CA，再读取末尾的租户、运行环境和可选票据；随后在本地生成 ECDSA P-256 私钥和 CSR，通过 `POST /api/v1/agent/enroll` 接入。有效票据使节点直接可用；无票据则创建 `pending` 节点，必须在“Agent 节点”页面批准。两种方式都只返回节点专属 Bearer Token 和客户端证书，CA 私钥与 Agent 私钥不会通过网络下发。
+5. Agent 启动后先读取二进制内置的共享 SaaS 地址与 Server 根 CA，再读取末尾的租户、运行环境和可选票据；随后在本地生成 ECDSA P-256 私钥和 CSR，通过 `POST /api/v1/agent/enroll` 接入。有效票据使节点直接可用；无票据则创建 `pending` 节点，必须在“Agent管理”页面批准。两种方式都只返回节点专属 Bearer Token 和客户端证书，CA 私钥与 Agent 私钥不会通过网络下发。
 6. Agent 将私钥、客户端证书和节点 Bearer Token 原子写入本地数据目录，然后建立六条 mTLS WSS 通道。运行中的 Agent 会持续检查证书有效期，在续期窗口内使用同一私钥重新申请证书，原子换证后主动重连六条通道，不需要重启进程。
 
 带票据下载会先使用无票据 footer 完整预检模板；签发后若最终构包或响应对象构造失败，Server 会补偿撤销该票据。HTTP 响应写入与数据库状态无法组成同一事务：如果安装包已构造成功、但连接在传输中断开，Server 无法可靠判断客户端是否收到文件，票据会保持有效直到被使用或自然过期。因此下载出的带票据二进制必须作为敏感交付物处理；传输失败时不能假设前一次票据已自动撤销，应先确保旧文件和传输通道受控，必要时等待其短有效期过期后再下载新包。
@@ -114,7 +114,7 @@ HA 根密钥轮换必须分三次滚动发布：先让所有 Server 仍以旧密
 
 ### 错误日志与排查
 
-任务中心和 Agent 管理在 Server 边界统一记录失败：管理 API 会记录 path、traceId、错误码和完整错误链；WSS 会记录租户、运行环境、Agent 类型、Agent ID、通道、连接、消息类型和完整错误链；网关启动、停止、控制命令泵和诊断数据清理等异步失败也会记录。云 KMS 官方 SDK 返回的 provider、错误类型、请求 ID 和被包装的原始 cause 会保留在 Server 日志中，便于按 traceId 或 Agent 连接上下文排查。
+任务中心和 Agent中心在 Server 边界统一记录失败：管理 API 会记录 path、traceId、错误码和完整错误链；WSS 会记录租户、运行环境、Agent 类型、Agent ID、通道、连接、消息类型和完整错误链；网关启动、停止、控制命令泵和诊断数据清理等异步失败也会记录。云 KMS 官方 SDK 返回的 provider、错误类型、请求 ID 和被包装的原始 cause 会保留在 Server 日志中，便于按 traceId 或 Agent 连接上下文排查。
 
 “完整错误链”只用于 Server 日志。写入前会统一脱敏密码、Bearer Token、AK/SK、云认证材料、签名、私钥、KMS 密文和 SQL 字面量；UI 和 Agent wire 仍只收到安全业务错误或通用内部错误，不会返回第三方 SDK 原文。排查时查看 `apps/server/logs/` 及部署平台采集的 Server 标准日志，不要在前端响应或 Agent 本地配置中寻找云 SDK 原始错误。
 
@@ -146,12 +146,12 @@ Agent 完成回调和日志会先写入容量受限的本地持久化队列。�
 Task Agent 与 Server 分别编译、分别发布；Server 不嵌入或启动 Agent。基本流程：
 
 1. 设置 Server 的 `agentManager.enabled=true`、网关监听地址和加密主密钥来源；Server TLS 证书可使用部署文件回退，也可在管理 Server 启动后由平台管理员上传。
-2. 启动 Server，在 Agent 管理 UI 上传并核对 Gateway 服务端证书根指纹，再完成环境、客户端 CA、配置和证书有效期；无人值守部署使用一次性接入票据，人工审核部署则不需要票据。
+2. 启动 Server，在 Agent中心 UI 上传并核对 Gateway 服务端证书根指纹，再完成环境、客户端 CA、配置和证书有效期；无人值守部署使用一次性接入票据，人工审核部署则不需要票据。
 3. 在“Agent 配置”按目标 OS/架构下载环境专属二进制；无需外部 Agent 配置文件。共享 SaaS WSS 地址和 Server 根 CA 已在发布时内嵌，租户、环境和可选票据位于二进制末尾。
 4. 执行 `vogo-agent-task -health-check`，再启动常驻进程。首次运行会在本地数据目录生成稳定机器/Agent ID、客户端私钥/证书和节点 Token。
 5. 滚动发布前在 UI 排空节点，等待运行中任务结束后再停止进程。
 
-也可从仓库根目录使用 `scripts/vogo/vogo.sh`。直接执行或使用 `run` 时进入本地开发模式：通过 `gf run` 启动 Server、通过 `pnpm dev:antd-vogo` 启动支持热更新的前端，并启动 `.vogo/runtime/agents` 中的全部环境专属 Agent。`build/package` 才执行生产构建，将前端通过 GoFrame 资源打包进 Server 二进制；生产构建应显式提供 Agent 基础配置、CA 和目标平台，发布包不包含 Server 配置、Bearer Token、CA 私钥或客户端私钥。
+也可从仓库根目录使用 `scripts/vogo/vogo.sh`。直接执行或使用 `run` 时，脚本会编译前端并通过 GoFrame 将它嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent；每个本地 Agent 会追加 `tenantId=default`、`environment=default` 且无一次性票据的 footer。所有产物写入仓库根 `.dev` 后启动，`status/stop` 通过 `.dev/runtime` 管理进程。本地默认生成并使用隔离的 `.dev/pki` localhost 证书；首次仍需在 Agent 配置 UI 导入并绑定客户端签发 CA。CA 尚未就绪时 Agent 会保持运行并退避重试；无票据接入成功后节点保持 `pending`，需要人工批准后才可用。`build/package` 仍执行生产构建并输出到 `dist/vogo`；生产构建应显式提供 Agent 基础配置、CA 和目标平台，发布包不包含 Server 配置、Bearer Token、CA 私钥或客户端私钥。
 
 Gateway 服务端证书会通过共享数据库在 Server 实例间同步，但在线连接目录仍只保存在单个 Server 进程内存中。因此 Agent 网关目前是单专用节点，不提供连接层 Active-Active HA；管理页只展示当前网关进程持有的连接。若要多网关节点，需要增加共享连接目录与跨节点消息转发，或使用能保留已验证 mTLS 身份的专用网关。
 

@@ -1,5 +1,5 @@
 {
-  "title": "Agent Management",
+  "title": "Agent Center",
   "common": {
     "actions": "Actions",
     "agentType": "Agent Type",
@@ -75,7 +75,7 @@
     "runtime": "Runtime",
     "serverNode": "Serving Server Node",
     "slots": "Available / Total Slots",
-    "title": "Agent Nodes"
+    "title": "Agent Management"
   },
   "configuration": {
     "activation": "Initial Enrollment",

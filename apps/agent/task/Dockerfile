@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # Build this image with an environment-specific binary downloaded from
-# Agent Management. The input binary already contains the immutable SaaS
+# Agent Center. The input binary already contains the immutable SaaS
 # gateway/Server CA resources and its tenant bootstrap footer; this image never
 # compiles or mutates it.
 

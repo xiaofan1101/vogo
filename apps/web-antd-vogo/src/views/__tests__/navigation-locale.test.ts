@@ -73,6 +73,10 @@ describe('navigation localization', () => {
     }
     expect(en.UserDelete).toBe('Delete User');
     expect(en.JobCenterAlertManage).toBe('Manage Alert Rules and Failed Retries');
+    expect(zh.AgentManager).toBe('Agent中心');
+    expect(en.AgentManager).toBe('Agent Center');
+    expect(zh.AgentNodes).toBe('Agent管理');
+    expect(en.AgentNodes).toBe('Agent Management');
   });
 
   it('localizes built-in titles reactively and preserves custom menu titles', async () => {

@@ -69,7 +69,10 @@ func runAgent(ctx context.Context, parser *gcmd.Parser) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := client.EnsureCredentials(ctx, cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID); err != nil {
+	if err := client.WaitForCredentials(ctx, cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID, logger); err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
 		return gerror.Wrap(err, "enroll Agent credentials")
 	}
 	api, err := client.New(cfg.Server, cfg.Agent.TenantID, cfg.Agent.Environment, cfg.Agent.MachineID, cfg.Agent.ID, logger)

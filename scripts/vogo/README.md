@@ -1,9 +1,10 @@
 # Vogo 统一构建与调试
 
 `scripts/vogo/vogo.sh` 是 Server、`web-antd-vogo` 和 Agent 的统一构建、启动与停止入口。脚本只管理自己在
-`.vogo/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。默认启动为本地开发模式：
-Server 使用 `gf run`，前端使用 `pnpm dev:antd-vogo` 并保留 Vite 热更新。`build` 和 `package`
-才执行生产构建，将前端通过 GoFrame 资源打包到 Server 二进制中。
+`.dev/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。无参数或 `run`
+会编译前端，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent，
+然后从仓库根目录 `.dev` 统一启动。`build` 和 `package` 仍是生产构建，产物输出到
+`dist/vogo`。
 
 ## 命令
 
@@ -17,10 +18,10 @@ Server 使用 `gf run`，前端使用 `pnpm dev:antd-vogo` 并保留 Vite 热更
 # 构建后生成 dist/vogo/packages/vogo-<build-id>-<os>-<arch>.tar.gz
 ./scripts/vogo/vogo.sh package
 
-# 开发模式：gf run Server + pnpm dev 前端 + 全部环境专属 Agent
+# 本地调试：构建并启动 .dev 中的 Server+前端和当前平台全部 Agent
 ./scripts/vogo/vogo.sh
 
-# run 是兼容别名
+# run 是上述默认行为的显式别名
 ./scripts/vogo/vogo.sh run
 
 # 查看状态或停止上述全部进程
@@ -32,7 +33,7 @@ Server 使用 `gf run`，前端使用 `pnpm dev:antd-vogo` 并保留 Vite 热更
 `pnpm package:vogo`、`pnpm run:vogo`、`pnpm status:vogo` 和
 `pnpm stop:vogo`。
 
-`build` 会执行以下工作：
+`build` 和 `package` 面向生产发布。`build` 会执行以下工作：
 
 1. 通过 `@vben/web-antd-vogo` 的现有 Vite 构建生成 `/admin/` 前端产物。
 2. 将前端临时放入标准 `resource/public/admin` 资源树，通过 GoFrame `gf pack` 生成临时
@@ -50,9 +51,9 @@ Server 使用 `gf run`，前端使用 `pnpm dev:antd-vogo` 并保留 Vite 热更
 新 Agent 使用 `apps/agent/<agent-name>/go.mod` 和目录根 `main.go`，并提供同样的
 GoFrame 资源入口，脚本即可发现；共享模块不会成为可执行模板。
 
-无参数或 `run` 不依赖 `dist/vogo/current` 中的 Server 发布产物，可直接从源码启动前后端。
-如果需要在本地 UI 下载 Agent，仍需要先通过 `build` 产生 Agent 基础模板，或用
-`VOGO_AGENT_TEMPLATE_DIR` 指向已有模板目录。生产发布应显式设置
+无参数或 `run` 不依赖 `dist/vogo/current` 中的发布产物；它会在 `.dev/server`、
+`.dev/templates` 和 `.dev/agents` 中重新生成当前平台的本地调试产物。每个可运行 Agent 都会在模板末尾追加
+`tenantId=default`、`environment=default` 且不包含一次性票据的 footer。生产发布应显式设置
 `VOGO_AGENT_BASE_CONFIG`、`VOGO_AGENT_SERVER_CA` 和 `VOGO_AGENT_TARGETS` 后执行 `build` 或 `package`。
 
 ## 生成 Agent mTLS PKI
@@ -70,12 +71,12 @@ GoFrame 资源入口，脚本即可发现；共享模块不会成为可执行模
 `--force`。可通过 `--out-dir` 指定私有目录，通过 `--ca-days` 和
 `--server-days` 设置 1–3650 天的有效期。脚本生成：
 
-- `server-fullchain.crt`、`server.key`：由平台管理员上传到“Agent 管理 / Agent 配置 /
+- `server-fullchain.crt`、`server.key`：由平台管理员上传到“Agent中心 / Agent 配置 /
   Gateway 服务端证书”；也可分别配置到 Server 的 `agentManager.tls.certFile/keyFile`
   作为数据库尚未配置证书时的部署回退。
 - `server-ca.crt`：通过 `VOGO_AGENT_SERVER_CA` 在发布构建时直接编入 Agent 模板；
   固定基础配置中的 `server.tls.serverName` 必须匹配生成证书时设置的 DNS SAN。
-- `agent-client-ca.crt`、`agent-client-ca.key`：在“Agent 管理 / Agent 配置 /
+- `agent-client-ca.crt`、`agent-client-ca.key`：在“Agent中心 / Agent 配置 /
   证书 CA”中导入。CA 私钥写入后由 Server 加密保存，不会回显。
 - `server-ca.key`：只用于重新签发网关证书，应离线或交由部署 Secret 管理，不提供给
   Server 运行进程或 Agent。
@@ -85,7 +86,7 @@ GoFrame 资源入口，脚本即可发现；共享模块不会成为可执行模
 
 ## 构建、运行配置和密钥边界
 
-生产构建前准备共享 Agent 资源；开发运行前只需准备 Server 配置：
+生产构建前准备共享 Agent 资源；本地调试则直接构建到 `.dev`：
 
 ```bash
 export VOGO_AGENT_BASE_CONFIG=/absolute/path/to/immutable-agent-config.yaml
@@ -95,11 +96,7 @@ export VOGO_AGENT_TARGETS='linux/amd64 linux/arm64 windows/amd64 windows/arm64'
 
 export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 
-# 将从管理端下载的本机平台 Agent 成品放到运行目录
-mkdir -p .vogo/runtime/agents
-install -m 0555 /path/to/downloaded/vogo-agent-* .vogo/runtime/agents/
-
-# 开发模式启动 Server、Vite 前端和运行目录内的全部 Agent
+# 构建 Server+内嵌前端、当前平台全部 Agent，然后从 .dev 启动
 ./scripts/vogo/vogo.sh
 ```
 
@@ -109,55 +106,69 @@ install -m 0555 /path/to/downloaded/vogo-agent-* .vogo/runtime/agents/
   禁止包含 `tenantId`、运行环境、一次性票据、长期 Bearer Token 或 `caFile`。
 - `VOGO_SERVER_CONFIG` 是包含 `config.yaml` 的 GoFrame 配置目录（`GF_GCFG_PATH` 只接受目录）。运行 Server
   时，需要在该运行时配置中启用 `agentManager.enabled` 并提供 `agentManager.encryption` 主密钥来源。
-  管理 Server 可以在没有 Gateway 证书时先启动；平台管理员随后在 Agent 管理 UI 上传服务端
+  管理 Server 可以在没有 Gateway 证书时先启动；平台管理员随后在 Agent中心 UI 上传服务端
   Fullchain 和私钥并核对根指纹，客户端 CA 则按运行环境保存。文件证书仅作为启动回退。
-- Server 通过 `VOGO_AGENT_TEMPLATE_DIR` 读取 Agent 基础模板；未设置时默认指向
-  `dist/vogo/current/agents`。开发环境若尚未构建发布产物，前后端仍可启动，但下载 Agent 前必须补齐该模板目录。
-  管理员在 UI 选择 Agent 配置、OS、架构和接入方式后，Server 在模板末尾追加
+- 生产 Server 通过 `VOGO_AGENT_TEMPLATE_DIR` 读取 Agent 基础模板；未设置时默认指向
+  `dist/vogo/current/agents`。管理员在 UI 选择 Agent 配置、OS、架构和接入方式后，Server 在模板末尾追加
   `tenantId + environment + 可选一次性票据` 并下载。基础模板自身不能启动。
-- 无参数执行脚本会用 `gf run apps/server/main.go` 启动 Server，用
-  `pnpm dev:antd-vogo` 启动 Vite 前端。前端默认端口为 `5666`，`/api` 请求代理到本地 Server 的 `8888` 端口。
-  随后脚本启动 `VOGO_AGENT_RUN_DIR` 中全部名称匹配 `vogo-agent-*` 且具有执行权限的成品 Agent。
-  `VOGO_AGENT_RUN_DIR` 默认为 `.vogo/runtime/agents`。首次没有成品 Agent 时 Server 仍会启动并提示下载位置，
-  从管理端下载后放入该目录，再执行 `stop` 和无参数启动即可纳入统一管理。
+- 无参数或 `run` 会先构建前端，使用 GoFrame `gf pack` 将前端嵌入 `.dev/server/vogo-server`；
+  再编译当前 `GOOS/GOARCH` 的全部可执行 Agent 模板，并在末尾追加
+  `default/default` 且无一次性票据的 footer，成品写入 `.dev/agents`。Server 读取
+  `.dev/templates` 作为本地下载模板目录。
+- 本地开发默认使用隔离的 `.dev/pki`；该目录不存在时脚本会生成一套仅用于 localhost 的证书。
+  只有显式设置 `VOGO_DEV_PKI_DIR` 时才读取其他 PKI 目录，且网关证书必须包含 localhost SAN。
+  生成客户端签发 CA 不等于完成 Server 配置；首次启动后仍需在
+  “Agent中心 / Agent 配置 / 证书 CA”导入并绑定
+  `agent-client-ca.crt` 和 `agent-client-ca.key` 到 `default` 运行环境。
+- 本地 Agent footer 故意不包含一次性票据，因此首次接入节点状态为 `pending`；需在
+  “Agent中心 / Agent管理”手工批准后才可用。客户端 CA 尚未配置或 Server 暂不可用时，
+  Agent 保持运行并按 1、2、4、5 秒上限退避重试；配置完成后会自动继续接入。
 - 下载后的 Agent 不读取外部配置。机器 ID、Agent ID、Bearer Token、客户端证书和私钥由
   Agent 首次运行时生成并写入其本地数据目录。
-- `VOGO_RELEASE_DIR` 和 `VOGO_RUNTIME_DIR` 可覆盖构建与运行状态目录。
+- `VOGO_DEV_DIR`、`VOGO_RUNTIME_DIR` 和 `VOGO_AGENT_RUN_DIR` 可覆盖本地构建、运行状态和 Agent 目录；
+  `VOGO_RELEASE_DIR` 只覆盖生产 `build/package` 输出根目录。
 
-统一构建与运行脚本 `scripts/vogo/vogo.sh` 不会隐式生成 CA、证书、私钥或 Agent Token，专用
-`generate-agent-pki.sh` 只在管理员明确执行时生成初始化 PKI。发布包会包含公开 Server 根 CA
+无参数或 `run` 为了完成本地一键调试，会在 `.dev/pki` 尚无完整证书时调用
+`generate-agent-pki.sh`；它不会生成 Agent Token 或一次性票据。生产 `build/package`
+不隐式生成 PKI，发布包会包含公开 Server 根 CA
 和无租户身份的 Agent 模板，但不会包含 Server 配置、CA 私钥、租户 ID、一次性票据、
 Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二进制属于敏感的短期交付物；
 选择“人工审批”的成品二进制不含票据。默认 Server 配置目录或显式指定的
 `VOGO_SERVER_CONFIG` 不存在时，开发启动会直接失败。
 
-在 `build/package` 产生的发布二进制中，前端静态文件和 `/api/v1` 由同一个 Server 进程提供，
-因此发布环境不依赖 Node、pnpm 或 Vite Preview。本地开发模式则保留独立 Vite 进程和热更新。
+在本地 `.dev` 和 `build/package` 产生的二进制中，前端静态文件和 `/api/v1` 都由同一个 Server 进程提供；
+启动后不会再运行独立 Vite 进程。本地编译产物由脚本显式设置 `GF_GMODE=develop`，生产发布不会继承该设置；
+构建阶段仍需要 Node、pnpm 和 GoFrame CLI。
 对外发布时仍应由 Nginx、Ingress 或等价网关提供 TLS 和反向代理；该脚本不是
 生产进程守护器，生产环境应由 systemd、Kubernetes 或容器平台运行 Server 二进制。
 
 ## 进程和日志
 
-统一启动器管理开发 Server、Vite 前端，以及运行目录中的全部环境专属 Agent：
+统一启动器在 `.dev` 中保留本地产物、工具、PKI、日志和 PID：
 
 ```text
-.vogo/runtime/
+.dev/
+├── server/
+│   └── vogo-server
+├── templates/
+│   └── vogo-agent-<类型>-<os>-<arch>
 ├── agents/
-│   ├── vogo-agent-task-local
-│   └── vogo-agent-<其他类型>-local
-├── logs/
-│   ├── server.log
-│   ├── frontend.log
-│   ├── agent-vogo-agent-task-local.log
-│   └── agent-vogo-agent-<其他类型>-local.log
-└── pids/
-    ├── server.pid
-    ├── frontend.pid
-    ├── agent-vogo-agent-task-local.pid
-    └── agent-vogo-agent-<其他类型>-local.pid
+│   └── vogo-agent-<类型>
+├── tools/
+│   └── vogo-agent-pack
+├── pki/                 # 默认的 localhost 开发 PKI
+│   └── ...
+└── runtime/
+    ├── logs/
+    │   ├── server.log
+    │   └── agent-vogo-agent-<类型>.log
+    └── pids/
+        ├── server.pid
+        └── agent-vogo-agent-<类型>.pid
 ```
 
-`stop` 会先停止全部 Agent，再停止前端，最后停止 Server。每个进程发送信号前都会核对 PID 对应命令仍是记录的可执行文件，
+`status` 和 `stop` 只读取 `.dev/runtime` 中的受管记录（或 `VOGO_RUNTIME_DIR` 指定的目录）。
+`stop` 会先停止全部 Agent，再停止 Server。每个进程发送信号前都会核对 PID 对应命令仍是记录的可执行文件，
 然后发送 `SIGTERM` 并最多等待 30 秒；陈旧或被复用的 PID 只删除记录，不发送信号。超时后脚本
 保留进程和 PID 文件，不会使用 `SIGKILL`。`run` 使用私有 umask 创建 PID 和日志，运行时目录
 仍必须保持在版本库外。
@@ -169,6 +180,6 @@ bash scripts/tests/vogo_test.sh
 bash scripts/tests/generate_agent_pki_test.sh
 ```
 
-第一项测试通过 `--dry-run` 验证组件发现、构建、打包、启动、状态和停止契约，不会真正
-构建产物或修改进程。第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
+第一项测试通过 `--dry-run` 和隔离的假进程验证组件发现、构建、打包、启动、状态和停止契约，
+不会真正构建项目产物。第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
 防覆盖和参数边界，退出时删除全部测试密钥。

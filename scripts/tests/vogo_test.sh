@@ -25,6 +25,7 @@ assert_not_contains() {
 
 bash -n "$VOGO_SCRIPT"
 grep -q 'if ! is_running "$component"; then' "$VOGO_SCRIPT" || fail "stop must verify the PID still belongs to the managed component"
+grep -q '^/.dev/$' "$REPO_ROOT/.gitignore" || fail "development build and runtime artifacts must be ignored"
 
 frontend_production_env="$REPO_ROOT/apps/web-antd-vogo/.env.production"
 grep -q '^VITE_BASE=/admin/$' "$frontend_production_env" || fail "embedded frontend must be built for the Server /admin/ path"
@@ -65,46 +66,54 @@ assert_contains "$package_output" "server/vogo-server agents VERSION RUNNING.md"
 assert_not_contains "$package_output" "server/vogo-server web"
 assert_not_contains "$package_output" "agent_ca.key"
 
-agent_run_fixture="$(mktemp -d)"
-touch "$agent_run_fixture/vogo-agent-task-local" "$agent_run_fixture/vogo-agent-monitor-local"
-chmod 0555 "$agent_run_fixture/vogo-agent-task-local" "$agent_run_fixture/vogo-agent-monitor-local"
+default_dev_output="$($VOGO_SCRIPT --dry-run)"
+assert_contains "$default_dev_output" "$REPO_ROOT/.dev/pki"
+assert_not_contains "$default_dev_output" "$REPO_ROOT/.vogo/pki"
 
-run_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run)"
+dev_fixture="$(mktemp -d)"
+run_output="$(VOGO_DEV_DIR="$dev_fixture/dev" VOGO_DEV_PKI_DIR="$dev_fixture/pki" "$VOGO_SCRIPT" --dry-run)"
+assert_contains "$run_output" "prepare development directories"
+assert_contains "$run_output" "build development frontend"
+assert_contains "$run_output" "pack frontend into Server with GoFrame"
+assert_contains "$run_output" "build development Server"
+assert_contains "$run_output" "$dev_fixture/dev/server/vogo-server"
+assert_contains "$run_output" "pack development Agent resources: task"
+assert_contains "$run_output" "build development Agent template: task"
+assert_contains "$run_output" "$dev_fixture/dev/templates/vogo-agent-task-"
+assert_contains "$run_output" "append development Agent bootstrap: task"
+assert_contains "$run_output" "$dev_fixture/dev/agents/vogo-agent-task"
 assert_contains "$run_output" "start server"
-assert_contains "$run_output" "gf run"
-assert_contains "$run_output" "start frontend"
-assert_contains "$run_output" "dev:antd-vogo"
-assert_contains "$run_output" "start agent-vogo-agent-monitor-local"
-assert_contains "$run_output" "start agent-vogo-agent-task-local"
+assert_contains "$run_output" "GF_GMODE=develop"
+assert_contains "$run_output" "start agent-vogo-agent-task"
+assert_not_contains "$run_output" "gf run"
+assert_not_contains "$run_output" "start frontend"
+assert_not_contains "$run_output" "dev:antd-vogo"
 assert_not_contains "$run_output" "vite preview"
-assert_not_contains "$run_output" "build frontend"
 assert_not_contains "$run_output" "release is not built"
 assert_contains "$run_output" "VOGO_AGENT_TEMPLATE_DIR"
-run_alias_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run run)"
+assert_not_contains "$run_output" "no runnable Agents found"
+run_alias_output="$(VOGO_DEV_DIR="$dev_fixture/dev" VOGO_DEV_PKI_DIR="$dev_fixture/pki" "$VOGO_SCRIPT" --dry-run run)"
+assert_contains "$run_alias_output" "build development frontend"
 assert_contains "$run_alias_output" "start server"
-assert_contains "$run_alias_output" "start frontend"
-assert_contains "$run_alias_output" "start agent-vogo-agent-monitor-local"
-assert_contains "$run_alias_output" "start agent-vogo-agent-task-local"
+assert_contains "$run_alias_output" "start agent-vogo-agent-task"
 grep -q 'VOGO_AGENT_BEARER_TOKEN is not accepted' "$VOGO_SCRIPT" || fail "launcher must not leak an ambient Agent token to Server or frontend"
 
-status_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run status)"
+status_output="$(VOGO_DEV_DIR="$dev_fixture/dev" "$VOGO_SCRIPT" --dry-run status)"
 assert_contains "$status_output" "server"
-assert_contains "$status_output" "frontend"
-assert_contains "$status_output" "agent-vogo-agent-monitor-local"
-assert_contains "$status_output" "agent-vogo-agent-task-local"
+assert_contains "$status_output" "agent-vogo-agent-task"
+assert_not_contains "$status_output" "frontend"
 
-stop_output="$(VOGO_AGENT_RUN_DIR="$agent_run_fixture" "$VOGO_SCRIPT" --dry-run stop)"
+stop_output="$(VOGO_DEV_DIR="$dev_fixture/dev" "$VOGO_SCRIPT" --dry-run stop)"
 assert_contains "$stop_output" "stop server"
-assert_contains "$stop_output" "stop frontend"
-assert_contains "$stop_output" "stop agent-vogo-agent-monitor-local"
-assert_contains "$stop_output" "stop agent-vogo-agent-task-local"
-rm -rf -- "$agent_run_fixture"
+assert_contains "$stop_output" "stop agent-vogo-agent-task"
+assert_not_contains "$stop_output" "frontend"
+rm -rf -- "$dev_fixture"
 
 if ps -p $$ -o command= >/dev/null 2>&1; then
   managed_fixture="$(mktemp -d)"
   cleanup_managed_fixture() {
     local pid_file managed_pid
-    for pid_file in "$managed_fixture/runtime/pids"/*.pid; do
+    for pid_file in "$managed_fixture/dev/runtime/pids"/*.pid; do
       [[ -r "$pid_file" ]] || continue
       IFS= read -r managed_pid < "$pid_file" || managed_pid=""
       [[ "$managed_pid" =~ ^[0-9]+$ ]] && kill "$managed_pid" 2>/dev/null || true
@@ -112,33 +121,26 @@ if ps -p $$ -o command= >/dev/null 2>&1; then
     rm -rf -- "$managed_fixture"
   }
   trap cleanup_managed_fixture EXIT
-  mkdir -p "$managed_fixture/bin" "$managed_fixture/runtime/agents" "$managed_fixture/server-config"
+  mkdir -p "$managed_fixture/dev/server" "$managed_fixture/dev/agents" "$managed_fixture/server-config" "$managed_fixture/pki"
   printf '%s\n' '#!/usr/bin/env bash' "trap 'exit 0' TERM INT" 'while :; do sleep 1; done' > "$managed_fixture/process"
   chmod 0555 "$managed_fixture/process"
-  cp "$managed_fixture/process" "$managed_fixture/bin/gf"
-  cp "$managed_fixture/process" "$managed_fixture/bin/pnpm"
-  cp "$managed_fixture/process" "$managed_fixture/runtime/agents/vogo-agent-task-local"
-  cp "$managed_fixture/process" "$managed_fixture/runtime/agents/vogo-agent-monitor-local"
+  cp "$managed_fixture/process" "$managed_fixture/dev/server/vogo-server"
+  cp "$managed_fixture/process" "$managed_fixture/dev/agents/vogo-agent-task"
+  for pki_file in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
+    printf '%s\n' fixture > "$managed_fixture/pki/$pki_file"
+  done
 
-  PATH="$managed_fixture/bin:$PATH" VOGO_RUNTIME_DIR="$managed_fixture/runtime" \
-    VOGO_AGENT_RUN_DIR="$managed_fixture/runtime/agents" \
+  VOGO_DEV_DIR="$managed_fixture/dev" VOGO_DEV_PKI_DIR="$managed_fixture/pki" \
+    VOGO_DEV_SKIP_BUILD=1 VOGO_DEV_SKIP_HEALTHCHECK=1 \
     VOGO_SERVER_CONFIG="$managed_fixture/server-config" \
     "$VOGO_SCRIPT" >/dev/null
-  managed_status="$(VOGO_RUNTIME_DIR="$managed_fixture/runtime" \
-    VOGO_AGENT_RUN_DIR="$managed_fixture/runtime/agents" \
-    "$VOGO_SCRIPT" status)"
+  managed_status="$(VOGO_DEV_DIR="$managed_fixture/dev" "$VOGO_SCRIPT" status)"
   assert_contains "$managed_status" "server"
-  assert_contains "$managed_status" "frontend"
-  assert_contains "$managed_status" "agent-vogo-agent-task-local"
-  assert_contains "$managed_status" "agent-vogo-agent-monitor-local"
-  server_pid="$(<"$managed_fixture/runtime/pids/server.pid")"
-  frontend_pid="$(<"$managed_fixture/runtime/pids/frontend.pid")"
-  task_agent_pid="$(<"$managed_fixture/runtime/pids/agent-vogo-agent-task-local.pid")"
-  monitor_agent_pid="$(<"$managed_fixture/runtime/pids/agent-vogo-agent-monitor-local.pid")"
-  VOGO_RUNTIME_DIR="$managed_fixture/runtime" \
-    VOGO_AGENT_RUN_DIR="$managed_fixture/runtime/agents" \
-    "$VOGO_SCRIPT" stop >/dev/null
-  for managed_pid in "$server_pid" "$frontend_pid" "$task_agent_pid" "$monitor_agent_pid"; do
+  assert_contains "$managed_status" "agent-vogo-agent-task"
+  server_pid="$(<"$managed_fixture/dev/runtime/pids/server.pid")"
+  task_agent_pid="$(<"$managed_fixture/dev/runtime/pids/agent-vogo-agent-task.pid")"
+  VOGO_DEV_DIR="$managed_fixture/dev" "$VOGO_SCRIPT" stop >/dev/null
+  for managed_pid in "$server_pid" "$task_agent_pid"; do
     kill -0 "$managed_pid" 2>/dev/null && fail "stop left a managed process running: $managed_pid"
   done
   trap - EXIT
@@ -154,9 +156,9 @@ cleanup_fixture() {
   rm -rf -- "$runtime_fixture"
 }
 trap cleanup_fixture EXIT
-mkdir -p "$runtime_fixture/runtime/pids"
-printf '%s\n' "$unrelated_pid" > "$runtime_fixture/runtime/pids/server.pid"
-VOGO_RUNTIME_DIR="$runtime_fixture/runtime" VOGO_RELEASE_DIR="$runtime_fixture/release" "$VOGO_SCRIPT" stop >/dev/null
+mkdir -p "$runtime_fixture/dev/runtime/pids"
+printf '%s\n' "$unrelated_pid" > "$runtime_fixture/dev/runtime/pids/server.pid"
+VOGO_DEV_DIR="$runtime_fixture/dev" VOGO_RELEASE_DIR="$runtime_fixture/release" "$VOGO_SCRIPT" stop >/dev/null
 kill -0 "$unrelated_pid" 2>/dev/null || fail "stop terminated an unrelated process from a stale PID file"
 trap - EXIT
 cleanup_fixture

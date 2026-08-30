@@ -7,11 +7,11 @@ drains gracefully on `SIGTERM`.
 
 ## Run
 
-Create the runtime environment and CA in Agent Management, then select that CA
+Create the runtime environment and CA in Agent Center, then select that CA
 and certificate validity in Agent Configuration. Download the Task Agent for
 the required OS/architecture from the same page. Choose either a package with a
 one-time ticket (usable immediately after enrollment) or a package without one
-(the node remains `pending` until approved on the Agent Nodes page).
+(the node remains `pending` until approved on the Agent Management page).
 
 There is no runtime `-config` option. GoFrame resources inside the executable
 hold the immutable shared SaaS gateway address, public Server root CA and safe

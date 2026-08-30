@@ -84,7 +84,7 @@ jobCenter:
 
 # Agent 独立 mTLS WebSocket 网关。默认关闭，不影响未部署 Agent 的开发环境。
 # 启用但缺少服务端证书时，管理 Server 仍会启动，Gateway 保持未就绪；平台管理员可随后在
-# Agent 管理 UI 上传完整证书链和私钥。客户端 CA 与签发私钥也由 UI 按运行环境维护。
+# Agent中心 UI 上传完整证书链和私钥。客户端 CA 与签发私钥也由 UI 按运行环境维护。
 # tls 文件仅作为数据库尚无 Gateway 证书时的启动回退，生产环境使用绝对路径。
 agentManager:
   enabled: false
@@ -109,7 +109,7 @@ agentManager:
     version: ""
   # Server 启动根密钥：只用于 AES-GCM 包装数据库中的 CA 私钥、UI 云认证材料和 plaintext 敏感配置。
   # 生产环境通过 VOGO_AGENT_MANAGER_AES_KEY 注入，不要把数据库中的 KMS 密文或云认证材料当作此根密钥。
-  # 云 KMS 密文、认证方式和认证材料统一在“Agent 管理 / Agent 配置”UI 中按运行环境维护。
+  # 云 KMS 密文、认证方式和认证材料统一在“Agent中心 / Agent 配置”UI 中按运行环境维护。
   encryption:
     # HA 轮换分三次滚动发布：先让所有实例在 previousKeys 认识新密钥；再把新 keyId 提升为
     # 主密钥并保留旧密钥；确认 Gateway、CA 和 Agent 配置中旧 keyId 已全部迁移后才移除旧密钥。

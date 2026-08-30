@@ -76,7 +76,8 @@ func TestAgentManagerAndJobCenterMenusAreSeeded(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		sharedSQL := readInitSQL(t, "../../manifest/sql/shared.sql")
 		for _, required := range []string{
-			"'AgentManager', 'Agent 管理', '/agent-manager'",
+			"'AgentManager', 'Agent中心', '/agent-manager'",
+			"'AgentNodes', 'Agent管理', '/agent-manager/nodes'",
 			"#/views/agent-manager/environments/index.vue",
 			"#/views/agent-manager/nodes/index.vue",
 			"#/views/agent-manager/configuration/index.vue",

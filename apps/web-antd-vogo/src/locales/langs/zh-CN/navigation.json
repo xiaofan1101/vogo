@@ -1,8 +1,8 @@
 {
-  "AgentManager": "Agent 管理",
+  "AgentManager": "Agent中心",
   "AgentEnvironments": "运行环境",
   "AgentRuntimeEnvironments": "运行环境",
-  "AgentNodes": "Agent 节点",
+  "AgentNodes": "Agent管理",
   "AgentConfiguration": "Agent 配置",
   "AgentDiagnostics": "性能诊断",
   "Dashboard": "仪表盘",

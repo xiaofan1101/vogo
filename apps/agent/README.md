@@ -30,7 +30,7 @@ share credentials or an `agentId`.
 The release build packs one immutable base configuration and the public Server
 root CA into every Agent template with GoFrame resources. The shared SaaS Agent
 gateway URL therefore does not vary per tenant. An administrator downloads an
-environment-specific executable from Agent Management; Server appends only the
+environment-specific executable from Agent Center; Server appends only the
 tenant ID, runtime environment code and optional one-time enrollment ticket to
 the template footer. The Agent reads embedded resources first and that footer
 second, then creates its machine ID, Agent ID and long-lived credentials in its
@@ -73,7 +73,7 @@ atomically replaces the certificate/token, and forces all six connections to
 perform a new mTLS handshake. No process restart is required.
 
 Runtime environments, enrollment settings, Agent nodes, CA material, client
-certificates, remote configuration and diagnostics are managed in the Agent Management UI. CA
+certificates, remote configuration and diagnostics are managed in the Agent Center UI. CA
 private keys are write-only through the UI and AES-GCM encrypted in the Server
 database. Sensitive Agent settings, cloud KMS ciphertext, and cloud
 authentication methods are also configured in that UI. Cloud SDKs run only in
@@ -105,7 +105,7 @@ go vet ./bundle/... ./client/... ./task/...
 ```
 
 Use `scripts/vogo/vogo.sh build` to create resource-packed Agent templates. The
-Server exposes those templates through the authenticated Agent Management
+Server exposes those templates through the authenticated Agent Center
 download flow; a raw `go build ./task` output deliberately cannot start because
 it contains neither trusted resources nor a tenant footer.
 

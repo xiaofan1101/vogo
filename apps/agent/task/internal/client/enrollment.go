@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	agentlogging "vogo-agent-client/logging"
 	"vogo-task-agent/internal/config"
 	"vogo-task-agent/internal/protocol"
 )
@@ -30,6 +31,8 @@ const (
 	enrollmentPendingSuffix    = ".enrollment-pending"
 	maxEnrollmentResponseBytes = 256 * 1024
 	enrollmentRequestTimeout   = 30 * time.Second
+	minimumEnrollmentRetry     = time.Second
+	minimumEnrollmentRetryMax  = 5 * time.Second
 )
 
 type enrollmentRequest struct {
@@ -104,6 +107,69 @@ func EnsureCredentials(ctx context.Context, cfg config.ServerConfig, tenantID, e
 		return fmt.Errorf("clear Agent enrollment marker: %w", err)
 	}
 	return nil
+}
+
+// WaitForCredentials keeps the Agent alive while its first enrollment is not
+// ready yet. EnsureCredentials remains a single attempt so certificate renewal
+// can keep its existing bounded retry loop.
+func WaitForCredentials(
+	ctx context.Context,
+	cfg config.ServerConfig,
+	tenantID, environment, machineID, agentID string,
+	logger agentlogging.Logger,
+) error {
+	if logger == nil {
+		logger = agentlogging.Default()
+	}
+	minimum, maximum := credentialEnrollmentRetryBounds(cfg)
+	return waitForCredentials(ctx, minimum, maximum, logger, func(attemptCtx context.Context) error {
+		return EnsureCredentials(attemptCtx, cfg, tenantID, environment, machineID, agentID)
+	})
+}
+
+func waitForCredentials(
+	ctx context.Context,
+	minimum, maximum time.Duration,
+	logger agentlogging.Logger,
+	ensure func(context.Context) error,
+) error {
+	retryAfter := minimum
+	for {
+		err := ensure(ctx)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		logger.Warn("Agent credentials are not ready; retrying", "error", err, "retryAfter", retryAfter.String())
+		if !waitContext(ctx, retryAfter) {
+			return ctx.Err()
+		}
+		retryAfter = nextCredentialEnrollmentRetry(retryAfter, maximum)
+	}
+}
+
+func credentialEnrollmentRetryBounds(cfg config.ServerConfig) (time.Duration, time.Duration) {
+	minimum := cfg.ReconnectMin
+	if minimum < minimumEnrollmentRetry {
+		minimum = minimumEnrollmentRetry
+	}
+	maximum := cfg.ReconnectMax
+	if maximum < minimumEnrollmentRetryMax {
+		maximum = minimumEnrollmentRetryMax
+	}
+	if maximum < minimum {
+		maximum = minimum
+	}
+	return minimum, maximum
+}
+
+func nextCredentialEnrollmentRetry(current, maximum time.Duration) time.Duration {
+	if current >= maximum || current > maximum/2 {
+		return maximum
+	}
+	return current * 2
 }
 
 func ValidateEnrollmentConfiguration(cfg config.ServerConfig, tenantID, machineID, agentID string) error {

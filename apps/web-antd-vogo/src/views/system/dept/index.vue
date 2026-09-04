@@ -16,7 +16,7 @@ const editOpen = ref(false);
 const editRecord = ref<DeptApi.Item | undefined>();
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.departmentName') },
+  { dataIndex: 'name', title: $t('system.texts.departmentName'), width: 220 },
   { dataIndex: 'leader', title: $t('system.texts.personInCharge'), width: 120 },
   { dataIndex: 'phone', title: $t('system.texts.contactNumber'), width: 140 },
   { dataIndex: 'email', title: $t('system.texts.email'), width: 180 },
@@ -80,6 +80,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

@@ -171,6 +171,7 @@ onUnmounted(stopPolling);
         </a-collapse-panel>
         <a-collapse-panel key="shards" :header="$t('task-center.executions.shards')">
           <a-table
+            :scroll="{ x: 'max-content' }"
             :columns="[
               { dataIndex: 'shardIndex', title: '#', width: 65 },
               { dataIndex: 'agentName', title: 'Agent' },
@@ -196,6 +197,7 @@ onUnmounted(stopPolling);
         </a-collapse-panel>
         <a-collapse-panel key="attempts" :header="$t('task-center.executions.attempts')">
           <a-table
+            :scroll="{ x: 'max-content' }"
             :columns="[
               { dataIndex: 'attemptNo', title: '#', width: 65 },
               { dataIndex: 'agentId', title: 'Agent' },

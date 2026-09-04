@@ -31,12 +31,12 @@ const form = reactive({
   status: 1,
 });
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.member.groupName') },
-  { dataIndex: 'code', title: $t('operations.common.code') },
-  { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions') },
+  { dataIndex: 'name', title: $t('operations.member.groupName'), width: 200 },
+  { dataIndex: 'code', title: $t('operations.common.code'), width: 160 },
+  { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions'), width: 260 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 90 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 
@@ -129,6 +129,7 @@ onMounted(loadData);
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

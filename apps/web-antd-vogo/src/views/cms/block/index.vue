@@ -31,8 +31,8 @@ const form = reactive<CmsApi.BlockEditParams>({
 const columns = computed(() => [
   { dataIndex: 'pageSlug', title: $t('cms.block.page'), width: 120 },
   { dataIndex: 'code', title: $t('cms.block.code'), width: 160 },
-  { dataIndex: 'title', title: $t('cms.common.title') },
-  { dataIndex: 'subtitle', title: $t('cms.block.subtitle') },
+  { dataIndex: 'title', title: $t('cms.common.title'), width: 220 },
+  { dataIndex: 'subtitle', title: $t('cms.block.subtitle'), width: 260 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
@@ -151,6 +151,7 @@ onMounted(async () => {
         <a-button type="primary" @click="handleAdd">{{ $t('cms.block.add') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

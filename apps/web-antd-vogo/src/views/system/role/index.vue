@@ -32,12 +32,12 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.roleName') },
-  { dataIndex: 'code', title: $t('system.texts.roleCode') },
+  { dataIndex: 'name', title: $t('system.texts.roleName'), width: 200 },
+  { dataIndex: 'code', title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
   { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
   { dataIndex: 'effectiveStatus', title: $t('system.texts.effectiveStatus'), width: 110 },
-  { key: 'validity', title: $t('system.texts.roleValidity'), width: 300 },
+  { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
@@ -206,6 +206,7 @@ onMounted(() => {
         <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addRole') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

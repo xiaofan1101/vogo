@@ -14,7 +14,7 @@ const searchForm = reactive({ keyword: '', success: undefined as string | undefi
 const columns = computed(() => [
   { dataIndex: 'username', title: $t('member.common.account'), width: 160 },
   { dataIndex: 'ip', title: 'IP', width: 140 },
-  { dataIndex: 'userAgent', title: 'User Agent', ellipsis: true },
+  { dataIndex: 'userAgent', title: 'User Agent', ellipsis: true, width: 320 },
   { dataIndex: 'success', title: $t('member.loginLog.result'), width: 100 },
   { dataIndex: 'message', title: $t('member.loginLog.message'), width: 180 },
   { dataIndex: 'createdAt', title: $t('member.loginLog.loginAt'), width: 180 },
@@ -74,6 +74,7 @@ onMounted(loadData);
     </a-card>
     <a-card :title="$t('member.loginLog.title')">
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

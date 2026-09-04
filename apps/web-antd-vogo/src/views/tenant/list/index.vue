@@ -66,9 +66,9 @@ const columns = computed(() => [
 
 const renewColumns = computed(() => [
   { dataIndex: 'months', title: $t('tenant.common.month'), width: 80 },
-  { dataIndex: 'oldExpireAt', title: $t('tenant.list.oldExpireAt') },
-  { dataIndex: 'newExpireAt', title: $t('tenant.list.newExpireAt') },
-  { dataIndex: 'createdAt', title: $t('tenant.common.time') },
+  { dataIndex: 'oldExpireAt', title: $t('tenant.list.oldExpireAt'), width: 180 },
+  { dataIndex: 'newExpireAt', title: $t('tenant.list.newExpireAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('tenant.common.time'), width: 180 },
 ]);
 
 /** Calculate remaining days. */
@@ -419,6 +419,7 @@ onMounted(() => {
       </a-form>
       <a-divider>{{ $t('tenant.list.renewRecords') }}</a-divider>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="renewColumns"
         :data-source="renewRecords"
         :pagination="false"

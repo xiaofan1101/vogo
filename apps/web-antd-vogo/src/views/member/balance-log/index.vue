@@ -11,15 +11,15 @@ const rows = ref<MemberApi.BalanceLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ changeType: '', memberId: '' });
 const columns = computed(() => [
-  { dataIndex: 'memberId', title: $t('operations.member.memberId') },
-  { dataIndex: 'username', title: $t('operations.member.username') },
-  { dataIndex: 'changeType', title: $t('operations.member.changeType') },
-  { dataIndex: 'amount', title: $t('operations.member.amount') },
-  { dataIndex: 'beforeBalance', title: $t('operations.member.beforeBalance') },
-  { dataIndex: 'afterBalance', title: $t('operations.member.afterBalance') },
-  { dataIndex: 'bizNo', title: $t('operations.member.bizNo') },
-  { dataIndex: 'reason', title: $t('operations.common.reason') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: 170 },
+  { dataIndex: 'username', title: $t('operations.member.username'), width: 150 },
+  { dataIndex: 'changeType', title: $t('operations.member.changeType'), width: 120 },
+  { dataIndex: 'amount', title: $t('operations.member.amount'), width: 120 },
+  { dataIndex: 'beforeBalance', title: $t('operations.member.beforeBalance'), width: 130 },
+  { dataIndex: 'afterBalance', title: $t('operations.member.afterBalance'), width: 130 },
+  { dataIndex: 'bizNo', title: $t('operations.member.bizNo'), width: 190 },
+  { dataIndex: 'reason', title: $t('operations.common.reason'), width: 240 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
 ]);
 
 async function loadData() {
@@ -68,6 +68,7 @@ onMounted(loadData);
         </a-button>
       </a-space>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

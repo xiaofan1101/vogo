@@ -35,13 +35,13 @@ const createForm = reactive({ exportType: 'member', queryText: '{}' });
 const exportTypes = ['user', 'member', 'oper_log', 'login_log'];
 const columns = computed(() => [
   { dataIndex: 'id', title: 'ID', width: 170 },
-  { dataIndex: 'exportType', title: $t('operations.export.type') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'progress', title: $t('operations.export.progress') },
-  { dataIndex: 'rowCount', title: $t('operations.export.rowCount') },
-  { dataIndex: 'fileName', title: $t('operations.export.fileName') },
-  { dataIndex: 'expiresAt', title: $t('operations.export.expiresAt') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'exportType', title: $t('operations.export.type'), width: 140 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
+  { dataIndex: 'progress', title: $t('operations.export.progress'), width: 180 },
+  { dataIndex: 'rowCount', title: $t('operations.export.rowCount'), width: 110 },
+  { dataIndex: 'fileName', title: $t('operations.export.fileName'), width: 260 },
+  { dataIndex: 'expiresAt', title: $t('operations.export.expiresAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 
@@ -153,6 +153,7 @@ onMounted(loadData);
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

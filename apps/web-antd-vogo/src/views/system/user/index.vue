@@ -64,7 +64,7 @@ const columns = computed(() => [
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
-  { key: 'validity', title: $t('system.texts.accountValidity'), width: 300 },
+  { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 260 },
 ]);
@@ -347,6 +347,7 @@ onMounted(() => {
         </div>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

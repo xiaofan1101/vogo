@@ -79,6 +79,7 @@ onMounted(() => {
       :pagination="{ pageSize: 6, size: 'small' }"
       row-key="id"
       size="small"
+      table-layout="fixed"
     >
       <template #bodyCell="{ column, record }">
         <template v-if="column.dataIndex === 'genStatus'">

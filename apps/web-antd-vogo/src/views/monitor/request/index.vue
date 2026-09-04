@@ -18,28 +18,28 @@ const modules = ref<MonitorOperationsApi.ModuleItem[]>([]);
 const slowRoutes = ref<MonitorOperationsApi.SlowRouteItem[]>([]);
 
 const trendColumns = computed(() => [
-  { dataIndex: 'at', title: $t('operations.common.time') },
-  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount') },
-  { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount') },
-  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate') },
-  { dataIndex: 'averageMs', title: $t('operations.monitor.average') },
-  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95') },
+  { dataIndex: 'at', title: $t('operations.common.time'), width: 180 },
+  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
+  { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount'), width: 120 },
+  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate'), width: 110 },
+  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 120 },
+  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 const moduleColumns = computed(() => [
-  { dataIndex: 'module', title: $t('operations.monitor.module') },
-  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount') },
-  { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount') },
-  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate') },
-  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95') },
+  { dataIndex: 'module', title: $t('operations.monitor.module'), width: 220 },
+  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
+  { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount'), width: 120 },
+  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate'), width: 110 },
+  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 const slowColumns = computed(() => [
   { dataIndex: 'method', title: $t('operations.monitor.method'), width: 90 },
-  { dataIndex: 'route', title: $t('operations.monitor.route') },
-  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount') },
-  { dataIndex: 'slowCount', title: $t('operations.monitor.slowCount') },
-  { dataIndex: 'averageMs', title: $t('operations.monitor.average') },
-  { dataIndex: 'maximumMs', title: $t('operations.monitor.maximum') },
-  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95') },
+  { dataIndex: 'route', title: $t('operations.monitor.route'), width: 300 },
+  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
+  { dataIndex: 'slowCount', title: $t('operations.monitor.slowCount'), width: 110 },
+  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 120 },
+  { dataIndex: 'maximumMs', title: $t('operations.monitor.maximum'), width: 120 },
+  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 
 async function loadData() {
@@ -81,6 +81,7 @@ onMounted(loadData);
     <a-space direction="vertical" class="w-full" :size="16">
       <a-card :title="$t('operations.monitor.requestTrend')">
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="trendColumns"
           :data-source="trend"
           :loading="loading"
@@ -91,6 +92,7 @@ onMounted(loadData);
       </a-card>
       <a-card :title="$t('operations.monitor.slowRoutes')">
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="slowColumns"
           :data-source="slowRoutes"
           :loading="loading"
@@ -101,6 +103,7 @@ onMounted(loadData);
       </a-card>
       <a-card :title="$t('operations.monitor.moduleRanking')">
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="moduleColumns"
           :data-source="modules"
           :loading="loading"

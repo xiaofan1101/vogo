@@ -394,6 +394,7 @@ onMounted(async () => {
             <template v-if="canViewConnections">
               <h3 class="font-medium">{{ $t('agent-manager.nodes.channelDetails') }}</h3>
               <a-table
+                :scroll="{ x: 'max-content' }"
                 :columns="channelColumns"
                 :data-source="connectionFor(record)?.channels ?? []"
                 :pagination="false"

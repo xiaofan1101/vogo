@@ -118,6 +118,7 @@ onMounted(loadList);
 
     <Card :bordered="false" size="small">
       <Table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="items"
         :loading="loading"
@@ -145,10 +146,8 @@ onMounted(loadList);
           </template>
           <template v-if="column.key === 'action'">
             <Button size="small" type="link" @click="handleDetail(record)">
-{{
-              $t('tenant.audit.detail')
-            }}
-</Button>
+              {{ $t('tenant.audit.detail') }}
+            </Button>
           </template>
         </template>
       </Table>
@@ -162,25 +161,17 @@ onMounted(loadList);
     >
       <a-descriptions :column="2" bordered size="small">
         <a-descriptions-item :label="$t('tenant.audit.module')">
-{{
-          detailRecord?.module
-        }}
-</a-descriptions-item>
+          {{ detailRecord?.module }}
+        </a-descriptions-item>
         <a-descriptions-item :label="$t('tenant.audit.action')">
-{{
-          detailRecord?.action
-        }}
-</a-descriptions-item>
+          {{ detailRecord?.action }}
+        </a-descriptions-item>
         <a-descriptions-item :label="$t('tenant.audit.target')">
-{{
-          detailRecord?.targetId
-        }}
-</a-descriptions-item>
+          {{ detailRecord?.targetId }}
+        </a-descriptions-item>
         <a-descriptions-item :label="$t('tenant.audit.actor')">
-{{
-          detailRecord?.actorName
-        }}
-</a-descriptions-item>
+          {{ detailRecord?.actorName }}
+        </a-descriptions-item>
         <a-descriptions-item label="TraceId" :span="2">
           {{ detailRecord?.traceId || '-' }}
         </a-descriptions-item>

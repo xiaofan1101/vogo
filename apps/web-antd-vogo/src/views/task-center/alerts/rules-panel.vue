@@ -183,6 +183,7 @@ function remove(record: JobCenterApi.AlertRule) {
     </div>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <a-table
+      :scroll="{ x: 'max-content' }"
       :columns="[
         { dataIndex: 'name', title: $t('task-center.alertRules.name') },
         { dataIndex: 'jobId', title: $t('task-center.executions.job'), width: 180 },

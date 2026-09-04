@@ -37,7 +37,7 @@ function formatUptime(seconds: number): string {
 
 const slowRequestColumns = computed(() => [
   { title: $t('monitor.server.requestMethod'), dataIndex: 'method', width: 90 },
-  { title: $t('monitor.server.requestUrl'), dataIndex: 'url' },
+  { title: $t('monitor.server.requestUrl'), dataIndex: 'url', width: 320 },
   { title: $t('monitor.common.status'), dataIndex: 'status', width: 90 },
   { title: $t('monitor.server.requestDuration'), dataIndex: 'duration', width: 110 },
   { title: $t('monitor.server.requestUser'), dataIndex: 'username', width: 130 },
@@ -45,15 +45,15 @@ const slowRequestColumns = computed(() => [
 ]);
 
 const hostTrendColumns = computed(() => [
-  { dataIndex: 'at', title: $t('operations.common.time') },
-  { dataIndex: 'instanceId', title: $t('operations.monitor.instance') },
-  { dataIndex: 'available', title: $t('operations.common.status') },
-  { dataIndex: 'cpuPercent', title: 'CPU' },
-  { dataIndex: 'memoryPercent', title: $t('operations.monitor.memory') },
-  { dataIndex: 'diskPercent', title: $t('operations.monitor.disk') },
-  { dataIndex: 'processMemory', title: $t('operations.monitor.processMemory') },
-  { dataIndex: 'databaseAvailable', title: $t('operations.monitor.database') },
-  { dataIndex: 'redisAvailable', title: 'Redis' },
+  { dataIndex: 'at', title: $t('operations.common.time'), width: 180 },
+  { dataIndex: 'instanceId', title: $t('operations.monitor.instance'), width: 220 },
+  { dataIndex: 'available', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'cpuPercent', title: 'CPU', width: 100 },
+  { dataIndex: 'memoryPercent', title: $t('operations.monitor.memory'), width: 110 },
+  { dataIndex: 'diskPercent', title: $t('operations.monitor.disk'), width: 110 },
+  { dataIndex: 'processMemory', title: $t('operations.monitor.processMemory'), width: 140 },
+  { dataIndex: 'databaseAvailable', title: $t('operations.monitor.database'), width: 110 },
+  { dataIndex: 'redisAvailable', title: 'Redis', width: 100 },
 ]);
 
 function formatBytes(bytes: number): string {
@@ -267,6 +267,7 @@ onUnmounted(() => timer && clearInterval(timer));
         <a-col :span="24">
           <a-card :title="$t('operations.monitor.hostTrend')">
             <a-table
+              :scroll="{ x: 'max-content' }"
               :columns="hostTrendColumns"
               :data-source="hostTrend"
               :pagination="false"
@@ -320,6 +321,7 @@ onUnmounted(() => timer && clearInterval(timer));
               }}
             </template>
             <a-table
+              :scroll="{ x: 'max-content' }"
               :columns="slowRequestColumns"
               :data-source="serverInfo?.slowRequests.items || []"
               :pagination="false"

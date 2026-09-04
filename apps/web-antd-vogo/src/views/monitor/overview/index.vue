@@ -70,20 +70,20 @@ const cards = computed(() => {
 });
 
 const trendColumns = computed(() => [
-  { dataIndex: 'at', title: $t('operations.common.time') },
-  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount') },
-  { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount') },
-  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate') },
-  { dataIndex: 'averageMs', title: $t('operations.monitor.average') },
-  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95') },
+  { dataIndex: 'at', title: $t('operations.common.time'), width: 180 },
+  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
+  { dataIndex: 'errorCount', title: $t('operations.monitor.errorCount'), width: 120 },
+  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate'), width: 110 },
+  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 120 },
+  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 
 const moduleColumns = computed(() => [
-  { dataIndex: 'module', title: $t('operations.monitor.module') },
-  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount') },
-  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate') },
-  { dataIndex: 'averageMs', title: $t('operations.monitor.average') },
-  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95') },
+  { dataIndex: 'module', title: $t('operations.monitor.module'), width: 220 },
+  { dataIndex: 'requestCount', title: $t('operations.monitor.requestCount'), width: 120 },
+  { dataIndex: 'errorRate', title: $t('operations.monitor.errorRate'), width: 110 },
+  { dataIndex: 'averageMs', title: $t('operations.monitor.average'), width: 120 },
+  { dataIndex: 'p95Ms', title: $t('operations.monitor.p95'), width: 120 },
 ]);
 
 async function loadData() {
@@ -132,6 +132,7 @@ onMounted(loadData);
         <a-col :span="24">
           <a-card :title="$t('operations.monitor.requestTrend')">
             <a-table
+              :scroll="{ x: 'max-content' }"
               :columns="trendColumns"
               :data-source="trend"
               :pagination="false"
@@ -154,6 +155,7 @@ onMounted(loadData);
         <a-col :span="24">
           <a-card :title="$t('operations.monitor.moduleRanking')">
             <a-table
+              :scroll="{ x: 'max-content' }"
               :columns="moduleColumns"
               :data-source="modules"
               :pagination="false"

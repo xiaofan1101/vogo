@@ -25,8 +25,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.postName') },
-  { dataIndex: 'code', title: $t('system.texts.postCode') },
+  { dataIndex: 'name', title: $t('system.texts.postName'), width: 220 },
+  { dataIndex: 'code', title: $t('system.texts.postCode'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
@@ -144,6 +144,7 @@ onMounted(() => {
         <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addPost') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

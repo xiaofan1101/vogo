@@ -47,7 +47,12 @@ const searchForm = reactive({
 
 const columns = computed(() => [
   { dataIndex: 'configKey', title: $t('system.texts.configurationKey'), width: 260 },
-  { dataIndex: 'configValue', title: $t('system.texts.configurationValue'), ellipsis: true },
+  {
+    dataIndex: 'configValue',
+    title: $t('system.texts.configurationValue'),
+    ellipsis: true,
+    width: 320,
+  },
   { dataIndex: 'valueType', title: $t('system.texts.type'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
@@ -195,6 +200,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

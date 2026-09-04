@@ -414,6 +414,7 @@ async function handleOk() {
           type="warning"
         />
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="quotaColumns"
           :data-source="quotaRows"
           :pagination="false"

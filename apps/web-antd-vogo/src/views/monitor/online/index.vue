@@ -12,7 +12,7 @@ const loading = ref(false);
 const dataSource = ref<OnlineApi.Item[]>([]);
 
 const columns = computed(() => [
-  { dataIndex: 'username', title: $t('monitor.online.username') },
+  { dataIndex: 'username', title: $t('monitor.online.username'), width: 180 },
   { dataIndex: 'ip', title: $t('monitor.online.ip'), width: 160 },
   { dataIndex: 'loginTime', title: $t('monitor.online.loginTime'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('monitor.common.actions'), width: 100 },
@@ -53,6 +53,7 @@ onMounted(() => {
         <a-button @click="loadData">{{ $t('common.refresh') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
@@ -63,10 +64,8 @@ onMounted(() => {
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
             <a-button danger size="small" type="link" @click="handleKick(record)">
-{{
-              $t('monitor.online.kick')
-            }}
-</a-button>
+              {{ $t('monitor.online.kick') }}
+            </a-button>
           </template>
         </template>
       </a-table>

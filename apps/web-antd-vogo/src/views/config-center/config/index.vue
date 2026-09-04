@@ -145,14 +145,24 @@ const appColumns = computed(() => [
   { dataIndex: 'name', title: $t('config-center.config.applicationName'), width: 220 },
   { dataIndex: 'appId', title: $t('config-center.config.applicationCode'), width: 210 },
   { dataIndex: 'owner', title: $t('config-center.config.owner'), width: 150 },
-  { dataIndex: 'description', ellipsis: true, title: $t('config-center.common.description') },
+  {
+    dataIndex: 'description',
+    ellipsis: true,
+    title: $t('config-center.common.description'),
+    width: 280,
+  },
   { dataIndex: 'createdAt', title: $t('config-center.common.createdAt'), width: 175 },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
 const itemColumns = computed(() => [
   { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 250 },
-  { dataIndex: 'value', ellipsis: true, title: $t('config-center.config.configValue') },
+  {
+    dataIndex: 'value',
+    ellipsis: true,
+    title: $t('config-center.config.configValue'),
+    width: 320,
+  },
   { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
   { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
   { dataIndex: 'updatedAt', title: $t('config-center.common.updatedAt'), width: 175 },
@@ -163,7 +173,7 @@ const searchColumns = computed(() => [
   { dataIndex: 'environment', title: $t('config-center.common.environment'), width: 80 },
   { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
   { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 210 },
-  { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true },
+  { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true, width: 320 },
 ]);
 
 async function loadApps() {
@@ -1100,7 +1110,7 @@ onMounted(refreshAll);
 </a-form-item><a-form-item :label="$t('config-center.config.applicationName')" required>
           <a-input v-model:value="appForm.name" />
 </a-form-item><a-form-item :label="$t('config-center.config.owner')">
-<a-input v-model:value="appForm.owner" />
+          <a-input v-model:value="appForm.owner" />
 </a-form-item><a-form-item :label="$t('config-center.common.description')">
           <a-textarea v-model:value="appForm.description" :rows="3" />
         </a-form-item>
@@ -1253,8 +1263,8 @@ onMounted(refreshAll);
             :rows="selectedNamespace?.format === 'properties' ? 6 : 14"
           />
 </a-form-item><a-form-item :label="$t('config-center.common.remark')">
-<a-input v-model:value="itemForm.remark" />
-</a-form-item>
+          <a-input v-model:value="itemForm.remark" />
+        </a-form-item>
       </a-form>
     </a-modal>
     <a-modal
@@ -1467,6 +1477,7 @@ onMounted(refreshAll);
       width="900px"
     >
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="searchColumns"
         :data-source="searchResults"
         :pagination="false"

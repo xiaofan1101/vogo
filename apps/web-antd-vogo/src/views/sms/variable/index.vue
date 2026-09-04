@@ -29,11 +29,11 @@ const form = reactive({
   status: 1,
 });
 const columns = computed(() => [
-  { dataIndex: 'code', title: $t('operations.common.code') },
-  { dataIndex: 'name', title: $t('operations.sms.variableName') },
-  { dataIndex: 'example', title: $t('operations.sms.example') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'code', title: $t('operations.common.code'), width: 180 },
+  { dataIndex: 'name', title: $t('operations.sms.variableName'), width: 200 },
+  { dataIndex: 'example', title: $t('operations.sms.example'), width: 260 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 async function loadData() {
@@ -113,6 +113,7 @@ onMounted(loadData);
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

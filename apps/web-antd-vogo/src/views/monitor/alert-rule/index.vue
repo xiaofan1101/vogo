@@ -57,12 +57,12 @@ const metrics = [
 ];
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.alert.name') },
-  { dataIndex: 'metric', title: $t('operations.alert.metric') },
-  { key: 'condition', title: $t('operations.alert.condition') },
-  { dataIndex: 'channels', title: $t('operations.alert.channels') },
-  { dataIndex: 'receivers', title: $t('operations.alert.receivers') },
-  { dataIndex: 'silencedUntil', title: $t('operations.alert.silencedUntil') },
+  { dataIndex: 'name', title: $t('operations.alert.name'), width: 220 },
+  { dataIndex: 'metric', title: $t('operations.alert.metric'), width: 200 },
+  { key: 'condition', title: $t('operations.alert.condition'), width: 180 },
+  { dataIndex: 'channels', title: $t('operations.alert.channels'), width: 160 },
+  { dataIndex: 'receivers', title: $t('operations.alert.receivers'), width: 260 },
+  { dataIndex: 'silencedUntil', title: $t('operations.alert.silencedUntil'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
@@ -232,6 +232,7 @@ onMounted(loadData);
         </a-space>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

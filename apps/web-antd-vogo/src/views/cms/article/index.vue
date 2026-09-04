@@ -28,7 +28,7 @@ const form = reactive<CmsApi.ArticleEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('cms.common.title') },
+  { dataIndex: 'title', title: $t('cms.common.title'), width: 260 },
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'publishedAt', title: $t('cms.article.publishedAt'), width: 180 },
@@ -148,6 +148,7 @@ onMounted(loadData);
         <a-button type="primary" @click="handleAdd">{{ $t('cms.article.add') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
@@ -176,18 +177,14 @@ onMounted(loadData);
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">
-{{
-              $t('common.edit')
-            }}
-</a-button>
+              {{ $t('common.edit') }}
+            </a-button>
             <a-button size="small" type="link" @click="handlePublish(record)">
               {{ record.status === 1 ? $t('cms.article.offline') : $t('cms.article.publish') }}
             </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-{{
-              $t('common.delete')
-            }}
-</a-button>
+              {{ $t('common.delete') }}
+            </a-button>
           </template>
         </template>
       </a-table>

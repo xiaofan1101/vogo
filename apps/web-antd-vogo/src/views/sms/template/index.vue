@@ -36,12 +36,16 @@ const form = reactive({
 const sendForm = reactive({ phone: '', requestId: '', templateId: '', variablesText: '{}' });
 const preview = ref('');
 const columns = computed(() => [
-  { dataIndex: 'code', title: $t('operations.common.code') },
-  { dataIndex: 'name', title: $t('operations.sms.templateName') },
-  { dataIndex: 'content', title: $t('operations.sms.content') },
-  { dataIndex: 'signature', title: $t('operations.sms.signature') },
-  { dataIndex: 'providerTemplateId', title: $t('operations.sms.providerTemplateId') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'code', title: $t('operations.common.code'), width: 180 },
+  { dataIndex: 'name', title: $t('operations.sms.templateName'), width: 200 },
+  { dataIndex: 'content', title: $t('operations.sms.content'), width: 320 },
+  { dataIndex: 'signature', title: $t('operations.sms.signature'), width: 160 },
+  {
+    dataIndex: 'providerTemplateId',
+    title: $t('operations.sms.providerTemplateId'),
+    width: 200,
+  },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 
@@ -179,6 +183,7 @@ onMounted(loadData);
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

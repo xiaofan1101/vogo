@@ -45,7 +45,12 @@ const columns = computed(() => [
   { dataIndex: 'cluster', title: $t('config-center.common.cluster'), width: 110 },
   { dataIndex: 'namespace', title: $t('config-center.common.namespace'), width: 150 },
   { dataIndex: 'version', title: $t('config-center.releases.version'), width: 78 },
-  { dataIndex: 'title', ellipsis: true, title: $t('config-center.releases.releaseTitle') },
+  {
+    dataIndex: 'title',
+    ellipsis: true,
+    title: $t('config-center.releases.releaseTitle'),
+    width: 260,
+  },
   { dataIndex: 'releaseType', title: $t('config-center.common.type'), width: 95 },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 95 },
   { dataIndex: 'requestedName', title: $t('config-center.releases.requester'), width: 105 },
@@ -56,8 +61,8 @@ const columns = computed(() => [
 const diffColumns = computed(() => [
   { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 220 },
   { dataIndex: 'change', title: $t('config-center.common.change'), width: 80 },
-  { dataIndex: 'oldValue', title: $t('config-center.releases.oldValue') },
-  { dataIndex: 'newValue', title: $t('config-center.releases.newValue') },
+  { dataIndex: 'oldValue', title: $t('config-center.releases.oldValue'), width: 320 },
+  { dataIndex: 'newValue', title: $t('config-center.releases.newValue'), width: 320 },
 ]);
 
 const statusMeta = computed<Record<string, { color: string; label: string }>>(() => ({
@@ -395,6 +400,7 @@ onMounted(async () => {
           <span>{{ $t('config-center.common.itemTotal', { total: detail.diff.length }) }}</span>
         </div>
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="diffColumns"
           :data-source="detail.diff"
           :pagination="false"

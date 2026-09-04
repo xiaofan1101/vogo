@@ -16,7 +16,7 @@ const columns = computed(() => [
   { dataIndex: 'schemaName', title: 'Schema', width: 160 },
   { dataIndex: 'version', title: $t('system.texts.version'), width: 120 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true },
+  { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
   { dataIndex: 'updatedAt', title: $t('system.texts.updatedAt'), width: 180 },
 ]);
 
@@ -65,6 +65,7 @@ onMounted(loadData);
     </a-card>
     <a-card :title="$t('system.texts.migrationStatus')">
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

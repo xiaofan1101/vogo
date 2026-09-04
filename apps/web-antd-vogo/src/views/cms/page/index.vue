@@ -17,9 +17,9 @@ const searchForm = reactive({ keyword: '', status: -1 });
 const form = reactive<CmsApi.PageEditParams>({ status: 1, title: '' });
 
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('cms.common.title') },
+  { dataIndex: 'title', title: $t('cms.common.title'), width: 220 },
   { dataIndex: 'slug', title: $t('cms.page.slug'), width: 180 },
-  { dataIndex: 'seoTitle', title: $t('cms.page.seoTitle') },
+  { dataIndex: 'seoTitle', title: $t('cms.page.seoTitle'), width: 260 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
@@ -132,6 +132,7 @@ onMounted(loadData);
         <a-button type="primary" @click="handleAdd">{{ $t('cms.page.add') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

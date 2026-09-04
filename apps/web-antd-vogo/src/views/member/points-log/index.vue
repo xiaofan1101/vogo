@@ -16,7 +16,7 @@ const columns = computed(() => [
   { dataIndex: 'changeType', title: $t('member.pointsLog.type'), width: 120 },
   { dataIndex: 'points', title: $t('member.pointsLog.changedPoints'), width: 120 },
   { dataIndex: 'balance', title: $t('member.pointsLog.balance'), width: 120 },
-  { dataIndex: 'reason', title: $t('member.pointsLog.reason') },
+  { dataIndex: 'reason', title: $t('member.pointsLog.reason'), width: 260 },
   { dataIndex: 'createdAt', title: $t('member.common.createdAt'), width: 180 },
 ]);
 
@@ -67,6 +67,7 @@ onMounted(loadData);
     </a-card>
     <a-card :title="$t('member.pointsLog.title')">
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

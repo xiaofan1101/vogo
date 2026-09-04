@@ -29,7 +29,7 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.fileName') },
+  { dataIndex: 'name', title: $t('system.texts.fileName'), width: 280 },
   { dataIndex: 'ext', title: $t('system.texts.fileType'), width: 100 },
   { dataIndex: 'size', title: $t('system.texts.fileSize'), width: 120 },
   { dataIndex: 'driver', title: $t('system.texts.storageMethod'), width: 100 },
@@ -161,6 +161,7 @@ onMounted(() => {
         </a-upload>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

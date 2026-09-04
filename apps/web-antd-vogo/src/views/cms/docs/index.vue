@@ -55,19 +55,19 @@ const documentForm = reactive({
 });
 const previewHtml = computed(() => renderSafeMarkdown(documentForm.content));
 const categoryColumns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.docs.categoryName') },
-  { dataIndex: 'slug', title: $t('operations.docs.slug') },
-  { dataIndex: 'sort', title: $t('operations.common.sort') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'name', title: $t('operations.docs.categoryName'), width: 220 },
+  { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
+  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 const documentColumns = computed(() => [
-  { dataIndex: 'title', title: $t('operations.docs.documentTitle') },
-  { dataIndex: 'categoryName', title: $t('operations.docs.category') },
-  { dataIndex: 'slug', title: $t('operations.docs.slug') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'publishedAt', title: $t('operations.docs.publishedAt') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'title', title: $t('operations.docs.documentTitle'), width: 260 },
+  { dataIndex: 'categoryName', title: $t('operations.docs.category'), width: 180 },
+  { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'publishedAt', title: $t('operations.docs.publishedAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 
@@ -196,6 +196,7 @@ onMounted(loadData);
               {{ $t('operations.common.add') }}
             </a-button>
 </template><a-table
+            :scroll="{ x: 'max-content' }"
             :columns="categoryColumns"
             :data-source="categories"
             :loading="loading"
@@ -274,6 +275,7 @@ onMounted(loadData);
             </a-button>
           </div>
           <a-table
+            :scroll="{ x: 'max-content' }"
             :columns="documentColumns"
             :data-source="documents"
             :loading="loading"

@@ -53,20 +53,20 @@ const targetOptions = computed(() =>
     : members.value.map((item) => ({ label: `${item.username} (${item.userId})`, value: item.id })),
 );
 const columns = computed(() => [
-  { dataIndex: 'title', title: $t('operations.member.noticeTitleField') },
-  { dataIndex: 'targetType', title: $t('operations.member.targetType') },
-  { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount') },
-  { dataIndex: 'readCount', title: $t('operations.member.readCount') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt') },
+  { dataIndex: 'title', title: $t('operations.member.noticeTitleField'), width: 260 },
+  { dataIndex: 'targetType', title: $t('operations.member.targetType'), width: 120 },
+  { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount'), width: 120 },
+  { dataIndex: 'readCount', title: $t('operations.member.readCount'), width: 100 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
 const recipientColumns = computed(() => [
-  { dataIndex: 'memberId', title: $t('operations.member.memberId') },
-  { dataIndex: 'username', title: $t('operations.member.username') },
-  { dataIndex: 'isRead', title: $t('operations.member.readStatus') },
-  { dataIndex: 'readAt', title: $t('operations.member.readAt') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: 170 },
+  { dataIndex: 'username', title: $t('operations.member.username'), width: 160 },
+  { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
+  { dataIndex: 'readAt', title: $t('operations.member.readAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
 ]);
 
 async function loadOptions() {
@@ -224,6 +224,7 @@ onMounted(async () => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
@@ -346,6 +347,7 @@ onMounted(async () => {
       :width="720"
     >
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="recipientColumns"
         :data-source="recipients"
         :pagination="{ pageSize: 20, total: recipientTotal }"

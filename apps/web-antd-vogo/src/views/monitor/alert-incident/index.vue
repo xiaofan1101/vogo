@@ -25,22 +25,22 @@ const detail = ref<MonitorOperationsApi.AlertIncidentItem>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ metric: '', status: undefined as string | undefined });
 const columns = computed(() => [
-  { dataIndex: 'ruleName', title: $t('operations.alert.rule') },
-  { dataIndex: 'metric', title: $t('operations.alert.metric') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'currentValue', title: $t('operations.alert.currentValue') },
-  { dataIndex: 'thresholdValue', title: $t('operations.alert.threshold') },
-  { dataIndex: 'occurrenceCount', title: $t('operations.alert.occurrences') },
-  { dataIndex: 'lastSeenAt', title: $t('operations.alert.lastSeenAt') },
+  { dataIndex: 'ruleName', title: $t('operations.alert.rule'), width: 220 },
+  { dataIndex: 'metric', title: $t('operations.alert.metric'), width: 200 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'currentValue', title: $t('operations.alert.currentValue'), width: 120 },
+  { dataIndex: 'thresholdValue', title: $t('operations.alert.threshold'), width: 120 },
+  { dataIndex: 'occurrenceCount', title: $t('operations.alert.occurrences'), width: 110 },
+  { dataIndex: 'lastSeenAt', title: $t('operations.alert.lastSeenAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 240 },
 ]);
 const deliveryColumns = computed(() => [
-  { dataIndex: 'channel', title: $t('operations.alert.channel') },
-  { dataIndex: 'receiverMasked', title: $t('operations.alert.receiver') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'retryCount', title: $t('operations.common.retryCount') },
-  { dataIndex: 'sentAt', title: $t('operations.alert.sentAt') },
-  { dataIndex: 'error', title: $t('operations.common.error') },
+  { dataIndex: 'channel', title: $t('operations.alert.channel'), width: 100 },
+  { dataIndex: 'receiverMasked', title: $t('operations.alert.receiver'), width: 220 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'retryCount', title: $t('operations.common.retryCount'), width: 100 },
+  { dataIndex: 'sentAt', title: $t('operations.alert.sentAt'), width: 180 },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 280 },
 ]);
 
 async function loadData() {
@@ -112,6 +112,7 @@ onMounted(loadData);
         </a-button>
       </a-space>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
@@ -187,6 +188,7 @@ onMounted(loadData);
         </a-descriptions>
         <a-divider>{{ $t('operations.alert.deliveryRecords') }}</a-divider>
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="deliveryColumns"
           :data-source="detail.deliveries"
           :pagination="false"

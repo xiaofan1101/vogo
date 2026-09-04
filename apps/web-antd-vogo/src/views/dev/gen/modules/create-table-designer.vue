@@ -324,6 +324,7 @@ onMounted(() => {
       :pagination="false"
       row-key="name"
       size="small"
+      table-layout="fixed"
     >
       <template #bodyCell="{ column, index, record }">
         <template v-if="column.dataIndex === 'name'">

@@ -35,9 +35,14 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.taskName') },
+  { dataIndex: 'name', title: $t('system.texts.taskName'), width: 220 },
   { dataIndex: 'groupName', title: $t('system.texts.taskGroup'), width: 120 },
-  { dataIndex: 'invokeTarget', title: $t('system.texts.invocationTarget'), ellipsis: true },
+  {
+    dataIndex: 'invokeTarget',
+    title: $t('system.texts.invocationTarget'),
+    ellipsis: true,
+    width: 320,
+  },
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
@@ -182,6 +187,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

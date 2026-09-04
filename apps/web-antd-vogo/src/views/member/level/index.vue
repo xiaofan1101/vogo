@@ -28,7 +28,7 @@ const form = reactive<MemberApi.LevelEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('member.level.name') },
+  { dataIndex: 'name', title: $t('member.level.name'), width: 200 },
   { dataIndex: 'code', title: $t('member.level.code'), width: 140 },
   { dataIndex: 'pointsMin', title: $t('member.level.minPoints'), width: 120 },
   { dataIndex: 'discount', title: $t('member.level.discount'), width: 100 },
@@ -115,6 +115,7 @@ onMounted(loadData);
         <a-button type="primary" @click="handleAdd">{{ $t('member.level.add') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

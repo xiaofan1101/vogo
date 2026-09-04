@@ -37,8 +37,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('tenant.package.name') },
-  { dataIndex: 'code', title: $t('tenant.package.code') },
+  { dataIndex: 'name', title: $t('tenant.package.name'), width: 220 },
+  { dataIndex: 'code', title: $t('tenant.package.code'), width: 180 },
   { dataIndex: 'maxUsers', title: $t('tenant.package.maxUsers'), width: 110 },
   { dataIndex: 'maxStorage', title: $t('tenant.package.maxStorage'), width: 120 },
   { dataIndex: 'monthlyPriceCents', title: $t('tenant.package.monthlyPrice'), width: 110 },
@@ -193,6 +193,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
@@ -261,10 +262,8 @@ onMounted(() => {
     <a-modal v-model:open="syncPreviewOpen" :title="$t('tenant.package.syncTitle')">
       <a-descriptions :column="1" bordered size="small">
         <a-descriptions-item :label="$t('tenant.common.package')">
-{{
-          syncRecord?.name
-        }}
-</a-descriptions-item>
+          {{ syncRecord?.name }}
+        </a-descriptions-item>
         <a-descriptions-item :label="$t('tenant.package.version')">
           {{ syncPreview?.packageVersion }}
         </a-descriptions-item>

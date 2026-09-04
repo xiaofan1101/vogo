@@ -27,7 +27,7 @@ const form = reactive<CmsApi.CategoryEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('cms.category.name') },
+  { dataIndex: 'name', title: $t('cms.category.name'), width: 220 },
   { dataIndex: 'slug', title: 'Slug', width: 180 },
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
@@ -128,6 +128,7 @@ onMounted(loadData);
         <a-button type="primary" @click="handleAdd">{{ $t('cms.category.add') }}</a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
@@ -148,15 +149,11 @@ onMounted(loadData);
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">
-{{
-              $t('common.edit')
-            }}
-</a-button>
+              {{ $t('common.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-{{
-              $t('common.delete')
-            }}
-</a-button>
+              {{ $t('common.delete') }}
+            </a-button>
           </template>
         </template>
       </a-table>

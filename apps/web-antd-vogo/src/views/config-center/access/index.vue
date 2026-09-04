@@ -55,7 +55,7 @@ const keyColumns = computed(() => [
   { dataIndex: 'appName', title: $t('config-center.common.application'), width: 170 },
   { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 85 },
   { dataIndex: 'keyId', title: 'Key ID', width: 150 },
-  { dataIndex: 'namespaceScopes', title: $t('config-center.access.namespaceScope') },
+  { dataIndex: 'namespaceScopes', title: $t('config-center.access.namespaceScope'), width: 260 },
   { dataIndex: 'expiresAt', title: $t('config-center.access.expiresAt'), width: 175 },
   { dataIndex: 'lastUsedAt', title: $t('config-center.access.lastUsedAt'), width: 175 },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 85 },
@@ -69,7 +69,7 @@ const instanceColumns = computed(() => [
   { dataIndex: 'dataCenter', title: $t('config-center.common.dataCenter'), width: 130 },
   { dataIndex: 'namespaceName', title: $t('config-center.common.namespace'), width: 150 },
   { dataIndex: 'clientIp', title: $t('config-center.common.clientIp'), width: 140 },
-  { dataIndex: 'labels', title: $t('config-center.common.labels') },
+  { dataIndex: 'labels', title: $t('config-center.common.labels'), width: 240 },
   { dataIndex: 'releaseKey', ellipsis: true, title: 'Release Key', width: 210 },
   { dataIndex: 'lastSeenAt', title: $t('config-center.access.lastHeartbeat'), width: 175 },
 ]);

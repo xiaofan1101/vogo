@@ -11,15 +11,15 @@ const rows = ref<SmsApi.LogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ phone: '', status: undefined as string | undefined, templateCode: '' });
 const columns = computed(() => [
-  { dataIndex: 'requestId', title: $t('operations.sms.requestId') },
-  { dataIndex: 'templateCode', title: $t('operations.sms.templateCode') },
-  { dataIndex: 'phoneMasked', title: $t('operations.sms.phone') },
-  { dataIndex: 'templateSnapshot', title: $t('operations.sms.content') },
-  { dataIndex: 'provider', title: $t('operations.sms.provider') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'error', title: $t('operations.common.error') },
-  { dataIndex: 'sentAt', title: $t('operations.sms.sentAt') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'requestId', title: $t('operations.sms.requestId'), width: 200 },
+  { dataIndex: 'templateCode', title: $t('operations.sms.templateCode'), width: 180 },
+  { dataIndex: 'phoneMasked', title: $t('operations.sms.phone'), width: 150 },
+  { dataIndex: 'templateSnapshot', title: $t('operations.sms.content'), width: 320 },
+  { dataIndex: 'provider', title: $t('operations.sms.provider'), width: 120 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
+  { dataIndex: 'sentAt', title: $t('operations.sms.sentAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
 ]);
 async function loadData() {
   loading.value = true;
@@ -74,6 +74,7 @@ onMounted(loadData);
           {{ $t('operations.common.refresh') }}
         </a-button>
 </a-space><a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

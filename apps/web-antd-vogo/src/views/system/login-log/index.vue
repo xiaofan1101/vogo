@@ -34,7 +34,7 @@ const columns = computed(() => [
   { dataIndex: 'browser', title: $t('system.texts.browser'), width: 140 },
   { dataIndex: 'os', title: $t('system.texts.operatingSystem'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
-  { dataIndex: 'msg', title: $t('system.texts.message'), ellipsis: true },
+  { dataIndex: 'msg', title: $t('system.texts.message'), ellipsis: true, width: 260 },
   { dataIndex: 'loginTime', title: $t('system.texts.loginTime'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
 ]);
@@ -154,6 +154,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

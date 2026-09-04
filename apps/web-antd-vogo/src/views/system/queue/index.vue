@@ -21,11 +21,11 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ queue: 'job_execution', status: undefined as string | undefined });
 const columns = computed(() => [
   { dataIndex: 'id', title: 'ID', width: 170 },
-  { dataIndex: 'subject', title: $t('operations.queue.subject') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
-  { dataIndex: 'retryCount', title: $t('operations.common.retryCount') },
-  { dataIndex: 'error', title: $t('operations.common.error') },
-  { dataIndex: 'updatedAt', title: $t('operations.common.updatedAt') },
+  { dataIndex: 'subject', title: $t('operations.queue.subject'), width: 260 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
+  { dataIndex: 'retryCount', title: $t('operations.common.retryCount'), width: 100 },
+  { dataIndex: 'error', title: $t('operations.common.error'), width: 300 },
+  { dataIndex: 'updatedAt', title: $t('operations.common.updatedAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 
@@ -142,6 +142,7 @@ onMounted(loadData);
         </a-button>
       </a-space>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

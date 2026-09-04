@@ -46,7 +46,7 @@ const columns = computed(() => [
   { dataIndex: 'progress', title: $t('task-center.executions.progress'), width: 170 },
   { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
   { dataIndex: 'startedAt', title: $t('task-center.executions.startedAt'), width: 180 },
-  { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true },
+  { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true, width: 300 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 190 },
 ]);
 

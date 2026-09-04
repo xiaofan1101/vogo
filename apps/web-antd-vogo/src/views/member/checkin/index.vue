@@ -11,11 +11,11 @@ const rows = ref<MemberApi.CheckinItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ beginDate: '', endDate: '', memberId: '' });
 const columns = computed(() => [
-  { dataIndex: 'memberId', title: $t('operations.member.memberId') },
-  { dataIndex: 'username', title: $t('operations.member.username') },
-  { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate') },
-  { dataIndex: 'rewardPoints', title: $t('operations.member.rewardPoints') },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: 170 },
+  { dataIndex: 'username', title: $t('operations.member.username'), width: 160 },
+  { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
+  { dataIndex: 'rewardPoints', title: $t('operations.member.rewardPoints'), width: 120 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
 ]);
 
 async function loadData() {
@@ -68,6 +68,7 @@ onMounted(loadData);
         </a-button>
       </a-space>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

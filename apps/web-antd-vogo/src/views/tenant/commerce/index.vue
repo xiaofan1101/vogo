@@ -165,29 +165,33 @@ const contractColumns = computed(() => [
 ]);
 
 const subscriptionColumns = computed(() => [
-  { dataIndex: 'tenantName', title: $t('tenant.common.tenant') },
-  { dataIndex: 'packageName', title: $t('tenant.common.package') },
-  { dataIndex: 'status', title: $t('tenant.common.status') },
-  { dataIndex: 'expireAt', title: $t('tenant.list.expireAt') },
-  { dataIndex: 'autoRenew', title: $t('tenant.commerce.autoRenew') },
-  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt') },
+  { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 180 },
+  { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 150 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 180 },
+  { dataIndex: 'autoRenew', title: $t('tenant.commerce.autoRenew'), width: 100 },
+  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
 ]);
 
 const paymentColumns = computed(() => [
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo') },
-  { dataIndex: 'provider', title: $t('tenant.commerce.channel') },
-  { dataIndex: 'providerTradeNo', title: $t('tenant.commerce.channelTransaction') },
-  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount') },
-  { dataIndex: 'status', title: $t('tenant.common.status') },
-  { dataIndex: 'paidAt', title: $t('tenant.commerce.paidAt') },
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  { dataIndex: 'provider', title: $t('tenant.commerce.channel'), width: 120 },
+  {
+    dataIndex: 'providerTradeNo',
+    title: $t('tenant.commerce.channelTransaction'),
+    width: 220,
+  },
+  { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 120 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'paidAt', title: $t('tenant.commerce.paidAt'), width: 180 },
 ]);
 
 const refundColumns = computed(() => [
-  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo') },
-  { dataIndex: 'amountCents', title: $t('tenant.commerce.refundAmount') },
-  { dataIndex: 'status', title: $t('tenant.common.status') },
-  { dataIndex: 'reason', title: $t('tenant.commerce.reason') },
-  { dataIndex: 'refundedAt', title: $t('tenant.commerce.refundedAt') },
+  { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
+  { dataIndex: 'amountCents', title: $t('tenant.commerce.refundAmount'), width: 120 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'reason', title: $t('tenant.commerce.reason'), width: 260 },
+  { dataIndex: 'refundedAt', title: $t('tenant.commerce.refundedAt'), width: 180 },
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 
@@ -608,6 +612,7 @@ onMounted(async () => {
         </a-tab-pane>
         <a-tab-pane key="subscriptions" :tab="$t('tenant.commerce.subscriptions')">
           <a-table
+            :scroll="{ x: 'max-content' }"
             :columns="subscriptionColumns"
             :data-source="subscriptions"
             :loading="loading"
@@ -626,6 +631,7 @@ onMounted(async () => {
         </a-tab-pane>
         <a-tab-pane key="payments" :tab="$t('tenant.commerce.payments')">
           <a-table
+            :scroll="{ x: 'max-content' }"
             :columns="paymentColumns"
             :data-source="payments"
             :loading="loading"
@@ -641,6 +647,7 @@ onMounted(async () => {
         </a-tab-pane>
         <a-tab-pane key="refunds" :tab="$t('tenant.commerce.refunds')">
           <a-table
+            :scroll="{ x: 'max-content' }"
             :columns="refundColumns"
             :data-source="refunds"
             :loading="loading"

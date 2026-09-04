@@ -65,8 +65,18 @@ const validityRange = computed<ValidityRange>({
 const isPlatformSuperRole = computed(() => props.record?.code === 'superadmin');
 
 const fieldPermissionColumns = computed(() => [
-  { dataIndex: 'resourceName', key: 'resource', title: $t('operations.fieldPermissions.resource') },
-  { dataIndex: 'fieldName', key: 'field', title: $t('operations.fieldPermissions.field') },
+  {
+    dataIndex: 'resourceName',
+    key: 'resource',
+    title: $t('operations.fieldPermissions.resource'),
+    width: 220,
+  },
+  {
+    dataIndex: 'fieldName',
+    key: 'field',
+    title: $t('operations.fieldPermissions.field'),
+    width: 220,
+  },
   {
     dataIndex: 'sensitive',
     key: 'sensitive',
@@ -380,6 +390,7 @@ async function handleOk() {
       </a-form-item>
       <a-form-item :label="$t('system.texts.fieldPermissions')" name="fieldPermissions">
         <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="fieldPermissionColumns"
           :data-source="fieldPermissionRows"
           :pagination="false"

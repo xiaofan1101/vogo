@@ -32,7 +32,7 @@ const searchForm = reactive({
 const columns = computed(() => [
   { dataIndex: 'title', title: $t('system.texts.operationModule'), width: 140 },
   { dataIndex: 'method', title: $t('system.texts.requestMethod'), width: 100 },
-  { dataIndex: 'url', title: $t('system.texts.requestUrl'), ellipsis: true },
+  { dataIndex: 'url', title: $t('system.texts.requestUrl'), ellipsis: true, width: 320 },
   { dataIndex: 'username', title: $t('system.texts.operator'), width: 120 },
   { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
@@ -161,6 +161,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

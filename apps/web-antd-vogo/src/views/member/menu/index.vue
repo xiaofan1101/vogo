@@ -31,12 +31,12 @@ const form = reactive({
 });
 const parentOptions = computed(() => rows.value.filter((item) => item.id !== form.id));
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('operations.member.menuName') },
-  { dataIndex: 'path', title: $t('operations.member.path') },
-  { dataIndex: 'menuType', title: $t('operations.member.menuType') },
-  { dataIndex: 'external', title: $t('operations.member.external') },
-  { dataIndex: 'sort', title: $t('operations.common.sort') },
-  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'name', title: $t('operations.member.menuName'), width: 220 },
+  { dataIndex: 'path', title: $t('operations.member.path'), width: 220 },
+  { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 100 },
+  { dataIndex: 'external', title: $t('operations.member.external'), width: 100 },
+  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 
@@ -109,6 +109,7 @@ onMounted(loadData);
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"

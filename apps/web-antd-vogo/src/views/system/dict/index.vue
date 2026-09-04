@@ -34,8 +34,8 @@ const searchForm = reactive({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.dictionaryName') },
-  { dataIndex: 'type', title: $t('system.texts.dictionaryType') },
+  { dataIndex: 'name', title: $t('system.texts.dictionaryName'), width: 220 },
+  { dataIndex: 'type', title: $t('system.texts.dictionaryType'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
@@ -169,6 +169,7 @@ onMounted(() => {
         </a-button>
       </div>
       <a-table
+        :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"

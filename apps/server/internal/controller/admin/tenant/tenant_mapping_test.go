@@ -84,3 +84,10 @@ func TestTenantListResponsesKeepEmptyItemsNonNil(t *testing.T) {
 		t.Fatal("tenant backup items must be an empty array, not null")
 	}
 }
+
+func TestTenantListResponsePreservesSort(t *testing.T) {
+	got := tenantListResponse(&model.TenantListOutput{Items: []model.TenantItem{{Id: "tenant-a", Sort: 17}}})
+	if len(got.Items) != 1 || got.Items[0].Sort != 17 {
+		t.Fatalf("tenant list sort was not preserved: %#v", got)
+	}
+}

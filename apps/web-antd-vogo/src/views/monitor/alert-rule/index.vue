@@ -64,6 +64,7 @@ const columns = computed(() => [
   { dataIndex: 'receivers', title: $t('operations.alert.receivers'), width: 260 },
   { dataIndex: 'silencedUntil', title: $t('operations.alert.silencedUntil'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
+  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
 

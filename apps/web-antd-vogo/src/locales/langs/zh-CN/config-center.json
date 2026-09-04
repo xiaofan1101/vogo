@@ -33,6 +33,7 @@
     "saveSuccess": "保存成功",
     "shared": "共享",
     "sharedName": "{name}（共享）",
+    "sort": "排序",
     "status": "状态",
     "totalRecords": "共 {total} 条",
     "type": "类型",

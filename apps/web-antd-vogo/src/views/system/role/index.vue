@@ -28,7 +28,7 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('system.texts.roleName'), width: 200 },
   { dataIndex: 'code', title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
-  { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
@@ -142,7 +142,7 @@ onMounted(() => {
             :placeholder="$t('system.texts.enterARoleName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.enabledStatus')">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"

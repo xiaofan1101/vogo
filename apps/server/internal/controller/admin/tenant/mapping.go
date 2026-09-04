@@ -21,7 +21,7 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 			PackageId: item.PackageId, PackageName: item.PackageName,
 			SchemaMode: item.SchemaMode, ContactName: item.ContactName,
 			ContactPhone: item.ContactPhone, Domain: item.Domain, ExpireAt: item.ExpireAt,
-			Status: item.Status, CreatedAt: item.CreatedAt,
+			Status: item.Status, Sort: item.Sort, CreatedAt: item.CreatedAt,
 		}
 	}
 	return &v1.TenantListRes{Items: items, Total: output.Total}

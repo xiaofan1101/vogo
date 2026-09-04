@@ -143,7 +143,6 @@
     "platformSuperAdministrator": "Platform super administrator",
     "platformName": "Platform name",
     "enabled": "Enabled",
-    "enabledStatus": "Enabled status",
     "migrationStatus": "Migration status",
     "signedUrlValidityInSeconds": "Signed URL validity in seconds",
     "clearLogs": "Clear logs",

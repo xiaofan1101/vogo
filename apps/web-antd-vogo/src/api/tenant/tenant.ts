@@ -13,6 +13,7 @@ export namespace TenantApi {
     domain: string;
     expireAt: string;
     status: number;
+    sort: number;
     createdAt: string;
   }
   export interface Detail {

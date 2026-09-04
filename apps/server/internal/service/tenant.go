@@ -100,7 +100,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	if err = buildModel().
 		Fields(`t.id,t.name,COALESCE(t.system_name,'') AS system_name,t.package_id,
 			COALESCE(tp.name,'') AS package_name,t.schema_mode,t.contact_name,t.contact_phone,
-			t.domain,t.expire_at,t.status,t.created_at`).
+			t.domain,t.expire_at,t.status,t.sort,t.created_at`).
 		Order("t.sort ASC,t.created_at DESC").
 		Page(req.Page, req.PageSize).
 		Scan(&result); err != nil {

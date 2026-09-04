@@ -45,6 +45,7 @@ const columns = computed(() => [
   },
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);

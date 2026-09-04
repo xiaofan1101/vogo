@@ -143,7 +143,6 @@
     "platformSuperAdministrator": "平台超管",
     "platformName": "平台名称",
     "enabled": "启用",
-    "enabledStatus": "启用状态",
     "migrationStatus": "迁移状态",
     "signedUrlValidityInSeconds": "签名链接有效秒数",
     "clearLogs": "清空日志",

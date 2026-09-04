@@ -60,6 +60,7 @@ const columns = computed(() => [
   { dataIndex: 'schemaMode', title: $t('tenant.schema.label'), width: 110 },
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 160 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
   { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
 ]);

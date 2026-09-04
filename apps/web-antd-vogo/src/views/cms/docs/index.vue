@@ -66,6 +66,7 @@ const documentColumns = computed(() => [
   { dataIndex: 'categoryName', title: $t('operations.docs.category'), width: 180 },
   { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   { dataIndex: 'publishedAt', title: $t('operations.docs.publishedAt'), width: 180 },
   { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },

@@ -60,7 +60,8 @@ const columns = computed(() => [
   { dataIndex: 'realName', title: $t('system.texts.name'), width: 120 },
   { dataIndex: 'deptName', title: $t('system.texts.department'), width: 120 },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
-  { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
@@ -279,7 +280,7 @@ onMounted(() => {
             :placeholder="$t('system.texts.enterAName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.enabledStatus')">
+        <a-form-item :label="$t('system.texts.status')">
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"

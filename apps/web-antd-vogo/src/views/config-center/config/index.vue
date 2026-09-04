@@ -165,6 +165,7 @@ const itemColumns = computed(() => [
   },
   { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
   { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
+  { dataIndex: 'sort', title: $t('config-center.common.sort'), width: 80 },
   { dataIndex: 'updatedAt', title: $t('config-center.common.updatedAt'), width: 175 },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 110 },
 ]);

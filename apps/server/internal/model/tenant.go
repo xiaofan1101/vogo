@@ -29,6 +29,7 @@ type TenantItem struct {
 	Domain       string `json:"domain"`
 	ExpireAt     string `json:"expire_at"`
 	Status       int    `json:"status"`
+	Sort         int    `json:"sort"`
 	CreatedAt    string `json:"created_at"`
 }
 

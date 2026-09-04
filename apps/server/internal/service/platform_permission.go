@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
@@ -46,29 +47,38 @@ func newProtectedPlatformPermissionError() error {
 }
 
 func ensureTenantMenuIdsAssignable(ctx context.Context, tenantId string, menuIds []int64) error {
-	if tenantId == "default" || len(menuIds) == 0 {
+	return ensureTenantMenuIdsAssignableModel(dao.AdminMenu.Ctx(ctx), tenantId, menuIds, false)
+}
+
+func ensureTenantMenuIdsAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, menuIds []int64) error {
+	return ensureTenantMenuIdsAssignableModel(dao.AdminMenu.Ctx(ctx).TX(tx), tenantId, menuIds, true)
+}
+
+func ensureTenantMenuIdsAssignableModel(menuModel *gdb.Model, tenantId string, menuIds []int64, lock bool) error {
+	if len(menuIds) == 0 {
 		return nil
 	}
 
 	menuIds = uniqueInt64s(menuIds)
-	count, err := dao.AdminMenu.Ctx(ctx).
+	query := menuModel.
+		Fields("id,auth_code,path").
 		Where(do.AdminMenu{TenantId: tenantId}).
-		WhereIn("id", menuIds).
-		Count()
-	if err != nil {
+		WhereIn("id", menuIds)
+	if lock {
+		query = query.LockUpdate()
+	}
+	var rows []platformMenuRow
+	if err := query.Scan(&rows); err != nil {
 		return err
 	}
-	if count != len(menuIds) {
+	if len(rows) != len(menuIds) {
+		if tenantId == consts.DefaultTenantId {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不存在或已删除")
+		}
 		return newProtectedPlatformPermissionError()
 	}
-
-	var rows []platformMenuRow
-	if err := dao.AdminMenu.Ctx(ctx).
-		Fields("auth_code, path").
-		Where(do.AdminMenu{TenantId: tenantId}).
-		WhereIn("id", menuIds).
-		Scan(&rows); err != nil {
-		return err
+	if tenantId == consts.DefaultTenantId {
+		return nil
 	}
 	for _, row := range rows {
 		if isProtectedPlatformMenuRow(row.AuthCode, row.Path) {
@@ -103,6 +113,7 @@ func ensurePackageMenuIdsAssignable(ctx context.Context, menuIds []int64) error 
 }
 
 type platformMenuRow struct {
+	Id       int64  `json:"id"`
 	AuthCode string `json:"auth_code"`
 	Path     string `json:"path"`
 }

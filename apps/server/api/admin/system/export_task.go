@@ -1,0 +1,74 @@
+package system
+
+import "github.com/gogf/gf/v2/frame/g"
+
+type ExportTaskCreateReq struct {
+	g.Meta     `path:"/create" method:"post" tags:"导出中心" summary:"创建异步导出任务"`
+	ExportType string         `json:"exportType" v:"required|in:user,member,oper_log,login_log"`
+	Query      map[string]any `json:"query"`
+}
+
+type ExportTaskCreateRes struct {
+	Id int64 `json:"id,string"`
+}
+
+type ExportTaskListReq struct {
+	g.Meta     `path:"/list" method:"get" tags:"导出中心" summary:"获取异步导出任务列表"`
+	Page       int    `json:"page" d:"1" v:"min:1"`
+	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	ExportType string `json:"exportType"`
+	Status     string `json:"status"`
+}
+
+type ExportTaskItem struct {
+	Id         int64          `json:"id,string"`
+	ExportType string         `json:"exportType"`
+	Query      map[string]any `json:"query"`
+	Status     string         `json:"status"`
+	Progress   int            `json:"progress"`
+	RowCount   int            `json:"rowCount"`
+	FileName   string         `json:"fileName"`
+	FileSize   int64          `json:"fileSize"`
+	Error      string         `json:"error"`
+	ExpiresAt  string         `json:"expiresAt"`
+	StartedAt  string         `json:"startedAt"`
+	FinishedAt string         `json:"finishedAt"`
+	CreatedBy  int64          `json:"createdBy,string"`
+	CreatedAt  string         `json:"createdAt"`
+	UpdatedAt  string         `json:"updatedAt"`
+}
+
+type ExportTaskListRes struct {
+	Items []ExportTaskItem `json:"items"`
+	Total int              `json:"total"`
+}
+
+type ExportTaskDetailReq struct {
+	g.Meta `path:"/detail" method:"get" tags:"导出中心" summary:"获取异步导出任务详情"`
+	Id     int64 `json:"id" v:"required"`
+}
+
+type ExportTaskDetailRes struct {
+	Item ExportTaskItem `json:"item"`
+}
+
+type ExportTaskCancelReq struct {
+	g.Meta `path:"/cancel" method:"post" tags:"导出中心" summary:"取消异步导出任务"`
+	Id     int64 `json:"id" v:"required"`
+}
+
+type ExportTaskCancelRes struct{}
+
+type ExportTaskRetryReq struct {
+	g.Meta `path:"/retry" method:"post" tags:"导出中心" summary:"重试异步导出任务"`
+	Id     int64 `json:"id" v:"required"`
+}
+
+type ExportTaskRetryRes struct{}
+
+type ExportTaskDownloadReq struct {
+	g.Meta `path:"/download" method:"get" tags:"导出中心" summary:"下载异步导出文件"`
+	Id     int64 `json:"id" v:"required"`
+}
+
+type ExportTaskDownloadRes struct{}

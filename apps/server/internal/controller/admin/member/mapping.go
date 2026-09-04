@@ -6,7 +6,7 @@ import (
 )
 
 func mapMemberListInput(req *v1.TenantMemberListReq) *model.MemberListInput {
-	return &model.MemberListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status, LevelId: req.LevelId}
+	return &model.MemberListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status, LevelId: req.LevelId, GroupId: req.GroupId}
 }
 
 func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes {
@@ -16,7 +16,7 @@ func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes
 			Id: item.Id, UserId: item.UserId, Username: item.Username, Phone: item.Phone, Email: item.Email,
 			Nickname: item.Nickname, RealName: item.RealName, AvatarAttachmentId: item.AvatarAttachmentId,
 			AvatarUrl: item.AvatarUrl, Gender: item.Gender, Birthday: item.Birthday, LevelId: item.LevelId,
-			LevelName: item.LevelName, Points: item.Points, Status: item.Status, RegisterAt: item.RegisterAt,
+			LevelName: item.LevelName, GroupId: item.GroupId, GroupName: item.GroupName, Points: item.Points, Balance: item.Balance, Status: item.Status, RegisterAt: item.RegisterAt,
 			RegisterIp: item.RegisterIp, LastLoginAt: item.LastLoginAt, Remark: item.Remark, CreatedAt: item.CreatedAt,
 		})
 	}
@@ -27,7 +27,7 @@ func mapMemberEditInput(req *v1.TenantMemberEditReq) *model.MemberEditInput {
 	return &model.MemberEditInput{
 		Id: req.Id, Username: req.Username, Phone: req.Phone, Email: req.Email, Password: req.Password,
 		Nickname: req.Nickname, RealName: req.RealName, AvatarAttachmentId: req.AvatarAttachmentId,
-		Gender: req.Gender, Birthday: req.Birthday, LevelId: req.LevelId, Status: req.Status, Remark: req.Remark,
+		Gender: req.Gender, Birthday: req.Birthday, LevelId: req.LevelId, GroupId: req.GroupId, Status: req.Status, Remark: req.Remark,
 	}
 }
 

@@ -1,0 +1,365 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { renderSafeMarkdown } from '@vben/utils';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteMemberNoticeApi,
+  getMemberGroupListApi,
+  getMemberListApi,
+  getMemberNoticeListApi,
+  getMemberNoticeRecipientsApi,
+  type MemberApi,
+  saveMemberNoticeApi,
+  setMemberNoticeStatusApi,
+} from '#/api/member/member';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'TenantMemberNotice' });
+
+const loading = ref(false);
+const saving = ref(false);
+const open = ref(false);
+const previewOpen = ref(false);
+const recipientsOpen = ref(false);
+const rows = ref<MemberApi.NoticeItem[]>([]);
+const groups = ref<MemberApi.GroupItem[]>([]);
+const members = ref<MemberApi.MemberItem[]>([]);
+const recipients = ref<MemberApi.NoticeRecipientItem[]>([]);
+const recipientTotal = ref(0);
+const recipientNoticeId = ref('');
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({
+  keyword: '',
+  status: undefined as number | undefined,
+  targetType: undefined as string | undefined,
+});
+const form = reactive({
+  content: '',
+  id: undefined as string | undefined,
+  remark: '',
+  sort: 0,
+  status: 2,
+  targetIds: [] as string[],
+  targetType: 'all' as 'all' | 'groups' | 'members',
+  title: '',
+});
+const previewHtml = computed(() => renderSafeMarkdown(form.content));
+const targetOptions = computed(() =>
+  form.targetType === 'groups'
+    ? groups.value.map((item) => ({ label: item.name, value: item.id }))
+    : members.value.map((item) => ({ label: `${item.username} (${item.userId})`, value: item.id })),
+);
+const columns = computed(() => [
+  { dataIndex: 'title', title: $t('operations.member.noticeTitleField') },
+  { dataIndex: 'targetType', title: $t('operations.member.targetType') },
+  { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount') },
+  { dataIndex: 'readCount', title: $t('operations.member.readCount') },
+  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt') },
+  { key: 'action', title: $t('operations.common.actions'), width: 300 },
+]);
+const recipientColumns = computed(() => [
+  { dataIndex: 'memberId', title: $t('operations.member.memberId') },
+  { dataIndex: 'username', title: $t('operations.member.username') },
+  { dataIndex: 'isRead', title: $t('operations.member.readStatus') },
+  { dataIndex: 'readAt', title: $t('operations.member.readAt') },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+]);
+
+async function loadOptions() {
+  const [groupData, memberData] = await Promise.all([
+    getMemberGroupListApi({ page: 1, pageSize: 100, status: 1 }),
+    getMemberListApi({ page: 1, pageSize: 100, status: 1 }),
+  ]);
+  groups.value = groupData.items;
+  members.value = memberData.items;
+}
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getMemberNoticeListApi({
+      ...search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    rows.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function edit(record?: MemberApi.NoticeItem) {
+  Object.assign(
+    form,
+    record
+      ? { ...record, targetIds: [...record.targetIds] }
+      : {
+          content: '',
+          id: undefined,
+          remark: '',
+          sort: 0,
+          status: 2,
+          targetIds: [],
+          targetType: 'all',
+          title: '',
+        },
+  );
+  open.value = true;
+}
+
+async function save() {
+  if (
+    !form.title.trim() ||
+    !form.content.trim() ||
+    (form.targetType !== 'all' && form.targetIds.length === 0)
+  ) {
+    message.warning($t('operations.common.completeRequired'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await saveMemberNoticeApi({
+      ...form,
+      targetIds: form.targetType === 'all' ? [] : form.targetIds,
+    });
+    message.success($t('operations.common.operationSuccess'));
+    open.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function changeStatus(record: MemberApi.NoticeItem, status: number) {
+  await setMemberNoticeStatusApi(record.id, status);
+  message.success($t('operations.common.operationSuccess'));
+  await loadData();
+}
+
+function remove(record: MemberApi.NoticeItem) {
+  Modal.confirm({
+    title: $t('operations.common.confirm'),
+    content: $t('operations.member.deleteNoticeConfirm', { title: record.title }),
+    async onOk() {
+      await deleteMemberNoticeApi([record.id]);
+      await loadData();
+    },
+  });
+}
+
+function showPreview(record: MemberApi.NoticeItem) {
+  Object.assign(form, { ...record, targetIds: [...record.targetIds] });
+  previewOpen.value = true;
+}
+
+async function loadRecipients(page = 1) {
+  const data = await getMemberNoticeRecipientsApi({
+    noticeId: recipientNoticeId.value,
+    page,
+    pageSize: 20,
+  });
+  recipients.value = data.items;
+  recipientTotal.value = data.total;
+}
+
+async function showRecipients(record: MemberApi.NoticeItem) {
+  recipientNoticeId.value = record.id;
+  await loadRecipients();
+  recipientsOpen.value = true;
+}
+
+onMounted(async () => {
+  await Promise.all([loadData(), loadOptions()]);
+});
+</script>
+
+<template>
+  <div v-access:code="'member:notice:list'" class="p-4">
+    <a-card :title="$t('operations.member.noticeManagementTitle')">
+      <div class="mb-4 flex flex-wrap justify-between gap-3">
+        <a-space wrap>
+          <a-input
+            v-model:value="search.keyword"
+            :placeholder="$t('operations.common.keyword')"
+            allow-clear
+          />
+          <a-select
+            v-model:value="search.targetType"
+            :placeholder="$t('operations.member.targetType')"
+            allow-clear
+            style="width: 140px"
+          >
+            <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option><a-select-option value="groups">
+              {{ $t('operations.member.targetGroups') }}
+</a-select-option><a-select-option value="members">
+              {{ $t('operations.member.targetMembers') }}
+            </a-select-option>
+          </a-select>
+          <a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.member.draft') }}
+            </a-select-option>
+          </a-select>
+          <a-button
+            @click="
+              pagination.current = 1;
+              loadData();
+            "
+          >
+            {{ $t('operations.common.search') }}
+          </a-button>
+        </a-space>
+        <a-button v-access:code="'member:notice:add'" type="primary" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </a-button>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'targetType'">
+            {{ $t(`operations.member.target_${record.targetType}`) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-tag :color="record.status === 1 ? 'green' : 'default'">
+              {{
+                record.status === 1
+                  ? $t('operations.member.published')
+                  : $t('operations.member.draft')
+              }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space wrap>
+              <a-button size="small" type="link" @click="showPreview(record)">
+                {{ $t('operations.common.preview') }}
+              </a-button>
+              <a-button size="small" type="link" @click="showRecipients(record)">
+                {{ $t('operations.member.recipients') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:notice:edit'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:notice:publish'"
+                size="small"
+                type="link"
+                @click="changeStatus(record, record.status === 1 ? 2 : 1)"
+              >
+                {{
+                  record.status === 1
+                    ? $t('operations.member.unpublish')
+                    : $t('operations.member.publish')
+                }}
+              </a-button>
+              <a-button
+                v-access:code="'member:notice:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal
+      v-model:open="open"
+      :confirm-loading="saving"
+      :title="form.id ? $t('operations.member.editNotice') : $t('operations.member.addNotice')"
+      :width="760"
+      @ok="save"
+    >
+      <a-form :label-col="{ span: 5 }" :model="form">
+        <a-form-item :label="$t('operations.member.noticeTitleField')" required>
+          <a-input v-model:value="form.title" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.targetType')" required>
+          <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
+            <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio><a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio><a-radio value="members">
+              {{ $t('operations.member.targetMembers') }}
+            </a-radio>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item
+          v-if="form.targetType !== 'all'"
+          :label="$t('operations.member.targets')"
+          required
+        >
+          <a-select
+            v-model:value="form.targetIds"
+            :options="targetOptions"
+            mode="multiple"
+            option-filter-prop="label"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.markdownContent')" required>
+          <a-textarea v-model:value="form.content" :rows="12" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.status')">
+          <a-select v-model:value="form.status">
+            <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option><a-select-option :value="1">
+              {{ $t('operations.member.published') }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.remark')">
+          <a-textarea v-model:value="form.remark" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+    <a-modal v-model:open="previewOpen" :footer="null" :title="form.title" :width="760">
+      <article class="prose max-w-none" v-html="previewHtml"></article>
+    </a-modal>
+    <a-drawer
+      v-model:open="recipientsOpen"
+      :title="$t('operations.member.recipients')"
+      :width="720"
+    >
+      <a-table
+        :columns="recipientColumns"
+        :data-source="recipients"
+        :pagination="{ pageSize: 20, total: recipientTotal }"
+        row-key="memberId"
+        @change="(page: any) => loadRecipients(page.current || 1)"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'isRead'">
+            <a-tag :color="record.isRead ? 'green' : 'default'">
+              {{ record.isRead ? $t('operations.member.read') : $t('operations.member.unread') }}
+            </a-tag>
+          </template>
+        </template>
+      </a-table>
+    </a-drawer>
+  </div>
+</template>

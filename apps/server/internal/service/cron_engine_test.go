@@ -43,15 +43,11 @@ func TestCronManualRunClosesLookupTransactionBeforeTaskExecution(t *testing.T) {
 		}
 	}
 
-	statusSource, err := os.ReadFile("system_status.go")
-	if err != nil {
-		t.Fatalf("read system_status.go: %v", err)
-	}
-	retry := serviceMethodBody(t, string(statusSource), "RetryCronLog")
-	if !strings.Contains(retry, "loadCronLogForRetry") || strings.Contains(retry, "CronLogDetail") {
+	retry := serviceMethodBody(t, string(cronSource), "RetryLog")
+	if !strings.Contains(retry, "loadLogForRetry") || strings.Contains(retry, "LogDetail") {
 		t.Fatal("cron retry must close its lookup transaction before executing the task")
 	}
-	loader = serviceMethodBody(t, string(statusSource), "loadCronLogForRetry")
+	loader = serviceMethodBody(t, string(cronSource), "loadLogForRetry")
 	for _, expected := range []string{"WithTenantContext", ".TX(tx)"} {
 		if !strings.Contains(loader, expected) {
 			t.Fatalf("cron retry loader is missing %s", expected)

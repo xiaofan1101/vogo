@@ -37,4 +37,6 @@ type TenantMember struct {
 	UpdatedAt          *gtime.Time //
 	DeletedAt          *gtime.Time //
 	AvatarAttachmentId any         // 会员头像附件ID
+	GroupId            any         //
+	Balance            any         //
 }

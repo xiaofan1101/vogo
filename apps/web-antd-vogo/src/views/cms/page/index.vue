@@ -1,0 +1,205 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import { type CmsApi, deleteCmsPageApi, editCmsPageApi, getCmsPageListApi } from '#/api/cms/cms';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'CmsPage' });
+
+const loading = ref(false);
+const saving = ref(false);
+const editOpen = ref(false);
+const dataSource = ref<CmsApi.PageItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+const searchForm = reactive({ keyword: '', status: -1 });
+const form = reactive<CmsApi.PageEditParams>({ status: 1, title: '' });
+
+const columns = computed(() => [
+  { dataIndex: 'title', title: $t('cms.common.title') },
+  { dataIndex: 'slug', title: $t('cms.page.slug'), width: 180 },
+  { dataIndex: 'seoTitle', title: $t('cms.page.seoTitle') },
+  { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
+  { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
+]);
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getCmsPageListApi({
+      keyword: searchForm.keyword || undefined,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      status: searchForm.status,
+    });
+    dataSource.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function resetForm() {
+  Object.assign(form, {
+    id: undefined,
+    remark: '',
+    seoDescription: '',
+    seoKeywords: '',
+    seoTitle: '',
+    slug: '',
+    sort: 0,
+    status: 1,
+    title: '',
+  });
+}
+
+function handleAdd() {
+  resetForm();
+  editOpen.value = true;
+}
+
+function handleEdit(record: CmsApi.PageItem) {
+  Object.assign(form, record);
+  editOpen.value = true;
+}
+
+async function handleSave() {
+  if (!form.title.trim()) {
+    message.warning($t('cms.page.titleRequired'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await editCmsPageApi(form);
+    message.success($t('cms.common.operationSucceeded'));
+    editOpen.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+
+function handleDelete(record: CmsApi.PageItem) {
+  Modal.confirm({
+    content: $t('cms.page.deleteConfirm', { title: record.title }),
+    title: $t('cms.common.confirmDelete'),
+    async onOk() {
+      await deleteCmsPageApi([record.id]);
+      message.success($t('cms.common.operationSucceeded'));
+      await loadData();
+    },
+  });
+}
+
+function handleTableChange(pag: any) {
+  pagination.current = pag.current;
+  pagination.pageSize = pag.pageSize;
+  loadData();
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <div class="p-4">
+    <a-card class="mb-4">
+      <a-form layout="inline">
+        <a-form-item :label="$t('cms.common.keyword')">
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="$t('cms.page.titleOrSlug')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('cms.common.status')">
+          <a-select v-model:value="searchForm.status" style="width: 120px">
+            <a-select-option :value="-1">{{ $t('cms.common.all') }}</a-select-option>
+            <a-select-option :value="1">{{ $t('cms.status.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('common.disabled') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <a-card>
+      <div class="mb-4 flex items-center justify-between">
+        <span class="text-lg font-medium">{{ $t('cms.page.title') }}</span>
+        <a-button type="primary" @click="handleAdd">{{ $t('cms.page.add') }}</a-button>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+        }"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="record.status === 1 ? 'green' : 'red'">
+              {{ record.status === 1 ? $t('cms.status.active') : $t('common.disabled') }}
+            </a-tag>
+          </template>
+          <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('common.edit') }}
+            </a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+              {{ $t('common.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal
+      v-model:open="editOpen"
+      :confirm-loading="saving"
+      :title="$t('cms.page.title')"
+      width="720px"
+      @ok="handleSave"
+    >
+      <a-form :model="form" layout="vertical">
+        <a-form-item :label="$t('cms.common.title')" required>
+          <a-input v-model:value="form.title" />
+        </a-form-item>
+        <a-form-item :label="$t('cms.page.slug')">
+          <a-input v-model:value="form.slug" :placeholder="$t('cms.page.slugHint')" />
+        </a-form-item>
+        <div class="grid grid-cols-2 gap-4">
+          <a-form-item :label="$t('cms.common.status')">
+            <a-select v-model:value="form.status">
+              <a-select-option :value="1">{{ $t('cms.status.active') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('common.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('cms.common.sort')">
+            <a-input-number v-model:value="form.sort" class="w-full" />
+          </a-form-item>
+        </div>
+        <a-form-item :label="$t('cms.page.seoTitle')">
+          <a-input v-model:value="form.seoTitle" />
+        </a-form-item>
+        <a-form-item :label="$t('cms.page.seoKeywords')">
+          <a-input v-model:value="form.seoKeywords" />
+        </a-form-item>
+        <a-form-item :label="$t('cms.page.seoDescription')">
+          <a-textarea v-model:value="form.seoDescription" :rows="3" />
+        </a-form-item>
+        <a-form-item :label="$t('cms.page.remark')">
+          <a-textarea v-model:value="form.remark" :rows="2" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

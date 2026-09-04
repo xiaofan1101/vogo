@@ -1,0 +1,96 @@
+import { requestClient } from '#/api/request';
+
+export namespace SystemOperationsApi {
+  export interface ExportTaskItem {
+    id: string;
+    exportType: string;
+    query: Record<string, any>;
+    status: string;
+    progress: number;
+    rowCount: number;
+    fileName: string;
+    fileSize: number;
+    error: string;
+    expiresAt: string;
+    startedAt: string;
+    finishedAt: string;
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  export interface QueueOverviewItem {
+    queue: string;
+    name: string;
+    total: number;
+    pending: number;
+    processing: number;
+    failed: number;
+    oldestPendingSeconds: number;
+    latestError: string;
+  }
+
+  export interface QueueItem {
+    queue: string;
+    id: string;
+    subject: string;
+    status: string;
+    retryCount: number;
+    error: string;
+    createdAt: string;
+    updatedAt: string;
+    canRetry: boolean;
+    canCancel: boolean;
+  }
+}
+
+export function createExportTaskApi(exportType: string, query: Record<string, any> = {}) {
+  return requestClient.post<{ id: string }>('/admin/export-task/create', { exportType, query });
+}
+
+export function getExportTaskListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: SystemOperationsApi.ExportTaskItem[]; total: number }>(
+    '/admin/export-task/list',
+    { params },
+  );
+}
+
+export function getExportTaskDetailApi(id: string) {
+  return requestClient.get<{ item: SystemOperationsApi.ExportTaskItem }>(
+    '/admin/export-task/detail',
+    { params: { id } },
+  );
+}
+
+export function cancelExportTaskApi(id: string) {
+  return requestClient.post('/admin/export-task/cancel', { id });
+}
+
+export function retryExportTaskApi(id: string) {
+  return requestClient.post('/admin/export-task/retry', { id });
+}
+
+export function downloadExportTaskApi(id: string) {
+  return requestClient.download<Blob>('/admin/export-task/download', { params: { id } });
+}
+
+export function getQueueOverviewApi() {
+  return requestClient.get<{ items: SystemOperationsApi.QueueOverviewItem[] }>(
+    '/admin/queue/overview',
+  );
+}
+
+export function getQueueListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: SystemOperationsApi.QueueItem[]; total: number }>(
+    '/admin/queue/list',
+    { params },
+  );
+}
+
+export function retryQueueItemApi(queue: string, id: string) {
+  return requestClient.post<{ newId: string }>('/admin/queue/retry', { id, queue });
+}
+
+export function cancelQueueItemApi(queue: string, id: string) {
+  return requestClient.post('/admin/queue/cancel', { id, queue });
+}

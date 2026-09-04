@@ -4,7 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
+
 	"vogo/internal/bizctx"
+	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
@@ -100,6 +104,9 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 			Fields("level, tree_path").
 			Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
 			Scan(&parent); err != nil {
+			if isNoRowsError(err) {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上级部门不存在")
+			}
 			return err
 		}
 		level = parent.Level + 1

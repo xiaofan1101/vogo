@@ -52,6 +52,24 @@ func (c *cCms) ArticleStatus(ctx context.Context, req *v1.CmsArticleStatusReq) (
 	return &v1.CmsArticleStatusRes{}, err
 }
 
+func (c *cCms) PageList(ctx context.Context, req *v1.CmsPageListReq) (res *v1.CmsPageListRes, err error) {
+	output, err := service.Cms().PageList(ctx, mapCmsPageListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapCmsPageListOutput(output), nil
+}
+
+func (c *cCms) PageEdit(ctx context.Context, req *v1.CmsPageEditReq) (res *v1.CmsPageEditRes, err error) {
+	err = service.Cms().PageEdit(ctx, mapCmsPageEditInput(req))
+	return &v1.CmsPageEditRes{}, err
+}
+
+func (c *cCms) PageDelete(ctx context.Context, req *v1.CmsPageDeleteReq) (res *v1.CmsPageDeleteRes, err error) {
+	err = service.Cms().PageDelete(ctx, req.Ids)
+	return &v1.CmsPageDeleteRes{}, err
+}
+
 func (c *cCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (res *v1.CmsBlockListRes, err error) {
 	output, err := service.Cms().BlockList(ctx, mapCmsBlockListInput(req))
 	if err != nil {

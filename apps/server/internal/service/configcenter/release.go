@@ -93,7 +93,7 @@ func (s *Service) ReleaseDetail(ctx context.Context, releaseID int64) (*model.Co
 	baseSnapshot := configCenterSnapshot{}
 	if release.BaseReleaseId > 0 {
 		var base entity.ConfigRelease
-		if err = dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: release.BaseReleaseId}).Scan(&base); err != nil {
+		if err = dao.ConfigRelease.Ctx(ctx).Where(do.ConfigRelease{TenantId: tenantID, Id: release.BaseReleaseId}).Scan(&base); err != nil && !isConfigCenterNoRows(err) {
 			return nil, err
 		}
 		if base.Id > 0 {
@@ -338,7 +338,7 @@ func releaseListFields() string {
 
 func loadConfigCenterReleaseRow(ctx context.Context, tenantID string, releaseID int64) (configCenterReleaseRow, error) {
 	var row configCenterReleaseRow
-	if err := releaseListModel(ctx, tenantID).Where("r.id", releaseID).Fields(releaseListFields()).Scan(&row); err != nil {
+	if err := releaseListModel(ctx, tenantID).Where("r.id", releaseID).Fields(releaseListFields()).Scan(&row); err != nil && !isConfigCenterNoRows(err) {
 		return row, err
 	}
 	if row.Id == 0 {
@@ -353,7 +353,7 @@ func loadConfigCenterReleaseScopeTx(ctx context.Context, tx gdb.TX, tenantID str
 	if lock {
 		query = query.LockUpdate()
 	}
-	if err := query.Scan(&namespace); err != nil {
+	if err := query.Scan(&namespace); err != nil && !isConfigCenterNoRows(err) {
 		return configCenterReleaseScope{}, err
 	}
 	if namespace.Id == 0 {
@@ -365,7 +365,7 @@ func loadConfigCenterReleaseScopeTx(ctx context.Context, tx gdb.TX, tenantID str
 		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.id", namespaceID).
 		Fields("n.id AS namespace_id,n.name AS namespace_name,n.app_id,c.id AS cluster_id,e.id AS environment_id,e.require_approval,n.draft_version,n.current_release_id,n.current_gray_release_id AS current_gray_id").Scan(&scope)
-	if err != nil {
+	if err != nil && !isConfigCenterNoRows(err) {
 		return scope, err
 	}
 	if scope.NamespaceId == 0 {
@@ -380,7 +380,7 @@ func loadReleaseTx(ctx context.Context, tx gdb.TX, tenantID string, releaseID in
 	if lock {
 		query = query.LockUpdate()
 	}
-	if err := query.Scan(&release); err != nil {
+	if err := query.Scan(&release); err != nil && !isConfigCenterNoRows(err) {
 		return release, err
 	}
 	if release.Id == 0 {

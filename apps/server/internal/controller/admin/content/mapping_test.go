@@ -36,10 +36,11 @@ func TestPortalMappingPreservesSiteAndContent(t *testing.T) {
 			TenantId: "tenant-a", Name: "Tenant A", SystemName: "Vogo", Domain: "a.example.com",
 			Theme: map[string]interface{}{"primary": "blue"}, AdminEntryEnabled: true,
 		},
+		Page:     model.CmsPageItem{Id: 3, Title: "Home", Slug: "home", SeoTitle: "Tenant Home"},
 		Blocks:   []model.CmsBlockItem{{Id: 1, PageSlug: "home", Code: "hero", Title: "Hero", Extra: map[string]interface{}{"style": "wide"}}},
 		Articles: []model.CmsArticleItem{{Id: 2, Title: "Article", Slug: "article"}},
 	})
-	if response.Site.TenantId != "tenant-a" || response.Site.SystemName != "Vogo" || len(response.Blocks) != 1 || len(response.Articles) != 1 {
+	if response.Site.TenantId != "tenant-a" || response.Site.SystemName != "Vogo" || response.Page.Slug != "home" || response.Page.SeoTitle != "Tenant Home" || len(response.Blocks) != 1 || len(response.Articles) != 1 {
 		t.Fatalf("portal home mapping lost fields: %+v", response)
 	}
 	if response.Blocks[0].Extra["style"] != "wide" || response.Articles[0].Slug != "article" {

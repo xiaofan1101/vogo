@@ -17,11 +17,14 @@ import (
 )
 
 const (
-	PurposeJobHandlerParams       = "job_definition.handler_params"
-	PurposeExecutionHandlerParams = "job_execution.definition_snapshot.handler_params"
-	PurposeTriggerParams          = "job_execution.trigger_params"
-	PurposeAlertRuleReceiver      = "job_alert_rule.receivers"
-	PurposeAlertEventReceiver     = "job_alert_event.receiver"
+	PurposeJobHandlerParams             = "job_definition.handler_params"
+	PurposeExecutionHandlerParams       = "job_execution.definition_snapshot.handler_params"
+	PurposeTriggerParams                = "job_execution.trigger_params"
+	PurposeAlertRuleReceiver            = "job_alert_rule.receivers"
+	PurposeAlertEventReceiver           = "job_alert_event.receiver"
+	PurposeMonitorAlertRuleReceiver     = "monitor_alert_rule.receivers"
+	PurposeMonitorAlertDeliveryReceiver = "monitor_alert_delivery.receiver"
+	PurposeSMSSendReceiver              = "sms_send_log.receiver"
 
 	jsonEnvelopeKey = "$vogoEncrypted"
 	textPrefix      = "vogo:aesgcm:v1:"

@@ -114,8 +114,11 @@ func (s *sTenantPackage) Detail(ctx context.Context, id string) (*model.TenantPa
 		        menu_ids, status, sort, remark, created_at`).
 		Where(do.TenantPackage{Id: id}).
 		Scan(&result)
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return nil, err
+	}
+	if result.Id == "" {
+		return nil, tenantParamError("套餐不存在")
 	}
 	// 解析 menu_ids JSON
 	if result.MenuIds == nil {

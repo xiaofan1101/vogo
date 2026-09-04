@@ -307,15 +307,14 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 				}
 				return businessError("依赖任务不存在")
 			}
-			var createsCycle bool
-			err = tx.Ctx(txCtx).GetScan(&createsCycle, `WITH RECURSIVE descendants(id) AS (
+			createsCycle, err := tx.Ctx(txCtx).GetValue(`WITH RECURSIVE descendants(id) AS (
 				SELECT child_job_id FROM job_dependency WHERE tenant_id=$1 AND parent_job_id=$2 AND status='enabled' AND deleted_at IS NULL
 				UNION SELECT d.child_job_id FROM job_dependency d JOIN descendants x ON d.parent_job_id=x.id WHERE d.tenant_id=$1 AND d.status='enabled' AND d.deleted_at IS NULL
 			) SELECT EXISTS(SELECT 1 FROM descendants WHERE id=$3)`, tenantId, input.Id, dependency.JobId)
 			if err != nil {
 				return err
 			}
-			if createsCycle {
+			if createsCycle.Bool() {
 				return inputError("任务依赖会形成环")
 			}
 		}

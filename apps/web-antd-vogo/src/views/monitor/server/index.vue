@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
+import { getHostTrendApi, type MonitorOperationsApi } from '#/api/monitor/operations';
 import { getServerInfoApi, type ServerApi } from '#/api/monitor/server';
 import { $t } from '#/locales';
 
@@ -10,6 +11,7 @@ defineOptions({ name: 'ServerMonitor' });
 
 const loading = ref(false);
 const serverInfo = ref<ServerApi.ServerInfo>();
+const hostTrend = ref<MonitorOperationsApi.HostTrendItem[]>([]);
 const autoRefresh = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -42,6 +44,18 @@ const slowRequestColumns = computed(() => [
   { title: $t('monitor.server.requestTime'), dataIndex: 'createdAt', width: 190 },
 ]);
 
+const hostTrendColumns = computed(() => [
+  { dataIndex: 'at', title: $t('operations.common.time') },
+  { dataIndex: 'instanceId', title: $t('operations.monitor.instance') },
+  { dataIndex: 'available', title: $t('operations.common.status') },
+  { dataIndex: 'cpuPercent', title: 'CPU' },
+  { dataIndex: 'memoryPercent', title: $t('operations.monitor.memory') },
+  { dataIndex: 'diskPercent', title: $t('operations.monitor.disk') },
+  { dataIndex: 'processMemory', title: $t('operations.monitor.processMemory') },
+  { dataIndex: 'databaseAvailable', title: $t('operations.monitor.database') },
+  { dataIndex: 'redisAvailable', title: 'Redis' },
+]);
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '-';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -57,7 +71,9 @@ function formatBytes(bytes: number): string {
 async function loadData() {
   loading.value = true;
   try {
-    serverInfo.value = await getServerInfoApi();
+    const [info, trend] = await Promise.all([getServerInfoApi(), getHostTrendApi('24h')]);
+    serverInfo.value = info;
+    hostTrend.value = trend.items;
   } finally {
     loading.value = false;
   }
@@ -203,10 +219,8 @@ onUnmounted(() => timer && clearInterval(timer));
                 {{ serverInfo.database.inUse }}
               </a-descriptions-item>
               <a-descriptions-item :label="$t('monitor.server.idle')">
-{{
-                serverInfo.database.idle
-              }}
-</a-descriptions-item>
+                {{ serverInfo.database.idle }}
+              </a-descriptions-item>
               <a-descriptions-item :label="$t('monitor.server.databaseLimit')">
                 {{ serverInfo.database.maxOpen || $t('monitor.server.noLimit') }}
               </a-descriptions-item>
@@ -251,6 +265,46 @@ onUnmounted(() => timer && clearInterval(timer));
         </a-col>
 
         <a-col :span="24">
+          <a-card :title="$t('operations.monitor.hostTrend')">
+            <a-table
+              :columns="hostTrendColumns"
+              :data-source="hostTrend"
+              :pagination="false"
+              row-key="at"
+              size="small"
+            >
+              <template #bodyCell="{ column, record, text }">
+                <template
+                  v-if="
+                    column.dataIndex === 'available' ||
+                    column.dataIndex === 'databaseAvailable' ||
+                    column.dataIndex === 'redisAvailable'
+                  "
+                >
+                  <a-tag :color="text ? 'green' : 'red'">
+                    {{
+                      text ? $t('operations.common.available') : $t('operations.common.unavailable')
+                    }}
+                  </a-tag>
+                </template>
+                <template
+                  v-else-if="
+                    column.dataIndex === 'cpuPercent' ||
+                    column.dataIndex === 'memoryPercent' ||
+                    column.dataIndex === 'diskPercent'
+                  "
+                >
+                  {{ Number(text).toFixed(1) }}%
+                </template>
+                <template v-else-if="column.dataIndex === 'processMemory'">
+                  {{ formatBytes(record.processMemory) }}
+                </template>
+              </template>
+            </a-table>
+          </a-card>
+        </a-col>
+
+        <a-col :span="24">
           <a-card
             :title="
               $t('monitor.server.slowRequests', {
@@ -259,10 +313,12 @@ onUnmounted(() => timer && clearInterval(timer));
             "
           >
             <template #extra>
-{{
-              $t('monitor.server.slowRequestCount', { count: serverInfo?.slowRequests.count || 0 })
-            }}
-</template>
+              {{
+                $t('monitor.server.slowRequestCount', {
+                  count: serverInfo?.slowRequests.count || 0,
+                })
+              }}
+            </template>
             <a-table
               :columns="slowRequestColumns"
               :data-source="serverInfo?.slowRequests.items || []"

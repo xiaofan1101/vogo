@@ -67,6 +67,19 @@ type tenantBackupTransferRecord struct {
 	Url      string `json:"url"`
 }
 
+type tenantBackupExportOptions struct {
+	tenantId   string
+	remark     string
+	backupType string
+	createdBy  int64
+}
+
+type tenantBackupExportJob struct {
+	id       string
+	tenantId string
+	path     string
+}
+
 var tenantBackupService = &sTenantBackup{}
 
 func TenantBackup() *sTenantBackup {
@@ -93,6 +106,14 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 		"role_id": "admin_role",
 		"user_id": "admin_user",
 	},
+	"admin_user_data_scope": {
+		"user_id": "admin_user",
+		"dept_id": "admin_dept",
+	},
+	"admin_notice_recipient": {
+		"notice_id": "admin_notice",
+		"user_id":   "admin_user",
+	},
 	"admin_menu": {
 		"pid": "admin_menu",
 	},
@@ -103,8 +124,99 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"admin_dept": {
 		"pid": "admin_dept",
 	},
+	"admin_role_dept": {
+		"role_id": "admin_role",
+		"dept_id": "admin_dept",
+	},
+	"cms_category": {
+		"pid": "cms_category",
+	},
+	"cms_article": {
+		"category_id": "cms_category",
+	},
 	"sys_attachment_delete_queue": {
 		"attachment_id": "sys_attachment",
+	},
+	"sys_export_task": {
+		"attachment_id": "sys_attachment",
+	},
+	"sys_security_account_lock": {
+		"user_id": "admin_user",
+	},
+	"tenant_member": {
+		"level_id":             "tenant_member_level",
+		"group_id":             "tenant_member_group",
+		"avatar_attachment_id": "sys_attachment",
+	},
+	"tenant_member_points_log": {
+		"member_id": "tenant_member",
+	},
+	"tenant_member_login_log": {
+		"member_id": "tenant_member",
+	},
+	"tenant_member_menu": {
+		"pid": "tenant_member_menu",
+	},
+	"tenant_member_group_menu": {
+		"group_id": "tenant_member_group",
+		"menu_id":  "tenant_member_menu",
+	},
+	"tenant_member_balance_log": {
+		"member_id": "tenant_member",
+	},
+	"tenant_member_checkin": {
+		"member_id": "tenant_member",
+	},
+	"tenant_member_notice_recipient": {
+		"notice_id": "tenant_member_notice",
+		"member_id": "tenant_member",
+	},
+	"monitor_alert_incident": {
+		"rule_id": "monitor_alert_rule",
+	},
+	"monitor_alert_delivery": {
+		"incident_id": "monitor_alert_incident",
+	},
+	"sms_send_log": {
+		"template_id": "sms_template",
+	},
+	"config_environment": {
+		"app_id": "config_app",
+	},
+	"config_cluster": {
+		"environment_id": "config_environment",
+	},
+	"config_namespace": {
+		"app_id":                  "config_app",
+		"cluster_id":              "config_cluster",
+		"current_release_id":      "config_release",
+		"current_gray_release_id": "config_release",
+	},
+	"config_namespace_link": {
+		"target_cluster_id":   "config_cluster",
+		"source_namespace_id": "config_namespace",
+	},
+	"config_item": {
+		"namespace_id": "config_namespace",
+	},
+	"config_release": {
+		"namespace_id":    "config_namespace",
+		"base_release_id": "config_release",
+	},
+	"config_release_message": {
+		"app_id":         "config_app",
+		"environment_id": "config_environment",
+		"cluster_id":     "config_cluster",
+		"namespace_id":   "config_namespace",
+		"release_id":     "config_release",
+	},
+	"config_access_key": {
+		"app_id":         "config_app",
+		"environment_id": "config_environment",
+	},
+	"config_instance": {
+		"app_id":         "config_app",
+		"environment_id": "config_environment",
 	},
 	"tenant_payment": {
 		"order_id": "tenant_order",
@@ -146,6 +258,7 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	},
 	"job_definition": {
 		"runtime_environment_id": "agent_runtime_environment",
+		"dept_id":                "admin_dept",
 	},
 	"job_dependency": {
 		"parent_job_id": "job_definition",
@@ -182,15 +295,29 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	},
 }
 
-func tenantBackupFileName(tenantId string, now time.Time) (string, error) {
+type tenantRestoreNaturalReference struct {
+	ParentTable  string
+	ParentColumn string
+}
+
+var tenantRestoreNaturalReferenceColumns = map[string]map[string]tenantRestoreNaturalReference{
+	"cms_block": {
+		"page_slug": {ParentTable: "cms_page", ParentColumn: "slug"},
+	},
+}
+
+func tenantBackupFileName(tenantId, backupId string, now time.Time) (string, error) {
 	if err := validateTenantId(tenantId); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s-%s.json", tenantId, now.UTC().Format("20060102150405")), nil
+	if parsed, err := strconv.ParseInt(strings.TrimSpace(backupId), 10, 64); err != nil || parsed <= 0 {
+		return "", gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份任务ID无效")
+	}
+	return fmt.Sprintf("%s-%s-%s.json", tenantId, now.UTC().Format("20060102150405"), backupId), nil
 }
 
-func tenantBackupPath(root, tenantId string, now time.Time) (string, error) {
-	name, err := tenantBackupFileName(tenantId, now)
+func tenantBackupPath(root, tenantId, backupId string, now time.Time) (string, error) {
+	name, err := tenantBackupFileName(tenantId, backupId, now)
 	if err != nil {
 		return "", err
 	}
@@ -288,45 +415,70 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 }
 
 func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
-	if err := validateTenantId(req.TenantId); err != nil {
-		return nil, err
-	}
-	now := time.Now().UTC()
-	root := g.Cfg().MustGet(ctx, "tenant.backupPath", "./storage/backups").String()
-	path, err := tenantBackupPath(root, req.TenantId, now)
+	job, err := s.createExportJob(ctx, tenantBackupExportOptions{
+		tenantId: req.TenantId, remark: req.Remark, backupType: "manual", createdBy: ctxUserId(ctx),
+	})
 	if err != nil {
 		return nil, err
 	}
-	id := fmt.Sprintf("%d", utility.GenID())
-	driver := tenantBackupStorageDriver(ctx)
-	if _, err = dao.TenantBackupRecord.Ctx(ctx).Data(do.TenantBackupRecord{
-		Id:        id,
-		TenantId:  req.TenantId,
-		Type:      "manual",
-		Status:    "queued",
-		Driver:    driver,
-		Path:      path,
-		Remark:    req.Remark,
-		CreatedBy: ctxUserId(ctx),
-	}).Insert(); err != nil {
-		return nil, err
-	}
 
-	go s.runExportJob(context.Background(), id, req.TenantId, path)
-	_ = Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": id, "path": path})
-	return &model.TenantBackupExportOutput{Id: id, Path: path, Size: 0, Status: "queued"}, nil
+	go s.runExportJob(context.Background(), job)
+	_ = Audit().RecordPlatform(ctx, "tenant_backup", "export", req.TenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
+	return &model.TenantBackupExportOutput{Id: job.id, Path: job.path, Size: 0, Status: "queued"}, nil
 }
 
-func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path string) {
-	_, _ = dao.TenantBackupRecord.Ctx(ctx).
-		Where(do.TenantBackupRecord{Id: id}).
-		Data(do.TenantBackupRecord{Status: "running"}).
-		Update()
+func (s *sTenantBackup) ExportArchive(ctx context.Context, tenantId, remark string) (*model.TenantBackupExportOutput, error) {
+	job, err := s.createExportJob(ctx, tenantBackupExportOptions{
+		tenantId: tenantId, remark: remark, backupType: "archive", createdBy: ctxUserId(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	size, err := s.executeExportJob(ctx, job)
+	if err != nil {
+		return nil, err
+	}
+	_ = Audit().RecordPlatform(ctx, "tenant_backup", "archive", tenantId, nil, map[string]interface{}{"backupId": job.id, "path": job.path})
+	return &model.TenantBackupExportOutput{Id: job.id, Path: job.path, Size: size, Status: "success"}, nil
+}
 
-	size, exportErr := s.exportToPath(ctx, tenantId, path, time.Now().UTC())
-	storage := tenantBackupStorageResult{Driver: tenantBackupStorageDriver(ctx), ObjectKey: path}
+func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBackupExportOptions) (tenantBackupExportJob, error) {
+	if err := validateTenantId(options.tenantId); err != nil {
+		return tenantBackupExportJob{}, err
+	}
+	now := time.Now().UTC()
+	backupId := fmt.Sprintf("%d", utility.GenID())
+	root := g.Cfg().MustGet(ctx, "tenant.backupPath", "./storage/backups").String()
+	path, err := tenantBackupPath(root, options.tenantId, backupId, now)
+	if err != nil {
+		return tenantBackupExportJob{}, err
+	}
+	job := tenantBackupExportJob{id: backupId, tenantId: options.tenantId, path: path}
+	if _, err = dao.TenantBackupRecord.Ctx(ctx).Data(do.TenantBackupRecord{
+		Id: job.id, TenantId: job.tenantId, Type: options.backupType, Status: "queued",
+		Driver: tenantBackupStorageDriver(ctx), Path: job.path, Remark: options.remark, CreatedBy: options.createdBy,
+	}).Insert(); err != nil {
+		return tenantBackupExportJob{}, err
+	}
+	return job, nil
+}
+
+func (s *sTenantBackup) runExportJob(ctx context.Context, job tenantBackupExportJob) {
+	_, _ = s.executeExportJob(ctx, job)
+}
+
+func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupExportJob) (int64, error) {
+	if _, err := dao.TenantBackupRecord.Ctx(ctx).
+		Where(do.TenantBackupRecord{Id: job.id}).
+		Data(do.TenantBackupRecord{Status: "running"}).
+		Update(); err != nil {
+		return 0, err
+	}
+
+	size, exportErr := s.exportToPath(ctx, job.tenantId, job.path, time.Now().UTC())
+	storage := tenantBackupStorageResult{Driver: tenantBackupStorageDriver(ctx), ObjectKey: job.path}
 	if exportErr == nil {
-		storage, exportErr = syncTenantBackupObject(ctx, tenantId, path)
+		storage, exportErr = syncTenantBackupObject(ctx, job.tenantId, job.path)
 	}
 
 	status := "success"
@@ -335,8 +487,8 @@ func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path str
 		status = "failed"
 		errText = exportErr.Error()
 	}
-	_, _ = dao.TenantBackupRecord.Ctx(ctx).
-		Where(do.TenantBackupRecord{Id: id}).
+	_, updateErr := dao.TenantBackupRecord.Ctx(ctx).
+		Where(do.TenantBackupRecord{Id: job.id}).
 		Data(do.TenantBackupRecord{
 			Status:    status,
 			Driver:    storage.Driver,
@@ -346,6 +498,10 @@ func (s *sTenantBackup) runExportJob(ctx context.Context, id, tenantId, path str
 			Error:     errText,
 		}).
 		Update()
+	if updateErr != nil {
+		return size, updateErr
+	}
+	return size, exportErr
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
@@ -400,10 +556,13 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 
 func loadTenantBackupRecordInShortTransaction(ctx context.Context, id string) (record tenantBackupTransferRecord, err error) {
 	err = g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		return dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantBackupRecord).
 			Fields("tenant_id, status, driver, path, url").
 			Where(do.TenantBackupRecord{Id: id}).
-			Scan(&record)
+			Scan(&record); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		return nil
 	})
 	return record, err
 }
@@ -585,6 +744,9 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	if snapshot.TenantId != sourceTenantId {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份租户与来源租户不一致")
 	}
+	if err = validateTenantRestoreNaturalReferences(snapshot.TenantTables); err != nil {
+		return err
+	}
 
 	metadata, err := buildRestoredTenantMetadata(sourceTenantId, targetTenantId, targetName, snapshot.PublicTables["tenant"])
 	if err != nil {
@@ -678,25 +840,87 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	})
 }
 
+func validateTenantRestoreNaturalReferences(tables map[string]json.RawMessage) error {
+	rowsByTable := make(map[string][]map[string]interface{})
+	loadRows := func(table string) ([]map[string]interface{}, error) {
+		if rows, ok := rowsByTable[table]; ok {
+			return rows, nil
+		}
+		raw := tables[table]
+		if len(raw) == 0 {
+			rowsByTable[table] = []map[string]interface{}{}
+			return rowsByTable[table], nil
+		}
+		rows, err := decodeRestoreRows(raw)
+		if err != nil {
+			return nil, fmt.Errorf("decode restore %s rows: %w", table, err)
+		}
+		rowsByTable[table] = rows
+		return rows, nil
+	}
+	for childTable, columns := range tenantRestoreNaturalReferenceColumns {
+		children, err := loadRows(childTable)
+		if err != nil {
+			return err
+		}
+		for childColumn, relation := range columns {
+			parents, err := loadRows(relation.ParentTable)
+			if err != nil {
+				return err
+			}
+			parentValues := make(map[string]struct{}, len(parents))
+			for _, parent := range parents {
+				if stringFromJSON(parent["deleted_at"]) != "" {
+					continue
+				}
+				if value := stringFromJSON(parent[relation.ParentColumn]); value != "" {
+					parentValues[value] = struct{}{}
+				}
+			}
+			for _, child := range children {
+				if stringFromJSON(child["deleted_at"]) != "" {
+					continue
+				}
+				value := stringFromJSON(child[childColumn])
+				if value == "" {
+					return fmt.Errorf("restore %s.%s is empty", childTable, childColumn)
+				}
+				if _, ok := parentValues[value]; !ok {
+					return fmt.Errorf("restore %s.%s references missing %s.%s row %v", childTable, childColumn, relation.ParentTable, relation.ParentColumn, value)
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func restoreTenantMetadataTx(ctx context.Context, tx gdb.TX, sourceTenantId, targetTenantId string, rawTenant json.RawMessage) error {
 	if len(rawTenant) == 0 || string(rawTenant) == "{}" {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "备份缺少租户元数据")
 	}
-	count, err := tx.Model("public.tenant").Ctx(ctx).Where("id", targetTenantId).Count()
-	if err != nil {
+	var existing struct {
+		Id            string `json:"id"`
+		ArchiveStatus string `json:"archive_status"`
+	}
+	if err := tx.Ctx(ctx).Raw(`
+		SELECT id,archive_status FROM public.tenant WHERE id=$1 FOR UPDATE
+	`, targetTenantId).Scan(&existing); err != nil && !isNoRowsError(err) {
 		return err
 	}
-	if sourceTenantId != targetTenantId && count > 0 {
+	if sourceTenantId != targetTenantId && existing.Id != "" {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "目标租户已存在")
 	}
-	if count == 0 {
-		_, err = tx.ExecContext(ctx, `
+	if existing.Id == "" {
+		_, err := tx.ExecContext(ctx, `
 			INSERT INTO public.tenant
 			SELECT * FROM jsonb_populate_record(NULL::public.tenant, $1::jsonb)
 		`, string(rawTenant))
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `
+	if existing.ArchiveStatus == "purging" {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "租户正在执行到期清理，不能并发恢复")
+	}
+	_, err := tx.ExecContext(ctx, `
 		UPDATE public.tenant
 		   SET deleted_by = NULL,
 		       deleted_at = NULL,
@@ -799,7 +1023,9 @@ func (r *tenantRestoreRewriter) rewriteTableSet(tables map[string]json.RawMessag
 		if !ok {
 			continue
 		}
-		r.rewriteReferences(table, rows)
+		if err := r.rewriteReferences(table, rows); err != nil {
+			return nil, err
+		}
 		if err := r.encryptTargetSensitivePayloads(table, rows); err != nil {
 			return nil, err
 		}
@@ -821,7 +1047,9 @@ func (r *tenantRestoreRewriter) rewriteRows(table string, rawRows json.RawMessag
 		return nil, err
 	}
 	r.registerRows(table, rows)
-	r.rewriteReferences(table, rows)
+	if err = r.rewriteReferences(table, rows); err != nil {
+		return nil, err
+	}
 	if err = r.encryptTargetSensitivePayloads(table, rows); err != nil {
 		return nil, err
 	}
@@ -848,22 +1076,78 @@ func (r *tenantRestoreRewriter) registerRows(table string, rows []map[string]int
 	}
 }
 
-func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[string]interface{}) {
+func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[string]interface{}) error {
 	refs := tenantRestoreReferenceColumns[table]
 	for _, row := range rows {
 		for column, refTable := range refs {
-			if newValue, ok := r.lookupReference(refTable, row[column]); ok {
-				row[column] = newValue
+			value, exists := row[column]
+			if !exists || isZeroRestoreRef(value) {
+				continue
 			}
+			if restoreReferenceWillBeCleared(table, column, row) {
+				continue
+			}
+			newValue, ok := r.lookupReference(refTable, value)
+			if !ok {
+				return fmt.Errorf("restore %s.%s references missing %s row %v", table, column, refTable, value)
+			}
+			row[column] = newValue
+		}
+		if table == "auth_session_version" {
+			var refTable string
+			switch stringFromJSON(row["principal_type"]) {
+			case "admin":
+				refTable = "admin_user"
+			case "member":
+				refTable = "tenant_member"
+			default:
+				return fmt.Errorf("restore auth_session_version has invalid principal_type %q", stringFromJSON(row["principal_type"]))
+			}
+			newValue, ok := r.lookupReference(refTable, row["principal_id"])
+			if !ok {
+				return fmt.Errorf("restore auth_session_version.principal_id references missing %s row %v", refTable, row["principal_id"])
+			}
+			row["principal_id"] = newValue
 		}
 		if table == "admin_user" {
 			if postIds, ok := row["post_ids"].(string); ok {
-				row["post_ids"] = r.rewriteCSVReferences("admin_post", postIds)
+				rewritten, err := r.rewriteCSVReferences("admin_post", postIds)
+				if err != nil {
+					return fmt.Errorf("restore admin_user.post_ids: %w", err)
+				}
+				row["post_ids"] = rewritten
+			}
+		}
+		if table == "admin_notice" && stringFromJSON(row["target_type"]) == "users" {
+			rewritten, err := r.rewriteJSONReferences("admin_user", row["target_ids"])
+			if err != nil {
+				return fmt.Errorf("restore admin_notice.target_ids: %w", err)
+			}
+			row["target_ids"] = rewritten
+		}
+		if table == "tenant_member_notice" {
+			var refTable string
+			switch stringFromJSON(row["target_type"]) {
+			case "groups":
+				refTable = "tenant_member_group"
+			case "members":
+				refTable = "tenant_member"
+			}
+			if refTable != "" {
+				rewritten, err := r.rewriteJSONReferences(refTable, row["target_ids"])
+				if err != nil {
+					return fmt.Errorf("restore tenant_member_notice.target_ids: %w", err)
+				}
+				row["target_ids"] = rewritten
 			}
 		}
 		if table == "admin_menu" || table == "admin_dept" {
 			if treePath, ok := row["tree_path"].(string); ok {
-				row["tree_path"] = r.rewriteTreePath(table, treePath)
+				rewritten, err := r.rewriteTreePath(table, treePath)
+				if err != nil {
+					return fmt.Errorf("restore %s.tree_path: %w", table, err)
+				}
+				row["tree_path"] = rewritten
 			}
 		}
 		if table == "tenant_order" {
@@ -942,6 +1226,15 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			row["lease_expires_at"] = nil
 		}
 	}
+	return nil
+}
+
+func restoreReferenceWillBeCleared(table, column string, row map[string]interface{}) bool {
+	if !restoreJobExecutionActive(stringFromJSON(row["status"])) {
+		return false
+	}
+	return (table == "job_execution_shard" && (column == "preferred_agent_id" || column == "assigned_agent_id")) ||
+		(table == "job_execution_attempt" && column == "agent_id")
 }
 
 func restoreJobExecutionActive(status string) bool {
@@ -1144,7 +1437,7 @@ func (r *tenantRestoreRewriter) lookupReference(table string, value interface{})
 	return nil, false
 }
 
-func (r *tenantRestoreRewriter) rewriteCSVReferences(table, value string) string {
+func (r *tenantRestoreRewriter) rewriteCSVReferences(table, value string) (string, error) {
 	parts := strings.Split(value, ",")
 	for i, part := range parts {
 		part = strings.TrimSpace(part)
@@ -1154,13 +1447,32 @@ func (r *tenantRestoreRewriter) rewriteCSVReferences(table, value string) string
 		if newValue, ok := r.lookupReference(table, part); ok {
 			parts[i] = fmt.Sprint(newValue)
 		} else {
-			parts[i] = part
+			return "", fmt.Errorf("references missing %s row %s", table, part)
 		}
 	}
-	return strings.Join(parts, ",")
+	return strings.Join(parts, ","), nil
 }
 
-func (r *tenantRestoreRewriter) rewriteTreePath(table, value string) string {
+func (r *tenantRestoreRewriter) rewriteJSONReferences(table string, value interface{}) ([]interface{}, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var values []interface{}
+	if err = json.Unmarshal(raw, &values); err != nil {
+		return nil, err
+	}
+	for i, value := range values {
+		newValue, ok := r.lookupReference(table, value)
+		if !ok {
+			return nil, fmt.Errorf("references missing %s row %v", table, value)
+		}
+		values[i] = newValue
+	}
+	return values, nil
+}
+
+func (r *tenantRestoreRewriter) rewriteTreePath(table, value string) (string, error) {
 	parts := strings.Split(value, "/")
 	for i, part := range parts {
 		if part == "" || part == "0" {
@@ -1168,9 +1480,11 @@ func (r *tenantRestoreRewriter) rewriteTreePath(table, value string) string {
 		}
 		if newValue, ok := r.lookupReference(table, part); ok {
 			parts[i] = fmt.Sprint(newValue)
+		} else {
+			return "", fmt.Errorf("references missing %s row %s", table, part)
 		}
 	}
-	return strings.Join(parts, "/")
+	return strings.Join(parts, "/"), nil
 }
 
 func decodeRestoreRows(rawRows json.RawMessage) ([]map[string]interface{}, error) {

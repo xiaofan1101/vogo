@@ -15,6 +15,8 @@ type ServerInfoRes struct {
 	Cpu          CpuInfo         `json:"cpu"`
 	Disk         DiskInfo        `json:"disk"`
 	Network      NetworkInfo     `json:"network"`
+	Host         HostInfo        `json:"host"`
+	Process      ProcessInfo     `json:"process"`
 	Database     DatabaseInfo    `json:"database"`
 	Redis        RedisInfo       `json:"redis"`
 	SlowRequests SlowRequestInfo `json:"slowRequests"`
@@ -63,6 +65,34 @@ type NetworkInfo struct {
 	ReceivedBytes uint64 `json:"receivedBytes"`
 	SentBytes     uint64 `json:"sentBytes"`
 	Message       string `json:"message"`
+}
+
+type HostInfo struct {
+	Available            bool    `json:"available"`
+	CpuPercent           float64 `json:"cpuPercent"`
+	MemoryTotal          uint64  `json:"memoryTotal"`
+	MemoryUsed           uint64  `json:"memoryUsed"`
+	MemoryPercent        float64 `json:"memoryPercent"`
+	DiskTotal            uint64  `json:"diskTotal"`
+	DiskUsed             uint64  `json:"diskUsed"`
+	DiskFree             uint64  `json:"diskFree"`
+	DiskPercent          float64 `json:"diskPercent"`
+	NetworkReceivedBytes uint64  `json:"networkReceivedBytes"`
+	NetworkSentBytes     uint64  `json:"networkSentBytes"`
+	Uptime               uint64  `json:"uptime"`
+	Message              string  `json:"message"`
+}
+
+type ProcessInfo struct {
+	Available   bool    `json:"available"`
+	CpuPercent  float64 `json:"cpuPercent"`
+	MemoryBytes uint64  `json:"memoryBytes"`
+	HeapAlloc   uint64  `json:"heapAlloc"`
+	HeapSys     uint64  `json:"heapSys"`
+	Goroutines  int     `json:"goroutines"`
+	NumGC       uint32  `json:"numGC"`
+	Uptime      int64   `json:"uptime"`
+	Message     string  `json:"message"`
 }
 
 type DatabaseInfo struct {

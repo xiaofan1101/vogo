@@ -1,0 +1,276 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteSmsTemplateApi,
+  getSmsTemplateListApi,
+  previewSmsApi,
+  saveSmsTemplateApi,
+  sendSmsApi,
+  setSmsTemplateStatusApi,
+  type SmsApi,
+} from '#/api/sms';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'SmsTemplate' });
+
+const loading = ref(false);
+const saving = ref(false);
+const open = ref(false);
+const sendOpen = ref(false);
+const rows = ref<SmsApi.TemplateItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({ keyword: '', status: undefined as number | undefined });
+const form = reactive({
+  code: '',
+  content: '',
+  id: undefined as string | undefined,
+  name: '',
+  providerTemplateId: '',
+  remark: '',
+  signature: '',
+  status: 1,
+});
+const sendForm = reactive({ phone: '', requestId: '', templateId: '', variablesText: '{}' });
+const preview = ref('');
+const columns = computed(() => [
+  { dataIndex: 'code', title: $t('operations.common.code') },
+  { dataIndex: 'name', title: $t('operations.sms.templateName') },
+  { dataIndex: 'content', title: $t('operations.sms.content') },
+  { dataIndex: 'signature', title: $t('operations.sms.signature') },
+  { dataIndex: 'providerTemplateId', title: $t('operations.sms.providerTemplateId') },
+  { dataIndex: 'status', title: $t('operations.common.status') },
+  { key: 'action', title: $t('operations.common.actions'), width: 260 },
+]);
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getSmsTemplateListApi({
+      ...search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    rows.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function edit(record?: SmsApi.TemplateItem) {
+  Object.assign(
+    form,
+    record
+      ? { ...record }
+      : {
+          code: '',
+          content: '',
+          id: undefined,
+          name: '',
+          providerTemplateId: '',
+          remark: '',
+          signature: '',
+          status: 1,
+        },
+  );
+  open.value = true;
+}
+
+async function save() {
+  if (!form.code.trim() || !form.name.trim() || !form.content.trim()) {
+    message.warning($t('operations.common.completeRequired'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await saveSmsTemplateApi(form);
+    message.success($t('operations.common.operationSuccess'));
+    open.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+
+function remove(record: SmsApi.TemplateItem) {
+  Modal.confirm({
+    title: $t('operations.common.confirm'),
+    content: $t('operations.sms.deleteTemplateConfirm', { name: record.name }),
+    async onOk() {
+      await deleteSmsTemplateApi([record.id]);
+      await loadData();
+    },
+  });
+}
+async function toggle(record: SmsApi.TemplateItem, checked: boolean) {
+  await setSmsTemplateStatusApi(record.id, checked ? 1 : 2);
+  await loadData();
+}
+function prepareSend(record: SmsApi.TemplateItem) {
+  Object.assign(sendForm, {
+    phone: '',
+    requestId: globalThis.crypto.randomUUID(),
+    templateId: record.id,
+    variablesText: '{}',
+  });
+  preview.value = '';
+  sendOpen.value = true;
+}
+function parseVariables() {
+  try {
+    return JSON.parse(sendForm.variablesText || '{}') as Record<string, string>;
+  } catch {
+    message.warning($t('operations.sms.invalidVariables'));
+    return undefined;
+  }
+}
+async function previewMessage() {
+  const variables = parseVariables();
+  if (!variables) return;
+  preview.value = (await previewSmsApi(sendForm.templateId, variables)).content;
+}
+async function sendMessage() {
+  const variables = parseVariables();
+  if (!variables || !sendForm.phone.trim()) return;
+  const result = await sendSmsApi(
+    sendForm.templateId,
+    sendForm.requestId,
+    sendForm.phone.trim(),
+    variables,
+  );
+  message.success($t('operations.sms.sendAccepted', { status: result.status }));
+  sendOpen.value = false;
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'sms:template:list'" class="p-4">
+    <a-card :title="$t('operations.sms.templateTitle')">
+      <div class="mb-4 flex flex-wrap justify-between gap-3">
+        <a-space>
+          <a-input
+            v-model:value="search.keyword"
+            :placeholder="$t('operations.common.keyword')"
+            allow-clear
+          /><a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+</a-select><a-button
+            @click="
+              pagination.current = 1;
+              loadData();
+            "
+          >
+            {{ $t('operations.common.search') }}
+          </a-button>
+</a-space><a-button v-access:code="'sms:template:manage'" type="primary" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </a-button>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-switch
+              v-access:code="'sms:template:manage'"
+              :checked="record.status === 1"
+              @change="toggle(record, Boolean($event))"
+            />
+</template><template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button
+                v-access:code="'sms:send'"
+                size="small"
+                type="link"
+                @click="prepareSend(record)"
+              >
+                {{ $t('operations.sms.previewSend') }}
+</a-button><a-button
+                v-access:code="'sms:template:manage'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+</a-button><a-button
+                v-access:code="'sms:template:manage'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+    <a-modal
+      v-model:open="open"
+      :confirm-loading="saving"
+      :title="form.id ? $t('operations.sms.editTemplate') : $t('operations.sms.addTemplate')"
+      :width="700"
+      @ok="save"
+    >
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item :label="$t('operations.common.code')" required>
+          <a-input v-model:value="form.code" />
+</a-form-item><a-form-item :label="$t('operations.sms.templateName')" required>
+          <a-input v-model:value="form.name" />
+</a-form-item><a-form-item :label="$t('operations.sms.content')" required>
+          <a-textarea
+            v-model:value="form.content"
+            :placeholder="$t('operations.sms.placeholderHint')"
+            :rows="6"
+          />
+</a-form-item><a-form-item :label="$t('operations.sms.providerTemplateId')">
+          <a-input v-model:value="form.providerTemplateId" />
+</a-form-item><a-form-item :label="$t('operations.sms.signature')">
+          <a-input v-model:value="form.signature" />
+</a-form-item><a-form-item :label="$t('operations.common.status')">
+          <a-select v-model:value="form.status">
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+          </a-select>
+</a-form-item><a-form-item :label="$t('operations.common.remark')">
+          <a-textarea v-model:value="form.remark" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+    <a-modal v-model:open="sendOpen" :title="$t('operations.sms.previewSend')" @ok="sendMessage">
+      <a-form layout="vertical">
+        <a-form-item :label="$t('operations.sms.phone')" required>
+          <a-input v-model:value="sendForm.phone" />
+</a-form-item><a-form-item :label="$t('operations.sms.variablesJson')">
+          <a-textarea v-model:value="sendForm.variablesText" :rows="6" />
+</a-form-item><a-button class="mb-3" @click="previewMessage">
+          {{ $t('operations.common.preview') }}
+</a-button><a-alert v-if="preview" :message="preview" type="info" />
+      </a-form>
+    </a-modal>
+  </div>
+</template>

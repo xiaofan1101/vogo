@@ -11,6 +11,12 @@ const routes: RouteRecordRaw[] = [
     path: '/monitor',
     children: [
       {
+        name: 'MonitorOverview',
+        path: '/monitor/overview',
+        component: () => import('#/views/monitor/overview/index.vue'),
+        meta: { icon: 'lucide:gauge', title: 'navigation.MonitorOverview' },
+      },
+      {
         name: 'OnlineUser',
         path: '/monitor/online',
         component: () => import('#/views/monitor/online/index.vue'),
@@ -33,6 +39,24 @@ const routes: RouteRecordRaw[] = [
         path: '/monitor/login-log',
         component: () => import('#/views/system/login-log/index.vue'),
         meta: { icon: 'lucide:log-in', title: 'navigation.LoginLogManagement' },
+      },
+      {
+        name: 'MonitorRequest',
+        path: '/monitor/request',
+        component: () => import('#/views/monitor/request/index.vue'),
+        meta: { icon: 'lucide:chart-no-axes-combined', title: 'navigation.MonitorRequest' },
+      },
+      {
+        name: 'MonitorAlertRule',
+        path: '/monitor/alert-rule',
+        component: () => import('#/views/monitor/alert-rule/index.vue'),
+        meta: { icon: 'lucide:bell-ring', title: 'navigation.MonitorAlertRule' },
+      },
+      {
+        name: 'MonitorAlertIncident',
+        path: '/monitor/alert-incident',
+        component: () => import('#/views/monitor/alert-incident/index.vue'),
+        meta: { icon: 'lucide:triangle-alert', title: 'navigation.MonitorAlertIncident' },
       },
     ],
   },

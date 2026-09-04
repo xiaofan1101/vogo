@@ -1,0 +1,92 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { getSmsLogListApi, type SmsApi } from '#/api/sms';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'SmsLog' });
+
+const loading = ref(false);
+const rows = ref<SmsApi.LogItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({ phone: '', status: undefined as string | undefined, templateCode: '' });
+const columns = computed(() => [
+  { dataIndex: 'requestId', title: $t('operations.sms.requestId') },
+  { dataIndex: 'templateCode', title: $t('operations.sms.templateCode') },
+  { dataIndex: 'phoneMasked', title: $t('operations.sms.phone') },
+  { dataIndex: 'templateSnapshot', title: $t('operations.sms.content') },
+  { dataIndex: 'provider', title: $t('operations.sms.provider') },
+  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'error', title: $t('operations.common.error') },
+  { dataIndex: 'sentAt', title: $t('operations.sms.sentAt') },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+]);
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getSmsLogListApi({
+      ...search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    rows.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'sms:log:list'" class="p-4">
+    <a-card :title="$t('operations.sms.logTitle')">
+      <a-space class="mb-4" wrap>
+        <a-input
+          v-model:value="search.templateCode"
+          :placeholder="$t('operations.sms.templateCode')"
+          allow-clear
+        /><a-input
+          v-model:value="search.phone"
+          :placeholder="$t('operations.sms.phone')"
+          allow-clear
+        /><a-select
+          v-model:value="search.status"
+          :placeholder="$t('operations.common.status')"
+          allow-clear
+          style="width: 140px"
+        >
+          <a-select-option
+            v-for="item in ['sending', 'sent', 'failed', 'unknown']"
+            :key="item"
+            :value="item"
+          >
+            {{ item }}
+          </a-select-option>
+</a-select><a-button
+          @click="
+            pagination.current = 1;
+            loadData();
+          "
+        >
+          {{ $t('operations.common.search') }}
+</a-button><a-button :loading="loading" @click="loadData">
+          {{ $t('operations.common.refresh') }}
+        </a-button>
+</a-space><a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        scroll-x="1400"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      />
+    </a-card>
+  </div>
+</template>

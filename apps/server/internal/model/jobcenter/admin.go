@@ -328,3 +328,12 @@ type AlertEventListOutput struct {
 	Items []AlertEventItem
 	Total int
 }
+
+type QueueStats struct {
+	Total                int
+	Pending              int
+	Processing           int
+	Failed               int
+	OldestPendingSeconds int64
+	LatestError          string
+}

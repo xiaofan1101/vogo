@@ -2,6 +2,8 @@ package middleware
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"regexp"
 
@@ -66,7 +68,7 @@ func TenantResolver(r *ghttp.Request) {
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
 		Scan(&tenant)
-	if err != nil {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		r.SetError(tenantResolverInternalError(ctx, "查询租户信息失败", err))
 		return
 	}
@@ -173,7 +175,7 @@ func shouldUseTenantTransaction(method, path string) bool {
 		"POST /admin/online/kick",
 		"POST /admin/auth/logout",
 		"POST /admin/cron/run",
-		"POST /admin/system/cron-log/retry":
+		"POST /admin/cron/log/retry":
 		return false
 	}
 	return true

@@ -123,8 +123,11 @@ func (s *sTenant) Detail(ctx context.Context, id string) (*model.TenantDetailOut
 			t.grace_days,t.status,t.sort,t.remark,t.created_at,COALESCE(t.system_name,'') AS system_name`).
 		Where("t.id", id).
 		Scan(&result)
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return nil, err
+	}
+	if result.Id == "" {
+		return nil, tenantParamError("租户不存在")
 	}
 
 	// 查询配额信息
@@ -145,10 +148,12 @@ func (s *sTenant) getQuotas(ctx context.Context, tenantId, packageId string) ([]
 	}
 	if packageId != "" {
 		pkgCols := dao.TenantPackage.Columns()
-		_ = dbmodel.Public(ctx, dao.TenantPackage).
+		if err := dbmodel.Public(ctx, dao.TenantPackage).
 			Fields(pkgCols.MaxUsers, pkgCols.MaxStorage).
 			Where(do.TenantPackage{Id: packageId}).
-			Scan(&pkg)
+			Scan(&pkg); err != nil && !isNoRowsError(err) {
+			return nil, err
+		}
 	}
 
 	// 查询覆盖值
@@ -416,7 +421,7 @@ func (s *sTenant) PublicConfig(ctx context.Context, req *model.TenantPublicConfi
 		args = nil
 		err = g.DB().Ctx(ctx).Raw(buildTenantPublicConfigQuery(where), args...).Scan(&row)
 	}
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	result := row.TenantPublicConfigOutput
@@ -455,10 +460,7 @@ func shouldFallbackTenantPublicConfigToDefault(tenantId, host string, err error)
 }
 
 func isNoRowsError(err error) bool {
-	if err == nil {
-		return false
-	}
-	return errors.Is(err, sql.ErrNoRows) || strings.Contains(err.Error(), sql.ErrNoRows.Error())
+	return errors.Is(err, sql.ErrNoRows)
 }
 
 func buildTenantPublicConfigQuery(where string) string {
@@ -809,27 +811,42 @@ func (s *sTenant) Delete(ctx context.Context, ids []string) error {
 		if id == "default" {
 			return tenantParamError("默认租户不允许删除")
 		}
-		if _, err := TenantBackup().Export(ctx, &model.TenantBackupExportInput{
-			TenantId: id,
-			Remark:   "删除前自动归档",
-		}); err != nil {
+		if _, err := TenantBackup().ExportArchive(ctx, id, "删除前自动归档"); err != nil {
 			return fmt.Errorf("删除前归档失败: %w", err)
 		}
 		err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 			tenantModel := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: id})
-			if _, err := tenantModel.Data(do.Tenant{
-				DeletedBy: userId, ArchiveStatus: "pending", PurgeAfter: gtime.New(purgeAfter),
-			}).Update(); err != nil {
+			result, err := tenantModel.Data(do.Tenant{
+				DeletedBy: userId, ArchiveStatus: "archived", ArchivedAt: gtime.New(now), PurgeAfter: gtime.New(purgeAfter),
+			}).Update()
+			if err != nil {
 				return err
 			}
-			_, err := tenantModel.Delete()
-			return err
+			rowsAffected, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if rowsAffected != 1 {
+				return tenantParamError("租户不存在或已删除")
+			}
+			result, err = tenantModel.Delete()
+			if err != nil {
+				return err
+			}
+			rowsAffected, err = result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if rowsAffected != 1 {
+				return tenantParamError("租户删除状态已变化")
+			}
+			return nil
 		})
 		if err != nil {
 			return err
 		}
 		_ = Audit().RecordPlatform(ctx, "tenant", "delete", id, nil, map[string]interface{}{
-			"archiveStatus": "pending",
+			"archiveStatus": "archived",
 			"purgeAfter":    purgeAfter,
 		})
 	}
@@ -870,7 +887,7 @@ func (s *sTenant) Renew(ctx context.Context, req *model.TenantRenewInput) (*mode
 		Fields(tenantColumns.Id, tenantColumns.ExpireAt).
 		Where(do.Tenant{Id: req.Id}).
 		Scan(&row)
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	if row.Id == "" {

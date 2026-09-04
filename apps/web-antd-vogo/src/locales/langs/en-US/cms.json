@@ -1,6 +1,7 @@
 {
   "common": {
     "actions": "Actions",
+    "all": "All",
     "confirmDelete": "Confirm Deletion",
     "createdAt": "Created At",
     "keyword": "Keyword",
@@ -37,6 +38,19 @@
     "summary": "Summary",
     "title": "Articles",
     "titleOrSummary": "Title / Summary"
+  },
+  "page": {
+    "add": "Add Page",
+    "deleteConfirm": "Delete page “{title}”? Deletion is blocked while page blocks still reference it.",
+    "remark": "Remark",
+    "seoDescription": "SEO Description",
+    "seoKeywords": "SEO Keywords",
+    "seoTitle": "SEO Title",
+    "slug": "Page Slug",
+    "slugHint": "Leave blank to generate from the title; renaming also updates its blocks",
+    "title": "Pages",
+    "titleOrSlug": "Page title / Slug",
+    "titleRequired": "Enter a page title"
   },
   "block": {
     "add": "Add Block",

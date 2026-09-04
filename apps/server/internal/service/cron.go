@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -45,12 +46,111 @@ func (s *sCron) loadCronTaskForRun(ctx context.Context, tenantId string, id int6
 		InvokeTarget string `json:"invoke_target"`
 	}
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return dao.SysCron.Ctx(ctx).TX(tx).
+		if err := dao.SysCron.Ctx(ctx).TX(tx).
 			Fields("id, name, invoke_target").
 			Where(do.SysCron{Id: id, TenantId: tenantId}).
-			Scan(&task)
+			Scan(&task); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		return nil
 	})
 	return &task, err
+}
+
+func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*model.CronLogListOutput, error) {
+	tenantId := tenantIdFromContext(ctx)
+
+	buildModel := func() *gdb.Model {
+		model := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantId})
+		if req.Status >= 0 {
+			model = model.Where("status", req.Status)
+		}
+		taskName := strings.TrimSpace(req.TaskName)
+		invokeTarget := strings.TrimSpace(req.InvokeTarget)
+		if invokeTarget != "" {
+			model = model.Where(do.SysCronLog{InvokeTarget: invokeTarget})
+			if taskName != "" {
+				model = model.Where(do.SysCronLog{TaskName: taskName})
+			}
+		} else if taskName != "" {
+			model = model.Where("task_name ILIKE ?", "%"+taskName+"%")
+		}
+		return model
+	}
+
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	offset := (req.Page - 1) * req.PageSize
+	var items []model.CronLogItem
+	if err := buildModel().
+		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
+		Order("started_at DESC, id DESC").
+		Limit(offset, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.CronLogItem{}
+	}
+	return &model.CronLogListOutput{Items: items, Total: total}, nil
+}
+
+func (s *sCron) LogDetail(ctx context.Context, id int64) (*model.CronLogItem, error) {
+	item := &model.CronLogItem{}
+	if err := dao.SysCronLog.Ctx(ctx).
+		Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
+		Where(do.SysCronLog{Id: id, TenantId: tenantIdFromContext(ctx)}).
+		Scan(item); err != nil && !isNoRowsError(err) {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
+	}
+	return item, nil
+}
+
+func (s *sCron) RetryLog(ctx context.Context, id int64) error {
+	tenantId := tenantIdFromContext(ctx)
+	item, err := s.loadLogForRetry(ctx, tenantId, id)
+	if err != nil {
+		return err
+	}
+	if item.Status != 2 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能重试失败任务")
+	}
+	return CronEngine().RunTaskNow(ctx, tenantId, item.TaskName, item.InvokeTarget, item.Id)
+}
+
+func (s *sCron) loadLogForRetry(ctx context.Context, tenantId string, id int64) (*model.CronLogItem, error) {
+	item := &model.CronLogItem{}
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := dao.SysCronLog.Ctx(ctx).TX(tx).
+			Fields("id, tenant_id, task_name, invoke_target, status, error, duration, started_at, finished_at, retry_of").
+			Where(do.SysCronLog{Id: id, TenantId: tenantId}).
+			Scan(item); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "任务日志不存在")
+	}
+	return item, nil
+}
+
+func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请选择要删除的任务日志")
+	}
+	query := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantIdFromContext(ctx)})
+	query = query.WhereIn("id", uniqueInt64s(ids))
+	_, err := query.Delete()
+	return err
 }
 
 // List 获取定时任务分页列表
@@ -190,7 +290,7 @@ func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
 			Fields("name,invoke_target,cron_expression,concurrent").
 			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
 			Where("id", id).
-			Scan(&task); err != nil {
+			Scan(&task); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if task.Name == "" {

@@ -5,9 +5,21 @@ import { message, type TreeSelectProps } from 'ant-design-vue';
 
 import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { getMenuListApi, type MenuApi } from '#/api/system/menu';
-import { editRoleApi, getRoleMenuIdsApi, type RoleApi } from '#/api/system/role';
+import {
+  editRoleApi,
+  getFieldPermissionCatalogApi,
+  getRoleMenuIdsApi,
+  type RoleApi,
+} from '#/api/system/role';
 import { $t } from '#/locales';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
+
+import {
+  type FieldPermissionMode,
+  getFieldPermissionMode,
+  materializeFieldPermissions,
+  setFieldPermissionMode,
+} from './field-permission-matrix';
 
 defineOptions({ name: 'RoleEdit' });
 
@@ -26,6 +38,7 @@ const open = defineModel<boolean>('open', { default: false });
 const confirmLoading = ref(false);
 const formRef = ref();
 const deptTreeData = ref<TreeSelectProps['treeData']>([]);
+const fieldPermissionCatalog = ref<RoleApi.FieldPermissionResource[]>([]);
 const checkedKeys = ref<string[]>([]);
 const validityMode = ref<ValidityMode>('permanent');
 const formState = ref<RoleApi.EditParams>({
@@ -50,6 +63,31 @@ const validityRange = computed<ValidityRange>({
 });
 
 const isPlatformSuperRole = computed(() => props.record?.code === 'superadmin');
+
+const fieldPermissionColumns = computed(() => [
+  { dataIndex: 'resourceName', key: 'resource', title: $t('operations.fieldPermissions.resource') },
+  { dataIndex: 'fieldName', key: 'field', title: $t('operations.fieldPermissions.field') },
+  {
+    dataIndex: 'sensitive',
+    key: 'sensitive',
+    title: $t('operations.fieldPermissions.sensitive'),
+    width: 100,
+  },
+  { key: 'mode', title: $t('operations.fieldPermissions.mode'), width: 300 },
+]);
+
+const fieldPermissionRows = computed(() =>
+  fieldPermissionCatalog.value.flatMap((resource) =>
+    resource.fields.map((field) => ({
+      field,
+      fieldName: localizeFieldName(resource.code, field.code, field.name),
+      key: `${resource.code}.${field.code}`,
+      resourceCode: resource.code,
+      resourceName: localizeResourceName(resource.code, resource.name),
+      sensitive: field.sensitive,
+    })),
+  ),
+);
 
 const rules = computed(() => ({
   code: [{ message: $t('system.texts.enterARoleCode'), required: true, trigger: 'blur' }],
@@ -101,9 +139,63 @@ async function loadDeptTree() {
   deptTreeData.value = buildDeptTreeData(await getDeptListApi());
 }
 
+async function loadFieldPermissionCatalog() {
+  fieldPermissionCatalog.value = await getFieldPermissionCatalogApi();
+}
+
+const resourceTranslationKeys: Record<string, string> = {
+  'member:tenant-member': 'operations.fieldPermissions.resources.member',
+  'system:user': 'operations.fieldPermissions.resources.user',
+};
+
+const fieldTranslationKeys: Record<string, string> = {
+  'member:tenant-member.balance': 'operations.fieldPermissions.fields.balance',
+  'member:tenant-member.birthday': 'operations.fieldPermissions.fields.birthday',
+  'member:tenant-member.email': 'operations.fieldPermissions.fields.email',
+  'member:tenant-member.phone': 'operations.fieldPermissions.fields.phone',
+  'member:tenant-member.points': 'operations.fieldPermissions.fields.points',
+  'member:tenant-member.realName': 'operations.fieldPermissions.fields.realName',
+  'member:tenant-member.remark': 'operations.fieldPermissions.fields.remark',
+  'system:user.email': 'operations.fieldPermissions.fields.email',
+  'system:user.phone': 'operations.fieldPermissions.fields.phone',
+  'system:user.realName': 'operations.fieldPermissions.fields.realName',
+  'system:user.validFrom': 'operations.fieldPermissions.fields.validFrom',
+  'system:user.validUntil': 'operations.fieldPermissions.fields.validUntil',
+};
+
+function localizeResourceName(code: string, fallback: string) {
+  const key = resourceTranslationKeys[code];
+  return key ? $t(key) : fallback || code;
+}
+
+function localizeFieldName(resource: string, field: string, fallback: string) {
+  const key = fieldTranslationKeys[`${resource}.${field}`];
+  return key ? $t(key) : fallback || field;
+}
+
+function fieldMode(row: (typeof fieldPermissionRows.value)[number]) {
+  return getFieldPermissionMode(
+    formState.value.fieldPermissions || [],
+    row.resourceCode,
+    row.field,
+  );
+}
+
+function handleFieldModeChange(
+  row: (typeof fieldPermissionRows.value)[number],
+  mode: FieldPermissionMode,
+) {
+  formState.value.fieldPermissions = setFieldPermissionMode(
+    formState.value.fieldPermissions || [],
+    row.resourceCode,
+    row.field.code,
+    mode,
+  );
+}
+
 watch(open, async (val) => {
   if (val) {
-    await Promise.all([loadMenuTree(), loadDeptTree()]);
+    await Promise.all([loadMenuTree(), loadDeptTree(), loadFieldPermissionCatalog()]);
     await nextTick();
     validityMode.value =
       props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
@@ -181,6 +273,10 @@ async function handleOk() {
     confirmLoading.value = true;
     await editRoleApi({
       ...formState.value,
+      fieldPermissions: materializeFieldPermissions(
+        formState.value.fieldPermissions || [],
+        fieldPermissionCatalog.value,
+      ),
       menuIds: getAllCheckedKeys(checkedKeys.value, halfCheckedKeys.value),
     });
     message.success($t('system.texts.operationSuccessful'));
@@ -197,7 +293,7 @@ async function handleOk() {
     v-model:open="open"
     :confirm-loading="confirmLoading"
     :title="record ? $t('system.texts.editRole') : $t('system.texts.addRole')"
-    :width="640"
+    :width="760"
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
@@ -283,12 +379,44 @@ async function handleOk() {
         </a-space>
       </a-form-item>
       <a-form-item :label="$t('system.texts.fieldPermissions')" name="fieldPermissions">
-        <a-checkbox-group v-model:value="formState.fieldPermissions">
-          <a-checkbox value="system:user:email">{{ $t('system.texts.userEmail') }}</a-checkbox>
-          <a-checkbox value="system:user:phone">
-            {{ $t('system.texts.userMobileNumber') }}
-          </a-checkbox>
-        </a-checkbox-group>
+        <a-table
+          :columns="fieldPermissionColumns"
+          :data-source="fieldPermissionRows"
+          :pagination="false"
+          row-key="key"
+          size="small"
+        >
+          <template #bodyCell="{ column, record: row }">
+            <template v-if="column.key === 'sensitive'">
+              <a-tag :color="row.sensitive ? 'orange' : 'default'">
+                {{
+                  row.sensitive
+                    ? $t('operations.fieldPermissions.yes')
+                    : $t('operations.fieldPermissions.no')
+                }}
+              </a-tag>
+            </template>
+            <template v-else-if="column.key === 'mode'">
+              <a-radio-group
+                :disabled="isPlatformSuperRole"
+                :value="fieldMode(row)"
+                button-style="solid"
+                size="small"
+                @change="handleFieldModeChange(row, $event.target.value)"
+              >
+                <a-radio-button value="hidden">
+                  {{ $t('operations.fieldPermissions.hidden') }}
+                </a-radio-button>
+                <a-radio-button value="readonly">
+                  {{ $t('operations.fieldPermissions.readonly') }}
+                </a-radio-button>
+                <a-radio-button value="editable">
+                  {{ $t('operations.fieldPermissions.editable') }}
+                </a-radio-button>
+              </a-radio-group>
+            </template>
+          </template>
+        </a-table>
       </a-form-item>
       <a-form-item :label="$t('system.texts.remarks')" name="remark">
         <a-textarea

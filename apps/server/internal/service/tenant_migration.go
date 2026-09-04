@@ -64,7 +64,7 @@ func verifyTenantTableRLSTx(ctx context.Context, tx gdb.TX, schemaName, table st
 		  JOIN pg_catalog.pg_namespace namespace ON namespace.oid = relation.relnamespace
 		 WHERE namespace.nspname = $1
 		   AND relation.relname = $2
-	`, schemaName, table, policyName).Scan(&state); err != nil {
+	`, schemaName, table, policyName).Scan(&state); err != nil && !isNoRowsError(err) {
 		return err
 	}
 	if !state.Ready {

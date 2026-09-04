@@ -84,7 +84,7 @@ func (s *Service) AccessKeyCreate(ctx context.Context, in model.ConfigCenterAcce
 			InnerJoin("config_app a", "a.id=e.app_id AND a.tenant_id=e.tenant_id AND a.deleted_at IS NULL").
 			Where("e.tenant_id", tenantID).Where("e.id", in.EnvironmentId).Where("e.app_id", in.AppId).
 			Where("e.status", 1).Where("a.status", 1).
-			Fields("a.app_id AS app_code,a.name AS app_name,e.code AS environment_code").Scan(&app); scanErr != nil {
+			Fields("a.app_id AS app_code,a.name AS app_name,e.code AS environment_code").Scan(&app); scanErr != nil && !isConfigCenterNoRows(scanErr) {
 			return scanErr
 		}
 		if app.AppCode == "" {
@@ -127,7 +127,7 @@ func (s *Service) AccessKeySetStatus(ctx context.Context, id int64, status int) 
 	userID := userIDFromContext(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var key entity.ConfigAccessKey
-		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).LockUpdate().Scan(&key); err != nil {
+		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).LockUpdate().Scan(&key); err != nil && !isConfigCenterNoRows(err) {
 			return err
 		}
 		if key.Id == 0 {
@@ -148,7 +148,7 @@ func (s *Service) AccessKeyDelete(ctx context.Context, id int64) error {
 	userID := userIDFromContext(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var key entity.ConfigAccessKey
-		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).LockUpdate().Scan(&key); err != nil {
+		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).LockUpdate().Scan(&key); err != nil && !isConfigCenterNoRows(err) {
 			return err
 		}
 		if key.Id == 0 {

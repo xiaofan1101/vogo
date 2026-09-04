@@ -70,6 +70,29 @@ func isValidMemberIdentity(identity string) bool {
 	return normalizeMemberIdentity(identity) != ""
 }
 
+func validateMemberStoredValues(gender, status int) error {
+	if gender < 0 || gender > 2 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员性别无效")
+	}
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员状态无效")
+	}
+	return nil
+}
+
+func validateMemberLevelValues(pointsMin int64, discount float64, status int) error {
+	if pointsMin < 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "等级最低积分不能小于0")
+	}
+	if discount < 0 || discount > 1 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "等级折扣必须在0到1之间")
+	}
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级状态无效")
+	}
+	return nil
+}
+
 func generateMemberUserID() (string, error) {
 	for {
 		value := make([]byte, memberUserIDLength)
@@ -201,7 +224,7 @@ func registerClientIpFromContext(ctx context.Context) string {
 	return bizctx.ClientIP(ctx)
 }
 
-func validateMemberAvatarAttachment(ctx context.Context, tenantId string, attachmentId int64) error {
+func validateMemberAvatarAttachment(ctx context.Context, tx gdb.TX, tenantId string, attachmentId int64) error {
 	if attachmentId <= 0 {
 		return nil
 	}
@@ -212,10 +235,10 @@ func validateMemberAvatarAttachment(ctx context.Context, tenantId string, attach
 		MimeType string `json:"mime_type"`
 		Status   int    `json:"status"`
 	}
-	if err := dao.SysAttachment.Ctx(ctx).
+	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
 		Fields("id, size, ext, mime_type, status").
 		Where(do.SysAttachment{Id: attachmentId, TenantId: tenantId}).
-		Scan(&attachment); err != nil {
+		Scan(&attachment); err != nil && !isNoRowsError(err) {
 		return err
 	}
 	expectedMIME, supported := memberAvatarMIMEByExtension["."+strings.TrimPrefix(strings.ToLower(attachment.Ext), ".")]
@@ -307,6 +330,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		model := dao.TenantMember.Ctx(ctx).TX(tx).
 			As("m").
 			LeftJoin("tenant_member_level l", "l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL").
+			LeftJoin("tenant_member_group member_group", "member_group.id = m.group_id AND member_group.tenant_id = m.tenant_id AND member_group.deleted_at IS NULL").
 			LeftJoin("admin_user creator", "creator.id = m.created_by AND creator.tenant_id = m.tenant_id AND creator.deleted_at IS NULL").
 			Where("m.tenant_id", tenantId)
 		if req.Keyword != "" {
@@ -318,6 +342,9 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		}
 		if req.LevelId > 0 {
 			model = model.Where("m.level_id", req.LevelId)
+		}
+		if req.GroupId > 0 {
+			model = model.Where("m.group_id", req.GroupId)
 		}
 		return applyDataScopeModelCondition(model, dataScopeColumns{
 			Alias:        "creator",
@@ -338,7 +365,8 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 				COALESCE(m.avatar_attachment_id, 0) AS avatar_attachment_id, m.gender,
 			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
 			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
-		        m.points, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at`).
+		        COALESCE(m.group_id, 0) AS group_id, COALESCE(member_group.name, '') AS group_name,
+		        m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at`).
 		Order("m.created_at DESC, m.id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -346,6 +374,33 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	}
 	if items == nil {
 		items = []model.MemberItem{}
+	}
+	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for index := range items {
+		if !fieldPermissions.CanView("member:tenant-member", "phone") {
+			items[index].Phone = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "email") {
+			items[index].Email = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "realName") {
+			items[index].RealName = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "birthday") {
+			items[index].Birthday = ""
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "balance") {
+			items[index].Balance = 0
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "points") {
+			items[index].Points = 0
+		}
+		if !fieldPermissions.CanView("member:tenant-member", "remark") {
+			items[index].Remark = ""
+		}
 	}
 	return &model.MemberListOutput{Items: items, Total: total}, nil
 }
@@ -397,7 +452,7 @@ func (s *sMember) exportCSVPage(ctx context.Context, input model.MemberCSVExport
 		}
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, &model.MemberListInput{
-			Page: page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId,
+			Page: page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId, GroupId: input.GroupId,
 		})
 		if err != nil {
 			return err
@@ -456,8 +511,31 @@ func (s *sMember) ImportCSV(ctx context.Context, reader io.Reader) (model.CSVImp
 
 // Edit 创建或更新租户会员。
 func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
+	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return err
+	}
+	if req.Id == 0 {
+		for _, check := range []struct {
+			field   string
+			changed bool
+		}{
+			{field: "phone", changed: strings.TrimSpace(req.Phone) != ""},
+			{field: "email", changed: strings.TrimSpace(req.Email) != ""},
+			{field: "realName", changed: strings.TrimSpace(req.RealName) != ""},
+			{field: "birthday", changed: strings.TrimSpace(req.Birthday) != ""},
+			{field: "remark", changed: strings.TrimSpace(req.Remark) != ""},
+		} {
+			if err := ensureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+				return err
+			}
+		}
+	}
 	if !isValidMemberIdentity(req.Username) {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员账号不能为空")
+	}
+	if err := validateMemberStoredValues(req.Gender, req.Status); err != nil {
+		return err
 	}
 	if err := validateOptionalPhone(req.Phone); err != nil {
 		return err
@@ -491,25 +569,50 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 
 	invalidateSessions := false
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := validateMemberAvatarAttachment(ctx, tenantId, req.AvatarAttachmentId); err != nil {
+		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId); err != nil {
 			return err
 		}
 		if req.Id > 0 {
-			if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", req.Id); err != nil {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.Id); err != nil {
 				return err
 			}
 			var current struct {
 				LevelId  int64  `json:"level_id"`
 				Status   int    `json:"status"`
 				Username string `json:"username"`
+				Phone    string `json:"phone"`
+				Email    string `json:"email"`
+				RealName string `json:"real_name"`
+				Birthday string `json:"birthday"`
+				Remark   string `json:"remark"`
 			}
 			if err := dao.TenantMember.Ctx(ctx).TX(tx).
-				Fields("COALESCE(level_id, 0) AS level_id, status, username").
+				Fields("COALESCE(level_id, 0) AS level_id, status, username, phone, email, real_name, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, remark").
 				Where(do.TenantMember{Id: req.Id, TenantId: tenantId}).
 				Scan(&current); err != nil {
+				if isNoRowsError(err) {
+					return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "会员不存在")
+				}
 				return err
 			}
-			if err := validateMemberLevel(ctx, tenantId, req.LevelId, current.LevelId); err != nil {
+			for _, check := range []struct {
+				field   string
+				changed bool
+			}{
+				{field: "phone", changed: current.Phone != phone},
+				{field: "email", changed: current.Email != email},
+				{field: "realName", changed: current.RealName != strings.TrimSpace(req.RealName)},
+				{field: "birthday", changed: current.Birthday != strings.TrimSpace(req.Birthday)},
+				{field: "remark", changed: current.Remark != req.Remark},
+			} {
+				if err := ensureFieldWritable(fieldPermissions, "member:tenant-member", check.field, check.changed); err != nil {
+					return err
+				}
+			}
+			if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, current.LevelId); err != nil {
+				return err
+			}
+			if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
 				return err
 			}
 			data := do.TenantMember{
@@ -521,6 +624,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				AvatarAttachmentId: nilMemberAvatarAttachmentId(req.AvatarAttachmentId),
 				Gender:             req.Gender,
 				LevelId:            nilMemberLevelId(req.LevelId),
+				GroupId:            nilMemberGroupId(req.GroupId),
 				Status:             req.Status,
 				Remark:             req.Remark,
 				UpdatedBy:          userId,
@@ -549,7 +653,10 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 			return nil
 		}
 
-		if err := validateMemberLevel(ctx, tenantId, req.LevelId, 0); err != nil {
+		if err := validateMemberLevel(ctx, tx, tenantId, req.LevelId, 0); err != nil {
+			return err
+		}
+		if err := validateMemberGroup(ctx, tx, tenantId, req.GroupId); err != nil {
 			return err
 		}
 		memberId := utility.GenID()
@@ -568,6 +675,7 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 				Gender:             req.Gender,
 				Birthday:           birthday,
 				LevelId:            nilMemberLevelId(req.LevelId),
+				GroupId:            nilMemberGroupId(req.GroupId),
 				Status:             req.Status,
 				Remark:             req.Remark,
 				RegisterAt:         gtime.Now(),
@@ -586,20 +694,22 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 	return nil
 }
 
-func validateMemberLevel(ctx context.Context, tenantId string, levelId, currentLevelId int64) error {
+func validateMemberLevel(ctx context.Context, tx gdb.TX, tenantId string, levelId, currentLevelId int64) error {
 	if levelId <= 0 {
 		return nil
 	}
-	levelModel := dao.TenantMemberLevel.Ctx(ctx).
+	levelModel := dao.TenantMemberLevel.Ctx(ctx).TX(tx).
 		Where(do.TenantMemberLevel{Id: levelId, TenantId: tenantId})
 	if levelId != currentLevelId {
 		levelModel = levelModel.Where(do.TenantMemberLevel{Status: consts.StatusEnabled})
 	}
-	count, err := levelModel.Count()
-	if err != nil {
+	var level struct {
+		Id int64 `json:"id"`
+	}
+	if err := levelModel.Fields("id").LockUpdate().Scan(&level); err != nil && !isNoRowsError(err) {
 		return err
 	}
-	if count == 0 {
+	if level.Id == 0 {
 		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级不存在或已停用")
 	}
 	return nil
@@ -610,6 +720,31 @@ func nilMemberLevelId(levelId int64) interface{} {
 		return gdb.Raw("NULL")
 	}
 	return levelId
+}
+
+func validateMemberGroup(ctx context.Context, tx gdb.TX, tenantId string, groupId int64) error {
+	if groupId <= 0 {
+		return nil
+	}
+	var group struct {
+		Id int64 `json:"id"`
+	}
+	if err := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Fields("id").
+		Where(do.TenantMemberGroup{Id: groupId, TenantId: tenantId, Status: consts.StatusEnabled}).
+		LockUpdate().Scan(&group); err != nil && !isNoRowsError(err) {
+		return err
+	}
+	if group.Id == 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员分组不存在或已停用")
+	}
+	return nil
+}
+
+func nilMemberGroupId(groupId int64) interface{} {
+	if groupId <= 0 {
+		return gdb.Raw("NULL")
+	}
+	return groupId
 }
 
 func nilMemberAvatarAttachmentId(attachmentId int64) interface{} {
@@ -624,7 +759,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 	userId := userIdFromContext(ctx)
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
 				return err
 			}
 			if err := bumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
@@ -656,7 +791,7 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
 	tenantId := tenantIdFromContext(ctx)
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+		if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
 			return err
 		}
 		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
@@ -685,7 +820,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 	}
 	tenantId := tenantIdFromContext(ctx)
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", id); err != nil {
+		if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
 			return err
 		}
 		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
@@ -737,6 +872,9 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 }
 
 func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput) error {
+	if err := validateMemberLevelValues(req.PointsMin, req.Discount, req.Status); err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	code := normalizeMemberIdentity(req.Code)
@@ -774,29 +912,54 @@ func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput
 func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
-	for _, id := range ids {
-		if _, err := dao.TenantMemberLevel.Ctx(ctx).
-			Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
-			Data(do.TenantMemberLevel{DeletedBy: userId}).
-			Update(); err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range uniqueInt64s(ids) {
+			var level struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.TenantMemberLevel.Ctx(ctx).TX(tx).Fields("id").
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).LockUpdate().Scan(&level); err != nil && !isNoRowsError(err) {
+				return err
+			}
+			if level.Id == 0 {
+				continue
+			}
+			members, err := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{TenantId: tenantId, LevelId: id}).Count()
+			if err != nil {
+				return err
+			}
+			if members > 0 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级仍有会员占用，不能删除")
+			}
+			if _, err = dao.TenantMemberLevel.Ctx(ctx).TX(tx).
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
+				Data(do.TenantMemberLevel{DeletedBy: userId}).Update(); err != nil {
+				return err
+			}
+			if _, err = dao.TenantMemberLevel.Ctx(ctx).TX(tx).
+				Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
 		}
-		if _, err := dao.TenantMemberLevel.Ctx(ctx).
-			Where(do.TenantMemberLevel{Id: id, TenantId: tenantId}).
-			Delete(); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjustInput) error {
-	tenantId := tenantIdFromContext(ctx)
-	userId := userIdFromContext(ctx)
-	if err := checkCreatorDataScopeAccess(ctx, "tenant_member", "m", req.MemberId); err != nil {
+	permissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
 		return err
 	}
-	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequired}, func(ctx context.Context, tx gdb.TX) error {
+	if err := ensureFieldWritable(permissions, "member:tenant-member", "points", true); err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", req.MemberId); err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx, memberAdjustPointsUpdateSQL(), req.Points, userId, nowString(), req.MemberId, tenantId)
 		if err != nil {
 			return err
@@ -973,7 +1136,7 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 			Fields("id, user_id, username, password, nickname, status").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			LockUpdate().
-			Scan(&member); err != nil {
+			Scan(&member); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if member.Id == 0 || bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.Password)) != nil {
@@ -1021,9 +1184,9 @@ func (s *sMember) PortalProfile(ctx context.Context, input *model.MemberPortalPr
 	var profile model.MemberPortalProfileOutput
 	err := Tenant().WithTenantContext(ctx, input.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, points, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
+			Fields("id, tenant_id, user_id, username, phone, email, nickname, real_name, COALESCE(avatar_attachment_id, 0) AS avatar_attachment_id, gender, COALESCE(TO_CHAR(birthday, 'YYYY-MM-DD'), '') AS birthday, COALESCE(level_id, 0) AS level_id, COALESCE(group_id, 0) AS group_id, points, balance, status, register_at, register_ip, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = tenant_member.tenant_id AND principal_type = 'member' AND principal_id = tenant_member.id), 0) AS session_version").
 			Where(do.TenantMember{Id: input.MemberId, TenantId: input.TenantId}).
-			Scan(&profile); err != nil {
+			Scan(&profile); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		return nil

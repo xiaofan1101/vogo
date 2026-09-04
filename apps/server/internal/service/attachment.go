@@ -53,15 +53,50 @@ type storedAttachmentObject struct {
 }
 
 type attachmentSignTarget struct {
-	ID      int64
-	Driver  string
-	Locator attachmentObjectLocator
-	Expires int64
+	ID       int64
+	Name     string
+	Size     int64
+	MimeType string
+	Driver   string
+	Locator  attachmentObjectLocator
+	Expires  int64
+}
+
+type attachmentReadStream struct {
+	Name     string
+	Size     int64
+	MimeType string
+	Reader   io.ReadCloser
 }
 
 type attachmentStorageDriver interface {
-	Plan(ctx context.Context, tenantId string, attachmentId int64, file *multipart.FileHeader) (*storedAttachmentObject, attachmentObjectLocator, error)
-	Save(ctx context.Context, object *storedAttachmentObject, locator attachmentObjectLocator, file *multipart.FileHeader) error
+	Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, attachmentObjectLocator, error)
+	Save(ctx context.Context, object *storedAttachmentObject, locator attachmentObjectLocator, source attachmentUploadSource) error
+}
+
+type attachmentUploadSource struct {
+	name              string
+	size              int64
+	mimeType          string
+	generatedByServer bool
+	open              func() (io.ReadCloser, error)
+}
+
+func multipartAttachmentUploadSource(input *model.AttachmentUploadInput) attachmentUploadSource {
+	return multipartFileUploadSource(input.File)
+}
+
+func multipartFileUploadSource(file *multipart.FileHeader) attachmentUploadSource {
+	return attachmentUploadSource{
+		name: file.Filename, size: file.Size, mimeType: file.Header.Get("Content-Type"),
+		open: func() (io.ReadCloser, error) {
+			opened, err := file.Open()
+			if err != nil {
+				return nil, err
+			}
+			return opened, nil
+		},
+	}
 }
 
 type localAttachmentStorage struct{}
@@ -144,7 +179,7 @@ func (s *sAttachment) claimAttachmentDeleteQueueItem(ctx context.Context, tenant
 			Order("created_at ASC").
 			Limit(1).
 			LockUpdateSkipLocked().
-			Scan(&item); err != nil {
+			Scan(&item); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if item.Id == 0 {
@@ -287,95 +322,129 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 		}
 	}
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		for _, id := range ids {
-			var item struct {
-				Id       int64  `json:"id"`
-				TenantId string `json:"tenant_id"`
-				Driver   string `json:"driver"`
-				Path     string `json:"path"`
-				Url      string `json:"url"`
-			}
-			if err := dao.SysAttachment.Ctx(ctx).TX(tx).
-				Fields("id, tenant_id, driver, path, url").
-				Where(do.SysAttachment{Id: id, TenantId: tenantId}).
-				Scan(&item); err != nil {
-				return err
-			}
-			if item.Id == 0 {
-				continue
-			}
-			var queueItem struct {
-				Id  int64  `json:"id"`
-				Url string `json:"url"`
-			}
-			if err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
-				Fields("id, url").
-				Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, AttachmentId: item.Id}).
-				Order("created_at DESC").
-				Limit(1).
-				Scan(&queueItem); err != nil {
-				return err
-			}
-			locator, locatorErr := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, queueItem.Url, item.Driver, item.Path)
-			if locatorErr != nil {
-				return locatorErr
-			}
-			locatorSnapshot, err := encodeAttachmentObjectLocator(locator)
-			if err != nil {
-				return err
-			}
-			if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).
-				Where(do.SysAttachment{Id: id, TenantId: tenantId}).
-				Data(do.SysAttachment{DeletedBy: userId}).
+		return deleteAttachmentsTx(ctx, tx, tenantId, userId, ids)
+	})
+}
+
+// DeleteGeneratedForTenant 幂等删除系统生成附件，供已完成租户校验的内部任务清理使用。
+func (s *sAttachment) DeleteGeneratedForTenant(ctx context.Context, tenantId string, ids []int64) error {
+	if strings.TrimSpace(tenantId) == "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "租户上下文不能为空")
+	}
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		return deleteAttachmentsTx(ctx, tx, tenantId, 0, ids)
+	})
+}
+
+func deleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64, ids []int64) error {
+	for _, id := range positiveUniqueAttachmentIDs(ids) {
+		var item struct {
+			Id       int64  `json:"id"`
+			TenantId string `json:"tenant_id"`
+			Driver   string `json:"driver"`
+			Path     string `json:"path"`
+			Url      string `json:"url"`
+		}
+		if err := dao.SysAttachment.Ctx(ctx).TX(tx).
+			Fields("id, tenant_id, driver, path, url").
+			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+			Scan(&item); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if item.Id == 0 {
+			continue
+		}
+		var queueItem struct {
+			Id  int64  `json:"id"`
+			Url string `json:"url"`
+		}
+		if err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+			Fields("id, url").
+			Where(do.SysAttachmentDeleteQueue{TenantId: tenantId, AttachmentId: item.Id}).
+			Order("created_at DESC").
+			Limit(1).
+			Scan(&queueItem); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		locator, locatorErr := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, queueItem.Url, item.Driver, item.Path)
+		if locatorErr != nil {
+			return locatorErr
+		}
+		locatorSnapshot, err := encodeAttachmentObjectLocator(locator)
+		if err != nil {
+			return err
+		}
+		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).
+			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+			Data(do.SysAttachment{DeletedBy: userId}).
+			Update(); err != nil {
+			return err
+		}
+		if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).
+			Where(do.SysAttachment{Id: id, TenantId: tenantId}).
+			Delete(); err != nil {
+			return err
+		}
+		queueData := do.SysAttachmentDeleteQueue{
+			Driver:     locator.Driver,
+			Path:       locator.Path,
+			Url:        locatorSnapshot,
+			Status:     attachmentQueueStatusPending,
+			Error:      "",
+			RetryCount: 0,
+		}
+		if queueItem.Id > 0 {
+			if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+				Where(do.SysAttachmentDeleteQueue{Id: queueItem.Id, TenantId: tenantId, AttachmentId: item.Id}).
+				Data(queueData).
 				Update(); err != nil {
 				return err
 			}
-			if _, err := dao.SysAttachment.Ctx(ctx).TX(tx).
-				Where(do.SysAttachment{Id: id, TenantId: tenantId}).
-				Delete(); err != nil {
-				return err
-			}
-			queueData := do.SysAttachmentDeleteQueue{
-				Driver:     locator.Driver,
-				Path:       locator.Path,
-				Url:        locatorSnapshot,
-				Status:     attachmentQueueStatusPending,
-				Error:      "",
-				RetryCount: 0,
-			}
-			if queueItem.Id > 0 {
-				if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
-					Where(do.SysAttachmentDeleteQueue{Id: queueItem.Id, TenantId: tenantId, AttachmentId: item.Id}).
-					Data(queueData).
-					Update(); err != nil {
-					return err
-				}
-			} else if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
-				Id:           utility.GenID(),
-				TenantId:     item.TenantId,
-				AttachmentId: item.Id,
-				Driver:       locator.Driver,
-				Path:         locator.Path,
-				Url:          locatorSnapshot,
-				Status:       attachmentQueueStatusPending,
-			}).Insert(); err != nil {
-				return err
-			}
+		} else if _, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).Data(do.SysAttachmentDeleteQueue{
+			Id:           utility.GenID(),
+			TenantId:     item.TenantId,
+			AttachmentId: item.Id,
+			Driver:       locator.Driver,
+			Path:         locator.Path,
+			Url:          locatorSnapshot,
+			Status:       attachmentQueueStatusPending,
+		}).Insert(); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // Upload 上传附件（保存元数据）
 func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadInput) (int64, error) {
-	requestContext := bizctx.Current(ctx)
-	tenantId := requestContext.TenantID
-	userId := requestContext.UserID
-
 	if err := validateAttachmentUploadRequest(input); err != nil {
 		return 0, err
 	}
-	if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(input.File.Size)); err != nil {
+	return s.storeAttachmentSource(ctx, multipartAttachmentUploadSource(input))
+}
+
+// StoreGeneratedCSV 将服务端生成的 CSV 保存到统一附件存储，避免把大文件写进业务表。
+func (s *sAttachment) StoreGeneratedCSV(ctx context.Context, download *CSVDownload, size int64, fileName string) (int64, error) {
+	if download == nil || size < 0 || strings.TrimSpace(fileName) == "" {
+		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "导出文件无效")
+	}
+	source := attachmentUploadSource{
+		name: fileName, size: size, mimeType: "text/csv; charset=utf-8", generatedByServer: true,
+		open: func() (io.ReadCloser, error) {
+			return os.Open(download.path)
+		},
+	}
+	return s.storeAttachmentSource(ctx, source)
+}
+
+func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachmentUploadSource) (int64, error) {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	if strings.TrimSpace(tenantId) == "" || source.open == nil || source.size < 0 {
+		return 0, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储参数无效")
+	}
+	if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.size)); err != nil {
 		return 0, err
 	}
 	driver, err := attachmentDriver(ctx)
@@ -383,7 +452,7 @@ func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadI
 		return 0, err
 	}
 	id := utility.GenID()
-	object, locator, err := driver.Plan(ctx, tenantId, id, input.File)
+	object, locator, err := driver.Plan(ctx, tenantId, id, source)
 	if err != nil {
 		return 0, err
 	}
@@ -406,7 +475,7 @@ func (s *sAttachment) Upload(ctx context.Context, input *model.AttachmentUploadI
 	}); err != nil {
 		return 0, err
 	}
-	if err := driver.Save(ctx, object, locator, input.File); err != nil {
+	if err := driver.Save(ctx, object, locator, source); err != nil {
 		if markErr := markAttachmentCompensationPending(ctx, tenantId, queueId, err); markErr != nil {
 			g.Log().Warningf(ctx, "附件上传失败后补偿队列激活失败 error=%s", safelog.DiagnosticError(markErr))
 		}
@@ -499,6 +568,66 @@ func (s *sAttachment) SignUrlForTenant(ctx context.Context, tenantId string, id 
 	return s.signAttachmentSignTarget(ctx, tenantId, target)
 }
 
+// OpenForTenant 打开指定租户附件内容，供已完成业务授权校验的内部下载接口流式返回。
+func (s *sAttachment) OpenForTenant(ctx context.Context, tenantId string, id int64) (*attachmentReadStream, error) {
+	if strings.TrimSpace(tenantId) == "" || id <= 0 {
+		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件参数无效")
+	}
+	var target attachmentSignTarget
+	if err := withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		target, err = s.loadAttachmentSignTargetTx(ctx, tx, tenantId, id)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if strings.EqualFold(target.Driver, "local") {
+		path, err := resolveLocalAttachmentDownloadPath(target.Locator.Path, target.Locator.LocalRoot, tenantId)
+		if err != nil {
+			return nil, attachmentDownloadDeniedError()
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		info, err := file.Stat()
+		if err != nil || !info.Mode().IsRegular() || info.Size() != target.Size {
+			_ = file.Close()
+			if err != nil {
+				return nil, err
+			}
+			return nil, gerror.New("附件文件状态异常")
+		}
+		return &attachmentReadStream{Name: target.Name, Size: target.Size, MimeType: target.MimeType, Reader: file}, nil
+	}
+	signed, err := s.signAttachmentSignTarget(ctx, tenantId, target)
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, signed.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	client, err := attachmentOutboundHTTPClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		defer response.Body.Close()
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 2048))
+		return nil, fmt.Errorf("读取附件对象失败: %s", response.Status)
+	}
+	if response.ContentLength >= 0 && response.ContentLength != target.Size {
+		_ = response.Body.Close()
+		return nil, gerror.New("附件文件大小与元数据不一致")
+	}
+	return &attachmentReadStream{Name: target.Name, Size: target.Size, MimeType: target.MimeType, Reader: response.Body}, nil
+}
+
 // SignURLsForTenant 批量生成指定租户附件的临时访问地址。
 // 附件与 locator 在同一个短事务内加载，云凭据在事务提交后按驱动解析一次。
 func (s *sAttachment) SignURLsForTenant(ctx context.Context, tenantId string, ids []int64) (map[int64]*model.AttachmentSignURLOutput, error) {
@@ -544,12 +673,15 @@ func (s *sAttachment) loadAttachmentSignTargetTx(ctx context.Context, tx gdb.TX,
 
 func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX, tenantId string, ids []int64) ([]attachmentSignTarget, error) {
 	var attachments []struct {
-		Id     int64  `json:"id"`
-		Driver string `json:"driver"`
-		Path   string `json:"path"`
+		Id       int64  `json:"id"`
+		Name     string `json:"name"`
+		Size     int64  `json:"size"`
+		MimeType string `json:"mime_type"`
+		Driver   string `json:"driver"`
+		Path     string `json:"path"`
 	}
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
-		Fields("id, driver, path").
+		Fields("id, name, size, mime_type, driver, path").
 		Where(do.SysAttachment{TenantId: tenantId}).
 		WhereIn("id", ids).
 		Scan(&attachments); err != nil {
@@ -586,7 +718,10 @@ func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX
 		if err != nil {
 			return nil, err
 		}
-		targets = append(targets, attachmentSignTarget{ID: attachment.Id, Driver: attachment.Driver, Locator: locator, Expires: expires})
+		targets = append(targets, attachmentSignTarget{
+			ID: attachment.Id, Name: attachment.Name, Size: attachment.Size, MimeType: attachment.MimeType,
+			Driver: attachment.Driver, Locator: locator, Expires: expires,
+		})
 	}
 	return targets, nil
 }
@@ -729,7 +864,7 @@ func attachmentRuntimeInt64Strict(ctx context.Context, key, cfgKey string, fallb
 	return parsed, nil
 }
 
-func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, file *multipart.FileHeader) (*storedAttachmentObject, attachmentObjectLocator, error) {
+func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, attachmentObjectLocator, error) {
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
@@ -737,17 +872,19 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 	if err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
-	if err := validateUploadSize(file.Size, maxSizeMb); err != nil {
+	if err := validateUploadSize(source.size, maxSizeMb); err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
 
-	originalName := sanitizeUploadFilename(file.Filename)
-	allowedExtensions, err := uploadAllowedExtensionsStrict(ctx)
-	if err != nil {
-		return nil, attachmentObjectLocator{}, err
-	}
-	if err := validateUploadExtension(originalName, allowedExtensions); err != nil {
-		return nil, attachmentObjectLocator{}, err
+	originalName := sanitizeUploadFilename(source.name)
+	if !source.generatedByServer {
+		allowedExtensions, err := uploadAllowedExtensionsStrict(ctx)
+		if err != nil {
+			return nil, attachmentObjectLocator{}, err
+		}
+		if err := validateUploadExtension(originalName, allowedExtensions); err != nil {
+			return nil, attachmentObjectLocator{}, err
+		}
 	}
 
 	uploadRoot, err := Config().RuntimeStringStrict(ctx, "upload.localPath", "upload.localPath", "./resource/upload")
@@ -771,9 +908,9 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 	object := &storedAttachmentObject{
 		Name:     originalName,
 		Url:      "",
-		Size:     file.Size,
+		Size:     source.size,
 		Ext:      ext,
-		MimeType: file.Header.Get("Content-Type"),
+		MimeType: source.mimeType,
 		Driver:   "local",
 		Path:     path,
 	}
@@ -787,19 +924,23 @@ func (localAttachmentStorage) Plan(ctx context.Context, tenantId string, attachm
 	return object, locator, nil
 }
 
-func (localAttachmentStorage) Save(_ context.Context, object *storedAttachmentObject, _ attachmentObjectLocator, file *multipart.FileHeader) error {
-	return saveMultipartFile(file, object.Path)
+func (localAttachmentStorage) Save(_ context.Context, object *storedAttachmentObject, _ attachmentObjectLocator, source attachmentUploadSource) error {
+	return saveAttachmentSource(source, object.Path)
 }
 
 func saveMultipartFile(file *multipart.FileHeader, destinationPath string) (err error) {
+	return saveAttachmentSource(multipartFileUploadSource(file), destinationPath)
+}
+
+func saveAttachmentSource(source attachmentUploadSource, destinationPath string) (err error) {
 	if err = os.MkdirAll(filepath.Dir(destinationPath), 0o750); err != nil {
 		return gerror.Wrap(err, "创建本地附件目录失败")
 	}
-	source, err := file.Open()
+	reader, err := source.open()
 	if err != nil {
 		return gerror.Wrap(err, "打开上传文件失败")
 	}
-	defer source.Close()
+	defer reader.Close()
 
 	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
 	if err != nil {
@@ -812,8 +953,12 @@ func saveMultipartFile(file *multipart.FileHeader, destinationPath string) (err 
 			_ = os.Remove(destinationPath)
 		}
 	}()
-	if _, err = io.Copy(destination, source); err != nil {
+	written, err := io.Copy(destination, io.LimitReader(reader, source.size+1))
+	if err != nil {
 		return gerror.Wrap(err, "保存本地附件失败")
+	}
+	if written != source.size {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上传文件大小不一致")
 	}
 	if err = destination.Close(); err != nil {
 		return gerror.Wrap(err, "关闭本地附件失败")
@@ -822,8 +967,8 @@ func saveMultipartFile(file *multipart.FileHeader, destinationPath string) (err 
 	return nil
 }
 
-func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, file *multipart.FileHeader) (*storedAttachmentObject, attachmentObjectLocator, error) {
-	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, file, s.driver)
+func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, attachmentObjectLocator, error) {
+	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, s.driver)
 	if err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
@@ -868,12 +1013,12 @@ func (s s3AttachmentStorage) Plan(ctx context.Context, tenantId string, attachme
 	return object, locator, nil
 }
 
-func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator attachmentObjectLocator, file *multipart.FileHeader) error {
+func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator attachmentObjectLocator, source attachmentUploadSource) error {
 	creds, err := resolveS3Credentials(ctx, s.driver)
 	if err != nil {
 		return err
 	}
-	staged, payloadHash, cleanup, err := stageMultipartUpload(file)
+	staged, payloadHash, cleanup, err := stageAttachmentUpload(source)
 	if err != nil {
 		return err
 	}
@@ -903,8 +1048,8 @@ func (s s3AttachmentStorage) Save(ctx context.Context, object *storedAttachmentO
 	return nil
 }
 
-func (ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, file *multipart.FileHeader) (*storedAttachmentObject, attachmentObjectLocator, error) {
-	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, file, "oss")
+func (ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource) (*storedAttachmentObject, attachmentObjectLocator, error) {
+	object, err := planRemoteUploadObject(ctx, tenantId, attachmentId, source, "oss")
 	if err != nil {
 		return nil, attachmentObjectLocator{}, err
 	}
@@ -942,8 +1087,8 @@ func (ossAttachmentStorage) Plan(ctx context.Context, tenantId string, attachmen
 	return object, locator, nil
 }
 
-func (ossAttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator attachmentObjectLocator, file *multipart.FileHeader) error {
-	staged, _, cleanup, err := stageMultipartUpload(file)
+func (ossAttachmentStorage) Save(ctx context.Context, object *storedAttachmentObject, locator attachmentObjectLocator, source attachmentUploadSource) error {
+	staged, _, cleanup, err := stageAttachmentUpload(source)
 	if err != nil {
 		return err
 	}
@@ -977,7 +1122,7 @@ func (ossAttachmentStorage) Save(ctx context.Context, object *storedAttachmentOb
 	return nil
 }
 
-func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId int64, file *multipart.FileHeader, driver string) (*storedAttachmentObject, error) {
+func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId int64, source attachmentUploadSource, driver string) (*storedAttachmentObject, error) {
 	if err := validateAttachmentTenantSegment(tenantId); err != nil {
 		return nil, err
 	}
@@ -985,16 +1130,18 @@ func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId i
 	if err != nil {
 		return nil, err
 	}
-	if err := validateUploadSize(file.Size, maxSizeMb); err != nil {
+	if err := validateUploadSize(source.size, maxSizeMb); err != nil {
 		return nil, err
 	}
-	originalName := sanitizeUploadFilename(file.Filename)
-	allowedExtensions, err := uploadAllowedExtensionsStrict(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateUploadExtension(originalName, allowedExtensions); err != nil {
-		return nil, err
+	originalName := sanitizeUploadFilename(source.name)
+	if !source.generatedByServer {
+		allowedExtensions, err := uploadAllowedExtensionsStrict(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateUploadExtension(originalName, allowedExtensions); err != nil {
+			return nil, err
+		}
 	}
 	extWithDot := strings.ToLower(filepath.Ext(originalName))
 	ext := strings.TrimPrefix(extWithDot, ".")
@@ -1003,16 +1150,20 @@ func planRemoteUploadObject(ctx context.Context, tenantId string, attachmentId i
 	key := fmt.Sprintf("%s/%s/%s", tenantId, dateDir, savedName)
 	return &storedAttachmentObject{
 		Name:     originalName,
-		Size:     file.Size,
+		Size:     source.size,
 		Ext:      ext,
-		MimeType: file.Header.Get("Content-Type"),
+		MimeType: source.mimeType,
 		Driver:   driver,
 		Path:     key,
 	}, nil
 }
 
 func stageMultipartUpload(file *multipart.FileHeader) (*os.File, string, func(), error) {
-	openedFile, err := file.Open()
+	return stageAttachmentUpload(multipartFileUploadSource(file))
+}
+
+func stageAttachmentUpload(source attachmentUploadSource) (*os.File, string, func(), error) {
+	openedFile, err := source.open()
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -1027,12 +1178,12 @@ func stageMultipartUpload(file *multipart.FileHeader) (*os.File, string, func(),
 		_ = os.Remove(staged.Name())
 	}
 	hasher := sha256.New()
-	written, err := io.CopyBuffer(io.MultiWriter(staged, hasher), io.LimitReader(openedFile, file.Size+1), make([]byte, 32*1024))
+	written, err := io.CopyBuffer(io.MultiWriter(staged, hasher), io.LimitReader(openedFile, source.size+1), make([]byte, 32*1024))
 	if err != nil {
 		cleanupOnError()
 		return nil, "", nil, err
 	}
-	if written != file.Size {
+	if written != source.size {
 		cleanupOnError()
 		return nil, "", nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上传文件大小不一致")
 	}

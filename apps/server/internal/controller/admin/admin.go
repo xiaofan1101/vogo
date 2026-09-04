@@ -14,6 +14,7 @@ import (
 	memberController "vogo/internal/controller/admin/member"
 	monitorController "vogo/internal/controller/admin/monitor"
 	platformController "vogo/internal/controller/admin/platform"
+	smsController "vogo/internal/controller/admin/sms"
 	systemController "vogo/internal/controller/admin/system"
 	tenantController "vogo/internal/controller/admin/tenant"
 )
@@ -57,6 +58,7 @@ var (
 	Dept          = systemController.Dept
 	DictData      = systemController.DictData
 	DictType      = systemController.DictType
+	ExportTask    = systemController.ExportTask
 	Gen           = genController.Gen
 	JobCenter     = jobCenterController.JobCenter
 	LoginLog      = monitorController.LoginLog
@@ -69,7 +71,9 @@ var (
 	PlatformAudit = platformController.PlatformAudit
 	Portal        = contentController.Portal
 	Post          = systemController.Post
+	Queue         = systemController.Queue
 	Role          = systemController.Role
+	SMS           = smsController.SMS
 	SystemStatus  = monitorController.SystemStatus
 	Tenant        = tenantController.Tenant
 	TenantBackup  = tenantController.TenantBackup

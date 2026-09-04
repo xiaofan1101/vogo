@@ -1,0 +1,219 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteMemberGroupApi,
+  getMemberGroupListApi,
+  getMemberMenuListApi,
+  type MemberApi,
+  saveMemberGroupApi,
+} from '#/api/member/member';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'TenantMemberGroup' });
+
+const loading = ref(false);
+const saving = ref(false);
+const open = ref(false);
+const rows = ref<MemberApi.GroupItem[]>([]);
+const menus = ref<MemberApi.MenuItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({ keyword: '', status: undefined as number | undefined });
+const form = reactive({
+  code: '',
+  id: undefined as string | undefined,
+  menuIds: [] as string[],
+  name: '',
+  remark: '',
+  sort: 0,
+  status: 1,
+});
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('operations.member.groupName') },
+  { dataIndex: 'code', title: $t('operations.common.code') },
+  { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions') },
+  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 90 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { key: 'action', title: $t('operations.common.actions'), width: 160 },
+]);
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const [groupData, menuData] = await Promise.all([
+      getMemberGroupListApi({ ...search, page: pagination.current, pageSize: pagination.pageSize }),
+      getMemberMenuListApi(),
+    ]);
+    rows.value = groupData.items;
+    pagination.total = groupData.total;
+    menus.value = menuData.items;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function edit(record?: MemberApi.GroupItem) {
+  Object.assign(
+    form,
+    record
+      ? { ...record, menuIds: [...record.menuIds] }
+      : { code: '', id: undefined, menuIds: [], name: '', remark: '', sort: 0, status: 1 },
+  );
+  open.value = true;
+}
+
+async function save() {
+  if (!form.name.trim() || !form.code.trim()) {
+    message.warning($t('operations.common.completeRequired'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await saveMemberGroupApi(form);
+    message.success($t('operations.common.operationSuccess'));
+    open.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+
+function remove(record: MemberApi.GroupItem) {
+  Modal.confirm({
+    title: $t('operations.common.confirm'),
+    content: $t('operations.member.deleteGroupConfirm', { name: record.name }),
+    async onOk() {
+      await deleteMemberGroupApi([record.id]);
+      await loadData();
+    },
+  });
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'member:group:list'" class="p-4">
+    <a-card :title="$t('operations.member.groupTitle')">
+      <div class="mb-4 flex flex-wrap justify-between gap-3">
+        <a-space wrap>
+          <a-input
+            v-model:value="search.keyword"
+            :placeholder="$t('operations.common.keyword')"
+            allow-clear
+          />
+          <a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+          </a-select>
+          <a-button
+            @click="
+              pagination.current = 1;
+              loadData();
+            "
+          >
+            {{ $t('operations.common.search') }}
+          </a-button>
+        </a-space>
+        <a-button v-access:code="'member:group:add'" type="primary" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </a-button>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'menuIds'">{{ record.menuIds.length }}</template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-tag :color="record.status === 1 ? 'green' : 'default'">
+              {{
+                record.status === 1
+                  ? $t('operations.common.enabled')
+                  : $t('operations.common.disabled')
+              }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button
+                v-access:code="'member:group:edit'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+</a-button><a-button
+                v-access:code="'member:group:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+    <a-modal
+      v-model:open="open"
+      :confirm-loading="saving"
+      :title="form.id ? $t('operations.member.editGroup') : $t('operations.member.addGroup')"
+      @ok="save"
+    >
+      <a-form :label-col="{ span: 6 }" :model="form">
+        <a-form-item :label="$t('operations.member.groupName')" required>
+          <a-input v-model:value="form.name" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.code')" required>
+          <a-input v-model:value="form.code" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.menuPermissions')">
+          <a-select v-model:value="form.menuIds" mode="multiple" option-filter-prop="label">
+            <a-select-option
+              v-for="menu in menus"
+              :key="menu.id"
+              :label="menu.name"
+              :value="menu.id"
+            >
+              {{ menu.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.sort')">
+          <a-input-number v-model:value="form.sort" :min="0" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.status')">
+          <a-select v-model:value="form.status">
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.remark')">
+          <a-textarea v-model:value="form.remark" :rows="3" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

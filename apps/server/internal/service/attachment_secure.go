@@ -170,7 +170,7 @@ func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, t
 	if err := dao.SysAttachment.Ctx(ctx).TX(tx).
 		Fields("id, driver, path").
 		Where(do.SysAttachment{Id: attachmentID, TenantId: tenantID}).
-		Scan(&attachment); err != nil {
+		Scan(&attachment); err != nil && !isNoRowsError(err) {
 		return localAttachmentDownloadTarget{}, err
 	}
 	if attachment.ID == 0 || strings.ToLower(strings.TrimSpace(attachment.Driver)) != "local" {
@@ -184,7 +184,7 @@ func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, t
 		Where(do.SysAttachmentDeleteQueue{TenantId: tenantID, AttachmentId: attachment.ID}).
 		Order("created_at DESC").
 		Limit(1).
-		Scan(&queueItem); err != nil {
+		Scan(&queueItem); err != nil && !isNoRowsError(err) {
 		return localAttachmentDownloadTarget{}, err
 	}
 	locator, err := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantID, queueItem.URL, attachment.Driver, attachment.Path)

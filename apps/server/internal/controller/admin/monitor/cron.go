@@ -41,3 +41,27 @@ func (c *cCron) SetStatus(ctx context.Context, req *v1.CronStatusReq) (res *v1.C
 func (c *cCron) RunNow(ctx context.Context, req *v1.CronRunReq) (*v1.CronRunRes, error) {
 	return &v1.CronRunRes{}, service.Cron().RunNow(ctx, req.Id)
 }
+
+func (c *cCron) LogList(ctx context.Context, req *v1.CronLogListReq) (*v1.CronLogListRes, error) {
+	output, err := service.Cron().LogList(ctx, mapCronLogListInput(req))
+	if err != nil {
+		return nil, err
+	}
+	return mapCronLogListOutput(output), nil
+}
+
+func (c *cCron) LogDetail(ctx context.Context, req *v1.CronLogDetailReq) (*v1.CronLogDetailRes, error) {
+	item, err := service.Cron().LogDetail(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.CronLogDetailRes{Item: mapCronLogItem(*item)}, nil
+}
+
+func (c *cCron) LogRetry(ctx context.Context, req *v1.CronLogRetryReq) (*v1.CronLogRetryRes, error) {
+	return &v1.CronLogRetryRes{}, service.Cron().RetryLog(ctx, req.Id)
+}
+
+func (c *cCron) LogClear(ctx context.Context, req *v1.CronLogClearReq) (*v1.CronLogClearRes, error) {
+	return &v1.CronLogClearRes{}, service.Cron().ClearLogs(ctx, req.Ids)
+}

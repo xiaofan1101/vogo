@@ -44,7 +44,7 @@ type TenantColumns struct {
 	UpdatedBy     string //
 	DeletedBy     string //
 	DeletedAt     string //
-	ArchiveStatus string // 归档状态: active/pending/archived/purged
+	ArchiveStatus string // 归档状态: active/archived/purging/purged
 	ArchivedAt    string // 归档完成时间
 	PurgeAfter    string // 允许清理租户 schema 的最早时间
 	SystemName    string // 租户前台显示系统名称

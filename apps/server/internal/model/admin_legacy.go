@@ -547,6 +547,8 @@ type ServerInfoOutput struct {
 	Cpu          CpuInfo
 	Disk         DiskInfo
 	Network      NetworkInfo
+	Host         HostInfo
+	Process      ProcessInfo
 	Database     DatabaseInfo
 	Redis        RedisInfo
 	SlowRequests SlowRequestInfo
@@ -628,14 +630,15 @@ type SlowRequestItem struct {
 	CreatedAt string
 }
 
-type SystemCronLogListInput struct {
-	Page     int
-	PageSize int
-	Status   int
-	TaskName string
+type CronLogListInput struct {
+	Page         int
+	PageSize     int
+	Status       int
+	TaskName     string
+	InvokeTarget string
 }
 
-type SystemCronLogItem struct {
+type CronLogItem struct {
 	Id           int64
 	TenantId     string
 	TaskName     string
@@ -648,8 +651,8 @@ type SystemCronLogItem struct {
 	RetryOf      int64
 }
 
-type SystemCronLogListOutput struct {
-	Items []SystemCronLogItem
+type CronLogListOutput struct {
+	Items []CronLogItem
 	Total int
 }
 

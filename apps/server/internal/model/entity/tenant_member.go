@@ -35,4 +35,6 @@ type TenantMember struct {
 	UpdatedAt          *gtime.Time `json:"updated_at"           orm:"updated_at"           description:""`
 	DeletedAt          *gtime.Time `json:"deleted_at"           orm:"deleted_at"           description:""`
 	AvatarAttachmentId int64       `json:"avatar_attachment_id" orm:"avatar_attachment_id" description:"会员头像附件ID"`
+	GroupId            int64       `json:"group_id"             orm:"group_id"             description:""`
+	Balance            int64       `json:"balance"              orm:"balance"              description:""`
 }

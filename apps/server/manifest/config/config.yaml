@@ -154,6 +154,13 @@ security:
     allowedPrivateCidrs: []
     timeoutSeconds: 30
 
+sms:
+  http:
+    # HTTP 短信网关仅从服务端配置读取；Token 生产环境必须由密钥管理或环境变量注入。
+    endpoint: ""
+    token: ""
+    timeoutSeconds: 10
+
 upload:
   driver: "local"
   maxSizeMb: 100

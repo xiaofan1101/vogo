@@ -3,8 +3,10 @@ package service
 import (
 	"bytes"
 	"errors"
+	"math"
 	"mime/multipart"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -24,6 +26,81 @@ func TestNormalizeMemberIdentity(t *testing.T) {
 		t.Assert(isValidMemberIdentity(""), false)
 		t.Assert(isValidMemberIdentity("alice"), true)
 	})
+}
+
+func TestValidateMemberStoredValues(t *testing.T) {
+	for _, values := range [][2]int{{0, 1}, {1, 2}, {2, 1}} {
+		if err := validateMemberStoredValues(values[0], values[1]); err != nil {
+			t.Fatalf("gender/status %v should be valid: %v", values, err)
+		}
+	}
+	for _, values := range [][2]int{{-1, 1}, {3, 1}, {0, 0}, {0, 3}} {
+		if err := validateMemberStoredValues(values[0], values[1]); err == nil {
+			t.Fatalf("gender/status %v should be rejected", values)
+		}
+	}
+}
+
+func TestValidateMemberLevelValues(t *testing.T) {
+	for _, values := range []struct {
+		pointsMin int64
+		discount  float64
+		status    int
+	}{{0, 0, 1}, {100, 0.88, 2}, {1000, 1, 1}} {
+		if err := validateMemberLevelValues(values.pointsMin, values.discount, values.status); err != nil {
+			t.Fatalf("level values %+v should be valid: %v", values, err)
+		}
+	}
+	for _, values := range []struct {
+		pointsMin int64
+		discount  float64
+		status    int
+	}{{-1, 1, 1}, {0, -0.01, 1}, {0, 1.01, 1}, {0, 1, 0}} {
+		if err := validateMemberLevelValues(values.pointsMin, values.discount, values.status); err == nil {
+			t.Fatalf("level values %+v should be rejected", values)
+		}
+	}
+}
+
+func TestMemberStrongReferencesUseExplicitTransactionsAndLocks(t *testing.T) {
+	memberSource, err := os.ReadFile("member.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	levelValidator := serviceFunctionBody(t, string(memberSource), "validateMemberLevel")
+	for _, expected := range []string{"TX(tx)", "LockUpdate()"} {
+		if !strings.Contains(levelValidator, expected) {
+			t.Fatalf("member level validation must use and lock through the caller transaction; missing %q", expected)
+		}
+	}
+	levelDelete := serviceMethodBody(t, string(memberSource), "LevelDelete")
+	for _, expected := range []string{"WithTenantContext", "LockUpdate()", "TenantMember"} {
+		if !strings.Contains(levelDelete, expected) {
+			t.Fatalf("member level delete must lock the level and reject active members; missing %q", expected)
+		}
+	}
+
+	operationSource, err := os.ReadFile("member_operations.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockContract := map[string]string{
+		"GroupSave":     "LockUpdate()",
+		"GroupDelete":   "LockUpdate()",
+		"SetGroup":      "validateMemberGroup",
+		"MenuSave":      "LockUpdate()",
+		"MenuDelete":    "LockUpdate()",
+		"AdjustBalance": "LockUpdate()",
+	}
+	for method, expectedLock := range lockContract {
+		body := serviceMethodBody(t, string(operationSource), method)
+		if !strings.Contains(body, expectedLock) {
+			t.Fatalf("%s must lock strong-reference parents before checking or writing", method)
+		}
+		if strings.Contains(body, "checkCreatorDataScopeAccess(ctx") {
+			t.Fatalf("%s must not escape its transaction for data-scope checks", method)
+		}
+	}
 }
 
 func TestGenerateMemberUserIDUsesTenLowercaseLettersAndDigits(t *testing.T) {
@@ -191,5 +268,55 @@ func TestPortalMemberInsertUsesTargetedConflictHandling(t *testing.T) {
 	upper := strings.ToUpper(portalMemberInsertSQL)
 	if !strings.Contains(upper, "ON CONFLICT (TENANT_ID,USER_ID) DO NOTHING") {
 		t.Fatalf("portal insert must retry only generated user-id conflicts: %s", portalMemberInsertSQL)
+	}
+}
+
+func TestValidateMemberMenuPath(t *testing.T) {
+	for _, path := range []string{"/profile", "/balance/logs"} {
+		if err := validateMemberMenuPath(path, false); err != nil {
+			t.Fatalf("internal path %q must pass: %v", path, err)
+		}
+	}
+	for _, path := range []string{"//evil.example/path", "javascript:alert(1)", "/bad\npath"} {
+		if err := validateMemberMenuPath(path, false); err == nil {
+			t.Fatalf("unsafe internal path %q must be rejected", path)
+		}
+	}
+	if err := validateMemberMenuPath("https://docs.example.com/start", true); err != nil {
+		t.Fatalf("safe HTTPS external link must pass: %v", err)
+	}
+	for _, path := range []string{"http://docs.example.com", "https://user:pass@docs.example.com", "javascript:alert(1)"} {
+		if err := validateMemberMenuPath(path, true); err == nil {
+			t.Fatalf("unsafe external path %q must be rejected", path)
+		}
+	}
+}
+
+func TestNormalizeMemberNoticeTarget(t *testing.T) {
+	targetType, ids, err := normalizeMemberNoticeTarget(" ALL ", []int64{1, 2})
+	if err != nil || targetType != "all" || len(ids) != 0 {
+		t.Fatalf("all target must ignore explicit ids: type=%q ids=%v err=%v", targetType, ids, err)
+	}
+	targetType, ids, err = normalizeMemberNoticeTarget("groups", []int64{3, 3, 4})
+	if err != nil || targetType != "groups" || len(ids) != 2 {
+		t.Fatalf("group targets must be deduplicated: type=%q ids=%v err=%v", targetType, ids, err)
+	}
+	if _, _, err = normalizeMemberNoticeTarget("members", nil); err == nil {
+		t.Fatal("explicit target type without ids must be rejected")
+	}
+}
+
+func TestAddNonnegativeMemberAmountRejectsUnderflowAndOverflow(t *testing.T) {
+	if got, err := addNonnegativeMemberAmount(100, -40, "会员余额"); err != nil || got != 60 {
+		t.Fatalf("valid member amount change=(%d,%v)", got, err)
+	}
+	if _, err := addNonnegativeMemberAmount(10, -11, "会员余额"); err == nil {
+		t.Fatal("member amount must not become negative")
+	}
+	if _, err := addNonnegativeMemberAmount(math.MaxInt64, 1, "会员余额"); err == nil {
+		t.Fatal("member amount overflow must be rejected")
+	}
+	if _, err := addNonnegativeMemberAmount(0, math.MinInt64, "会员余额"); err == nil {
+		t.Fatal("minimum int64 debit must be rejected without wrapping")
 	}
 }

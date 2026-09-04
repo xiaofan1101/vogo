@@ -171,11 +171,11 @@ CMS 全部按 `tenant_id` 隔离。平台租户维护平台官网内容，普通
 
 ## 系统管理状态能力
 
-运维管理不再作为独立后台顶级模块展示。“运维总览”删除，剩余任务日志、迁移状态、存储状态作为“系统管理”的子菜单展示。系统监控仍只承担在线用户、服务监控、操作日志、登录日志等监控入口。
+运维管理不再作为独立后台顶级模块展示。“运维总览”删除，迁移状态、存储状态作为“系统管理”的子菜单展示。定时任务日志不再占用独立菜单，在“定时任务”列表中通过每行“日志”按钮打开当前任务的日志抽屉。系统监控仍只承担在线用户、服务监控、操作日志、登录日志等监控入口。
 
 一期页面：
 
-- 任务日志
+- 定时任务（行内日志抽屉）
 - 租户迁移状态
 - 存储状态
 
@@ -202,7 +202,7 @@ CMS 全部按 `tenant_id` 隔离。平台租户维护平台官网内容，普通
   - 页面管理
   - 页面区块
 - 系统管理
-  - 任务日志
+  - 定时任务（行内查看日志）
   - 迁移状态
   - 存储状态
 - 系统监控
@@ -221,9 +221,11 @@ CMS 全部按 `tenant_id` 隔离。平台租户维护平台官网内容，普通
 - `cms:article:add`
 - `cms:article:edit`
 - `cms:article:delete`
-- `ops:cron-log:list`
-- `ops:migration:list`
-- `ops:storage:list`
+- `system:cron:log-list`
+- `system:cron:log-retry`
+- `system:cron:log-clear`
+- `system:migration:list`
+- `system:storage:list`
 
 ## API 边界
 
@@ -233,7 +235,7 @@ CMS 全部按 `tenant_id` 隔离。平台租户维护平台官网内容，普通
 
 - `/api/v1/admin/member/...`
 - `/api/v1/admin/cms/...`
-- `/api/v1/admin/system/cron-log/list`
+- `/api/v1/admin/cron/log/list`
 - `/api/v1/admin/system/migration/list`
 - `/api/v1/admin/system/storage`
 
@@ -280,6 +282,7 @@ CMS 全部按 `tenant_id` 隔离。平台租户维护平台官网内容，普通
 - 后台操作员仍使用 `admin_user`，不能通过会员 Token 访问后台接口。
 - CMS 修改首页区块后，官网公共接口能读取到已发布内容。
 - 普通租户不能访问平台管理接口。
-- 系统监控能展示健康状态、任务日志、迁移状态和存储状态。
+- 定时任务列表可以按任务精确查看执行日志，任务日志不再显示为独立菜单。
+- 系统状态能力可以展示健康状态、迁移状态和存储状态。
 - 后端 `go test ./...` 通过。
 - 前端 `pnpm check:type` 或目标应用 typecheck 通过。

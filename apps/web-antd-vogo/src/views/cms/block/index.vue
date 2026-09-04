@@ -3,7 +3,13 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { type CmsApi, deleteCmsBlockApi, editCmsBlockApi, getCmsBlockListApi } from '#/api/cms/cms';
+import {
+  type CmsApi,
+  deleteCmsBlockApi,
+  editCmsBlockApi,
+  getCmsBlockListApi,
+  getCmsPageListApi,
+} from '#/api/cms/cms';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'CmsBlock' });
@@ -12,6 +18,7 @@ const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
 const dataSource = ref<CmsApi.BlockItem[]>([]);
+const pages = ref<CmsApi.PageItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ keyword: '', pageSlug: 'home' });
 const form = reactive<CmsApi.BlockEditParams>({
@@ -47,6 +54,12 @@ async function loadData() {
   }
 }
 
+async function loadPages() {
+  const data = await getCmsPageListApi({ page: 1, pageSize: 100 });
+  pages.value = data.items;
+  if (!searchForm.pageSlug && data.items[0]) searchForm.pageSlug = data.items[0].slug;
+}
+
 function resetForm() {
   Object.assign(form, {
     code: '',
@@ -64,6 +77,7 @@ function resetForm() {
 
 function handleAdd() {
   resetForm();
+  if (pages.value[0]) form.pageSlug = pages.value[0].slug;
   editOpen.value = true;
 }
 
@@ -102,7 +116,10 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-onMounted(loadData);
+onMounted(async () => {
+  await loadPages();
+  await loadData();
+});
 </script>
 
 <template>
@@ -110,7 +127,11 @@ onMounted(loadData);
     <a-card class="mb-4">
       <a-form layout="inline">
         <a-form-item :label="$t('cms.block.page')">
-          <a-input v-model:value="searchForm.pageSlug" placeholder="home" />
+          <a-select v-model:value="searchForm.pageSlug" allow-clear style="width: 180px">
+            <a-select-option v-for="page in pages" :key="page.id" :value="page.slug">
+              {{ page.title }} ({{ page.slug }})
+            </a-select-option>
+          </a-select>
         </a-form-item>
         <a-form-item :label="$t('cms.common.keyword')">
           <a-input
@@ -150,15 +171,11 @@ onMounted(loadData);
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">
-{{
-              $t('common.edit')
-            }}
-</a-button>
+              {{ $t('common.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-{{
-              $t('common.delete')
-            }}
-</a-button>
+              {{ $t('common.delete') }}
+            </a-button>
           </template>
         </template>
       </a-table>
@@ -173,7 +190,11 @@ onMounted(loadData);
     >
       <a-form :model="form" layout="vertical">
         <a-form-item :label="$t('cms.block.page')">
-          <a-input v-model:value="form.pageSlug" />
+          <a-select v-model:value="form.pageSlug">
+            <a-select-option v-for="page in pages" :key="page.id" :value="page.slug">
+              {{ page.title }} ({{ page.slug }})
+            </a-select-option>
+          </a-select>
         </a-form-item>
         <a-form-item :label="$t('cms.block.code')" required>
           <a-input v-model:value="form.code" />

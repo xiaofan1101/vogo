@@ -13,6 +13,7 @@ type TenantMemberListReq struct {
 	Keyword  string `json:"keyword"`
 	Status   int    `json:"status" d:"-1"`
 	LevelId  int64  `json:"levelId"`
+	GroupId  int64  `json:"groupId"`
 }
 
 // TenantMemberListRes 会员列表响应。
@@ -32,11 +33,14 @@ type TenantMemberItem struct {
 	RealName           string `json:"realName"`
 	AvatarAttachmentId int64  `json:"avatarAttachmentId,string"`
 	AvatarUrl          string `json:"avatarUrl"`
-	Gender             int    `json:"gender"`
+	Gender             int    `json:"gender" v:"in:0,1,2#性别值无效"`
 	Birthday           string `json:"birthday"`
 	LevelId            int64  `json:"levelId,string"`
 	LevelName          string `json:"levelName"`
+	GroupId            int64  `json:"groupId,string"`
+	GroupName          string `json:"groupName"`
 	Points             int64  `json:"points"`
+	Balance            int64  `json:"balance"`
 	Status             int    `json:"status"`
 	RegisterAt         string `json:"registerAt"`
 	RegisterIp         string `json:"registerIp"`
@@ -59,7 +63,8 @@ type TenantMemberEditReq struct {
 	Gender             int    `json:"gender"`
 	Birthday           string `json:"birthday" v:"length:0,10#出生日期格式无效"`
 	LevelId            int64  `json:"levelId"`
-	Status             int    `json:"status" d:"1"`
+	GroupId            int64  `json:"groupId"`
+	Status             int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Remark             string `json:"remark"`
 }
 
@@ -152,9 +157,9 @@ type TenantMemberLevelEditReq struct {
 	Id        int64   `json:"id"`
 	Name      string  `json:"name" v:"required#等级名称不能为空"`
 	Code      string  `json:"code" v:"required#等级编码不能为空"`
-	PointsMin int64   `json:"pointsMin"`
+	PointsMin int64   `json:"pointsMin" v:"min:0#最低积分不能小于0"`
 	Discount  float64 `json:"discount" d:"1"`
-	Status    int     `json:"status" d:"1"`
+	Status    int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort      int     `json:"sort"`
 	Remark    string  `json:"remark"`
 }

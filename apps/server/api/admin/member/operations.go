@@ -1,0 +1,246 @@
+package member
+
+import "github.com/gogf/gf/v2/frame/g"
+
+type TenantMemberSetGroupReq struct {
+	g.Meta    `path:"/group/set-members" method:"post" tags:"会员分组" summary:"批量调整会员分组"`
+	MemberIds []int64 `json:"memberIds" v:"required#请选择会员"`
+	GroupId   int64   `json:"groupId"`
+}
+
+type TenantMemberSetGroupRes struct{}
+
+type TenantMemberGroupListReq struct {
+	g.Meta   `path:"/group/list" method:"get" tags:"会员分组" summary:"获取会员分组"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
+	Keyword  string `json:"keyword"`
+	Status   int    `json:"status" d:"-1"`
+}
+
+type TenantMemberGroupListRes struct {
+	Items []TenantMemberGroupItem `json:"items"`
+	Total int                     `json:"total"`
+}
+
+type TenantMemberGroupItem struct {
+	Id        int64    `json:"id,string"`
+	Name      string   `json:"name"`
+	Code      string   `json:"code"`
+	Status    int      `json:"status"`
+	Sort      int      `json:"sort"`
+	Remark    string   `json:"remark"`
+	MenuIds   []string `json:"menuIds"`
+	CreatedAt string   `json:"createdAt"`
+}
+
+type TenantMemberGroupSaveReq struct {
+	g.Meta  `path:"/group/save" method:"post" tags:"会员分组" summary:"保存会员分组"`
+	Id      int64   `json:"id"`
+	Name    string  `json:"name" v:"required|max-length:100#分组名称不能为空|分组名称过长"`
+	Code    string  `json:"code" v:"required|max-length:64#分组编码不能为空|分组编码过长"`
+	Status  int     `json:"status" d:"1" v:"in:1,2"`
+	Sort    int     `json:"sort"`
+	Remark  string  `json:"remark"`
+	MenuIds []int64 `json:"menuIds"`
+}
+
+type TenantMemberGroupSaveRes struct {
+	Id int64 `json:"id,string"`
+}
+
+type TenantMemberGroupDeleteReq struct {
+	g.Meta `path:"/group/delete" method:"post" tags:"会员分组" summary:"删除会员分组"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员分组"`
+}
+
+type TenantMemberGroupDeleteRes struct{}
+
+type TenantMemberMenuListReq struct {
+	g.Meta `path:"/menu/list" method:"get" tags:"会员菜单" summary:"获取会员菜单"`
+}
+
+type TenantMemberMenuListRes struct {
+	Items []TenantMemberMenuItem `json:"items"`
+}
+
+type TenantMemberMenuItem struct {
+	Id        int64  `json:"id,string"`
+	Pid       int64  `json:"pid,string"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Icon      string `json:"icon"`
+	MenuType  string `json:"menuType"`
+	External  bool   `json:"external"`
+	Status    int    `json:"status"`
+	Sort      int    `json:"sort"`
+	Remark    string `json:"remark"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type TenantMemberMenuSaveReq struct {
+	g.Meta   `path:"/menu/save" method:"post" tags:"会员菜单" summary:"保存会员菜单"`
+	Id       int64  `json:"id"`
+	Pid      int64  `json:"pid"`
+	Name     string `json:"name" v:"required|max-length:100"`
+	Path     string `json:"path" v:"required|max-length:512"`
+	Icon     string `json:"icon" v:"max-length:100"`
+	MenuType string `json:"menuType" d:"menu" v:"in:menu,link"`
+	External bool   `json:"external"`
+	Status   int    `json:"status" d:"1" v:"in:1,2"`
+	Sort     int    `json:"sort"`
+	Remark   string `json:"remark"`
+}
+
+type TenantMemberMenuSaveRes struct {
+	Id int64 `json:"id,string"`
+}
+
+type TenantMemberMenuDeleteReq struct {
+	g.Meta `path:"/menu/delete" method:"post" tags:"会员菜单" summary:"删除会员菜单"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员菜单"`
+}
+
+type TenantMemberMenuDeleteRes struct{}
+
+type TenantMemberBalanceAdjustReq struct {
+	g.Meta   `path:"/balance/adjust" method:"post" tags:"会员资金" summary:"调整会员资金"`
+	MemberId int64  `json:"memberId" v:"required#会员 ID 不能为空"`
+	Amount   int64  `json:"amount" v:"required#资金变更额不能为空"`
+	BizNo    string `json:"bizNo" v:"required|max-length:128#业务号不能为空|业务号过长"`
+	Reason   string `json:"reason" v:"required|max-length:500#原因不能为空|原因过长"`
+}
+
+type TenantMemberBalanceAdjustRes struct{}
+
+type TenantMemberBalanceLogListReq struct {
+	g.Meta     `path:"/balance-log/list" method:"get" tags:"会员资金" summary:"获取会员资金流水"`
+	Page       int    `json:"page" d:"1" v:"min:1"`
+	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	MemberId   int64  `json:"memberId"`
+	ChangeType string `json:"changeType"`
+}
+
+type TenantMemberBalanceLogListRes struct {
+	Items []TenantMemberBalanceLogItem `json:"items"`
+	Total int                          `json:"total"`
+}
+
+type TenantMemberBalanceLogItem struct {
+	Id            int64  `json:"id,string"`
+	MemberId      int64  `json:"memberId,string"`
+	Username      string `json:"username"`
+	ChangeType    string `json:"changeType"`
+	Amount        int64  `json:"amount"`
+	BeforeBalance int64  `json:"beforeBalance"`
+	AfterBalance  int64  `json:"afterBalance"`
+	BizNo         string `json:"bizNo"`
+	Reason        string `json:"reason"`
+	CreatedBy     int64  `json:"createdBy,string"`
+	CreatedAt     string `json:"createdAt"`
+}
+
+type TenantMemberCheckinListReq struct {
+	g.Meta    `path:"/checkin/list" method:"get" tags:"会员签到" summary:"获取会员签到记录"`
+	Page      int    `json:"page" d:"1" v:"min:1"`
+	PageSize  int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	MemberId  int64  `json:"memberId"`
+	BeginDate string `json:"beginDate"`
+	EndDate   string `json:"endDate"`
+}
+
+type TenantMemberCheckinListRes struct {
+	Items []TenantMemberCheckinItem `json:"items"`
+	Total int                       `json:"total"`
+}
+
+type TenantMemberCheckinItem struct {
+	Id           int64  `json:"id,string"`
+	MemberId     int64  `json:"memberId,string"`
+	Username     string `json:"username"`
+	CheckinDate  string `json:"checkinDate"`
+	RewardPoints int64  `json:"rewardPoints"`
+	CreatedAt    string `json:"createdAt"`
+}
+
+type TenantMemberNoticeListReq struct {
+	g.Meta     `path:"/notice/list" method:"get" tags:"会员通知" summary:"获取会员通知"`
+	Page       int    `json:"page" d:"1" v:"min:1"`
+	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	Keyword    string `json:"keyword"`
+	Status     int    `json:"status" d:"-1"`
+	TargetType string `json:"targetType"`
+}
+
+type TenantMemberNoticeListRes struct {
+	Items []TenantMemberNoticeItem `json:"items"`
+	Total int                      `json:"total"`
+}
+
+type TenantMemberNoticeItem struct {
+	Id             int64    `json:"id,string"`
+	Title          string   `json:"title"`
+	Content        string   `json:"content"`
+	TargetType     string   `json:"targetType"`
+	TargetIds      []string `json:"targetIds"`
+	Status         int      `json:"status"`
+	PublishedAt    string   `json:"publishedAt"`
+	Sort           int      `json:"sort"`
+	Remark         string   `json:"remark"`
+	RecipientCount int      `json:"recipientCount"`
+	ReadCount      int      `json:"readCount"`
+	CreatedAt      string   `json:"createdAt"`
+	UpdatedAt      string   `json:"updatedAt"`
+}
+
+type TenantMemberNoticeSaveReq struct {
+	g.Meta     `path:"/notice/save" method:"post" tags:"会员通知" summary:"保存会员通知"`
+	Id         int64   `json:"id"`
+	Title      string  `json:"title" v:"required|max-length:200"`
+	Content    string  `json:"content" v:"required|max-length:20000"`
+	TargetType string  `json:"targetType" v:"required|in:all,groups,members"`
+	TargetIds  []int64 `json:"targetIds"`
+	Status     int     `json:"status" d:"2" v:"in:1,2"`
+	Sort       int     `json:"sort"`
+	Remark     string  `json:"remark"`
+}
+
+type TenantMemberNoticeSaveRes struct {
+	Id int64 `json:"id,string"`
+}
+
+type TenantMemberNoticeDeleteReq struct {
+	g.Meta `path:"/notice/delete" method:"post" tags:"会员通知" summary:"删除会员通知"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员通知"`
+}
+
+type TenantMemberNoticeDeleteRes struct{}
+
+type TenantMemberNoticeStatusReq struct {
+	g.Meta `path:"/notice/status" method:"post" tags:"会员通知" summary:"修改会员通知状态"`
+	Id     int64 `json:"id" v:"required"`
+	Status int   `json:"status" v:"in:1,2"`
+}
+
+type TenantMemberNoticeStatusRes struct{}
+
+type TenantMemberNoticeRecipientListReq struct {
+	g.Meta   `path:"/notice/recipients" method:"get" tags:"会员通知" summary:"获取会员通知收件记录"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	NoticeId int64  `json:"noticeId" v:"required"`
+	IsRead   string `json:"isRead"`
+}
+
+type TenantMemberNoticeRecipientListRes struct {
+	Items []TenantMemberNoticeRecipientItem `json:"items"`
+	Total int                               `json:"total"`
+}
+
+type TenantMemberNoticeRecipientItem struct {
+	MemberId  int64  `json:"memberId,string"`
+	Username  string `json:"username"`
+	IsRead    bool   `json:"isRead"`
+	ReadAt    string `json:"readAt"`
+	CreatedAt string `json:"createdAt"`
+}

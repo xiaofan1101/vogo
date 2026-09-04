@@ -156,6 +156,34 @@ func (s fieldPermissionSet) Allows(code string) bool {
 	return ok
 }
 
+func (s fieldPermissionSet) Mode(resource, field string) string {
+	if _, ok := s["*"]; ok {
+		return fieldPermissionEditable
+	}
+	base := resource + "." + field
+	if _, ok := s[base+":"+fieldPermissionHidden]; ok {
+		return fieldPermissionHidden
+	}
+	if _, ok := s[base+":"+fieldPermissionReadonly]; ok {
+		return fieldPermissionReadonly
+	}
+	if _, ok := s[base+":"+fieldPermissionEditable]; ok {
+		return fieldPermissionEditable
+	}
+	if _, ok := s[resource+":"+field]; ok {
+		return fieldPermissionEditable
+	}
+	return defaultFieldPermissionMode(resource, field)
+}
+
+func (s fieldPermissionSet) CanView(resource, field string) bool {
+	return s.Mode(resource, field) != fieldPermissionHidden
+}
+
+func (s fieldPermissionSet) CanEdit(resource, field string) bool {
+	return s.Mode(resource, field) == fieldPermissionEditable
+}
+
 func requestedIDsAllowed(requested, allowed []int64) bool {
 	allowedSet := make(map[int64]struct{}, len(allowed))
 	for _, id := range allowed {

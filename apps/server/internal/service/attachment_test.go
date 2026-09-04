@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"mime/multipart"
 	"net/http/httptest"
 	"net/url"
@@ -272,6 +273,23 @@ func TestStageMultipartUploadHasBoundedMemoryAndCleansTemporaryFiles(t *testing.
 	}
 }
 
+func TestSaveAttachmentSourceRejectsDeclaredSizeMismatch(t *testing.T) {
+	destination := filepath.Join(t.TempDir(), "artifact.csv")
+	source := attachmentUploadSource{
+		name: "artifact.csv",
+		size: 10,
+		open: func() (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader("short")), nil
+		},
+	}
+	if err := saveAttachmentSource(source, destination); err == nil {
+		t.Fatal("local attachment storage must reject a source whose actual size differs from metadata")
+	}
+	if _, err := os.Stat(destination); !os.IsNotExist(err) {
+		t.Fatalf("mismatched attachment must be removed, stat error=%v", err)
+	}
+}
+
 func testAttachmentMultipartFileHeader(t *testing.T, name string, content []byte) *multipart.FileHeader {
 	t.Helper()
 	body := bytes.NewBuffer(nil)
@@ -375,8 +393,8 @@ func TestAttachmentWriteLifecycleUsesExplicitTransactionAndCompensation(t *testi
 		t.Fatal(err)
 	}
 	text := string(source)
-	quotaIndex := strings.Index(text, `EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(input.File.Size))`)
-	saveIndex := strings.Index(text, "driver.Save(ctx, object, locator, input.File)")
+	quotaIndex := strings.Index(text, `EnsureQuotaAvailable(ctx, tenantId, "max_storage", bytesToMegabytes(source.size))`)
+	saveIndex := strings.Index(text, "driver.Save(ctx, object, locator, source)")
 	if quotaIndex < 0 || saveIndex < 0 || quotaIndex > saveIndex {
 		t.Fatal("upload must validate quota from file size before writing storage")
 	}

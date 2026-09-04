@@ -40,15 +40,30 @@ var tenantScopedTables = []string{
 	"sys_login_log",
 	"sys_attachment",
 	"sys_attachment_delete_queue",
+	"sys_export_task",
 	"sys_cron",
 	"sys_cron_log",
 	"sys_security_account_lock",
 	"admin_notice",
 	"admin_notice_recipient",
+	"monitor_request_bucket",
+	"monitor_alert_rule",
+	"monitor_alert_incident",
+	"monitor_alert_delivery",
 	"tenant_member_level",
 	"tenant_member",
 	"tenant_member_points_log",
 	"tenant_member_login_log",
+	"tenant_member_group",
+	"tenant_member_menu",
+	"tenant_member_group_menu",
+	"tenant_member_balance_log",
+	"tenant_member_checkin",
+	"tenant_member_notice",
+	"tenant_member_notice_recipient",
+	"sms_template",
+	"sms_variable",
+	"sms_send_log",
 	"cms_category",
 	"cms_article",
 	"cms_page",
@@ -148,7 +163,7 @@ func (s *sTenant) getTenantScope(ctx context.Context, tenantId string) (tenantSc
 		Where(tenantColumns.Id, tenantId).
 		WhereNull(tenantColumns.DeletedAt).
 		Scan(&scope)
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return tenantScope{}, err
 	}
 	if scope.Id == "" {
@@ -178,8 +193,26 @@ func (s *sTenant) WithTenantContext(ctx context.Context, tenantId string, fn fun
 	if err != nil {
 		return err
 	}
-
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequired}, func(ctx context.Context, tx gdb.TX) error {
+		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
+			return err
+		}
+		return fn(ctx, tx)
+	})
+}
+
+func (s *sTenant) withResolvedTenantContext(
+	ctx context.Context,
+	scope tenantScope,
+	propagation gdb.Propagation,
+	fn func(ctx context.Context, tx gdb.TX) error,
+) error {
+	schemaName, err := resolveTenantDataSchema(scope.SchemaMode, scope.SchemaName)
+	if err != nil {
+		return err
+	}
+
+	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: propagation}, func(ctx context.Context, tx gdb.TX) error {
 		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
 			return err
 		}
@@ -197,7 +230,6 @@ func (s *sTenant) WithNewTenantContext(ctx context.Context, tenantId string, fn 
 	if err != nil {
 		return err
 	}
-
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
 		if err := setTenantScopeTx(ctx, tx, scope.Id, schemaName); err != nil {
 			return err

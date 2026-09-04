@@ -211,8 +211,11 @@ func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, er
 		Fields("id, gen_type, gen_template, var_name, options, db_name, table_name, table_comment, module_name, business_name, schema_name, master_columns, gen_status, created_at").
 		Where(do.GenCodes{Id: id, TenantId: tenantId}).
 		Scan(&result)
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return nil, err
+	}
+	if result.Id == 0 {
+		return nil, newGenParamErrorf("生成配置不存在")
 	}
 	return &result, nil
 }
@@ -332,7 +335,7 @@ func (s *sGen) SyncColumns(ctx context.Context, in model.GenSyncColumnsInput) er
 		Fields("table_name, schema_name, gen_type, master_columns").
 		Where(do.GenCodes{Id: in.Id, TenantId: tenantId}).
 		Scan(&cfg)
-	if err != nil {
+	if err != nil && !isNoRowsError(err) {
 		return err
 	}
 	if cfg.TableName == "" {
@@ -399,10 +402,13 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	var cfg genConfigRow
 	tenantId := tenantIdFromContext(ctx)
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return dao.GenCodes.Ctx(ctx).TX(tx).
+		if err := dao.GenCodes.Ctx(ctx).TX(tx).
 			Fields("table_name, table_comment, module_name, business_name, schema_name, gen_type, options, master_columns").
 			Where(do.GenCodes{Id: id, TenantId: tenantId}).
-			Scan(&cfg)
+			Scan(&cfg); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return cfg, generator.TplDataV2{}, err
@@ -612,7 +618,7 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id, level, tree_path").
 			Where(do.AdminMenu{Id: pid, TenantId: tenantId}).
-			Scan(&parent); err != nil {
+			Scan(&parent); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if parent.Id == 0 {
@@ -622,14 +628,15 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 		treePath = fmt.Sprintf("%s%d/", parent.TreePath, pid)
 	}
 
-	var menuId int64
-	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+	menuValue, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 		Fields("id").
 		Where(do.AdminMenu{TenantId: tenantId}).
 		Where("name = ? OR path = ?", name, path).
-		Scan(&menuId); err != nil {
+		Value()
+	if err != nil {
 		return err
 	}
+	menuId := menuValue.Int64()
 	menuData := do.AdminMenu{
 		Pid: pid, Level: level, TreePath: treePath, Name: name, Title: title,
 		Path: path, Component: component, Icon: icon, Type: 2, Status: 1, Sort: sort,
@@ -674,14 +681,15 @@ func ensureGeneratedMenuTx(ctx context.Context, tx gdb.TX, tenantId string, user
 	}
 	menuIds := []int64{menuId}
 	for _, permission := range permissions {
-		var buttonId int64
-		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+		buttonValue, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Fields("id").
 			Where(do.AdminMenu{TenantId: tenantId}).
 			Where("auth_code", permission.Code).
-			Scan(&buttonId); err != nil {
+			Value()
+		if err != nil {
 			return err
 		}
+		buttonId := buttonValue.Int64()
 		buttonData := do.AdminMenu{
 			Pid: menuId, Level: level + 1, TreePath: buttonTreePath, Name: permission.Name,
 			Title: permission.Title, Type: 3, AuthCode: permission.Code, Status: 1, Sort: permission.Sort,

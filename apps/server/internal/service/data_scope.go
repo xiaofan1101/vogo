@@ -66,6 +66,9 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (dataScopeConte
 		Fields("dept_id").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user); err != nil {
+		if isNoRowsError(err) {
+			return scope, authSessionExpiredError()
+		}
 		return scope, err
 	}
 	scope.DeptId = user.DeptId
@@ -511,14 +514,22 @@ func loadUserDeptScopeIds(ctx context.Context, tenantId string, userId int64) ([
 }
 
 func replaceRoleDeptIds(ctx context.Context, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
-	if _, err := dao.AdminRoleDept.Ctx(ctx).Where(do.AdminRoleDept{RoleId: roleId, TenantId: tenantId}).Delete(); err != nil {
+	return replaceRoleDeptIdsModel(dao.AdminRoleDept.Ctx(ctx), tenantId, roleId, deptIds, createdBy)
+}
+
+func replaceRoleDeptIdsTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
+	return replaceRoleDeptIdsModel(dao.AdminRoleDept.Ctx(ctx).TX(tx), tenantId, roleId, deptIds, createdBy)
+}
+
+func replaceRoleDeptIdsModel(roleDeptModel *gdb.Model, tenantId string, roleId int64, deptIds []int64, createdBy int64) error {
+	if _, err := roleDeptModel.Where(do.AdminRoleDept{RoleId: roleId, TenantId: tenantId}).Delete(); err != nil {
 		return err
 	}
 	for _, deptId := range uniqueInt64s(deptIds) {
 		if deptId <= 0 {
 			continue
 		}
-		if _, err := dao.AdminRoleDept.Ctx(ctx).Data(do.AdminRoleDept{
+		if _, err := roleDeptModel.Data(do.AdminRoleDept{
 			Id:        utility.GenID(),
 			TenantId:  tenantId,
 			RoleId:    roleId,
@@ -553,18 +564,32 @@ func replaceUserDeptScopeIds(ctx context.Context, tenantId string, userId int64,
 }
 
 func ensureTenantDeptIdsAssignable(ctx context.Context, tenantId string, deptIds []int64) error {
+	return ensureTenantDeptIdsAssignableModel(dao.AdminDept.Ctx(ctx), tenantId, deptIds, false)
+}
+
+func ensureTenantDeptIdsAssignableTx(ctx context.Context, tx gdb.TX, tenantId string, deptIds []int64) error {
+	return ensureTenantDeptIdsAssignableModel(dao.AdminDept.Ctx(ctx).TX(tx), tenantId, deptIds, true)
+}
+
+func ensureTenantDeptIdsAssignableModel(deptModel *gdb.Model, tenantId string, deptIds []int64, lock bool) error {
 	deptIds = uniqueInt64s(deptIds)
 	if len(deptIds) == 0 {
 		return nil
 	}
-	count, err := dao.AdminDept.Ctx(ctx).
+	query := deptModel.
+		Fields("id").
 		Where(do.AdminDept{TenantId: tenantId}).
-		WhereIn("id", deptIds).
-		Count()
-	if err != nil {
+		WhereIn("id", deptIds)
+	if lock {
+		query = query.LockUpdate()
+	}
+	var rows []struct {
+		Id int64 `json:"id"`
+	}
+	if err := query.Scan(&rows); err != nil {
 		return err
 	}
-	if count != len(deptIds) {
+	if len(rows) != len(deptIds) {
 		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "无部门数据权限")
 	}
 	return nil

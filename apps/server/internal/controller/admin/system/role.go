@@ -51,3 +51,16 @@ func (c *cRole) GetMenuIds(ctx context.Context, req *v1.RoleMenuIdsReq) (res *v1
 	}
 	return &v1.RoleMenuIdsRes{MenuIds: result}, nil
 }
+
+func (c *cRole) FieldPermissionCatalog(ctx context.Context, req *v1.FieldPermissionCatalogReq) (*v1.FieldPermissionCatalogRes, error) {
+	output := service.Role().FieldPermissionCatalog()
+	resources := make([]v1.FieldPermissionResource, 0, len(output.Resources))
+	for _, resource := range output.Resources {
+		fields := make([]v1.FieldPermissionField, 0, len(resource.Fields))
+		for _, field := range resource.Fields {
+			fields = append(fields, v1.FieldPermissionField{Code: field.Code, Name: field.Name, Sensitive: field.Sensitive, DefaultMode: field.DefaultMode})
+		}
+		resources = append(resources, v1.FieldPermissionResource{Code: resource.Code, Name: resource.Name, Fields: fields})
+	}
+	return &v1.FieldPermissionCatalogRes{Resources: resources}, nil
+}

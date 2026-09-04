@@ -1,0 +1,182 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteSmsVariableApi,
+  getSmsVariableListApi,
+  saveSmsVariableApi,
+  setSmsVariableStatusApi,
+  type SmsApi,
+} from '#/api/sms';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'SmsVariable' });
+
+const loading = ref(false);
+const saving = ref(false);
+const open = ref(false);
+const rows = ref<SmsApi.VariableItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({ keyword: '', status: undefined as number | undefined });
+const form = reactive({
+  code: '',
+  example: '',
+  id: undefined as string | undefined,
+  name: '',
+  remark: '',
+  status: 1,
+});
+const columns = computed(() => [
+  { dataIndex: 'code', title: $t('operations.common.code') },
+  { dataIndex: 'name', title: $t('operations.sms.variableName') },
+  { dataIndex: 'example', title: $t('operations.sms.example') },
+  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'createdAt', title: $t('operations.common.createdAt') },
+  { key: 'action', title: $t('operations.common.actions'), width: 160 },
+]);
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getSmsVariableListApi({
+      ...search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    rows.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+function edit(record?: SmsApi.VariableItem) {
+  Object.assign(
+    form,
+    record
+      ? { ...record }
+      : { code: '', example: '', id: undefined, name: '', remark: '', status: 1 },
+  );
+  open.value = true;
+}
+async function save() {
+  if (!form.code.trim() || !form.name.trim()) {
+    message.warning($t('operations.common.completeRequired'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await saveSmsVariableApi(form);
+    message.success($t('operations.common.operationSuccess'));
+    open.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+async function toggle(record: SmsApi.VariableItem, checked: boolean) {
+  await setSmsVariableStatusApi(record.id, checked ? 1 : 2);
+  await loadData();
+}
+function remove(record: SmsApi.VariableItem) {
+  Modal.confirm({
+    title: $t('operations.common.confirm'),
+    content: $t('operations.sms.deleteVariableConfirm', { name: record.name }),
+    async onOk() {
+      await deleteSmsVariableApi([record.id]);
+      await loadData();
+    },
+  });
+}
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'sms:variable:list'" class="p-4">
+    <a-card :title="$t('operations.sms.variableTitle')">
+      <div class="mb-4 flex justify-between gap-3">
+        <a-space>
+          <a-input
+            v-model:value="search.keyword"
+            :placeholder="$t('operations.common.keyword')"
+            allow-clear
+          /><a-button
+            @click="
+              pagination.current = 1;
+              loadData();
+            "
+          >
+            {{ $t('operations.common.search') }}
+          </a-button>
+</a-space><a-button v-access:code="'sms:variable:manage'" type="primary" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </a-button>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-switch
+              v-access:code="'sms:variable:manage'"
+              :checked="record.status === 1"
+              @change="toggle(record, Boolean($event))"
+            />
+</template><template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button
+                v-access:code="'sms:variable:manage'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+</a-button><a-button
+                v-access:code="'sms:variable:manage'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+</a-card><a-modal
+      v-model:open="open"
+      :confirm-loading="saving"
+      :title="form.id ? $t('operations.sms.editVariable') : $t('operations.sms.addVariable')"
+      @ok="save"
+    >
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item :label="$t('operations.common.code')" required>
+          <a-input v-model:value="form.code" />
+</a-form-item><a-form-item :label="$t('operations.sms.variableName')" required>
+          <a-input v-model:value="form.name" />
+</a-form-item><a-form-item :label="$t('operations.sms.example')">
+          <a-input v-model:value="form.example" />
+</a-form-item><a-form-item :label="$t('operations.common.status')">
+          <a-select v-model:value="form.status">
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+          </a-select>
+</a-form-item><a-form-item :label="$t('operations.common.remark')">
+          <a-textarea v-model:value="form.remark" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

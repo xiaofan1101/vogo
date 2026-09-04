@@ -126,6 +126,41 @@ func (s *Service) AlertEventRetry(ctx context.Context, id int64) error {
 	return nil
 }
 
+func (s *Service) AlertEventCancel(ctx context.Context, id int64) error {
+	tenantId := tenantIdFromContext(ctx)
+	model := dao.JobAlertEvent.Ctx(ctx).As("event").
+		InnerJoin("job_execution e", "e.id=event.execution_id AND e.tenant_id=event.tenant_id AND e.deleted_at IS NULL").
+		Where("event.tenant_id", tenantId).Where("event.id", id).Where("event.deleted_at IS NULL")
+	var err error
+	model, err = applyExecutionSnapshotDataScope(ctx, model, "e")
+	if err != nil {
+		return err
+	}
+	var event struct {
+		Id     int64  `json:"id"`
+		Status string `json:"status"`
+	}
+	if err = optionalScanError(model.Fields("event.id,event.status").Scan(&event)); err != nil {
+		return err
+	}
+	if event.Id == 0 {
+		return permissionError("告警投递记录不存在或无权访问")
+	}
+	if event.Status != alertStatusQueued && event.Status != alertStatusSending {
+		return businessError("仅待发送或发送中的告警投递可以取消")
+	}
+	result, err := dao.JobAlertEvent.Ctx(ctx).
+		Where(do.JobAlertEvent{Id: id, TenantId: tenantId}).WhereIn("status", []string{alertStatusQueued, alertStatusSending}).
+		Data(do.JobAlertEvent{Status: alertStatusCancelled, ErrorMessage: "已由管理员取消", UpdatedBy: userIdFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return businessError("告警投递状态已变化，请刷新后重试")
+	}
+	return nil
+}
+
 func displayAlertEventReceiver(key []byte, tenantId string, eventId int64, channel, stored string) (string, error) {
 	receiver, _, err := jobpayload.DecryptText(key, tenantId, eventId, jobpayload.PurposeAlertEventReceiver, stored)
 	if err != nil {

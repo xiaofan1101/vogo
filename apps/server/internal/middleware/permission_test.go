@@ -120,9 +120,25 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"cms:article:list"})
 
-		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cms/page/list", false)
 		t.Assert(ok, true)
-		t.Assert(codes, []string{"system:cron-log:list"})
+		t.Assert(codes, []string{"cms:page:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/list", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:cron:log-list"})
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/cron/log/detail", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:cron:log-list"})
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cron/log/retry", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:cron:log-retry"})
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cron/log/clear", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:cron:log-clear"})
+
+		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/cron-log/list", false)
+		t.Assert(ok, false)
 
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/system/migration/list", false)
 		t.Assert(ok, true)
@@ -132,8 +148,25 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:storage:list"})
 
-		_, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
-		t.Assert(ok, false)
+		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/monitor/overview", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"monitor:overview:view"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/member/balance/adjust", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"member:balance:adjust"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/export-task/create", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:export:create"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/sms/send", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"sms:send"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/cms/doc/save", true)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"cms:doc:edit"})
 	})
 }
 

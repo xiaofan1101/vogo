@@ -1,28 +1,33 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { VCropper } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
-import { downloadFileFromBlob } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
 import {
+  adjustMemberBalanceApi,
   adjustMemberPointsApi,
   deleteMemberApi,
   editMemberApi,
-  exportMembersApi,
+  getMemberGroupListApi,
   getMemberLevelListApi,
   getMemberListApi,
   importMembersApi,
   type MemberApi,
   resetMemberPasswordApi,
+  setMembersGroupApi,
   setMemberStatusApi,
   uploadMemberAvatarApi,
 } from '#/api/member/member';
+import { createExportTaskApi } from '#/api/system/operations';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantMemberList' });
+
+const router = useRouter();
 
 const loading = ref(false);
 const saving = ref(false);
@@ -38,6 +43,15 @@ const avatarPreviewUrl = ref('');
 const avatarPreviewObjectUrl = ref('');
 const pendingAvatarFile = ref<File>();
 const levelList = ref<MemberApi.LevelItem[]>([]);
+const groupList = ref<MemberApi.GroupItem[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+const groupOpen = ref(false);
+const groupSaving = ref(false);
+const selectedGroupId = ref<string>();
+const balanceOpen = ref(false);
+const balanceSaving = ref(false);
+const balanceTarget = ref<MemberApi.MemberItem>();
+const balanceForm = reactive({ amount: undefined as number | undefined, bizNo: '', reason: '' });
 const pointsAdjusting = ref(false);
 const pointsOpen = ref(false);
 const pointsTarget = ref<MemberApi.MemberItem>();
@@ -47,7 +61,11 @@ const resetPassword = ref('');
 const resetTarget = ref<MemberApi.MemberItem>();
 const selectedMember = ref<MemberApi.MemberItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ keyword: '', status: undefined as number | undefined });
+const searchForm = reactive({
+  groupId: undefined as string | undefined,
+  keyword: '',
+  status: undefined as number | undefined,
+});
 const pointsForm = reactive({
   points: undefined as number | undefined,
   reason: '',
@@ -65,12 +83,14 @@ const columns = computed(() => [
   { dataIndex: 'phone', title: $t('member.list.phone'), width: 140 },
   { dataIndex: 'email', title: $t('member.list.email'), width: 180 },
   { dataIndex: 'levelName', title: $t('member.list.level'), width: 120 },
+  { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
   { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
+  { dataIndex: 'balance', title: $t('operations.member.balance'), width: 120 },
   { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
   { dataIndex: 'lastLoginAt', title: $t('member.list.lastLogin'), width: 180 },
   { dataIndex: 'registerAt', title: $t('member.list.registerAt'), width: 180 },
   { dataIndex: 'registerIp', title: $t('member.list.registerIp'), width: 150 },
-  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 260 },
+  { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 340 },
 ]);
 
 async function loadData() {
@@ -78,6 +98,7 @@ async function loadData() {
   try {
     const data = await getMemberListApi({
       keyword: searchForm.keyword || undefined,
+      groupId: searchForm.groupId,
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: searchForm.status,
@@ -92,6 +113,11 @@ async function loadData() {
 async function loadLevelOptions() {
   const data = await getMemberLevelListApi({ page: 1, pageSize: 100, status: -1 });
   levelList.value = data.items;
+}
+
+async function loadGroupOptions() {
+  const data = await getMemberGroupListApi({ page: 1, pageSize: 100, status: 1 });
+  groupList.value = data.items;
 }
 
 function clearAvatarCropSource() {
@@ -118,6 +144,7 @@ function resetForm() {
     birthday: undefined,
     email: '',
     gender: 0,
+    groupId: undefined,
     id: undefined,
     levelId: undefined,
     nickname: '',
@@ -144,6 +171,7 @@ function handleEdit(record: MemberApi.MemberItem) {
     birthday: record.birthday || undefined,
     email: record.email,
     gender: record.gender,
+    groupId: record.groupId === '0' ? undefined : record.groupId,
     id: record.id,
     levelId: record.levelId === '0' ? undefined : record.levelId,
     nickname: record.nickname,
@@ -286,11 +314,13 @@ async function handleResetPasswordSubmit() {
 async function handleExport() {
   exporting.value = true;
   try {
-    const blob = await exportMembersApi({
+    await createExportTaskApi('member', {
+      groupId: searchForm.groupId,
       keyword: searchForm.keyword || undefined,
       status: searchForm.status,
     });
-    downloadFileFromBlob({ fileName: 'members.csv', source: blob });
+    message.success($t('operations.export.created'));
+    await router.push('/system/export-task');
   } finally {
     exporting.value = false;
   }
@@ -358,12 +388,63 @@ function handleSearch() {
 }
 
 function handleReset() {
+  searchForm.groupId = undefined;
   searchForm.keyword = '';
   searchForm.status = undefined;
   handleSearch();
 }
 
-onMounted(() => Promise.all([loadData(), loadLevelOptions()]));
+function handleBulkGroup() {
+  selectedGroupId.value = undefined;
+  groupOpen.value = true;
+}
+
+async function handleBulkGroupSubmit() {
+  groupSaving.value = true;
+  try {
+    await setMembersGroupApi(selectedRowKeys.value, selectedGroupId.value);
+    message.success($t('operations.common.operationSuccess'));
+    groupOpen.value = false;
+    selectedRowKeys.value = [];
+    await loadData();
+  } finally {
+    groupSaving.value = false;
+  }
+}
+
+function handleAdjustBalance(record: MemberApi.MemberItem) {
+  balanceTarget.value = record;
+  Object.assign(balanceForm, { amount: undefined, bizNo: '', reason: '' });
+  balanceOpen.value = true;
+}
+
+async function handleAdjustBalanceSubmit() {
+  if (
+    !balanceTarget.value ||
+    !balanceForm.amount ||
+    !balanceForm.bizNo.trim() ||
+    !balanceForm.reason.trim()
+  ) {
+    message.warning($t('operations.common.completeRequired'));
+    return;
+  }
+  balanceSaving.value = true;
+  try {
+    await adjustMemberBalanceApi(
+      balanceTarget.value.id,
+      balanceForm.amount,
+      balanceForm.bizNo.trim(),
+      balanceForm.reason.trim(),
+    );
+    message.success($t('operations.common.operationSuccess'));
+    balanceOpen.value = false;
+    await loadData();
+  } finally {
+    balanceSaving.value = false;
+  }
+}
+
+onMounted(() => Promise.all([loadData(), loadLevelOptions(), loadGroupOptions()]));
 onBeforeUnmount(() => {
   clearPendingAvatarFile();
   clearAvatarCropSource();
@@ -392,6 +473,18 @@ onBeforeUnmount(() => {
             <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
+        <a-form-item :label="$t('operations.member.groupName')">
+          <a-select
+            v-model:value="searchForm.groupId"
+            allow-clear
+            :placeholder="$t('operations.member.selectGroup')"
+            style="width: 160px"
+          >
+            <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+              {{ group.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
           <a-button class="ml-2" @click="handleReset">{{ $t('member.common.reset') }}</a-button>
@@ -403,6 +496,13 @@ onBeforeUnmount(() => {
       <div class="mb-4 flex items-center justify-between">
         <span class="text-lg font-medium">{{ $t('member.list.title') }}</span>
         <div class="flex items-center gap-2">
+          <a-button
+            v-access:code="'member:group:edit'"
+            :disabled="selectedRowKeys.length === 0"
+            @click="handleBulkGroup"
+          >
+            {{ $t('operations.member.bulkSetGroup') }}
+          </a-button>
           <a-upload
             accept=".csv,text/csv"
             :before-upload="handleImport"
@@ -415,7 +515,7 @@ onBeforeUnmount(() => {
             </a-button>
           </a-upload>
           <a-button
-            v-access:code="'member:tenant-member:export'"
+            v-access:code="'system:export:create'"
             :loading="exporting"
             @click="handleExport"
           >
@@ -438,7 +538,11 @@ onBeforeUnmount(() => {
           total: pagination.total,
           showSizeChanger: true,
         }"
-        :scroll="{ x: 1900 }"
+        :row-selection="{
+          selectedRowKeys,
+          onChange: (keys: string[]) => (selectedRowKeys = keys),
+        }"
+        :scroll="{ x: 2200 }"
         row-key="id"
         size="middle"
         @change="handleTableChange"
@@ -467,6 +571,14 @@ onBeforeUnmount(() => {
               @click="handleAdjustPoints(record)"
             >
               {{ $t('member.list.addPoints') }}
+            </a-button>
+            <a-button
+              v-access:code="'member:balance:adjust'"
+              size="small"
+              type="link"
+              @click="handleAdjustBalance(record)"
+            >
+              {{ $t('operations.member.adjustBalance') }}
             </a-button>
             <a-button
               v-access:code="'member:tenant-member:reset-password'"
@@ -658,6 +770,17 @@ onBeforeUnmount(() => {
             </a-select-option>
           </a-select>
         </a-form-item>
+        <a-form-item :label="$t('operations.member.groupName')">
+          <a-select
+            v-model:value="form.groupId"
+            allow-clear
+            :placeholder="$t('operations.member.selectGroup')"
+          >
+            <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+              {{ group.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
         <a-form-item :label="$t('member.list.remark')">
           <a-textarea
             v-model:value="form.remark"
@@ -743,5 +866,57 @@ onBeforeUnmount(() => {
         </a-form-item>
       </a-form>
     </a-modal>
+
+    <a-modal
+      v-model:open="groupOpen"
+      :confirm-loading="groupSaving"
+      :title="$t('operations.member.bulkSetGroup')"
+      @ok="handleBulkGroupSubmit"
+    >
+      <a-alert
+        class="mb-4"
+        :message="$t('operations.member.selectedMembers', { count: selectedRowKeys.length })"
+        show-icon
+        type="info"
+      />
+      <a-select
+        v-model:value="selectedGroupId"
+        allow-clear
+        class="w-full"
+        :placeholder="$t('operations.member.noGroupHint')"
+      >
+        <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+          {{ group.name }}
+        </a-select-option>
+      </a-select>
+    </a-modal>
+
+    <a-modal
+      v-model:open="balanceOpen"
+      :confirm-loading="balanceSaving"
+      :title="$t('operations.member.adjustBalance')"
+      @ok="handleAdjustBalanceSubmit"
+    >
+      <a-descriptions :column="2" class="mb-4" bordered size="small">
+        <a-descriptions-item :label="$t('operations.member.username')">
+          {{ balanceTarget?.username || '-' }}
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('operations.member.currentBalance')">
+          {{ balanceTarget?.balance ?? 0 }}
+        </a-descriptions-item>
+      </a-descriptions>
+      <a-form layout="vertical">
+        <a-form-item :label="$t('operations.member.adjustAmount')" required>
+          <a-input-number v-model:value="balanceForm.amount" class="w-full" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.bizNo')" required>
+          <a-input v-model:value="balanceForm.bizNo" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.reason')" required>
+          <a-textarea v-model:value="balanceForm.reason" :rows="3" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
+getMemberGroupListApi,

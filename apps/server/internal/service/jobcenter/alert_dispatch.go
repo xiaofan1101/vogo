@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	alertStatusQueued  = "queued"
-	alertStatusSending = "sending"
-	alertStatusSent    = "sent"
-	alertStatusFailed  = "failed"
+	alertStatusQueued    = "queued"
+	alertStatusSending   = "sending"
+	alertStatusSent      = "sent"
+	alertStatusFailed    = "failed"
+	alertStatusCancelled = "cancelled"
 )
 
 type alertRuntimeConfig struct {

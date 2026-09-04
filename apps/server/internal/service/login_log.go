@@ -101,14 +101,23 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 // List 获取登录日志分页列表
 func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
+	var output *model.LoginLogListOutput
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		output, err = s.listTx(ctx, tx, tenantId, req)
+		return err
+	})
+	return output, err
+}
 
-	dataScope, err := Role().CurrentDataScope(ctx)
+func (s *sLoginLog) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	dataScope, err := Role().currentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 
 	buildModel := func() *gdb.Model {
-		model := dao.SysLoginLog.Ctx(ctx).As("l").Where("l.tenant_id", tenantId)
+		model := dao.SysLoginLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
 		if req.Username != "" {
 			model = model.Where("l.username ILIKE ?", "%"+req.Username+"%")
 		}

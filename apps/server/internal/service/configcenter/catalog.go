@@ -127,7 +127,7 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 		if err := dao.ConfigApp.Ctx(ctx).
 			Fields("app_id").
 			Where(do.ConfigApp{Id: in.Id, TenantId: tenantID}).
-			Scan(&current); err != nil {
+			Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == "" {
@@ -290,7 +290,7 @@ func (s *Service) EnvironmentSave(ctx context.Context, in model.ConfigCenterEnvi
 			AppId int64  `json:"app_id"`
 			Code  string `json:"code"`
 		}
-		if err = dao.ConfigEnvironment.Ctx(ctx).Fields("app_id,code").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil {
+		if err = dao.ConfigEnvironment.Ctx(ctx).Fields("app_id,code").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == 0 {
@@ -406,7 +406,7 @@ func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterS
 	if err := dao.ConfigEnvironment.Ctx(ctx).
 		Fields("app_id").
 		Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.EnvironmentId}).
-		Scan(&environment); err != nil {
+		Scan(&environment); err != nil && !isConfigCenterNoRows(err) {
 		return 0, err
 	}
 	if environment.AppId == 0 {
@@ -430,7 +430,7 @@ func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterS
 			Code          string `json:"code"`
 			DataCenter    string `json:"data_center"`
 		}
-		if err := dao.ConfigCluster.Ctx(ctx).Fields("environment_id,code,data_center").Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil {
+		if err := dao.ConfigCluster.Ctx(ctx).Fields("environment_id,code,data_center").Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.EnvironmentId == 0 {
@@ -548,7 +548,7 @@ func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamesp
 			Name      string `json:"name"`
 			Format    string `json:"format"`
 		}
-		if err = dao.ConfigNamespace.Ctx(ctx).Fields("app_id,cluster_id,name,format").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil {
+		if err = dao.ConfigNamespace.Ctx(ctx).Fields("app_id,cluster_id,name,format").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == 0 {
@@ -597,7 +597,7 @@ func (s *Service) deleteNamespaceTx(ctx context.Context, tx gdb.TX, tenantID str
 		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").
 		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.id", id).
-		Fields("n.app_id,e.id AS environment_id,c.code AS cluster_code,c.data_center,n.name AS namespace_name").Scan(&scope); err != nil {
+		Fields("n.app_id,e.id AS environment_id,c.code AS cluster_code,c.data_center,n.name AS namespace_name").Scan(&scope); err != nil && !isConfigCenterNoRows(err) {
 		return err
 	}
 	if scope.AppId == 0 {
@@ -695,7 +695,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.id", in.SourceNamespaceId).Where("n.is_public", true).Where("n.status", 1).
 		Fields("n.app_id,e.code AS environment_code,c.code AS cluster_code,c.data_center").Scan(&source)
-	if err != nil {
+	if err != nil && !isConfigCenterNoRows(err) {
 		return 0, err
 	}
 	if source.AppId == 0 {
@@ -720,7 +720,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 			SourceNamespaceId int64  `json:"source_namespace_id"`
 			NamespaceName     string `json:"namespace_name"`
 		}
-		if err = dao.ConfigNamespaceLink.Ctx(ctx).Fields("target_cluster_id,source_namespace_id,namespace_name").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil {
+		if err = dao.ConfigNamespaceLink.Ctx(ctx).Fields("target_cluster_id,source_namespace_id,namespace_name").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.TargetClusterId == 0 {
@@ -759,7 +759,7 @@ func loadConfigCenterClusterScope(ctx context.Context, tenantID string, clusterI
 		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=c.tenant_id AND e.deleted_at IS NULL").
 		Where("c.tenant_id", tenantID).Where("c.id", clusterID).
 		Fields("e.app_id,e.code AS environment_code,c.code AS cluster_code,c.data_center").Scan(&scope)
-	if err != nil {
+	if err != nil && !isConfigCenterNoRows(err) {
 		return scope, err
 	}
 	if scope.AppId == 0 {

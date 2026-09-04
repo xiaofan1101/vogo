@@ -65,26 +65,28 @@ func mapServerInfoOutput(output *model.ServerInfoOutput) *v1.ServerInfoRes {
 		Cpu:          v1.CpuInfo{Available: output.Cpu.Available, UsagePercent: output.Cpu.UsagePercent, UserSeconds: output.Cpu.UserSeconds, SystemSeconds: output.Cpu.SystemSeconds},
 		Disk:         v1.DiskInfo{Available: output.Disk.Available, Total: output.Disk.Total, Used: output.Disk.Used, Free: output.Disk.Free, Message: output.Disk.Message},
 		Network:      v1.NetworkInfo{Available: output.Network.Available, ReceivedBytes: output.Network.ReceivedBytes, SentBytes: output.Network.SentBytes, Message: output.Network.Message},
+		Host:         v1.HostInfo{Available: output.Host.Available, CpuPercent: output.Host.CpuPercent, MemoryTotal: output.Host.MemoryTotal, MemoryUsed: output.Host.MemoryUsed, MemoryPercent: output.Host.MemoryPercent, DiskTotal: output.Host.DiskTotal, DiskUsed: output.Host.DiskUsed, DiskFree: output.Host.DiskFree, DiskPercent: output.Host.DiskPercent, NetworkReceivedBytes: output.Host.NetworkReceivedBytes, NetworkSentBytes: output.Host.NetworkSentBytes, Uptime: output.Host.Uptime, Message: output.Host.Message},
+		Process:      v1.ProcessInfo{Available: output.Process.Available, CpuPercent: output.Process.CpuPercent, MemoryBytes: output.Process.MemoryBytes, HeapAlloc: output.Process.HeapAlloc, HeapSys: output.Process.HeapSys, Goroutines: output.Process.Goroutines, NumGC: output.Process.NumGC, Uptime: output.Process.Uptime, Message: output.Process.Message},
 		Database:     v1.DatabaseInfo{Available: output.Database.Available, OpenConnections: output.Database.OpenConnections, InUse: output.Database.InUse, Idle: output.Database.Idle, WaitCount: output.Database.WaitCount, WaitDurationMs: output.Database.WaitDurationMs, MaxOpen: output.Database.MaxOpen, Message: output.Database.Message},
 		Redis:        v1.RedisInfo{Available: output.Redis.Available, LatencyMs: output.Redis.LatencyMs, Message: output.Redis.Message},
 		SlowRequests: v1.SlowRequestInfo{Available: output.SlowRequests.Available, ThresholdMs: output.SlowRequests.ThresholdMs, Count: output.SlowRequests.Count, Items: slowItems, Message: output.SlowRequests.Message},
 	}
 }
 
-func mapSystemCronLogListInput(req *v1.SystemCronLogListReq) *model.SystemCronLogListInput {
-	return &model.SystemCronLogListInput{Page: req.Page, PageSize: req.PageSize, Status: req.Status, TaskName: req.TaskName}
+func mapCronLogListInput(req *v1.CronLogListReq) *model.CronLogListInput {
+	return &model.CronLogListInput{Page: req.Page, PageSize: req.PageSize, Status: req.Status, TaskName: req.TaskName, InvokeTarget: req.InvokeTarget}
 }
 
-func mapSystemCronLogItem(item model.SystemCronLogItem) v1.SystemCronLogItem {
-	return v1.SystemCronLogItem{Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf}
+func mapCronLogItem(item model.CronLogItem) v1.CronLogItem {
+	return v1.CronLogItem{Id: item.Id, TenantId: item.TenantId, TaskName: item.TaskName, InvokeTarget: item.InvokeTarget, Status: item.Status, Error: item.Error, Duration: item.Duration, StartedAt: item.StartedAt, FinishedAt: item.FinishedAt, RetryOf: item.RetryOf}
 }
 
-func mapSystemCronLogListOutput(output *model.SystemCronLogListOutput) *v1.SystemCronLogListRes {
-	items := make([]v1.SystemCronLogItem, 0, len(output.Items))
+func mapCronLogListOutput(output *model.CronLogListOutput) *v1.CronLogListRes {
+	items := make([]v1.CronLogItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, mapSystemCronLogItem(item))
+		items = append(items, mapCronLogItem(item))
 	}
-	return &v1.SystemCronLogListRes{Items: items, Total: output.Total}
+	return &v1.CronLogListRes{Items: items, Total: output.Total}
 }
 
 func mapSystemMigrationListInput(req *v1.SystemMigrationListReq) *model.SystemMigrationListInput {

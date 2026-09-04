@@ -87,6 +87,43 @@ type CmsArticleEditInput struct {
 	SeoDescription string
 }
 
+type CmsPageListInput struct {
+	Page     int
+	PageSize int
+	Keyword  string
+	Status   int
+}
+
+type CmsPageListOutput struct {
+	Items []CmsPageItem
+	Total int
+}
+
+type CmsPageItem struct {
+	Id             int64  `json:"id"`
+	Title          string `json:"title"`
+	Slug           string `json:"slug"`
+	Status         int    `json:"status"`
+	Sort           int    `json:"sort"`
+	SeoTitle       string `json:"seo_title"`
+	SeoKeywords    string `json:"seo_keywords"`
+	SeoDescription string `json:"seo_description"`
+	Remark         string `json:"remark"`
+	CreatedAt      string `json:"created_at"`
+}
+
+type CmsPageEditInput struct {
+	Id             int64
+	Title          string
+	Slug           string
+	Status         int
+	Sort           int
+	SeoTitle       string
+	SeoKeywords    string
+	SeoDescription string
+	Remark         string
+}
+
 type CmsBlockListInput struct {
 	Page     int
 	PageSize int
@@ -136,6 +173,7 @@ type CmsPortalHomeInput struct {
 
 type CmsPortalHomeOutput struct {
 	Site     TenantPublicConfigOutput
+	Page     CmsPageItem
 	Blocks   []CmsBlockItem
 	Articles []CmsArticleItem
 }
@@ -171,6 +209,7 @@ type MemberListInput struct {
 	Keyword  string
 	Status   int
 	LevelId  int64
+	GroupId  int64
 }
 
 type MemberListOutput struct {
@@ -192,7 +231,10 @@ type MemberItem struct {
 	Birthday           string `json:"birthday"`
 	LevelId            int64  `json:"level_id"`
 	LevelName          string `json:"level_name"`
+	GroupId            int64  `json:"group_id"`
+	GroupName          string `json:"group_name"`
 	Points             int64  `json:"points"`
+	Balance            int64  `json:"balance"`
 	Status             int    `json:"status"`
 	RegisterAt         string `json:"register_at"`
 	RegisterIp         string `json:"register_ip"`
@@ -213,6 +255,7 @@ type MemberEditInput struct {
 	Gender             int
 	Birthday           string
 	LevelId            int64
+	GroupId            int64
 	Status             int
 	Remark             string
 }
@@ -353,7 +396,9 @@ type MemberPortalProfileOutput struct {
 	Gender             int    `json:"gender"`
 	Birthday           string `json:"birthday"`
 	LevelId            int64  `json:"level_id"`
+	GroupId            int64  `json:"group_id"`
 	Points             int64  `json:"points"`
+	Balance            int64  `json:"balance"`
 	Status             int    `json:"status"`
 	RegisterAt         string `json:"register_at"`
 	RegisterIp         string `json:"register_ip"`

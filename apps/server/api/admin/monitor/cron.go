@@ -76,3 +76,53 @@ type CronRunReq struct {
 }
 
 type CronRunRes struct{}
+
+type CronLogListReq struct {
+	g.Meta       `path:"/log/list" method:"get" tags:"定时任务管理" summary:"获取定时任务日志"`
+	Page         int    `json:"page" d:"1" v:"min:1"`
+	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Status       int    `json:"status" d:"-1"`
+	TaskName     string `json:"taskName"`
+	InvokeTarget string `json:"invokeTarget"`
+}
+
+type CronLogListRes struct {
+	Items []CronLogItem `json:"items"`
+	Total int           `json:"total"`
+}
+
+type CronLogItem struct {
+	Id           int64  `json:"id,string"`
+	TenantId     string `json:"tenantId"`
+	TaskName     string `json:"taskName"`
+	InvokeTarget string `json:"invokeTarget"`
+	Status       int    `json:"status"`
+	Error        string `json:"error"`
+	Duration     int    `json:"duration"`
+	StartedAt    string `json:"startedAt"`
+	FinishedAt   string `json:"finishedAt"`
+	RetryOf      int64  `json:"retryOf,string"`
+}
+
+type CronLogDetailReq struct {
+	g.Meta `path:"/log/detail" method:"get" tags:"定时任务管理" summary:"获取定时任务日志详情"`
+	Id     int64 `json:"id" v:"required#日志ID不能为空"`
+}
+
+type CronLogDetailRes struct {
+	Item CronLogItem `json:"item"`
+}
+
+type CronLogRetryReq struct {
+	g.Meta `path:"/log/retry" method:"post" tags:"定时任务管理" summary:"重试失败的定时任务"`
+	Id     int64 `json:"id" v:"required#日志ID不能为空"`
+}
+
+type CronLogRetryRes struct{}
+
+type CronLogClearReq struct {
+	g.Meta `path:"/log/clear" method:"post" tags:"定时任务管理" summary:"清理定时任务日志"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的任务日志"`
+}
+
+type CronLogClearRes struct{}

@@ -126,6 +126,32 @@ func (s *sAudit) List(ctx context.Context, req *model.PlatformAuditListInput) (*
 }
 
 func (s *sAudit) CleanBefore(ctx context.Context, before time.Time) error {
-	_, err := dao.PlatformAuditLog.Ctx(ctx).Where("created_at < ?", before).Delete()
-	return err
+	columns := dao.PlatformAuditLog.Columns()
+	for range databaseMaintenanceMaxBatches {
+		var rows []struct {
+			Id string `json:"id"`
+		}
+		if err := dao.PlatformAuditLog.Ctx(ctx).
+			Fields(columns.Id).
+			WhereLT(columns.CreatedAt, before).
+			OrderAsc(columns.CreatedAt).
+			Limit(databaseMaintenanceBatchSize).
+			Scan(&rows); err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		ids := make([]string, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.Id)
+		}
+		if _, err := dao.PlatformAuditLog.Ctx(ctx).WhereIn(columns.Id, ids).Delete(); err != nil {
+			return err
+		}
+		if len(rows) < databaseMaintenanceBatchSize {
+			return nil
+		}
+	}
+	return nil
 }

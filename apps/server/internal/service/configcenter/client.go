@@ -48,7 +48,7 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 		InnerJoin("public.tenant t", "t.id=l.tenant_id AND t.deleted_at IS NULL").
 		Where("l.key_id", keyID).
 		Fields("l.tenant_id,l.app_id,l.environment_id,l.status,t.status AS tenant_status").Scan(&locator)
-	if err != nil {
+	if err != nil && !isConfigCenterNoRows(err) {
 		return identity, err
 	}
 	if locator.TenantId == "" || locator.Status != 1 || locator.TenantStatus == consts.TenantStatusDisabled {
@@ -58,7 +58,7 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 		var key entity.ConfigAccessKey
 		if queryErr := dao.ConfigAccessKey.Ctx(ctx).TX(tx).
 			Where(do.ConfigAccessKey{TenantId: locator.TenantId, KeyId: keyID, AppId: locator.AppId, EnvironmentId: locator.EnvironmentId, Status: 1}).
-			Scan(&key); queryErr != nil {
+			Scan(&key); queryErr != nil && !isConfigCenterNoRows(queryErr) {
 			return queryErr
 		}
 		if key.Id == 0 || !verifyConfigCenterAccessToken(token, key.SecretHash) {
@@ -73,7 +73,7 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 		if queryErr := dao.ConfigEnvironment.Ctx(ctx).TX(tx).As("e").
 			InnerJoin("config_app a", "a.id=e.app_id AND a.tenant_id=e.tenant_id AND a.deleted_at IS NULL").
 			Where("e.tenant_id", locator.TenantId).Where("e.id", locator.EnvironmentId).Where("e.app_id", locator.AppId).
-			Where("e.status", 1).Where("a.status", 1).Fields("a.app_id AS app_code").Scan(&app); queryErr != nil {
+			Where("e.status", 1).Where("a.status", 1).Fields("a.app_id AS app_code").Scan(&app); queryErr != nil && !isConfigCenterNoRows(queryErr) {
 			return queryErr
 		}
 		if app.AppCode == "" {
@@ -234,7 +234,7 @@ func loadClientClusterID(ctx context.Context, tx gdb.TX, identity model.ConfigCe
 			Where("c.data_center", candidate).
 			Where("c.status", 1).Where("e.status", 1).Where("a.status", 1).
 			Fields("c.id,c.code,a.app_id").Scan(&cluster)
-		if err != nil {
+		if err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if cluster.Id > 0 {
@@ -257,6 +257,9 @@ func loadClientLocalNamespace(ctx context.Context, tx gdb.TX, identity model.Con
 	err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{
 		TenantId: identity.TenantId, AppId: identity.AppId, ClusterId: clusterID, Name: name, Status: 1,
 	}).Scan(&namespace)
+	if isConfigCenterNoRows(err) {
+		return namespace, nil
+	}
 	return namespace, err
 }
 
@@ -266,6 +269,9 @@ func loadClientSharedNamespace(ctx context.Context, tx gdb.TX, tenantID string, 
 		InnerJoin("config_namespace n", "n.id=l.source_namespace_id AND n.tenant_id=l.tenant_id AND n.deleted_at IS NULL AND n.is_public=TRUE AND n.status=1").
 		Where("l.tenant_id", tenantID).Where("l.target_cluster_id", clusterID).Where("l.namespace_name", alias).Where("l.status", 1).
 		Fields("n.*").Scan(&namespace)
+	if isConfigCenterNoRows(err) {
+		return namespace, nil
+	}
 	return namespace, err
 }
 
@@ -273,7 +279,7 @@ func effectiveNamespaceSnapshot(ctx context.Context, tx gdb.TX, tenantID string,
 	releaseID := namespace.CurrentReleaseId
 	if namespace.CurrentGrayReleaseId > 0 {
 		var gray entity.ConfigRelease
-		if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentGrayReleaseId, Status: "published", ReleaseType: "gray"}).Scan(&gray); err != nil {
+		if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: namespace.CurrentGrayReleaseId, Status: "published", ReleaseType: "gray"}).Scan(&gray); err != nil && !isConfigCenterNoRows(err) {
 			return nil, "", err
 		}
 		if gray.Id > 0 {
@@ -290,7 +296,7 @@ func effectiveNamespaceSnapshot(ctx context.Context, tx gdb.TX, tenantID string,
 		return configCenterSnapshot{}, "", nil
 	}
 	var release entity.ConfigRelease
-	if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID, Status: "published"}).Scan(&release); err != nil {
+	if err := dao.ConfigRelease.Ctx(ctx).TX(tx).Where(do.ConfigRelease{TenantId: tenantID, Id: releaseID, Status: "published"}).Scan(&release); err != nil && !isConfigCenterNoRows(err) {
 		return nil, "", err
 	}
 	if release.Id == 0 {

@@ -67,15 +67,15 @@ func bumpSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId, principalTyp
 		return 0, err
 	}
 	var row sessionVersionRow
-	// 安全状态变更与该单调版本递增共用调用方事务；RETURNING 使用 Scan，避免 DML Value 兼容问题。
-	err := tx.Ctx(ctx).Raw(`
+	// 与安全状态变更共用事务。TX.GetScan 不会像 Model.Scan 那样向 DML 追加 LIMIT 1。
+	err := tx.Ctx(ctx).GetScan(&row, `
 		INSERT INTO auth_session_version (tenant_id, principal_type, principal_id, version)
 		VALUES ($1, $2, $3, 2)
 		ON CONFLICT (tenant_id, principal_type, principal_id)
 		DO UPDATE SET version = auth_session_version.version + 1,
 		              updated_at = NOW()
 		RETURNING version
-	`, tenantId, principalType, principalId).Scan(&row)
+	`, tenantId, principalType, principalId)
 	if err != nil {
 		return 0, err
 	}
@@ -114,7 +114,7 @@ func validateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 	if err := dao.AdminUser.Ctx(ctx).TX(tx).
 		Fields("id, status, valid_from, valid_until").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
-		Scan(&actor); err != nil {
+		Scan(&actor); err != nil && !isNoRowsError(err) {
 		return gerror.Wrap(err, "复核 CSV 导出账号失败")
 	}
 	if actor.Id == 0 {
@@ -128,7 +128,7 @@ func validateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 		 WHERE tenant_id = $1
 		   AND principal_type = $2
 		   AND principal_id = $3
-	`, tenantId, sessionPrincipalAdmin, userId).Scan(&session); err != nil {
+	`, tenantId, sessionPrincipalAdmin, userId).Scan(&session); err != nil && !isNoRowsError(err) {
 		return gerror.Wrap(err, "复核 CSV 导出会话版本失败")
 	}
 	effectiveStatus := AccountEffectiveStatusAt(time.Now(), actor.Status, actor.ValidFrom, actor.ValidUntil)

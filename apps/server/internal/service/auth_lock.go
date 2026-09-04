@@ -64,7 +64,7 @@ func (s *sAuthLock) Unlock(ctx context.Context, id int64) error {
 	if err := dao.SysSecurityAccountLock.Ctx(ctx).
 		Fields("username, user_id").
 		Where(do.SysSecurityAccountLock{Id: id, TenantId: tenantId}).
-		Scan(&target); err != nil {
+		Scan(&target); err != nil && !isNoRowsError(err) {
 		return err
 	}
 	if target.Username == "" && target.UserId == 0 {

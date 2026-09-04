@@ -49,6 +49,9 @@ func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, 
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 	hostname, _ := os.Hostname()
+	snapshot := collectMonitorHostSnapshot(ctx, false)
+	databaseInfo := buildDatabaseInfo(ctx, databaseHealthy)
+	redisInfo := buildRedisInfo(ctx)
 
 	return &model.ServerInfoOutput{
 		Os: model.OsInfo{
@@ -66,10 +69,20 @@ func (s *sMonitor) GetServerInfo(ctx context.Context) (*model.ServerInfoOutput, 
 		Cpu:          s.buildCPUInfo(),
 		Disk:         buildDiskInfo(),
 		Network:      buildNetworkInfo(),
-		Database:     buildDatabaseInfo(ctx, databaseHealthy),
-		Redis:        buildRedisInfo(ctx),
+		Host:         snapshot.Host,
+		Process:      snapshot.Process,
+		Database:     mergeDatabaseHealth(databaseInfo, databaseHealthy),
+		Redis:        redisInfo,
 		SlowRequests: slowRequests,
 	}, nil
+}
+
+func mergeDatabaseHealth(info model.DatabaseInfo, monitoringQueryHealthy bool) model.DatabaseInfo {
+	if !monitoringQueryHealthy {
+		info.Available = false
+		info.Message = "数据库监控查询失败"
+	}
+	return info
 }
 
 func buildMemoryInfo(mem runtime.MemStats) model.MemoryInfo {

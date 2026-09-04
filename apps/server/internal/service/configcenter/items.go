@@ -75,7 +75,7 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 	keepExistingSecret := in.IsSecret && in.KeepSecret && in.Id > 0 && value == ""
 	if keepExistingSecret {
 		var current entity.ConfigItem
-		if err = dao.ConfigItem.Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: in.Id}).Scan(&current); err != nil {
+		if err = dao.ConfigItem.Ctx(ctx).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: in.NamespaceId, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.Id == 0 || !current.IsSecret || !strings.HasPrefix(current.Value, encryptedValuePrefix) {
@@ -187,7 +187,7 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 			var existing struct {
 				Id int64 `json:"id"`
 			}
-			if err := tx.Model(dao.ConfigItem.Table()).Fields("id").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).Scan(&existing); err != nil {
+			if err := tx.Model(dao.ConfigItem.Table()).Fields("id").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
 				return err
 			}
 			if existing.Id > 0 && strategy == "ignore" {
@@ -286,7 +286,7 @@ func (s *Service) namespaceFormat(ctx context.Context, tenantID string, namespac
 	var namespace struct {
 		Format string `json:"format"`
 	}
-	if err := dao.ConfigNamespace.Ctx(ctx).Fields("format").Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil {
+	if err := dao.ConfigNamespace.Ctx(ctx).Fields("format").Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil && !isConfigCenterNoRows(err) {
 		return "", err
 	}
 	if namespace.Format == "" {
@@ -354,7 +354,7 @@ func bumpNamespaceDraftVersion(tx gdb.TX, tenantID string, namespaceID, userID i
 
 func (s *Service) publishedSnapshot(ctx context.Context, tenantID string, namespaceID int64) (configCenterSnapshot, error) {
 	var namespace entity.ConfigNamespace
-	if err := dao.ConfigNamespace.Ctx(ctx).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil {
+	if err := dao.ConfigNamespace.Ctx(ctx).Where(do.ConfigNamespace{TenantId: tenantID, Id: namespaceID}).Scan(&namespace); err != nil && !isConfigCenterNoRows(err) {
 		return nil, err
 	}
 	if namespace.Id == 0 {

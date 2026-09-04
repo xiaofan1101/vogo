@@ -1,0 +1,403 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  deleteAlertRuleApi,
+  getAlertRuleListApi,
+  type MonitorOperationsApi,
+  saveAlertRuleApi,
+  setAlertRuleStatusApi,
+  silenceAlertRuleApi,
+  testAlertChannelApi,
+} from '#/api/monitor/operations';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'MonitorAlertRule' });
+
+const loading = ref(false);
+const saving = ref(false);
+const editOpen = ref(false);
+const testOpen = ref(false);
+const rows = ref<MonitorOperationsApi.AlertRuleItem[]>([]);
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({
+  metric: undefined as string | undefined,
+  name: '',
+  status: undefined as number | undefined,
+});
+const form = reactive({
+  channels: [] as string[],
+  comparator: '>' as string,
+  consecutiveHits: 1,
+  cooldownSeconds: 300,
+  id: undefined as string | undefined,
+  metric: 'request.error_rate',
+  name: '',
+  receiverText: '',
+  remark: '',
+  silencedUntil: '',
+  sort: 0,
+  status: 1,
+  threshold: 5,
+  windowMinutes: 5,
+});
+const testForm = reactive({ channel: 'email', receiver: '' });
+
+const metrics = [
+  'request.error_rate',
+  'request.p95_ms',
+  'host.cpu_percent',
+  'host.memory_percent',
+  'host.disk_percent',
+  'database.available',
+  'redis.available',
+  'telemetry.dropped',
+];
+
+const columns = computed(() => [
+  { dataIndex: 'name', title: $t('operations.alert.name') },
+  { dataIndex: 'metric', title: $t('operations.alert.metric') },
+  { key: 'condition', title: $t('operations.alert.condition') },
+  { dataIndex: 'channels', title: $t('operations.alert.channels') },
+  { dataIndex: 'receivers', title: $t('operations.alert.receivers') },
+  { dataIndex: 'silencedUntil', title: $t('operations.alert.silencedUntil') },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
+  { key: 'action', title: $t('operations.common.actions'), width: 300 },
+]);
+
+function resetForm() {
+  Object.assign(form, {
+    channels: [],
+    comparator: '>',
+    consecutiveHits: 1,
+    cooldownSeconds: 300,
+    id: undefined,
+    metric: 'request.error_rate',
+    name: '',
+    receiverText: '',
+    remark: '',
+    silencedUntil: '',
+    sort: 0,
+    status: 1,
+    threshold: 5,
+    windowMinutes: 5,
+  });
+}
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getAlertRuleListApi({
+      metric: search.metric,
+      name: search.name || undefined,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      status: search.status,
+    });
+    rows.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function addRule() {
+  resetForm();
+  editOpen.value = true;
+}
+
+function editRule(record: MonitorOperationsApi.AlertRuleItem) {
+  resetForm();
+  Object.assign(form, {
+    channels: [...record.channels],
+    comparator: record.comparator,
+    consecutiveHits: record.consecutiveHits,
+    cooldownSeconds: record.cooldownSeconds,
+    id: record.id,
+    metric: record.metric,
+    name: record.name,
+    remark: record.remark,
+    silencedUntil: record.silencedUntil,
+    sort: record.sort,
+    status: record.status,
+    threshold: record.threshold,
+    windowMinutes: record.windowMinutes,
+  });
+  editOpen.value = true;
+}
+
+async function saveRule() {
+  const receivers = form.receiverText
+    .split(/[\n,]/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (!form.name.trim() || form.channels.length === 0 || receivers.length === 0) {
+    message.warning($t('operations.alert.completeRequired'));
+    return;
+  }
+  saving.value = true;
+  try {
+    await saveAlertRuleApi({ ...form, receivers });
+    message.success($t('operations.common.operationSuccess'));
+    editOpen.value = false;
+    await loadData();
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function changeStatus(record: MonitorOperationsApi.AlertRuleItem, checked: boolean) {
+  await setAlertRuleStatusApi(record.id, checked ? 1 : 2);
+  await loadData();
+}
+
+async function silence(record: MonitorOperationsApi.AlertRuleItem, hours: number) {
+  const until = hours > 0 ? new Date(Date.now() + hours * 3_600_000).toISOString() : '';
+  await silenceAlertRuleApi(record.id, until);
+  message.success($t('operations.common.operationSuccess'));
+  await loadData();
+}
+
+function removeRule(record: MonitorOperationsApi.AlertRuleItem) {
+  Modal.confirm({
+    content: $t('operations.alert.deleteConfirm', { name: record.name }),
+    title: $t('operations.common.confirm'),
+    async onOk() {
+      await deleteAlertRuleApi(record.id);
+      await loadData();
+    },
+  });
+}
+
+async function testChannel() {
+  if (!testForm.receiver.trim()) {
+    message.warning($t('operations.alert.receiverRequired'));
+    return;
+  }
+  const result = await testAlertChannelApi(testForm.channel, testForm.receiver.trim());
+  message.success($t('operations.alert.testSuccess', { receiver: result.receiverMasked }));
+  testOpen.value = false;
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'monitor:alert-rule:list'" class="p-4">
+    <a-card :title="$t('operations.alert.ruleTitle')">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <a-space wrap>
+          <a-input
+            v-model:value="search.name"
+            :placeholder="$t('operations.alert.name')"
+            allow-clear
+          />
+          <a-select
+            v-model:value="search.metric"
+            :placeholder="$t('operations.alert.metric')"
+            allow-clear
+            style="width: 190px"
+          >
+            <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
+              {{ metric }}
+            </a-select-option>
+          </a-select>
+          <a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
+          </a-select>
+          <a-button
+            @click="
+              pagination.current = 1;
+              loadData();
+            "
+          >
+            {{ $t('operations.common.search') }}
+          </a-button>
+        </a-space>
+        <a-space>
+          <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
+            {{ $t('operations.alert.testChannel') }}
+          </a-button>
+          <a-button v-access:code="'monitor:alert-rule:manage'" type="primary" @click="addRule">
+            {{ $t('operations.common.add') }}
+          </a-button>
+        </a-space>
+      </div>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'condition'">
+            {{ record.metric }} {{ record.comparator }} {{ record.threshold }}
+          </template>
+          <template v-else-if="column.dataIndex === 'channels'">
+            <a-tag v-for="channel in record.channels" :key="channel">{{ channel }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'receivers'">
+            <div v-for="receiver in record.receivers" :key="receiver">{{ receiver }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-switch
+              :checked="record.status === 1"
+              v-access:code="'monitor:alert-rule:manage'"
+              @change="changeStatus(record, Boolean($event))"
+            />
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space wrap>
+              <a-button
+                v-access:code="'monitor:alert-rule:manage'"
+                size="small"
+                type="link"
+                @click="editRule(record)"
+              >
+                {{ $t('operations.common.edit') }}
+              </a-button>
+              <a-dropdown v-access:code="'monitor:alert:silence'">
+                <a-button size="small" type="link">{{ $t('operations.alert.silence') }}</a-button>
+                <template #overlay>
+                  <a-menu>
+                    <a-menu-item @click="silence(record, 1)">
+                      {{ $t('operations.alert.oneHour') }}
+                    </a-menu-item>
+                    <a-menu-item @click="silence(record, 24)">
+                      {{ $t('operations.alert.oneDay') }}
+                    </a-menu-item>
+                    <a-menu-item @click="silence(record, 0)">
+                      {{ $t('operations.alert.clearSilence') }}
+                    </a-menu-item>
+                  </a-menu>
+                </template>
+              </a-dropdown>
+              <a-button
+                v-access:code="'monitor:alert-rule:manage'"
+                danger
+                size="small"
+                type="link"
+                @click="removeRule(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal
+      v-model:open="editOpen"
+      :confirm-loading="saving"
+      :title="form.id ? $t('operations.alert.editRule') : $t('operations.alert.addRule')"
+      :width="720"
+      @ok="saveRule"
+    >
+      <a-alert
+        v-if="form.id"
+        class="mb-4"
+        :message="$t('operations.alert.receiverReentryHint')"
+        show-icon
+        type="info"
+      />
+      <a-form :label-col="{ span: 7 }" :model="form">
+        <a-form-item :label="$t('operations.alert.name')" required>
+          <a-input v-model:value="form.name" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.metric')" required>
+          <a-select v-model:value="form.metric">
+            <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
+              {{ metric }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.condition')" required>
+          <a-space>
+            <a-select v-model:value="form.comparator" style="width: 90px">
+              <a-select-option
+                v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
+                :key="item"
+                :value="item"
+              >
+                {{ item }}
+              </a-select-option>
+            </a-select>
+            <a-input-number v-model:value="form.threshold" style="width: 180px" />
+          </a-space>
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.windowMinutes')">
+          <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.consecutiveHits')">
+          <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.cooldownSeconds')">
+          <a-input-number v-model:value="form.cooldownSeconds" :min="0" :max="604800" />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.channels')" required>
+          <a-checkbox-group
+            v-model:value="form.channels"
+            :options="['inbox', 'email', 'webhook']"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.receivers')" required>
+          <a-textarea
+            v-model:value="form.receiverText"
+            :placeholder="$t('operations.alert.receiverHint')"
+            :rows="4"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.silencedUntil')">
+          <a-date-picker
+            v-model:value="form.silencedUntil"
+            class="w-full"
+            show-time
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.status')">
+          <a-select v-model:value="form.status">
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.common.remark')">
+          <a-textarea v-model:value="form.remark" :rows="2" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal v-model:open="testOpen" :title="$t('operations.alert.testChannel')" @ok="testChannel">
+      <a-form :label-col="{ span: 6 }">
+        <a-form-item :label="$t('operations.alert.channel')">
+          <a-select v-model:value="testForm.channel">
+            <a-select-option value="inbox">inbox</a-select-option><a-select-option value="email">email</a-select-option><a-select-option value="webhook">webhook</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.alert.receiver')">
+          <a-input
+            v-model:value="testForm.receiver"
+            :placeholder="$t('operations.alert.receiverSingleHint')"
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+  </div>
+</template>

@@ -129,7 +129,8 @@ func TestShouldUseTenantTransactionSkipsLongLivedInboxStream(t *testing.T) {
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/online/kick"), false)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/auth/logout"), false)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/cron/run"), false)
-		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/system/cron-log/retry"), false)
+		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/cron/log/retry"), false)
+		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/system/cron-log/retry"), true)
 		for _, path := range []string{
 			"/api/v1/admin/user/edit",
 			"/api/v1/admin/user/delete",

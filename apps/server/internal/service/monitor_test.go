@@ -1,6 +1,8 @@
 package service
 
 import (
+	"database/sql"
+	"errors"
 	"runtime"
 	"testing"
 	"time"
@@ -30,5 +32,15 @@ func TestCalculateCPUUsagePercent(t *testing.T) {
 	}
 	if calculateCPUUsagePercent(time.Second, 0, 4) != 0 {
 		t.Fatal("zero wall interval must not produce invalid CPU usage")
+	}
+}
+
+func TestOptionalMonitorSampleErrorAllowsEmptyHistory(t *testing.T) {
+	if err := optionalMonitorSampleError(sql.ErrNoRows); err != nil {
+		t.Fatalf("empty host sample history must not fail overview: %v", err)
+	}
+	want := errors.New("query failed")
+	if err := optionalMonitorSampleError(want); !errors.Is(err, want) {
+		t.Fatalf("unexpected error normalization: %v", err)
 	}
 }

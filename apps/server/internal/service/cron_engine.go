@@ -16,7 +16,6 @@ import (
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
-	"vogo/internal/dao"
 	"vogo/internal/security/safelog"
 	"vogo/utility"
 )
@@ -74,6 +73,13 @@ func builtInCronFuncs() map[string]CronFunc {
 		"tenant_expire_check":     func(ctx context.Context, _ gdb.TX) error { return TenantCron().CheckExpire(ctx) },
 		"tenant_expire_notify":    func(ctx context.Context, _ gdb.TX) error { return TenantCron().NotifyExpiring(ctx) },
 		"attachment_delete_queue": func(ctx context.Context, _ gdb.TX) error { return Attachment().ProcessDeleteQueue(ctx) },
+		"monitor_collect":         func(ctx context.Context, _ gdb.TX) error { return collectHostSamplesCron(ctx) },
+		"monitor_alert_evaluate":  func(ctx context.Context, _ gdb.TX) error { return evaluateMonitorAlertsCron(ctx) },
+		"export_task_process":     func(ctx context.Context, _ gdb.TX) error { return processExportTasksCron(ctx) },
+		"ops_retention_cleanup":   func(ctx context.Context, _ gdb.TX) error { return cleanupOperationsRetentionCron(ctx) },
+		"sms_send_recovery":       func(ctx context.Context, _ gdb.TX) error { return recoverStaleSmsSendsCron(ctx) },
+		"tenant_archive_purge":    func(ctx context.Context, _ gdb.TX) error { return purgeArchivedTenantsCron(ctx) },
+		"orphan_integrity_scan":   func(ctx context.Context, _ gdb.TX) error { return scanOrphanDataCron(ctx) },
 	}
 }
 
@@ -385,7 +391,7 @@ func tenantIdFromContext(ctx context.Context) string {
 
 func isGlobalCronFunc(invokeTarget string) bool {
 	switch invokeTarget {
-	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue":
+	case "cleanExpiredLogs", "refreshConfigCache", "tenant_expire_check", "tenant_expire_notify", "attachment_delete_queue", "monitor_collect", "monitor_alert_evaluate", "export_task_process", "ops_retention_cleanup", "sms_send_recovery", "tenant_archive_purge", "orphan_integrity_scan":
 		return true
 	default:
 		return false
@@ -413,17 +419,14 @@ func cleanExpiredLogs(ctx context.Context) error {
 			operCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.operLog.retentionDays", 180)
 			loginCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.loginLog.retentionDays", 180)
 			cronCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.cronLog.retentionDays", 180)
-			_, err := dao.SysLog.Ctx(ctx).TX(tx).Where("created_at < ?", operCutoff).Delete()
-			if err != nil {
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_log", "created_at", scope.Id, operCutoff); err != nil {
 				return fmt.Errorf("清理操作日志失败: %w", err)
 			}
 
-			_, err = dao.SysLoginLog.Ctx(ctx).TX(tx).Where("login_time < ?", loginCutoff).Delete()
-			if err != nil {
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_login_log", "login_time", scope.Id, loginCutoff); err != nil {
 				return fmt.Errorf("清理登录日志失败: %w", err)
 			}
-			_, err = dao.SysCronLog.Ctx(ctx).TX(tx).Where("started_at < ?", cronCutoff).Delete()
-			if err != nil {
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "started_at", scope.Id, cronCutoff); err != nil {
 				return fmt.Errorf("清理定时任务日志失败: %w", err)
 			}
 			return nil
@@ -439,12 +442,12 @@ func cleanExpiredLogs(ctx context.Context) error {
 	return nil
 }
 
-func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallbackDays int) string {
+func retentionCutoffTx(ctx context.Context, tx gdb.TX, tenantId, key string, fallbackDays int) time.Time {
 	days := Config().RuntimeIntForTenantTx(ctx, tx, tenantId, key, "", fallbackDays)
 	if days <= 0 {
 		days = fallbackDays
 	}
-	return time.Now().AddDate(0, 0, -days).Format("2006-01-02 15:04:05")
+	return time.Now().AddDate(0, 0, -days)
 }
 
 // refreshConfigCache 刷新操作日志模块配置缓存

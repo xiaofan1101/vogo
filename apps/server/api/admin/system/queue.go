@@ -1,0 +1,66 @@
+package system
+
+import "github.com/gogf/gf/v2/frame/g"
+
+type QueueOverviewReq struct {
+	g.Meta `path:"/overview" method:"get" tags:"业务队列" summary:"获取业务队列概览"`
+}
+
+type QueueOverviewItem struct {
+	Queue                string `json:"queue"`
+	Name                 string `json:"name"`
+	Total                int    `json:"total"`
+	Pending              int    `json:"pending"`
+	Processing           int    `json:"processing"`
+	Failed               int    `json:"failed"`
+	OldestPendingSeconds int64  `json:"oldestPendingSeconds"`
+	LatestError          string `json:"latestError"`
+}
+
+type QueueOverviewRes struct {
+	Items []QueueOverviewItem `json:"items"`
+}
+
+type QueueListReq struct {
+	g.Meta   `path:"/list" method:"get" tags:"业务队列" summary:"获取业务队列明细"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Queue    string `json:"queue" v:"required|in:job_execution,job_alert_event,attachment_delete,export_task,monitor_alert_delivery"`
+	Status   string `json:"status"`
+}
+
+type QueueItem struct {
+	Queue      string `json:"queue"`
+	Id         int64  `json:"id,string"`
+	Subject    string `json:"subject"`
+	Status     string `json:"status"`
+	RetryCount int    `json:"retryCount"`
+	Error      string `json:"error"`
+	CreatedAt  string `json:"createdAt"`
+	UpdatedAt  string `json:"updatedAt"`
+	CanRetry   bool   `json:"canRetry"`
+	CanCancel  bool   `json:"canCancel"`
+}
+
+type QueueListRes struct {
+	Items []QueueItem `json:"items"`
+	Total int         `json:"total"`
+}
+
+type QueueRetryReq struct {
+	g.Meta `path:"/retry" method:"post" tags:"业务队列" summary:"重试业务队列项"`
+	Queue  string `json:"queue" v:"required|in:job_execution,job_alert_event,attachment_delete,export_task,monitor_alert_delivery"`
+	Id     int64  `json:"id" v:"required"`
+}
+
+type QueueRetryRes struct {
+	NewId int64 `json:"newId,string"`
+}
+
+type QueueCancelReq struct {
+	g.Meta `path:"/cancel" method:"post" tags:"业务队列" summary:"取消业务队列项"`
+	Queue  string `json:"queue" v:"required|in:job_execution,job_alert_event,attachment_delete,export_task,monitor_alert_delivery"`
+	Id     int64  `json:"id" v:"required"`
+}
+
+type QueueCancelRes struct{}

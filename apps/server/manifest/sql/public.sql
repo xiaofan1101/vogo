@@ -79,6 +79,31 @@ CREATE TABLE public.platform_audit_log (
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT platform_audit_log_pkey PRIMARY KEY (id)
 );
+-- public.monitor_host_sample
+CREATE TABLE public.monitor_host_sample (
+    id bigint NOT NULL,
+    instance_id character varying(128) NOT NULL,
+    sampled_at timestamp with time zone NOT NULL,
+    available boolean DEFAULT false NOT NULL,
+    cpu_percent numeric(7,3) DEFAULT 0 NOT NULL,
+    memory_total bigint DEFAULT 0 NOT NULL,
+    memory_used bigint DEFAULT 0 NOT NULL,
+    memory_percent numeric(7,3) DEFAULT 0 NOT NULL,
+    disk_total bigint DEFAULT 0 NOT NULL,
+    disk_used bigint DEFAULT 0 NOT NULL,
+    disk_percent numeric(7,3) DEFAULT 0 NOT NULL,
+    network_received_bytes bigint DEFAULT 0 NOT NULL,
+    network_sent_bytes bigint DEFAULT 0 NOT NULL,
+    process_cpu_percent numeric(7,3) DEFAULT 0 NOT NULL,
+    process_memory_bytes bigint DEFAULT 0 NOT NULL,
+    goroutine_num integer DEFAULT 0 NOT NULL,
+    database_available boolean DEFAULT false NOT NULL,
+    redis_available boolean DEFAULT false NOT NULL,
+    message character varying(255) DEFAULT ''::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT monitor_host_sample_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_monitor_host_sample_values CHECK (cpu_percent >= 0 AND memory_total >= 0 AND memory_used >= 0 AND memory_percent >= 0 AND disk_total >= 0 AND disk_used >= 0 AND disk_percent >= 0 AND network_received_bytes >= 0 AND network_sent_bytes >= 0 AND process_cpu_percent >= 0 AND process_memory_bytes >= 0 AND goroutine_num >= 0)
+);
 -- public.tenant
 CREATE TABLE public.tenant (
     id character varying(32) NOT NULL,
@@ -108,7 +133,12 @@ CREATE TABLE public.tenant (
     archived_at timestamp with time zone,
     purge_after timestamp with time zone,
     system_name character varying(100) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_archive_status CHECK (archive_status IN ('active', 'archived', 'purging', 'purged')),
+    CONSTRAINT chk_tenant_archive_timestamps CHECK (
+        (archive_status = 'active' AND archived_at IS NULL AND purge_after IS NULL)
+        OR (archive_status IN ('archived', 'purging', 'purged') AND archived_at IS NOT NULL AND purge_after IS NOT NULL)
+    )
 );
 -- public.tenant_backup_record
 CREATE TABLE public.tenant_backup_record (
@@ -148,7 +178,9 @@ CREATE TABLE public.tenant_contract (
     reviewed_by bigint,
     reviewed_at timestamp with time zone,
     archived_at timestamp with time zone,
-    CONSTRAINT tenant_contract_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_contract_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_contract_attachment CHECK (attachment_id >= 0),
+    CONSTRAINT chk_tenant_contract_status CHECK (status IN ('draft', 'reviewing', 'approved', 'rejected', 'signed', 'archived'))
 );
 -- public.tenant_invoice
 CREATE TABLE public.tenant_invoice (
@@ -170,7 +202,11 @@ CREATE TABLE public.tenant_invoice (
     issued_at timestamp with time zone,
     attachment_id bigint DEFAULT 0 NOT NULL,
     file_url character varying(512) DEFAULT ''::character varying NOT NULL,
-    CONSTRAINT tenant_invoice_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_invoice_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_invoice_amount CHECK (amount_cents >= 0),
+    CONSTRAINT chk_tenant_invoice_attachment CHECK (attachment_id >= 0),
+    CONSTRAINT chk_tenant_invoice_status CHECK (status IN ('applied', 'issued', 'rejected', 'voided')),
+    CONSTRAINT chk_tenant_invoice_issued CHECK (status <> 'issued' OR (invoice_no <> '' AND issued_at IS NOT NULL))
 );
 -- public.tenant_order
 CREATE TABLE public.tenant_order (
@@ -193,7 +229,11 @@ CREATE TABLE public.tenant_order (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     CONSTRAINT tenant_order_pkey PRIMARY KEY (id),
-    CONSTRAINT tenant_order_order_no_key UNIQUE (order_no)
+    CONSTRAINT tenant_order_order_no_key UNIQUE (order_no),
+    CONSTRAINT chk_tenant_order_amount CHECK (amount_cents >= 0),
+    CONSTRAINT chk_tenant_order_months CHECK (months > 0),
+    CONSTRAINT chk_tenant_order_status CHECK (status IN (1, 2, 3)),
+    CONSTRAINT chk_tenant_order_currency CHECK (currency <> '')
 );
 -- public.tenant_package
 CREATE TABLE public.tenant_package (
@@ -279,7 +319,10 @@ CREATE TABLE public.tenant_payment (
     paid_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now(),
     CONSTRAINT tenant_payment_pkey PRIMARY KEY (id),
-    CONSTRAINT tenant_payment_callback_id_key UNIQUE (callback_id)
+    CONSTRAINT tenant_payment_callback_id_key UNIQUE (callback_id),
+    CONSTRAINT chk_tenant_payment_amount CHECK (amount_cents >= 0),
+    CONSTRAINT chk_tenant_payment_status CHECK (status IN ('success')),
+    CONSTRAINT chk_tenant_payment_payload CHECK (jsonb_typeof(raw_payload) = 'object')
 );
 -- public.tenant_payment_reconcile
 CREATE TABLE public.tenant_payment_reconcile (
@@ -293,7 +336,8 @@ CREATE TABLE public.tenant_payment_reconcile (
     diff_cents bigint DEFAULT 0 NOT NULL,
     checked_at timestamp with time zone DEFAULT now(),
     created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_payment_reconcile_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_payment_reconcile_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_payment_reconcile_status CHECK (status IN ('matched', 'mismatch'))
 );
 -- public.tenant_quota
 CREATE TABLE public.tenant_quota (
@@ -323,7 +367,9 @@ CREATE TABLE public.tenant_refund (
     refunded_at timestamp with time zone,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_refund_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_refund_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_refund_amount CHECK (amount_cents > 0),
+    CONSTRAINT chk_tenant_refund_status CHECK (status IN ('pending', 'success'))
 );
 -- public.tenant_renewal_record
 CREATE TABLE public.tenant_renewal_record (
@@ -372,17 +418,22 @@ CREATE INDEX idx_platform_audit_created ON public.platform_audit_log USING btree
 CREATE INDEX idx_platform_audit_module ON public.platform_audit_log USING btree (module, action);
 CREATE INDEX idx_platform_audit_target ON public.platform_audit_log USING btree (target_id);
 CREATE INDEX idx_platform_audit_trace ON public.platform_audit_log USING btree (trace_id);
+-- public.monitor_host_sample indexes
+CREATE UNIQUE INDEX uk_monitor_host_sample_instance_time ON public.monitor_host_sample USING btree (instance_id, sampled_at);
+CREATE INDEX idx_monitor_host_sample_range ON public.monitor_host_sample USING btree (sampled_at DESC);
 -- public.server_node_lease indexes
 CREATE INDEX idx_server_node_lease_until ON public.server_node_lease USING btree (lease_until);
 
 -- public.tenant indexes
 CREATE INDEX idx_tenant_package_id ON public.tenant USING btree (package_id);
+CREATE INDEX idx_tenant_archive_purge ON public.tenant USING btree (purge_after, id) WHERE (deleted_at IS NOT NULL AND archive_status IN ('archived', 'purging') AND purge_after IS NOT NULL);
 CREATE UNIQUE INDEX uk_tenant_domain ON public.tenant USING btree (lower((domain)::text)) WHERE ((domain IS NOT NULL) AND ((domain)::text <> ''::text) AND (deleted_at IS NULL));
 CREATE UNIQUE INDEX uk_tenant_isolated_schema_name ON public.tenant USING btree (schema_name) WHERE (schema_mode = 'isolated' AND deleted_at IS NULL);
 -- public.tenant_backup_record indexes
 CREATE INDEX idx_tenant_backup_created ON public.tenant_backup_record USING btree (created_at);
-CREATE INDEX idx_tenant_backup_status ON public.tenant_backup_record USING btree (status);
-CREATE INDEX idx_tenant_backup_tenant ON public.tenant_backup_record USING btree (tenant_id);
+CREATE INDEX idx_tenant_backup_status_created ON public.tenant_backup_record USING btree (status, created_at DESC);
+CREATE INDEX idx_tenant_backup_tenant_created ON public.tenant_backup_record USING btree (tenant_id, created_at DESC);
+CREATE INDEX idx_tenant_backup_archive_success ON public.tenant_backup_record USING btree (tenant_id) WHERE (type = 'archive' AND status = 'success');
 -- public.tenant_contract indexes
 CREATE INDEX idx_tenant_contract_order ON public.tenant_contract USING btree (order_id);
 CREATE INDEX idx_tenant_contract_tenant ON public.tenant_contract USING btree (tenant_id);
@@ -425,6 +476,7 @@ CREATE UNIQUE INDEX uk_tenant_subscription_active ON public.tenant_subscription 
 COMMENT ON TABLE public.cron_distributed_lock IS '定时任务跨实例锁';
 COMMENT ON TABLE public.server_node_lease IS 'Server 分布式 Snowflake 节点租约表';
 COMMENT ON TABLE public.platform_audit_log IS '平台控制面审计日志';
+COMMENT ON TABLE public.monitor_host_sample IS 'Server 宿主机、进程与依赖健康全局历史采样';
 COMMENT ON COLUMN public.tenant.status IS '状态: 1启用 2停用 3已过期 4宽限期';
 COMMENT ON COLUMN public.tenant.package_id IS '关联套餐ID';
 COMMENT ON COLUMN public.tenant.contact_name IS '联系人姓名';
@@ -436,7 +488,7 @@ COMMENT ON COLUMN public.tenant.theme IS '主题定制JSON';
 COMMENT ON COLUMN public.tenant.expire_at IS '到期时间';
 COMMENT ON COLUMN public.tenant.grace_days IS '宽限天数';
 COMMENT ON COLUMN public.tenant.sort IS '排序';
-COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/pending/archived/purged';
+COMMENT ON COLUMN public.tenant.archive_status IS '归档状态: active/archived/purging/purged';
 COMMENT ON COLUMN public.tenant.archived_at IS '归档完成时间';
 COMMENT ON COLUMN public.tenant.purge_after IS '允许清理租户 schema 的最早时间';
 COMMENT ON COLUMN public.tenant.system_name IS '租户前台显示系统名称';

@@ -21,6 +21,7 @@ const routeModules = [
   'dev',
   'member',
   'monitor',
+  'sms',
   'system',
   'task-center',
   'agent-manager',
@@ -64,7 +65,7 @@ describe('navigation localization', () => {
     const zh = JSON.parse(source('../../locales/langs/zh-CN/navigation.json'));
     const en = JSON.parse(source('../../locales/langs/en-US/navigation.json'));
 
-    expect(names).toHaveLength(235);
+    expect(names).toHaveLength(296);
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) {
       expect(zh[name], `zh-CN navigation.${name}`).toBeTruthy();

@@ -57,6 +57,34 @@ func mapCmsArticleEditInput(req *v1.CmsArticleEditReq) *model.CmsArticleEditInpu
 	}
 }
 
+func mapCmsPageListInput(req *v1.CmsPageListReq) *model.CmsPageListInput {
+	return &model.CmsPageListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status}
+}
+
+func mapCmsPageItems(items []model.CmsPageItem) []v1.CmsPageItem {
+	result := make([]v1.CmsPageItem, 0, len(items))
+	for _, item := range items {
+		result = append(result, v1.CmsPageItem{
+			Id: item.Id, Title: item.Title, Slug: item.Slug, Status: item.Status, Sort: item.Sort,
+			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
+			Remark: item.Remark, CreatedAt: item.CreatedAt,
+		})
+	}
+	return result
+}
+
+func mapCmsPageListOutput(output *model.CmsPageListOutput) *v1.CmsPageListRes {
+	return &v1.CmsPageListRes{Items: mapCmsPageItems(output.Items), Total: output.Total}
+}
+
+func mapCmsPageEditInput(req *v1.CmsPageEditReq) *model.CmsPageEditInput {
+	return &model.CmsPageEditInput{
+		Id: req.Id, Title: req.Title, Slug: req.Slug, Status: req.Status, Sort: req.Sort,
+		SeoTitle: req.SeoTitle, SeoKeywords: req.SeoKeywords, SeoDescription: req.SeoDescription,
+		Remark: req.Remark,
+	}
+}
+
 func mapCmsBlockListInput(req *v1.CmsBlockListReq) *model.CmsBlockListInput {
 	return &model.CmsBlockListInput{Page: req.Page, PageSize: req.PageSize, PageSlug: req.PageSlug, Keyword: req.Keyword, Status: req.Status}
 }
@@ -104,7 +132,8 @@ func mapPortalHomeInput(req *v1.PortalHomeReq) *model.CmsPortalHomeInput {
 }
 
 func mapPortalHomeOutput(output *model.CmsPortalHomeOutput) *v1.PortalHomeRes {
-	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleItems(output.Articles)}
+	page := mapCmsPageItems([]model.CmsPageItem{output.Page})[0]
+	return &v1.PortalHomeRes{Site: *mapTenantPublicConfigOutput(&output.Site), Page: page, Blocks: mapCmsBlockItems(output.Blocks), Articles: mapCmsArticleItems(output.Articles)}
 }
 
 func mapPortalArticleListInput(req *v1.PortalArticleListReq) *model.CmsPortalArticleListInput {
@@ -157,7 +186,7 @@ func mapPortalMemberProfileOutput(output *model.MemberPortalProfileOutput) *v1.P
 		Id: output.Id, TenantId: output.TenantId, UserId: output.UserId, Username: output.Username,
 		Phone: output.Phone, Email: output.Email, Nickname: output.Nickname, RealName: output.RealName,
 		AvatarAttachmentId: output.AvatarAttachmentId, AvatarUrl: output.AvatarUrl,
-		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId,
-		Points: output.Points, Status: output.Status, RegisterAt: output.RegisterAt, RegisterIp: output.RegisterIp,
+		Gender: output.Gender, Birthday: output.Birthday, LevelId: output.LevelId, GroupId: output.GroupId,
+		Points: output.Points, Balance: output.Balance, Status: output.Status, RegisterAt: output.RegisterAt, RegisterIp: output.RegisterIp,
 	}
 }

@@ -1,0 +1,32 @@
+// =================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// =================================================================================
+
+package do
+
+import (
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+)
+
+// SmsSendLog is the golang structure of table sms_send_log for DAO operations like Where/Data.
+type SmsSendLog struct {
+	g.Meta            `orm:"table:sms_send_log, do:true"`
+	Id                any         //
+	TenantId          any         //
+	TemplateId        any         //
+	TemplateCode      any         //
+	PhoneMasked       any         //
+	PhoneHash         any         //
+	TemplateSnapshot  any         //
+	Variables         *gjson.Json //
+	Provider          any         //
+	ProviderMessageId any         //
+	Status            any         //
+	Error             any         //
+	SentAt            *gtime.Time //
+	CreatedBy         any         //
+	CreatedAt         *gtime.Time //
+	RequestId         any         //
+}

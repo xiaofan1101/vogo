@@ -1,0 +1,158 @@
+package member
+
+import (
+	"context"
+	"strconv"
+
+	v1 "vogo/api/admin/member"
+	"vogo/internal/model"
+	"vogo/internal/service"
+)
+
+func (c *cMember) SetGroup(ctx context.Context, req *v1.TenantMemberSetGroupReq) (*v1.TenantMemberSetGroupRes, error) {
+	return &v1.TenantMemberSetGroupRes{}, service.Member().SetGroup(ctx, req.MemberIds, req.GroupId)
+}
+
+func (c *cMember) GroupList(ctx context.Context, req *v1.TenantMemberGroupListReq) (*v1.TenantMemberGroupListRes, error) {
+	output, err := service.Member().GroupList(ctx, &model.MemberGroupListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TenantMemberGroupItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		menuIds := make([]string, 0, len(item.MenuIds))
+		for _, id := range item.MenuIds {
+			menuIds = append(menuIds, strconv.FormatInt(id, 10))
+		}
+		items = append(items, v1.TenantMemberGroupItem{Id: item.Id, Name: item.Name, Code: item.Code, Status: item.Status,
+			Sort: item.Sort, Remark: item.Remark, MenuIds: menuIds, CreatedAt: item.CreatedAt})
+	}
+	return &v1.TenantMemberGroupListRes{Items: items, Total: output.Total}, nil
+}
+
+func (c *cMember) GroupSave(ctx context.Context, req *v1.TenantMemberGroupSaveReq) (*v1.TenantMemberGroupSaveRes, error) {
+	id, err := service.Member().GroupSave(ctx, &model.MemberGroupSaveInput{Id: req.Id, Name: req.Name, Code: req.Code, Status: req.Status,
+		Sort: req.Sort, Remark: req.Remark, MenuIds: req.MenuIds})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantMemberGroupSaveRes{Id: id}, nil
+}
+
+func (c *cMember) GroupDelete(ctx context.Context, req *v1.TenantMemberGroupDeleteReq) (*v1.TenantMemberGroupDeleteRes, error) {
+	return &v1.TenantMemberGroupDeleteRes{}, service.Member().GroupDelete(ctx, req.Ids)
+}
+
+func (c *cMember) MenuList(ctx context.Context, req *v1.TenantMemberMenuListReq) (*v1.TenantMemberMenuListRes, error) {
+	output, err := service.Member().MenuList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TenantMemberMenuItem, 0, len(output))
+	for _, item := range output {
+		items = append(items, mapMemberMenu(item))
+	}
+	return &v1.TenantMemberMenuListRes{Items: items}, nil
+}
+
+func (c *cMember) MenuSave(ctx context.Context, req *v1.TenantMemberMenuSaveReq) (*v1.TenantMemberMenuSaveRes, error) {
+	id, err := service.Member().MenuSave(ctx, &model.MemberMenuSaveInput{Id: req.Id, Pid: req.Pid, Name: req.Name, Path: req.Path,
+		Icon: req.Icon, MenuType: req.MenuType, External: req.External, Status: req.Status, Sort: req.Sort, Remark: req.Remark})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantMemberMenuSaveRes{Id: id}, nil
+}
+
+func (c *cMember) MenuDelete(ctx context.Context, req *v1.TenantMemberMenuDeleteReq) (*v1.TenantMemberMenuDeleteRes, error) {
+	return &v1.TenantMemberMenuDeleteRes{}, service.Member().MenuDelete(ctx, req.Ids)
+}
+
+func (c *cMember) BalanceAdjust(ctx context.Context, req *v1.TenantMemberBalanceAdjustReq) (*v1.TenantMemberBalanceAdjustRes, error) {
+	return &v1.TenantMemberBalanceAdjustRes{}, service.Member().AdjustBalance(ctx, &model.MemberBalanceAdjustInput{MemberId: req.MemberId,
+		Amount: req.Amount, BizNo: req.BizNo, Reason: req.Reason})
+}
+
+func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanceLogListReq) (*v1.TenantMemberBalanceLogListRes, error) {
+	output, err := service.Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Page: req.Page, PageSize: req.PageSize,
+		MemberId: req.MemberId, ChangeType: req.ChangeType})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TenantMemberBalanceLogItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.TenantMemberBalanceLogItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username,
+			ChangeType: item.ChangeType, Amount: item.Amount, BeforeBalance: item.BeforeBalance, AfterBalance: item.AfterBalance,
+			BizNo: item.BizNo, Reason: item.Reason, CreatedBy: item.CreatedBy, CreatedAt: item.CreatedAt})
+	}
+	return &v1.TenantMemberBalanceLogListRes{Items: items, Total: output.Total}, nil
+}
+
+func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinListReq) (*v1.TenantMemberCheckinListRes, error) {
+	output, err := service.Member().CheckinList(ctx, &model.MemberCheckinListInput{Page: req.Page, PageSize: req.PageSize,
+		MemberId: req.MemberId, BeginDate: req.BeginDate, EndDate: req.EndDate})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TenantMemberCheckinItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.TenantMemberCheckinItem{Id: item.Id, MemberId: item.MemberId, Username: item.Username,
+			CheckinDate: item.CheckinDate, RewardPoints: item.RewardPoints, CreatedAt: item.CreatedAt})
+	}
+	return &v1.TenantMemberCheckinListRes{Items: items, Total: output.Total}, nil
+}
+
+func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeListReq) (*v1.TenantMemberNoticeListRes, error) {
+	output, err := service.Member().NoticeList(ctx, &model.MemberNoticeListInput{Page: req.Page, PageSize: req.PageSize,
+		Keyword: req.Keyword, Status: req.Status, TargetType: req.TargetType})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TenantMemberNoticeItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		targetIds := make([]string, 0, len(item.TargetIds))
+		for _, id := range item.TargetIds {
+			targetIds = append(targetIds, strconv.FormatInt(id, 10))
+		}
+		items = append(items, v1.TenantMemberNoticeItem{Id: item.Id, Title: item.Title, Content: item.Content, TargetType: item.TargetType,
+			TargetIds: targetIds, Status: item.Status, PublishedAt: item.PublishedAt, Sort: item.Sort, Remark: item.Remark,
+			RecipientCount: item.RecipientCount, ReadCount: item.ReadCount, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt})
+	}
+	return &v1.TenantMemberNoticeListRes{Items: items, Total: output.Total}, nil
+}
+
+func (c *cMember) NoticeSave(ctx context.Context, req *v1.TenantMemberNoticeSaveReq) (*v1.TenantMemberNoticeSaveRes, error) {
+	id, err := service.Member().NoticeSave(ctx, &model.MemberNoticeSaveInput{Id: req.Id, Title: req.Title, Content: req.Content,
+		TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark})
+	if err != nil {
+		return nil, err
+	}
+	return &v1.TenantMemberNoticeSaveRes{Id: id}, nil
+}
+
+func (c *cMember) NoticeDelete(ctx context.Context, req *v1.TenantMemberNoticeDeleteReq) (*v1.TenantMemberNoticeDeleteRes, error) {
+	return &v1.TenantMemberNoticeDeleteRes{}, service.Member().NoticeDelete(ctx, req.Ids)
+}
+
+func (c *cMember) NoticeStatus(ctx context.Context, req *v1.TenantMemberNoticeStatusReq) (*v1.TenantMemberNoticeStatusRes, error) {
+	return &v1.TenantMemberNoticeStatusRes{}, service.Member().NoticeStatus(ctx, req.Id, req.Status)
+}
+
+func (c *cMember) NoticeRecipientList(ctx context.Context, req *v1.TenantMemberNoticeRecipientListReq) (*v1.TenantMemberNoticeRecipientListRes, error) {
+	output, err := service.Member().NoticeRecipientList(ctx, &model.MemberNoticeRecipientInput{Page: req.Page, PageSize: req.PageSize,
+		NoticeId: req.NoticeId, IsRead: req.IsRead})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]v1.TenantMemberNoticeRecipientItem, 0, len(output.Items))
+	for _, item := range output.Items {
+		items = append(items, v1.TenantMemberNoticeRecipientItem{MemberId: item.MemberId, Username: item.Username,
+			IsRead: item.IsRead, ReadAt: item.ReadAt, CreatedAt: item.CreatedAt})
+	}
+	return &v1.TenantMemberNoticeRecipientListRes{Items: items, Total: output.Total}, nil
+}
+
+func mapMemberMenu(item model.MemberMenuItem) v1.TenantMemberMenuItem {
+	return v1.TenantMemberMenuItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Icon: item.Icon,
+		MenuType: item.MenuType, External: item.External, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt}
+}

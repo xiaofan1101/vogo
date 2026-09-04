@@ -33,6 +33,25 @@ export namespace CronApi {
     sort?: number;
     remark?: string;
   }
+  export interface LogItem {
+    id: string;
+    tenantId: string;
+    taskName: string;
+    invokeTarget: string;
+    status: number;
+    error: string;
+    duration: number;
+    startedAt: string;
+    finishedAt: string;
+    retryOf: string;
+  }
+  export interface LogListParams {
+    page?: number;
+    pageSize?: number;
+    status?: number;
+    taskName?: string;
+    invokeTarget?: string;
+  }
 }
 
 /** 获取定时任务列表 */
@@ -59,4 +78,28 @@ export async function setCronStatusApi(id: string, status: number) {
 
 export async function runCronApi(id: string) {
   return requestClient.post('/admin/cron/run', { id });
+}
+
+/** 获取指定定时任务的执行日志 */
+export async function getCronLogApi(params: CronApi.LogListParams) {
+  return requestClient.get<{ items: CronApi.LogItem[]; total: number }>('/admin/cron/log/list', {
+    params,
+  });
+}
+
+/** 获取定时任务日志详情 */
+export async function getCronLogDetailApi(id: string) {
+  return requestClient.get<{ item: CronApi.LogItem }>('/admin/cron/log/detail', {
+    params: { id },
+  });
+}
+
+/** 重试失败的定时任务 */
+export async function retryCronLogApi(id: string) {
+  return requestClient.post('/admin/cron/log/retry', { id });
+}
+
+/** 删除选中的定时任务日志 */
+export async function clearCronLogApi(ids: string[]) {
+  return requestClient.post('/admin/cron/log/clear', { ids });
 }

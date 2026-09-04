@@ -83,12 +83,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:bell', title: 'navigation.NoticeManagement' },
       },
       {
-        name: 'SystemCronLog',
-        path: '/system/cron-log',
-        component: () => import('#/views/system/cron-log/index.vue'),
-        meta: { icon: 'lucide:scroll-text', title: 'navigation.SystemCronLog' },
-      },
-      {
         name: 'SystemMigration',
         path: '/system/migration',
         component: () => import('#/views/system/migration/index.vue'),
@@ -99,6 +93,18 @@ const routes: RouteRecordRaw[] = [
         path: '/system/storage',
         component: () => import('#/views/system/storage/index.vue'),
         meta: { icon: 'lucide:hard-drive', title: 'navigation.SystemStorage' },
+      },
+      {
+        name: 'ExportTaskManagement',
+        path: '/system/export-task',
+        component: () => import('#/views/system/export-task/index.vue'),
+        meta: { icon: 'lucide:download', title: 'navigation.ExportTaskManagement' },
+      },
+      {
+        name: 'QueueManagement',
+        path: '/system/queue',
+        component: () => import('#/views/system/queue/index.vue'),
+        meta: { icon: 'lucide:list-restart', title: 'navigation.QueueManagement' },
       },
     ],
   },

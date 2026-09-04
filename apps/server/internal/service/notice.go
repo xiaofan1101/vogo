@@ -175,7 +175,7 @@ func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
 		if err := dao.AdminNotice.Ctx(ctx).TX(tx).
 			Fields("id, target_type, target_ids").
 			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
-			Scan(&notice); err != nil {
+			Scan(&notice); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if notice.Id == 0 {

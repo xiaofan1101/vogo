@@ -13,6 +13,7 @@ import {
 import { $t } from '#/locales';
 
 import CronEdit from './edit.vue';
+import CronLogDrawer from './log-drawer.vue';
 
 defineOptions({ name: 'CronManagement' });
 
@@ -20,6 +21,8 @@ const loading = ref(false);
 const dataSource = ref<CronApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<CronApi.Item | undefined>();
+const logOpen = ref(false);
+const logTask = ref<CronApi.Item | undefined>();
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -38,7 +41,7 @@ const columns = computed(() => [
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 220 },
+  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);
 
 async function loadData() {
@@ -85,6 +88,11 @@ function handleAdd() {
 function handleEdit(record: CronApi.Item) {
   editRecord.value = record;
   editOpen.value = true;
+}
+
+function handleLogs(record: CronApi.Item) {
+  logTask.value = record;
+  logOpen.value = true;
 }
 
 function handleDelete(record: CronApi.Item) {
@@ -198,6 +206,14 @@ onMounted(() => {
             />
           </template>
           <template v-if="column.key === 'action'">
+            <a-button
+              v-access:code="'system:cron:log-list'"
+              size="small"
+              type="link"
+              @click="handleLogs(record)"
+            >
+              {{ $t('system.texts.logs') }}
+            </a-button>
             <a-button size="small" type="link" @click="handleRun(record)">
               {{ $t('system.texts.execute') }}
             </a-button>
@@ -213,5 +229,6 @@ onMounted(() => {
     </a-card>
 
     <CronEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    <CronLogDrawer v-model:open="logOpen" :task="logTask" />
   </div>
 </template>

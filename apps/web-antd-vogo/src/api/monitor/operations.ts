@@ -1,0 +1,204 @@
+import { requestClient } from '#/api/request';
+
+export namespace MonitorOperationsApi {
+  export type TimeRange = '1h' | '7d' | '24h' | '30d';
+
+  export interface OverviewSummary {
+    requestCount: number;
+    errorRate: number;
+    p95Ms: number;
+    slowCount: number;
+    activeMemberCount: number;
+    onlineAdminCount: number;
+    pendingTaskCount: number;
+    unavailableServices: number;
+    firingAlertCount: number;
+    telemetryDropped: number;
+  }
+
+  export interface Overview {
+    range: TimeRange;
+    since: string;
+    until: string;
+    summary: OverviewSummary;
+  }
+
+  export interface RequestTrendItem {
+    at: string;
+    requestCount: number;
+    errorCount: number;
+    errorRate: number;
+    averageMs: number;
+    p95Ms: number;
+  }
+
+  export interface ModuleItem {
+    module: string;
+    requestCount: number;
+    errorCount: number;
+    errorRate: number;
+    averageMs: number;
+    p95Ms: number;
+  }
+
+  export interface SlowRouteItem {
+    method: string;
+    route: string;
+    requestCount: number;
+    slowCount: number;
+    averageMs: number;
+    maximumMs: number;
+    p95Ms: number;
+  }
+
+  export interface HostTrendItem {
+    at: string;
+    instanceId: string;
+    available: boolean;
+    cpuPercent: number;
+    memoryPercent: number;
+    diskPercent: number;
+    processCpuPercent: number;
+    processMemory: number;
+    databaseAvailable: boolean;
+    redisAvailable: boolean;
+    message: string;
+  }
+
+  export interface AlertRuleItem {
+    id: string;
+    name: string;
+    metric: string;
+    comparator: string;
+    threshold: number;
+    windowMinutes: number;
+    consecutiveHits: number;
+    cooldownSeconds: number;
+    channels: string[];
+    receivers: string[];
+    silencedUntil: string;
+    status: number;
+    sort: number;
+    remark: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  export interface AlertDeliveryItem {
+    id: string;
+    channel: string;
+    receiverMasked: string;
+    status: string;
+    retryCount: number;
+    scheduledAt: string;
+    sentAt: string;
+    error: string;
+  }
+
+  export interface AlertIncidentItem {
+    id: string;
+    ruleId: string;
+    ruleName: string;
+    metric: string;
+    status: string;
+    currentValue: number;
+    thresholdValue: number;
+    startedAt: string;
+    lastSeenAt: string;
+    acknowledgedBy: string;
+    acknowledgedAt: string;
+    resolvedBy: string;
+    resolvedAt: string;
+    occurrenceCount: number;
+    summary: string;
+    createdAt: string;
+    updatedAt: string;
+    deliveries: AlertDeliveryItem[];
+  }
+}
+
+export function getMonitorOverviewApi(range: MonitorOperationsApi.TimeRange) {
+  return requestClient.get<MonitorOperationsApi.Overview>('/admin/monitor/overview', {
+    params: { range },
+  });
+}
+
+export function getRequestTrendApi(range: MonitorOperationsApi.TimeRange) {
+  return requestClient.get<{ items: MonitorOperationsApi.RequestTrendItem[]; range: string }>(
+    '/admin/monitor/requests/trend',
+    { params: { range } },
+  );
+}
+
+export function getRequestModulesApi(range: MonitorOperationsApi.TimeRange) {
+  return requestClient.get<{ items: MonitorOperationsApi.ModuleItem[] }>(
+    '/admin/monitor/requests/modules',
+    { params: { range } },
+  );
+}
+
+export function getSlowRoutesApi(range: MonitorOperationsApi.TimeRange) {
+  return requestClient.get<{ items: MonitorOperationsApi.SlowRouteItem[] }>(
+    '/admin/monitor/requests/slow',
+    { params: { range } },
+  );
+}
+
+export function getHostTrendApi(range: MonitorOperationsApi.TimeRange) {
+  return requestClient.get<{ items: MonitorOperationsApi.HostTrendItem[]; range: string }>(
+    '/admin/monitor/hosts/trend',
+    { params: { range } },
+  );
+}
+
+export function getAlertRuleListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MonitorOperationsApi.AlertRuleItem[]; total: number }>(
+    '/admin/monitor/alert-rules/list',
+    { params },
+  );
+}
+
+export function saveAlertRuleApi(data: Partial<MonitorOperationsApi.AlertRuleItem>) {
+  return requestClient.post<{ id: string }>('/admin/monitor/alert-rules/save', data);
+}
+
+export function deleteAlertRuleApi(id: string) {
+  return requestClient.post('/admin/monitor/alert-rules/delete', { id });
+}
+
+export function setAlertRuleStatusApi(id: string, status: number) {
+  return requestClient.post('/admin/monitor/alert-rules/status', { id, status });
+}
+
+export function silenceAlertRuleApi(id: string, until = '') {
+  return requestClient.post('/admin/monitor/alert-rules/silence', { id, until });
+}
+
+export function testAlertChannelApi(channel: string, receiver: string) {
+  return requestClient.post<{ receiverMasked: string }>('/admin/monitor/alert-rules/test-channel', {
+    channel,
+    receiver,
+  });
+}
+
+export function getAlertIncidentListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MonitorOperationsApi.AlertIncidentItem[]; total: number }>(
+    '/admin/monitor/alert-incidents/list',
+    { params },
+  );
+}
+
+export function getAlertIncidentDetailApi(id: string) {
+  return requestClient.get<{ item: MonitorOperationsApi.AlertIncidentItem }>(
+    '/admin/monitor/alert-incidents/detail',
+    { params: { id } },
+  );
+}
+
+export function acknowledgeAlertIncidentApi(id: string) {
+  return requestClient.post('/admin/monitor/alert-incidents/acknowledge', { id });
+}
+
+export function resolveAlertIncidentApi(id: string) {
+  return requestClient.post('/admin/monitor/alert-incidents/resolve', { id });
+}

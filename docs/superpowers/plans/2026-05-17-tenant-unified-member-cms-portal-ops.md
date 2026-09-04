@@ -42,6 +42,7 @@
 - Create admin frontend API and pages:
   - `apps/web-antd-vogo/src/api/member/member.ts`
   - `apps/web-antd-vogo/src/api/cms/cms.ts`
+  - `apps/web-antd-vogo/src/api/system/cron.ts`
   - `apps/web-antd-vogo/src/api/system/status.ts`
   - `apps/web-antd-vogo/src/router/routes/modules/member.ts`
   - `apps/web-antd-vogo/src/router/routes/modules/cms.ts`
@@ -53,7 +54,7 @@
   - `apps/web-antd-vogo/src/views/cms/category/index.vue`
   - `apps/web-antd-vogo/src/views/cms/article/index.vue`
   - `apps/web-antd-vogo/src/views/cms/block/index.vue`
-  - `apps/web-antd-vogo/src/views/system/cron-log/index.vue`
+  - `apps/web-antd-vogo/src/views/system/cron/log-drawer.vue`
   - `apps/web-antd-vogo/src/views/system/migration/index.vue`
   - `apps/web-antd-vogo/src/views/system/storage/index.vue`
 - Create portal app:
@@ -263,11 +264,11 @@ Create typed request wrappers for member, CMS, and system status endpoints.
 
 - [ ] **Step 2: Create route modules**
 
-Add member and CMS route modules, and attach task-log, migration-state, and storage-state pages to the existing system route module.
+Add member and CMS route modules, attach migration-state and storage-state pages to the existing system route module, and expose task logs from a row action inside the scheduled-task page instead of a standalone route.
 
 - [ ] **Step 3: Create list-oriented Ant Design Vue pages**
 
-Build dense management pages for member list, levels, points logs, login logs, categories, articles, blocks, task logs, migration state, and storage status.
+Build dense management pages for member list, levels, points logs, login logs, categories, articles, blocks, migration state, and storage status; render scheduled-task logs in an in-page drawer.
 
 - [ ] **Step 4: Verify admin app typecheck**
 

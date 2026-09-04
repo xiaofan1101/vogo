@@ -21,14 +21,23 @@ func OperLog() *sOperLog {
 // List 获取操作日志分页列表
 func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
+	var output *model.OperLogListOutput
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		output, err = s.listTx(ctx, tx, tenantId, req)
+		return err
+	})
+	return output, err
+}
 
-	dataScope, err := Role().CurrentDataScope(ctx)
+func (s *sOperLog) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
+	dataScope, err := Role().currentDataScopeTx(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 
 	buildModel := func() *gdb.Model {
-		model := dao.SysLog.Ctx(ctx).As("l").Where("l.tenant_id", tenantId)
+		model := dao.SysLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
 		if req.Title != "" {
 			model = model.Where("l.title ILIKE ?", "%"+req.Title+"%")
 		}

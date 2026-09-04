@@ -34,6 +34,18 @@ func TestTransactionsUseExplicitTX(t *testing.T) {
 	}
 }
 
+func TestQueueStatsAllowsEmptyLatestFailure(t *testing.T) {
+	source := readJobCenterServiceSource(t, "queue_ops.go")
+	for _, expected := range []string{
+		`optionalScanError(query.Clone().Fields("e.error_message AS error")`,
+		`optionalScanError(query.Clone().Fields("event.error_message AS error")`,
+	} {
+		if !strings.Contains(source, expected) {
+			t.Fatalf("empty queue must not fail while loading latest error: missing %q", expected)
+		}
+	}
+}
+
 func TestExecutionSnapshotExcludesSecretsAndDrivesAssignments(t *testing.T) {
 	execution := readJobCenterServiceSource(t, "execution.go")
 	agent := readJobCenterServiceSource(t, "agent.go")

@@ -96,7 +96,10 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			LockUpdate().
 			Scan(&user)
-		if err != nil || user.Id == 0 {
+		if err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if user.Id == 0 {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
 		}
 
@@ -250,7 +253,10 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			Fields("id, username, status, valid_from, valid_until, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&user)
-		if err != nil || user.Id == 0 {
+		if err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if user.Id == 0 {
 			return authSessionExpiredError()
 		}
 

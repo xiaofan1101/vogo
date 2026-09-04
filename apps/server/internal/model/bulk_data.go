@@ -22,4 +22,5 @@ type MemberCSVExportInput struct {
 	Keyword             string
 	Status              int
 	LevelId             int64
+	GroupId             int64
 }

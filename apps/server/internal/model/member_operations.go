@@ -1,0 +1,240 @@
+package model
+
+type MemberGroupListInput struct {
+	Page     int
+	PageSize int
+	Keyword  string
+	Status   int
+}
+
+type MemberGroupItem struct {
+	Id        int64
+	Name      string
+	Code      string
+	Status    int
+	Sort      int
+	Remark    string
+	MenuIds   []int64
+	CreatedAt string
+}
+
+type MemberGroupListOutput struct {
+	Items []MemberGroupItem
+	Total int
+}
+
+type MemberGroupSaveInput struct {
+	Id      int64
+	Name    string
+	Code    string
+	Status  int
+	Sort    int
+	Remark  string
+	MenuIds []int64
+}
+
+type MemberMenuItem struct {
+	Id        int64
+	Pid       int64
+	Name      string
+	Path      string
+	Icon      string
+	MenuType  string
+	External  bool
+	Status    int
+	Sort      int
+	Remark    string
+	CreatedAt string
+}
+
+type MemberMenuSaveInput struct {
+	Id       int64
+	Pid      int64
+	Name     string
+	Path     string
+	Icon     string
+	MenuType string
+	External bool
+	Status   int
+	Sort     int
+	Remark   string
+}
+
+type MemberBalanceAdjustInput struct {
+	MemberId int64
+	Amount   int64
+	BizNo    string
+	Reason   string
+}
+
+type MemberBalanceLogListInput struct {
+	Page       int
+	PageSize   int
+	MemberId   int64
+	ChangeType string
+}
+
+type MemberBalanceLogItem struct {
+	Id            int64
+	MemberId      int64
+	Username      string
+	ChangeType    string
+	Amount        int64
+	BeforeBalance int64
+	AfterBalance  int64
+	BizNo         string
+	Reason        string
+	CreatedBy     int64
+	CreatedAt     string
+}
+
+type MemberBalanceLogListOutput struct {
+	Items []MemberBalanceLogItem
+	Total int
+}
+
+type MemberCheckinListInput struct {
+	Page      int
+	PageSize  int
+	MemberId  int64
+	BeginDate string
+	EndDate   string
+}
+
+type MemberCheckinItem struct {
+	Id           int64
+	MemberId     int64
+	Username     string
+	CheckinDate  string
+	RewardPoints int64
+	CreatedAt    string
+}
+
+type MemberCheckinListOutput struct {
+	Items []MemberCheckinItem
+	Total int
+}
+
+type MemberNoticeListInput struct {
+	Page       int
+	PageSize   int
+	Keyword    string
+	Status     int
+	TargetType string
+}
+
+type MemberNoticeSaveInput struct {
+	Id         int64
+	Title      string
+	Content    string
+	TargetType string
+	TargetIds  []int64
+	Status     int
+	Sort       int
+	Remark     string
+}
+
+type MemberNoticeItem struct {
+	Id             int64
+	Title          string
+	Content        string
+	TargetType     string
+	TargetIds      []int64
+	Status         int
+	PublishedAt    string
+	Sort           int
+	Remark         string
+	RecipientCount int
+	ReadCount      int
+	CreatedAt      string
+	UpdatedAt      string
+}
+
+type MemberNoticeListOutput struct {
+	Items []MemberNoticeItem
+	Total int
+}
+
+type MemberNoticeRecipientInput struct {
+	Page     int
+	PageSize int
+	NoticeId int64
+	IsRead   string
+}
+
+type MemberNoticeRecipientItem struct {
+	MemberId  int64
+	Username  string
+	IsRead    bool
+	ReadAt    string
+	CreatedAt string
+}
+
+type MemberNoticeRecipientOutput struct {
+	Items []MemberNoticeRecipientItem
+	Total int
+}
+
+type MemberPortalAuthenticatedInput struct {
+	TenantId       string
+	MemberId       int64
+	Username       string
+	SessionId      string
+	SessionVersion int64
+}
+
+type MemberPortalUpdateProfileInput struct {
+	MemberPortalAuthenticatedInput
+	Phone              string
+	Email              string
+	Nickname           string
+	RealName           string
+	AvatarAttachmentId int64
+	Gender             int
+	Birthday           string
+}
+
+type MemberPortalChangePasswordInput struct {
+	MemberPortalAuthenticatedInput
+	OldPassword string
+	NewPassword string
+}
+
+type MemberPortalCheckinOutput struct {
+	CheckedIn    bool
+	CheckinDate  string
+	RewardPoints int64
+	Points       int64
+}
+
+type MemberPortalCheckinStatusOutput struct {
+	CheckedIn    bool
+	CheckinDate  string
+	RewardPoints int64
+	Points       int64
+}
+
+type MemberPortalPointsLogOutput struct {
+	Items []MemberPointsLogItem
+	Total int
+}
+
+type MemberPortalBalanceLogOutput struct {
+	Balance int64
+	Items   []MemberBalanceLogItem
+	Total   int
+}
+
+type MemberPortalNoticeItem struct {
+	Id          int64
+	Title       string
+	Content     string
+	IsRead      bool
+	ReadAt      string
+	PublishedAt string
+}
+
+type MemberPortalNoticeOutput struct {
+	Items []MemberPortalNoticeItem
+	Total int
+}

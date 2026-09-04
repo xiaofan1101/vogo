@@ -1,0 +1,199 @@
+<script lang="ts" setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+
+import {
+  acknowledgeAlertIncidentApi,
+  getAlertIncidentDetailApi,
+  getAlertIncidentListApi,
+  type MonitorOperationsApi,
+  resolveAlertIncidentApi,
+} from '#/api/monitor/operations';
+import { $t } from '#/locales';
+
+import {
+  alertIncidentStatusColor,
+  canAcknowledgeAlertIncident,
+  canResolveAlertIncident,
+} from './status';
+
+defineOptions({ name: 'MonitorAlertIncident' });
+
+const loading = ref(false);
+const detailOpen = ref(false);
+const rows = ref<MonitorOperationsApi.AlertIncidentItem[]>([]);
+const detail = ref<MonitorOperationsApi.AlertIncidentItem>();
+const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
+const search = reactive({ metric: '', status: undefined as string | undefined });
+const columns = computed(() => [
+  { dataIndex: 'ruleName', title: $t('operations.alert.rule') },
+  { dataIndex: 'metric', title: $t('operations.alert.metric') },
+  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'currentValue', title: $t('operations.alert.currentValue') },
+  { dataIndex: 'thresholdValue', title: $t('operations.alert.threshold') },
+  { dataIndex: 'occurrenceCount', title: $t('operations.alert.occurrences') },
+  { dataIndex: 'lastSeenAt', title: $t('operations.alert.lastSeenAt') },
+  { key: 'action', title: $t('operations.common.actions'), width: 240 },
+]);
+const deliveryColumns = computed(() => [
+  { dataIndex: 'channel', title: $t('operations.alert.channel') },
+  { dataIndex: 'receiverMasked', title: $t('operations.alert.receiver') },
+  { dataIndex: 'status', title: $t('operations.common.status') },
+  { dataIndex: 'retryCount', title: $t('operations.common.retryCount') },
+  { dataIndex: 'sentAt', title: $t('operations.alert.sentAt') },
+  { dataIndex: 'error', title: $t('operations.common.error') },
+]);
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const data = await getAlertIncidentListApi({
+      ...search,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    rows.value = data.items;
+    pagination.total = data.total;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function showDetail(record: MonitorOperationsApi.AlertIncidentItem) {
+  detail.value = (await getAlertIncidentDetailApi(record.id)).item;
+  detailOpen.value = true;
+}
+
+async function acknowledge(record: MonitorOperationsApi.AlertIncidentItem) {
+  await acknowledgeAlertIncidentApi(record.id);
+  await loadData();
+  if (detail.value?.id === record.id) await showDetail(record);
+}
+
+async function resolve(record: MonitorOperationsApi.AlertIncidentItem) {
+  await resolveAlertIncidentApi(record.id);
+  await loadData();
+  if (detail.value?.id === record.id) await showDetail(record);
+}
+
+onMounted(loadData);
+</script>
+
+<template>
+  <div v-access:code="'monitor:alert:list'" class="p-4">
+    <a-card :title="$t('operations.alert.incidentTitle')">
+      <a-space class="mb-4" wrap>
+        <a-input
+          v-model:value="search.metric"
+          :placeholder="$t('operations.alert.metric')"
+          allow-clear
+        />
+        <a-select
+          v-model:value="search.status"
+          :placeholder="$t('operations.common.status')"
+          allow-clear
+          style="width: 150px"
+        >
+          <a-select-option value="firing">{{ $t('operations.alert.firing') }}</a-select-option>
+          <a-select-option value="acknowledged">
+            {{ $t('operations.alert.acknowledged') }}
+          </a-select-option>
+          <a-select-option value="resolved">{{ $t('operations.alert.resolved') }}</a-select-option>
+        </a-select>
+        <a-button
+          @click="
+            pagination.current = 1;
+            loadData();
+          "
+        >
+          {{ $t('operations.common.search') }}
+        </a-button>
+        <a-button :loading="loading" @click="loadData">
+          {{ $t('operations.common.refresh') }}
+        </a-button>
+      </a-space>
+      <a-table
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="alertIncidentStatusColor(record.status)">
+              {{ record.status }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button size="small" type="link" @click="showDetail(record)">
+                {{ $t('operations.common.detail') }}
+              </a-button>
+              <a-button
+                v-if="canAcknowledgeAlertIncident(record.status)"
+                v-access:code="'monitor:alert:acknowledge'"
+                size="small"
+                type="link"
+                @click="acknowledge(record)"
+              >
+                {{ $t('operations.alert.acknowledge') }}
+              </a-button>
+              <a-button
+                v-if="canResolveAlertIncident(record.status)"
+                v-access:code="'monitor:alert:resolve'"
+                size="small"
+                type="link"
+                @click="resolve(record)"
+              >
+                {{ $t('operations.alert.resolve') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+    <a-drawer v-model:open="detailOpen" :title="$t('operations.alert.incidentDetail')" :width="720">
+      <template v-if="detail">
+        <a-descriptions bordered :column="2" size="small">
+          <a-descriptions-item :label="$t('operations.alert.rule')">
+            {{ detail.ruleName }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.common.status')">
+            <a-tag :color="alertIncidentStatusColor(detail.status)">
+              {{ detail.status }}
+            </a-tag>
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.alert.metric')">
+            {{ detail.metric }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.alert.currentValue')">
+            {{ detail.currentValue }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.alert.summary')" :span="2">
+            {{ detail.summary }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.alert.startedAt')">
+            {{ detail.startedAt }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.alert.lastSeenAt')">
+            {{ detail.lastSeenAt }}
+          </a-descriptions-item>
+        </a-descriptions>
+        <a-divider>{{ $t('operations.alert.deliveryRecords') }}</a-divider>
+        <a-table
+          :columns="deliveryColumns"
+          :data-source="detail.deliveries"
+          :pagination="false"
+          row-key="id"
+          size="small"
+        />
+      </template>
+    </a-drawer>
+  </div>
+</template>

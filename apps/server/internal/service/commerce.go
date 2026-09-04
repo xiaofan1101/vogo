@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -70,6 +71,17 @@ func Commerce() *sCommerce {
 
 func ctxUserId(ctx context.Context) int64 {
 	return bizctx.UserID(ctx)
+}
+
+func requireSingleCommerceRow(result sql.Result, message string) error {
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows != 1 {
+		return gerror.New(message)
+	}
+	return nil
 }
 
 func buildCommerceOrderNo(tenantId string, now time.Time, seq int64) string {
@@ -347,7 +359,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		Fields("id, name").
 		Where(do.Tenant{Id: req.TenantId}).
 		WhereNull("deleted_at").
-		Scan(&tenant); err != nil {
+		Scan(&tenant); err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	var tenantPackage struct {
@@ -359,7 +371,7 @@ func (s *sCommerce) OrderCreate(ctx context.Context, req *model.CommerceOrderCre
 		Fields("id, name, COALESCE(monthly_price_cents, 0) AS monthly_price_cents").
 		Where(do.TenantPackage{Id: req.PackageId}).
 		WhereNull("deleted_at").
-		Scan(&tenantPackage); err != nil {
+		Scan(&tenantPackage); err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	if tenant.Id == "" || tenantPackage.Id == "" {
@@ -439,7 +451,7 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 			  FROM public.tenant_order
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, orderId).Scan(&order); err != nil {
+		`, orderId).Scan(&order); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if order.Id == "" {
@@ -467,40 +479,55 @@ func (s *sCommerce) completeOrderPayment(ctx context.Context, orderId, provider,
 		if err != nil {
 			return err
 		}
-		affected, _ := insertResult.RowsAffected()
-		if affected == 0 {
-			return nil
+		affected, err := insertResult.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return gerror.New("支付回调标识已存在但订单尚未完成，请执行支付对账")
 		}
 
 		var tenantRow struct {
+			Id       string `json:"id"`
 			ExpireAt string `json:"expire_at"`
 		}
 		if err := tx.Ctx(ctx).Raw(`
-			SELECT COALESCE(to_char(expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at
+			SELECT id, COALESCE(to_char(expire_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '') AS expire_at
 			  FROM public.tenant
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, order.TenantId).Scan(&tenantRow); err != nil {
+		`, order.TenantId).Scan(&tenantRow); err != nil && !isNoRowsError(err) {
 			return err
+		}
+		if tenantRow.Id == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单所属租户不存在或已删除")
 		}
 		newExpireAt, err := calculateRenewExpireAt(tenantRow.ExpireAt, order.Months, now)
 		if err != nil {
 			return err
 		}
 
-		if _, err := tx.ExecContext(ctx, `
+		orderUpdateResult, err := tx.ExecContext(ctx, `
 			UPDATE public.tenant_order
 			   SET status = $1, pay_method = $2, paid_at = $3, updated_at = $3
-			 WHERE id = $4
-		`, commerceOrderStatusPaid, strings.ToLower(provider), now, order.Id); err != nil {
+			 WHERE id = $4 AND tenant_id = $5 AND status = $6 AND deleted_at IS NULL
+		`, commerceOrderStatusPaid, strings.ToLower(provider), now, order.Id, order.TenantId, commerceOrderStatusPending)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `
+		if err = requireSingleCommerceRow(orderUpdateResult, "订单状态已变化，请重新查询"); err != nil {
+			return err
+		}
+		tenantUpdateResult, err := tx.ExecContext(ctx, `
 			UPDATE public.tenant
 			   SET package_id = $1, expire_at = $2, status = $3, archive_status = 'active',
 			       purge_after = NULL, updated_by = $4, updated_at = $5
 			 WHERE id = $6 AND deleted_at IS NULL
-		`, order.PackageId, newExpireAt, consts.TenantStatusEnabled, ctxUserId(ctx), now, order.TenantId); err != nil {
+		`, order.PackageId, newExpireAt, consts.TenantStatusEnabled, ctxUserId(ctx), now, order.TenantId)
+		if err != nil {
+			return err
+		}
+		if err = requireSingleCommerceRow(tenantUpdateResult, "订单所属租户不存在或已删除"); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
@@ -542,7 +569,7 @@ func (s *sCommerce) completeOrderPaymentByOrderNo(ctx context.Context, provider,
 		Fields("id, amount_cents").
 		Where(do.TenantOrder{OrderNo: strings.TrimSpace(orderNo)}).
 		WhereNull("deleted_at").
-		Scan(&order); err != nil {
+		Scan(&order); err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -682,7 +709,7 @@ func (s *sCommerce) RefundCreate(ctx context.Context, req *model.CommerceRefundC
 		}
 	}
 	if !plan.AlreadySuccessful {
-		if err := finalizeCommerceRefund(ctx, plan.Id); err != nil {
+		if err := finalizeCommerceRefund(ctx, plan.TenantId, plan.Id); err != nil {
 			return nil, err
 		}
 	}
@@ -711,7 +738,7 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			  FROM public.tenant_order
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, plan.OrderId).Scan(&order); err != nil {
+		`, plan.OrderId).Scan(&order); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if order.Id == "" || order.Status != commerceOrderStatusPaid {
@@ -726,11 +753,11 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			Reason      string `json:"reason"`
 		}
 		if err := tx.Ctx(ctx).Raw(`
-			SELECT id, order_id, amount_cents, status, reason
-			  FROM public.tenant_refund
-			 WHERE id = $1
-			 FOR UPDATE
-		`, plan.Id).Scan(&existing); err != nil {
+				SELECT id, order_id, amount_cents, status, reason
+				  FROM public.tenant_refund
+				 WHERE id = $1 AND tenant_id = $2
+				 FOR UPDATE
+			`, plan.Id, order.TenantId).Scan(&existing); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if existing.Id != "" {
@@ -744,12 +771,13 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 		}
 
 		reserved, err := tx.Ctx(ctx).Raw(`
-			SELECT COALESCE(SUM(amount_cents), 0)
-			  FROM public.tenant_refund
-			 WHERE order_id = $1
-			   AND id <> $2
-			   AND status IN ('pending', 'success')
-		`, order.Id, plan.Id).Value()
+				SELECT COALESCE(SUM(amount_cents), 0)
+				  FROM public.tenant_refund
+				 WHERE tenant_id = $1
+				   AND order_id = $2
+				   AND id <> $3
+				   AND status IN ('pending', 'success')
+			`, order.TenantId, order.Id, plan.Id).Value()
 		if err != nil {
 			return err
 		}
@@ -762,12 +790,12 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			ProviderTradeNo string `json:"provider_trade_no"`
 		}
 		if err := tx.Ctx(ctx).Raw(`
-			SELECT provider, provider_trade_no
-			  FROM public.tenant_payment
-			 WHERE order_id = $1 AND status = 'success'
-			 ORDER BY paid_at DESC NULLS LAST, created_at DESC
-			 LIMIT 1
-		`, order.Id).Scan(&payment); err != nil {
+				SELECT provider, provider_trade_no
+				  FROM public.tenant_payment
+				 WHERE tenant_id = $1 AND order_id = $2 AND status = 'success'
+				 ORDER BY paid_at DESC NULLS LAST, created_at DESC
+				 LIMIT 1
+			`, order.TenantId, order.Id).Scan(&payment); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if strings.TrimSpace(payment.Provider) == "" {
@@ -782,12 +810,18 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 			`, plan.Id, order.TenantId, order.Id, plan.AmountCents, plan.Reason, ctxUserId(ctx), now); err != nil {
 				return err
 			}
-		} else if _, err := tx.ExecContext(ctx, `
-			UPDATE public.tenant_refund
-			   SET status = 'pending', refunded_at = NULL
-			 WHERE id = $1
-		`, plan.Id); err != nil {
-			return err
+		} else {
+			refundUpdateResult, err := tx.ExecContext(ctx, `
+				UPDATE public.tenant_refund
+				   SET status = 'pending', refunded_at = NULL
+				 WHERE id = $1 AND tenant_id = $2
+			`, plan.Id, order.TenantId)
+			if err != nil {
+				return err
+			}
+			if err = requireSingleCommerceRow(refundUpdateResult, "退款状态已变化，请重新查询"); err != nil {
+				return err
+			}
 		}
 
 		plan.TenantId = order.TenantId
@@ -801,13 +835,13 @@ func prepareCommerceRefund(ctx context.Context, req *model.CommerceRefundCreateI
 	return plan, err
 }
 
-func finalizeCommerceRefund(ctx context.Context, refundId string) error {
+func finalizeCommerceRefund(ctx context.Context, tenantId, refundId string) error {
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		result, err := tx.ExecContext(ctx, `
 			UPDATE public.tenant_refund
 			   SET status = 'success', refunded_at = $2
-			 WHERE id = $1 AND status = 'pending'
-		`, refundId, time.Now().UTC())
+			 WHERE id = $1 AND tenant_id = $3 AND status = 'pending'
+		`, refundId, time.Now().UTC(), tenantId)
 		if err != nil {
 			return err
 		}
@@ -930,7 +964,7 @@ func (s *sCommerce) PaymentCallback(ctx context.Context, req *model.CommercePaym
 		Fields("id, amount_cents").
 		Where(do.TenantOrder{Id: req.OrderId}).
 		WhereNull("deleted_at").
-		Scan(&order); err != nil {
+		Scan(&order); err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	if order.Id == "" {
@@ -986,28 +1020,30 @@ func (s *sCommerce) InvoiceList(ctx context.Context, req *model.CommerceInvoiceL
 }
 
 func (s *sCommerce) InvoiceApply(ctx context.Context, req *model.CommerceInvoiceApplyInput) (*model.CommerceInvoiceApplyOutput, error) {
-	var order struct {
-		Id          string `json:"id"`
-		TenantId    string `json:"tenant_id"`
-		AmountCents int64  `json:"amount_cents"`
-		Status      int    `json:"status"`
-	}
-	if err := dbmodel.Public(ctx, dao.TenantOrder).
-		Fields("id, tenant_id, amount_cents, status").
-		Where(do.TenantOrder{Id: req.OrderId}).
-		WhereNull("deleted_at").
-		Scan(&order); err != nil {
-		return nil, err
-	}
-	if order.Id == "" || order.Status != commerceOrderStatusPaid {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能为已支付订单申请发票")
-	}
 	id := fmt.Sprintf("%d", utility.GenID())
-	_, err := dbmodel.Public(ctx, dao.TenantInvoice).Data(do.TenantInvoice{
-		Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
-		TaxNo: req.TaxNo, AmountCents: order.AmountCents, Status: commerceInvoiceStatusApplied,
-		Remark: req.Remark, CreatedBy: ctxUserId(ctx),
-	}).Insert()
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var order struct {
+			Id          string `json:"id"`
+			TenantId    string `json:"tenant_id"`
+			AmountCents int64  `json:"amount_cents"`
+			Status      int    `json:"status"`
+		}
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).
+			Fields("id, tenant_id, amount_cents, status").
+			Where(do.TenantOrder{Id: req.OrderId}).
+			WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if order.Id == "" || order.Status != commerceOrderStatusPaid {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只能为已支付订单申请发票")
+		}
+		_, err := dbmodel.PublicTX(ctx, tx, dao.TenantInvoice).Data(do.TenantInvoice{
+			Id: id, TenantId: order.TenantId, OrderId: order.Id, Title: req.Title,
+			TaxNo: req.TaxNo, AmountCents: order.AmountCents, Status: commerceInvoiceStatusApplied,
+			Remark: req.Remark, CreatedBy: ctxUserId(ctx),
+		}).Insert()
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1033,15 +1069,16 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 	// 状态流转依赖 FOR UPDATE 与条件 CASE 更新，保留参数化 Raw SQL 以确保并发状态机原子性。
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var invoice struct {
-			Id     string `json:"id"`
-			Status string `json:"status"`
+			Id       string `json:"id"`
+			TenantId string `json:"tenant_id"`
+			Status   string `json:"status"`
 		}
 		if err := tx.Ctx(ctx).Raw(`
-			SELECT id, status
-			  FROM public.tenant_invoice
+				SELECT id, tenant_id, status
+				  FROM public.tenant_invoice
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, req.Id).Scan(&invoice); err != nil {
+		`, req.Id).Scan(&invoice); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if invoice.Id == "" {
@@ -1052,8 +1089,8 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 		}
 
 		now := time.Now().UTC()
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE public.tenant_invoice
+		updateResult, err := tx.ExecContext(ctx, `
+				UPDATE public.tenant_invoice
 			   SET status = $1,
 			       invoice_no = CASE WHEN $1 = 'issued' THEN $2 ELSE invoice_no END,
 			       issued_at = CASE WHEN $1 = 'issued' THEN $3 ELSE issued_at END,
@@ -1062,8 +1099,12 @@ func (s *sCommerce) InvoiceStatus(ctx context.Context, req *model.CommerceInvoic
 			       updated_at = $3,
 			       attachment_id = CASE WHEN $1 = 'issued' THEN $7 ELSE attachment_id END,
 			       file_url = CASE WHEN $1 = 'issued' THEN $8 ELSE file_url END
-			 WHERE id = $6 AND deleted_at IS NULL
-		`, status, invoiceNo, now, req.Remark, ctxUserId(ctx), invoice.Id, attachmentId, fileURL); err != nil {
+				 WHERE id = $6 AND tenant_id = $9 AND deleted_at IS NULL
+			`, status, invoiceNo, now, req.Remark, ctxUserId(ctx), invoice.Id, attachmentId, fileURL, invoice.TenantId)
+		if err != nil {
+			return err
+		}
+		if err = requireSingleCommerceRow(updateResult, "发票状态已变化，请重新查询"); err != nil {
 			return err
 		}
 		result.Id = invoice.Id
@@ -1112,20 +1153,6 @@ func (s *sCommerce) ContractList(ctx context.Context, req *model.CommerceContrac
 }
 
 func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContractSaveInput) (*model.CommerceContractSaveOutput, error) {
-	var order struct {
-		Id       string `json:"id"`
-		TenantId string `json:"tenant_id"`
-	}
-	if err := dbmodel.Public(ctx, dao.TenantOrder).
-		Fields("id, tenant_id").
-		Where(do.TenantOrder{Id: req.OrderId}).
-		WhereNull("deleted_at").
-		Scan(&order); err != nil {
-		return nil, err
-	}
-	if order.Id == "" {
-		return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
-	}
 	id := req.Id
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
@@ -1144,43 +1171,57 @@ func (s *sCommerce) ContractSave(ctx context.Context, req *model.CommerceContrac
 	}
 	if id == "" {
 		id = fmt.Sprintf("%d", utility.GenID())
-		_, err := dbmodel.Public(ctx, dao.TenantContract).Data(do.TenantContract{
-			Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
-			AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
-			Remark: req.Remark, CreatedBy: ctxUserId(ctx),
-		}).Insert()
-		if err != nil {
-			return nil, err
+	}
+	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var order struct {
+			Id       string `json:"id"`
+			TenantId string `json:"tenant_id"`
 		}
-	} else {
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantOrder).Fields("id, tenant_id").
+			Where(do.TenantOrder{Id: req.OrderId}).WhereNull("deleted_at").LockUpdate().Scan(&order); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if order.Id == "" {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "订单不存在")
+		}
+		if req.Id == "" {
+			_, err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).Data(do.TenantContract{
+				Id: id, TenantId: order.TenantId, OrderId: order.Id, Name: req.Name,
+				AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl, Status: status,
+				Remark: req.Remark, CreatedBy: ctxUserId(ctx),
+			}).Insert()
+			return err
+		}
+
 		var current struct {
 			Id     string `json:"id"`
 			Status string `json:"status"`
 		}
-		if err := dbmodel.Public(ctx, dao.TenantContract).
-			Fields("id, status").
-			Where(do.TenantContract{Id: id}).
-			WhereNull("deleted_at").
-			Scan(&current); err != nil {
-			return nil, err
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).Fields("id, status").
+			Where(do.TenantContract{Id: id, TenantId: order.TenantId, OrderId: order.Id}).
+			WhereNull("deleted_at").LockUpdate().Scan(&current); err != nil && !isNoRowsError(err) {
+			return err
 		}
 		if current.Id == "" {
-			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同不存在")
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "合同不存在或不属于指定订单")
 		}
 		if current.Status != commerceContractStatusDraft && current.Status != commerceContractStatusRejected {
-			return nil, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只有草稿或已驳回合同可以编辑")
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "只有草稿或已驳回合同可以编辑")
 		}
-		_, err := dbmodel.Public(ctx, dao.TenantContract).
+		updateResult, err := dbmodel.PublicTX(ctx, tx, dao.TenantContract).
 			Data(do.TenantContract{
 				Name: req.Name, AttachmentId: attachmentId, AttachmentUrl: req.AttachmentUrl,
 				Status: status, Remark: req.Remark, UpdatedBy: ctxUserId(ctx),
 			}).
-			Where(do.TenantContract{Id: id}).
-			WhereNull("deleted_at").
-			Update()
+			Where(do.TenantContract{Id: id, TenantId: order.TenantId, OrderId: order.Id}).
+			WhereNull("deleted_at").Update()
 		if err != nil {
-			return nil, err
+			return err
 		}
+		return requireSingleCommerceRow(updateResult, "合同状态已变化，请重新查询")
+	})
+	if err != nil {
+		return nil, err
 	}
 	_ = Audit().RecordPlatform(ctx, "commerce_contract", "save", id, nil, req)
 	return &model.CommerceContractSaveOutput{Id: id}, nil
@@ -1200,16 +1241,17 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		var contract struct {
 			Id            string `json:"id"`
+			TenantId      string `json:"tenant_id"`
 			Status        string `json:"status"`
 			AttachmentId  int64  `json:"attachment_id"`
 			AttachmentUrl string `json:"attachment_url"`
 		}
 		if err := tx.Ctx(ctx).Raw(`
-			SELECT id, status, attachment_id, attachment_url
+				SELECT id, tenant_id, status, attachment_id, attachment_url
 			  FROM public.tenant_contract
 			 WHERE id = $1 AND deleted_at IS NULL
 			 FOR UPDATE
-		`, req.Id).Scan(&contract); err != nil {
+		`, req.Id).Scan(&contract); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if contract.Id == "" {
@@ -1223,8 +1265,8 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 		}
 
 		now := time.Now().UTC()
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE public.tenant_contract
+		updateResult, err := tx.ExecContext(ctx, `
+				UPDATE public.tenant_contract
 			   SET status = $1,
 			       remark = $2,
 			       reviewed_by = CASE WHEN $1 IN ('approved', 'rejected') THEN $3 ELSE reviewed_by END,
@@ -1232,8 +1274,12 @@ func (s *sCommerce) ContractStatus(ctx context.Context, req *model.CommerceContr
 			       archived_at = CASE WHEN $1 = 'archived' THEN $4 ELSE archived_at END,
 			       updated_by = $3,
 			       updated_at = $4
-			 WHERE id = $5 AND deleted_at IS NULL
-		`, status, req.Remark, ctxUserId(ctx), now, contract.Id); err != nil {
+				 WHERE id = $5 AND tenant_id = $6 AND deleted_at IS NULL
+			`, status, req.Remark, ctxUserId(ctx), now, contract.Id, contract.TenantId)
+		if err != nil {
+			return err
+		}
+		if err = requireSingleCommerceRow(updateResult, "合同状态已变化，请重新查询"); err != nil {
 			return err
 		}
 		result.Id = contract.Id

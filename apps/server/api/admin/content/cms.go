@@ -35,7 +35,7 @@ type CmsCategoryEditReq struct {
 	Name   string `json:"name" v:"required#分类名称不能为空"`
 	Slug   string `json:"slug"`
 	Type   string `json:"type" d:"article"`
-	Status int    `json:"status" d:"1"`
+	Status int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort   int    `json:"sort"`
 	Remark string `json:"remark"`
 }
@@ -93,7 +93,7 @@ type CmsArticleEditReq struct {
 	Content        string `json:"content"`
 	Cover          string `json:"cover"`
 	Type           string `json:"type" d:"article"`
-	Status         int    `json:"status" d:"0"`
+	Status         int    `json:"status" d:"0" v:"in:0,1,2#状态值无效"`
 	Sort           int    `json:"sort"`
 	SeoTitle       string `json:"seoTitle"`
 	SeoKeywords    string `json:"seoKeywords"`
@@ -116,6 +116,54 @@ type CmsArticleStatusReq struct {
 }
 
 type CmsArticleStatusRes struct{}
+
+type CmsPageListReq struct {
+	g.Meta   `path:"/page/list" method:"get" tags:"页面管理" summary:"获取页面列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
+	Keyword  string `json:"keyword"`
+	Status   int    `json:"status" d:"-1"`
+}
+
+type CmsPageListRes struct {
+	Items []CmsPageItem `json:"items"`
+	Total int           `json:"total"`
+}
+
+type CmsPageItem struct {
+	Id             int64  `json:"id,string"`
+	Title          string `json:"title"`
+	Slug           string `json:"slug"`
+	Status         int    `json:"status"`
+	Sort           int    `json:"sort"`
+	SeoTitle       string `json:"seoTitle"`
+	SeoKeywords    string `json:"seoKeywords"`
+	SeoDescription string `json:"seoDescription"`
+	Remark         string `json:"remark"`
+	CreatedAt      string `json:"createdAt"`
+}
+
+type CmsPageEditReq struct {
+	g.Meta         `path:"/page/edit" method:"post" tags:"页面管理" summary:"创建或更新页面"`
+	Id             int64  `json:"id"`
+	Title          string `json:"title" v:"required|length:1,160#页面标题不能为空|页面标题长度不能超过160个字符"`
+	Slug           string `json:"slug" v:"length:0,120#页面标识长度不能超过120个字符"`
+	Status         int    `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Sort           int    `json:"sort"`
+	SeoTitle       string `json:"seoTitle"`
+	SeoKeywords    string `json:"seoKeywords"`
+	SeoDescription string `json:"seoDescription"`
+	Remark         string `json:"remark"`
+}
+
+type CmsPageEditRes struct{}
+
+type CmsPageDeleteReq struct {
+	g.Meta `path:"/page/delete" method:"post" tags:"页面管理" summary:"删除页面"`
+	Ids    []int64 `json:"ids" v:"required#请选择要删除的页面"`
+}
+
+type CmsPageDeleteRes struct{}
 
 type CmsBlockListReq struct {
 	g.Meta   `path:"/block/list" method:"get" tags:"页面区块" summary:"获取页面区块列表"`
@@ -157,7 +205,7 @@ type CmsBlockEditReq struct {
 	Image    string                 `json:"image"`
 	LinkUrl  string                 `json:"linkUrl"`
 	Extra    map[string]interface{} `json:"extra"`
-	Status   int                    `json:"status" d:"1"`
+	Status   int                    `json:"status" d:"1" v:"in:1,2#状态值无效"`
 	Sort     int                    `json:"sort"`
 }
 

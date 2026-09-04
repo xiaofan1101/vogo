@@ -50,7 +50,7 @@ func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 	})
 }
 
-func TestSystemStatusRoutesUseSystemNaming(t *testing.T) {
+func TestCronLogsUseCronRoutesAndSystemStatusKeepsOnlyStatusFeatures(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("cmd.go")
 		t.AssertNil(err)
@@ -62,7 +62,11 @@ func TestSystemStatusRoutesUseSystemNaming(t *testing.T) {
 		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Overview)`), false)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.Health)`), false)
 		t.Assert(strings.Contains(text, `group.Bind(admin.Ops.`), false)
-		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.CronLogList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Cron.LogList)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Cron.LogDetail)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Cron.LogRetry)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.Cron.LogClear)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.CronLog`), false)
 		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.MigrationList)`), true)
 		t.Assert(strings.Contains(text, `group.Bind(admin.SystemStatus.Storage)`), true)
 	})

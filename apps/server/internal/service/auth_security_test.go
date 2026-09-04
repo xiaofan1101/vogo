@@ -156,6 +156,71 @@ func TestFieldPermissionProtectsSensitiveUserFields(t *testing.T) {
 	if permissions.Allows("system:user:phone") {
 		t.Fatal("phone field should remain protected without permission")
 	}
+	if got := permissions.Mode("system:user", "email"); got != fieldPermissionEditable {
+		t.Fatalf("legacy allow-list code must remain editable, got %q", got)
+	}
+	if got := permissions.Mode("system:user", "phone"); got != fieldPermissionHidden {
+		t.Fatalf("unconfigured sensitive field must keep its hidden default, got %q", got)
+	}
+}
+
+func TestFieldPermissionUsesStrictestConfiguredMode(t *testing.T) {
+	permissions := newFieldPermissionSet([]string{
+		"member:tenant-member.points:editable",
+		"member:tenant-member.points:readonly",
+		"member:tenant-member.points:hidden",
+	})
+	if got := permissions.Mode("member:tenant-member", "points"); got != fieldPermissionHidden {
+		t.Fatalf("hidden must win across roles, got %q", got)
+	}
+	if permissions.CanView("member:tenant-member", "points") {
+		t.Fatal("hidden field must not be visible")
+	}
+	if permissions.CanEdit("member:tenant-member", "points") {
+		t.Fatal("hidden field must not be editable")
+	}
+
+	permissions = newFieldPermissionSet([]string{"member:tenant-member.points:readonly"})
+	if !permissions.CanView("member:tenant-member", "points") || permissions.CanEdit("member:tenant-member", "points") {
+		t.Fatal("readonly field must be visible but not editable")
+	}
+
+	permissions = newFieldPermissionSet([]string{"*"})
+	if !permissions.CanEdit("system:user", "phone") {
+		t.Fatal("platform super wildcard must keep all registered fields editable")
+	}
+}
+
+func TestMergeFieldPermissionsAppliesEachRoleDefaultBeforeChoosingStrictest(t *testing.T) {
+	permissions := mergeFieldPermissionSets([][]string{
+		{"system:user.email:editable", "member:tenant-member.points:editable"},
+		{"member:tenant-member.points:readonly"},
+	})
+	if got := permissions.Mode("system:user", "email"); got != fieldPermissionHidden {
+		t.Fatalf("a role without sensitive user email access must keep the merged mode hidden, got %q", got)
+	}
+	if got := permissions.Mode("member:tenant-member", "points"); got != fieldPermissionReadonly {
+		t.Fatalf("readonly must win over editable across roles, got %q", got)
+	}
+}
+
+func TestFieldPermissionWildcardDetection(t *testing.T) {
+	if !hasFieldPermissionWildcard([]string{" system:user.email:readonly ", " * "}) {
+		t.Fatal("trimmed wildcard must be detected")
+	}
+	if hasFieldPermissionWildcard([]string{"system:user.email:editable"}) {
+		t.Fatal("ordinary field permissions must not be treated as wildcard")
+	}
+}
+
+func TestValidateFieldPermissionCodesRejectsUnknownValues(t *testing.T) {
+	valid := []string{"system:user:email", "system:user.phone:readonly", "member:tenant-member.balance:hidden"}
+	if err := validateFieldPermissionCodes(valid); err != nil {
+		t.Fatalf("registered field permission codes must pass: %v", err)
+	}
+	if err := validateFieldPermissionCodes([]string{"system:user.password:editable"}); err == nil {
+		t.Fatal("unregistered field permission must be rejected")
+	}
 }
 
 func TestRequestedIDsBelongToAllowedSet(t *testing.T) {

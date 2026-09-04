@@ -1,16 +1,16 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
 import { useUserStore } from '@vben/stores';
-import { downloadFileFromBlob } from '@vben/utils';
 
 import { message, Modal } from 'ant-design-vue';
 
+import { createExportTaskApi } from '#/api/system/operations';
 import {
   type AccountEffectiveStatus,
   deleteUserApi,
-  exportUsersApi,
   getUserListApi,
   importUsersApi,
   resetUserPasswordApi,
@@ -24,6 +24,7 @@ import UserEdit from './edit.vue';
 defineOptions({ name: 'UserManagement' });
 
 const userStore = useUserStore();
+const router = useRouter();
 const loading = ref(false);
 const dataSource = ref<UserApi.Item[]>([]);
 const editOpen = ref(false);
@@ -188,13 +189,14 @@ async function handleResetPasswordSubmit() {
 async function handleExport() {
   exporting.value = true;
   try {
-    const blob = await exportUsersApi({
+    await createExportTaskApi('user', {
       effectiveStatus: searchForm.effectiveStatus,
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
     });
-    downloadFileFromBlob({ fileName: 'users.csv', source: blob });
+    message.success($t('operations.export.created'));
+    await router.push('/system/export-task');
   } finally {
     exporting.value = false;
   }
@@ -297,7 +299,11 @@ onMounted(() => {
               {{ $t('system.texts.import') }}
             </a-button>
           </a-upload>
-          <a-button v-access:code="'system:user:export'" :loading="exporting" @click="handleExport">
+          <a-button
+            v-access:code="'system:export:create'"
+            :loading="exporting"
+            @click="handleExport"
+          >
             <template #icon><IconifyIcon icon="lucide:download" /></template>
             {{ $t('system.texts.export') }}
           </a-button>

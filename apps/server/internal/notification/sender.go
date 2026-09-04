@@ -1,0 +1,192 @@
+package notification
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/mail"
+	"net/smtp"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/security/outboundhttp"
+)
+
+const maxResponseBytes = 64 * 1024
+
+func ValidateReceiver(channel, receiver string) error {
+	receiver = strings.TrimSpace(receiver)
+	if receiver == "" || strings.ContainsAny(receiver, "\r\n") {
+		return fmt.Errorf("通知接收人格式无效")
+	}
+	switch channel {
+	case "inbox":
+		id, err := strconv.ParseInt(receiver, 10, 64)
+		if err != nil || id <= 0 {
+			return fmt.Errorf("站内信接收人必须是有效用户 ID")
+		}
+	case "email":
+		address, err := mail.ParseAddress(receiver)
+		if err != nil || address.Name != "" || address.Address != receiver || !strings.Contains(receiver, "@") {
+			return fmt.Errorf("邮件接收人必须是规范邮箱地址")
+		}
+	case "webhook":
+		parsed, err := url.Parse(receiver)
+		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+			return fmt.Errorf("Webhook 必须是无用户信息和片段的 HTTPS URL")
+		}
+	default:
+		return fmt.Errorf("不支持的通知渠道")
+	}
+	return nil
+}
+
+func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload map[string]any) error {
+	if err := ValidateReceiver("webhook", receiver); err != nil {
+		return err
+	}
+	policy, err := outboundhttp.NewPolicy(nil, nil)
+	if err != nil {
+		return err
+	}
+	if err = policy.ValidateURL(ctx, receiver); err != nil {
+		return fmt.Errorf("Webhook 地址不安全")
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("Webhook 正文序列化失败")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, receiver, strings.NewReader(string(body)))
+	if err != nil {
+		return fmt.Errorf("Webhook 请求创建失败")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("User-Agent", "Vogo-Monitor/1.0")
+	request.Header.Set("Idempotency-Key", idempotencyKey)
+	response, err := outboundhttp.NewClient(policy, 10*time.Second).Do(request)
+	if err != nil {
+		return fmt.Errorf("Webhook 请求失败")
+	}
+	defer response.Body.Close()
+	read, err := io.Copy(io.Discard, io.LimitReader(response.Body, maxResponseBytes+1))
+	if err != nil || read > maxResponseBytes {
+		return fmt.Errorf("Webhook 响应读取失败")
+	}
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("Webhook 返回非成功状态码")
+	}
+	return nil
+}
+
+type smtpConfig struct {
+	Host       string
+	Port       int
+	Username   string
+	Password   string
+	From       string
+	TLSMode    string
+	ServerName string
+}
+
+func loadSMTPConfig(ctx context.Context) smtpConfig {
+	readString := func(key string) string {
+		value, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp."+key)
+		return strings.TrimSpace(value.String())
+	}
+	port, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp.port", 587)
+	return smtpConfig{Host: readString("host"), Port: port.Int(), Username: readString("username"),
+		Password: readString("password"), From: readString("from"), TLSMode: strings.ToLower(readString("tlsMode")),
+		ServerName: readString("serverName")}
+}
+
+func SendEmail(ctx context.Context, receiver, subject, content string) error {
+	if err := ValidateReceiver("email", receiver); err != nil {
+		return err
+	}
+	config := loadSMTPConfig(ctx)
+	if config.Host == "" || config.Port < 1 || config.Port > 65535 || config.From == "" ||
+		(config.TLSMode != "tls" && config.TLSMode != "starttls") || (config.Username == "") != (config.Password == "") {
+		return fmt.Errorf("SMTP 配置不完整")
+	}
+	if err := ValidateReceiver("email", config.From); err != nil {
+		return fmt.Errorf("SMTP 发件人地址无效")
+	}
+	serverName := config.ServerName
+	if serverName == "" {
+		serverName = config.Host
+	}
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName}
+	address := net.JoinHostPort(config.Host, strconv.Itoa(config.Port))
+	deadline := time.Now().Add(10 * time.Second)
+	if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
+		deadline = contextDeadline
+	}
+	var client *smtp.Client
+	if config.TLSMode == "tls" {
+		connection, err := (&tls.Dialer{Config: tlsConfig, NetDialer: &net.Dialer{Timeout: 10 * time.Second}}).DialContext(ctx, "tcp", address)
+		if err != nil {
+			return fmt.Errorf("SMTP TLS 连接失败")
+		}
+		_ = connection.SetDeadline(deadline)
+		client, err = smtp.NewClient(connection, config.Host)
+		if err != nil {
+			_ = connection.Close()
+			return fmt.Errorf("SMTP 会话创建失败")
+		}
+	} else {
+		connection, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", address)
+		if err != nil {
+			return fmt.Errorf("SMTP 连接失败")
+		}
+		_ = connection.SetDeadline(deadline)
+		client, err = smtp.NewClient(connection, config.Host)
+		if err != nil {
+			_ = connection.Close()
+			return fmt.Errorf("SMTP 会话创建失败")
+		}
+		if supported, _ := client.Extension("STARTTLS"); !supported {
+			_ = client.Close()
+			return fmt.Errorf("SMTP 服务端不支持 STARTTLS")
+		}
+		if err = client.StartTLS(tlsConfig); err != nil {
+			_ = client.Close()
+			return fmt.Errorf("SMTP STARTTLS 握手失败")
+		}
+	}
+	defer client.Close()
+	if config.Username != "" {
+		if err := client.Auth(smtp.PlainAuth("", config.Username, config.Password, config.Host)); err != nil {
+			return fmt.Errorf("SMTP 认证失败")
+		}
+	}
+	if err := client.Mail(config.From); err != nil {
+		return fmt.Errorf("SMTP 发件人被拒绝")
+	}
+	if err := client.Rcpt(receiver); err != nil {
+		return fmt.Errorf("SMTP 收件人被拒绝")
+	}
+	writer, err := client.Data()
+	if err != nil {
+		return fmt.Errorf("SMTP 邮件正文传输失败")
+	}
+	message := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n",
+		config.From, receiver, mime.QEncoding.Encode("UTF-8", subject), content)
+	if _, err = io.WriteString(writer, message); err != nil {
+		_ = writer.Close()
+		return fmt.Errorf("SMTP 邮件正文传输失败")
+	}
+	if err = writer.Close(); err != nil {
+		return fmt.Errorf("SMTP 邮件提交失败")
+	}
+	_ = client.Quit()
+	return nil
+}

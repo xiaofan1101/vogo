@@ -22,6 +22,7 @@ type PortalHomeReq struct {
 
 type PortalHomeRes struct {
 	Site     tenantv1.TenantPublicConfigRes `json:"site"`
+	Page     CmsPageItem                    `json:"page"`
 	Blocks   []CmsBlockItem                 `json:"blocks"`
 	Articles []CmsArticleItem               `json:"articles"`
 }
@@ -101,7 +102,9 @@ type PortalMemberProfileRes struct {
 	Gender             int    `json:"gender"`
 	Birthday           string `json:"birthday"`
 	LevelId            int64  `json:"levelId,string"`
+	GroupId            int64  `json:"groupId,string"`
 	Points             int64  `json:"points"`
+	Balance            int64  `json:"balance"`
 	Status             int    `json:"status"`
 	RegisterAt         string `json:"registerAt"`
 	RegisterIp         string `json:"registerIp"`

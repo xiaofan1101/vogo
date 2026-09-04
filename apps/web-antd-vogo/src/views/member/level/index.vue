@@ -135,15 +135,11 @@ onMounted(loadData);
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">
-{{
-              $t('member.common.edit')
-            }}
-</a-button>
+              {{ $t('member.common.edit') }}
+            </a-button>
             <a-button danger size="small" type="link" @click="handleDelete(record)">
-{{
-              $t('member.common.delete')
-            }}
-</a-button>
+              {{ $t('member.common.delete') }}
+            </a-button>
           </template>
         </template>
       </a-table>
@@ -177,7 +173,7 @@ onMounted(loadData);
         <a-form-item :label="$t('member.common.status')">
           <a-radio-group v-model:value="form.status">
             <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
-            <a-radio :value="0">{{ $t('member.common.disabled') }}</a-radio>
+            <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
           </a-radio-group>
         </a-form-item>
       </a-form>

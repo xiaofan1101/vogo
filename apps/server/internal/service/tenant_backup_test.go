@@ -28,15 +28,20 @@ func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
 	}
 }
 
-func TestTenantBackupFileNameUsesSafeTenantIdAndTimestamp(t *testing.T) {
+func TestTenantBackupFileNameUsesSafeTenantIdTimestampAndUniqueJobId(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		now := time.Date(2026, 5, 17, 10, 11, 12, 0, time.UTC)
 
-		name, err := tenantBackupFileName("tenant_a", now)
+		name, err := tenantBackupFileName("tenant_a", "12345", now)
 		t.AssertNil(err)
-		t.Assert(name, "tenant_a-20260517101112.json")
+		t.Assert(name, "tenant_a-20260517101112-12345.json")
+		other, err := tenantBackupFileName("tenant_a", "12346", now)
+		t.AssertNil(err)
+		t.AssertNE(name, other)
 
-		_, err = tenantBackupFileName("../tenant", now)
+		_, err = tenantBackupFileName("../tenant", "12345", now)
+		t.AssertNE(err, nil)
+		_, err = tenantBackupFileName("tenant_a", "../backup", now)
 		t.AssertNE(err, nil)
 	})
 }
@@ -45,11 +50,11 @@ func TestTenantBackupPathStaysUnderTenantDirectory(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		now := time.Date(2026, 5, 17, 10, 11, 12, 0, time.UTC)
 
-		path, err := tenantBackupPath("/var/vogo/backups", "tenant_a", now)
+		path, err := tenantBackupPath("/var/vogo/backups", "tenant_a", "12345", now)
 		t.AssertNil(err)
-		t.Assert(path, "/var/vogo/backups/tenant_a/tenant_a-20260517101112.json")
+		t.Assert(path, "/var/vogo/backups/tenant_a/tenant_a-20260517101112-12345.json")
 
-		_, err = tenantBackupPath("/var/vogo/backups", "bad/tenant", now)
+		_, err = tenantBackupPath("/var/vogo/backups", "bad/tenant", "12345", now)
 		t.AssertNE(err, nil)
 	})
 }
@@ -95,6 +100,142 @@ func TestTenantRestoreRewriterRewritesTenantIdsAndReferences(t *testing.T) {
 		t.Assert(string(roles), `[{"id":1002,"name":"管理员","tenant_id":"tenant_b"}]`)
 		t.Assert(string(userRoles), `[{"id":1003,"role_id":1002,"tenant_id":"tenant_b","user_id":1001}]`)
 	})
+}
+
+func TestTenantRestoreRewriterRewritesStrongTenantReferences(t *testing.T) {
+	seq := int64(3000)
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 {
+		seq++
+		return seq
+	})
+	tables := map[string]json.RawMessage{
+		"admin_dept":               json.RawMessage(`[{"id":11,"tenant_id":"tenant_a","pid":0}]`),
+		"admin_notice":             json.RawMessage(`[{"id":12,"tenant_id":"tenant_a"}]`),
+		"admin_user":               json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","dept_id":11}]`),
+		"admin_role":               json.RawMessage(`[{"id":14,"tenant_id":"tenant_a"}]`),
+		"admin_role_dept":          json.RawMessage(`[{"id":15,"tenant_id":"tenant_a","role_id":14,"dept_id":11}]`),
+		"admin_user_data_scope":    json.RawMessage(`[{"id":16,"tenant_id":"tenant_a","user_id":13,"dept_id":11}]`),
+		"admin_notice_recipient":   json.RawMessage(`[{"id":17,"tenant_id":"tenant_a","notice_id":12,"user_id":13}]`),
+		"cms_category":             json.RawMessage(`[{"id":21,"tenant_id":"tenant_a","pid":0},{"id":22,"tenant_id":"tenant_a","pid":21}]`),
+		"cms_article":              json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","category_id":22}]`),
+		"sys_attachment":           json.RawMessage(`[{"id":24,"tenant_id":"tenant_a"}]`),
+		"sys_export_task":          json.RawMessage(`[{"id":25,"tenant_id":"tenant_a","attachment_id":24}]`),
+		"tenant_member_level":      json.RawMessage(`[{"id":31,"tenant_id":"tenant_a"}]`),
+		"tenant_member_group":      json.RawMessage(`[{"id":32,"tenant_id":"tenant_a"}]`),
+		"tenant_member":            json.RawMessage(`[{"id":33,"tenant_id":"tenant_a","level_id":31,"group_id":32,"avatar_attachment_id":24}]`),
+		"tenant_member_points_log": json.RawMessage(`[{"id":34,"tenant_id":"tenant_a","member_id":33}]`),
+		"tenant_member_login_log":  json.RawMessage(`[{"id":35,"tenant_id":"tenant_a","member_id":33}]`),
+		"tenant_member_menu":       json.RawMessage(`[{"id":36,"tenant_id":"tenant_a","pid":0},{"id":37,"tenant_id":"tenant_a","pid":36}]`),
+		"config_app":               json.RawMessage(`[{"id":41,"tenant_id":"tenant_a","app_id":"inventory"}]`),
+		"config_environment":       json.RawMessage(`[{"id":42,"tenant_id":"tenant_a","app_id":41}]`),
+		"config_cluster":           json.RawMessage(`[{"id":43,"tenant_id":"tenant_a","environment_id":42}]`),
+		"config_namespace":         json.RawMessage(`[{"id":44,"tenant_id":"tenant_a","app_id":41,"cluster_id":43,"current_release_id":47,"current_gray_release_id":null}]`),
+		"config_namespace_link":    json.RawMessage(`[{"id":45,"tenant_id":"tenant_a","target_cluster_id":43,"source_namespace_id":44}]`),
+		"config_item":              json.RawMessage(`[{"id":46,"tenant_id":"tenant_a","namespace_id":44}]`),
+		"config_release":           json.RawMessage(`[{"id":47,"tenant_id":"tenant_a","namespace_id":44,"base_release_id":null}]`),
+		"config_release_message":   json.RawMessage(`[{"id":48,"tenant_id":"tenant_a","app_id":41,"environment_id":42,"cluster_id":43,"namespace_id":44,"release_id":47}]`),
+		"config_access_key":        json.RawMessage(`[{"id":49,"tenant_id":"tenant_a","app_id":41,"environment_id":42}]`),
+		"config_instance":          json.RawMessage(`[{"id":50,"tenant_id":"tenant_a","app_id":41,"environment_id":42}]`),
+	}
+
+	rewritten, err := rewriter.rewriteTableSet(tables, tenantScopedTableNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := func(table string, index int) map[string]interface{} {
+		return decodeTestRestoreRows(t, rewritten[table])[index]
+	}
+	assertRef := func(table string, index int, column, parentTable string, parentIndex int) {
+		t.Helper()
+		got := row(table, index)[column]
+		want := row(parentTable, parentIndex)["id"]
+		if got != want {
+			t.Fatalf("%s.%s was not rewritten: got %#v, want %#v", table, column, got, want)
+		}
+	}
+
+	assertRef("admin_role_dept", 0, "role_id", "admin_role", 0)
+	assertRef("admin_role_dept", 0, "dept_id", "admin_dept", 0)
+	assertRef("admin_user_data_scope", 0, "user_id", "admin_user", 0)
+	assertRef("admin_notice_recipient", 0, "notice_id", "admin_notice", 0)
+	assertRef("admin_notice_recipient", 0, "user_id", "admin_user", 0)
+	assertRef("cms_category", 1, "pid", "cms_category", 0)
+	assertRef("cms_article", 0, "category_id", "cms_category", 1)
+	assertRef("tenant_member", 0, "level_id", "tenant_member_level", 0)
+	assertRef("tenant_member", 0, "avatar_attachment_id", "sys_attachment", 0)
+	assertRef("sys_export_task", 0, "attachment_id", "sys_attachment", 0)
+	assertRef("tenant_member_points_log", 0, "member_id", "tenant_member", 0)
+	assertRef("tenant_member_login_log", 0, "member_id", "tenant_member", 0)
+	assertRef("tenant_member_menu", 1, "pid", "tenant_member_menu", 0)
+	assertRef("config_environment", 0, "app_id", "config_app", 0)
+	assertRef("config_cluster", 0, "environment_id", "config_environment", 0)
+	assertRef("config_namespace", 0, "cluster_id", "config_cluster", 0)
+	assertRef("config_namespace", 0, "current_release_id", "config_release", 0)
+	assertRef("config_namespace_link", 0, "source_namespace_id", "config_namespace", 0)
+	assertRef("config_item", 0, "namespace_id", "config_namespace", 0)
+	assertRef("config_release_message", 0, "release_id", "config_release", 0)
+	assertRef("config_access_key", 0, "environment_id", "config_environment", 0)
+	assertRef("config_instance", 0, "app_id", "config_app", 0)
+}
+
+func TestTenantRestoreValidatesCmsBlockNaturalPageReference(t *testing.T) {
+	missingParent := map[string]json.RawMessage{
+		"cms_page":  json.RawMessage(`[]`),
+		"cms_block": json.RawMessage(`[{"id":1,"tenant_id":"tenant_a","page_slug":"home","deleted_at":null}]`),
+	}
+	if err := validateTenantRestoreNaturalReferences(missingParent); err == nil {
+		t.Fatal("restore must reject a CMS block whose page slug is absent from the snapshot")
+	}
+	valid := map[string]json.RawMessage{
+		"cms_page":  json.RawMessage(`[{"id":2,"tenant_id":"tenant_a","slug":"home","deleted_at":null}]`),
+		"cms_block": missingParent["cms_block"],
+	}
+	if err := validateTenantRestoreNaturalReferences(valid); err != nil {
+		t.Fatalf("valid CMS page/block snapshot was rejected: %v", err)
+	}
+}
+
+func TestTenantRestoreRewriterRejectsMissingStrongParent(t *testing.T) {
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { return 4001 })
+	_, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+		"cms_article": json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","category_id":999}]`),
+	}, tenantScopedTableNames())
+	if err == nil {
+		t.Fatal("restore must reject a strong reference whose parent is absent from the snapshot")
+	}
+}
+
+func TestTenantRestoreRewriterRewritesDynamicReferences(t *testing.T) {
+	seq := int64(5000)
+	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 {
+		seq++
+		return seq
+	})
+	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
+		"admin_post":           json.RawMessage(`[{"id":11,"tenant_id":"tenant_a"}]`),
+		"admin_user":           json.RawMessage(`[{"id":12,"tenant_id":"tenant_a","dept_id":0,"post_ids":"11"}]`),
+		"auth_session_version": json.RawMessage(`[{"tenant_id":"tenant_a","principal_type":"admin","principal_id":12,"version":3}]`),
+		"admin_notice":         json.RawMessage(`[{"id":13,"tenant_id":"tenant_a","target_type":"users","target_ids":[12]}]`),
+		"tenant_member_group":  json.RawMessage(`[{"id":21,"tenant_id":"tenant_a"}]`),
+		"tenant_member":        json.RawMessage(`[{"id":22,"tenant_id":"tenant_a","level_id":null,"group_id":21,"avatar_attachment_id":null}]`),
+		"tenant_member_notice": json.RawMessage(`[{"id":23,"tenant_id":"tenant_a","target_type":"members","target_ids":[22]}]`),
+	}, tenantScopedTableNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := func(table string) map[string]interface{} { return decodeTestRestoreRows(t, rewritten[table])[0] }
+	if got, want := row("auth_session_version")["principal_id"], row("admin_user")["id"]; got != want {
+		t.Fatalf("auth session principal was not rewritten: got %#v, want %#v", got, want)
+	}
+	if got, want := row("admin_user")["post_ids"], fmt.Sprint(row("admin_post")["id"]); got != want {
+		t.Fatalf("admin user post list was not rewritten: got %#v, want %#v", got, want)
+	}
+	if got, want := row("admin_notice")["target_ids"].([]interface{})[0], row("admin_user")["id"]; got != want {
+		t.Fatalf("admin notice target was not rewritten: got %#v, want %#v", got, want)
+	}
+	if got, want := row("tenant_member_notice")["target_ids"].([]interface{})[0], row("tenant_member")["id"]; got != want {
+		t.Fatalf("member notice target was not rewritten: got %#v, want %#v", got, want)
+	}
 }
 
 func TestTenantRestoreRewriterRewritesPublicUniqueKeys(t *testing.T) {

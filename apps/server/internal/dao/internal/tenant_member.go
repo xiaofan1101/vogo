@@ -46,6 +46,8 @@ type TenantMemberColumns struct {
 	UpdatedAt          string //
 	DeletedAt          string //
 	AvatarAttachmentId string // 会员头像附件ID
+	GroupId            string //
+	Balance            string //
 }
 
 // tenantMemberColumns holds the columns for the table tenant_member.
@@ -75,6 +77,8 @@ var tenantMemberColumns = TenantMemberColumns{
 	UpdatedAt:          "updated_at",
 	DeletedAt:          "deleted_at",
 	AvatarAttachmentId: "avatar_attachment_id",
+	GroupId:            "group_id",
+	Balance:            "balance",
 }
 
 // NewTenantMemberDao creates and returns a new DAO object for table data access.

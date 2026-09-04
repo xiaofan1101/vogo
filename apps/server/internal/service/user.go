@@ -37,7 +37,7 @@ func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfil
 	if err := dao.AdminUser.Ctx(ctx).
 		Fields("id AS user_id, username, real_name, avatar, email, phone, gender").
 		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
-		Scan(profile); err != nil {
+		Scan(profile); err != nil && !isNoRowsError(err) {
 		return nil, err
 	}
 	if profile.UserId == 0 {
@@ -77,6 +77,9 @@ func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.Notificat
 		Fields("notification_preferences").
 		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
 		Scan(&row); err != nil {
+		if isNoRowsError(err) {
+			return preferences, gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		}
 		return preferences, err
 	}
 	if row.Preferences != nil {
@@ -114,7 +117,10 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 		Fields("id, username, real_name, avatar, must_change_password").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&user)
-	if err != nil || user.Id == 0 {
+	if err != nil && !isNoRowsError(err) {
+		return nil, err
+	}
+	if user.Id == 0 {
 		return nil, authSessionExpiredError()
 	}
 
@@ -263,11 +269,20 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	result := make([]model.UserItem, 0, len(items))
 	now := time.Now()
 	for _, item := range items {
-		if !fieldPermissions.Allows("system:user:email") {
+		if !fieldPermissions.CanView("system:user", "email") {
 			item.Email = ""
 		}
-		if !fieldPermissions.Allows("system:user:phone") {
+		if !fieldPermissions.CanView("system:user", "phone") {
 			item.Phone = ""
+		}
+		if !fieldPermissions.CanView("system:user", "realName") {
+			item.RealName = ""
+		}
+		if !fieldPermissions.CanView("system:user", "validFrom") {
+			item.ValidFrom = nil
+		}
+		if !fieldPermissions.CanView("system:user", "validUntil") {
+			item.ValidUntil = nil
 		}
 		roleIds, err := loadUserRoleIds(ctx, tenantId, item.Id)
 		if err != nil {
@@ -434,6 +449,26 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
+	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return err
+	}
+	if req.Id == 0 {
+		for _, check := range []struct {
+			field   string
+			changed bool
+		}{
+			{field: "email", changed: strings.TrimSpace(req.Email) != ""},
+			{field: "phone", changed: strings.TrimSpace(req.Phone) != ""},
+			{field: "realName", changed: strings.TrimSpace(req.RealName) != ""},
+			{field: "validFrom", changed: req.ValidFrom != nil},
+			{field: "validUntil", changed: req.ValidUntil != nil},
+		} {
+			if err := ensureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
+				return err
+			}
+		}
+	}
 	if err := validateOptionalPhone(req.Phone); err != nil {
 		return err
 	}
@@ -461,7 +496,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		accountAccessChanged bool
 		invalidateSessions   bool
 	)
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if req.RoleIds != nil {
 			if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
 				return err
@@ -487,18 +522,35 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			var currentAccess struct {
 				Id         int64       `json:"id"`
 				Username   string      `json:"username"`
+				RealName   string      `json:"real_name"`
+				Email      string      `json:"email"`
+				Phone      string      `json:"phone"`
 				Status     int         `json:"status"`
 				ValidFrom  *gtime.Time `json:"valid_from"`
 				ValidUntil *gtime.Time `json:"valid_until"`
 			}
 			if err := dao.AdminUser.Ctx(ctx).TX(tx).
-				Fields("id, username, status, valid_from, valid_until").
+				Fields("id, username, real_name, email, phone, status, valid_from, valid_until").
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
-				Scan(&currentAccess); err != nil {
+				Scan(&currentAccess); err != nil && !isNoRowsError(err) {
 				return err
 			}
 			if currentAccess.Id == 0 {
 				return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+			}
+			for _, check := range []struct {
+				field   string
+				changed bool
+			}{
+				{field: "email", changed: currentAccess.Email != req.Email},
+				{field: "phone", changed: currentAccess.Phone != req.Phone},
+				{field: "realName", changed: currentAccess.RealName != req.RealName},
+				{field: "validFrom", changed: !sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom)},
+				{field: "validUntil", changed: !sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil)},
+			} {
+				if err := ensureFieldWritable(fieldPermissions, "system:user", check.field, check.changed); err != nil {
+					return err
+				}
 			}
 			currentRoleIds, err := loadUserRoleIds(ctx, tenantId, req.Id)
 			if err != nil {
@@ -748,7 +800,7 @@ func platformSuperAdminRoleId(ctx context.Context, tenantId string, lock bool) (
 	if lock {
 		model = model.LockUpdate()
 	}
-	if err := model.Scan(&row); err != nil {
+	if err := model.Scan(&row); err != nil && !isNoRowsError(err) {
 		return 0, err
 	}
 	if row.Id == 0 {
@@ -861,7 +913,7 @@ func loadUserProtectionState(ctx context.Context, tenantId string, userId int64,
 	if lock {
 		model = model.LockUpdate()
 	}
-	if err := model.Scan(&state); err != nil {
+	if err := model.Scan(&state); err != nil && !isNoRowsError(err) {
 		return userProtectionState{}, err
 	}
 	if state.Id == 0 {
@@ -1089,7 +1141,7 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 			Fields("id, password").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			LockUpdate().
-			Scan(&user); err != nil {
+			Scan(&user); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if user.Id == 0 {

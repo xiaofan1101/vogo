@@ -45,6 +45,17 @@
 | `POST` | `/api/v1/admin/cms/category/delete` | `cms:category:delete` |
 | `POST` | `/api/v1/admin/cms/category/edit` | `create=cms:category:add; update=cms:category:edit` |
 | `GET` | `/api/v1/admin/cms/category/list` | `cms:category:list` |
+| `POST` | `/api/v1/admin/cms/doc/category/delete` | `cms:doc:delete` |
+| `GET` | `/api/v1/admin/cms/doc/category/list` | `cms:doc:list` |
+| `POST` | `/api/v1/admin/cms/doc/category/save` | `create=cms:doc:add; update=cms:doc:edit` |
+| `POST` | `/api/v1/admin/cms/doc/delete` | `cms:doc:delete` |
+| `GET` | `/api/v1/admin/cms/doc/list` | `cms:doc:list` |
+| `POST` | `/api/v1/admin/cms/doc/save` | `create=cms:doc:add; update=cms:doc:edit` |
+| `POST` | `/api/v1/admin/cms/doc/status` | `cms:doc:publish` |
+| `GET` | `/api/v1/admin/cms/doc/tree` | `cms:doc:list` |
+| `POST` | `/api/v1/admin/cms/page/delete` | `cms:page:delete` |
+| `POST` | `/api/v1/admin/cms/page/edit` | `create=cms:page:add; update=cms:page:edit` |
+| `GET` | `/api/v1/admin/cms/page/list` | `cms:page:list` |
 | `GET` | `/api/v1/admin/config-center/access-keys` | `config-center:access:list` |
 | `POST` | `/api/v1/admin/config-center/access-keys/create` | `config-center:access:manage` |
 | `POST` | `/api/v1/admin/config-center/access-keys/delete` | `config-center:access:manage` |
@@ -87,6 +98,10 @@
 | `POST` | `/api/v1/admin/cron/delete` | `system:cron:delete` |
 | `POST` | `/api/v1/admin/cron/edit` | `create=system:cron:add; update=system:cron:edit` |
 | `GET` | `/api/v1/admin/cron/list` | `system:cron:list` |
+| `POST` | `/api/v1/admin/cron/log/clear` | `system:cron:log-clear` |
+| `GET` | `/api/v1/admin/cron/log/detail` | `system:cron:log-list` |
+| `GET` | `/api/v1/admin/cron/log/list` | `system:cron:log-list` |
+| `POST` | `/api/v1/admin/cron/log/retry` | `system:cron:log-retry` |
 | `POST` | `/api/v1/admin/cron/run` | `system:cron:run` |
 | `POST` | `/api/v1/admin/cron/status` | `system:cron:status` |
 | `GET` | `/api/v1/admin/dashboard/stats` | `dashboard:stats:view` |
@@ -102,6 +117,12 @@
 | `POST` | `/api/v1/admin/dict-type/edit` | `create=system:dict-type:add; update=system:dict-type:edit` |
 | `GET` | `/api/v1/admin/dict-type/list` | `system:dict-type:list` |
 | `POST` | `/api/v1/admin/dict-type/status` | `system:dict-type:status` |
+| `POST` | `/api/v1/admin/export-task/cancel` | `system:export:cancel` |
+| `POST` | `/api/v1/admin/export-task/create` | `system:export:create` |
+| `GET` | `/api/v1/admin/export-task/detail` | `system:export:list` |
+| `GET` | `/api/v1/admin/export-task/download` | `system:export:download` |
+| `GET` | `/api/v1/admin/export-task/list` | `system:export:list` |
+| `POST` | `/api/v1/admin/export-task/retry` | `system:export:retry` |
 | `GET` | `/api/v1/admin/gen/column/list` | `dev:gen:list` |
 | `POST` | `/api/v1/admin/gen/delete` | `dev:gen:delete` |
 | `GET` | `/api/v1/admin/gen/detail` | `dev:gen:detail` |
@@ -140,15 +161,30 @@
 | `POST` | `/api/v1/admin/login-log/delete` | `monitor:login-log:delete` |
 | `GET` | `/api/v1/admin/login-log/list` | `monitor:login-log:list` |
 | `POST` | `/api/v1/admin/member/avatar/upload` | `member:tenant-member:add,member:tenant-member:edit` |
+| `GET` | `/api/v1/admin/member/balance-log/list` | `member:balance:list` |
+| `POST` | `/api/v1/admin/member/balance/adjust` | `member:balance:adjust` |
+| `GET` | `/api/v1/admin/member/checkin/list` | `member:checkin:list` |
 | `POST` | `/api/v1/admin/member/delete` | `member:tenant-member:delete` |
 | `POST` | `/api/v1/admin/member/edit` | `create=member:tenant-member:add; update=member:tenant-member:edit` |
 | `GET` | `/api/v1/admin/member/export` | `member:tenant-member:export` |
+| `POST` | `/api/v1/admin/member/group/delete` | `member:group:delete` |
+| `GET` | `/api/v1/admin/member/group/list` | `member:group:list` |
+| `POST` | `/api/v1/admin/member/group/save` | `create=member:group:add; update=member:group:edit` |
+| `POST` | `/api/v1/admin/member/group/set-members` | `member:group:edit` |
 | `POST` | `/api/v1/admin/member/import` | `member:tenant-member:import` |
 | `POST` | `/api/v1/admin/member/level/delete` | `member:level:delete` |
 | `POST` | `/api/v1/admin/member/level/edit` | `create=member:level:add; update=member:level:edit` |
 | `GET` | `/api/v1/admin/member/level/list` | `member:level:list,member:tenant-member:list,member:tenant-member:add,member:tenant-member:edit` |
 | `GET` | `/api/v1/admin/member/list` | `member:tenant-member:list` |
 | `GET` | `/api/v1/admin/member/login-log/list` | `member:login-log:list` |
+| `POST` | `/api/v1/admin/member/menu/delete` | `member:menu:manage` |
+| `GET` | `/api/v1/admin/member/menu/list` | `member:menu:list` |
+| `POST` | `/api/v1/admin/member/menu/save` | `member:menu:manage` |
+| `POST` | `/api/v1/admin/member/notice/delete` | `member:notice:delete` |
+| `GET` | `/api/v1/admin/member/notice/list` | `member:notice:list` |
+| `GET` | `/api/v1/admin/member/notice/recipients` | `member:notice:list` |
+| `POST` | `/api/v1/admin/member/notice/save` | `create=member:notice:add; update=member:notice:edit` |
+| `POST` | `/api/v1/admin/member/notice/status` | `member:notice:publish` |
 | `GET` | `/api/v1/admin/member/points-log/list` | `member:points-log:list` |
 | `POST` | `/api/v1/admin/member/points/adjust` | `member:tenant-member:points` |
 | `POST` | `/api/v1/admin/member/reset-password` | `member:tenant-member:reset-password` |
@@ -156,7 +192,22 @@
 | `POST` | `/api/v1/admin/menu/delete` | `system:menu:delete` |
 | `POST` | `/api/v1/admin/menu/edit` | `create=system:menu:add; update=system:menu:edit` |
 | `GET` | `/api/v1/admin/menu/list` | `system:menu:list` |
+| `POST` | `/api/v1/admin/monitor/alert-incidents/acknowledge` | `monitor:alert:acknowledge` |
+| `GET` | `/api/v1/admin/monitor/alert-incidents/detail` | `monitor:alert:list` |
+| `GET` | `/api/v1/admin/monitor/alert-incidents/list` | `monitor:alert:list` |
+| `POST` | `/api/v1/admin/monitor/alert-incidents/resolve` | `monitor:alert:resolve` |
+| `POST` | `/api/v1/admin/monitor/alert-rules/delete` | `monitor:alert-rule:manage` |
+| `GET` | `/api/v1/admin/monitor/alert-rules/list` | `monitor:alert-rule:list` |
+| `POST` | `/api/v1/admin/monitor/alert-rules/save` | `monitor:alert-rule:manage` |
+| `POST` | `/api/v1/admin/monitor/alert-rules/silence` | `monitor:alert:silence` |
+| `POST` | `/api/v1/admin/monitor/alert-rules/status` | `monitor:alert-rule:manage` |
+| `POST` | `/api/v1/admin/monitor/alert-rules/test-channel` | `monitor:alert-rule:manage` |
+| `GET` | `/api/v1/admin/monitor/hosts/trend` | `monitor:overview:view` |
 | `GET` | `/api/v1/admin/monitor/info` | `monitor:server:view` |
+| `GET` | `/api/v1/admin/monitor/overview` | `monitor:overview:view` |
+| `GET` | `/api/v1/admin/monitor/requests/modules` | `monitor:request:view` |
+| `GET` | `/api/v1/admin/monitor/requests/slow` | `monitor:request:view` |
+| `GET` | `/api/v1/admin/monitor/requests/trend` | `monitor:request:view` |
 | `POST` | `/api/v1/admin/notice/delete` | `system:notice:delete` |
 | `POST` | `/api/v1/admin/notice/edit` | `create=system:notice:add; update=system:notice:edit` |
 | `GET` | `/api/v1/admin/notice/list` | `system:notice:list` |
@@ -227,15 +278,27 @@
 | `POST` | `/api/v1/admin/post/edit` | `create=system:post:add; update=system:post:edit` |
 | `GET` | `/api/v1/admin/post/list` | `system:post:list` |
 | `POST` | `/api/v1/admin/post/status` | `system:post:edit` |
+| `POST` | `/api/v1/admin/queue/cancel` | `system:queue:cancel` |
+| `GET` | `/api/v1/admin/queue/list` | `system:queue:list` |
+| `GET` | `/api/v1/admin/queue/overview` | `system:queue:list` |
+| `POST` | `/api/v1/admin/queue/retry` | `system:queue:retry` |
 | `POST` | `/api/v1/admin/role/delete` | `system:role:delete` |
 | `POST` | `/api/v1/admin/role/edit` | `create=system:role:add; update=system:role:edit` |
+| `GET` | `/api/v1/admin/role/field-permission/catalog` | `system:role:list` |
 | `GET` | `/api/v1/admin/role/list` | `system:role:list` |
 | `GET` | `/api/v1/admin/role/menu-ids` | `system:role:list` |
 | `POST` | `/api/v1/admin/role/status` | `system:role:edit` |
-| `POST` | `/api/v1/admin/system/cron-log/clear` | `system:cron-log:clear` |
-| `GET` | `/api/v1/admin/system/cron-log/detail` | `system:cron-log:list` |
-| `GET` | `/api/v1/admin/system/cron-log/list` | `system:cron-log:list` |
-| `POST` | `/api/v1/admin/system/cron-log/retry` | `system:cron-log:retry` |
+| `GET` | `/api/v1/admin/sms/log/list` | `sms:log:list` |
+| `POST` | `/api/v1/admin/sms/preview` | `sms:template:list,sms:send` |
+| `POST` | `/api/v1/admin/sms/send` | `sms:send` |
+| `POST` | `/api/v1/admin/sms/template/delete` | `sms:template:manage` |
+| `GET` | `/api/v1/admin/sms/template/list` | `sms:template:list` |
+| `POST` | `/api/v1/admin/sms/template/save` | `sms:template:manage` |
+| `POST` | `/api/v1/admin/sms/template/status` | `sms:template:manage` |
+| `POST` | `/api/v1/admin/sms/variable/delete` | `sms:variable:manage` |
+| `GET` | `/api/v1/admin/sms/variable/list` | `sms:variable:list` |
+| `POST` | `/api/v1/admin/sms/variable/save` | `sms:variable:manage` |
+| `POST` | `/api/v1/admin/sms/variable/status` | `sms:variable:manage` |
 | `GET` | `/api/v1/admin/system/migration/list` | `system:migration:list` |
 | `GET` | `/api/v1/admin/system/storage` | `system:storage:list` |
 | `POST` | `/api/v1/admin/tenant/delete` | `tenant:delete` |

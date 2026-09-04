@@ -40,6 +40,19 @@ export namespace RoleApi {
     sort?: number;
     remark?: string;
   }
+
+  export interface FieldPermissionField {
+    code: string;
+    name: string;
+    sensitive: boolean;
+    defaultMode: 'editable' | 'hidden' | 'readonly';
+  }
+
+  export interface FieldPermissionResource {
+    code: string;
+    name: string;
+    fields: FieldPermissionField[];
+  }
 }
 
 /** 获取角色列表 */
@@ -70,4 +83,12 @@ export async function getRoleMenuIdsApi(roleId: string) {
     params: { roleId },
   });
   return response.menuIds;
+}
+
+/** 获取由后端维护的字段权限目录。 */
+export async function getFieldPermissionCatalogApi() {
+  const response = await requestClient.get<{ resources: RoleApi.FieldPermissionResource[] }>(
+    '/admin/role/field-permission/catalog',
+  );
+  return response.resources;
 }

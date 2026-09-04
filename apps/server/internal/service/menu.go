@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/errors/gcode"
+	"github.com/gogf/gf/v2/errors/gerror"
 
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
@@ -42,6 +45,78 @@ type menuRow struct {
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
 	CreatedAt  string `json:"created_at"`
+}
+
+type menuMutationState struct {
+	Id       int64  `json:"id"`
+	Pid      int64  `json:"pid"`
+	Level    int    `json:"level"`
+	TreePath string `json:"tree_path"`
+	AuthCode string `json:"auth_code"`
+	Path     string `json:"path"`
+}
+
+func loadMenuMutationStateTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (menuMutationState, error) {
+	var state menuMutationState
+	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+		Fields("id, pid, level, tree_path, auth_code, path").
+		Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+		LockUpdate().
+		Scan(&state); err != nil && !isNoRowsError(err) {
+		return menuMutationState{}, err
+	}
+	if state.Id == 0 {
+		return menuMutationState{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不存在或已删除")
+	}
+	return state, nil
+}
+
+func updateMenuDescendantPathsTx(
+	ctx context.Context,
+	tx gdb.TX,
+	tenantId string,
+	current menuMutationState,
+	newLevel int,
+	newTreePath string,
+	userId int64,
+) error {
+	oldPrefix := fmt.Sprintf("%s%d/", current.TreePath, current.Id)
+	newPrefix := fmt.Sprintf("%s%d/", newTreePath, current.Id)
+	levelDelta := newLevel - current.Level
+	if oldPrefix == newPrefix && levelDelta == 0 {
+		return nil
+	}
+
+	var descendants []menuMutationState
+	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+		Fields("id, level, tree_path").
+		Where(do.AdminMenu{TenantId: tenantId}).
+		Where("tree_path LIKE ?", oldPrefix+"%").
+		Order("id ASC").
+		LockUpdate().
+		Scan(&descendants); err != nil {
+		return err
+	}
+	for _, descendant := range descendants {
+		if !strings.HasPrefix(descendant.TreePath, oldPrefix) {
+			continue
+		}
+		result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{Id: descendant.Id, TenantId: tenantId}).
+			Data(do.AdminMenu{
+				Level:     descendant.Level + levelDelta,
+				TreePath:  newPrefix + strings.TrimPrefix(descendant.TreePath, oldPrefix),
+				UpdatedBy: userId,
+			}).
+			Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return gerror.New("菜单层级已被并发修改")
+		}
+	}
+	return nil
 }
 
 // GetAllMenus 获取当前用户的菜单树（前端动态路由用）
@@ -178,74 +253,102 @@ func (s *sMenu) Edit(ctx context.Context, req *model.MenuEditInput) error {
 	if isProtectedPlatformAuthCode(tenantId, req.AuthCode) {
 		return newProtectedPlatformPermissionError()
 	}
-
-	// 计算 level 和 tree_path
-	level := 1
-	treePath := "0/"
-	if req.Pid > 0 {
-		var parent struct {
-			Level    int    `json:"level"`
-			TreePath string `json:"tree_path"`
-		}
-		if err := dao.AdminMenu.Ctx(ctx).
-			Fields("level, tree_path").
-			Where(do.AdminMenu{Id: req.Pid, TenantId: tenantId}).
-			Scan(&parent); err != nil {
-			return err
-		}
-		level = parent.Level + 1
-		treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
+	if req.Id > 0 && req.Pid == req.Id {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不能将自身设为上级")
 	}
 
-	if req.Id > 0 {
-		_, err := dao.AdminMenu.Ctx(ctx).
-			Where(do.AdminMenu{Id: req.Id, TenantId: tenantId}).
-			Data(do.AdminMenu{
-				Pid:        req.Pid,
-				Level:      level,
-				TreePath:   treePath,
-				Name:       req.Name,
-				Title:      req.Title,
-				Path:       req.Path,
-				Component:  req.Component,
-				Icon:       req.Icon,
-				Type:       req.Type,
-				AuthCode:   req.AuthCode,
-				Redirect:   req.Redirect,
-				HideInMenu: req.HideInMenu,
-				AffixTab:   req.AffixTab,
-				Status:     req.Status,
-				Sort:       req.Sort,
-				Remark:     req.Remark,
-				UpdatedBy:  userId,
-			}).
-			Update()
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var current menuMutationState
+		if req.Id > 0 {
+			var err error
+			current, err = loadMenuMutationStateTx(ctx, tx, tenantId, req.Id)
+			if err != nil {
+				return err
+			}
+			if isProtectedPlatformMenuRow(current.AuthCode, current.Path) && tenantId != consts.DefaultTenantId {
+				return newProtectedPlatformPermissionError()
+			}
+		}
+
+		level := 1
+		treePath := "0/"
+		if req.Pid > 0 {
+			parent, err := loadMenuMutationStateTx(ctx, tx, tenantId, req.Pid)
+			if err != nil {
+				return err
+			}
+			if tenantId != consts.DefaultTenantId && isProtectedPlatformMenuRow(parent.AuthCode, parent.Path) {
+				return newProtectedPlatformPermissionError()
+			}
+			if req.Id > 0 {
+				currentPrefix := fmt.Sprintf("%s%d/", current.TreePath, current.Id)
+				if strings.HasPrefix(parent.TreePath, currentPrefix) {
+					return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不能移动到自身的下级")
+				}
+			}
+			level = parent.Level + 1
+			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
+		}
+
+		if req.Id > 0 {
+			if err := updateMenuDescendantPathsTx(ctx, tx, tenantId, current, level, treePath, userId); err != nil {
+				return err
+			}
+			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: req.Id, TenantId: tenantId}).
+				Data(do.AdminMenu{
+					Pid:        req.Pid,
+					Level:      level,
+					TreePath:   treePath,
+					Name:       req.Name,
+					Title:      req.Title,
+					Path:       req.Path,
+					Component:  req.Component,
+					Icon:       req.Icon,
+					Type:       req.Type,
+					AuthCode:   req.AuthCode,
+					Redirect:   req.Redirect,
+					HideInMenu: req.HideInMenu,
+					AffixTab:   req.AffixTab,
+					Status:     req.Status,
+					Sort:       req.Sort,
+					Remark:     req.Remark,
+					UpdatedBy:  userId,
+				}).
+				Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.New("菜单已被删除或修改")
+			}
+			return nil
+		}
+
+		id := utility.GenID()
+		_, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{
+			Id:         id,
+			TenantId:   tenantId,
+			Pid:        req.Pid,
+			Level:      level,
+			TreePath:   treePath,
+			Name:       req.Name,
+			Title:      req.Title,
+			Path:       req.Path,
+			Component:  req.Component,
+			Icon:       req.Icon,
+			Type:       req.Type,
+			AuthCode:   req.AuthCode,
+			Redirect:   req.Redirect,
+			HideInMenu: req.HideInMenu,
+			AffixTab:   req.AffixTab,
+			Status:     req.Status,
+			Sort:       req.Sort,
+			Remark:     req.Remark,
+			CreatedBy:  userId,
+		}).Insert()
 		return err
-	}
-
-	id := utility.GenID()
-	_, err := dao.AdminMenu.Ctx(ctx).Data(do.AdminMenu{
-		Id:         id,
-		TenantId:   tenantId,
-		Pid:        req.Pid,
-		Level:      level,
-		TreePath:   treePath,
-		Name:       req.Name,
-		Title:      req.Title,
-		Path:       req.Path,
-		Component:  req.Component,
-		Icon:       req.Icon,
-		Type:       req.Type,
-		AuthCode:   req.AuthCode,
-		Redirect:   req.Redirect,
-		HideInMenu: req.HideInMenu,
-		AffixTab:   req.AffixTab,
-		Status:     req.Status,
-		Sort:       req.Sort,
-		Remark:     req.Remark,
-		CreatedBy:  userId,
-	}).Insert()
-	return err
+	})
 }
 
 // Delete 删除菜单
@@ -254,20 +357,79 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	for _, id := range ids {
-		if _, err := dao.AdminMenu.Ctx(ctx).
-			Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+	menuIds := uniqueInt64s(ids)
+	if len(menuIds) == 0 {
+		return nil
+	}
+	for _, id := range menuIds {
+		if id <= 0 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单ID无效")
+		}
+	}
+
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var menus []menuMutationState
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields("id, auth_code, path").
+			Where(do.AdminMenu{TenantId: tenantId}).
+			WhereIn("id", menuIds).
+			Order("id ASC").
+			LockUpdate().
+			Scan(&menus); err != nil {
+			return err
+		}
+		if len(menus) != len(menuIds) {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单不存在或已删除")
+		}
+		for _, menu := range menus {
+			if tenantId != consts.DefaultTenantId && isProtectedPlatformMenuRow(menu.AuthCode, menu.Path) {
+				return newProtectedPlatformPermissionError()
+			}
+		}
+
+		var child struct {
+			Id int64 `json:"id"`
+		}
+		if err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Fields("id").
+			Where(do.AdminMenu{TenantId: tenantId}).
+			WhereIn("pid", menuIds).
+			WhereNotIn("id", menuIds).
+			Order("id ASC").
+			Limit(1).
+			LockUpdate().
+			Scan(&child); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if child.Id > 0 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请先删除下级菜单")
+		}
+
+		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminRoleMenu{TenantId: tenantId}).
+			WhereIn("menu_id", menuIds).
+			Delete(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{TenantId: tenantId}).
+			WhereIn("id", menuIds).
 			Data(do.AdminMenu{DeletedBy: userId}).
 			Update(); err != nil {
 			return err
 		}
-		if _, err := dao.AdminMenu.Ctx(ctx).
-			Where(do.AdminMenu{Id: id, TenantId: tenantId}).
-			Delete(); err != nil {
+		result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+			Where(do.AdminMenu{TenantId: tenantId}).
+			WhereIn("id", menuIds).
+			Delete()
+		if err != nil {
 			return err
 		}
-	}
-	return nil
+		if affected, _ := result.RowsAffected(); affected != int64(len(menuIds)) {
+			return gerror.New("菜单已被并发删除")
+		}
+		return nil
+	})
 }
 
 // GetAccessCodes 获取用户权限码（按钮权限）

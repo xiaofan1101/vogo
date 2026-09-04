@@ -253,3 +253,77 @@ func TestPaymentReconcileUsesBoundedDeterministicWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestCommerceStateTransitionsScopeWritesAndCheckAffectedRows(t *testing.T) {
+	source, err := os.ReadFile("commerce.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name     string
+		body     string
+		expected []string
+	}{
+		{
+			name: "payment",
+			body: serviceMethodBody(t, string(source), "completeOrderPayment"),
+			expected: []string{
+				"tenantRow.Id == \"\"",
+				"WHERE id = $4 AND tenant_id = $5",
+				"requireSingleCommerceRow(orderUpdateResult",
+				"requireSingleCommerceRow(tenantUpdateResult",
+			},
+		},
+		{
+			name: "refund preparation",
+			body: serviceFunctionBody(t, string(source), "prepareCommerceRefund"),
+			expected: []string{
+				"WHERE id = $1 AND tenant_id = $2",
+				"WHERE tenant_id = $1",
+				"requireSingleCommerceRow(refundUpdateResult",
+			},
+		},
+		{
+			name: "invoice",
+			body: serviceMethodBody(t, string(source), "InvoiceStatus"),
+			expected: []string{
+				"TenantId string",
+				"WHERE id = $6 AND tenant_id = $9",
+				"requireSingleCommerceRow(updateResult",
+			},
+		},
+		{
+			name: "contract",
+			body: serviceMethodBody(t, string(source), "ContractStatus"),
+			expected: []string{
+				"TenantId      string",
+				"WHERE id = $5 AND tenant_id = $6",
+				"requireSingleCommerceRow(updateResult",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, expected := range tt.expected {
+				if !strings.Contains(tt.body, expected) {
+					t.Fatalf("state transition must be tenant-scoped and verify affected rows; missing %q", expected)
+				}
+			}
+		})
+	}
+}
+
+func TestCommerceChildWritesLockOrdersInSameTransaction(t *testing.T) {
+	source, err := os.ReadFile("commerce.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{"InvoiceApply", "ContractSave"} {
+		body := serviceMethodBody(t, string(source), method)
+		for _, expected := range []string{"g.DB().Transaction", "LockUpdate()", "tenant_id"} {
+			if !strings.Contains(body, expected) {
+				t.Fatalf("%s must lock its order and write the child in one transaction; missing %q", method, expected)
+			}
+		}
+	}
+}

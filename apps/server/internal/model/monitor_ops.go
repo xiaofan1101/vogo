@@ -1,0 +1,208 @@
+package model
+
+// MonitorRangeInput limits all observability queries to a supported time range.
+type MonitorRangeInput struct {
+	Range string
+}
+
+type MonitorOverviewOutput struct {
+	Range   string
+	Since   string
+	Until   string
+	Summary MonitorOverviewSummary
+}
+
+type MonitorOverviewSummary struct {
+	RequestCount        int64
+	ErrorRate           float64
+	P95Ms               float64
+	SlowCount           int64
+	ActiveMemberCount   int64
+	OnlineAdminCount    int
+	PendingTaskCount    int64
+	UnavailableServices int
+	FiringAlertCount    int64
+	TelemetryDropped    uint64
+}
+
+type MonitorRequestTrendOutput struct {
+	Range string
+	Items []MonitorRequestTrendItem
+}
+
+type MonitorRequestTrendItem struct {
+	At           string
+	RequestCount int64
+	ErrorCount   int64
+	ErrorRate    float64
+	AverageMs    float64
+	P95Ms        float64
+}
+
+type MonitorModuleOutput struct {
+	Items []MonitorModuleItem
+}
+
+type MonitorModuleItem struct {
+	Module       string
+	RequestCount int64
+	ErrorCount   int64
+	ErrorRate    float64
+	AverageMs    float64
+	P95Ms        float64
+}
+
+type MonitorSlowRouteOutput struct {
+	Items []MonitorSlowRouteItem
+}
+
+type MonitorSlowRouteItem struct {
+	Method       string
+	Route        string
+	RequestCount int64
+	SlowCount    int64
+	AverageMs    float64
+	MaximumMs    int64
+	P95Ms        float64
+}
+
+type MonitorHostTrendOutput struct {
+	Range string
+	Items []MonitorHostTrendItem
+}
+
+type MonitorHostTrendItem struct {
+	At                string
+	InstanceId        string
+	Available         bool
+	CpuPercent        float64
+	MemoryPercent     float64
+	DiskPercent       float64
+	ProcessCpuPercent float64
+	ProcessMemory     int64
+	DatabaseAvailable bool
+	RedisAvailable    bool
+	Message           string
+}
+
+type HostInfo struct {
+	Available            bool
+	CpuPercent           float64
+	MemoryTotal          uint64
+	MemoryUsed           uint64
+	MemoryPercent        float64
+	DiskTotal            uint64
+	DiskUsed             uint64
+	DiskFree             uint64
+	DiskPercent          float64
+	NetworkReceivedBytes uint64
+	NetworkSentBytes     uint64
+	Uptime               uint64
+	Message              string
+}
+
+type ProcessInfo struct {
+	Available   bool
+	CpuPercent  float64
+	MemoryBytes uint64
+	HeapAlloc   uint64
+	HeapSys     uint64
+	Goroutines  int
+	NumGC       uint32
+	Uptime      int64
+	Message     string
+}
+
+type MonitorAlertRuleListInput struct {
+	Page     int
+	PageSize int
+	Status   int
+	Metric   string
+	Name     string
+}
+
+type MonitorAlertRuleSaveInput struct {
+	Id              int64
+	Name            string
+	Metric          string
+	Comparator      string
+	Threshold       float64
+	WindowMinutes   int
+	ConsecutiveHits int
+	CooldownSeconds int
+	Channels        []string
+	Receivers       []string
+	SilencedUntil   string
+	Status          int
+	Sort            int
+	Remark          string
+}
+
+type MonitorAlertRuleItem struct {
+	Id              int64
+	Name            string
+	Metric          string
+	Comparator      string
+	Threshold       float64
+	WindowMinutes   int
+	ConsecutiveHits int
+	CooldownSeconds int
+	Channels        []string
+	Receivers       []string
+	SilencedUntil   string
+	Status          int
+	Sort            int
+	Remark          string
+	CreatedAt       string
+	UpdatedAt       string
+}
+
+type MonitorAlertRuleListOutput struct {
+	Items []MonitorAlertRuleItem
+	Total int
+}
+
+type MonitorAlertIncidentListInput struct {
+	Page     int
+	PageSize int
+	Status   string
+	Metric   string
+	RuleId   int64
+}
+
+type MonitorAlertIncidentItem struct {
+	Id              int64
+	RuleId          int64
+	RuleName        string
+	Metric          string
+	Status          string
+	CurrentValue    float64
+	ThresholdValue  float64
+	StartedAt       string
+	LastSeenAt      string
+	AcknowledgedBy  int64
+	AcknowledgedAt  string
+	ResolvedBy      int64
+	ResolvedAt      string
+	OccurrenceCount int
+	Summary         string
+	CreatedAt       string
+	UpdatedAt       string
+	Deliveries      []MonitorAlertDeliveryItem
+}
+
+type MonitorAlertDeliveryItem struct {
+	Id             int64
+	Channel        string
+	ReceiverMasked string
+	Status         string
+	RetryCount     int
+	ScheduledAt    string
+	SentAt         string
+	Error          string
+}
+
+type MonitorAlertIncidentListOutput struct {
+	Items []MonitorAlertIncidentItem
+	Total int
+}

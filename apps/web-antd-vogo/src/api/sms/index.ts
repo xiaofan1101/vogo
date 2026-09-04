@@ -1,0 +1,108 @@
+import { requestClient } from '#/api/request';
+
+export namespace SmsApi {
+  export interface TemplateItem {
+    id: string;
+    code: string;
+    name: string;
+    content: string;
+    providerTemplateId: string;
+    signature: string;
+    status: number;
+    remark: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  export interface VariableItem {
+    id: string;
+    code: string;
+    name: string;
+    example: string;
+    status: number;
+    remark: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  export interface LogItem {
+    id: string;
+    requestId: string;
+    templateId: string;
+    templateCode: string;
+    phoneMasked: string;
+    templateSnapshot: string;
+    variables: Record<string, string>;
+    provider: string;
+    providerMessageId: string;
+    status: string;
+    error: string;
+    sentAt: string;
+    createdAt: string;
+  }
+}
+
+export function getSmsTemplateListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: SmsApi.TemplateItem[]; total: number }>(
+    '/admin/sms/template/list',
+    { params },
+  );
+}
+
+export function saveSmsTemplateApi(data: Partial<SmsApi.TemplateItem>) {
+  return requestClient.post<{ id: string }>('/admin/sms/template/save', data);
+}
+
+export function deleteSmsTemplateApi(ids: string[]) {
+  return requestClient.post('/admin/sms/template/delete', { ids });
+}
+
+export function setSmsTemplateStatusApi(id: string, status: number) {
+  return requestClient.post('/admin/sms/template/status', { id, status });
+}
+
+export function getSmsVariableListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: SmsApi.VariableItem[]; total: number }>(
+    '/admin/sms/variable/list',
+    { params },
+  );
+}
+
+export function saveSmsVariableApi(data: Partial<SmsApi.VariableItem>) {
+  return requestClient.post<{ id: string }>('/admin/sms/variable/save', data);
+}
+
+export function deleteSmsVariableApi(ids: string[]) {
+  return requestClient.post('/admin/sms/variable/delete', { ids });
+}
+
+export function setSmsVariableStatusApi(id: string, status: number) {
+  return requestClient.post('/admin/sms/variable/status', { id, status });
+}
+
+export function previewSmsApi(templateId: string, variables: Record<string, string>) {
+  return requestClient.post<{ content: string; variables: string[] }>('/admin/sms/preview', {
+    templateId,
+    variables,
+  });
+}
+
+export function sendSmsApi(
+  templateId: string,
+  requestId: string,
+  phone: string,
+  variables: Record<string, string>,
+) {
+  return requestClient.post<{ logId: string; status: string }>('/admin/sms/send', {
+    phone,
+    requestId,
+    templateId,
+    variables,
+  });
+}
+
+export function getSmsLogListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: SmsApi.LogItem[]; total: number }>('/admin/sms/log/list', {
+    params,
+  });
+}

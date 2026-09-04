@@ -15,7 +15,10 @@ export namespace MemberApi {
     birthday: string;
     levelId: string;
     levelName: string;
+    groupId: string;
+    groupName: string;
     points: number;
+    balance: number;
     status: number;
     registerAt: string;
     registerIp: string;
@@ -36,6 +39,7 @@ export namespace MemberApi {
     gender?: number;
     birthday?: string;
     levelId?: string;
+    groupId?: string;
     status?: number;
     remark?: string;
   }
@@ -94,6 +98,78 @@ export namespace MemberApi {
   export interface AvatarUploadResult {
     attachmentId: string;
     url: string;
+  }
+
+  export interface GroupItem {
+    id: string;
+    name: string;
+    code: string;
+    status: number;
+    sort: number;
+    remark: string;
+    menuIds: string[];
+    createdAt: string;
+  }
+
+  export interface MenuItem {
+    id: string;
+    pid: string;
+    name: string;
+    path: string;
+    icon: string;
+    menuType: 'link' | 'menu';
+    external: boolean;
+    status: number;
+    sort: number;
+    remark: string;
+    createdAt: string;
+  }
+
+  export interface BalanceLogItem {
+    id: string;
+    memberId: string;
+    username: string;
+    changeType: string;
+    amount: number;
+    beforeBalance: number;
+    afterBalance: number;
+    bizNo: string;
+    reason: string;
+    createdBy: string;
+    createdAt: string;
+  }
+
+  export interface CheckinItem {
+    id: string;
+    memberId: string;
+    username: string;
+    checkinDate: string;
+    rewardPoints: number;
+    createdAt: string;
+  }
+
+  export interface NoticeItem {
+    id: string;
+    title: string;
+    content: string;
+    targetType: 'all' | 'groups' | 'members';
+    targetIds: string[];
+    status: number;
+    publishedAt: string;
+    sort: number;
+    remark: string;
+    recipientCount: number;
+    readCount: number;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  export interface NoticeRecipientItem {
+    memberId: string;
+    username: string;
+    isRead: boolean;
+    readAt: string;
+    createdAt: string;
   }
 }
 
@@ -168,6 +244,89 @@ export async function getMemberPointsLogApi(params: Record<string, any>) {
 export async function getMemberLoginLogApi(params: Record<string, any>) {
   return requestClient.get<{ items: MemberApi.LoginLogItem[]; total: number }>(
     '/admin/member/login-log/list',
+    { params },
+  );
+}
+
+export function getMemberGroupListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MemberApi.GroupItem[]; total: number }>(
+    '/admin/member/group/list',
+    { params },
+  );
+}
+
+export function saveMemberGroupApi(data: Partial<MemberApi.GroupItem>) {
+  return requestClient.post<{ id: string }>('/admin/member/group/save', data);
+}
+
+export function deleteMemberGroupApi(ids: string[]) {
+  return requestClient.post('/admin/member/group/delete', { ids });
+}
+
+export function setMembersGroupApi(memberIds: string[], groupId?: string) {
+  return requestClient.post('/admin/member/group/set-members', {
+    groupId: groupId || 0,
+    memberIds,
+  });
+}
+
+export function getMemberMenuListApi() {
+  return requestClient.get<{ items: MemberApi.MenuItem[] }>('/admin/member/menu/list');
+}
+
+export function saveMemberMenuApi(data: Partial<MemberApi.MenuItem>) {
+  return requestClient.post<{ id: string }>('/admin/member/menu/save', data);
+}
+
+export function deleteMemberMenuApi(ids: string[]) {
+  return requestClient.post('/admin/member/menu/delete', { ids });
+}
+
+export function adjustMemberBalanceApi(
+  memberId: string,
+  amount: number,
+  bizNo: string,
+  reason: string,
+) {
+  return requestClient.post('/admin/member/balance/adjust', { amount, bizNo, memberId, reason });
+}
+
+export function getMemberBalanceLogApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MemberApi.BalanceLogItem[]; total: number }>(
+    '/admin/member/balance-log/list',
+    { params },
+  );
+}
+
+export function getMemberCheckinListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MemberApi.CheckinItem[]; total: number }>(
+    '/admin/member/checkin/list',
+    { params },
+  );
+}
+
+export function getMemberNoticeListApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MemberApi.NoticeItem[]; total: number }>(
+    '/admin/member/notice/list',
+    { params },
+  );
+}
+
+export function saveMemberNoticeApi(data: Partial<MemberApi.NoticeItem>) {
+  return requestClient.post<{ id: string }>('/admin/member/notice/save', data);
+}
+
+export function deleteMemberNoticeApi(ids: string[]) {
+  return requestClient.post('/admin/member/notice/delete', { ids });
+}
+
+export function setMemberNoticeStatusApi(id: string, status: number) {
+  return requestClient.post('/admin/member/notice/status', { id, status });
+}
+
+export function getMemberNoticeRecipientsApi(params: Record<string, any>) {
+  return requestClient.get<{ items: MemberApi.NoticeRecipientItem[]; total: number }>(
+    '/admin/member/notice/recipients',
     { params },
   );
 }

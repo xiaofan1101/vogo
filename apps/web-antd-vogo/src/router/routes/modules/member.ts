@@ -34,6 +34,36 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/member/login-log/index.vue'),
         meta: { icon: 'lucide:log-in', title: 'navigation.TenantMemberLoginLog' },
       },
+      {
+        name: 'TenantMemberGroup',
+        path: '/member/group',
+        component: () => import('#/views/member/group/index.vue'),
+        meta: { icon: 'lucide:users-round', title: 'navigation.TenantMemberGroup' },
+      },
+      {
+        name: 'TenantMemberBalanceLog',
+        path: '/member/balance-log',
+        component: () => import('#/views/member/balance-log/index.vue'),
+        meta: { icon: 'lucide:wallet-cards', title: 'navigation.TenantMemberBalanceLog' },
+      },
+      {
+        name: 'TenantMemberCheckin',
+        path: '/member/checkin',
+        component: () => import('#/views/member/checkin/index.vue'),
+        meta: { icon: 'lucide:calendar-check', title: 'navigation.TenantMemberCheckin' },
+      },
+      {
+        name: 'TenantMemberNotice',
+        path: '/member/notice',
+        component: () => import('#/views/member/notice/index.vue'),
+        meta: { icon: 'lucide:mail', title: 'navigation.TenantMemberNotice' },
+      },
+      {
+        name: 'TenantMemberMenu',
+        path: '/member/menu',
+        component: () => import('#/views/member/menu/index.vue'),
+        meta: { icon: 'lucide:panel-top', title: 'navigation.TenantMemberMenu' },
+      },
     ],
   },
 ];

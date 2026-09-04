@@ -27,6 +27,15 @@ func Cms() *sCms {
 	return cmsService
 }
 
+func validateCmsStatus(status int, allowed ...int) error {
+	for _, value := range allowed {
+		if status == value {
+			return nil
+		}
+	}
+	return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容状态无效")
+}
+
 func normalizeCmsSlug(slug string) string {
 	parts := strings.Fields(strings.ToLower(strings.TrimSpace(slug)))
 	return strings.Join(parts, "-")
@@ -89,46 +98,81 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 }
 
 func (s *sCms) CategoryEdit(ctx context.Context, req *model.CmsCategoryEditInput) error {
+	if err := validateCmsStatus(req.Status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Name)
-	if req.Pid > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "cms_category", "cat", req.Pid); err != nil {
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if req.Id > 0 {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_category", "cat", req.Id); err != nil {
+				return err
+			}
+			if _, err := lockCmsCategoryTx(ctx, tx, tenantId, req.Id); err != nil {
+				return err
+			}
+		}
+		if err := validateCmsCategoryParentTx(ctx, tx, tenantId, req.Pid, req.Id); err != nil {
 			return err
 		}
-	}
-	if req.Id > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "cms_category", "cat", req.Id); err != nil {
-			return err
+		data := do.CmsCategory{
+			Pid: req.Pid, Name: req.Name, Slug: slug, Type: req.Type, Status: req.Status,
+			Sort: req.Sort, Remark: req.Remark, UpdatedBy: userId,
 		}
-		_, err := dao.CmsCategory.Ctx(ctx).
-			Where(do.CmsCategory{Id: req.Id, TenantId: tenantId}).
-			Data(do.CmsCategory{
-				Pid:       req.Pid,
-				Name:      req.Name,
-				Slug:      slug,
-				Type:      req.Type,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: userId,
-			}).
-			Update()
+		if req.Id > 0 {
+			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
+				Where(do.CmsCategory{Id: req.Id, TenantId: tenantId}).Data(data).Update()
+			if err != nil {
+				return err
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容分类不存在")
+			}
+			return nil
+		}
+		data.Id, data.TenantId, data.CreatedBy = utility.GenID(), tenantId, userId
+		_, err := dao.CmsCategory.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
+	})
+}
+
+type cmsCategoryParent struct {
+	Id  int64 `json:"id"`
+	Pid int64 `json:"pid"`
+}
+
+func lockCmsCategoryTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (cmsCategoryParent, error) {
+	var category cmsCategoryParent
+	if err := dao.CmsCategory.Ctx(ctx).TX(tx).Fields("id,pid").
+		Where(do.CmsCategory{Id: id, TenantId: tenantId}).LockUpdate().Scan(&category); err != nil && !isNoRowsError(err) {
+		return cmsCategoryParent{}, err
 	}
-	_, err := dao.CmsCategory.Ctx(ctx).Data(do.CmsCategory{
-		Id:        utility.GenID(),
-		TenantId:  tenantId,
-		Pid:       req.Pid,
-		Name:      req.Name,
-		Slug:      slug,
-		Type:      req.Type,
-		Status:    req.Status,
-		Sort:      req.Sort,
-		Remark:    req.Remark,
-		CreatedBy: userId,
-	}).Insert()
-	return err
+	if category.Id == 0 {
+		return cmsCategoryParent{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容分类不存在")
+	}
+	return category, nil
+}
+
+func validateCmsCategoryParentTx(ctx context.Context, tx gdb.TX, tenantId string, parentId, categoryId int64) error {
+	for depth := 0; parentId > 0; depth++ {
+		if depth >= 64 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容分类层级过深或存在循环")
+		}
+		if categoryId > 0 && parentId == categoryId {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容分类不能形成循环")
+		}
+		parent, err := lockCmsCategoryTx(ctx, tx, tenantId, parentId)
+		if err != nil {
+			return err
+		}
+		parentId = parent.Pid
+	}
+	return nil
 }
 
 func (s *sCms) CategoryDelete(ctx context.Context, ids []int64) error {
@@ -141,17 +185,20 @@ func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) 
 }
 
 func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
+	if err := validateCmsStatus(req.Status, 0, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	slug := cmsSlugOrTitle(req.Slug, req.Title)
-	if req.CategoryId > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "cms_category", "cat", req.CategoryId); err != nil {
-			return err
-		}
-	}
-	if req.Id > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "cms_article", "a", req.Id); err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if req.CategoryId > 0 {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_category", "cat", req.CategoryId); err != nil {
+				return err
+			}
+			if _, err := lockCmsCategoryTx(ctx, tx, tenantId, req.CategoryId); err != nil {
+				return err
+			}
 		}
 		data := do.CmsArticle{
 			CategoryId:     req.CategoryId,
@@ -168,48 +215,48 @@ func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) 
 			SeoDescription: req.SeoDescription,
 			UpdatedBy:      userId,
 		}
-		if req.Status == consts.StatusEnabled {
-			var current struct {
-				PublishedAt *gtime.Time `json:"published_at"`
-			}
-			if err := dao.CmsArticle.Ctx(ctx).
-				Fields("published_at").
-				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId}).
-				Scan(&current); err != nil {
+		if req.Id > 0 {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_article", "a", req.Id); err != nil {
 				return err
 			}
-			if current.PublishedAt == nil {
+			var current struct {
+				Id          int64       `json:"id"`
+				PublishedAt *gtime.Time `json:"published_at"`
+			}
+			if err := dao.CmsArticle.Ctx(ctx).TX(tx).
+				Fields("id,published_at").
+				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId}).
+				LockUpdate().
+				Scan(&current); err != nil && !isNoRowsError(err) {
+				return err
+			}
+			if current.Id == 0 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+			}
+			if req.Status == consts.StatusEnabled && current.PublishedAt == nil {
 				data.PublishedAt = gtime.Now()
 			}
+			result, err := dao.CmsArticle.Ctx(ctx).TX(tx).
+				Where(do.CmsArticle{Id: req.Id, TenantId: tenantId}).Data(data).Update()
+			if err != nil {
+				return err
+			}
+			affected, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+			}
+			return nil
 		}
-		_, err := dao.CmsArticle.Ctx(ctx).
-			Where(do.CmsArticle{Id: req.Id, TenantId: tenantId}).
-			Data(data).
-			Update()
+		data.Id, data.TenantId, data.CreatedBy = utility.GenID(), tenantId, userId
+		if req.Status == consts.StatusEnabled {
+			data.PublishedAt = gtime.Now()
+		}
+		_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Data(data).Insert()
 		return err
-	}
-	data := do.CmsArticle{
-		Id:             utility.GenID(),
-		TenantId:       tenantId,
-		CategoryId:     req.CategoryId,
-		Title:          req.Title,
-		Slug:           slug,
-		Summary:        req.Summary,
-		Content:        req.Content,
-		Cover:          req.Cover,
-		Type:           req.Type,
-		Status:         req.Status,
-		Sort:           req.Sort,
-		SeoTitle:       req.SeoTitle,
-		SeoKeywords:    req.SeoKeywords,
-		SeoDescription: req.SeoDescription,
-		CreatedBy:      userId,
-	}
-	if req.Status == consts.StatusEnabled {
-		data.PublishedAt = gtime.Now()
-	}
-	_, err := dao.CmsArticle.Ctx(ctx).Data(data).Insert()
-	return err
+	})
 }
 
 func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
@@ -217,6 +264,9 @@ func (s *sCms) ArticleDelete(ctx context.Context, ids []int64) error {
 }
 
 func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
+	if err := validateCmsStatus(status, 0, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
 	if err := checkCreatorDataScopeAccess(ctx, "cms_article", "a", id); err != nil {
 		return err
 	}
@@ -230,6 +280,9 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 			Fields("published_at").
 			Where(do.CmsArticle{Id: id, TenantId: tenantId}).
 			Scan(&current); err != nil {
+			if isNoRowsError(err) {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
+			}
 			return err
 		}
 		if current.PublishedAt == nil {
@@ -240,6 +293,169 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 		Where(do.CmsArticle{Id: id, TenantId: tenantId}).
 		Data(data).
 		Update()
+	return err
+}
+
+func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*model.CmsPageListOutput, error) {
+	tenantId := tenantIdFromContext(ctx)
+	dataScope, err := Role().CurrentDataScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	buildModel := func() *gdb.Model {
+		pageModel := dao.CmsPage.Ctx(ctx).
+			As("p").
+			LeftJoin("admin_user creator", "creator.id = p.created_by AND creator.tenant_id = p.tenant_id AND creator.deleted_at IS NULL").
+			Where("p.tenant_id", tenantId).
+			WhereNull("p.deleted_at")
+		if req.Keyword != "" {
+			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
+			pageModel = pageModel.Where("(p.title ILIKE ? OR p.slug ILIKE ?)", keyword, keyword)
+		}
+		if req.Status >= 0 {
+			pageModel = pageModel.Where("p.status", req.Status)
+		}
+		return applyDataScopeModelCondition(pageModel, dataScopeColumns{
+			Alias:        "creator",
+			UserIdColumn: "id",
+			DeptIdColumn: "dept_id",
+		}, dataScope)
+	}
+
+	total, err := buildModel().Count()
+	if err != nil {
+		return nil, err
+	}
+	var items []model.CmsPageItem
+	if err := buildModel().
+		Fields("p.id,p.title,p.slug,p.status,p.sort,p.seo_title,p.seo_keywords,p.seo_description,p.remark,p.created_at").
+		Order("p.sort ASC,p.id ASC").
+		Limit((req.Page-1)*req.PageSize, req.PageSize).
+		Scan(&items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.CmsPageItem{}
+	}
+	return &model.CmsPageListOutput{Items: items, Total: total}, nil
+}
+
+type cmsPageIdentity struct {
+	Id   int64  `json:"id"`
+	Slug string `json:"slug"`
+}
+
+func lockCmsPageTx(ctx context.Context, tx gdb.TX, tenantId string, id int64) (cmsPageIdentity, error) {
+	var page cmsPageIdentity
+	if err := dao.CmsPage.Ctx(ctx).TX(tx).Fields("id,slug").
+		Where(do.CmsPage{Id: id, TenantId: tenantId}).WhereNull("deleted_at").
+		LockUpdate().Scan(&page); err != nil && !isNoRowsError(err) {
+		return cmsPageIdentity{}, err
+	}
+	if page.Id == 0 {
+		return cmsPageIdentity{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面不存在")
+	}
+	return page, nil
+}
+
+func lockCmsPageBySlugTx(ctx context.Context, tx gdb.TX, tenantId, slug string) (cmsPageIdentity, error) {
+	var page cmsPageIdentity
+	if err := dao.CmsPage.Ctx(ctx).TX(tx).Fields("id,slug").
+		Where(do.CmsPage{TenantId: tenantId, Slug: slug}).WhereNull("deleted_at").
+		LockUpdate().Scan(&page); err != nil && !isNoRowsError(err) {
+		return cmsPageIdentity{}, err
+	}
+	if page.Id == 0 {
+		return cmsPageIdentity{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面不存在")
+	}
+	return page, nil
+}
+
+func (s *sCms) PageEdit(ctx context.Context, req *model.CmsPageEditInput) error {
+	if err := validateCmsStatus(req.Status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	slug := cmsSlugOrTitle(req.Slug, req.Title)
+	if slug == "" {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面标识不能为空")
+	}
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		data := do.CmsPage{
+			Title: req.Title, Slug: slug, Status: req.Status, Sort: req.Sort,
+			SeoTitle: req.SeoTitle, SeoKeywords: req.SeoKeywords,
+			SeoDescription: req.SeoDescription, Remark: req.Remark, UpdatedBy: userId,
+		}
+		if req.Id == 0 {
+			data.Id, data.TenantId, data.CreatedBy = utility.GenID(), tenantId, userId
+			_, err := dao.CmsPage.Ctx(ctx).TX(tx).Data(data).Insert()
+			return err
+		}
+		if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_page", "p", req.Id); err != nil {
+			return err
+		}
+		current, err := lockCmsPageTx(ctx, tx, tenantId, req.Id)
+		if err != nil {
+			return err
+		}
+		result, err := dao.CmsPage.Ctx(ctx).TX(tx).
+			Where(do.CmsPage{Id: req.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面不存在")
+		}
+		if current.Slug != slug {
+			_, err = dao.CmsBlock.Ctx(ctx).TX(tx).
+				Where(do.CmsBlock{TenantId: tenantId, PageSlug: current.Slug}).
+				Data(do.CmsBlock{PageSlug: slug, UpdatedBy: userId}).Update()
+		}
+		return err
+	})
+}
+
+func (s *sCms) PageDelete(ctx context.Context, ids []int64) error {
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range uniqueInt64s(ids) {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_page", "p", id); err != nil {
+				return err
+			}
+			if err := deleteCmsPageTx(ctx, tx, tenantId, userId, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func deleteCmsPageTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id int64) error {
+	page, err := lockCmsPageTx(ctx, tx, tenantId, id)
+	if err != nil {
+		return err
+	}
+	blocks, err := dao.CmsBlock.Ctx(ctx).TX(tx).
+		Where(do.CmsBlock{TenantId: tenantId, PageSlug: page.Slug}).WhereNull("deleted_at").Count()
+	if err != nil {
+		return err
+	}
+	if blocks > 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面仍有区块引用，不能删除")
+	}
+	if _, err = dao.CmsPage.Ctx(ctx).TX(tx).
+		Where(do.CmsPage{Id: id, TenantId: tenantId}).
+		Data(do.CmsPage{DeletedBy: userId}).Update(); err != nil {
+		return err
+	}
+	_, err = dao.CmsPage.Ctx(ctx).TX(tx).Where(do.CmsPage{Id: id, TenantId: tenantId}).Delete()
 	return err
 }
 
@@ -290,6 +506,9 @@ func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*mo
 }
 
 func (s *sCms) BlockEdit(ctx context.Context, req *model.CmsBlockEditInput) error {
+	if err := validateCmsStatus(req.Status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	pageSlug := cmsSlugOrTitle(req.PageSlug, "home")
@@ -302,44 +521,49 @@ func (s *sCms) BlockEdit(ctx context.Context, req *model.CmsBlockEditInput) erro
 	if err != nil {
 		return err
 	}
-	if req.Id > 0 {
-		if err := checkCreatorDataScopeAccess(ctx, "cms_block", "b", req.Id); err != nil {
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if _, err := lockCmsPageBySlugTx(ctx, tx, tenantId, pageSlug); err != nil {
 			return err
 		}
-		_, err = dao.CmsBlock.Ctx(ctx).
-			Where(do.CmsBlock{Id: req.Id, TenantId: tenantId}).
-			Data(do.CmsBlock{
-				PageSlug:  pageSlug,
-				Code:      code,
-				Title:     req.Title,
-				Subtitle:  req.Subtitle,
-				Content:   req.Content,
-				Image:     req.Image,
-				LinkUrl:   req.LinkUrl,
-				Extra:     gjson.New(string(extraBytes)),
-				Status:    req.Status,
-				Sort:      req.Sort,
-				UpdatedBy: userId,
-			}).
-			Update()
-		return err
-	}
-	_, err = dao.CmsBlock.Ctx(ctx).Data(do.CmsBlock{
-		Id:        utility.GenID(),
-		TenantId:  tenantId,
-		PageSlug:  pageSlug,
-		Code:      code,
-		Title:     req.Title,
-		Subtitle:  req.Subtitle,
-		Content:   req.Content,
-		Image:     req.Image,
-		LinkUrl:   req.LinkUrl,
-		Extra:     gjson.New(string(extraBytes)),
-		Status:    req.Status,
-		Sort:      req.Sort,
-		CreatedBy: userId,
-	}).Insert()
-	return err
+		data := do.CmsBlock{
+			PageSlug: pageSlug, Code: code, Title: req.Title, Subtitle: req.Subtitle,
+			Content: req.Content, Image: req.Image, LinkUrl: req.LinkUrl,
+			Extra: gjson.New(string(extraBytes)), Status: req.Status, Sort: req.Sort,
+			UpdatedBy: userId,
+		}
+		if req.Id == 0 {
+			data.Id, data.TenantId, data.CreatedBy = utility.GenID(), tenantId, userId
+			_, err := dao.CmsBlock.Ctx(ctx).TX(tx).Data(data).Insert()
+			return err
+		}
+		if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_block", "b", req.Id); err != nil {
+			return err
+		}
+		var current struct {
+			Id int64 `json:"id"`
+		}
+		if err := dao.CmsBlock.Ctx(ctx).TX(tx).Fields("id").
+			Where(do.CmsBlock{Id: req.Id, TenantId: tenantId}).WhereNull("deleted_at").
+			LockUpdate().Scan(&current); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if current.Id == 0 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面区块不存在")
+		}
+		result, err := dao.CmsBlock.Ctx(ctx).TX(tx).
+			Where(do.CmsBlock{Id: req.Id, TenantId: tenantId}).Data(data).Update()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面区块不存在")
+		}
+		return nil
+	})
 }
 
 func (s *sCms) BlockDelete(ctx context.Context, ids []int64) error {
@@ -355,15 +579,23 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 	if err != nil {
 		return nil, err
 	}
+	var page model.CmsPageItem
 	var blocks []model.CmsBlockItem
 	var articles []model.CmsArticleItem
 	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := dao.CmsBlock.Ctx(ctx).TX(tx).
-			Fields("id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_at").
-			Where(do.CmsBlock{TenantId: site.TenantId, PageSlug: "home", Status: 1}).
-			Order("sort ASC, id ASC").
-			Scan(&blocks); err != nil {
+		if err := dao.CmsPage.Ctx(ctx).TX(tx).
+			Fields("id,title,slug,status,sort,seo_title,seo_keywords,seo_description,remark,created_at").
+			Where(do.CmsPage{TenantId: site.TenantId, Slug: "home", Status: consts.StatusEnabled}).
+			WhereNull("deleted_at").Scan(&page); err != nil && !isNoRowsError(err) {
 			return err
+		}
+		if page.Id > 0 {
+			if err := dao.CmsBlock.Ctx(ctx).TX(tx).
+				Fields("id, page_slug, code, title, subtitle, content, image, link_url, extra, status, sort, created_at").
+				Where(do.CmsBlock{TenantId: site.TenantId, PageSlug: "home", Status: consts.StatusEnabled}).
+				WhereNull("deleted_at").Order("sort ASC, id ASC").Scan(&blocks); err != nil {
+				return err
+			}
 		}
 		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", "", 0, 1, true)
 		if err != nil {
@@ -376,7 +608,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 		return nil, err
 	}
 	normalizeCmsBlockItems(blocks)
-	return &model.CmsPortalHomeOutput{Site: *site, Blocks: blocks, Articles: articles}, nil
+	return &model.CmsPortalHomeOutput{Site: *site, Page: page, Blocks: blocks, Articles: articles}, nil
 }
 
 func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArticleListInput) (*model.CmsArticleListOutput, error) {
@@ -412,9 +644,12 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 		} else {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "文章不存在")
 		}
-		return model.
+		if err := model.
 			Fields(cmsArticleListFields()).
-			Scan(&item)
+			Scan(&item); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -429,7 +664,11 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	dataScope := dataScopeContext{Scope: DataScopeAll}
 	if !publicOnly {
 		var err error
-		dataScope, err = Role().CurrentDataScope(ctx)
+		if tx != nil {
+			dataScope, err = Role().currentDataScopeTx(ctx, tx)
+		} else {
+			dataScope, err = Role().CurrentDataScope(ctx)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -503,60 +742,81 @@ func cmsArticleListFields() string {
 func (s *sCms) softDelete(ctx context.Context, table string, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
-	for _, id := range ids {
-		if err := checkCreatorDataScopeAccess(ctx, table, "target", id); err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range uniqueInt64s(ids) {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, table, "target", id); err != nil {
+				return err
+			}
+			switch table {
+			case "cms_category":
+				if err := deleteCmsCategoryTx(ctx, tx, tenantId, userId, id); err != nil {
+					return err
+				}
+			case "cms_article":
+				if err := softDeleteCmsArticleTx(ctx, tx, tenantId, userId, id); err != nil {
+					return err
+				}
+			case "cms_block":
+				if err := softDeleteCmsBlockTx(ctx, tx, tenantId, userId, id); err != nil {
+					return err
+				}
+			default:
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的数据表")
+			}
 		}
-		switch table {
-		case "cms_category":
-			if err := softDeleteCmsCategory(ctx, tenantId, userId, id); err != nil {
-				return err
-			}
-		case "cms_article":
-			if err := softDeleteCmsArticle(ctx, tenantId, userId, id); err != nil {
-				return err
-			}
-		case "cms_block":
-			if err := softDeleteCmsBlock(ctx, tenantId, userId, id); err != nil {
-				return err
-			}
-		default:
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "无效的数据表")
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
-func softDeleteCmsCategory(ctx context.Context, tenantId string, userId, id int64) error {
-	if _, err := dao.CmsCategory.Ctx(ctx).
+func deleteCmsCategoryTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id int64) error {
+	if _, err := lockCmsCategoryTx(ctx, tx, tenantId, id); err != nil {
+		return err
+	}
+	children, err := dao.CmsCategory.Ctx(ctx).TX(tx).
+		Where(do.CmsCategory{TenantId: tenantId, Pid: id}).Count()
+	if err != nil {
+		return err
+	}
+	if children > 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请先删除子分类")
+	}
+	articles, err := dao.CmsArticle.Ctx(ctx).TX(tx).
+		Where(do.CmsArticle{TenantId: tenantId, CategoryId: id}).Count()
+	if err != nil {
+		return err
+	}
+	if articles > 0 {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "分类仍有文章引用，不能删除")
+	}
+	if _, err = dao.CmsCategory.Ctx(ctx).TX(tx).
 		Where(do.CmsCategory{Id: id, TenantId: tenantId}).
 		Data(do.CmsCategory{DeletedBy: userId}).
 		Update(); err != nil {
 		return err
 	}
-	_, err := dao.CmsCategory.Ctx(ctx).Where(do.CmsCategory{Id: id, TenantId: tenantId}).Delete()
+	_, err = dao.CmsCategory.Ctx(ctx).TX(tx).Where(do.CmsCategory{Id: id, TenantId: tenantId}).Delete()
 	return err
 }
 
-func softDeleteCmsArticle(ctx context.Context, tenantId string, userId, id int64) error {
-	if _, err := dao.CmsArticle.Ctx(ctx).
+func softDeleteCmsArticleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id int64) error {
+	if _, err := dao.CmsArticle.Ctx(ctx).TX(tx).
 		Where(do.CmsArticle{Id: id, TenantId: tenantId}).
 		Data(do.CmsArticle{DeletedBy: userId}).
 		Update(); err != nil {
 		return err
 	}
-	_, err := dao.CmsArticle.Ctx(ctx).Where(do.CmsArticle{Id: id, TenantId: tenantId}).Delete()
+	_, err := dao.CmsArticle.Ctx(ctx).TX(tx).Where(do.CmsArticle{Id: id, TenantId: tenantId}).Delete()
 	return err
 }
 
-func softDeleteCmsBlock(ctx context.Context, tenantId string, userId, id int64) error {
-	if _, err := dao.CmsBlock.Ctx(ctx).
+func softDeleteCmsBlockTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id int64) error {
+	if _, err := dao.CmsBlock.Ctx(ctx).TX(tx).
 		Where(do.CmsBlock{Id: id, TenantId: tenantId}).
 		Data(do.CmsBlock{DeletedBy: userId}).
 		Update(); err != nil {
 		return err
 	}
-	_, err := dao.CmsBlock.Ctx(ctx).Where(do.CmsBlock{Id: id, TenantId: tenantId}).Delete()
+	_, err := dao.CmsBlock.Ctx(ctx).TX(tx).Where(do.CmsBlock{Id: id, TenantId: tenantId}).Delete()
 	return err
 }
 

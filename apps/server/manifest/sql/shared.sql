@@ -246,7 +246,9 @@ CREATE TABLE shared.cms_article (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_article_pkey PRIMARY KEY (id)
+    CONSTRAINT cms_article_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_cms_article_category CHECK (category_id >= 0),
+    CONSTRAINT chk_cms_article_status CHECK (status IN (0, 1, 2))
 );
 -- shared.cms_block
 CREATE TABLE shared.cms_block (
@@ -269,7 +271,9 @@ CREATE TABLE shared.cms_block (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_block_pkey PRIMARY KEY (id)
+    CONSTRAINT cms_block_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_cms_block_status CHECK (status IN (1, 2)),
+    CONSTRAINT chk_cms_block_extra CHECK (jsonb_typeof(extra) = 'object')
 );
 -- shared.cms_category
 CREATE TABLE shared.cms_category (
@@ -288,7 +292,9 @@ CREATE TABLE shared.cms_category (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_category_pkey PRIMARY KEY (id)
+    CONSTRAINT cms_category_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_cms_category_parent CHECK (pid >= 0),
+    CONSTRAINT chk_cms_category_status CHECK (status IN (1, 2))
 );
 -- shared.cms_page
 CREATE TABLE shared.cms_page (
@@ -308,7 +314,8 @@ CREATE TABLE shared.cms_page (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT cms_page_pkey PRIMARY KEY (id)
+    CONSTRAINT cms_page_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_cms_page_status CHECK (status IN (1, 2))
 );
 -- shared.gen_codes
 CREATE TABLE shared.gen_codes (
@@ -369,6 +376,34 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     created_at timestamp with time zone DEFAULT now(),
     processed_at timestamp with time zone,
     CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id)
+);
+-- shared.sys_export_task
+CREATE TABLE shared.sys_export_task (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    export_type character varying(64) NOT NULL,
+    query jsonb DEFAULT '{}'::jsonb NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    progress integer DEFAULT 0 NOT NULL,
+    row_count integer DEFAULT 0 NOT NULL,
+    file_name character varying(255) DEFAULT ''::character varying NOT NULL,
+    attachment_id bigint DEFAULT 0 NOT NULL,
+    error text DEFAULT ''::text NOT NULL,
+    expires_at timestamp with time zone,
+    started_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT sys_export_task_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sys_export_task_status CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired')),
+    CONSTRAINT chk_sys_export_task_progress CHECK (progress BETWEEN 0 AND 100),
+    CONSTRAINT chk_sys_export_task_row_count CHECK (row_count >= 0),
+    CONSTRAINT chk_sys_export_task_attachment CHECK (attachment_id >= 0),
+    CONSTRAINT chk_sys_export_task_query CHECK (jsonb_typeof(query) = 'object')
 );
 -- shared.sys_config
 CREATE TABLE shared.sys_config (
@@ -719,6 +754,107 @@ CREATE TABLE shared.sys_security_account_lock (
     deleted_at timestamp with time zone,
     CONSTRAINT sys_security_account_lock_pkey PRIMARY KEY (id)
 );
+-- shared.monitor_request_bucket
+CREATE TABLE shared.monitor_request_bucket (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    bucket_at timestamp with time zone NOT NULL,
+    method character varying(12) NOT NULL,
+    route character varying(255) NOT NULL,
+    status_class character varying(8) NOT NULL,
+    request_count bigint DEFAULT 0 NOT NULL,
+    error_count bigint DEFAULT 0 NOT NULL,
+    slow_count bigint DEFAULT 0 NOT NULL,
+    duration_sum_ms bigint DEFAULT 0 NOT NULL,
+    duration_max_ms bigint DEFAULT 0 NOT NULL,
+    duration_buckets jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT monitor_request_bucket_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_monitor_request_bucket_status_class CHECK (status_class IN ('2xx', '3xx', '4xx', '5xx')),
+    CONSTRAINT chk_monitor_request_bucket_counts CHECK (request_count >= 0 AND error_count >= 0 AND slow_count >= 0 AND duration_sum_ms >= 0 AND duration_max_ms >= 0),
+    CONSTRAINT chk_monitor_request_bucket_histogram CHECK (jsonb_typeof(duration_buckets) = 'array')
+);
+-- shared.monitor_alert_rule
+CREATE TABLE shared.monitor_alert_rule (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    name character varying(128) NOT NULL,
+    metric character varying(64) NOT NULL,
+    comparator character varying(8) DEFAULT '>='::character varying NOT NULL,
+    threshold numeric(20,4) NOT NULL,
+    window_minutes integer DEFAULT 5 NOT NULL,
+    consecutive_hits integer DEFAULT 1 NOT NULL,
+    cooldown_seconds integer DEFAULT 1800 NOT NULL,
+    channels jsonb DEFAULT '["inbox"]'::jsonb NOT NULL,
+    receivers jsonb DEFAULT '[]'::jsonb NOT NULL,
+    silenced_until timestamp with time zone,
+	current_hits integer DEFAULT 0 NOT NULL,
+	last_evaluated_at timestamp with time zone,
+	last_notified_at timestamp with time zone,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT monitor_alert_rule_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_monitor_alert_rule_metric CHECK (metric IN ('request.error_rate', 'request.p95_ms', 'host.cpu_percent', 'host.memory_percent', 'host.disk_percent', 'database.available', 'redis.available', 'telemetry.dropped')),
+    CONSTRAINT chk_monitor_alert_rule_comparator CHECK (comparator IN ('>', '>=', '<', '<=', '=', '!=')),
+    CONSTRAINT chk_monitor_alert_rule_limits CHECK (window_minutes > 0 AND consecutive_hits > 0 AND cooldown_seconds >= 0 AND current_hits >= 0),
+    CONSTRAINT chk_monitor_alert_rule_status CHECK (status IN (1, 2)),
+    CONSTRAINT chk_monitor_alert_rule_json CHECK (jsonb_typeof(channels) = 'array' AND jsonb_typeof(receivers) IN ('array', 'object'))
+);
+-- shared.monitor_alert_incident
+CREATE TABLE shared.monitor_alert_incident (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    rule_id bigint NOT NULL,
+    dedupe_key character varying(255) NOT NULL,
+    metric character varying(64) NOT NULL,
+    status character varying(24) DEFAULT 'firing'::character varying NOT NULL,
+    current_value numeric(20,4) DEFAULT 0 NOT NULL,
+    threshold_value numeric(20,4) DEFAULT 0 NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    acknowledged_by bigint,
+    acknowledged_at timestamp with time zone,
+    resolved_by bigint,
+    resolved_at timestamp with time zone,
+    occurrence_count integer DEFAULT 1 NOT NULL,
+    summary character varying(255) DEFAULT ''::character varying NOT NULL,
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT monitor_alert_incident_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_monitor_alert_incident_status CHECK (status IN ('firing', 'acknowledged', 'resolved')),
+    CONSTRAINT chk_monitor_alert_incident_occurrence CHECK (occurrence_count > 0),
+    CONSTRAINT chk_monitor_alert_incident_detail CHECK (jsonb_typeof(detail) = 'object')
+);
+-- shared.monitor_alert_delivery
+CREATE TABLE shared.monitor_alert_delivery (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    incident_id bigint NOT NULL,
+    channel character varying(16) NOT NULL,
+    receiver_ciphertext text DEFAULT ''::text NOT NULL,
+    receiver_masked character varying(255) DEFAULT ''::character varying NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
+    sent_at timestamp with time zone,
+    error text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT monitor_alert_delivery_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_monitor_alert_delivery_channel CHECK (channel IN ('inbox', 'email', 'webhook')),
+    CONSTRAINT chk_monitor_alert_delivery_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'cancelled')),
+    CONSTRAINT chk_monitor_alert_delivery_retry CHECK (retry_count >= 0)
+);
 -- shared.tenant_member
 CREATE TABLE shared.tenant_member (
     id bigint NOT NULL,
@@ -733,7 +869,9 @@ CREATE TABLE shared.tenant_member (
     gender smallint DEFAULT 0 NOT NULL,
     birthday date,
     level_id bigint,
+    group_id bigint,
     points bigint DEFAULT 0 NOT NULL,
+    balance bigint DEFAULT 0 NOT NULL,
     status smallint DEFAULT 1 NOT NULL,
     register_at timestamp with time zone DEFAULT now(),
     register_ip character varying(64) DEFAULT ''::character varying NOT NULL,
@@ -747,7 +885,12 @@ CREATE TABLE shared.tenant_member (
     deleted_at timestamp with time zone,
     avatar_attachment_id bigint,
     CONSTRAINT tenant_member_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]')
+    CONSTRAINT chk_tenant_member_user_id_format CHECK (user_id ~ '^[a-z0-9]{10}$' AND user_id ~ '[a-z]' AND user_id ~ '[0-9]'),
+    CONSTRAINT chk_tenant_member_balance_nonnegative CHECK (balance >= 0),
+    CONSTRAINT chk_tenant_member_points_nonnegative CHECK (points >= 0),
+    CONSTRAINT chk_tenant_member_gender CHECK (gender IN (0, 1, 2)),
+    CONSTRAINT chk_tenant_member_status CHECK (status IN (1, 2)),
+    CONSTRAINT chk_tenant_member_avatar CHECK (avatar_attachment_id IS NULL OR avatar_attachment_id >= 0)
 );
 -- shared.tenant_member_level
 CREATE TABLE shared.tenant_member_level (
@@ -766,7 +909,9 @@ CREATE TABLE shared.tenant_member_level (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_level_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_member_level_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_level_values CHECK (points_min >= 0 AND discount >= 0 AND discount <= 1),
+    CONSTRAINT chk_tenant_member_level_status CHECK (status IN (1, 2))
 );
 -- shared.tenant_member_login_log
 CREATE TABLE shared.tenant_member_login_log (
@@ -792,7 +937,180 @@ CREATE TABLE shared.tenant_member_points_log (
     reason character varying(255) DEFAULT ''::character varying NOT NULL,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now(),
-    CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_member_points_log_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_points_log_balance CHECK (balance >= 0)
+);
+-- shared.tenant_member_group
+CREATE TABLE shared.tenant_member_group (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    name character varying(100) NOT NULL,
+    code character varying(64) NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT tenant_member_group_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_group_status CHECK (status IN (1, 2))
+);
+-- shared.tenant_member_menu
+CREATE TABLE shared.tenant_member_menu (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    pid bigint DEFAULT 0 NOT NULL,
+    name character varying(100) NOT NULL,
+    path character varying(512) DEFAULT ''::character varying NOT NULL,
+    icon character varying(128) DEFAULT ''::character varying NOT NULL,
+    menu_type character varying(16) DEFAULT 'menu'::character varying NOT NULL,
+    external boolean DEFAULT false NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT tenant_member_menu_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_menu_type CHECK (menu_type IN ('menu', 'link')),
+    CONSTRAINT chk_tenant_member_menu_status CHECK (status IN (1, 2))
+);
+-- shared.tenant_member_group_menu
+CREATE TABLE shared.tenant_member_group_menu (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    group_id bigint NOT NULL,
+    menu_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_member_group_menu_pkey PRIMARY KEY (id)
+);
+-- shared.tenant_member_balance_log
+CREATE TABLE shared.tenant_member_balance_log (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    member_id bigint NOT NULL,
+    change_type character varying(32) DEFAULT 'adjust'::character varying NOT NULL,
+    amount bigint NOT NULL,
+    before_balance bigint NOT NULL,
+    after_balance bigint NOT NULL,
+    biz_no character varying(128) NOT NULL,
+    reason character varying(255) DEFAULT ''::character varying NOT NULL,
+    created_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_member_balance_log_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_balance_values CHECK (before_balance >= 0 AND after_balance >= 0)
+);
+-- shared.tenant_member_checkin
+CREATE TABLE shared.tenant_member_checkin (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    member_id bigint NOT NULL,
+    checkin_date date NOT NULL,
+    reward_points bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_member_checkin_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_checkin_reward CHECK (reward_points >= 0)
+);
+-- shared.tenant_member_notice
+CREATE TABLE shared.tenant_member_notice (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    title character varying(200) NOT NULL,
+    content text DEFAULT ''::text NOT NULL,
+    target_type character varying(16) DEFAULT 'all'::character varying NOT NULL,
+    target_ids jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status smallint DEFAULT 0 NOT NULL,
+    published_at timestamp with time zone,
+    sort integer DEFAULT 0 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT tenant_member_notice_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_tenant_member_notice_target CHECK (target_type IN ('all', 'groups', 'members')),
+    CONSTRAINT chk_tenant_member_notice_status CHECK (status IN (0, 1, 2)),
+    CONSTRAINT chk_tenant_member_notice_targets CHECK (jsonb_typeof(target_ids) = 'array')
+);
+-- shared.tenant_member_notice_recipient
+CREATE TABLE shared.tenant_member_notice_recipient (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    notice_id bigint NOT NULL,
+    member_id bigint NOT NULL,
+    is_read boolean DEFAULT false NOT NULL,
+    read_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT tenant_member_notice_recipient_pkey PRIMARY KEY (id)
+);
+-- shared.sms_template
+CREATE TABLE shared.sms_template (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    code character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    content text NOT NULL,
+    provider_template_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    signature character varying(64) DEFAULT ''::character varying NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT sms_template_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sms_template_status CHECK (status IN (1, 2))
+);
+-- shared.sms_variable
+CREATE TABLE shared.sms_variable (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    code character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    example character varying(255) DEFAULT ''::character varying NOT NULL,
+    status smallint DEFAULT 1 NOT NULL,
+    remark text DEFAULT ''::text NOT NULL,
+    created_by bigint,
+    updated_by bigint,
+    deleted_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT sms_variable_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sms_variable_status CHECK (status IN (1, 2))
+);
+-- shared.sms_send_log
+CREATE TABLE shared.sms_send_log (
+    id bigint NOT NULL,
+    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    request_id character varying(64) NOT NULL,
+    template_id bigint,
+    template_code character varying(64) NOT NULL,
+    phone_masked character varying(64) NOT NULL,
+    phone_hash character varying(64) NOT NULL,
+    template_snapshot text DEFAULT ''::text NOT NULL,
+    variables jsonb DEFAULT '{}'::jsonb NOT NULL,
+    provider character varying(32) DEFAULT ''::character varying NOT NULL,
+    provider_message_id character varying(128) DEFAULT ''::character varying NOT NULL,
+    status character varying(16) DEFAULT 'queued'::character varying NOT NULL,
+    error text DEFAULT ''::text NOT NULL,
+    sent_at timestamp with time zone,
+    created_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT sms_send_log_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sms_send_log_request_id CHECK (request_id ~ '^[A-Za-z0-9_-]{16,64}$'),
+    CONSTRAINT chk_sms_send_log_status CHECK (status IN ('queued', 'sending', 'sent', 'failed', 'unknown')),
+    CONSTRAINT chk_sms_send_log_variables CHECK (jsonb_typeof(variables) = 'object')
 );
 -- shared.agent_runtime_environment
 CREATE TABLE shared.agent_runtime_environment (
@@ -1277,6 +1595,7 @@ CREATE UNIQUE INDEX uk_job_execution_attempt ON shared.job_execution_attempt USI
 CREATE INDEX idx_job_execution_attempt_available ON shared.job_execution_attempt USING btree (tenant_id, status, available_at) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_execution_attempt_lease ON shared.job_execution_attempt USING btree (tenant_id, lease_expires_at) WHERE (status = 'running' AND deleted_at IS NULL);
 CREATE INDEX idx_job_execution_attempt_agent ON shared.job_execution_attempt USING btree (tenant_id, agent_id, status) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_execution_attempt_execution ON shared.job_execution_attempt USING btree (tenant_id, execution_id, shard_id, attempt_no) WHERE (deleted_at IS NULL);
 -- shared.job_log_chunk indexes
 CREATE UNIQUE INDEX uk_job_log_chunk_seq ON shared.job_log_chunk USING btree (tenant_id, attempt_id, seq) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_log_chunk_execution ON shared.job_log_chunk USING btree (tenant_id, execution_id, id) WHERE (deleted_at IS NULL);
@@ -1288,6 +1607,21 @@ CREATE INDEX idx_job_alert_rule_status ON shared.job_alert_rule USING btree (ten
 CREATE UNIQUE INDEX uk_job_alert_event_dedupe_v2 ON shared.job_alert_event USING btree (tenant_id, dedupe_key, channel) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_alert_event_dispatch ON shared.job_alert_event USING btree (tenant_id, status, scheduled_at) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_job_alert_event_execution ON shared.job_alert_event USING btree (tenant_id, execution_id, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_alert_event_rule ON shared.job_alert_event USING btree (tenant_id, rule_id, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_job_alert_event_job ON shared.job_alert_event USING btree (tenant_id, job_id, created_at DESC) WHERE (deleted_at IS NULL);
+-- shared.monitor_request_bucket indexes
+CREATE UNIQUE INDEX uk_monitor_request_bucket ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at, method, route, status_class);
+CREATE INDEX idx_monitor_request_bucket_range ON shared.monitor_request_bucket USING btree (tenant_id, bucket_at DESC);
+CREATE INDEX idx_monitor_request_bucket_route ON shared.monitor_request_bucket USING btree (tenant_id, route, bucket_at DESC);
+-- shared.monitor_alert_rule indexes
+CREATE INDEX idx_monitor_alert_rule_status ON shared.monitor_alert_rule USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uk_monitor_alert_rule_name ON shared.monitor_alert_rule USING btree (tenant_id, name) WHERE (deleted_at IS NULL);
+-- shared.monitor_alert_incident indexes
+CREATE UNIQUE INDEX uk_monitor_alert_incident_open ON shared.monitor_alert_incident USING btree (tenant_id, rule_id, dedupe_key) WHERE (status <> 'resolved' AND deleted_at IS NULL);
+CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident USING btree (tenant_id, status, last_seen_at DESC) WHERE (deleted_at IS NULL);
+-- shared.monitor_alert_delivery indexes
+CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_delivery USING btree (tenant_id, status, scheduled_at);
+CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);
 -- shared.admin_dept indexes
 CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (pid);
 CREATE INDEX idx_admin_dept_status ON shared.admin_dept USING btree (status);
@@ -1342,9 +1676,10 @@ CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USI
 -- shared.cms_article indexes
 CREATE INDEX idx_cms_article_status ON shared.cms_article USING btree (status);
 CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
+CREATE INDEX idx_cms_article_category ON shared.cms_article USING btree (tenant_id, category_id, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_cms_article_slug ON shared.cms_article USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 -- shared.cms_block indexes
-CREATE INDEX idx_cms_block_page ON shared.cms_block USING btree (page_slug);
+CREATE INDEX idx_cms_block_page ON shared.cms_block USING btree (tenant_id, page_slug, sort, id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_cms_block_tenant ON shared.cms_block USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_cms_block_code ON shared.cms_block USING btree (tenant_id, page_slug, code) WHERE (deleted_at IS NULL);
 -- shared.cms_category indexes
@@ -1352,6 +1687,7 @@ CREATE INDEX idx_cms_category_tenant ON shared.cms_category USING btree (tenant_
 CREATE UNIQUE INDEX uk_cms_category_slug ON shared.cms_category USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 -- shared.cms_page indexes
 CREATE INDEX idx_cms_page_tenant ON shared.cms_page USING btree (tenant_id);
+CREATE INDEX idx_cms_page_status ON shared.cms_page USING btree (tenant_id, status, sort, id) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_cms_page_slug ON shared.cms_page USING btree (tenant_id, slug) WHERE (deleted_at IS NULL);
 -- shared.gen_codes indexes
 CREATE INDEX idx_gen_codes_tenant ON shared.gen_codes USING btree (tenant_id);
@@ -1364,6 +1700,10 @@ CREATE INDEX idx_sys_attachment_tenant_id ON shared.sys_attachment USING btree (
 CREATE INDEX idx_sys_attachment_delete_queue_status ON shared.sys_attachment_delete_queue USING btree (status);
 CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
 CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_delete_queue USING btree (tenant_id);
+-- shared.sys_export_task indexes
+CREATE INDEX idx_sys_export_task_status ON shared.sys_export_task USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_sys_export_task_expires ON shared.sys_export_task USING btree (tenant_id, status, expires_at, id) WHERE (deleted_at IS NULL AND (status = 'succeeded' OR (status = 'expired' AND attachment_id > 0)));
+CREATE INDEX idx_sys_export_task_attachment ON shared.sys_export_task USING btree (tenant_id, attachment_id) WHERE (attachment_id > 0);
 -- shared.sys_config indexes
 CREATE INDEX idx_sys_config_group ON shared.sys_config USING btree (group_name);
 CREATE INDEX idx_sys_config_tenant_id ON shared.sys_config USING btree (tenant_id);
@@ -1406,8 +1746,7 @@ CREATE UNIQUE INDEX uk_config_instance_client ON shared.config_instance USING bt
 -- shared.sys_cron indexes
 CREATE INDEX idx_sys_cron_tenant_id ON shared.sys_cron USING btree (tenant_id);
 -- shared.sys_cron_log indexes
-CREATE INDEX idx_sys_cron_log_started ON shared.sys_cron_log USING btree (started_at);
-CREATE INDEX idx_sys_cron_log_tenant ON shared.sys_cron_log USING btree (tenant_id);
+CREATE INDEX idx_sys_cron_log_tenant_started ON shared.sys_cron_log USING btree (tenant_id, started_at);
 CREATE INDEX idx_sys_cron_log_retry_of ON shared.sys_cron_log USING btree (retry_of);
 -- shared.sys_dict_data indexes
 CREATE INDEX idx_sys_dict_data_dict_type ON shared.sys_dict_data USING btree (dict_type);
@@ -1416,19 +1755,19 @@ CREATE INDEX idx_sys_dict_data_tenant_id ON shared.sys_dict_data USING btree (te
 CREATE INDEX idx_sys_dict_type_tenant_id ON shared.sys_dict_type USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_sys_dict_type ON shared.sys_dict_type USING btree (tenant_id, type) WHERE (deleted_at IS NULL);
 -- shared.sys_log indexes
-CREATE INDEX idx_sys_log_created_at ON shared.sys_log USING btree (created_at);
-CREATE INDEX idx_sys_log_tenant_id ON shared.sys_log USING btree (tenant_id);
-CREATE INDEX idx_sys_log_user_id ON shared.sys_log USING btree (user_id);
+CREATE INDEX idx_sys_log_tenant_created ON shared.sys_log USING btree (tenant_id, created_at);
+CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);
 -- shared.sys_login_log indexes
-CREATE INDEX idx_sys_login_log_login_time ON shared.sys_login_log USING btree (login_time);
-CREATE INDEX idx_sys_login_log_tenant_id ON shared.sys_login_log USING btree (tenant_id);
-CREATE INDEX idx_sys_login_log_username ON shared.sys_login_log USING btree (username);
+CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
+CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
 
 -- shared.sys_security_account_lock indexes
 CREATE INDEX idx_sys_security_account_lock_user ON shared.sys_security_account_lock USING btree (tenant_id, username);
 -- shared.tenant_member indexes
 CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (status);
 CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
+CREATE INDEX idx_tenant_member_group ON shared.tenant_member USING btree (tenant_id, group_id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_level ON shared.tenant_member USING btree (tenant_id, level_id) WHERE (level_id IS NOT NULL AND deleted_at IS NULL);
 CREATE UNIQUE INDEX uk_tenant_member_email ON shared.tenant_member USING btree (tenant_id, lower((email)::text)) WHERE ((deleted_at IS NULL) AND ((email)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_phone ON shared.tenant_member USING btree (tenant_id, phone) WHERE ((deleted_at IS NULL) AND ((phone)::text <> ''::text));
 CREATE UNIQUE INDEX uk_tenant_member_user_id ON shared.tenant_member USING btree (tenant_id, user_id);
@@ -1442,6 +1781,81 @@ CREATE INDEX idx_tenant_member_login_log_tenant ON shared.tenant_member_login_lo
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
 CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
+-- shared.tenant_member_group indexes
+CREATE UNIQUE INDEX uk_tenant_member_group_code ON shared.tenant_member_group USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING btree (tenant_id, status, sort) WHERE (deleted_at IS NULL);
+-- shared.tenant_member_menu indexes
+CREATE INDEX idx_tenant_member_menu_tree ON shared.tenant_member_menu USING btree (tenant_id, pid, sort) WHERE (deleted_at IS NULL);
+-- shared.tenant_member_group_menu indexes
+CREATE UNIQUE INDEX uk_tenant_member_group_menu ON shared.tenant_member_group_menu USING btree (tenant_id, group_id, menu_id);
+CREATE INDEX idx_tenant_member_group_menu_menu ON shared.tenant_member_group_menu USING btree (tenant_id, menu_id);
+-- shared.tenant_member_balance_log indexes
+CREATE UNIQUE INDEX uk_tenant_member_balance_biz_no ON shared.tenant_member_balance_log USING btree (tenant_id, biz_no);
+CREATE INDEX idx_tenant_member_balance_log_member ON shared.tenant_member_balance_log USING btree (tenant_id, member_id, created_at DESC);
+-- shared.tenant_member_checkin indexes
+CREATE UNIQUE INDEX uk_tenant_member_checkin_day ON shared.tenant_member_checkin USING btree (tenant_id, member_id, checkin_date);
+CREATE INDEX idx_tenant_member_checkin_date ON shared.tenant_member_checkin USING btree (tenant_id, checkin_date DESC);
+-- shared.tenant_member_notice indexes
+CREATE INDEX idx_tenant_member_notice_status ON shared.tenant_member_notice USING btree (tenant_id, status, published_at DESC) WHERE (deleted_at IS NULL);
+-- shared.tenant_member_notice_recipient indexes
+CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id);
+CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC);
+-- shared.sms_template indexes
+CREATE UNIQUE INDEX uk_sms_template_code ON shared.sms_template USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_sms_template_status ON shared.sms_template USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
+-- shared.sms_variable indexes
+CREATE UNIQUE INDEX uk_sms_variable_code ON shared.sms_variable USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
+-- shared.sms_send_log indexes
+CREATE UNIQUE INDEX uk_sms_send_log_request ON shared.sms_send_log USING btree (tenant_id, request_id);
+CREATE INDEX idx_sms_send_log_created ON shared.sms_send_log USING btree (tenant_id, created_at DESC);
+CREATE INDEX idx_sms_send_log_status ON shared.sms_send_log USING btree (tenant_id, status, created_at DESC);
+CREATE INDEX idx_sms_send_log_phone ON shared.sms_send_log USING btree (tenant_id, phone_hash, created_at DESC);
+CREATE INDEX idx_sms_send_log_template ON shared.sms_send_log USING btree (tenant_id, template_code, created_at DESC);
+ALTER TABLE shared.monitor_request_bucket ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_monitor_request_bucket ON shared.monitor_request_bucket USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.monitor_request_bucket FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.monitor_alert_rule ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_monitor_alert_rule ON shared.monitor_alert_rule USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.monitor_alert_rule FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.monitor_alert_incident ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_monitor_alert_incident ON shared.monitor_alert_incident USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.monitor_alert_incident FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.monitor_alert_delivery ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_monitor_alert_delivery ON shared.monitor_alert_delivery USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.monitor_alert_delivery FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sys_export_task ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sys_export_task ON shared.sys_export_task USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sys_export_task FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_group ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_group ON shared.tenant_member_group USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_group FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_menu ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_menu ON shared.tenant_member_menu USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_menu FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_group_menu ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_group_menu ON shared.tenant_member_group_menu USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_group_menu FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_balance_log ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_balance_log ON shared.tenant_member_balance_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_balance_log FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_checkin ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_checkin ON shared.tenant_member_checkin USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_checkin FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_notice ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_notice ON shared.tenant_member_notice USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_notice FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.tenant_member_notice_recipient ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.tenant_member_notice_recipient FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sms_template ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sms_template ON shared.sms_template USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sms_template FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sms_variable ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sms_variable ON shared.sms_variable USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sms_variable FORCE ROW LEVEL SECURITY;
+ALTER TABLE shared.sms_send_log ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_sms_send_log ON shared.sms_send_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
+ALTER TABLE shared.sms_send_log FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_dept ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_admin_dept ON shared.admin_dept USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.admin_dept FORCE ROW LEVEL SECURITY;
@@ -1737,6 +2151,11 @@ COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
 COMMENT ON TABLE shared.sys_security_account_lock IS '安全账号锁定表';
+COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
+COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
+COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';
+COMMENT ON TABLE shared.monitor_alert_delivery IS '系统监控告警投递记录';
+COMMENT ON TABLE shared.sys_export_task IS '租户异步导出任务及受保护附件引用';
 COMMENT ON TABLE shared.tenant_member IS '租户业务会员表';
 COMMENT ON COLUMN shared.tenant_member.user_id IS '租户内唯一且不可复用的业务用户ID';
 COMMENT ON COLUMN shared.tenant_member.real_name IS '会员真实姓名';
@@ -1745,6 +2164,16 @@ COMMENT ON COLUMN shared.tenant_member.avatar_attachment_id IS '会员头像附�
 COMMENT ON TABLE shared.tenant_member_level IS '租户会员等级表';
 COMMENT ON TABLE shared.tenant_member_login_log IS '租户会员登录日志表';
 COMMENT ON TABLE shared.tenant_member_points_log IS '租户会员积分流水表';
+COMMENT ON TABLE shared.tenant_member_group IS '租户会员分组表';
+COMMENT ON TABLE shared.tenant_member_menu IS '租户会员中心菜单表';
+COMMENT ON TABLE shared.tenant_member_group_menu IS '租户会员分组菜单关系表';
+COMMENT ON TABLE shared.tenant_member_balance_log IS '租户会员资金流水表';
+COMMENT ON TABLE shared.tenant_member_checkin IS '租户会员每日签到记录表';
+COMMENT ON TABLE shared.tenant_member_notice IS '租户会员通知表';
+COMMENT ON TABLE shared.tenant_member_notice_recipient IS '租户会员通知收件人表';
+COMMENT ON TABLE shared.sms_template IS '租户短信模板表';
+COMMENT ON TABLE shared.sms_variable IS '租户短信模板变量表';
+COMMENT ON TABLE shared.sms_send_log IS '租户短信发送日志表';
 -- seed: shared.admin_dept
 INSERT INTO shared.admin_dept (id, tenant_id, pid, level, tree_path, name, leader, phone, email, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -1773,6 +2202,11 @@ VALUES
   (120018, 'default', 'security', '密码包含数字', 'security.password.requireNumber', 'true', 'boolean', 1, 7, '密码必须包含至少一个数字', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120019, 'default', 'security', '密码包含特殊字符', 'security.password.requireSpecial', 'true', 'boolean', 1, 8, '密码必须包含至少一个特殊字符', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120031, 'default', 'monitor', '慢请求阈值毫秒', 'monitor.slowRequestThresholdMs', '1000', 'number', 1, 1, '服务监控中判定慢请求的耗时阈值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120032, 'default', 'monitor', '启用请求遥测', 'monitor.telemetryEnabled', 'true', 'boolean', 1, 2, '仅聚合路由、状态和耗时，不记录请求或响应正文', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120033, 'default', 'monitor', '遥测保留天数', 'monitor.telemetryRetentionDays', '30', 'number', 1, 3, '请求聚合桶和宿主机采样保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120034, 'default', 'member', '每日签到积分', 'member.checkinPoints', '1', 'number', 1, 1, '会员每日首次签到奖励积分', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120035, 'default', 'export', '导出保留天数', 'export.retentionDays', '7', 'number', 1, 1, '成功导出文件的保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120036, 'default', 'sms', '短信网关类型', 'sms.provider', 'mock', 'select', 1, 1, 'mock 仅供开发测试，生产环境需配置 http 网关', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120051, 'default', 'upload', '默认存储驱动', 'upload.driver', 'local', 'select', 1, 1, '附件上传默认存储驱动', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1785,7 +2219,7 @@ VALUES
   (120075, 'default', 'object-storage', 'OSS Endpoint', 'upload.oss.endpoint', '', 'string', 1, 5, 'OSS Endpoint', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120076, 'default', 'object-storage', 'OSS Bucket', 'upload.oss.bucket', '', 'string', 1, 6, 'OSS Bucket 名称', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120077, 'default', 'object-storage', 'OSS 公开访问域名', 'upload.oss.publicBaseUrl', '', 'string', 1, 7, 'OSS 文件公开访问域名，可为空', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
@@ -1815,6 +2249,8 @@ VALUES
   (212, 'default', 200, 2, '0/200/', 'AccountLockManagement', '账号锁定', '/system/account-lock', '#/views/system/account-lock/index.vue', 'lucide:lock-keyhole', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (213, 'default', 200, 2, '0/200/', 'ExportTaskManagement', '导出中心', '/system/export-task', '#/views/system/export-task/index.vue', 'lucide:download', 2, '', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (214, 'default', 200, 2, '0/200/', 'QueueManagement', '业务队列', '/system/queue', '#/views/system/queue/index.vue', 'lucide:list-restart', 2, '', '', FALSE, FALSE, 1, 18, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1301, 'default', 1300, 2, '0/1300/', 'ConfigCenterConfig', '配置管理', '/config-center/config', '#/views/config-center/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1302, 'default', 1300, 2, '0/1300/', 'ConfigCenterRelease', '发布管理', '/config-center/releases', '#/views/config-center/releases/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1830,11 +2266,19 @@ VALUES
   (1502, 'default', 1500, 2, '0/1500/', 'AgentNodes', 'Agent管理', '/agent-manager/nodes', '#/views/agent-manager/nodes/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1503, 'default', 1500, 2, '0/1500/', 'AgentConfiguration', 'Agent 配置', '/agent-manager/configuration', '#/views/agent-manager/configuration/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1504, 'default', 1500, 2, '0/1500/', 'AgentDiagnostics', '性能诊断', '/agent-manager/diagnostics', '#/views/agent-manager/diagnostics/index.vue', 'lucide:activity', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1600, 'default', 0, 1, '0/', 'SmsCenter', '短信中心', '/sms', '', 'lucide:message-square-text', 1, '', '/sms/template', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1601, 'default', 1600, 2, '0/1600/', 'SmsTemplate', '短信模板', '/sms/template', '#/views/sms/template/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1602, 'default', 1600, 2, '0/1600/', 'SmsVariable', '短信变量', '/sms/variable', '#/views/sms/variable/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1603, 'default', 1600, 2, '0/1600/', 'SmsLog', '发送日志', '/sms/log', '#/views/sms/log/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (303, 'default', 300, 2, '0/300/', 'OperLogManagement', '操作日志', '/monitor/oper-log', '#/views/system/oper-log/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (304, 'default', 300, 2, '0/300/', 'LoginLogManagement', '登录日志', '/monitor/login-log', '#/views/system/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (305, 'default', 300, 2, '0/300/', 'MonitorOverview', '运维大盘', '/monitor/overview', '#/views/monitor/overview/index.vue', 'lucide:gauge', 2, '', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (306, 'default', 300, 2, '0/300/', 'MonitorRequest', '请求分析', '/monitor/request', '#/views/monitor/request/index.vue', 'lucide:chart-no-axes-combined', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (307, 'default', 300, 2, '0/300/', 'MonitorAlertRule', '告警规则', '/monitor/alert-rule', '#/views/monitor/alert-rule/index.vue', 'lucide:bell-ring', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (308, 'default', 300, 2, '0/300/', 'MonitorAlertIncident', '告警事件', '/monitor/alert-incident', '#/views/monitor/alert-incident/index.vue', 'lucide:triangle-alert', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (400, 'default', 0, 1, '0/', 'Tenant', '租户管理', '/tenant', '', 'lucide:building-2', 1, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (401, 'default', 400, 2, '0/400/', 'TenantPackage', '套餐管理', '/tenant/package', '#/views/tenant/package/index.vue', 'lucide:package', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (402, 'default', 400, 2, '0/400/', 'TenantList', '租户列表', '/tenant/list', '#/views/tenant/list/index.vue', 'lucide:list', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1852,11 +2296,17 @@ VALUES
   (602, 'default', 600, 2, '0/600/', 'TenantMemberLevel', '会员等级', '/member/level', '#/views/member/level/index.vue', 'lucide:badge', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (603, 'default', 600, 2, '0/600/', 'TenantMemberPointsLog', '积分流水', '/member/points-log', '#/views/member/points-log/index.vue', 'lucide:coins', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (604, 'default', 600, 2, '0/600/', 'TenantMemberLoginLog', '会员登录日志', '/member/login-log', '#/views/member/login-log/index.vue', 'lucide:log-in', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (605, 'default', 600, 2, '0/600/', 'TenantMemberGroup', '会员分组', '/member/group', '#/views/member/group/index.vue', 'lucide:users-round', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (606, 'default', 600, 2, '0/600/', 'TenantMemberBalanceLog', '资金流水', '/member/balance-log', '#/views/member/balance-log/index.vue', 'lucide:wallet-cards', 2, '', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (607, 'default', 600, 2, '0/600/', 'TenantMemberCheckin', '签到记录', '/member/checkin', '#/views/member/checkin/index.vue', 'lucide:calendar-check', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (608, 'default', 600, 2, '0/600/', 'TenantMemberNotice', '会员通知', '/member/notice', '#/views/member/notice/index.vue', 'lucide:mail', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (609, 'default', 600, 2, '0/600/', 'TenantMemberMenu', '会员菜单', '/member/menu', '#/views/member/menu/index.vue', 'lucide:panel-top', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (700, 'default', 0, 1, '0/', 'Content', '内容管理', '/cms', '', 'lucide:newspaper', 1, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (701, 'default', 700, 2, '0/700/', 'CmsCategory', '内容分类', '/cms/category', '#/views/cms/category/index.vue', 'lucide:folder-tree', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (702, 'default', 700, 2, '0/700/', 'CmsArticle', '文章管理', '/cms/article', '#/views/cms/article/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (703, 'default', 700, 2, '0/700/', 'CmsBlock', '页面区块', '/cms/block', '#/views/cms/block/index.vue', 'lucide:layout-template', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (802, 'default', 200, 2, '0/200/', 'SystemCronLog', '任务日志', '/system/cron-log', '#/views/system/cron-log/index.vue', 'lucide:scroll-text', 2, '', '', FALSE, FALSE, 1, 14, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (704, 'default', 700, 2, '0/700/', 'CmsDocument', '文档中心', '/cms/docs', '#/views/cms/docs/index.vue', 'lucide:notebook-text', 2, '', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (705, 'default', 700, 2, '0/700/', 'CmsPage', '页面管理', '/cms/page', '#/views/cms/page/index.vue', 'lucide:panels-top-left', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (803, 'default', 200, 2, '0/200/', 'SystemMigration', '迁移状态', '/system/migration', '#/views/system/migration/index.vue', 'lucide:database-zap', 2, '', '', FALSE, FALSE, 1, 15, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (804, 'default', 200, 2, '0/200/', 'SystemStorage', '存储状态', '/system/storage', '#/views/system/storage/index.vue', 'lucide:hard-drive', 2, '', '', FALSE, FALSE, 1, 16, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1011, 'default', 101, 3, '0/100/101/', 'DashboardStatsView', '查看分析统计', '', '', '', 3, 'dashboard:stats:view', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -1928,6 +2378,9 @@ VALUES
   (2093, 'default', 209, 3, '0/200/209/', 'CronDelete', '删除定时任务', '', '', '', 3, 'system:cron:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2094, 'default', 209, 3, '0/200/209/', 'CronStatus', '启停定时任务', '', '', '', 3, 'system:cron:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2095, 'default', 209, 3, '0/200/209/', 'CronRun', '立即执行任务', '', '', '', 3, 'system:cron:run', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2096, 'default', 209, 3, '0/200/209/', 'CronLogList', '查看定时任务日志', '', '', '', 3, 'system:cron:log-list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2097, 'default', 209, 3, '0/200/209/', 'CronLogRetry', '重试失败定时任务', '', '', '', 3, 'system:cron:log-retry', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2098, 'default', 209, 3, '0/200/209/', 'CronLogClear', '清理定时任务日志', '', '', '', 3, 'system:cron:log-clear', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2100, 'default', 210, 3, '0/200/210/', 'NoticeList', '查看通知公告', '', '', '', 3, 'system:notice:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2101, 'default', 210, 3, '0/200/210/', 'NoticeAdd', '新增通知公告', '', '', '', 3, 'system:notice:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2102, 'default', 210, 3, '0/200/210/', 'NoticeEdit', '编辑通知公告', '', '', '', 3, 'system:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2002,9 +2455,6 @@ VALUES
   (7031, 'default', 703, 3, '0/700/703/', 'CmsBlockAdd', '新增页面区块', '', '', '', 3, 'cms:block:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7032, 'default', 703, 3, '0/700/703/', 'CmsBlockEdit', '编辑页面区块', '', '', '', 3, 'cms:block:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7033, 'default', 703, 3, '0/700/703/', 'CmsBlockDelete', '删除页面区块', '', '', '', 3, 'cms:block:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8020, 'default', 802, 3, '0/200/802/', 'SystemCronLogList', '查看任务日志', '', '', '', 3, 'system:cron-log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8021, 'default', 802, 3, '0/200/802/', 'SystemCronLogRetry', '重试失败任务', '', '', '', 3, 'system:cron-log:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (8022, 'default', 802, 3, '0/200/802/', 'SystemCronLogClear', '清理任务日志', '', '', '', 3, 'system:cron-log:clear', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8030, 'default', 803, 3, '0/200/803/', 'SystemMigrationList', '查看迁移状态', '', '', '', 3, 'system:migration:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (8040, 'default', 804, 3, '0/200/804/', 'SystemStorageList', '查看存储状态', '', '', '', 3, 'system:storage:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (14010, 'default', 1401, 3, '0/1400/1401/', 'JobCenterOverviewView', '查看任务概览', '', '', '', 3, 'job-center:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2035,7 +2485,52 @@ VALUES
   (15031, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationManage', '管理 Agent 配置', '', '', '', 3, 'agent-manager:configuration:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15032, 'default', 1503, 3, '0/1500/1503/', 'AgentCertificateAuthorityManage', '管理 mTLS CA', '', '', '', 3, 'agent-manager:ca:manage', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (15033, 'default', 1503, 3, '0/1500/1503/', 'AgentConfigurationPackage', '下载 Agent 安装包', '', '', '', 3, 'agent-manager:configuration:package', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (15040, 'default', 1504, 3, '0/1500/1504/', 'AgentDiagnosticList', '查看性能诊断', '', '', '', 3, 'agent-manager:diagnostic:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (15040, 'default', 1504, 3, '0/1500/1504/', 'AgentDiagnosticList', '查看性能诊断', '', '', '', 3, 'agent-manager:diagnostic:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2130, 'default', 213, 3, '0/200/213/', 'ExportTaskList', '查看导出任务', '', '', '', 3, 'system:export:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2131, 'default', 213, 3, '0/200/213/', 'ExportTaskCreate', '创建导出任务', '', '', '', 3, 'system:export:create', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2132, 'default', 213, 3, '0/200/213/', 'ExportTaskCancel', '取消导出任务', '', '', '', 3, 'system:export:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2133, 'default', 213, 3, '0/200/213/', 'ExportTaskRetry', '重试导出任务', '', '', '', 3, 'system:export:retry', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2134, 'default', 213, 3, '0/200/213/', 'ExportTaskDownload', '下载导出文件', '', '', '', 3, 'system:export:download', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2140, 'default', 214, 3, '0/200/214/', 'QueueList', '查看业务队列', '', '', '', 3, 'system:queue:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2141, 'default', 214, 3, '0/200/214/', 'QueueRetry', '重试队列项', '', '', '', 3, 'system:queue:retry', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2142, 'default', 214, 3, '0/200/214/', 'QueueCancel', '取消队列项', '', '', '', 3, 'system:queue:cancel', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3050, 'default', 305, 3, '0/300/305/', 'MonitorOverviewView', '查看运维大盘', '', '', '', 3, 'monitor:overview:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3060, 'default', 306, 3, '0/300/306/', 'MonitorRequestView', '查看请求分析', '', '', '', 3, 'monitor:request:view', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3070, 'default', 307, 3, '0/300/307/', 'MonitorAlertRuleList', '查看系统告警规则', '', '', '', 3, 'monitor:alert-rule:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3071, 'default', 307, 3, '0/300/307/', 'MonitorAlertRuleManage', '管理系统告警规则', '', '', '', 3, 'monitor:alert-rule:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3080, 'default', 308, 3, '0/300/308/', 'MonitorAlertIncidentList', '查看系统告警事件', '', '', '', 3, 'monitor:alert:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3081, 'default', 308, 3, '0/300/308/', 'MonitorAlertAcknowledge', '确认系统告警', '', '', '', 3, 'monitor:alert:acknowledge', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3082, 'default', 308, 3, '0/300/308/', 'MonitorAlertResolve', '解决系统告警', '', '', '', 3, 'monitor:alert:resolve', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (3083, 'default', 308, 3, '0/300/308/', 'MonitorAlertSilence', '静默系统告警', '', '', '', 3, 'monitor:alert:silence', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6050, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupList', '查看会员分组', '', '', '', 3, 'member:group:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6051, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupAdd', '新增会员分组', '', '', '', 3, 'member:group:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6052, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupEdit', '编辑会员分组', '', '', '', 3, 'member:group:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6053, 'default', 605, 3, '0/600/605/', 'TenantMemberGroupDelete', '删除会员分组', '', '', '', 3, 'member:group:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6060, 'default', 606, 3, '0/600/606/', 'TenantMemberBalanceList', '查看资金流水', '', '', '', 3, 'member:balance:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6061, 'default', 606, 3, '0/600/606/', 'TenantMemberBalanceAdjust', '调整会员资金', '', '', '', 3, 'member:balance:adjust', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6070, 'default', 607, 3, '0/600/607/', 'TenantMemberCheckinList', '查看签到记录', '', '', '', 3, 'member:checkin:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6080, 'default', 608, 3, '0/600/608/', 'TenantMemberNoticeList', '查看会员通知', '', '', '', 3, 'member:notice:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6081, 'default', 608, 3, '0/600/608/', 'TenantMemberNoticeAdd', '新增会员通知', '', '', '', 3, 'member:notice:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6082, 'default', 608, 3, '0/600/608/', 'TenantMemberNoticeEdit', '编辑会员通知', '', '', '', 3, 'member:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6083, 'default', 608, 3, '0/600/608/', 'TenantMemberNoticeDelete', '删除会员通知', '', '', '', 3, 'member:notice:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6084, 'default', 608, 3, '0/600/608/', 'TenantMemberNoticePublish', '发布会员通知', '', '', '', 3, 'member:notice:publish', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6090, 'default', 609, 3, '0/600/609/', 'TenantMemberMenuList', '查看会员菜单', '', '', '', 3, 'member:menu:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (6091, 'default', 609, 3, '0/600/609/', 'TenantMemberMenuManage', '管理会员菜单', '', '', '', 3, 'member:menu:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7040, 'default', 704, 3, '0/700/704/', 'CmsDocumentList', '查看文档', '', '', '', 3, 'cms:doc:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7041, 'default', 704, 3, '0/700/704/', 'CmsDocumentAdd', '新增文档', '', '', '', 3, 'cms:doc:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7042, 'default', 704, 3, '0/700/704/', 'CmsDocumentEdit', '编辑文档', '', '', '', 3, 'cms:doc:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7043, 'default', 704, 3, '0/700/704/', 'CmsDocumentDelete', '删除文档', '', '', '', 3, 'cms:doc:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7044, 'default', 704, 3, '0/700/704/', 'CmsDocumentPublish', '发布文档', '', '', '', 3, 'cms:doc:publish', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7050, 'default', 705, 3, '0/700/705/', 'CmsPageList', '查看页面', '', '', '', 3, 'cms:page:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7051, 'default', 705, 3, '0/700/705/', 'CmsPageAdd', '新增页面', '', '', '', 3, 'cms:page:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7052, 'default', 705, 3, '0/700/705/', 'CmsPageEdit', '编辑页面', '', '', '', 3, 'cms:page:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (7053, 'default', 705, 3, '0/700/705/', 'CmsPageDelete', '删除页面', '', '', '', 3, 'cms:page:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16010, 'default', 1601, 3, '0/1600/1601/', 'SmsTemplateList', '查看短信模板', '', '', '', 3, 'sms:template:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16011, 'default', 1601, 3, '0/1600/1601/', 'SmsTemplateManage', '管理短信模板', '', '', '', 3, 'sms:template:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16020, 'default', 1602, 3, '0/1600/1602/', 'SmsVariableList', '查看短信变量', '', '', '', 3, 'sms:variable:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16021, 'default', 1602, 3, '0/1600/1602/', 'SmsVariableManage', '管理短信变量', '', '', '', 3, 'sms:variable:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16030, 'default', 1603, 3, '0/1600/1603/', 'SmsLogList', '查看短信发送日志', '', '', '', 3, 'sms:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16031, 'default', 1603, 3, '0/1600/1603/', 'SmsSend', '发送短信', '', '', '', 3, 'sms:send', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -2110,7 +2605,6 @@ VALUES
   (11003, 'default', 1, 208, NOW()),
   (11004, 'default', 1, 209, NOW()),
   (11005, 'default', 1, 210, NOW()),
-  (11045, 'default', 1, 211, NOW()),
   (11046, 'default', 1, 212, NOW()),
   (11006, 'default', 1, 300, NOW()),
   (11007, 'default', 1, 301, NOW()),
@@ -2139,15 +2633,13 @@ VALUES
   (11029, 'default', 1, 2093, NOW()),
   (11030, 'default', 1, 2094, NOW()),
   (11054, 'default', 1, 2095, NOW()),
+  (11055, 'default', 1, 2096, NOW()),
+  (11056, 'default', 1, 2097, NOW()),
+  (11057, 'default', 1, 2098, NOW()),
   (11031, 'default', 1, 2101, NOW()),
   (11032, 'default', 1, 2102, NOW()),
   (11033, 'default', 1, 2103, NOW()),
   (11034, 'default', 1, 2104, NOW()),
-  (11047, 'default', 1, 2110, NOW()),
-  (11048, 'default', 1, 2111, NOW()),
-  (11049, 'default', 1, 2112, NOW()),
-  (11050, 'default', 1, 2113, NOW()),
-  (11051, 'default', 1, 2114, NOW()),
   (11052, 'default', 1, 2120, NOW()),
   (11053, 'default', 1, 2121, NOW()),
   (11035, 'default', 1, 3011, NOW()),
@@ -2192,7 +2684,6 @@ VALUES
   (13006, 'default', 1, 701, NOW()),
   (13007, 'default', 1, 702, NOW()),
   (13008, 'default', 1, 703, NOW()),
-  (13011, 'default', 1, 802, NOW()),
   (13012, 'default', 1, 803, NOW()),
   (13013, 'default', 1, 804, NOW()),
   (13014, 'default', 1, 6010, NOW()),
@@ -2222,9 +2713,6 @@ VALUES
   (13036, 'default', 1, 7031, NOW()),
   (13037, 'default', 1, 7032, NOW()),
   (13038, 'default', 1, 7033, NOW()),
-  (13040, 'default', 1, 8020, NOW()),
-  (13043, 'default', 1, 8021, NOW()),
-  (13044, 'default', 1, 8022, NOW()),
   (13041, 'default', 1, 8030, NOW()),
   (13042, 'default', 1, 8040, NOW()),
   (15001, 'default', 1, 1201, NOW()),
@@ -2292,6 +2780,20 @@ VALUES
   (18032, 'default', 1, 15032, NOW()),
   (18033, 'default', 1, 15033, NOW()),
   (18040, 'default', 1, 15040, NOW());
+INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
+SELECT id + 2000000, tenant_id, 1, id, NOW()
+FROM shared.admin_menu
+WHERE tenant_id = 'default'
+  AND id IN (
+    213, 214, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 705,
+    1600, 1601, 1602, 1603,
+    2130, 2131, 2132, 2133, 2134, 2140, 2141, 2142,
+    3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
+    6050, 6051, 6052, 6053, 6060, 6061, 6070,
+    6080, 6081, 6082, 6083, 6084, 6090, 6091,
+    7040, 7041, 7042, 7043, 7044, 7050, 7051, 7052, 7053,
+    16010, 16011, 16020, 16021, 16030, 16031
+  );
 -- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at
@@ -2323,7 +2825,15 @@ INSERT INTO shared.sys_cron (id, tenant_id, name, group_name, invoke_target, cro
 VALUES
   (801, 'default', '租户到期检查', 'tenant', 'tenant_expire_check', '0 0 0 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (802, 'default', '租户到期通知', 'tenant', 'tenant_expire_notify', '0 0 9 * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (803, 'default', '附件远端对象延迟删除', 'system', 'attachment_delete_queue', '0 */10 * * * *', 0, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 0, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 0, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 0, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 0, FALSE, 1, 4, '清理到期遥测、监控样本和导出文件', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 0, FALSE, 1, 5, '按租户配置分批清理日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 0, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 0, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 0, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.tenant_member_level
 INSERT INTO shared.tenant_member_level (id, tenant_id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES

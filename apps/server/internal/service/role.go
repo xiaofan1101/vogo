@@ -17,6 +17,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
 	"vogo/utility"
 )
 
@@ -81,15 +82,13 @@ func validateRoleDelete(current roleProtectionState) error {
 	return nil
 }
 
-func loadRoleProtectionState(ctx context.Context, tenantId string, roleId int64, lock bool) (roleProtectionState, error) {
+func loadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, roleId int64) (roleProtectionState, error) {
 	var state roleProtectionState
-	model := dao.AdminRole.Ctx(ctx).
+	model := dao.AdminRole.Ctx(ctx).TX(tx).
 		Fields("id, tenant_id, code, is_builtin, data_scope, status, valid_from, valid_until").
-		Where(do.AdminRole{Id: roleId, TenantId: tenantId})
-	if lock {
-		model = model.LockUpdate()
-	}
-	if err := model.Scan(&state); err != nil {
+		Where(do.AdminRole{Id: roleId, TenantId: tenantId}).
+		LockUpdate()
+	if err := model.Scan(&state); err != nil && !isNoRowsError(err) {
 		return roleProtectionState{}, err
 	}
 	if state.Id == 0 {
@@ -189,107 +188,119 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	if err := validateRoleValidityWindow(validFrom, validUntil); err != nil {
 		return err
 	}
-
-	var roleId int64
-
-	if req.MenuIds != nil {
-		if err := ensureTenantMenuIdsAssignable(ctx, tenantId, req.MenuIds); err != nil {
-			return err
-		}
+	if err := validateFieldPermissionCodes(req.FieldPermissions); err != nil {
+		return err
 	}
+
 	if err := ensureRoleDataScopeAssignable(ctx, req.DataScope, req.DeptIds); err != nil {
 		return err
 	}
-	if req.DeptIds != nil {
-		if err := ensureTenantDeptIdsAssignable(ctx, tenantId, req.DeptIds); err != nil {
+	if req.Id <= 0 {
+		if err := validateRoleCreate(req.Code); err != nil {
 			return err
+		}
+		if hasFieldPermissionWildcard(req.FieldPermissions) {
+			return fieldPermissionInputError("通配字段权限仅允许平台超级管理员角色")
 		}
 	}
 
-	if req.Id > 0 {
-		roleId = req.Id
-		current, err := loadRoleProtectionState(ctx, tenantId, req.Id, true)
-		if err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if req.MenuIds != nil {
+			if err := ensureTenantMenuIdsAssignableTx(ctx, tx, tenantId, req.MenuIds); err != nil {
+				return err
+			}
 		}
-		if err = validateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
-			return err
+		if req.DeptIds != nil {
+			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, req.DeptIds); err != nil {
+				return err
+			}
 		}
-		_, err = dao.AdminRole.Ctx(ctx).
-			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
-			Data(do.AdminRole{
+
+		roleId := req.Id
+		if req.Id > 0 {
+			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, req.Id)
+			if err != nil {
+				return err
+			}
+			if err = validateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
+				return err
+			}
+			if hasFieldPermissionWildcard(req.FieldPermissions) &&
+				!(current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin) {
+				return fieldPermissionInputError("通配字段权限仅允许平台超级管理员角色")
+			}
+			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
+				Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
+				Data(do.AdminRole{
+					Name:             req.Name,
+					Code:             req.Code,
+					DataScope:        req.DataScope,
+					FieldPermissions: gjson.New(req.FieldPermissions),
+					Status:           req.Status,
+					Sort:             req.Sort,
+					Remark:           req.Remark,
+					UpdatedBy:        userId,
+				}).
+				Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.New("角色已被删除或修改")
+			}
+			if _, err = dao.AdminRole.Ctx(ctx).TX(tx).
+				Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
+				Data(struct {
+					ValidFrom  any `orm:"valid_from"`
+					ValidUntil any `orm:"valid_until"`
+				}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
+				Update(); err != nil {
+				return err
+			}
+		} else {
+			roleId = utility.GenID()
+			if _, err := dao.AdminRole.Ctx(ctx).TX(tx).Data(do.AdminRole{
+				Id:               roleId,
+				TenantId:         tenantId,
 				Name:             req.Name,
 				Code:             req.Code,
 				DataScope:        req.DataScope,
 				FieldPermissions: gjson.New(req.FieldPermissions),
+				ValidFrom:        req.ValidFrom,
+				ValidUntil:       req.ValidUntil,
 				Status:           req.Status,
 				Sort:             req.Sort,
 				Remark:           req.Remark,
-				UpdatedBy:        userId,
-			}).
-			Update()
-		if err != nil {
-			return err
-		}
-		if _, err := dao.AdminRole.Ctx(ctx).
-			Where(do.AdminRole{Id: req.Id, TenantId: tenantId}).
-			Data(struct {
-				ValidFrom  any `orm:"valid_from"`
-				ValidUntil any `orm:"valid_until"`
-			}{ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil}).
-			Update(); err != nil {
-			return err
-		}
-	} else {
-		if err := validateRoleCreate(req.Code); err != nil {
-			return err
-		}
-		roleId = utility.GenID()
-		_, err := dao.AdminRole.Ctx(ctx).Data(do.AdminRole{
-			Id:               roleId,
-			TenantId:         tenantId,
-			Name:             req.Name,
-			Code:             req.Code,
-			DataScope:        req.DataScope,
-			FieldPermissions: gjson.New(req.FieldPermissions),
-			ValidFrom:        req.ValidFrom,
-			ValidUntil:       req.ValidUntil,
-			Status:           req.Status,
-			Sort:             req.Sort,
-			Remark:           req.Remark,
-			CreatedBy:        userId,
-		}).Insert()
-		if err != nil {
-			return err
-		}
-	}
-
-	// 更新角色菜单关联
-	if req.MenuIds != nil {
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).
-			Where(do.AdminRoleMenu{RoleId: roleId, TenantId: tenantId}).
-			Delete(); err != nil {
-			return err
-		}
-
-		for _, menuId := range req.MenuIds {
-			if _, err := dao.AdminRoleMenu.Ctx(ctx).Data(do.AdminRoleMenu{
-				Id:       utility.GenID(),
-				TenantId: tenantId,
-				RoleId:   roleId,
-				MenuId:   menuId,
+				CreatedBy:        userId,
 			}).Insert(); err != nil {
 				return err
 			}
 		}
-	}
-	if req.DeptIds != nil {
-		if err := replaceRoleDeptIds(ctx, tenantId, roleId, req.DeptIds, userId); err != nil {
-			return err
-		}
-	}
 
-	return nil
+		if req.MenuIds != nil {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminRoleMenu{RoleId: roleId, TenantId: tenantId}).
+				Delete(); err != nil {
+				return err
+			}
+			for _, menuId := range uniqueInt64s(req.MenuIds) {
+				if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+					Id:       utility.GenID(),
+					TenantId: tenantId,
+					RoleId:   roleId,
+					MenuId:   menuId,
+				}).Insert(); err != nil {
+					return err
+				}
+			}
+		}
+		if req.DeptIds != nil {
+			if err := replaceRoleDeptIdsTx(ctx, tx, tenantId, roleId, req.DeptIds, userId); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // CurrentFieldPermissions returns the sensitive user fields visible to the current operator.
@@ -308,23 +319,28 @@ func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet
 		return newFieldPermissionSet([]string{"*"}), nil
 	}
 
-	values, err := dao.AdminRole.Ctx(ctx).
+	var roles []entity.AdminRole
+	err = dao.AdminRole.Ctx(ctx).
 		Fields("field_permissions").
 		Where(do.AdminRole{TenantId: tenantId, Status: 1}).
 		WhereIn("id", roleIds).
-		Array()
+		Scan(&roles)
 	if err != nil {
 		return nil, err
 	}
-	permissions := make([]string, 0)
-	for _, value := range values {
-		for _, item := range gjson.New(value.String()).Array() {
-			if permission := gconv.String(item); permission != "" {
-				permissions = append(permissions, permission)
+	rolePermissions := make([][]string, 0, len(roles))
+	for _, role := range roles {
+		permissions := make([]string, 0)
+		if role.FieldPermissions != nil {
+			for _, item := range role.FieldPermissions.Array() {
+				if permission := strings.TrimSpace(gconv.String(item)); permission != "" {
+					permissions = append(permissions, permission)
+				}
 			}
 		}
+		rolePermissions = append(rolePermissions, permissions)
 	}
-	return newFieldPermissionSet(permissions), nil
+	return mergeFieldPermissionSets(rolePermissions), nil
 }
 
 // Delete 删除角色
@@ -333,36 +349,42 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	for _, id := range ids {
-		current, err := loadRoleProtectionState(ctx, tenantId, id, true)
-		if err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range uniqueInt64s(ids) {
+			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
+			if err != nil {
+				return err
+			}
+			if err = validateRoleDelete(current); err != nil {
+				return err
+			}
+			if _, err = dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+			if _, err = dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+			if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+			if _, err = dao.AdminRole.Ctx(ctx).TX(tx).
+				Where(do.AdminRole{Id: id, TenantId: tenantId}).
+				Data(do.AdminRole{DeletedBy: userId}).
+				Update(); err != nil {
+				return err
+			}
+			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
+				Where(do.AdminRole{Id: id, TenantId: tenantId}).
+				Delete()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.New("角色已被删除")
+			}
 		}
-		if err = validateRoleDelete(current); err != nil {
-			return err
-		}
-		if _, err := dao.AdminRole.Ctx(ctx).
-			Where(do.AdminRole{Id: id, TenantId: tenantId}).
-			Data(do.AdminRole{DeletedBy: userId}).
-			Update(); err != nil {
-			return err
-		}
-		if _, err := dao.AdminRole.Ctx(ctx).
-			Where(do.AdminRole{Id: id, TenantId: tenantId}).
-			Delete(); err != nil {
-			return err
-		}
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).Where(do.AdminRoleMenu{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
-			return err
-		}
-		if _, err := dao.AdminRoleDept.Ctx(ctx).Where(do.AdminRoleDept{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
-			return err
-		}
-		if _, err := dao.AdminUserRole.Ctx(ctx).Where(do.AdminUserRole{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // SetStatus 修改角色状态
@@ -371,19 +393,26 @@ func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	current, err := loadRoleProtectionState(ctx, tenantId, id, true)
-	if err != nil {
-		return err
-	}
-	if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
-		return err
-	}
-
-	_, err = dao.AdminRole.Ctx(ctx).
-		Where(do.AdminRole{Id: id, TenantId: tenantId}).
-		Data(do.AdminRole{Status: status, UpdatedBy: userId}).
-		Update()
-	return err
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
+		if err != nil {
+			return err
+		}
+		if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
+			return err
+		}
+		result, err := dao.AdminRole.Ctx(ctx).TX(tx).
+			Where(do.AdminRole{Id: id, TenantId: tenantId}).
+			Data(do.AdminRole{Status: status, UpdatedBy: userId}).
+			Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != 1 {
+			return gerror.New("角色已被删除")
+		}
+		return nil
+	})
 }
 
 // GetMenuIds 获取角色关联的菜单ID列表

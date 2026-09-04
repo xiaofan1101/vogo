@@ -27,7 +27,6 @@ type JobDefinition struct {
 	NextTriggerAt        *gtime.Time //
 	MisfirePolicy        any         //
 	HandlerType          any         //
-	HandlerName          any         //
 	HandlerParams        *gjson.Json //
 	AgentSelector        *gjson.Json //
 	RouteStrategy        any         //

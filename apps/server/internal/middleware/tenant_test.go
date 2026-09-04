@@ -123,7 +123,6 @@ func TestShouldUseTenantTransactionSkipsLongLivedInboxStream(t *testing.T) {
 		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/monitor/info"), false)
 		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/platform/backup/download"), false)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/platform/backup/restore"), false)
-		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/gen/execute"), false)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/platform/gen/execute"), false)
 		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/online/list"), false)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/online/kick"), false)
@@ -148,10 +147,8 @@ func TestShouldUseTenantTransactionSkipsLongLivedInboxStream(t *testing.T) {
 			method string
 			path   string
 		}{
-			{method: "GET", path: "/api/v1/admin/user/export"},
 			{method: "POST", path: "/api/v1/admin/user/import"},
 			{method: "GET", path: "/api/v1/admin/member/list"},
-			{method: "GET", path: "/api/v1/admin/member/export"},
 			{method: "POST", path: "/api/v1/admin/member/import"},
 			{method: "POST", path: "/api/v1/admin/member/avatar/upload"},
 		} {
@@ -159,7 +156,9 @@ func TestShouldUseTenantTransactionSkipsLongLivedInboxStream(t *testing.T) {
 		}
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/platform/backup/download"), true)
 		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/platform/backup/restore"), true)
-		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/gen/execute"), true)
+		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/gen/execute"), true)
+		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/user/export"), true)
+		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/member/export"), true)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/attachment/sign-url"), true)
 		t.Assert(shouldUseTenantTransaction("GET", "/api/v1/admin/notice/inbox"), true)
 		t.Assert(shouldUseTenantTransaction("POST", "/api/v1/admin/notice/inbox/read"), true)

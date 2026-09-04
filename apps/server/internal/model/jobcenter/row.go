@@ -32,7 +32,6 @@ type JobDefinitionRow struct {
 	NextTriggerAt        *time.Time
 	MisfirePolicy        string
 	HandlerType          string
-	HandlerName          string
 	HandlerParams        json.RawMessage
 	AgentSelector        json.RawMessage
 	RouteStrategy        string

@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -30,10 +29,6 @@ type Keyring struct {
 	PrimaryID string
 	Primary   []byte
 	Previous  map[string][]byte
-}
-
-func Encrypt(key []byte, tenantID string, entityID int64, purpose string, plaintext []byte) (Envelope, error) {
-	return encrypt(key, "", tenantID, entityID, purpose, plaintext)
 }
 
 func EncryptWithKeyring(keyring Keyring, tenantID string, entityID int64, purpose string, plaintext []byte) (Envelope, error) {
@@ -64,37 +59,23 @@ func DecryptWithKeyring(keyring Keyring, tenantID string, entityID int64, purpos
 	if err := validateKeyring(keyring); err != nil {
 		return nil, false, err
 	}
-	if envelope.KeyID != "" {
-		key := keyring.Primary
-		needsRotation := envelope.KeyID != keyring.PrimaryID
-		if needsRotation {
-			var ok bool
-			key, ok = keyring.Previous[envelope.KeyID]
-			if !ok {
-				return nil, false, fmt.Errorf("Agent secret envelope references an unknown key version")
-			}
-		}
-		plaintext, err := Decrypt(key, tenantID, entityID, purpose, envelope)
-		return plaintext, needsRotation, err
+	if strings.TrimSpace(envelope.KeyID) == "" {
+		return nil, false, fmt.Errorf("Agent secret envelope key version is required")
 	}
-
-	if plaintext, err := Decrypt(keyring.Primary, tenantID, entityID, purpose, envelope); err == nil {
-		return plaintext, true, nil
-	}
-	ids := make([]string, 0, len(keyring.Previous))
-	for id := range keyring.Previous {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		if plaintext, err := Decrypt(keyring.Previous[id], tenantID, entityID, purpose, envelope); err == nil {
-			return plaintext, true, nil
+	key := keyring.Primary
+	needsRotation := envelope.KeyID != keyring.PrimaryID
+	if needsRotation {
+		var ok bool
+		key, ok = keyring.Previous[envelope.KeyID]
+		if !ok {
+			return nil, false, fmt.Errorf("Agent secret envelope references an unknown key version")
 		}
 	}
-	return nil, false, fmt.Errorf("decrypt Agent secret: authentication failed")
+	plaintext, err := decrypt(key, tenantID, entityID, purpose, envelope)
+	return plaintext, needsRotation, err
 }
 
-func Decrypt(key []byte, tenantID string, entityID int64, purpose string, envelope Envelope) ([]byte, error) {
+func decrypt(key []byte, tenantID string, entityID int64, purpose string, envelope Envelope) ([]byte, error) {
 	if envelope.Version != 1 || envelope.Algorithm != "AES-GCM" || envelope.Nonce == "" || envelope.Ciphertext == "" {
 		return nil, fmt.Errorf("unsupported Agent secret envelope")
 	}

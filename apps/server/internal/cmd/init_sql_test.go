@@ -153,6 +153,7 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 		for _, needle := range requiredShared {
 			t.Assert(strings.Contains(sharedSQL, needle), true)
 		}
+		t.Assert(strings.Contains(sharedSQL, "chk_sys_attachment_delete_queue_locator CHECK (btrim(url) <> '')"), true)
 		t.Assert(strings.Contains(sharedSQL, "public."), false)
 
 		forbidden := []string{

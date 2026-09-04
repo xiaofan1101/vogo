@@ -18,7 +18,6 @@ type JobItem struct {
 	Timezone          string `json:"timezone"`
 	IntervalSeconds   int    `json:"intervalSeconds"`
 	HandlerType       string `json:"handlerType"`
-	HandlerName       string `json:"handlerName"`
 	RouteStrategy     string `json:"routeStrategy"`
 	BlockStrategy     string `json:"blockStrategy"`
 	ApiTriggerEnabled bool   `json:"apiTriggerEnabled"`
@@ -75,7 +74,6 @@ type JobDetailRes struct {
 	IntervalSeconds      int                  `json:"intervalSeconds"`
 	MisfirePolicy        string               `json:"misfirePolicy"`
 	HandlerType          string               `json:"handlerType"`
-	HandlerName          string               `json:"handlerName"`
 	HandlerParams        map[string]any       `json:"handlerParams"`
 	RouteStrategy        string               `json:"routeStrategy"`
 	BlockStrategy        string               `json:"blockStrategy"`
@@ -106,7 +104,6 @@ type JobSaveReq struct {
 	IntervalSeconds      int                  `json:"intervalSeconds" v:"min:0"`
 	MisfirePolicy        string               `json:"misfirePolicy" d:"ignore" v:"in:ignore,fire_once,catch_up"`
 	HandlerType          string               `json:"handlerType" v:"required|in:http,command,shell,python,nodejs,php,powershell#处理器类型不能为空|处理器类型不合法"`
-	HandlerName          string               `json:"handlerName"`
 	HandlerParams        map[string]any       `json:"handlerParams"`
 	RouteStrategy        string               `json:"routeStrategy" d:"inherit" v:"in:inherit,first,last,round_robin,random,consistent_hash,lfu,lru,failover,busyover,sharding_broadcast"`
 	BlockStrategy        string               `json:"blockStrategy" d:"inherit" v:"in:inherit,serial,discard_later,cover_early"`

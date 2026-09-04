@@ -496,6 +496,7 @@ func Online() *sOnline {
 // onlineSession Redis 中存储的会话信息
 type onlineSession struct {
 	UserId    int64  `json:"userId"`
+	SessionId string `json:"sessionId"`
 	Username  string `json:"username"`
 	RealName  string `json:"realName"`
 	Ip        string `json:"ip"`
@@ -503,14 +504,15 @@ type onlineSession struct {
 	LoginTime string `json:"loginTime"`
 }
 
-func onlineKey(tenantId string, userId int64) string {
-	return fmt.Sprintf("online:%s:%d", tenantId, userId)
+func onlineSessionKey(tenantId string, userId int64, sessionId string) string {
+	return fmt.Sprintf("online:%s:%d:%s", tenantId, userId, sessionId)
 }
 
 // SaveSession 保存在线会话到 Redis
-func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, username, realName, ip, userAgent string) error {
+func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64, sessionId, username, realName, ip, userAgent string) error {
 	session := onlineSession{
 		UserId:    userId,
+		SessionId: sessionId,
 		Username:  username,
 		RealName:  realName,
 		Ip:        ip,
@@ -527,23 +529,23 @@ func (s *sOnline) SaveSession(ctx context.Context, tenantId string, userId int64
 	expire, _ := g.Cfg().Get(ctx, "jwt.accessExpire", 7200)
 	ttl := time.Duration(expire.Int()) * time.Second
 
-	_, err = g.Redis().Set(ctx, onlineKey(tenantId, userId), string(data))
+	_, err = g.Redis().Set(ctx, onlineSessionKey(tenantId, userId, sessionId), string(data))
 	if err != nil {
 		return err
 	}
-	_, err = g.Redis().Expire(ctx, onlineKey(tenantId, userId), int64(ttl.Seconds()))
+	_, err = g.Redis().Expire(ctx, onlineSessionKey(tenantId, userId, sessionId), int64(ttl.Seconds()))
 	return err
 }
 
 // RemoveSession 移除在线会话
-func (s *sOnline) RemoveSession(ctx context.Context, tenantId string, userId int64) error {
-	_, err := g.Redis().Del(ctx, onlineKey(tenantId, userId))
+func (s *sOnline) RemoveSession(ctx context.Context, tenantId string, userId int64, sessionId string) error {
+	_, err := g.Redis().Del(ctx, onlineSessionKey(tenantId, userId, sessionId))
 	return err
 }
 
 // IsOnline 检查用户是否在线（Redis key 是否存在）
-func (s *sOnline) IsOnline(ctx context.Context, tenantId string, userId int64) bool {
-	val, err := g.Redis().Exists(ctx, onlineKey(tenantId, userId))
+func (s *sOnline) IsOnline(ctx context.Context, tenantId string, userId int64, sessionId string) bool {
+	val, err := g.Redis().Exists(ctx, onlineSessionKey(tenantId, userId, sessionId))
 	if err != nil {
 		return false
 	}
@@ -555,7 +557,7 @@ func (s *sOnline) List(ctx context.Context) (*v1.OnlineListRes, error) {
 	r := g.RequestFromCtx(ctx)
 	tenantId := r.GetCtxVar(consts.CtxKeyTenantId).String()
 
-	pattern := fmt.Sprintf("online:%s:*", tenantId)
+	pattern := fmt.Sprintf("online:%s:*:*", tenantId)
 	var cursor uint64
 	var items []v1.OnlineItem
 

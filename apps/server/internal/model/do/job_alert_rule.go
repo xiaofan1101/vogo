@@ -18,7 +18,7 @@ type JobAlertRule struct {
 	JobId           any         //
 	Name            any         //
 	EventTypes      *gjson.Json //
-	Channels        *gjson.Json //
+	Channel         any         //
 	Receivers       *gjson.Json //
 	CooldownSeconds any         //
 	Status          any         //

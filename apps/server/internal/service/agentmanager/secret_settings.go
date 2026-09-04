@@ -52,10 +52,6 @@ type secretCryptor struct {
 	decrypt func(string, int64, string, agentsecret.Envelope) ([]byte, error)
 }
 
-func prepareSecretSettings(masterKey []byte, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
-	return prepareSecretSettingsWithCryptor(legacySecretCryptor(masterKey), tenantID, configurationID, inputs, existing)
-}
-
 func prepareSecretSettingsWithKeyring(keyring agentsecret.Keyring, tenantID string, configurationID int64, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
 	return prepareSecretSettingsWithCryptor(keyringSecretCryptor(keyring), tenantID, configurationID, inputs, existing)
 }
@@ -174,10 +170,6 @@ func summarizeSecretSettings(stored *storedSecretSettings) []agentmodel.SecretSe
 	return items
 }
 
-func resolveSecretSettings(ctx context.Context, masterKey []byte, tenantID string, configurationID int64, stored *storedSecretSettings, decryptKMS kmsDecryptFunc) (map[string]any, error) {
-	return resolveSecretSettingsWithCryptor(ctx, legacySecretCryptor(masterKey), tenantID, configurationID, stored, decryptKMS)
-}
-
 func resolveSecretSettingsWithKeyring(ctx context.Context, keyring agentsecret.Keyring, tenantID string, configurationID int64, stored *storedSecretSettings, decryptKMS kmsDecryptFunc) (map[string]any, error) {
 	return resolveSecretSettingsWithCryptor(ctx, keyringSecretCryptor(keyring), tenantID, configurationID, stored, decryptKMS)
 }
@@ -268,10 +260,6 @@ func validateSecretSettingCollisions(settings map[string]any, secrets []agentmod
 	return nil
 }
 
-func decryptStoredAuth(masterKey []byte, tenantID string, configurationID int64, item storedSecretSetting) (map[string]string, error) {
-	return decryptStoredAuthWithCryptor(legacySecretCryptor(masterKey), tenantID, configurationID, item)
-}
-
 func decryptStoredAuthWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, item storedSecretSetting) (map[string]string, error) {
 	if item.AuthEnvelope == nil {
 		return map[string]string{}, nil
@@ -320,17 +308,6 @@ func trimmedStringMap(values map[string]string) map[string]string {
 func secretValuePurpose(key string) string { return "agent_configuration.secret_value:" + key }
 func secretAuthPurpose(key string) string  { return "agent_configuration.kms_auth:" + key }
 
-func legacySecretCryptor(key []byte) secretCryptor {
-	return secretCryptor{
-		encrypt: func(tenantID string, entityID int64, purpose string, plaintext []byte) (agentsecret.Envelope, error) {
-			return agentsecret.Encrypt(key, tenantID, entityID, purpose, plaintext)
-		},
-		decrypt: func(tenantID string, entityID int64, purpose string, envelope agentsecret.Envelope) ([]byte, error) {
-			return agentsecret.Decrypt(key, tenantID, entityID, purpose, envelope)
-		},
-	}
-}
-
 func keyringSecretCryptor(keyring agentsecret.Keyring) secretCryptor {
 	return secretCryptor{
 		encrypt: func(tenantID string, entityID int64, purpose string, plaintext []byte) (agentsecret.Envelope, error) {
@@ -343,18 +320,6 @@ func keyringSecretCryptor(keyring agentsecret.Keyring) secretCryptor {
 	}
 }
 
-func applySecretSettingsMode(masterKey []byte, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
-	cryptor := legacySecretCryptor(masterKey)
-	result, err := applySecretSettingsModeWithCryptor(cryptor, tenantID, configurationID, mode, inputs, existing, false)
-	if err != nil {
-		return nil, err
-	}
-	if err = validateStoredKMSSettingsWithCryptor(cryptor, tenantID, configurationID, result); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
 func applySecretSettingsModeWithKeyring(keyring agentsecret.Keyring, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
 	cryptor := keyringSecretCryptor(keyring)
 	normalizedMode := strings.ToLower(strings.TrimSpace(mode))
@@ -363,7 +328,7 @@ func applySecretSettingsModeWithKeyring(keyring agentsecret.Keyring, tenantID st
 	if (normalizedMode == "" || normalizedMode == "preserve") && len(inputs) == 0 {
 		result, err = rotateStoredSecretSettingsWithKeyring(keyring, tenantID, configurationID, existing)
 	} else {
-		result, err = applySecretSettingsModeWithCryptor(cryptor, tenantID, configurationID, mode, inputs, existing, false)
+		result, err = applySecretSettingsModeWithCryptor(cryptor, tenantID, configurationID, mode, inputs, existing)
 	}
 	if err != nil {
 		return nil, err
@@ -393,16 +358,13 @@ func validateStoredKMSSettingsWithCryptor(cryptor secretCryptor, tenantID string
 	return nil
 }
 
-func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings, rotate bool) (*storedSecretSettings, error) {
+func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, configurationID int64, mode string, inputs []agentmodel.SecretSettingSaveInput, existing *storedSecretSettings) (*storedSecretSettings, error) {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "", "preserve":
 		if len(inputs) != 0 {
 			return nil, adminInputError("保留 Agent 敏感配置时不能同时提交配置项；如需替换请使用 replace 模式")
 		}
-		if !rotate {
-			return existing, nil
-		}
-		return rotateStoredSecretSettings(cryptor, tenantID, configurationID, existing)
+		return existing, nil
 	case "replace":
 		if len(inputs) == 0 {
 			return nil, adminInputError("替换 Agent 敏感配置时至少需要一项；如需清空请使用 clear 模式")
@@ -416,41 +378,6 @@ func applySecretSettingsModeWithCryptor(cryptor secretCryptor, tenantID string, 
 	default:
 		return nil, adminInputError("Agent 敏感配置保存模式无效")
 	}
-}
-
-func rotateStoredSecretSettings(cryptor secretCryptor, tenantID string, configurationID int64, existing *storedSecretSettings) (*storedSecretSettings, error) {
-	if existing == nil {
-		return nil, nil
-	}
-	raw, err := json.Marshal(existing)
-	if err != nil {
-		return nil, err
-	}
-	var result storedSecretSettings
-	if err = json.Unmarshal(raw, &result); err != nil {
-		return nil, err
-	}
-	for index := range result.Items {
-		item := &result.Items[index]
-		for purpose, envelope := range map[string]**agentsecret.Envelope{
-			secretValuePurpose(item.Key): &item.ValueEnvelope,
-			secretAuthPurpose(item.Key):  &item.AuthEnvelope,
-		} {
-			if *envelope == nil || (*envelope).KeyID != "" {
-				continue
-			}
-			plaintext, decryptErr := cryptor.decrypt(tenantID, configurationID, purpose, **envelope)
-			if decryptErr != nil {
-				return nil, decryptErr
-			}
-			sealed, encryptErr := cryptor.encrypt(tenantID, configurationID, purpose, plaintext)
-			if encryptErr != nil {
-				return nil, encryptErr
-			}
-			*envelope = &sealed
-		}
-	}
-	return &result, nil
 }
 
 func rotateStoredSecretSettingsWithKeyring(keyring agentsecret.Keyring, tenantID string, configurationID int64, existing *storedSecretSettings) (*storedSecretSettings, error) {

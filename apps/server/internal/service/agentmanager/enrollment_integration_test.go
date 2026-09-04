@@ -72,7 +72,9 @@ func TestEnrollAgentCreatesNodeCredentialAndConfiguredCertificate(t *testing.T) 
 		t.Fatal(err)
 	}
 	caKeyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: caKeyDER})
-	envelope, err := agentsecret.Encrypt([]byte(masterKey), "default", authorityID, agentsecret.PurposeCAPrivateKey, caKeyPEM)
+	envelope, err := agentsecret.EncryptWithKeyring(agentsecret.Keyring{
+		PrimaryID: "v1", Primary: []byte(masterKey), Previous: map[string][]byte{},
+	}, "default", authorityID, agentsecret.PurposeCAPrivateKey, caKeyPEM)
 	if err != nil {
 		t.Fatal(err)
 	}

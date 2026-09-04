@@ -56,7 +56,7 @@ const columns = computed(() => [
   { dataIndex: 'environmentName', title: $t('task-center.jobs.environment'), width: 170 },
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
-  { dataIndex: 'handlerName', title: $t('task-center.jobs.handler'), width: 180 },
+  { dataIndex: 'handlerType', title: $t('task-center.jobs.handler'), width: 180 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
@@ -323,7 +323,7 @@ onMounted(async () => {
           <template v-else-if="column.dataIndex === 'schedule'">
             <span class="font-mono text-xs">{{ scheduleText(record) }}</span>
           </template>
-          <template v-else-if="column.dataIndex === 'handlerName'">
+          <template v-else-if="column.dataIndex === 'handlerType'">
             <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'status'">

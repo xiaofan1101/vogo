@@ -55,7 +55,6 @@ function defaultForm(): JobCenterApi.JobSaveParams {
     description: '',
     enabled: true,
     environmentId: props.environments[0]?.id ?? '',
-    handlerName: 'http',
     handlerParams: {},
     handlerType: 'http',
     intervalSeconds: 60,
@@ -183,13 +182,6 @@ watch(open, (value) => {
   if (value) loadDetail();
 });
 
-watch(
-  () => formState.value.handlerType,
-  (handlerType) => {
-    formState.value.handlerName = handlerType;
-  },
-);
-
 async function submit() {
   try {
     await formRef.value?.validateFields();
@@ -263,7 +255,6 @@ async function submit() {
       ...formState.value,
       agentSelector,
       dependencies: dependencies.value.map((dependency) => ({ ...dependency })),
-      handlerName: formState.value.handlerType,
       handlerParams,
       id: props.job?.id,
     });

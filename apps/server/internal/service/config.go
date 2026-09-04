@@ -340,7 +340,7 @@ func (s *sConfig) ApplyRuntime(ctx context.Context) error {
 }
 
 func (s *sConfig) applySystemTimezone(ctx context.Context) error {
-	name := strings.TrimSpace(s.RuntimeString(ctx, "system.timezone", "database.default.timezone", "Asia/Shanghai"))
+	name := strings.TrimSpace(s.RuntimeString(ctx, "system.timezone", "", "Asia/Shanghai"))
 	if name == "" {
 		return nil
 	}

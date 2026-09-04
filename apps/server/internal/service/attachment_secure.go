@@ -187,7 +187,7 @@ func (s *sAttachment) loadLocalAttachmentDownloadTargetTx(ctx context.Context, t
 		Scan(&queueItem); err != nil && !isNoRowsError(err) {
 		return localAttachmentDownloadTarget{}, err
 	}
-	locator, err := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantID, queueItem.URL, attachment.Driver, attachment.Path)
+	locator, err := attachmentLocatorFromSnapshot(queueItem.URL, attachment.Driver, attachment.Path)
 	if err != nil {
 		return localAttachmentDownloadTarget{}, attachmentDownloadDeniedError()
 	}
@@ -308,21 +308,15 @@ func attachmentLocatorMatchesObject(locator attachmentObjectLocator, driver, pat
 	return strings.EqualFold(strings.TrimSpace(locator.Driver), strings.TrimSpace(driver)) && locator.Path == path
 }
 
-func attachmentLocatorFromSnapshotOrLegacyTx(ctx context.Context, tx gdb.TX, tenantID, rawLocator, driver, path string) (attachmentObjectLocator, error) {
-	trimmedLocator := strings.TrimSpace(rawLocator)
-	if trimmedLocator != "" {
-		locator, err := decodeAttachmentObjectLocator(trimmedLocator)
-		if err == nil {
-			if !attachmentLocatorMatchesObject(locator, driver, path) {
-				return attachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储定位快照与元数据不一致")
-			}
-			return locator, nil
-		}
-		if strings.HasPrefix(trimmedLocator, "{") {
-			return attachmentObjectLocator{}, gerror.Wrap(err, "附件存储定位快照损坏")
-		}
+func attachmentLocatorFromSnapshot(rawLocator, driver, path string) (attachmentObjectLocator, error) {
+	locator, err := decodeAttachmentObjectLocator(strings.TrimSpace(rawLocator))
+	if err != nil {
+		return attachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", err), "附件存储定位快照损坏")
 	}
-	return attachmentLocatorForLegacyQueueItemTx(ctx, tx, tenantID, driver, path)
+	if !attachmentLocatorMatchesObject(locator, driver, path) {
+		return attachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "附件存储定位快照与元数据不一致")
+	}
+	return locator, nil
 }
 
 func signAttachmentObjectLocator(ctx context.Context, tenantID string, locator attachmentObjectLocator, expires int64, now time.Time) (string, error) {
@@ -398,54 +392,6 @@ func withAttachmentTenantTransaction(ctx context.Context, tenantID string, propa
 		}
 		return fn(ctx, tx)
 	})
-}
-
-func attachmentLocatorForLegacyQueueItemTx(ctx context.Context, tx gdb.TX, tenantID, driver, path string) (attachmentObjectLocator, error) {
-	driver = strings.ToLower(strings.TrimSpace(driver))
-	locator := attachmentObjectLocator{Version: attachmentLocatorVersion, Driver: driver, Path: path}
-	switch driver {
-	case "", "local":
-		locator.Driver = "local"
-		root, err := attachmentConfigStringTx(ctx, tx, tenantID, "upload.localPath", "upload.localPath", "./resource/upload")
-		if err != nil {
-			return attachmentObjectLocator{}, err
-		}
-		locator.LocalRoot = strings.TrimSpace(root)
-		return locator, validateAttachmentObjectLocator(locator)
-	case "s3", "minio":
-		endpoint, err := uploadConfigStringTx(ctx, tx, tenantID, driver, "endpoint", "")
-		if err != nil {
-			return attachmentObjectLocator{}, err
-		}
-		bucket, err := uploadConfigStringTx(ctx, tx, tenantID, driver, "bucket", "")
-		if err != nil {
-			return attachmentObjectLocator{}, err
-		}
-		region, err := uploadConfigStringTx(ctx, tx, tenantID, driver, "region", "us-east-1")
-		if err != nil {
-			return attachmentObjectLocator{}, err
-		}
-		locator.Endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
-		locator.Bucket = strings.TrimSpace(bucket)
-		locator.Region = strings.TrimSpace(region)
-		locator.CredentialRef = "server-config:upload." + driver
-		return locator, validateAttachmentObjectLocator(locator)
-	case "oss":
-		endpoint, err := uploadConfigStringTx(ctx, tx, tenantID, "oss", "endpoint", "")
-		if err != nil {
-			return attachmentObjectLocator{}, err
-		}
-		bucket, err := uploadConfigStringTx(ctx, tx, tenantID, "oss", "bucket", "")
-		if err != nil {
-			return attachmentObjectLocator{}, err
-		}
-		locator.Endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
-		locator.Bucket = strings.TrimSpace(bucket)
-		locator.CredentialRef = "server-config:upload.oss"
-		return locator, validateAttachmentObjectLocator(locator)
-	default:
-		return attachmentObjectLocator{}, gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "未知的存储驱动")
-	}
 }
 
 func deleteAttachmentObjectByLocatorOutsideTransaction(ctx context.Context, tenantID string, locator attachmentObjectLocator) error {

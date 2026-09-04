@@ -43,14 +43,14 @@ func TestJobCenterRoutesAndEngineAreMounted(t *testing.T) {
 	}
 }
 
-func TestLegacyCronEngineRemainsAvailableDuringJobCenterMigration(t *testing.T) {
+func TestSystemCronEngineRemainsMountedAlongsideJobCenter(t *testing.T) {
 	source, err := os.ReadFile("cmd.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(source)
 	if !strings.Contains(text, `service.CronEngine().Start(ctx)`) {
-		t.Fatal("legacy maintenance cron engine must remain mounted")
+		t.Fatal("system maintenance cron engine must remain mounted")
 	}
 }
 
@@ -67,6 +67,6 @@ func TestJobCenterStartFailureStopsServerStartup(t *testing.T) {
 	section := text[start:]
 	end := strings.Index(section, "\n\t\t\t}")
 	if end < 0 || !strings.Contains(section[:end], "return err") {
-		t.Fatal("job center configuration or migration failure must stop server startup")
+		t.Fatal("job center configuration or encryption rotation failure must stop server startup")
 	}
 }

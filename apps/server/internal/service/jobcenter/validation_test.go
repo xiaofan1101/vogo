@@ -51,7 +51,7 @@ func TestValidateJobSaveRejectsDuplicateDependencies(t *testing.T) {
 	input := jobmodel.JobSaveInput{
 		EnvironmentId: 1, Code: "daily-report", Name: "daily report",
 		ScheduleType: "none", Timezone: "Asia/Shanghai", MisfirePolicy: "ignore",
-		HandlerType: "http", HandlerName: "request", HandlerParams: map[string]any{"url": "https://example.com/job"},
+		HandlerType: "http", HandlerParams: map[string]any{"url": "https://example.com/job"},
 		ShardCount: 1, MaxConcurrency: 1,
 		Dependencies: []jobmodel.JobDependencyInput{
 			{JobId: 42, Condition: "success"},

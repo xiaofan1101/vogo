@@ -25,14 +25,6 @@ type KMSConfig struct {
 	Auth       map[string]string
 }
 
-func ResolveKey(ctx context.Context) ([]byte, error) {
-	keyring, err := ResolveKeyring(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return append([]byte(nil), keyring.Primary...), nil
-}
-
 func ResolveKeyring(ctx context.Context) (Keyring, error) {
 	value := strings.TrimSpace(os.Getenv("VOGO_AGENT_MANAGER_AES_KEY"))
 	if value == "" {

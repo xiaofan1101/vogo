@@ -50,37 +50,31 @@ func normalizeAlertEventTypes(values []string) ([]string, error) {
 	return normalizeAllowedAlertValues(values, allowed, "告警事件类型")
 }
 
-func normalizeAlertTargets(channels, receivers []string) ([]string, []string, error) {
-	if len(channels) != 1 {
-		return nil, nil, inputError("告警规则必须且只能选择一个渠道")
-	}
-	normalizedChannels, err := normalizeAllowedAlertValues(channels, map[string]struct{}{
-		alertChannelEmail: {}, alertChannelWebhook: {},
-	}, "告警渠道")
-	if err != nil {
-		return nil, nil, err
+func normalizeAlertTargets(channel string, receivers []string) (string, []string, error) {
+	channel = strings.ToLower(strings.TrimSpace(channel))
+	if channel != alertChannelEmail && channel != alertChannelWebhook {
+		return "", nil, inputError("告警渠道不支持")
 	}
 	if len(receivers) == 0 {
-		return nil, nil, inputError("告警接收人不能为空")
+		return "", nil, inputError("告警接收人不能为空")
 	}
-	channel := normalizedChannels[0]
 	seen := make(map[string]struct{}, len(receivers))
 	normalizedReceivers := make([]string, 0, len(receivers))
 	for _, receiver := range receivers {
 		receiver = strings.TrimSpace(receiver)
 		if receiver == "" || strings.ContainsAny(receiver, "\r\n") {
-			return nil, nil, inputError("告警接收人格式无效")
+			return "", nil, inputError("告警接收人格式无效")
 		}
 		switch channel {
 		case alertChannelEmail:
 			address, parseErr := mail.ParseAddress(receiver)
 			if parseErr != nil || address.Name != "" || address.Address != receiver || !strings.Contains(address.Address, "@") {
-				return nil, nil, inputError("邮件接收人必须是规范邮箱地址")
+				return "", nil, inputError("邮件接收人必须是规范邮箱地址")
 			}
 		case alertChannelWebhook:
 			parsed, parseErr := parseWebhookURL(receiver)
 			if parseErr != nil {
-				return nil, nil, parseErr
+				return "", nil, parseErr
 			}
 			receiver = parsed.String()
 		}
@@ -95,9 +89,9 @@ func normalizeAlertTargets(channels, receivers []string) ([]string, []string, er
 		normalizedReceivers = append(normalizedReceivers, receiver)
 	}
 	if len(normalizedReceivers) == 0 {
-		return nil, nil, inputError("告警接收人不能为空")
+		return "", nil, inputError("告警接收人不能为空")
 	}
-	return normalizedChannels, normalizedReceivers, nil
+	return channel, normalizedReceivers, nil
 }
 
 func normalizeAllowedAlertValues(values []string, allowed map[string]struct{}, name string) ([]string, error) {
@@ -121,12 +115,12 @@ func normalizeAllowedAlertValues(values []string, allowed map[string]struct{}, n
 }
 
 func alertReceiverMatchesChannel(channel, receiver string) bool {
-	_, _, err := normalizeAlertTargets([]string{channel}, []string{receiver})
+	_, _, err := normalizeAlertTargets(channel, []string{receiver})
 	return err == nil
 }
 
-func validateAlertTargetsNetwork(ctx context.Context, channels, receivers []string, resolver alertIPResolver) error {
-	if len(channels) != 1 || channels[0] != alertChannelWebhook {
+func validateAlertTargetsNetwork(ctx context.Context, channel string, receivers []string, resolver alertIPResolver) error {
+	if channel != alertChannelWebhook {
 		return nil
 	}
 	for _, receiver := range receivers {

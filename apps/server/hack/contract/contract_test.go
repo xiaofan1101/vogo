@@ -122,11 +122,9 @@ func TestGenerateAssignsUniqueOperationIDs(t *testing.T) {
 
 		login := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/auth/login")
 		t.Assert(login.OperationId, "Login")
-		legacyTenantList := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/tenant/list")
 		platformTenantList := findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/platform/tenant/list")
-		t.Assert(strings.HasPrefix(legacyTenantList.OperationId, "TenantList_"), true)
-		t.Assert(strings.HasPrefix(platformTenantList.OperationId, "TenantList_"), true)
-		t.AssertNE(legacyTenantList.OperationId, platformTenantList.OperationId)
+		t.Assert(platformTenantList.OperationId, "TenantList")
+		t.Assert(findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/tenant/list").Path, "")
 	})
 }
 
@@ -420,8 +418,6 @@ func TestRenderOpenAPIDeclaresDirectResponseModes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		doc := generatedOpenAPIDocument(t)
 
-		assertRawResponseContentType(t, doc, "GET", "/api/v1/admin/user/export", "text/csv")
-		assertRawResponseContentType(t, doc, "GET", "/api/v1/admin/member/export", "text/csv")
 		assertRawResponseContentType(t, doc, "POST", "/api/v1/admin/agent-manager/configurations/package", "application/octet-stream")
 		assertRawResponseContentType(t, doc, "GET", "/api/v1/attachment/download", "application/octet-stream")
 		assertRawResponseContentType(t, doc, "GET", "/api/v1/admin/platform/backup/download", "application/octet-stream")

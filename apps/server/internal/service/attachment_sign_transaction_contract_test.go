@@ -38,7 +38,7 @@ func TestAttachmentSignURLClosesTenantTransactionBeforeCredentialIO(t *testing.T
 	for _, expected := range []string{
 		"dao.SysAttachment.Ctx(ctx).TX(tx)",
 		"dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx)",
-		"attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx",
+		"attachmentLocatorFromSnapshot(",
 		"attachmentConfigInt64Tx(ctx, tx",
 	} {
 		if !strings.Contains(batchLoader, expected) {

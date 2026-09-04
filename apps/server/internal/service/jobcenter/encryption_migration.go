@@ -15,7 +15,7 @@ import (
 	"vogo/internal/security/jobpayload"
 )
 
-const payloadBackfillBatchSize = 200
+const payloadRotationBatchSize = 200
 
 func allTenantIds(ctx context.Context) ([]string, error) {
 	var rows []struct {
@@ -33,7 +33,7 @@ func allTenantIds(ctx context.Context) ([]string, error) {
 	return ids, nil
 }
 
-func (s *Service) backfillEncryptedPayloads(ctx context.Context, key []byte) error {
+func (s *Service) rotateEncryptedPayloads(ctx context.Context, key []byte) error {
 	tenantIds, err := allTenantIds(ctx)
 	if err != nil {
 		return fmt.Errorf("list tenants for job payload encryption: %w", err)
@@ -42,8 +42,8 @@ func (s *Service) backfillEncryptedPayloads(ctx context.Context, key []byte) err
 		return err
 	}
 	for _, tenantId := range tenantIds {
-		if err = s.backfillTenantEncryptedPayloads(ctx, key, tenantId); err != nil {
-			return fmt.Errorf("encrypt legacy job payloads for tenant %s: %w", tenantId, err)
+		if err = s.rotateTenantEncryptedPayloads(ctx, key, tenantId); err != nil {
+			return fmt.Errorf("rotate encrypted job payloads for tenant %s: %w", tenantId, err)
 		}
 	}
 	return nil
@@ -65,7 +65,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var definitions []entity.JobDefinition
 			if err := tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Fields("id,handler_params").
-				Where("tenant_id=? AND id>?", tenantId, definitionCursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&definitions); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, definitionCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&definitions); err != nil {
 				return err
 			}
 			processed = len(definitions)
@@ -83,7 +83,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			break
 		}
 	}
@@ -94,7 +94,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var executions []entity.JobExecution
 			if err := tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Fields("id,job_id,definition_snapshot,trigger_params").
-				Where("tenant_id=? AND id>?", tenantId, executionCursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&executions); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, executionCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&executions); err != nil {
 				return err
 			}
 			processed = len(executions)
@@ -118,7 +118,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			break
 		}
 	}
@@ -129,7 +129,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rules []entity.JobAlertRule
 			if err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Fields("id,receivers").
-				Where("tenant_id=? AND id>?", tenantId, ruleCursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&rules); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, ruleCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rules); err != nil {
 				return err
 			}
 			processed = len(rules)
@@ -146,7 +146,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			break
 		}
 	}
@@ -157,7 +157,7 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var events []entity.JobAlertEvent
 			if err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Fields("id,receiver").
-				Where("tenant_id=? AND id>?", tenantId, eventCursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&events); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, eventCursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&events); err != nil {
 				return err
 			}
 			processed = len(events)
@@ -172,34 +172,34 @@ func (s *Service) preflightTenantEncryptedPayloads(ctx context.Context, key []by
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			return nil
 		}
 	}
 
 }
 
-func (s *Service) backfillTenantEncryptedPayloads(ctx context.Context, key []byte, tenantId string) error {
-	if err := s.backfillJobDefinitions(ctx, key, tenantId); err != nil {
+func (s *Service) rotateTenantEncryptedPayloads(ctx context.Context, key []byte, tenantId string) error {
+	if err := s.rotateJobDefinitions(ctx, key, tenantId); err != nil {
 		return err
 	}
-	if err := s.backfillJobExecutions(ctx, key, tenantId); err != nil {
+	if err := s.rotateJobExecutions(ctx, key, tenantId); err != nil {
 		return err
 	}
-	if err := s.backfillAlertRules(ctx, key, tenantId); err != nil {
+	if err := s.rotateAlertRules(ctx, key, tenantId); err != nil {
 		return err
 	}
-	return s.backfillAlertEvents(ctx, key, tenantId)
+	return s.rotateAlertEvents(ctx, key, tenantId)
 }
 
-func (s *Service) backfillJobDefinitions(ctx context.Context, key []byte, tenantId string) error {
+func (s *Service) rotateJobDefinitions(ctx context.Context, key []byte, tenantId string) error {
 	var cursor int64
 	for {
 		processed := 0
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobDefinition
 			if err := tx.Model(dao.JobDefinition.Table()).Ctx(tenantCtx).Fields("id,tenant_id,handler_params").
-				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&rows); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
 			processed = len(rows)
@@ -225,20 +225,20 @@ func (s *Service) backfillJobDefinitions(ctx context.Context, key []byte, tenant
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			return nil
 		}
 	}
 }
 
-func (s *Service) backfillJobExecutions(ctx context.Context, key []byte, tenantId string) error {
+func (s *Service) rotateJobExecutions(ctx context.Context, key []byte, tenantId string) error {
 	var cursor int64
 	for {
 		processed := 0
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobExecution
 			if err := tx.Model(dao.JobExecution.Table()).Ctx(tenantCtx).Fields("id,tenant_id,job_id,definition_snapshot,trigger_params").
-				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&rows); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
 			processed = len(rows)
@@ -277,20 +277,20 @@ func (s *Service) backfillJobExecutions(ctx context.Context, key []byte, tenantI
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			return nil
 		}
 	}
 }
 
-func (s *Service) backfillAlertRules(ctx context.Context, key []byte, tenantId string) error {
+func (s *Service) rotateAlertRules(ctx context.Context, key []byte, tenantId string) error {
 	var cursor int64
 	for {
 		processed := 0
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobAlertRule
 			if err := tx.Model(dao.JobAlertRule.Table()).Ctx(tenantCtx).Fields("id,tenant_id,receivers").
-				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&rows); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
 			processed = len(rows)
@@ -317,20 +317,20 @@ func (s *Service) backfillAlertRules(ctx context.Context, key []byte, tenantId s
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			return nil
 		}
 	}
 }
 
-func (s *Service) backfillAlertEvents(ctx context.Context, key []byte, tenantId string) error {
+func (s *Service) rotateAlertEvents(ctx context.Context, key []byte, tenantId string) error {
 	var cursor int64
 	for {
 		processed := 0
 		err := s.withTenant(ctx, tenantId, func(tenantCtx context.Context, tx gdb.TX) error {
 			var rows []entity.JobAlertEvent
 			if err := tx.Model(dao.JobAlertEvent.Table()).Ctx(tenantCtx).Fields("id,tenant_id,rule_id,execution_id,event_type,channel,receiver,dedupe_key,payload").
-				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadBackfillBatchSize).Scan(&rows); err != nil {
+				Where("tenant_id=? AND id>?", tenantId, cursor).Order("id ASC").Limit(payloadRotationBatchSize).Scan(&rows); err != nil {
 				return err
 			}
 			processed = len(rows)
@@ -364,7 +364,7 @@ func (s *Service) backfillAlertEvents(ctx context.Context, key []byte, tenantId 
 		if err != nil {
 			return err
 		}
-		if processed < payloadBackfillBatchSize {
+		if processed < payloadRotationBatchSize {
 			return nil
 		}
 	}

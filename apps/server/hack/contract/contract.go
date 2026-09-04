@@ -524,7 +524,6 @@ func methodHasJSONBody(method string) bool {
 type directResponseMode string
 
 const (
-	directCSV           directResponseMode = "csv"
 	directBinary        directResponseMode = "binary"
 	directAttachment    directResponseMode = "attachment"
 	directDownload      directResponseMode = "download"
@@ -536,8 +535,6 @@ const (
 )
 
 var directResponseModes = map[string]directResponseMode{
-	"GET /api/v1/admin/user/export":                                  directCSV,
-	"GET /api/v1/admin/member/export":                                directCSV,
 	"POST /api/v1/admin/agent-manager/configurations/package":        directBinary,
 	"GET /api/v1/attachment/download":                                directAttachment,
 	"GET /api/v1/admin/platform/backup/download":                     directDownload,
@@ -594,10 +591,6 @@ func directResponses(endpoint Endpoint, mode directResponseMode) map[string]inte
 		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
 	}
 	switch mode {
-	case directCSV:
-		responses["200"] = openAPIRawResponse("CSV 文件", map[string]interface{}{
-			"text/csv": openAPIMediaSchema(map[string]interface{}{"type": "string"}),
-		})
 	case directBinary:
 		responses["200"] = openAPIRawResponse("二进制安装包", map[string]interface{}{
 			"application/octet-stream": openAPIMediaSchema(map[string]interface{}{"type": "string", "format": "binary"}),

@@ -34,11 +34,13 @@ func TestRevokeIssuedEnrollmentTicketPersistsRevokedState(t *testing.T) {
 	if err = New().revokeIssuedEnrollmentTicket(ctx, "default", token); err != nil {
 		t.Fatal(err)
 	}
-	var status string
-	if err = g.DB().Raw("SELECT status FROM shared.agent_enrollment_ticket WHERE tenant_id='default' AND id=$1", ticketID).Scan(&status); err != nil {
+	var row struct {
+		Status string `json:"status"`
+	}
+	if err = g.DB().Raw("SELECT status FROM shared.agent_enrollment_ticket WHERE tenant_id='default' AND id=$1", ticketID).Scan(&row); err != nil {
 		t.Fatal(err)
 	}
-	if status != "revoked" {
-		t.Fatalf("ticket status=%q, want revoked", status)
+	if row.Status != "revoked" {
+		t.Fatalf("ticket status=%q, want revoked", row.Status)
 	}
 }

@@ -143,20 +143,28 @@ func TestNormalizeGenCreateTableInputRequiresTenantColumn(t *testing.T) {
 		t.Fatalf("nullable shared tenant_id must be rejected, got %v", err)
 	}
 
+	_, _, _, err = normalizeGenCreateTableInput(model.GenCreateTableInput{
+		SchemaName: "shared",
+		TableName:  "demo_order",
+		Columns: []model.GenCreateTableColumn{
+			{Name: "id", SqlType: "bigserial", IsPrimary: true},
+			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false, DefaultValue: "'default'"},
+		},
+	})
+	if gerror.Code(err).Code() != consts.CodeParamInvalid {
+		t.Fatalf("tenant_id default must be rejected instead of silently rewritten, got %v", err)
+	}
+
 	_, _, columns, err := normalizeGenCreateTableInput(model.GenCreateTableInput{
 		SchemaName: "shared",
 		TableName:  "demo_order",
 		Columns: []model.GenCreateTableColumn{
 			{Name: "id", SqlType: "bigserial", IsPrimary: true},
-			// Even legacy clients may still send this value; the backend must discard it.
-			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false, DefaultValue: "'default'"},
+			{Name: "tenant_id", SqlType: "varchar(32)", Nullable: false},
 		},
 	})
-	if err != nil {
-		t.Fatalf("legacy tenant_id defaults must remain accepted and safely ignored: %v", err)
-	}
-	if len(columns) != 2 || columns[1].Name != "tenant_id" || columns[1].DefaultValue != "" {
-		t.Fatalf("unexpected normalized tenant column: %+v", columns)
+	if err != nil || len(columns) != 2 || columns[1].DefaultValue != "" {
+		t.Fatalf("trusted tenant_id without a default must pass: %+v err=%v", columns, err)
 	}
 }
 

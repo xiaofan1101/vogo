@@ -6,7 +6,7 @@
 ## 前提与约束
 
 - **单实例部署**：当前项目为单实例部署，定时任务引擎不做分布式锁处理
-- **单会话策略**：后台管理系统采用单用户单会话，后登录踢掉前一个会话
+- **会话策略**：由 `auth.singleSessionOnly` 明确选择单会话或多会话，安全撤销以数据库会话版本为准
 - **数据范围**：Dashboard 展示当前租户数据，`tenantTotal` 除外（查 public 表）
 
 ## 实施顺序
@@ -26,13 +26,14 @@
 
 ### 数据结构
 
-- Redis Key：`online:{tenantId}:{userId}`
+- Redis Key：`online:{tenantId}:{userId}:{sessionId}`
 - TTL：与 AccessToken 过期时间一致（默认 7200s）
 - Value（JSON）：
 
 ```json
 {
   "userId": 1,
+  "sessionId": "01J...",
   "username": "admin",
   "realName": "管理员",
   "ip": "192.168.1.1",
@@ -43,7 +44,7 @@
 
 ### 单会话策略
 
-同一用户只允许一个在线会话。用户重新登录时，旧会话的 Redis key 被覆盖（新 IP/UA/时间），旧 Token 在下次请求时因 Redis key 中的信息不匹配（或更简单地直接覆盖即可，因为踢出是删 key 的行为）。
+单会话模式在写入新会话前删除该用户全部 session key；多会话模式保留各自带 `sessionId` 的 key。Token 必须命中自己的 session key，并同时通过数据库权威会话版本校验。
 
 ### 改动文件
 
@@ -56,11 +57,11 @@
 
 ### 逻辑流程
 
-1. **登录**：生成 Token → 写入 Redis（key=`online:{tenantId}:{userId}`，TTL=accessExpire），覆盖旧会话
-2. **请求认证**：解析 Token → 检查 Redis key 是否存在 → 不存在则返回 10001（未登录）
-3. **查询在线用户**：SCAN `online:{tenantId}:*` → 批量 GET → 返回列表
-4. **踢出用户**：DEL `online:{tenantId}:{targetUserId}`
-5. **登出**：DEL `online:{tenantId}:{userId}`
+1. **登录**：生成带 `sessionId` 的 Token → 按策略清理旧 key → 写入 `online:{tenantId}:{userId}:{sessionId}`。
+2. **请求认证**：解析 Token → 检查精确 session key 与数据库会话版本 → 任一不匹配即拒绝。
+3. **查询在线用户**：SCAN `online:{tenantId}:*:*` → 批量 GET → 返回列表。
+4. **踢出用户**：先递增数据库会话版本，再清理该用户全部 session key。
+5. **登出**：只允许当前有效会话递增权威版本；过期会话只能清理自己的 key。
 
 ---
 

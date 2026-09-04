@@ -26,7 +26,7 @@ type JobAlertRuleColumns struct {
 	JobId           string //
 	Name            string //
 	EventTypes      string //
-	Channels        string //
+	Channel         string //
 	Receivers       string //
 	CooldownSeconds string //
 	Status          string //
@@ -45,7 +45,7 @@ var jobAlertRuleColumns = JobAlertRuleColumns{
 	JobId:           "job_id",
 	Name:            "name",
 	EventTypes:      "event_types",
-	Channels:        "channels",
+	Channel:         "channel",
 	Receivers:       "receivers",
 	CooldownSeconds: "cooldown_seconds",
 	Status:          "status",

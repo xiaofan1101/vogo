@@ -116,7 +116,6 @@ export namespace JobCenterApi {
     cronExpression: string;
     environmentId: string;
     environmentName: string;
-    handlerName: string;
     handlerType: HandlerType;
     id: string;
     intervalSeconds: number;
@@ -154,7 +153,6 @@ export namespace JobCenterApi {
     description?: string;
     enabled: boolean;
     environmentId: string;
-    handlerName: string;
     handlerParams: Record<string, unknown>;
     handlerType: HandlerType;
     id?: string;
@@ -268,7 +266,7 @@ export namespace JobCenterApi {
   }
 
   export interface AlertRule {
-    channels: AlertChannel[];
+    channel: AlertChannel;
     cooldownSeconds: number;
     eventTypes: string[];
     id: string;
@@ -281,7 +279,7 @@ export namespace JobCenterApi {
   }
 
   export interface AlertRuleSaveParams {
-    channels: [AlertChannel];
+    channel: AlertChannel;
     cooldownSeconds: number;
     enabled: boolean;
     eventTypes: string[];

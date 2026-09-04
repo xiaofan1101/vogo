@@ -14,15 +14,18 @@ const field = {
 };
 
 describe('field permission matrix', () => {
-  it('uses catalog defaults and recognizes legacy editable codes', () => {
+  it('uses catalog defaults and only recognizes explicit mode codes', () => {
     expect(getFieldPermissionMode([], 'system:user', field)).toBe('hidden');
-    expect(getFieldPermissionMode(['system:user:email'], 'system:user', field)).toBe('editable');
+    expect(getFieldPermissionMode(['system:user:email'], 'system:user', field)).toBe('hidden');
+    expect(getFieldPermissionMode(['system:user.email:editable'], 'system:user', field)).toBe(
+      'editable',
+    );
   });
 
   it('replaces only the selected field mode', () => {
     expect(
       setFieldPermissionMode(
-        ['system:user:email', 'system:user.phone:readonly'],
+        ['system:user.email:editable', 'system:user.phone:readonly'],
         'system:user',
         'email',
         'hidden',

@@ -1029,29 +1029,27 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, jobID, e
 		if !jsonArrayContains(rule.EventTypes, eventType) {
 			continue
 		}
-		channels := jsonStringArray(rule.Channels)
 		storedReceivers := jsonStringArray(rule.Receivers)
-		for _, channel := range channels {
-			for _, storedReceiver := range storedReceivers {
-				receiver, _, decryptErr := jobpayload.DecryptText(key, tenantID, rule.Id, jobpayload.PurposeAlertRuleReceiver, storedReceiver)
-				if decryptErr != nil {
-					return decryptErr
-				}
-				if !alertReceiverMatchesChannel(channel, receiver) {
-					continue
-				}
-				eventID := utility.GenID()
-				encryptedReceiver, encryptErr := jobpayload.EncryptText(key, tenantID, eventID, jobpayload.PurposeAlertEventReceiver, receiver)
-				if encryptErr != nil {
-					return encryptErr
-				}
-				receiverFingerprint := alertReceiverFingerprint(key, tenantID, rule.Id, channel, receiver)
-				dedupeKey := fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s", executionID, eventType, rule.Id, receiverFingerprint)
-				payload := gjson.New(map[string]any{
-					"executionId": strconv.FormatInt(executionID, 10), "status": eventType, "error": errorMessage,
-					"receiverFingerprint": receiverFingerprint,
-				}).MustToJson()
-				if _, err := tx.ExecContext(ctx, `
+		for _, storedReceiver := range storedReceivers {
+			receiver, _, decryptErr := jobpayload.DecryptText(key, tenantID, rule.Id, jobpayload.PurposeAlertRuleReceiver, storedReceiver)
+			if decryptErr != nil {
+				return decryptErr
+			}
+			if !alertReceiverMatchesChannel(rule.Channel, receiver) {
+				continue
+			}
+			eventID := utility.GenID()
+			encryptedReceiver, encryptErr := jobpayload.EncryptText(key, tenantID, eventID, jobpayload.PurposeAlertEventReceiver, receiver)
+			if encryptErr != nil {
+				return encryptErr
+			}
+			receiverFingerprint := alertReceiverFingerprint(key, tenantID, rule.Id, rule.Channel, receiver)
+			dedupeKey := fmt.Sprintf("execution:%d:%s:rule:%d:receiver:%s", executionID, eventType, rule.Id, receiverFingerprint)
+			payload := gjson.New(map[string]any{
+				"executionId": strconv.FormatInt(executionID, 10), "status": eventType, "error": errorMessage,
+				"receiverFingerprint": receiverFingerprint,
+			}).MustToJson()
+			if _, err := tx.ExecContext(ctx, `
 					INSERT INTO job_alert_event
 						(id,tenant_id,rule_id,job_id,execution_id,event_type,channel,receiver,dedupe_key,status,payload,retry_count,scheduled_at,created_by,updated_by)
 					SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,'queued',$10::jsonb,0,$11,0,0
@@ -1062,10 +1060,9 @@ func createAlertEvents(ctx context.Context, tx gdb.TX, tenantID string, jobID, e
 						AND previous.created_at >= $11-($12*INTERVAL '1 second')
 					)
 					ON CONFLICT (tenant_id,dedupe_key,channel) WHERE deleted_at IS NULL DO NOTHING
-				`, eventID, tenantID, rule.Id, jobID, executionID, eventType, channel, encryptedReceiver, dedupeKey,
-					payload, occurredAt, rule.CooldownSeconds, receiverFingerprint); err != nil {
-					return err
-				}
+			`, eventID, tenantID, rule.Id, jobID, executionID, eventType, rule.Channel, encryptedReceiver, dedupeKey,
+				payload, occurredAt, rule.CooldownSeconds, receiverFingerprint); err != nil {
+				return err
 			}
 		}
 	}

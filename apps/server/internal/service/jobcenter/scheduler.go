@@ -39,7 +39,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = s.backfillEncryptedPayloads(ctx, key); err != nil {
+	if err = s.rotateEncryptedPayloads(ctx, key); err != nil {
 		return err
 	}
 	s.startOnce.Do(func() {

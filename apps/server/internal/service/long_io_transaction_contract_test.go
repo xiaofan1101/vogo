@@ -132,27 +132,15 @@ func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
 		t.Fatal("member export must use its database snapshot directly without generating unused avatar URLs")
 	}
 
-	controllers := []struct {
-		file        string
-		serviceCall string
-	}{
-		{file: "../controller/admin/system/user.go", serviceCall: "service.User().ExportCSV"},
-		{file: "../controller/admin/member/member.go", serviceCall: "service.Member().ExportCSV"},
+	for _, controller := range []string{"../controller/admin/system/user.go", "../controller/admin/member/member.go"} {
+		if source := readServiceSource(t, controller); strings.Contains(source, "ExportCSV") {
+			t.Fatalf("%s must not expose a synchronous CSV response", controller)
+		}
 	}
-	for _, controller := range controllers {
-		source := readServiceSource(t, controller.file)
-		body := serviceMethodBody(t, source, "ExportCSV")
-		prepareIndex := strings.Index(body, controller.serviceCall)
-		headerIndex := strings.Index(body, `Header().Set("Content-Type"`)
-		copyIndex := strings.Index(body, "download.WriteResponse(")
-		if prepareIndex < 0 || headerIndex < 0 || copyIndex < 0 || prepareIndex > headerIndex || headerIndex > copyIndex {
-			t.Fatalf("%s must finish all database reads before setting download headers and writing response bytes", controller.file)
-		}
-		if strings.Contains(body, "}, r.Response.BufferWriter)") {
-			t.Fatalf("%s must not pass the live HTTP response into database-backed CSV generation", controller.file)
-		}
-		if strings.Contains(body, "r.Response.BufferWriter") || !strings.Contains(body, "r.Response.RawWriter()") {
-			t.Fatalf("%s must stream the completed temporary file through GoFrame's raw writer instead of duplicating it in the response buffer", controller.file)
+	exportTask := serviceFunctionBody(t, readServiceSource(t, "export_task.go"), "buildExportTaskFile")
+	for _, expected := range []string{"User().ExportCSV(ctx, input)", "Member().ExportCSV(ctx, input)"} {
+		if !strings.Contains(exportTask, expected) {
+			t.Fatalf("async export worker must stage the bounded CSV artifact, missing %s", expected)
 		}
 	}
 }
@@ -165,22 +153,16 @@ func TestCSVExportsRevalidateActorSessionForEveryBoundedPage(t *testing.T) {
 		}
 	}
 
-	controllers := []string{
-		"../controller/admin/system/user.go",
-		"../controller/admin/member/member.go",
+	createController := serviceMethodBody(t, readServiceSource(t, "../controller/admin/system/export_task.go"), "Create")
+	for _, expected := range []string{"CtxKeyUserId", "CtxKeySessionVersion", "ActorUserId:", "ActorSessionVersion:"} {
+		if !strings.Contains(createController, expected) {
+			t.Fatalf("async export creation must preserve the authenticated actor, missing %s", expected)
+		}
 	}
-	for _, file := range controllers {
-		source := readServiceSource(t, file)
-		body := serviceMethodBody(t, source, "ExportCSV")
-		for _, expected := range []string{
-			"CtxKeyUserId",
-			"CtxKeySessionVersion",
-			"ActorUserId:",
-			"ActorSessionVersion:",
-		} {
-			if !strings.Contains(body, expected) {
-				t.Fatalf("%s must pass the authenticated actor into CSV staging, missing %s", file, expected)
-			}
+	worker := serviceFunctionBody(t, readServiceSource(t, "export_task.go"), "buildExportTaskFile")
+	for _, expected := range []string{"ActorUserId: envelope.ActorUserId", "ActorSessionVersion: envelope.ActorSessionVersion"} {
+		if strings.Count(worker, expected) != 2 {
+			t.Fatalf("both async CSV export types must propagate the actor authority, missing %s", expected)
 		}
 	}
 

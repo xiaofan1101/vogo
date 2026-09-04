@@ -46,13 +46,13 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		JobId           int64       `json:"job_id"`
 		JobName         string      `json:"job_name"`
 		EventTypes      *gjson.Json `json:"event_types"`
-		Channels        *gjson.Json `json:"channels"`
+		Channel         string      `json:"channel"`
 		Receivers       *gjson.Json `json:"receivers"`
 		CooldownSeconds int         `json:"cooldown_seconds"`
 		Status          string      `json:"status"`
 		UpdatedAt       string      `json:"updated_at"`
 	}
-	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channels,r.receivers,r.cooldown_seconds,r.status,r.updated_at").
+	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.cooldown_seconds,r.status,r.updated_at").
 		Order("r.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -67,12 +67,9 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		return nil, err
 	}
 	for _, row := range rows {
-		item := jobmodel.AlertRuleItem{Id: row.Id, Name: row.Name, JobId: row.JobId, JobName: row.JobName, CooldownSeconds: row.CooldownSeconds, Status: row.Status, UpdatedAt: row.UpdatedAt}
+		item := jobmodel.AlertRuleItem{Id: row.Id, Name: row.Name, JobId: row.JobId, JobName: row.JobName, Channel: row.Channel, CooldownSeconds: row.CooldownSeconds, Status: row.Status, UpdatedAt: row.UpdatedAt}
 		if row.EventTypes != nil {
 			_ = row.EventTypes.Scan(&item.EventTypes)
-		}
-		if row.Channels != nil {
-			_ = row.Channels.Scan(&item.Channels)
 		}
 		if row.Receivers != nil {
 			storedReceivers := jsonStringArray(row.Receivers)
@@ -83,7 +80,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 					return nil, decryptErr
 				}
 				if !canManageReceivers {
-					receiver = maskAlertReceiver(item.Channels, receiver)
+					receiver = maskAlertReceiver(item.Channel, receiver)
 				}
 				item.Receivers = append(item.Receivers, receiver)
 			}
@@ -93,15 +90,15 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 	return &jobmodel.AlertRuleListOutput{Items: items, Total: total}, nil
 }
 
-func maskAlertReceiver(channels []string, receiver string) string {
+func maskAlertReceiver(channel, receiver string) string {
 	receiver = strings.TrimSpace(receiver)
-	if len(channels) == 1 && channels[0] == alertChannelEmail {
+	if channel == alertChannelEmail {
 		parts := strings.Split(receiver, "@")
 		if len(parts) == 2 && parts[0] != "" && parts[1] != "" {
 			return string([]rune(parts[0])[0]) + "***@" + parts[1]
 		}
 	}
-	if len(channels) == 1 && channels[0] == alertChannelWebhook {
+	if channel == alertChannelWebhook {
 		if parsed, err := url.Parse(receiver); err == nil && parsed.Scheme == "https" && parsed.Host != "" {
 			return parsed.Scheme + "://" + parsed.Host + "/***"
 		}
@@ -139,18 +136,18 @@ func requireAllDataScope(ctx context.Context) error {
 }
 
 func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSaveInput) (int64, error) {
-	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || len(input.Channels) == 0 || len(input.Receivers) == 0 || input.CooldownSeconds < 0 {
+	if strings.TrimSpace(input.Name) == "" || len(input.EventTypes) == 0 || strings.TrimSpace(input.Channel) == "" || len(input.Receivers) == 0 || input.CooldownSeconds < 0 {
 		return 0, inputError("告警规则参数不完整")
 	}
 	eventTypes, err := normalizeAlertEventTypes(input.EventTypes)
 	if err != nil {
 		return 0, err
 	}
-	channels, receivers, err := normalizeAlertTargets(input.Channels, input.Receivers)
+	channel, receivers, err := normalizeAlertTargets(input.Channel, input.Receivers)
 	if err != nil {
 		return 0, err
 	}
-	if err = validateAlertTargetsNetwork(ctx, channels, receivers, net.DefaultResolver); err != nil {
+	if err = validateAlertTargetsNetwork(ctx, channel, receivers, net.DefaultResolver); err != nil {
 		return 0, err
 	}
 	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
@@ -182,7 +179,7 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 		}
 		encryptedReceivers = append(encryptedReceivers, encrypted)
 	}
-	data := do.JobAlertRule{TenantId: tenantId, JobId: input.JobId, Name: strings.TrimSpace(input.Name), EventTypes: gjson.New(eventTypes), Channels: gjson.New(channels), Receivers: gjson.New(encryptedReceivers), CooldownSeconds: input.CooldownSeconds, Status: normalizeStatus(input.Enabled), UpdatedBy: userId}
+	data := do.JobAlertRule{TenantId: tenantId, JobId: input.JobId, Name: strings.TrimSpace(input.Name), EventTypes: gjson.New(eventTypes), Channel: channel, Receivers: gjson.New(encryptedReceivers), CooldownSeconds: input.CooldownSeconds, Status: normalizeStatus(input.Enabled), UpdatedBy: userId}
 	if !creating {
 		result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
 		if err != nil {

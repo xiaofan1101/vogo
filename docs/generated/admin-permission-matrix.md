@@ -123,17 +123,6 @@
 | `GET` | `/api/v1/admin/export-task/download` | `system:export:download` |
 | `GET` | `/api/v1/admin/export-task/list` | `system:export:list` |
 | `POST` | `/api/v1/admin/export-task/retry` | `system:export:retry` |
-| `GET` | `/api/v1/admin/gen/column/list` | `dev:gen:list` |
-| `POST` | `/api/v1/admin/gen/delete` | `dev:gen:delete` |
-| `GET` | `/api/v1/admin/gen/detail` | `dev:gen:detail` |
-| `POST` | `/api/v1/admin/gen/edit` | `dev:gen:edit` |
-| `POST` | `/api/v1/admin/gen/execute` | `dev:gen:execute` |
-| `GET` | `/api/v1/admin/gen/list` | `dev:gen:list` |
-| `GET` | `/api/v1/admin/gen/preview` | `dev:gen:preview` |
-| `GET` | `/api/v1/admin/gen/schema/list` | `dev:gen:list` |
-| `GET` | `/api/v1/admin/gen/selects` | `dev:gen:list` |
-| `POST` | `/api/v1/admin/gen/sync-columns` | `dev:gen:sync` |
-| `GET` | `/api/v1/admin/gen/table/list` | `dev:gen:list` |
 | `GET` | `/api/v1/admin/job-center/agent-configurations` | `job-center:configuration:list` |
 | `POST` | `/api/v1/admin/job-center/agent-configurations/save` | `job-center:configuration:manage` |
 | `GET` | `/api/v1/admin/job-center/alert-events` | `job-center:alert:list` |
@@ -166,7 +155,6 @@
 | `GET` | `/api/v1/admin/member/checkin/list` | `member:checkin:list` |
 | `POST` | `/api/v1/admin/member/delete` | `member:tenant-member:delete` |
 | `POST` | `/api/v1/admin/member/edit` | `create=member:tenant-member:add; update=member:tenant-member:edit` |
-| `GET` | `/api/v1/admin/member/export` | `member:tenant-member:export` |
 | `POST` | `/api/v1/admin/member/group/delete` | `member:group:delete` |
 | `GET` | `/api/v1/admin/member/group/list` | `member:group:list` |
 | `POST` | `/api/v1/admin/member/group/save` | `create=member:group:add; update=member:group:edit` |
@@ -301,25 +289,8 @@
 | `POST` | `/api/v1/admin/sms/variable/status` | `sms:variable:manage` |
 | `GET` | `/api/v1/admin/system/migration/list` | `system:migration:list` |
 | `GET` | `/api/v1/admin/system/storage` | `system:storage:list` |
-| `POST` | `/api/v1/admin/tenant/delete` | `tenant:delete` |
-| `GET` | `/api/v1/admin/tenant/detail` | `tenant:detail` |
-| `POST` | `/api/v1/admin/tenant/edit` | `tenant:edit` |
-| `GET` | `/api/v1/admin/tenant/list` | `tenant:list` |
-| `POST` | `/api/v1/admin/tenant/package/delete` | `tenant:package:delete` |
-| `GET` | `/api/v1/admin/tenant/package/detail` | `tenant:package:detail` |
-| `POST` | `/api/v1/admin/tenant/package/edit` | `tenant:package:edit` |
-| `GET` | `/api/v1/admin/tenant/package/list` | `tenant:package:list` |
-| `POST` | `/api/v1/admin/tenant/package/status` | `tenant:package:status` |
-| `POST` | `/api/v1/admin/tenant/package/sync` | `tenant:package:sync` |
-| `GET` | `/api/v1/admin/tenant/package/sync-preview` | `tenant:package:sync-preview` |
-| `POST` | `/api/v1/admin/tenant/quota` | `tenant:quota` |
-| `POST` | `/api/v1/admin/tenant/renew` | `tenant:renew` |
-| `GET` | `/api/v1/admin/tenant/renew-records` | `tenant:renew-record:list` |
-| `GET` | `/api/v1/admin/tenant/stats` | `tenant:stats` |
-| `POST` | `/api/v1/admin/tenant/status` | `tenant:status` |
 | `POST` | `/api/v1/admin/user/delete` | `system:user:delete` |
 | `POST` | `/api/v1/admin/user/edit` | `create=system:user:add; update=system:user:edit` |
-| `GET` | `/api/v1/admin/user/export` | `system:user:export` |
 | `POST` | `/api/v1/admin/user/import` | `system:user:import` |
 | `GET` | `/api/v1/admin/user/list` | `system:user:list` |
 | `POST` | `/api/v1/admin/user/reset-password` | `system:user:resetPwd` |

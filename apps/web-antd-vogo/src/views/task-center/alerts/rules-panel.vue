@@ -27,12 +27,11 @@ const rules = ref<JobCenterApi.AlertRule[]>([]);
 const editorOpen = ref(false);
 const current = ref<JobCenterApi.AlertRule>();
 const formRef = ref();
-const legacyMultipleChannels = ref(false);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 
 function defaultForm(): JobCenterApi.AlertRuleSaveParams {
   return {
-    channels: ['email'],
+    channel: 'email',
     cooldownSeconds: 300,
     enabled: true,
     eventTypes: ['failed', 'timed_out'],
@@ -44,10 +43,10 @@ function defaultForm(): JobCenterApi.AlertRuleSaveParams {
 
 const formState = ref<JobCenterApi.AlertRuleSaveParams>(defaultForm());
 const selectedChannel = computed<AlertChannel>({
-  get: () => formState.value.channels[0],
+  get: () => formState.value.channel,
   set: (channel) => {
-    if (channel === formState.value.channels[0]) return;
-    formState.value.channels = [channel];
+    if (channel === formState.value.channel) return;
+    formState.value.channel = channel;
     formState.value.receivers = [];
     formRef.value?.clearValidate('receivers');
   },
@@ -117,12 +116,9 @@ onMounted(loadData);
 
 function edit(record?: JobCenterApi.AlertRule) {
   current.value = record;
-  legacyMultipleChannels.value = Boolean(record && record.channels.length > 1);
-  const channel =
-    record?.channels.find((item) => item === 'email' || item === 'webhook') ?? 'email';
   formState.value = record
     ? {
-        channels: [channel],
+        channel: record.channel,
         cooldownSeconds: record.cooldownSeconds,
         enabled: record.status === 'enabled',
         eventTypes: [...record.eventTypes],
@@ -190,7 +186,7 @@ function remove(record: JobCenterApi.AlertRule) {
       :columns="[
         { dataIndex: 'name', title: $t('task-center.alertRules.name') },
         { dataIndex: 'jobId', title: $t('task-center.executions.job'), width: 180 },
-        { dataIndex: 'channels', title: $t('task-center.alertRules.channels'), width: 140 },
+        { dataIndex: 'channel', title: $t('task-center.alertRules.channel'), width: 140 },
         { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
         { key: 'action', title: $t('task-center.common.actions'), width: 210 },
       ]"
@@ -215,8 +211,8 @@ function remove(record: JobCenterApi.AlertRule) {
             $t('task-center.common.all')
           }}
         </template>
-        <template v-else-if="column.dataIndex === 'channels'">
-          <a-tag v-for="channel in record.channels" :key="channel">{{ channel }}</a-tag>
+        <template v-else-if="column.dataIndex === 'channel'">
+          <a-tag>{{ record.channel }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'status'">
           <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
@@ -261,13 +257,6 @@ function remove(record: JobCenterApi.AlertRule) {
       width="620px"
       @ok="submit"
     >
-      <a-alert
-        v-if="legacyMultipleChannels"
-        class="mb-4"
-        :message="$t('task-center.alertRules.legacyMultipleChannels')"
-        show-icon
-        type="warning"
-      />
       <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState">
         <a-form-item
           :label="$t('task-center.alertRules.name')"
@@ -298,9 +287,9 @@ function remove(record: JobCenterApi.AlertRule) {
           />
         </a-form-item>
         <a-form-item
-          :label="$t('task-center.alertRules.channels')"
-          name="channels"
-          :rules="[{ required: true, message: $t('task-center.validation.alertChannels') }]"
+          :label="$t('task-center.alertRules.channel')"
+          name="channel"
+          :rules="[{ required: true, message: $t('task-center.validation.alertChannel') }]"
         >
           <a-select
             v-model:value="selectedChannel"

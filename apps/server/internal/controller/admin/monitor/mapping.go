@@ -1,3 +1,4 @@
+// Package monitor contains the admin monitoring controller and its API mappings.
 package monitor
 
 import (

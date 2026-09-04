@@ -93,7 +93,7 @@ func definitionSnapshot(key []byte, tenantID string, job entity.JobDefinition, e
 		"code": job.Code, "name": job.Name, "description": job.Description,
 		"scheduleType": job.ScheduleType, "cronExpression": job.CronExpression, "timezone": job.Timezone,
 		"intervalSeconds": job.IntervalSeconds, "misfirePolicy": job.MisfirePolicy,
-		"handlerType": job.HandlerType, "handlerName": job.HandlerName, "handlerParams": encryptedHandlerParams,
+		"handlerType": job.HandlerType, "handlerParams": encryptedHandlerParams,
 		"agentSelector": agentSelector,
 		"routeStrategy": effectiveRoute, "blockStrategy": job.BlockStrategy,
 		"timeoutSeconds": job.TimeoutSeconds, "retryCount": job.RetryCount,

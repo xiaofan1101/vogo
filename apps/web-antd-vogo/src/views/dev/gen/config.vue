@@ -113,7 +113,7 @@ const gridColsOptions = computed(() => [
 
 // Field span options derived from the global form grid.
 const formGridSpanOptions = computed(() => {
-  const cols = formData.value.options?.presetStep?.formGridCols || 2;
+  const cols = formData.value.options.presetStep.formGridCols;
   const labels = [
     $t('dev.texts.spanOneColumn'),
     $t('dev.texts.spanTwoColumns'),
@@ -140,7 +140,7 @@ function findFirstMenuId(list: MenuApi.Item[]) {
 }
 
 function handleParentMenuChange(value?: string) {
-  formData.value.options.menu!.pid = value ?? '0';
+  formData.value.options.menu.pid = value ?? '0';
 }
 
 /** Load generator configuration. */
@@ -154,34 +154,12 @@ async function loadData() {
       getGenSelectsApi(),
       getMenuListApi(),
     ]);
-    // Backfill optional structures for configurations created by older versions.
-    if (!detail.options) {
-      detail.options = {};
-    }
-    if (!detail.options.tree) {
-      detail.options.tree = { titleColumn: '', styleType: 1 };
-    }
-    if (!detail.options.headOps) {
-      detail.options.headOps = [];
-    }
-    if (!detail.options.columnOps) {
-      detail.options.columnOps = [];
-    }
-    if (!detail.options.autoOps) {
-      detail.options.autoOps = [];
-    }
-    if (!detail.options.menu) {
-      detail.options.menu = { pid: '0', icon: '', name: '', sort: 0 };
-    }
-    if (!detail.options.presetStep) {
-      detail.options.presetStep = { formGridCols: 1 };
-    }
     formData.value = detail;
     selects.value = selectsData;
     menuTree.value = buildMenuTreeData(menus);
     const firstMenuId = findFirstMenuId(menus);
-    if (!formData.value.options.menu!.pid && firstMenuId !== undefined) {
-      formData.value.options.menu!.pid = firstMenuId;
+    if (!formData.value.options.menu.pid && firstMenuId !== undefined) {
+      formData.value.options.menu.pid = firstMenuId;
     }
   } finally {
     loading.value = false;
@@ -317,7 +295,7 @@ onMounted(loadData);
                   <a-col :span="6">
                     <a-form-item :label="$t('dev.texts.treeTitleField')">
                       <a-select
-                        v-model:value="formData.options.tree!.titleColumn"
+                        v-model:value="formData.options.tree.titleColumn"
                         :options="columnNameOptions"
                         :placeholder="$t('dev.texts.select')"
                       />
@@ -325,7 +303,7 @@ onMounted(loadData);
                   </a-col>
                   <a-col :span="6">
                     <a-form-item :label="$t('dev.texts.treeTableStyle')">
-                      <a-radio-group v-model:value="formData.options.tree!.styleType">
+                      <a-radio-group v-model:value="formData.options.tree.styleType">
                         <a-radio :value="1">{{ $t('dev.texts.standardTreeTable') }}</a-radio>
                         <a-radio :value="2">{{ $t('dev.texts.optionStyleTreeTable') }}</a-radio>
                       </a-radio-group>
@@ -347,7 +325,7 @@ onMounted(loadData);
                 <a-col :span="6">
                   <a-form-item :label="$t('dev.texts.parentMenu')">
                     <a-tree-select
-                      v-model:value="formData.options.menu!.pid"
+                      v-model:value="formData.options.menu.pid"
                       :tree-data="menuTree"
                       allow-clear
                       :placeholder="$t('dev.texts.selectAParentMenu')"
@@ -360,13 +338,13 @@ onMounted(loadData);
                 </a-col>
                 <a-col :span="6">
                   <a-form-item :label="$t('dev.texts.menuName')">
-                    <a-input v-model:value="formData.options.menu!.name" />
+                    <a-input v-model:value="formData.options.menu.name" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="6">
                   <a-form-item :label="$t('dev.texts.menuIcon')">
                     <IconPicker
-                      v-model="formData.options.menu!.icon"
+                      v-model="formData.options.menu.icon"
                       :page-size="48"
                       prefix="lucide"
                     />
@@ -375,7 +353,7 @@ onMounted(loadData);
                 <a-col :span="6">
                   <a-form-item :label="$t('dev.texts.menuOrder')">
                     <a-input-number
-                      v-model:value="formData.options.menu!.sort"
+                      v-model:value="formData.options.menu.sort"
                       :min="0"
                       style="width: 100%"
                     />
@@ -411,7 +389,7 @@ onMounted(loadData);
                   <div style="display: flex; gap: 4px; align-items: center">
                     <span>{{ $t('dev.texts.grid') }}</span>
                     <a-select
-                      v-model:value="formData.options.presetStep!.formGridCols"
+                      v-model:value="formData.options.presetStep.formGridCols"
                       :options="gridColsOptions"
                       size="small"
                       style="width: 110px"

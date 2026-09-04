@@ -25,7 +25,6 @@ type JobDefinition struct {
 	NextTriggerAt        *gtime.Time `json:"next_trigger_at"        orm:"next_trigger_at"        description:""`
 	MisfirePolicy        string      `json:"misfire_policy"         orm:"misfire_policy"         description:""`
 	HandlerType          string      `json:"handler_type"           orm:"handler_type"           description:""`
-	HandlerName          string      `json:"handler_name"           orm:"handler_name"           description:""`
 	HandlerParams        *gjson.Json `json:"handler_params"         orm:"handler_params"         description:""`
 	AgentSelector        *gjson.Json `json:"agent_selector"         orm:"agent_selector"         description:""`
 	RouteStrategy        string      `json:"route_strategy"         orm:"route_strategy"         description:""`

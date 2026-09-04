@@ -21,7 +21,7 @@ func TestPermissionCodesForRoute(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:delete"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/tenant/package/status", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/package/status", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"tenant:package:status"})
 
@@ -75,7 +75,7 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:attachment:upload"})
 
-		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/gen/execute", false)
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/platform/gen/execute", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"dev:gen:execute"})
 
@@ -172,14 +172,17 @@ func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 
 func TestPlatformControlPathRequiresDefaultTenant(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		t.Assert(isPlatformControlPath("/admin/tenant/list"), true)
-		t.Assert(isPlatformControlPath("/admin/tenant/package/list"), true)
-		t.Assert(isPlatformControlPath("/admin/gen/list"), true)
+		t.Assert(isPlatformControlPath("/admin/platform/tenant/list"), true)
+		t.Assert(isPlatformControlPath("/admin/platform/package/list"), true)
+		t.Assert(isPlatformControlPath("/admin/platform/gen/list"), true)
+		t.Assert(isPlatformControlPath("/admin/tenant/list"), false)
+		t.Assert(isPlatformControlPath("/admin/tenant/package/list"), false)
+		t.Assert(isPlatformControlPath("/admin/gen/list"), false)
 		t.Assert(isPlatformControlPath("/admin/user/list"), false)
 
-		t.Assert(canAccessPlatformControlPath("default", "/admin/tenant/list"), true)
-		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/tenant/list"), false)
-		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/gen/list"), false)
+		t.Assert(canAccessPlatformControlPath("default", "/admin/platform/tenant/list"), true)
+		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/platform/tenant/list"), false)
+		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/platform/gen/list"), false)
 		t.Assert(isPlatformControlPath("/admin/platform/agent-manager/environments"), true)
 		t.Assert(canAccessPlatformControlPath("tenant_a", "/admin/platform/agent-manager/environments"), false)
 	})

@@ -192,29 +192,29 @@ func TestAlertDispatcherRunsOutsideSchedulingLoop(t *testing.T) {
 	}
 }
 
-func TestNormalizeAlertTargetsValidatesChannelsAndReceivers(t *testing.T) {
-	channels, receivers, err := normalizeAlertTargets(
-		[]string{" email "},
+func TestNormalizeAlertTargetsValidatesChannelAndReceivers(t *testing.T) {
+	channel, receivers, err := normalizeAlertTargets(
+		" email ",
 		[]string{"ops@example.com", " OPS@example.com ", "ops@example.com"},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(channels, ",") != "email" || strings.Join(receivers, ",") != "ops@example.com" {
-		t.Fatalf("unexpected normalized targets: %#v %#v", channels, receivers)
+	if channel != "email" || strings.Join(receivers, ",") != "ops@example.com" {
+		t.Fatalf("unexpected normalized targets: %#v %#v", channel, receivers)
 	}
 	for _, testCase := range []struct {
-		channels  []string
+		channel   string
 		receivers []string
 	}{
-		{channels: []string{"sms"}, receivers: []string{"ops@example.com"}},
-		{channels: []string{"email", "webhook"}, receivers: []string{"ops@example.com"}},
-		{channels: []string{"email"}, receivers: []string{"https://example.com/hook"}},
-		{channels: []string{"webhook"}, receivers: []string{"ops@example.com"}},
-		{channels: []string{"email"}, receivers: []string{"bad\r\nBcc: victim@example.com"}},
+		{channel: "", receivers: []string{"ops@example.com"}},
+		{channel: "sms", receivers: []string{"ops@example.com"}},
+		{channel: "email", receivers: []string{"https://example.com/hook"}},
+		{channel: "webhook", receivers: []string{"ops@example.com"}},
+		{channel: "email", receivers: []string{"bad\r\nBcc: victim@example.com"}},
 	} {
-		if _, _, err = normalizeAlertTargets(testCase.channels, testCase.receivers); err == nil {
-			t.Fatalf("expected invalid targets %#v %#v", testCase.channels, testCase.receivers)
+		if _, _, err = normalizeAlertTargets(testCase.channel, testCase.receivers); err == nil {
+			t.Fatalf("expected invalid targets %#v %#v", testCase.channel, testCase.receivers)
 		}
 	}
 }
@@ -226,13 +226,13 @@ func TestValidateAlertTargetsNetworkResolvesWebhookBeforeSave(t *testing.T) {
 	privateResolver := alertResolverFunc(func(context.Context, string, string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("192.168.1.8")}, nil
 	})
-	if err := validateAlertTargetsNetwork(context.Background(), []string{"webhook"}, []string{"https://example.com/hook"}, publicResolver); err != nil {
+	if err := validateAlertTargetsNetwork(context.Background(), "webhook", []string{"https://example.com/hook"}, publicResolver); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateAlertTargetsNetwork(context.Background(), []string{"webhook"}, []string{"https://example.com/hook"}, privateResolver); err == nil {
+	if err := validateAlertTargetsNetwork(context.Background(), "webhook", []string{"https://example.com/hook"}, privateResolver); err == nil {
 		t.Fatal("private webhook DNS result was accepted")
 	}
-	if err := validateAlertTargetsNetwork(context.Background(), []string{"email"}, []string{"ops@example.com"}, privateResolver); err != nil {
+	if err := validateAlertTargetsNetwork(context.Background(), "email", []string{"ops@example.com"}, privateResolver); err != nil {
 		t.Fatal("email target unexpectedly used webhook DNS validation")
 	}
 }

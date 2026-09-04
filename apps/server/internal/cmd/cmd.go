@@ -144,7 +144,6 @@ var (
 							group.Bind(admin.User.Delete)
 							group.Bind(admin.User.SetStatus)
 							group.Bind(admin.User.ResetPassword)
-							group.Bind(admin.User.ExportCSV)
 							group.Bind(admin.User.ImportCSV)
 							group.Bind(admin.User.ChangePassword)
 							group.Bind(admin.User.GetProfile)
@@ -347,7 +346,6 @@ var (
 							group.Bind(admin.Member.Delete)
 							group.Bind(admin.Member.SetStatus)
 							group.Bind(admin.Member.ResetPassword)
-							group.Bind(admin.Member.ExportCSV)
 							group.Bind(admin.Member.ImportCSV)
 							group.Bind(admin.Member.LevelList)
 							group.Bind(admin.Member.LevelEdit)
@@ -430,20 +428,6 @@ var (
 							group.Bind(admin.SystemStatus.MigrationList)
 							group.Bind(admin.SystemStatus.Storage)
 						})
-						// 代码生成
-						group.Group("/gen", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Gen.SchemaList)
-							group.Bind(admin.Gen.TableList)
-							group.Bind(admin.Gen.ColumnList)
-							group.Bind(admin.Gen.List)
-							group.Bind(admin.Gen.Detail)
-							group.Bind(admin.Gen.Edit)
-							group.Bind(admin.Gen.Delete)
-							group.Bind(admin.Gen.SyncColumns)
-							group.Bind(admin.Gen.Preview)
-							group.Bind(admin.Gen.Execute)
-							group.Bind(admin.Gen.Selects)
-						})
 						for _, route := range admin.GeneratedRoutes() {
 							route := route
 							group.Group(route.Prefix, func(group *ghttp.RouterGroup) {
@@ -452,7 +436,7 @@ var (
 								}
 							})
 						}
-						// 平台控制面新路径（旧 /tenant 和 /gen 暂保留兼容）
+						// 平台控制面
 						group.Group("/platform", func(group *ghttp.RouterGroup) {
 							group.Middleware(middleware.PlatformOnly)
 							group.Group("/agent-manager", func(group *ghttp.RouterGroup) {
@@ -526,28 +510,6 @@ var (
 								group.Bind(admin.TenantBackup.Restore)
 								group.Bind(admin.TenantBackup.Download)
 							})
-						})
-						// 租户套餐管理
-						group.Group("/tenant/package", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.TenantPackage.List)
-							group.Bind(admin.TenantPackage.Detail)
-							group.Bind(admin.TenantPackage.Edit)
-							group.Bind(admin.TenantPackage.Delete)
-							group.Bind(admin.TenantPackage.SetStatus)
-							group.Bind(admin.TenantPackage.SyncPreview)
-							group.Bind(admin.TenantPackage.Sync)
-						})
-						// 租户管理
-						group.Group("/tenant", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.Tenant.List)
-							group.Bind(admin.Tenant.Detail)
-							group.Bind(admin.Tenant.Edit)
-							group.Bind(admin.Tenant.Delete)
-							group.Bind(admin.Tenant.SetStatus)
-							group.Bind(admin.Tenant.QuotaEdit)
-							group.Bind(admin.Tenant.Stats)
-							group.Bind(admin.Tenant.Renew)
-							group.Bind(admin.Tenant.RenewRecords)
 						})
 						// Dashboard
 						group.Group("/dashboard", func(group *ghttp.RouterGroup) {

@@ -21,9 +21,9 @@ describe('gen config form', () => {
     expect(source).toContain('getMenuListApi');
     expect(source).toContain('findFirstMenuId');
     expect(source).toContain('IconPicker');
-    expect(source).toContain('v-model="formData.options.menu!.icon"');
+    expect(source).toContain('v-model="formData.options.menu.icon"');
     expect(parentMenuFormItem).toContain('<a-tree-select');
-    expect(parentMenuFormItem).toContain('v-model:value="formData.options.menu!.pid"');
+    expect(parentMenuFormItem).toContain('v-model:value="formData.options.menu.pid"');
     expect(source).not.toContain('dev.texts.topLevelMenu');
     expect(parentMenuFormItem).not.toContain('tree-default-expand-all');
     expect(parentMenuFormItem).not.toContain('<a-input-number');

@@ -35,7 +35,7 @@
 
 | 文件或模块 | 调用点及空结果语义 |
 | --- | --- |
-| `attachment.go`、`attachment_secure.go` | 队列领取：没有任务正常退出；删除不存在附件：幂等返回；缺少历史定位快照：继续原有兼容逻辑；附件不存在：拒绝下载。 |
+| `attachment.go`、`attachment_secure.go` | 队列领取：没有任务正常退出；删除不存在附件：幂等返回；缺少或损坏定位快照：拒绝签名/删除；附件不存在：拒绝下载。 |
 | `export_task.go` | 空导出队列正常结束；详情和下载缺失返回既有业务错误；领取改用 `TX.GetScan`，避免在 `UPDATE ... RETURNING` 后追加非法 `LIMIT 1`。 |
 | `cron.go`、`system_status.go` | 运行、启用不存在的定时任务，以及查询、重试不存在的日志，进入原有“不存在”分支。 |
 | `database_maintenance.go` | 不符合归档清理条件或已被其他流程处理的租户，不领取、不清理，不误报执行失败。 |

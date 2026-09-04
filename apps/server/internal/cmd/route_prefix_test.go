@@ -23,6 +23,19 @@ func TestApiRoutePrefixesUseVersionedNamespace(t *testing.T) {
 	})
 }
 
+func TestPlatformControlRoutesAreMountedOnlyOnce(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		t.Assert(strings.Count(text, `group.Bind(admin.Gen.SchemaList)`), 1)
+		t.Assert(strings.Count(text, `group.Bind(admin.TenantPackage.List)`), 1)
+		t.Assert(strings.Count(text, `group.Bind(admin.Tenant.List)`), 1)
+		t.Assert(strings.Contains(text, `旧 /tenant 和 /gen 暂保留兼容`), false)
+	})
+}
+
 func TestFrontendStaticResourceDirectoriesExist(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		portalRoot := filepath.Join("..", "..", "resource", "public", "portal")

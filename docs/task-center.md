@@ -38,6 +38,10 @@ flowchart LR
 - 执行超时、租约 fencing、取消、失败重试、父子依赖、实时日志、结果聚合和进度。
 - Email 与 HTTPS Webhook 告警，包含冷却、重试、状态、错误和人工重投。
 
+任务定义只保存 `handler_type`，管理 API 和前端不再提供可独立配置的 `handler_name`；下发 Agent 时，协议字段 `handlerName` 直接由 `handler_type` 派生。任务参数、执行快照、触发参数和告警接收人只接受带 key ID 的加密信封，启动阶段只轮换仍由 previous key 加密的密文，不接收或回填明文格式。
+
+每条任务告警规则只保存一个 `channel`（`email` 或 `webhook`），一个渠道可以配置多个同类型接收人。需要同时发送邮件和 Webhook 时应创建两条规则；API、SQL 约束和前端编辑器使用同一单渠道契约。
+
 脚本、命令类任务只能选择 `trustedExecution=true` 的 Task Agent 配置，并受 `job-center:job:script` 高风险权限保护。Agent 的进程工作目录约束不是完整沙箱；生产环境仍需使用低权限用户或容器限制文件系统、网络、云凭证和可执行运行时。
 
 ## 运行环境与配置边界

@@ -89,7 +89,7 @@
 - 后端共用同一套 `/admin/user`、`/admin/role`、`/admin/menu`、`/admin/dept`、`/admin/config` 等接口。
 - 数据隔离靠 JWT 中的 `tenantId` 和 `TenantResolver` 设置的事务级租户上下文完成。
 - 权限分配靠租户自己的 `admin_role`、`admin_menu`、`admin_role_menu` 完成。
-- 平台控制功能不是系统管理的一部分，前端通过 `/tenant/*`、`/dev/*` 菜单呈现，后端统一通过 `/admin/platform/*` 接口硬隔离。可视化建表只绑定 `/admin/platform/gen/create-table`，不再保留普通租户兼容入口。
+- 平台控制功能不是系统管理的一部分，前端通过 `/tenant/*`、`/dev/*` 菜单呈现，后端统一通过 `/admin/platform/*` 接口硬隔离。可视化建表只绑定 `/admin/platform/gen/create-table`。
 
 也就是说：
 
@@ -121,7 +121,7 @@ flowchart TD
 - 租户身份以 token 为准，避免前端随意切换 tenantId。
 - 菜单、角色、权限码都带 `tenant_id`，不会跨租户混用。
 - 平台专属权限码前缀 `tenant:`、`dev:` 对普通租户禁用。
-- 平台控制路径 `/admin/tenant/*`、`/admin/gen/*` 对普通租户硬拒绝。
+- 平台控制路径统一为 `/admin/platform/*`，并对普通租户硬拒绝。
 - RLS + `SET LOCAL app.tenant_id` 可以在数据库层兜底 shared schema 的查询隔离。
 
 ### 5.3 不合理点和风险
@@ -132,7 +132,6 @@ flowchart TD
 | 前端为 frontend accessMode | 无 `meta.authority` 的静态路由默认可见，租户可能看到平台页面入口                                  | 改为 backend 或 mixed，由后端菜单驱动路由；平台路由加角色/权限兜底                 |
 | 数据范围未落地             | `admin_role.data_scope` 已有字段，但用户、日志、业务列表未按部门/本人收口                         | 增加 DataScope 服务，统一生成可组合的查询条件                                      |
 | 平台统计泄露               | Dashboard 查询 `public.tenant` 的总租户数，普通租户也可能看到平台级租户数量                       | Dashboard 按 `tenantId` 分平台视图和租户视图                                       |
-| 平台和租户共用 `/admin`    | 依赖路径前缀硬编码判断平台控制功能                                                                | 目标上拆成 `/admin/platform/*` 和 `/admin/tenant/*` 或 `/platform/*` 与 `/admin/*` |
 
 ## 6. 数据隔离设计
 

@@ -149,16 +149,16 @@ const (
 
 | 接口     | 方法 | 路径                      | 说明                                                   |
 | -------- | ---- | ------------------------- | ------------------------------------------------------ |
-| 表列表   | GET  | `/admin/gen/table/list`   | 获取未导入的数据库表（已有，保持不变）                 |
-| 列信息   | GET  | `/admin/gen/column/list`  | 获取表的列信息（已有，保持不变）                       |
-| 配置列表 | GET  | `/admin/gen/list`         | 分页查询（增强：增加 genType/genStatus 筛选）          |
-| 配置详情 | GET  | `/admin/gen/detail`       | **新增**：按 ID 获取完整配置含 options + masterColumns |
-| 保存配置 | POST | `/admin/gen/edit`         | 增强：接收完整 options/masterColumns，返回 ID          |
-| 删除配置 | POST | `/admin/gen/delete`       | 已有，保持不变                                         |
-| 同步字段 | POST | `/admin/gen/sync-columns` | **新增**：重新读取表结构合并到已有配置                 |
-| 预览代码 | GET  | `/admin/gen/preview`      | 增强：基于配置 ID 预览                                 |
-| 执行生成 | POST | `/admin/gen/execute`      | 增强：基于配置 ID 生成                                 |
-| 选项数据 | GET  | `/admin/gen/selects`      | **新增**：返回所有下拉选项                             |
+| 表列表   | GET  | `/admin/platform/gen/table/list`   | 获取未导入的数据库表（已有，保持不变）                 |
+| 列信息   | GET  | `/admin/platform/gen/column/list`  | 获取表的列信息（已有，保持不变）                       |
+| 配置列表 | GET  | `/admin/platform/gen/list`         | 分页查询（增强：增加 genType/genStatus 筛选）          |
+| 配置详情 | GET  | `/admin/platform/gen/detail`       | **新增**：按 ID 获取完整配置含 options + masterColumns |
+| 保存配置 | POST | `/admin/platform/gen/edit`         | 增强：接收完整 options/masterColumns，返回 ID          |
+| 删除配置 | POST | `/admin/platform/gen/delete`       | 已有，保持不变                                         |
+| 同步字段 | POST | `/admin/platform/gen/sync-columns` | **新增**：重新读取表结构合并到已有配置                 |
+| 预览代码 | GET  | `/admin/platform/gen/preview`      | 增强：基于配置 ID 预览                                 |
+| 执行生成 | POST | `/admin/platform/gen/execute`      | 增强：基于配置 ID 生成                                 |
+| 选项数据 | GET  | `/admin/platform/gen/selects`      | **新增**：返回所有下拉选项                             |
 
 ### API 定义
 
@@ -480,7 +480,7 @@ type GenSyncColumnsReq struct {
 | 排列方式 | 下拉框       | align                                    | 80   |
 | 列宽     | 数字输入     | width                                    | 80   |
 
-所有下拉选项从 `/admin/gen/selects` API 获取，字典类型从后端实时查询。
+所有下拉选项从 `/admin/platform/gen/selects` API 获取，字典类型从后端实时查询。
 
 ### 代码预览弹窗
 

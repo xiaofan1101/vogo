@@ -66,10 +66,14 @@ func TestExecutionSnapshotExcludesSecretsAndDrivesAssignments(t *testing.T) {
 	}
 }
 
-func TestBuiltInHandlerNameCannotPretendToSelectCustomRuntime(t *testing.T) {
-	source := readJobCenterServiceSource(t, "admin_job.go")
-	if !strings.Contains(source, "input.HandlerName = strings.TrimSpace(input.HandlerType)") {
-		t.Fatal("built-in Agent handlers must derive handlerName from handlerType")
+func TestAgentHandlerNameIsDerivedOnlyAtTheWireBoundary(t *testing.T) {
+	admin := readJobCenterServiceSource(t, "admin_job.go")
+	if strings.Contains(admin, "HandlerName") || strings.Contains(admin, "handler_name") {
+		t.Fatal("management persistence must expose only handlerType")
+	}
+	agent := readJobCenterServiceSource(t, "agent.go")
+	if !strings.Contains(agent, "HandlerName: handlerType") {
+		t.Fatal("Agent wire handlerName must be derived from the persisted handlerType")
 	}
 }
 
@@ -441,7 +445,7 @@ func TestReadOnlyAlertListCannotRevealReceiverSecrets(t *testing.T) {
 	list := alert[start:next]
 	for _, expected := range []string{
 		`HasAnyAccessCode(ctx, userIdFromContext(ctx), []string{"job-center:alert:manage"})`,
-		`maskAlertReceiver(item.Channels, receiver)`,
+		`maskAlertReceiver(item.Channel, receiver)`,
 	} {
 		if !strings.Contains(list, expected) {
 			t.Fatalf("read-only alert receiver guard missing %q", expected)
@@ -650,9 +654,10 @@ func TestSensitiveJobPayloadsAreEncryptedAtRestAndDecryptedAtBoundaries(t *testi
 	}
 	startup := readJobCenterServiceSource(t, "scheduler.go")
 	migration := readJobCenterServiceSource(t, "encryption_migration.go")
-	if !strings.Contains(startup, "s.backfillEncryptedPayloads(ctx, key)") ||
-		!strings.Contains(migration, "func (s *Service) backfillEncryptedPayloads") {
-		t.Fatal("startup must backfill legacy plaintext before scheduler loops start")
+	if !strings.Contains(startup, "s.rotateEncryptedPayloads(ctx, key)") ||
+		!strings.Contains(migration, "func (s *Service) rotateEncryptedPayloads") ||
+		strings.Contains(migration, "backfill") {
+		t.Fatal("startup must only rotate already encrypted payloads")
 	}
 }
 

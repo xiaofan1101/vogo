@@ -88,7 +88,6 @@ type JobItem struct {
 	Timezone          string
 	IntervalSeconds   int
 	HandlerType       string
-	HandlerName       string
 	RouteStrategy     string
 	BlockStrategy     string
 	ApiTriggerEnabled bool
@@ -128,7 +127,6 @@ type JobSaveInput struct {
 	IntervalSeconds      int
 	MisfirePolicy        string
 	HandlerType          string
-	HandlerName          string
 	HandlerParams        map[string]any
 	RouteStrategy        string
 	BlockStrategy        string
@@ -273,7 +271,7 @@ type AlertRuleItem struct {
 	JobId           int64
 	JobName         string
 	EventTypes      []string
-	Channels        []string
+	Channel         string
 	Receivers       []string
 	CooldownSeconds int
 	Status          string
@@ -290,7 +288,7 @@ type AlertRuleSaveInput struct {
 	Name            string
 	JobId           int64
 	EventTypes      []string
-	Channels        []string
+	Channel         string
 	Receivers       []string
 	CooldownSeconds int
 	Enabled         bool

@@ -201,7 +201,7 @@ func (s *sAttachment) claimAttachmentDeleteQueueItem(ctx context.Context, tenant
 				return err
 			}
 		}
-		locator, locatorErr := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, item.Url, item.Driver, item.Path)
+		locator, locatorErr := attachmentLocatorFromSnapshot(item.Url, item.Driver, item.Path)
 		if locatorErr != nil {
 			_, updateErr := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 				Where(do.SysAttachmentDeleteQueue{Id: item.Id, TenantId: tenantId}).
@@ -366,7 +366,7 @@ func deleteAttachmentsTx(ctx context.Context, tx gdb.TX, tenantId string, userId
 			Scan(&queueItem); err != nil && !isNoRowsError(err) {
 			return err
 		}
-		locator, locatorErr := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, queueItem.Url, item.Driver, item.Path)
+		locator, locatorErr := attachmentLocatorFromSnapshot(queueItem.Url, item.Driver, item.Path)
 		if locatorErr != nil {
 			return locatorErr
 		}
@@ -714,7 +714,7 @@ func (s *sAttachment) loadAttachmentSignTargetsTx(ctx context.Context, tx gdb.TX
 	}
 	targets := make([]attachmentSignTarget, 0, len(attachments))
 	for _, attachment := range attachments {
-		locator, err := attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, locatorByAttachment[attachment.Id], attachment.Driver, attachment.Path)
+		locator, err := attachmentLocatorFromSnapshot(locatorByAttachment[attachment.Id], attachment.Driver, attachment.Path)
 		if err != nil {
 			return nil, err
 		}

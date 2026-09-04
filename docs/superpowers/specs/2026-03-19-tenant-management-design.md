@@ -108,27 +108,27 @@
 
 > **说明**：遵循项目现有约定，所有接口统一使用 POST 方法，创建和更新合并为 `/edit` 接口（通过是否传 ID 区分）。路径前缀为 `/admin`（由路由组统一添加）。删除接口支持批量（`Ids []string`）。
 
-### 2.1 套餐管理 `/admin/tenant/package`
+### 2.1 套餐管理 `/admin/platform/package`
 
 | 路径                         | 说明                                       |
 | ---------------------------- | ------------------------------------------ |
-| /admin/tenant/package/list   | 套餐列表（分页，支持按名称/编码/状态筛选） |
-| /admin/tenant/package/detail | 套餐详情                                   |
-| /admin/tenant/package/edit   | 创建或更新套餐（有ID为更新，无ID为创建）   |
-| /admin/tenant/package/delete | 删除套餐（支持批量，Ids []string）         |
-| /admin/tenant/package/status | 启停套餐                                   |
+| /admin/platform/package/list   | 套餐列表（分页，支持按名称/编码/状态筛选） |
+| /admin/platform/package/detail | 套餐详情                                   |
+| /admin/platform/package/edit   | 创建或更新套餐（有ID为更新，无ID为创建）   |
+| /admin/platform/package/delete | 删除套餐（支持批量，Ids []string）         |
+| /admin/platform/package/status | 启停套餐                                   |
 
-### 2.2 租户管理 `/admin/tenant`
+### 2.2 租户管理 `/admin/platform/tenant`
 
 | 路径                 | 说明                                                            |
 | -------------------- | --------------------------------------------------------------- |
-| /admin/tenant/list   | 租户列表（分页，支持按名称/ID/套餐/状态/Schema模式/联系人筛选） |
-| /admin/tenant/detail | 租户详情（含配额使用情况）                                      |
-| /admin/tenant/edit   | 创建或更新租户（有ID为更新，无ID为创建）                        |
-| /admin/tenant/delete | 删除租户（软删除，支持批量，Ids []string）                      |
-| /admin/tenant/status | 启停租户                                                        |
-| /admin/tenant/quota  | 更新租户配额覆盖                                                |
-| /admin/tenant/stats  | 租户统计（用户数、存储用量等）                                  |
+| /admin/platform/tenant/list   | 租户列表（分页，支持按名称/ID/套餐/状态/Schema模式/联系人筛选） |
+| /admin/platform/tenant/detail | 租户详情（含配额使用情况）                                      |
+| /admin/platform/tenant/edit   | 创建或更新租户（有ID为更新，无ID为创建）                        |
+| /admin/platform/tenant/delete | 删除租户（软删除，支持批量，Ids []string）                      |
+| /admin/platform/tenant/status | 启停租户                                                        |
+| /admin/platform/tenant/quota  | 更新租户配额覆盖                                                |
+| /admin/platform/tenant/stats  | 租户统计（用户数、存储用量等）                                  |
 
 ### 2.3 创建租户流程
 
@@ -281,4 +281,4 @@ apps/server/
 4. 删除租户为软删除，数据保留但不可访问
 5. Schema 模式在创建后不可修改（涉及数据迁移复杂度高）
 6. 配额覆盖通过 tenant_quota 记录存在与否控制：有记录则用覆盖值，无记录则用套餐默认值，0 统一表示"不限制"
-7. 现有 `public.tenant` 表通过 ALTER TABLE 扩展字段，需确保迁移兼容已有数据
+7. 项目上线前由初始化 SQL 直接描述 `public.tenant` 最终结构，不在初始化脚本中加入兼容 ALTER 或破坏性清理语句

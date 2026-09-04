@@ -8,6 +8,7 @@ import (
 
 func TestJSONObjectEnvelopeRoundTripAndAADBinding(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
+	registerTestJobPayloadKey(t, "v1", key)
 	plain := map[string]any{"headers": map[string]any{"Authorization": "Bearer secret"}, "count": float64(2)}
 	encrypted, err := EncryptJSONObject(key, "tenant_a", 42, PurposeJobHandlerParams, plain)
 	if err != nil {
@@ -31,16 +32,19 @@ func TestJSONObjectEnvelopeRoundTripAndAADBinding(t *testing.T) {
 	}
 }
 
-func TestEnsureJSONObjectEncryptedIsIdempotentAndSupportsLegacyPlaintext(t *testing.T) {
+func TestEnsureJSONObjectEncryptedRejectsPlaintextAndIsIdempotent(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
-	legacy := map[string]any{"url": "https://example.com/hook"}
-	plain, encrypted, err := DecryptJSONObject(key, "tenant_a", 7, PurposeTriggerParams, legacy)
-	if err != nil || encrypted || mustJSON(t, plain) != mustJSON(t, legacy) {
-		t.Fatalf("legacy plaintext compatibility failed: %#v %v %v", plain, encrypted, err)
+	registerTestJobPayloadKey(t, "v1", key)
+	plaintext := map[string]any{"url": "https://example.com/hook"}
+	if _, _, err := DecryptJSONObject(key, "tenant_a", 7, PurposeTriggerParams, plaintext); err == nil {
+		t.Fatal("plaintext JSON must be rejected")
 	}
-	first, changed, err := EnsureJSONObjectEncrypted(key, "tenant_a", 7, PurposeTriggerParams, legacy)
-	if err != nil || !changed {
-		t.Fatalf("legacy encryption failed changed=%v err=%v", changed, err)
+	if _, _, err := EnsureJSONObjectEncrypted(key, "tenant_a", 7, PurposeTriggerParams, plaintext); err == nil {
+		t.Fatal("startup rotation must not convert plaintext JSON")
+	}
+	first, err := EncryptJSONObject(key, "tenant_a", 7, PurposeTriggerParams, plaintext)
+	if err != nil {
+		t.Fatal(err)
 	}
 	second, changed, err := EnsureJSONObjectEncrypted(key, "tenant_a", 7, PurposeTriggerParams, first)
 	if err != nil || changed || mustJSON(t, first) != mustJSON(t, second) {
@@ -48,9 +52,11 @@ func TestEnsureJSONObjectEncryptedIsIdempotentAndSupportsLegacyPlaintext(t *test
 	}
 }
 
-func TestTextEnvelopeRoundTripLegacyAndWrongKey(t *testing.T) {
+func TestTextEnvelopeRoundTripRejectsPlaintextAndWrongKey(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
 	wrongKey := []byte("abcdefghijklmnopqrstuvwxyz123456")
+	registerTestJobPayloadKey(t, "v1", key)
+	registerTestJobPayloadKey(t, "v1", wrongKey)
 	encrypted, err := EncryptText(key, "tenant_a", 42, PurposeAlertEventReceiver, "https://example.com/hook?token=secret")
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +71,8 @@ func TestTextEnvelopeRoundTripLegacyAndWrongKey(t *testing.T) {
 	if _, _, err = DecryptText(wrongKey, "tenant_a", 42, PurposeAlertEventReceiver, encrypted); err == nil {
 		t.Fatal("wrong key must fail closed")
 	}
-	plain, wasEncrypted, err = DecryptText(key, "tenant_a", 42, PurposeAlertEventReceiver, "legacy@example.com")
-	if err != nil || wasEncrypted || plain != "legacy@example.com" {
-		t.Fatalf("legacy text compatibility failed: %q %v %v", plain, wasEncrypted, err)
+	if _, _, err = DecryptText(key, "tenant_a", 42, PurposeAlertEventReceiver, "plain@example.com"); err == nil {
+		t.Fatal("plaintext receiver must be rejected")
 	}
 }
 
@@ -89,28 +94,45 @@ func TestKeyPrefersExplicitEnvironmentOverride(t *testing.T) {
 	if string(key) != want {
 		t.Fatal("environment override was not used")
 	}
+	t.Cleanup(func() { keyrings.Delete(keyFingerprint(key)) })
 }
 
-func TestJobPayloadKeyringRotatesLegacyEnvelopeToVersionedPrimary(t *testing.T) {
+func TestJobPayloadKeyringRotatesPreviousVersionToPrimary(t *testing.T) {
 	oldKey := []byte("abcdefghijklmnopqrstuvwxyz123456")
 	newKey := []byte("654321zyxwvutsrqponmlkjihgfedcba")
-	legacy, err := EncryptJSONObject(oldKey, "tenant_a", 42, PurposeJobHandlerParams, map[string]any{"token": "legacy"})
+	registerKeyring(Keyring{PrimaryID: "v1", Primary: oldKey, Previous: map[string][]byte{}})
+	t.Cleanup(func() { keyrings.Delete(keyFingerprint(oldKey)) })
+	previous, err := EncryptJSONObject(oldKey, "tenant_a", 42, PurposeJobHandlerParams, map[string]any{"token": "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ring := Keyring{PrimaryID: "v2", Primary: newKey, Previous: map[string][]byte{"v1": oldKey}}
 	registerKeyring(ring)
-	rotated, changed, err := EnsureJSONObjectEncrypted(newKey, "tenant_a", 42, PurposeJobHandlerParams, legacy)
+	t.Cleanup(func() { keyrings.Delete(keyFingerprint(newKey)) })
+	rotated, changed, err := EnsureJSONObjectEncrypted(newKey, "tenant_a", 42, PurposeJobHandlerParams, previous)
 	if err != nil || !changed {
-		t.Fatalf("legacy envelope was not rotated: %#v %v %v", rotated, changed, err)
+		t.Fatalf("previous-version envelope was not rotated: %#v %v %v", rotated, changed, err)
 	}
 	rawEnvelope, ok := rotated[jsonEnvelopeKey].(envelope)
 	if !ok || rawEnvelope.KeyID != "v2" {
 		t.Fatalf("rotated envelope does not identify the primary key: %#v", rotated)
 	}
 	plain, encrypted, err := DecryptJSONObject(newKey, "tenant_a", 42, PurposeJobHandlerParams, rotated)
-	if err != nil || !encrypted || plain["token"] != "legacy" {
+	if err != nil || !encrypted || plain["token"] != "secret" {
 		t.Fatalf("rotated payload cannot be decrypted: %#v %v %v", plain, encrypted, err)
+	}
+}
+
+func TestJobPayloadRejectsVersionlessEnvelope(t *testing.T) {
+	key := []byte("12345678901234567890123456789012")
+	registerTestJobPayloadKey(t, "v1", key)
+	versionless, err := seal(key, aad("tenant_a", 42, PurposeJobHandlerParams), []byte(`{"token":"secret"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := map[string]any{jsonEnvelopeKey: versionless}
+	if _, _, err = EnsureJSONObjectEncrypted(key, "tenant_a", 42, PurposeJobHandlerParams, value); err == nil {
+		t.Fatal("versionless job payload envelope must be rejected")
 	}
 }
 
@@ -142,4 +164,10 @@ func mustJSON(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func registerTestJobPayloadKey(t *testing.T, keyID string, key []byte) {
+	t.Helper()
+	registerKeyring(Keyring{PrimaryID: keyID, Primary: key, Previous: map[string][]byte{}})
+	t.Cleanup(func() { keyrings.Delete(keyFingerprint(key)) })
 }

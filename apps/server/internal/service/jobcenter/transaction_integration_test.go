@@ -10,8 +10,10 @@ import (
 
 	_ "github.com/gogf/gf/contrib/drivers/pgsql/v2"
 	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/frame/g"
 	jobmodel "vogo/internal/model/jobcenter"
+	"vogo/internal/security/jobpayload"
 	"vogo/internal/testutil/pgtest"
 )
 
@@ -87,9 +89,10 @@ func TestAgentPollUnavailableNodeOrConfigurationReturnsEmptySuccess(t *testing.T
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
-		(id,tenant_id,runtime_environment_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,'task',$3,'poll integration',$4,$5,'["http"]',1,1,'draining')`,
-		agentID, environmentID, fmt.Sprintf("poll-agent-%d", agentID), fmt.Sprintf("poll-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+		(id,tenant_id,runtime_environment_id,machine_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,$3,'task',$4,'poll integration',$5,$6,'["http"]',1,1,'draining')`,
+		agentID, environmentID, fmt.Sprintf("poll-machine-%d", agentID), fmt.Sprintf("poll-agent-%d", agentID),
+		fmt.Sprintf("poll-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -151,9 +154,10 @@ func TestAgentCommandsReadDrainAndResumeStateIndependently(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
-		(id,tenant_id,runtime_environment_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,'task',$3,'control integration',$4,$5,'["http"]',1,0,'draining')`,
-		agentID, environmentID, agentCode, fmt.Sprintf("control-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+		(id,tenant_id,runtime_environment_id,machine_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,$3,'task',$4,'control integration',$5,$6,'["http"]',1,0,'draining')`,
+		agentID, environmentID, fmt.Sprintf("control-machine-%d", agentID), agentCode,
+		fmt.Sprintf("control-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -206,22 +210,31 @@ func TestManualTriggerCreatesQueuedExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.agent_node
-		(id,tenant_id,runtime_environment_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
-		VALUES($1,'default',$2,'task',$3,'trigger integration',$4,$5,'["http"]',1,1,'online')`,
-		agentID, environmentID, fmt.Sprintf("trigger-agent-%d", agentID), fmt.Sprintf("trigger-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+		(id,tenant_id,runtime_environment_id,machine_id,agent_type,agent_id,name,token_id,secret_hash,capabilities,total_slots,available_slots,status)
+		VALUES($1,'default',$2,$3,'task',$4,'trigger integration',$5,$6,'["http"]',1,1,'online')`,
+		agentID, environmentID, fmt.Sprintf("trigger-machine-%d", agentID), fmt.Sprintf("trigger-agent-%d", agentID),
+		fmt.Sprintf("trigger-token-%d", agentID), fmt.Sprintf("%064d", agentID)); err != nil {
+		t.Fatal(err)
+	}
+	key, err := jobpayload.Key(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handlerParams, err := jobpayload.EncryptJSONObject(key, "default", jobID, jobpayload.PurposeJobHandlerParams, map[string]any{"url": "https://example.com"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.DB().Exec(ctx, `INSERT INTO shared.job_definition
-		(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_name,handler_params,agent_selector,
+		(id,tenant_id,runtime_environment_id,code,name,schedule_type,handler_type,handler_params,agent_selector,
 		 route_strategy,block_strategy,shard_count,max_concurrency,status)
-		VALUES($1,'default',$2,$3,'trigger integration','none','http','http','{"url":"https://example.com"}','{}',
-		 'inherit','inherit',1,1,'enabled')`, jobID, environmentID, fmt.Sprintf("trigger-job-%d", jobID)); err != nil {
+		VALUES($1,'default',$2,$3,'trigger integration','none','http',$4::jsonb,'{}',
+		 'inherit','inherit',1,1,'enabled')`, jobID, environmentID, fmt.Sprintf("trigger-job-%d", jobID), gjson.New(handlerParams).MustToJsonString()); err != nil {
 		t.Fatal(err)
 	}
 
 	service := &Service{}
 	var output *jobmodel.JobTriggerOutput
-	err := service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
+	err = service.withTenant(ctx, "default", func(txCtx context.Context, tx gdb.TX) error {
 		var triggerErr error
 		output, triggerErr = service.triggerJobTx(txCtx, tx, "default", jobID, "manual", fmt.Sprintf("request-%d", jobID), nil, 0, 0, nil, true)
 		return triggerErr

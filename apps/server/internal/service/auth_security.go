@@ -170,9 +170,6 @@ func (s fieldPermissionSet) Mode(resource, field string) string {
 	if _, ok := s[base+":"+fieldPermissionEditable]; ok {
 		return fieldPermissionEditable
 	}
-	if _, ok := s[resource+":"+field]; ok {
-		return fieldPermissionEditable
-	}
 	return defaultFieldPermissionMode(resource, field)
 }
 

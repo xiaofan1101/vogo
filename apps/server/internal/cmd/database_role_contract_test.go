@@ -184,7 +184,7 @@ func TestVisualTableDDLIsExposedOnlyThroughThePlatformControlPlane(t *testing.T)
 	}
 
 	frontendAPI := readRepositoryFile(t, "../../../web-antd-vogo/src/api/dev/gen.ts")
-	if !strings.Contains(frontendAPI, `"/admin/platform/gen/create-table"`) {
+	if !strings.Contains(frontendAPI, "/admin/platform/gen/create-table") {
 		t.Fatal("frontend visual table DDL must use the platform-only endpoint")
 	}
 	platformPermission := readRepositoryFile(t, "../service/platform_permission.go")

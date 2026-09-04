@@ -150,17 +150,16 @@ func TestCapAccountLifetimeSeconds(t *testing.T) {
 
 func TestFieldPermissionProtectsSensitiveUserFields(t *testing.T) {
 	permissions := newFieldPermissionSet([]string{"system:user:email"})
-	if !permissions.Allows("system:user:email") {
-		t.Fatal("configured email field permission should be allowed")
-	}
-	if permissions.Allows("system:user:phone") {
-		t.Fatal("phone field should remain protected without permission")
-	}
-	if got := permissions.Mode("system:user", "email"); got != fieldPermissionEditable {
-		t.Fatalf("legacy allow-list code must remain editable, got %q", got)
+	if got := permissions.Mode("system:user", "email"); got != fieldPermissionHidden {
+		t.Fatalf("unversioned field permission codes must be ignored, got %q", got)
 	}
 	if got := permissions.Mode("system:user", "phone"); got != fieldPermissionHidden {
 		t.Fatalf("unconfigured sensitive field must keep its hidden default, got %q", got)
+	}
+
+	permissions = newFieldPermissionSet([]string{"system:user.email:editable"})
+	if got := permissions.Mode("system:user", "email"); got != fieldPermissionEditable {
+		t.Fatalf("explicit editable mode must be honored, got %q", got)
 	}
 }
 
@@ -214,12 +213,15 @@ func TestFieldPermissionWildcardDetection(t *testing.T) {
 }
 
 func TestValidateFieldPermissionCodesRejectsUnknownValues(t *testing.T) {
-	valid := []string{"system:user:email", "system:user.phone:readonly", "member:tenant-member.balance:hidden"}
+	valid := []string{"system:user.email:editable", "system:user.phone:readonly", "member:tenant-member.balance:hidden"}
 	if err := validateFieldPermissionCodes(valid); err != nil {
 		t.Fatalf("registered field permission codes must pass: %v", err)
 	}
 	if err := validateFieldPermissionCodes([]string{"system:user.password:editable"}); err == nil {
 		t.Fatal("unregistered field permission must be rejected")
+	}
+	if err := validateFieldPermissionCodes([]string{"system:user:email"}); err == nil {
+		t.Fatal("unversioned field permission code must be rejected")
 	}
 }
 

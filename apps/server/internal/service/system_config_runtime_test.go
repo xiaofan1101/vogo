@@ -38,3 +38,17 @@ func TestRuntimeConfigTransactionUsesTenantScopedDAO(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemTimezoneUsesOnlyTheRuntimeConfigKey(t *testing.T) {
+	source, err := os.ReadFile("config.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := serviceMethodBody(t, string(source), "applySystemTimezone")
+	if !strings.Contains(body, `RuntimeString(ctx, "system.timezone", "", "Asia/Shanghai")`) {
+		t.Fatal("system timezone must use the formal runtime configuration key")
+	}
+	if strings.Contains(body, "database.default.timezone") {
+		t.Fatal("system timezone must not read the removed configuration fallback")
+	}
+}

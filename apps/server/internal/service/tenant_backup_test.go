@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -25,6 +26,24 @@ func TestTenantBackupObjectStorageUsesSSRFSafeHTTPClient(t *testing.T) {
 	}
 	if strings.Count(text, "attachmentOutboundHTTPClient(ctx)") < 2 {
 		t.Fatal("both S3-compatible and OSS backup uploads must use the SSRF-safe client")
+	}
+}
+
+func TestTenantBackupUsesOnlyNestedFormalConfigurationKeys(t *testing.T) {
+	source, err := os.ReadFile("tenant_backup.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	for _, removedKey := range []string{`tenant.backupDriver`, `tenant.backupPath`} {
+		if strings.Contains(text, removedKey) {
+			t.Fatalf("tenant backup must not read removed configuration key %q", removedKey)
+		}
+	}
+	for _, formalKey := range []string{`tenant.backup.driver`, `tenant.backup.path`} {
+		if !strings.Contains(text, formalKey) {
+			t.Fatalf("tenant backup must read formal configuration key %q", formalKey)
+		}
 	}
 }
 
@@ -349,14 +368,15 @@ func TestTenantRestoreRewriterRevokesEnrollmentTickets(t *testing.T) {
 
 func TestTenantRestoreRewriterReencryptsCAPrivateKeyForTargetAAD(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
+	keyring := agentsecret.Keyring{PrimaryID: "v1", Primary: key, Previous: map[string][]byte{}}
 	privateKey := []byte("-----BEGIN PRIVATE KEY-----\nsecret\n-----END PRIVATE KEY-----")
-	envelope, err := agentsecret.Encrypt(key, "tenant_a", 14, agentsecret.PurposeCAPrivateKey, privateKey)
+	envelope, err := agentsecret.EncryptWithKeyring(keyring, "tenant_a", 14, agentsecret.PurposeCAPrivateKey, privateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	seq := int64(6000)
 	rewriter := newTenantRestoreRewriter("tenant_a", "tenant_b", func() int64 { seq++; return seq })
-	rewriter.agentSecretKey = key
+	rewriter.agentSecretKeyring = keyring
 	rewritten, err := rewriter.rewriteTableSet(map[string]json.RawMessage{
 		"agent_certificate_authority": mustRestoreRowsJSON(t, []map[string]any{{
 			"id": 14, "tenant_id": "tenant_a", "private_key_ciphertext": envelope,
@@ -370,11 +390,11 @@ func TestTenantRestoreRewriterReencryptsCAPrivateKeyForTargetAAD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := agentsecret.Decrypt(key, "tenant_b", 6001, agentsecret.PurposeCAPrivateKey, reencrypted)
+	plain, _, err := agentsecret.DecryptWithKeyring(keyring, "tenant_b", 6001, agentsecret.PurposeCAPrivateKey, reencrypted)
 	if err != nil || string(plain) != string(privateKey) {
 		t.Fatalf("restored CA private key did not bind to target tenant and ID: %v", err)
 	}
-	if _, err = agentsecret.Decrypt(key, "tenant_a", 14, agentsecret.PurposeCAPrivateKey, reencrypted); err == nil {
+	if _, _, err = agentsecret.DecryptWithKeyring(keyring, "tenant_a", 14, agentsecret.PurposeCAPrivateKey, reencrypted); err == nil {
 		t.Fatal("restored CA ciphertext still accepted the source AAD")
 	}
 }
@@ -452,7 +472,12 @@ func TestTenantRestoreRewriterDoesNotCloneAgentCloudCredentialsAcrossTenants(t *
 }
 
 func TestTenantRestoreRewriterReencryptsJobCenterPayloadsForTargetAAD(t *testing.T) {
-	key := []byte("12345678901234567890123456789012")
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "12345678901234567890123456789012")
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "v1")
+	key, err := jobpayload.Key(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	handlerPlain := map[string]any{"env": map[string]any{"TOKEN": "secret"}}
 	triggerPlain := map[string]any{"batch": float64(7)}
 	handler, err := jobpayload.EncryptJSONObject(key, "tenant_a", 13, jobpayload.PurposeJobHandlerParams, handlerPlain)

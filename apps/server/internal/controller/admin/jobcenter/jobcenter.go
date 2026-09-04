@@ -86,7 +86,7 @@ func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobLi
 	for _, item := range data.Items {
 		items = append(items, v1.JobItem{Id: item.Id, EnvironmentId: item.EnvironmentId, EnvironmentName: item.EnvironmentName, Code: item.Code, Name: item.Name,
 			TriggerType: item.ScheduleType, CronExpression: item.CronExpression, Timezone: item.Timezone, IntervalSeconds: item.IntervalSeconds,
-			HandlerType: item.HandlerType, HandlerName: item.HandlerName, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
+			HandlerType: item.HandlerType, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
 			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt, UpdatedAt: item.UpdatedAt})
 	}
 	return &v1.JobListRes{Items: items, Total: data.Total}, nil
@@ -111,7 +111,7 @@ func (c *cJobCenter) JobDetail(ctx context.Context, req *v1.JobDetailReq) (*v1.J
 	}
 	return &v1.JobDetailRes{Id: data.Id, EnvironmentId: data.EnvironmentId, AgentSelector: data.AgentSelector, DeptId: data.DeptId, Code: data.Code, Name: data.Name,
 		Description: data.Description, TriggerType: data.ScheduleType, CronExpression: data.CronExpression, Timezone: data.Timezone,
-		IntervalSeconds: data.IntervalSeconds, MisfirePolicy: data.MisfirePolicy, HandlerType: data.HandlerType, HandlerName: data.HandlerName,
+		IntervalSeconds: data.IntervalSeconds, MisfirePolicy: data.MisfirePolicy, HandlerType: data.HandlerType,
 		HandlerParams: data.HandlerParams, RouteStrategy: data.RouteStrategy, BlockStrategy: data.BlockStrategy, TimeoutSeconds: data.TimeoutSeconds,
 		RetryCount: data.RetryCount, RetryIntervalSeconds: data.RetryIntervalSeconds, ShardCount: data.ShardCount, MaxConcurrency: data.MaxConcurrency,
 		Dependencies: toAPIDependencies(data.Dependencies), ApiTriggerEnabled: data.ApiTriggerEnabled, Status: data.Status, CreatedAt: data.CreatedAt, UpdatedAt: data.UpdatedAt}, nil
@@ -120,7 +120,7 @@ func (c *cJobCenter) JobDetail(ctx context.Context, req *v1.JobDetailReq) (*v1.J
 func (c *cJobCenter) JobSave(ctx context.Context, req *v1.JobSaveReq) (*v1.JobSaveRes, error) {
 	id, err := jobcenterService.JobCenter().JobSave(ctx, jobmodel.JobSaveInput{Id: req.Id, EnvironmentId: req.EnvironmentId, AgentSelector: req.AgentSelector, DeptId: req.DeptId, Code: req.Code,
 		Name: req.Name, Description: req.Description, ScheduleType: req.TriggerType, CronExpression: req.CronExpression, Timezone: req.Timezone,
-		IntervalSeconds: req.IntervalSeconds, MisfirePolicy: req.MisfirePolicy, HandlerType: req.HandlerType, HandlerName: req.HandlerName,
+		IntervalSeconds: req.IntervalSeconds, MisfirePolicy: req.MisfirePolicy, HandlerType: req.HandlerType,
 		HandlerParams: req.HandlerParams, RouteStrategy: req.RouteStrategy, BlockStrategy: req.BlockStrategy, TimeoutSeconds: req.TimeoutSeconds,
 		RetryCount: req.RetryCount, RetryIntervalSeconds: req.RetryIntervalSeconds, ShardCount: req.ShardCount, MaxConcurrency: req.MaxConcurrency,
 		Dependencies: toModelDependencies(req.Dependencies), ApiTriggerEnabled: req.ApiTriggerEnabled, Enabled: req.Enabled})
@@ -256,14 +256,14 @@ func (c *cJobCenter) AlertRuleList(ctx context.Context, req *v1.AlertRuleListReq
 	items := make([]v1.AlertRuleItem, 0, len(data.Items))
 	for _, item := range data.Items {
 		items = append(items, v1.AlertRuleItem{Id: item.Id, Name: item.Name, JobId: item.JobId, JobName: item.JobName, EventTypes: item.EventTypes,
-			Channels: item.Channels, Receivers: item.Receivers, CooldownSeconds: item.CooldownSeconds, Status: item.Status, UpdatedAt: item.UpdatedAt})
+			Channel: item.Channel, Receivers: item.Receivers, CooldownSeconds: item.CooldownSeconds, Status: item.Status, UpdatedAt: item.UpdatedAt})
 	}
 	return &v1.AlertRuleListRes{Items: items, Total: data.Total}, nil
 }
 
 func (c *cJobCenter) AlertRuleSave(ctx context.Context, req *v1.AlertRuleSaveReq) (*v1.AlertRuleSaveRes, error) {
 	id, err := jobcenterService.JobCenter().AlertRuleSave(ctx, jobmodel.AlertRuleSaveInput{Id: req.Id, Name: req.Name, JobId: req.JobId,
-		EventTypes: req.EventTypes, Channels: req.Channels, Receivers: req.Receivers, CooldownSeconds: req.CooldownSeconds, Enabled: req.Enabled})
+		EventTypes: req.EventTypes, Channel: req.Channel, Receivers: req.Receivers, CooldownSeconds: req.CooldownSeconds, Enabled: req.Enabled})
 	return &v1.AlertRuleSaveRes{Id: id}, err
 }
 

@@ -421,10 +421,10 @@ func TestAttachmentDeleteQueuePersistsVersionedLocatorSnapshot(t *testing.T) {
 	for _, expected := range []string{
 		"attachmentObjectLocator",
 		"CredentialRef",
-		"attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, item.Url, item.Driver, item.Path)",
+		"attachmentLocatorFromSnapshot(item.Url, item.Driver, item.Path)",
 		"deleteAttachmentObjectByLocatorOutsideTransaction(ctx, scope.Id, item.Locator)",
 		"attachmentQueueStatusProvisioning",
-		"attachmentLocatorFromSnapshotOrLegacyTx(ctx, tx, tenantId, queueItem.Url, item.Driver, item.Path)",
+		"attachmentLocatorFromSnapshot(queueItem.Url, item.Driver, item.Path)",
 		"Url:          locatorSnapshot",
 	} {
 		if !strings.Contains(text, expected) {

@@ -1,6 +1,7 @@
 package jobcenter
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -9,7 +10,12 @@ import (
 )
 
 func TestAlertEventReceiverIsDecryptedWithEventAADAndMasked(t *testing.T) {
-	key := []byte("12345678901234567890123456789012")
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY", "12345678901234567890123456789012")
+	t.Setenv("VOGO_JOB_CENTER_AES_KEY_ID", "v1")
+	key, err := jobpayload.Key(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	email, err := jobpayload.EncryptText(key, "tenant_a", 42, jobpayload.PurposeAlertEventReceiver, "operator@example.com")
 	if err != nil {
 		t.Fatal(err)

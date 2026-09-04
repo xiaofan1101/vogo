@@ -21,7 +21,7 @@
 
 **开发范围**：
 
-- 后端新增权限规则注册结构，覆盖 `/admin/user`、`/admin/role`、`/admin/menu`、`/admin/dept`、`/admin/post`、`/admin/dict-*`、`/admin/config`、`/admin/attachment`、`/admin/cron`、`/admin/notice`、`/admin/monitor`、`/admin/dashboard`、`/admin/tenant`、`/admin/gen`。
+- 后端新增权限规则注册结构，覆盖 `/admin/user`、`/admin/role`、`/admin/menu`、`/admin/dept`、`/admin/post`、`/admin/dict-*`、`/admin/config`、`/admin/attachment`、`/admin/cron`、`/admin/notice`、`/admin/monitor`、`/admin/dashboard`、`/admin/platform/tenant`、`/admin/platform/gen`。
 - 数据种子补齐 `*:list`、`*:query`、`*:detail`、`*:export` 等读权限码。
 - 前端按钮权限和后端权限码保持一致。
 - 未配置权限规则的受保护接口默认拒绝，避免漏配变成放行。
@@ -30,12 +30,12 @@
 
 - 普通角色没有 `system:user:list` 时不能访问用户列表。
 - 普通角色没有 `monitor:server:view` 时不能访问服务监控。
-- 普通租户即使有同名权限码，也不能访问平台 `/admin/tenant/*` 和 `/admin/gen/*`。
+- 普通租户即使有同名权限码，也不能访问 `/admin/platform/*` 平台接口。
 - 单元测试覆盖 route -> permission code 映射。
 
 ### P0-2 Token 增加 sessionId/jti 并与 Redis 会话一致
 
-**问题**：当前在线会话 key 是 `online:{tenantId}:{userId}`，认证时只判断 key 是否存在。同一用户重新登录后，旧 access token 仍可能因为在线 key 存在而继续通过。
+**正式契约**：在线会话 key 为 `online:{tenantId}:{userId}:{sessionId}`；认证同时校验精确 Redis 标记和数据库权威会话版本。
 
 **目标**：AccessToken 和 RefreshToken 都绑定 sessionId，认证中间件必须校验 token sessionId 与 Redis 当前 sessionId 一致。
 
@@ -50,7 +50,7 @@
 
 **验收标准**：
 
-- 用户 A 登录两次后，第一次登录拿到的 access token 立即失效。
+- 启用 `auth.singleSessionOnly` 后，用户再次登录会撤销此前全部会话；未启用时各 session 独立有效。
 - 踢出在线用户后，access token 和 refresh token 都失效。
 - 修改密码后，旧 token 全部失效。
 
@@ -205,7 +205,7 @@
 
 - tenant A token 读不到 tenant B 用户、菜单、附件、日志。
 - tenant A token + `X-Tenant-Id: tenant_b` 被拒绝。
-- 普通租户访问 `/admin/tenant/list` 被拒绝。
+- 普通租户访问 `/admin/platform/tenant/list` 被拒绝。
 - isolated tenant 的查询走自己的 schema。
 
 ## 4. P2 开发需求
@@ -219,7 +219,7 @@
 - 后端新增 `PlatformOnly` 中间件。
 - 平台接口迁移到 `/admin/platform/tenant/*`、`/admin/platform/package/*`、`/admin/platform/gen/*`。
 - 前端新增 `routes/modules/platform.ts`。
-- 旧接口保留兼容期，返回 deprecation header 或内部转发。
+- 只注册 `/admin/platform/*` 正式接口，不注册旧平台路径或内部转发。
 
 **验收标准**：
 

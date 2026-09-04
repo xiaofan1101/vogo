@@ -32,6 +32,14 @@ func TestAgentRuntimeAndJobCenterSchemasAreTenantScoped(t *testing.T) {
 			t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared."+removed), false)
 		}
 		t.Assert(strings.Contains(sharedSQL, "CREATE UNIQUE INDEX uk_job_alert_event_dedupe_v2 ON shared.job_alert_event"), true)
+		jobDefinition := regexp.MustCompile(`(?is)CREATE TABLE shared\.job_definition\s*\((.*?)\);`).FindStringSubmatch(sharedSQL)
+		t.Assert(len(jobDefinition), 2)
+		t.Assert(strings.Contains(jobDefinition[1], "handler_type"), true)
+		t.Assert(strings.Contains(jobDefinition[1], "handler_name"), false)
+		alertRule := regexp.MustCompile(`(?is)CREATE TABLE shared\.job_alert_rule\s*\((.*?)\);`).FindStringSubmatch(sharedSQL)
+		t.Assert(len(alertRule), 2)
+		t.Assert(strings.Contains(alertRule[1], "channel character varying(16)"), true)
+		t.Assert(strings.Contains(alertRule[1], "channels jsonb"), false)
 	})
 }
 

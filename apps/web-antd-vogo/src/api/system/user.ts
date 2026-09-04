@@ -102,10 +102,6 @@ export async function resetUserPasswordApi(id: string, password: string) {
   return requestClient.post('/admin/user/reset-password', { id, password });
 }
 
-export async function exportUsersApi(params: Omit<UserApi.ListParams, 'page' | 'pageSize'>) {
-  return requestClient.download<Blob>('/admin/user/export', { params });
-}
-
 export async function importUsersApi(file: File) {
   const formData = new FormData();
   formData.append('file', file);

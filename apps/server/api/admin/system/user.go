@@ -121,17 +121,6 @@ type UserResetPasswordReq struct {
 // UserResetPasswordRes 重置密码响应
 type UserResetPasswordRes struct{}
 
-type UserCSVExportReq struct {
-	g.Meta          `path:"/export" method:"get" tags:"用户管理" summary:"导出用户 CSV"`
-	Username        string `json:"username"`
-	RealName        string `json:"realName"`
-	DeptId          int64  `json:"deptId"`
-	Status          int    `json:"status"`
-	EffectiveStatus string `json:"effectiveStatus" v:"in:active,notStarted,expired,disabled#账号有效状态无效"`
-}
-
-type UserCSVExportRes struct{}
-
 type UserCSVImportReq struct {
 	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`

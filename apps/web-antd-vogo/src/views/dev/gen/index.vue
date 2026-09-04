@@ -213,6 +213,14 @@ async function handleCreateSubmit() {
       moduleName: createForm.moduleName,
       businessName: createForm.businessName,
       varName: createForm.varName,
+      options: JSON.stringify({
+        autoOps: [],
+        columnOps: [],
+        headOps: [],
+        menu: { icon: '', name: createForm.businessName, pid: '0', sort: 0 },
+        presetStep: { formGridCols: 2 },
+        tree: { styleType: 1, titleColumn: '' },
+      }),
     });
     message.success($t('dev.texts.createdSuccessfully'));
     createOpen.value = false;

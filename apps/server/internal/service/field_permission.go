@@ -63,7 +63,6 @@ func validateFieldPermissionCodes(values []string) error {
 	allowed := map[string]struct{}{"*": {}}
 	for _, resource := range fieldPermissionCatalog {
 		for _, field := range resource.Fields {
-			allowed[resource.Code+":"+field.Code] = struct{}{}
 			for _, mode := range []string{fieldPermissionHidden, fieldPermissionReadonly, fieldPermissionEditable} {
 				allowed[resource.Code+"."+field.Code+":"+mode] = struct{}{}
 			}

@@ -28,6 +28,22 @@ import (
 
 type sGen struct{}
 
+type genTreeOptions struct {
+	TitleColumn *string `json:"titleColumn"`
+	StyleType   *int    `json:"styleType"`
+}
+
+type genMenuOptions struct {
+	Pid  *string `json:"pid"`
+	Icon *string `json:"icon"`
+	Name *string `json:"name"`
+	Sort *int    `json:"sort"`
+}
+
+type genPresetStepOptions struct {
+	FormGridCols *int `json:"formGridCols"`
+}
+
 var genService = &sGen{}
 
 func Gen() *sGen {
@@ -217,6 +233,12 @@ func (s *sGen) Detail(ctx context.Context, id int64) (*model.GenDetailOutput, er
 	if result.Id == 0 {
 		return nil, newGenParamErrorf("生成配置不存在")
 	}
+	if result.Options == nil {
+		return nil, newGenParamErrorf("生成选项不完整")
+	}
+	if _, err = parseGenOptions(result.Options.String()); err != nil {
+		return nil, err
+	}
 	return &result, nil
 }
 
@@ -240,9 +262,9 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	if in.VarName == "" {
 		in.VarName = generator.SnakeToPascal(in.TableName)
 	}
-	// JSONB 字段不能为空字符串，需要合法的 JSON
-	if in.Options == "" {
-		in.Options = "{}"
+	options, err := parseGenOptions(in.Options)
+	if err != nil {
+		return nil, err
 	}
 	if in.MasterColumns == "" {
 		in.MasterColumns = "[]"
@@ -261,7 +283,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 				ModuleName:    in.ModuleName,
 				BusinessName:  in.BusinessName,
 				SchemaName:    in.SchemaName,
-				Options:       gjson.New(in.Options),
+				Options:       options,
 				MasterColumns: gjson.New(in.MasterColumns),
 				Remark:        in.Remark,
 				UpdatedBy:     userId,
@@ -274,7 +296,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 	}
 
 	id := utility.GenID()
-	_, err := dao.GenCodes.Ctx(ctx).Data(do.GenCodes{
+	_, err = dao.GenCodes.Ctx(ctx).Data(do.GenCodes{
 		Id:            id,
 		TenantId:      tenantId,
 		GenType:       in.GenType,
@@ -286,7 +308,7 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 		ModuleName:    in.ModuleName,
 		BusinessName:  in.BusinessName,
 		SchemaName:    in.SchemaName,
-		Options:       gjson.New(in.Options),
+		Options:       options,
 		MasterColumns: gjson.New(in.MasterColumns),
 		Remark:        in.Remark,
 		CreatedBy:     userId,
@@ -419,9 +441,12 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 	if err := validateGenerationType(cfg.GenType); err != nil {
 		return cfg, generator.TplDataV2{}, err
 	}
-	options := "{}"
-	if cfg.Options != nil {
-		options = cfg.Options.String()
+	if cfg.Options == nil {
+		return cfg, generator.TplDataV2{}, newGenParamErrorf("生成选项不完整")
+	}
+	parsedOptions, err := parseGenOptions(cfg.Options.String())
+	if err != nil {
+		return cfg, generator.TplDataV2{}, err
 	}
 	columns := "[]"
 	if cfg.MasterColumns != nil {
@@ -433,10 +458,37 @@ func (s *sGen) loadGenerationData(ctx context.Context, id int64) (genConfigRow, 
 		cfg.TableComment,
 		cfg.SchemaName,
 		cfg.GenType,
-		options,
+		parsedOptions.String(),
 		columns,
 	)
 	return cfg, data, err
+}
+
+func parseGenOptions(raw string) (*gjson.Json, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &fields); err != nil || fields == nil {
+		return nil, newGenParamErrorf("生成选项必须是 JSON 对象")
+	}
+	var tree genTreeOptions
+	if value, ok := fields["tree"]; !ok || json.Unmarshal(value, &tree) != nil || tree.TitleColumn == nil || tree.StyleType == nil || (*tree.StyleType != 1 && *tree.StyleType != 2) {
+		return nil, newGenParamErrorf("生成选项 tree 不完整")
+	}
+	for _, name := range []string{"headOps", "columnOps", "autoOps"} {
+		value, ok := fields[name]
+		var items []string
+		if !ok || json.Unmarshal(value, &items) != nil || items == nil {
+			return nil, newGenParamErrorf("生成选项 %s 必须是字符串数组", name)
+		}
+	}
+	var menu genMenuOptions
+	if value, ok := fields["menu"]; !ok || json.Unmarshal(value, &menu) != nil || menu.Pid == nil || menu.Icon == nil || menu.Name == nil || menu.Sort == nil {
+		return nil, newGenParamErrorf("生成选项 menu 不完整")
+	}
+	var preset genPresetStepOptions
+	if value, ok := fields["presetStep"]; !ok || json.Unmarshal(value, &preset) != nil || preset.FormGridCols == nil || *preset.FormGridCols < 1 || *preset.FormGridCols > 4 {
+		return nil, newGenParamErrorf("生成选项 presetStep 不完整")
+	}
+	return gjson.New(raw), nil
 }
 
 func validateGenerationType(genType int) error {

@@ -72,8 +72,11 @@ describe('job center frontend contract', () => {
 
   it('does not expose a non-functional custom handler name', () => {
     const editor = source('src/views/task-center/jobs/editor-drawer.vue');
-    expect(editor).toContain('handlerName: formState.value.handlerType');
-    expect(editor).not.toContain('v-model:value="formState.handlerName"');
+    const api = source('src/api/job-center/index.ts');
+    const jobs = source('src/views/task-center/jobs/index.vue');
+    expect(editor).not.toContain('handlerName');
+    expect(api).not.toContain('handlerName');
+    expect(jobs).not.toContain('handlerName');
   });
 
   it('keeps scheduling independent from manual, API, and parent triggers', () => {
@@ -114,9 +117,11 @@ describe('job center frontend contract', () => {
     const api = source('src/api/job-center/index.ts');
     const alerts = source('src/views/task-center/alerts/rules-panel.vue');
     expect(api).toContain("export type AlertChannel = 'email' | 'webhook'");
-    expect(api).toContain('channels: [AlertChannel]');
+    expect(api).toContain('channel: AlertChannel');
+    expect(api).not.toContain('channels: AlertChannel[]');
     expect(alerts).toContain('isValidAlertReceiver');
     expect(alerts).toContain('formState.value.receivers = []');
+    expect(alerts).not.toContain('legacyMultipleChannels');
   });
 
   it('streams execution changes while detail is open and renders final result', () => {

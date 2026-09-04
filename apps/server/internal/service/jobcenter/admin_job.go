@@ -174,7 +174,7 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 	}
 	items := make([]jobmodel.JobItem, 0)
 	err = model.Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
-		j.handler_type,j.handler_name,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,j.updated_at`).
+		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,j.updated_at`).
 		Order("j.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
 	return &jobmodel.JobListOutput{Items: items, Total: total}, err
 }
@@ -208,7 +208,7 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 	output := &jobmodel.JobDetailOutput{JobSaveInput: jobmodel.JobSaveInput{
 		Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId, AgentSelector: selector, DeptId: row.DeptId, Code: row.Code, Name: row.Name, Description: row.Description,
 		ScheduleType: row.ScheduleType, CronExpression: row.CronExpression, Timezone: row.Timezone, IntervalSeconds: row.IntervalSeconds,
-		MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerName: row.HandlerName, HandlerParams: params,
+		MisfirePolicy: row.MisfirePolicy, HandlerType: row.HandlerType, HandlerParams: params,
 		RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy, TimeoutSeconds: row.TimeoutSeconds, RetryCount: row.RetryCount,
 		RetryIntervalSeconds: row.RetryIntervalSeconds, ShardCount: row.ShardCount, MaxConcurrency: row.MaxConcurrency,
 		ApiTriggerEnabled: row.ApiTriggerEnabled, Enabled: row.Status == jobmodel.StatusEnabled,
@@ -233,10 +233,6 @@ func (s *Service) JobDetail(ctx context.Context, id int64) (*jobmodel.JobDetailO
 }
 
 func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int64, error) {
-	// The current Agent protocol dispatches built-in handler types. Keep the
-	// persisted/wire field for compatibility, but do not expose a non-functional
-	// custom handler name until a real handler registry exists.
-	input.HandlerName = strings.TrimSpace(input.HandlerType)
 	if input.HandlerParams == nil {
 		input.HandlerParams = map[string]any{}
 	}
@@ -329,7 +325,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		data := do.JobDefinition{
 			TenantId: tenantId, RuntimeEnvironmentId: input.EnvironmentId, AgentSelector: gjson.New(input.AgentSelector), DeptId: input.DeptId, Code: strings.TrimSpace(input.Code), Name: strings.TrimSpace(input.Name), Description: input.Description,
 			ScheduleType: input.ScheduleType, CronExpression: strings.TrimSpace(input.CronExpression), Timezone: input.Timezone, IntervalSeconds: input.IntervalSeconds,
-			NextTriggerAt: nextTriggerAt, MisfirePolicy: input.MisfirePolicy, HandlerType: input.HandlerType, HandlerName: input.HandlerName,
+			NextTriggerAt: nextTriggerAt, MisfirePolicy: input.MisfirePolicy, HandlerType: input.HandlerType,
 			HandlerParams: gjson.New(encryptedHandlerParams), RouteStrategy: input.RouteStrategy, BlockStrategy: input.BlockStrategy,
 			TimeoutSeconds: input.TimeoutSeconds, RetryCount: input.RetryCount, RetryIntervalSeconds: input.RetryIntervalSeconds,
 			ShardCount: input.ShardCount, MaxConcurrency: input.MaxConcurrency, ApiTriggerEnabled: input.ApiTriggerEnabled,

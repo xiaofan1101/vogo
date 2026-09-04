@@ -93,7 +93,7 @@ func TestRemoveOnlineSessionsReturnsTheOriginalRedisError(t *testing.T) {
 	sentinel := errors.New("redis unavailable")
 
 	if err := removeOnlineSessionsWithStore(ctx, &fakeOnlineSessionStore{
-		values: map[string]string{},
+		values: map[string]string{onlineSessionKey("tenant-a", 1, "session-a"): "value"},
 		delErr: sentinel,
 	}, "tenant-a", 1); err != sentinel {
 		t.Fatalf("expected original delete error, got %v", err)
@@ -116,19 +116,6 @@ func (s *fakeOnlineSessionStore) Get(_ context.Context, key string) (*gvar.Var, 
 		return nil, err
 	}
 	return gvar.New(s.values[key]), nil
-}
-
-func (s *fakeOnlineSessionStore) Do(_ context.Context, command string, args ...any) (*gvar.Var, error) {
-	if command != "EVAL" || len(args) != 4 {
-		return gvar.New(0), nil
-	}
-	key, _ := args[2].(string)
-	sessionId, _ := args[3].(string)
-	if onlineSessionValueMatches(s.values[key], sessionId) {
-		delete(s.values, key)
-		return gvar.New(1), nil
-	}
-	return gvar.New(0), nil
 }
 
 func TestOnlineSessionMatchesSessionId(t *testing.T) {
@@ -196,16 +183,13 @@ func TestUserSecurityMutationsUseDatabaseAuthorityBeforeBestEffortRedisCleanup(t
 	}
 }
 
-func TestOnlineSessionValuesPreferTheSingleSessionMarker(t *testing.T) {
+func TestOnlineSessionValueMatchesTheRequestedSession(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
-		legacy, err := json.Marshal(onlineSession{UserId: 1001, SessionId: "old-session"})
-		t.AssertNil(err)
 		current, err := json.Marshal(onlineSession{UserId: 1001, SessionId: "new-session"})
 		t.AssertNil(err)
 
-		t.Assert(onlineSessionValuesMatch(string(legacy), string(current), "new-session"), false)
-		t.Assert(onlineSessionValuesMatch(string(legacy), "", "new-session"), false)
-		t.Assert(onlineSessionValuesMatch("", string(current), "new-session"), true)
+		t.Assert(onlineSessionValueMatches(string(current), "new-session"), true)
+		t.Assert(onlineSessionValueMatches(string(current), "old-session"), false)
 	})
 }
 
@@ -214,9 +198,9 @@ func TestOnlineSessionRejectsStaleDatabaseVersionEvenWhenRedisEntryRemains(t *te
 		current, err := json.Marshal(onlineSession{UserId: 1001, SessionId: "session-123"})
 		t.AssertNil(err)
 
-		t.Assert(onlineSessionValuesMatch("", string(current), "session-123") && SessionVersionsMatch(7, 7), true)
-		t.Assert(onlineSessionValuesMatch("", string(current), "session-123") && SessionVersionsMatch(8, 7), false)
-		t.Assert(onlineSessionValuesMatch("", string(current), "session-123") && SessionVersionsMatch(0, 0), false)
+		t.Assert(onlineSessionValueMatches(string(current), "session-123") && SessionVersionsMatch(7, 7), true)
+		t.Assert(onlineSessionValueMatches(string(current), "session-123") && SessionVersionsMatch(8, 7), false)
+		t.Assert(onlineSessionValueMatches(string(current), "session-123") && SessionVersionsMatch(0, 0), false)
 	})
 }
 
@@ -283,18 +267,14 @@ func TestLogoutSessionMatcherPropagatesRedisGetErrors(t *testing.T) {
 	sessionID := "current-session"
 	sentinel := errors.New("redis GET unavailable")
 
-	for _, failedKey := range []string{
-		onlineKey(tenantID, userID),
-		onlineSessionKey(tenantID, userID, sessionID),
-	} {
-		store := &fakeOnlineSessionStore{
-			values:    map[string]string{},
-			getErrors: map[string]error{failedKey: sentinel},
-		}
-		matched, err := matchOnlineSessionWithStore(ctx, store, tenantID, userID, sessionID)
-		if matched || !errors.Is(err, sentinel) {
-			t.Fatalf("failed key %s: matched=%t error=%v", failedKey, matched, err)
-		}
+	failedKey := onlineSessionKey(tenantID, userID, sessionID)
+	store := &fakeOnlineSessionStore{
+		values:    map[string]string{},
+		getErrors: map[string]error{failedKey: sentinel},
+	}
+	matched, err := matchOnlineSessionWithStore(ctx, store, tenantID, userID, sessionID)
+	if matched || !errors.Is(err, sentinel) {
+		t.Fatalf("failed key %s: matched=%t error=%v", failedKey, matched, err)
 	}
 }
 
@@ -353,16 +333,16 @@ func TestLogoutWithCurrentSessionAdvancesAuthorityBeforeClearingSessions(t *test
 	}
 }
 
-func TestStaleLogoutMarkerCleanupCannotDeleteNewSingleSession(t *testing.T) {
+func TestLogoutMarkerCleanupDeletesOnlyTheRequestedSession(t *testing.T) {
 	ctx := context.Background()
 	store := &fakeOnlineSessionStore{values: map[string]string{}}
 	tenantID := "tenant-a"
 	userID := int64(1001)
-	legacyKey := onlineKey(tenantID, userID)
 	staleKey := onlineSessionKey(tenantID, userID, "stale-session")
+	newKey := onlineSessionKey(tenantID, userID, "new-session")
 	newSession, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "new-session"})
 	staleSession, _ := json.Marshal(onlineSession{UserId: userID, SessionId: "stale-session"})
-	store.values[legacyKey] = string(newSession)
+	store.values[newKey] = string(newSession)
 	store.values[staleKey] = string(staleSession)
 
 	if err := removeOnlineSessionMarkerWithStore(ctx, store, tenantID, userID, "stale-session"); err != nil {
@@ -371,16 +351,8 @@ func TestStaleLogoutMarkerCleanupCannotDeleteNewSingleSession(t *testing.T) {
 	if _, exists := store.values[staleKey]; exists {
 		t.Fatal("stale per-session marker was not removed")
 	}
-	if store.values[legacyKey] != string(newSession) {
-		t.Fatal("stale logout removed the new single-session marker")
-	}
-
-	store.values[legacyKey] = string(staleSession)
-	if err := removeOnlineSessionMarkerWithStore(ctx, store, tenantID, userID, "stale-session"); err != nil {
-		t.Fatal(err)
-	}
-	if _, exists := store.values[legacyKey]; exists {
-		t.Fatal("matching stale single-session marker was not removed")
+	if store.values[newKey] != string(newSession) {
+		t.Fatal("stale logout removed another session marker")
 	}
 }
 
@@ -421,17 +393,14 @@ func TestSaveOnlineSessionRevokesThePreviousSessionMode(t *testing.T) {
 	if err := saveOnlineSessionWithStore(ctx, store, tenantID, userID, "single", string(single), 3600, true); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.values) != 1 || store.values[onlineKey(tenantID, userID)] != string(single) {
+	if len(store.values) != 1 || store.values[onlineSessionKey(tenantID, userID, "single")] != string(single) {
 		t.Fatalf("switching to single-session mode must revoke every prior session, got %#v", store.values)
-	}
-	if onlineSessionValuesMatch(string(single), string(multiB), "multi-b") {
-		t.Fatal("a stale per-session token must not override the current single session")
 	}
 
 	if err := saveOnlineSessionWithStore(ctx, store, tenantID, userID, "multi-c", string(multiC), 3600, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(store.values) != 1 || store.values[onlineSessionKey(tenantID, userID, "multi-c")] != string(multiC) {
-		t.Fatalf("switching back to multi-session mode must revoke the legacy single-session key, got %#v", store.values)
+	if len(store.values) != 2 || store.values[onlineSessionKey(tenantID, userID, "single")] != string(single) || store.values[onlineSessionKey(tenantID, userID, "multi-c")] != string(multiC) {
+		t.Fatalf("multi-session mode must preserve the existing session and add the new one, got %#v", store.values)
 	}
 }

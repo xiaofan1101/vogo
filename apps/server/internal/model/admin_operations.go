@@ -1,3 +1,4 @@
+// Package model contains internal service inputs and outputs.
 package model
 
 import "github.com/gogf/gf/v2/os/gtime"

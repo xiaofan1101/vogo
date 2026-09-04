@@ -142,7 +142,7 @@ type GenCodesEditReq struct {
 	ModuleName    string `json:"moduleName" v:"required#模块名不能为空"`
 	BusinessName  string `json:"businessName" v:"required#业务名称不能为空"`
 	SchemaName    string `json:"schemaName" d:"shared"`
-	Options       string `json:"options"`
+	Options       string `json:"options" v:"required#生成选项不能为空"`
 	MasterColumns string `json:"masterColumns"`
 	Remark        string `json:"remark"`
 }

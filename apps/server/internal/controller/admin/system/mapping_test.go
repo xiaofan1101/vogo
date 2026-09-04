@@ -11,7 +11,7 @@ import (
 	"vogo/internal/model"
 )
 
-func TestLegacyUserMappingPreservesPublicContract(t *testing.T) {
+func TestUserMappingPreservesPublicContract(t *testing.T) {
 	input := mapUserListInput(&v1.UserListReq{Page: 2, PageSize: 30, Username: "alice", RealName: "Alice", DeptId: 8, Status: 1, EffectiveStatus: "active"})
 	if input.Page != 2 || input.PageSize != 30 || input.Username != "alice" || input.RealName != "Alice" || input.DeptId != 8 || input.Status != 1 || input.EffectiveStatus != "active" {
 		t.Fatalf("user list input mapping lost fields: %+v", input)
@@ -31,7 +31,7 @@ func TestLegacyUserMappingPreservesPublicContract(t *testing.T) {
 	}
 }
 
-func TestLegacyMenuMappingPreservesNestedTree(t *testing.T) {
+func TestMenuMappingPreservesNestedTree(t *testing.T) {
 	items := mapMenuItems([]model.MenuItem{{
 		Id: 1, Name: "Root", Path: "/root", Meta: model.MenuMeta{Title: "Root", Icon: "root", Order: 10},
 		Children: []model.MenuItem{{Id: 2, Pid: 1, Name: "Child", Path: "/root/child", Meta: model.MenuMeta{Title: "Child", AuthCode: "child:list"}}},

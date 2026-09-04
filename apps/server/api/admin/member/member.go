@@ -106,15 +106,6 @@ type TenantMemberResetPasswordReq struct {
 
 type TenantMemberResetPasswordRes struct{}
 
-type TenantMemberCSVExportReq struct {
-	g.Meta  `path:"/export" method:"get" tags:"会员管理" summary:"导出会员 CSV"`
-	Keyword string `json:"keyword"`
-	Status  int    `json:"status" d:"-1"`
-	LevelId int64  `json:"levelId"`
-}
-
-type TenantMemberCSVExportRes struct{}
-
 type TenantMemberCSVImportReq struct {
 	g.Meta `path:"/import" method:"post" tags:"会员管理" summary:"导入会员 CSV" mime:"multipart/form-data"`
 	File   *ghttp.UploadFile `json:"file" type:"file" v:"required#请选择 CSV 文件"`

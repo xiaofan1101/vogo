@@ -35,7 +35,6 @@ type JobDefinitionColumns struct {
 	NextTriggerAt        string //
 	MisfirePolicy        string //
 	HandlerType          string //
-	HandlerName          string //
 	HandlerParams        string //
 	AgentSelector        string //
 	RouteStrategy        string //
@@ -75,7 +74,6 @@ var jobDefinitionColumns = JobDefinitionColumns{
 	NextTriggerAt:        "next_trigger_at",
 	MisfirePolicy:        "misfire_policy",
 	HandlerType:          "handler_type",
-	HandlerName:          "handler_name",
 	HandlerParams:        "handler_params",
 	AgentSelector:        "agent_selector",
 	RouteStrategy:        "route_strategy",

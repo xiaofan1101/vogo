@@ -34,7 +34,7 @@ func TestBatchAttachmentSigningResolvesCredentialsOncePerDriver(t *testing.T) {
 	}
 }
 
-func TestAttachmentBatchSigningAndLegacyLocalPathsStayOutsideTransactions(t *testing.T) {
+func TestAttachmentBatchSigningAndLocalPathsStayOutsideTransactions(t *testing.T) {
 	attachmentSource := readServiceSource(t, "attachment.go")
 	batch := serviceMethodBody(t, attachmentSource, "SignURLsForTenant")
 	for _, expected := range []string{"withAttachmentTenantTransaction", "loadAttachmentSignTargetsTx", "signAttachmentSignTargets"} {
@@ -45,9 +45,8 @@ func TestAttachmentBatchSigningAndLegacyLocalPathsStayOutsideTransactions(t *tes
 	assertFunctionCallOutsideLiteral(t, attachmentSource, "SignURLsForTenant", "signAttachmentSignTargets")
 
 	secureSource := readServiceSource(t, "attachment_secure.go")
-	legacyLocator := serviceFunctionBody(t, secureSource, "attachmentLocatorForLegacyQueueItemTx")
-	if strings.Contains(legacyLocator, "canonicalAttachmentPath") || strings.Contains(legacyLocator, "EvalSymlinks") {
-		t.Fatal("legacy local locator must not resolve filesystem paths inside a tenant transaction")
+	if strings.Contains(secureSource, "attachmentLocatorForLegacyQueueItemTx") || strings.Contains(secureSource, "SnapshotOrLegacy") {
+		t.Fatal("attachment access must require the persisted locator snapshot")
 	}
 	download := serviceMethodBody(t, secureSource, "ResolveLocalDownload")
 	if !strings.Contains(download, "loadLocalAttachmentDownloadTargetTx") || !strings.Contains(download, "resolveLocalAttachmentDownloadPath") {

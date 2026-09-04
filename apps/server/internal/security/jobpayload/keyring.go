@@ -93,11 +93,19 @@ func registerKeyring(keyring Keyring) {
 	keyrings.Store(keyFingerprint(keyring.Primary), cloneKeyring(keyring))
 }
 
-func registeredKeyring(key []byte) Keyring {
-	if value, ok := keyrings.Load(keyFingerprint(key)); ok {
-		return cloneKeyring(value.(Keyring))
+func keyringForKey(key []byte) (Keyring, error) {
+	if err := validateKey(key); err != nil {
+		return Keyring{}, err
 	}
-	return Keyring{PrimaryID: "", Primary: append([]byte(nil), key...), Previous: map[string][]byte{}}
+	value, ok := keyrings.Load(keyFingerprint(key))
+	if !ok {
+		return Keyring{}, fmt.Errorf("job payload keyring is not registered")
+	}
+	keyring := cloneKeyring(value.(Keyring))
+	if strings.TrimSpace(keyring.PrimaryID) == "" {
+		return Keyring{}, fmt.Errorf("job payload primary key ID is required")
+	}
+	return keyring, nil
 }
 
 func keyFingerprint(key []byte) [32]byte { return sha256.Sum256(key) }

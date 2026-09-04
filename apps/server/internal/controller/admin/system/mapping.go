@@ -1,3 +1,4 @@
+// Package system contains the admin system controller and its API mappings.
 package system
 
 import (

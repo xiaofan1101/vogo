@@ -73,10 +73,12 @@ describe('P0/P1 management closure', () => {
     const memberPage = readSource('../member/list/index.vue');
     const memberApi = readSource('../../api/member/member.ts');
 
-    expect(userApi).toContain('exportUsersApi');
+    expect(userApi).not.toContain('exportUsersApi');
     expect(userApi).toContain('importUsersApi');
-    expect(memberApi).toContain('exportMembersApi');
+    expect(memberApi).not.toContain('exportMembersApi');
     expect(memberApi).toContain('importMembersApi');
+    expect(userPage).toContain("createExportTaskApi('user'");
+    expect(memberPage).toContain("createExportTaskApi('member'");
     expect(userPage).toContain('a-upload');
     expect(memberPage).toContain('a-upload');
     expect(userPage).not.toContain('resetUserPasswordApi(record.id, "123456")');

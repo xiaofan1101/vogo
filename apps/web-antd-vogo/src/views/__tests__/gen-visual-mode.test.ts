@@ -39,7 +39,7 @@ describe('visual code generator mode', () => {
 
     expect(apiSource).toContain('CreateTableParams');
     expect(apiSource).toContain('createGenTableApi');
-    expect(apiSource).toContain('"/admin/platform/gen/create-table"');
+    expect(apiSource).toContain('/admin/platform/gen/create-table');
     expect(existsSync(visualPath)).toBe(true);
 
     const visualSource = readFileSync(visualPath, 'utf8');

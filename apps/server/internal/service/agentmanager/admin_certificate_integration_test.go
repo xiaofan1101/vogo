@@ -198,8 +198,8 @@ func TestCertificateAuthorityRowLockClosesConfigurationBindingRace(t *testing.T)
 	case <-time.After(3 * time.Second):
 		t.Fatal("configuration binding did not resume after CA deactivation committed")
 	}
-	var count int
-	if err = g.DB().Ctx(ctx).Raw("SELECT COUNT(*) FROM shared.agent_configuration WHERE tenant_id='default' AND id=$1", configurationID).Scan(&count); err != nil {
+	count, err := g.DB().GetCount(ctx, "SELECT COUNT(*) FROM shared.agent_configuration WHERE tenant_id='default' AND id=$1", configurationID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {

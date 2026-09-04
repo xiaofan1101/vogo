@@ -65,7 +65,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/delete":         {codes: []string{"system:user:delete"}},
 	"POST /admin/user/status":         {codes: []string{"system:user:edit"}},
 	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
-	"GET /admin/user/export":          {codes: []string{"system:user:export"}},
 	"POST /admin/user/import":         {codes: []string{"system:user:import"}},
 
 	"GET /admin/role/list":                     {codes: []string{"system:role:list"}},
@@ -194,7 +193,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/member/delete":            {codes: []string{"member:tenant-member:delete"}},
 	"POST /admin/member/status":            {codes: []string{"member:tenant-member:status"}},
 	"POST /admin/member/reset-password":    {codes: []string{"member:tenant-member:reset-password"}},
-	"GET /admin/member/export":             {codes: []string{"member:tenant-member:export"}},
 	"POST /admin/member/import":            {codes: []string{"member:tenant-member:import"}},
 	"POST /admin/member/points/adjust":     {codes: []string{"member:tenant-member:points"}},
 	"GET /admin/member/level/list":         {codes: []string{"member:level:list", "member:tenant-member:list", "member:tenant-member:add", "member:tenant-member:edit"}},
@@ -295,17 +293,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/queue/retry":         {codes: []string{"system:queue:retry"}},
 	"POST /admin/queue/cancel":        {codes: []string{"system:queue:cancel"}},
 
-	"GET /admin/gen/table/list":             {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/schema/list":            {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/column/list":            {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/list":                   {codes: []string{"dev:gen:list"}},
-	"GET /admin/gen/detail":                 {codes: []string{"dev:gen:detail"}},
-	"GET /admin/gen/preview":                {codes: []string{"dev:gen:preview"}},
-	"GET /admin/gen/selects":                {codes: []string{"dev:gen:list"}},
-	"POST /admin/gen/edit":                  {codes: []string{"dev:gen:edit"}},
-	"POST /admin/gen/delete":                {codes: []string{"dev:gen:delete"}},
-	"POST /admin/gen/sync-columns":          {codes: []string{"dev:gen:sync"}},
-	"POST /admin/gen/execute":               {codes: []string{"dev:gen:execute"}},
 	"GET /admin/platform/gen/table/list":    {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/schema/list":   {codes: []string{"dev:gen:list"}},
 	"GET /admin/platform/gen/column/list":   {codes: []string{"dev:gen:list"}},
@@ -318,24 +305,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/platform/gen/sync-columns": {codes: []string{"dev:gen:sync"}},
 	"POST /admin/platform/gen/execute":      {codes: []string{"dev:gen:execute"}},
 	"POST /admin/platform/gen/create-table": {codes: []string{"dev:gen:edit"}},
-
-	"GET /admin/tenant/package/list":         {codes: []string{"tenant:package:list"}},
-	"GET /admin/tenant/package/detail":       {codes: []string{"tenant:package:detail"}},
-	"GET /admin/tenant/package/sync-preview": {codes: []string{"tenant:package:sync-preview"}},
-	"POST /admin/tenant/package/edit":        {codes: []string{"tenant:package:edit"}},
-	"POST /admin/tenant/package/delete":      {codes: []string{"tenant:package:delete"}},
-	"POST /admin/tenant/package/status":      {codes: []string{"tenant:package:status"}},
-	"POST /admin/tenant/package/sync":        {codes: []string{"tenant:package:sync"}},
-
-	"GET /admin/tenant/list":          {codes: []string{"tenant:list"}},
-	"GET /admin/tenant/detail":        {codes: []string{"tenant:detail"}},
-	"GET /admin/tenant/stats":         {codes: []string{"tenant:stats"}},
-	"GET /admin/tenant/renew-records": {codes: []string{"tenant:renew-record:list"}},
-	"POST /admin/tenant/edit":         {codes: []string{"tenant:edit"}},
-	"POST /admin/tenant/delete":       {codes: []string{"tenant:delete"}},
-	"POST /admin/tenant/status":       {codes: []string{"tenant:status"}},
-	"POST /admin/tenant/quota":        {codes: []string{"tenant:quota"}},
-	"POST /admin/tenant/renew":        {codes: []string{"tenant:renew"}},
 
 	"GET /admin/platform/package/list":         {codes: []string{"tenant:package:list"}},
 	"GET /admin/platform/package/detail":       {codes: []string{"tenant:package:detail"}},
@@ -579,11 +548,7 @@ func isUpdatePermissionRequest(r *ghttp.Request) bool {
 
 func isPlatformControlPath(path string) bool {
 	path = normalizePermissionPath(path)
-	return path == "/admin/tenant" ||
-		strings.HasPrefix(path, "/admin/tenant/") ||
-		path == "/admin/gen" ||
-		strings.HasPrefix(path, "/admin/gen/") ||
-		path == "/admin/platform" ||
+	return path == "/admin/platform" ||
 		strings.HasPrefix(path, "/admin/platform/")
 }
 

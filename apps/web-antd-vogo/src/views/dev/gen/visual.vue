@@ -142,6 +142,7 @@ const options = reactive({
   },
   tree: {
     pidColumn: 'parent_id',
+    styleType: 1,
     titleColumn: 'name',
   },
 });
@@ -233,7 +234,6 @@ async function importTable(tableName: string, schemaName: string, tableComment: 
 }
 
 function handleHistorySelect(detail: GenApi.CodesDetail) {
-  const normalizedOptions = normalizeOptions(detail.options);
   formData.id = detail.id;
   formData.genType = detail.genType;
   formData.tableName = detail.tableName;
@@ -244,18 +244,16 @@ function handleHistorySelect(detail: GenApi.CodesDetail) {
   formData.varName = detail.varName;
   sourceForm.tableName = detail.tableName;
 
-  options.autoOps = normalizedOptions.autoOps || options.autoOps;
-  options.menu.icon = normalizedOptions.menu?.icon || options.menu.icon;
-  options.menu.name = normalizedOptions.menu?.name || detail.businessName;
-  options.menu.pid = normalizedOptions.menu?.pid || options.menu.pid;
-  options.menu.sort = normalizedOptions.menu?.sort || options.menu.sort;
-  options.presetStep.formGridCols =
-    normalizedOptions.presetStep?.formGridCols || options.presetStep.formGridCols;
-  options.tree.titleColumn = normalizedOptions.tree?.titleColumn || options.tree.titleColumn;
+  options.autoOps = [...detail.options.autoOps];
+  options.menu.icon = detail.options.menu.icon;
+  options.menu.name = detail.options.menu.name;
+  options.menu.pid = detail.options.menu.pid;
+  options.menu.sort = detail.options.menu.sort;
+  options.presetStep.formGridCols = detail.options.presetStep.formGridCols;
+  options.tree.styleType = detail.options.tree.styleType;
+  options.tree.titleColumn = detail.options.tree.titleColumn;
 
-  fields.value = normalizeJsonArray<GenApi.MasterColumn>(detail.masterColumns).map((column) =>
-    masterColumnToField(column),
-  );
+  fields.value = detail.masterColumns.map((column) => masterColumnToField(column));
   currentStep.value = 1;
 }
 
@@ -494,16 +492,19 @@ function handleNext() {
 function buildOptions(): GenApi.GenOptions {
   return {
     autoOps: options.autoOps,
+    columnOps: [],
+    headOps: [],
     menu: {
       icon: options.menu.icon,
       name: options.menu.name || formData.businessName,
-      pid: options.menu.pid,
+      pid: options.menu.pid ?? '0',
       sort: options.menu.sort,
     },
     presetStep: {
       formGridCols: options.presetStep.formGridCols,
     },
     tree: {
+      styleType: options.tree.styleType,
       titleColumn: options.tree.titleColumn,
     },
   };
@@ -556,31 +557,6 @@ async function handleExecute() {
   } finally {
     executeLoading.value = false;
   }
-}
-
-function normalizeOptions(value: unknown): GenApi.GenOptions {
-  if (typeof value === 'string' && value) {
-    try {
-      return JSON.parse(value) as GenApi.GenOptions;
-    } catch {
-      return {};
-    }
-  }
-  if (value && typeof value === 'object') return value as GenApi.GenOptions;
-  return {};
-}
-
-function normalizeJsonArray<T>(value: unknown): T[] {
-  if (Array.isArray(value)) return value as T[];
-  if (typeof value === 'string' && value) {
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? (parsed as T[]) : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
 }
 
 onMounted(() => {

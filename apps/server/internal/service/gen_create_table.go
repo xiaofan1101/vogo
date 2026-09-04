@@ -163,8 +163,9 @@ func normalizeGenCreateTableInput(in model.GenCreateTableInput) (string, string,
 			if sqlType != "varchar(32)" || column.Nullable || column.IsPrimary {
 				return "", "", nil, newGenParamErrorf("tenant_id 必须是 varchar(32) NOT NULL 且不能作为主键")
 			}
-			// tenant_id 始终由数据库函数绑定当前租户上下文，忽略旧客户端传入的固定默认值。
-			defaultValue = ""
+			if defaultValue != "" {
+				return "", "", nil, newGenParamErrorf("tenant_id 不能设置默认值，必须由受信租户上下文写入")
+			}
 			hasTenantId = true
 		}
 		columns = append(columns, genVisualTableColumnSpec{

@@ -203,10 +203,6 @@ export async function resetMemberPasswordApi(id: string, password: string) {
   return requestClient.post('/admin/member/reset-password', { id, password });
 }
 
-export async function exportMembersApi(params: Record<string, any>) {
-  return requestClient.download<Blob>('/admin/member/export', { params });
-}
-
 export async function importMembersApi(file: File) {
   const formData = new FormData();
   formData.append('file', file);

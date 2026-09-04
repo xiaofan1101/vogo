@@ -112,6 +112,45 @@ func TestGeneratorRejectsUnsupportedGenerationTypes(t *testing.T) {
 	}
 }
 
+func TestGeneratorOptionsRequireFormalShape(t *testing.T) {
+	valid := `{
+		"tree":{"titleColumn":"","styleType":1},
+		"headOps":[],"columnOps":[],"autoOps":[],
+		"menu":{"pid":"0","icon":"","name":"","sort":0},
+		"presetStep":{"formGridCols":2}
+	}`
+	if _, err := parseGenOptions(valid); err != nil {
+		t.Fatalf("formal generator options were rejected: %v", err)
+	}
+	for _, invalid := range []string{
+		`{}`,
+		`{"tree":{},"headOps":[],"columnOps":[],"autoOps":[],"menu":{},"presetStep":{"formGridCols":2}}`,
+		`{"tree":{"titleColumn":"","styleType":1},"headOps":{},"columnOps":[],"autoOps":[],"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}`,
+	} {
+		if _, err := parseGenOptions(invalid); err == nil {
+			t.Fatalf("incomplete generator options were accepted: %s", invalid)
+		}
+	}
+}
+
+func TestGeneratorOptionsAreRequiredByInitializationSQL(t *testing.T) {
+	content, err := os.ReadFile("../../manifest/sql/shared.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(content)
+	for _, expected := range []string{
+		"options jsonb DEFAULT",
+		"::jsonb NOT NULL",
+		"CONSTRAINT chk_gen_codes_options CHECK",
+		"CONSTRAINT chk_gen_codes_master_columns CHECK",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("generator SQL contract is missing %q", expected)
+		}
+	}
+}
+
 func readGeneratorTemplate(t *testing.T, path string) string {
 	t.Helper()
 	content, err := os.ReadFile(path)

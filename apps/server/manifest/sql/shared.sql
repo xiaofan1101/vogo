@@ -324,14 +324,14 @@ CREATE TABLE shared.gen_codes (
     gen_type integer DEFAULT 10 NOT NULL,
     gen_template integer DEFAULT 0,
     var_name character varying(255) NOT NULL,
-    options jsonb DEFAULT '{}'::jsonb,
+    options jsonb DEFAULT '{"tree":{"titleColumn":"","styleType":1},"headOps":[],"columnOps":[],"autoOps":[],"menu":{"pid":"0","icon":"","name":"","sort":0},"presetStep":{"formGridCols":2}}'::jsonb NOT NULL,
     db_name character varying(128) DEFAULT 'default'::character varying,
     table_name character varying(255) NOT NULL,
     table_comment character varying(255) DEFAULT ''::character varying,
     module_name character varying(64) NOT NULL,
     business_name character varying(64) NOT NULL,
     schema_name character varying(64) DEFAULT 'shared'::character varying,
-    master_columns jsonb DEFAULT '[]'::jsonb,
+    master_columns jsonb DEFAULT '[]'::jsonb NOT NULL,
     gen_status smallint DEFAULT 0,
     remark text,
     created_by bigint,
@@ -340,7 +340,21 @@ CREATE TABLE shared.gen_codes (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT gen_codes_pkey PRIMARY KEY (id)
+    CONSTRAINT gen_codes_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_gen_codes_options CHECK (
+        jsonb_typeof(options) = 'object'
+        AND options ?& ARRAY['tree', 'headOps', 'columnOps', 'autoOps', 'menu', 'presetStep']
+        AND jsonb_typeof(options->'tree') = 'object'
+        AND (options->'tree') ?& ARRAY['titleColumn', 'styleType']
+        AND jsonb_typeof(options->'headOps') = 'array'
+        AND jsonb_typeof(options->'columnOps') = 'array'
+        AND jsonb_typeof(options->'autoOps') = 'array'
+        AND jsonb_typeof(options->'menu') = 'object'
+        AND (options->'menu') ?& ARRAY['pid', 'icon', 'name', 'sort']
+        AND jsonb_typeof(options->'presetStep') = 'object'
+        AND (options->'presetStep') ? 'formGridCols'
+    ),
+    CONSTRAINT chk_gen_codes_master_columns CHECK (jsonb_typeof(master_columns) = 'array')
 );
 -- shared.sys_attachment
 CREATE TABLE shared.sys_attachment (
@@ -375,7 +389,8 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     retry_count integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     processed_at timestamp with time zone,
-    CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id)
+    CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_sys_attachment_delete_queue_locator CHECK (btrim(url) <> '')
 );
 -- shared.sys_export_task
 CREATE TABLE shared.sys_export_task (
@@ -1318,7 +1333,6 @@ CREATE TABLE shared.job_definition (
     next_trigger_at timestamp with time zone,
     misfire_policy character varying(16) DEFAULT 'ignore'::character varying NOT NULL,
     handler_type character varying(32) NOT NULL,
-    handler_name character varying(255) NOT NULL,
     handler_params jsonb DEFAULT '{}'::jsonb NOT NULL,
     agent_selector jsonb DEFAULT '{}'::jsonb NOT NULL,
     route_strategy character varying(32) DEFAULT 'inherit'::character varying NOT NULL,
@@ -1500,7 +1514,7 @@ CREATE TABLE shared.job_alert_rule (
     job_id bigint,
     name character varying(128) NOT NULL,
     event_types jsonb DEFAULT '[]'::jsonb NOT NULL,
-    channels jsonb DEFAULT '[]'::jsonb NOT NULL,
+    channel character varying(16) NOT NULL,
     receivers jsonb DEFAULT '[]'::jsonb NOT NULL,
     cooldown_seconds integer DEFAULT 300 NOT NULL,
     status character varying(16) DEFAULT 'enabled'::character varying NOT NULL,
@@ -1512,8 +1526,9 @@ CREATE TABLE shared.job_alert_rule (
     deleted_at timestamp with time zone,
     CONSTRAINT job_alert_rule_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_alert_rule_status CHECK (status IN ('disabled', 'enabled')),
+    CONSTRAINT chk_job_alert_rule_channel CHECK (channel IN ('email', 'webhook')),
     CONSTRAINT chk_job_alert_rule_cooldown CHECK (cooldown_seconds >= 0),
-    CONSTRAINT chk_job_alert_rule_json CHECK (jsonb_typeof(event_types) = 'array' AND jsonb_typeof(channels) = 'array' AND jsonb_typeof(receivers) = 'array')
+    CONSTRAINT chk_job_alert_rule_json CHECK (jsonb_typeof(event_types) = 'array' AND jsonb_typeof(receivers) = 'array')
 );
 -- shared.job_alert_event
 CREATE TABLE shared.job_alert_event (
@@ -2540,8 +2555,8 @@ VALUES
 -- seed: shared.admin_role
 INSERT INTO shared.admin_role (id, tenant_id, name, code, is_builtin, data_scope, field_permissions, valid_from, valid_until, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
-  (1, 'default', '超级管理员', 'superadmin', TRUE, 1, '["system:user:email", "system:user:phone"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2, 'default', '管理员', 'admin', TRUE, 1, '["system:user:email"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1, 'default', '超级管理员', 'superadmin', TRUE, 1, '["*"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2, 'default', '管理员', 'admin', TRUE, 1, '["system:user.email:editable"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '普通用户', 'user', FALSE, 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)

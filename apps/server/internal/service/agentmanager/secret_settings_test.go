@@ -26,7 +26,8 @@ func TestSecretSettingsAreEncryptedAtRestMaskedForAdminAndResolvedForAgent(t *te
 			AuthConfig: map[string]string{"accessKeyId": "access-key", "secretAccessKey": "secret-key"},
 		},
 	}
-	stored, err := prepareSecretSettings(masterKey, "tenant-a", 42, input, nil)
+	keyring := testSecretKeyring(masterKey)
+	stored, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, input, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestSecretSettingsAreEncryptedAtRestMaskedForAdminAndResolvedForAgent(t *te
 		t.Fatalf("admin response did not mask write-only values: %#v", summaries)
 	}
 
-	settings, err := resolveSecretSettings(context.Background(), masterKey, "tenant-a", 42, stored,
+	settings, err := resolveSecretSettingsWithKeyring(context.Background(), keyring, "tenant-a", 42, stored,
 		func(_ context.Context, config agentsecret.KMSConfig, ciphertext []byte) ([]byte, error) {
 			if config.Provider != "aws" || config.AuthMethod != "static" || config.Auth["accessKeyId"] != "access-key" ||
 				config.Auth["secretAccessKey"] != "secret-key" || string(ciphertext) != "kms-ciphertext" {
@@ -65,7 +66,8 @@ func TestSecretSettingsAreEncryptedAtRestMaskedForAdminAndResolvedForAgent(t *te
 
 func TestKMSSDKFailureKeepsOriginalCauseForSanitizedServerLog(t *testing.T) {
 	masterKey := []byte("12345678901234567890123456789012")
-	stored, err := prepareSecretSettings(masterKey, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
+	keyring := testSecretKeyring(masterKey)
+	stored, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
 		{
 			Key: "databasePassword", Provider: "aws", Ciphertext: base64.StdEncoding.EncodeToString([]byte("kms-ciphertext")),
 			KeyId: "key-a", Region: "ap-southeast-1", AuthMethod: "static",
@@ -75,7 +77,7 @@ func TestKMSSDKFailureKeepsOriginalCauseForSanitizedServerLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = resolveSecretSettings(context.Background(), masterKey, "tenant-a", 42, stored,
+	_, err = resolveSecretSettingsWithKeyring(context.Background(), keyring, "tenant-a", 42, stored,
 		func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) {
 			return nil, errors.New("AWS KMS AccessDeniedException requestId=req-789 secretAccessKey=must-not-log")
 		})
@@ -95,21 +97,22 @@ func TestKMSSDKFailureKeepsOriginalCauseForSanitizedServerLog(t *testing.T) {
 
 func TestSecretSettingsPreserveWriteOnlyValuesAndRejectPublicCollisions(t *testing.T) {
 	masterKey := []byte("12345678901234567890123456789012")
-	initial, err := prepareSecretSettings(masterKey, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
+	keyring := testSecretKeyring(masterKey)
+	initial, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
 		{Key: "token", Provider: "plaintext", Value: "keep-me"},
 		{Key: "cloud", Provider: "gcp", Ciphertext: base64.StdEncoding.EncodeToString([]byte("cipher")), KeyId: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json", AuthConfig: map[string]string{"credentialsJson": testGCPServiceAccountCredentials()}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	preserved, err := prepareSecretSettings(masterKey, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
+	preserved, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
 		{Key: "token", Provider: "plaintext"},
 		{Key: "cloud", Provider: "gcp", KeyId: "projects/p/locations/l/keyRings/r/cryptoKeys/k", AuthMethod: "credentials_json"},
 	}, initial)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := resolveSecretSettings(context.Background(), masterKey, "tenant-a", 42, preserved,
+	resolved, err := resolveSecretSettingsWithKeyring(context.Background(), keyring, "tenant-a", 42, preserved,
 		func(_ context.Context, config agentsecret.KMSConfig, _ []byte) ([]byte, error) {
 			if config.Auth["credentialsJson"] == "" {
 				t.Fatal("encrypted cloud authentication was not preserved")
@@ -126,7 +129,8 @@ func TestSecretSettingsPreserveWriteOnlyValuesAndRejectPublicCollisions(t *testi
 
 func TestConfigurationSecretSettingsRequireExplicitReplaceOrClear(t *testing.T) {
 	masterKey := []byte("12345678901234567890123456789012")
-	initial, err := prepareSecretSettings(masterKey, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
+	keyring := testSecretKeyring(masterKey)
+	initial, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, []agentmodel.SecretSettingSaveInput{
 		{Key: "token", Provider: "plaintext", Value: "keep-me"},
 	}, nil)
 	if err != nil {
@@ -135,28 +139,28 @@ func TestConfigurationSecretSettingsRequireExplicitReplaceOrClear(t *testing.T) 
 	initialJSON := mustJSON(t, initial)
 
 	for _, mode := range []string{"", "preserve"} {
-		preserved, err := applySecretSettingsMode(masterKey, "tenant-a", 42, mode, []agentmodel.SecretSettingSaveInput{}, initial)
+		preserved, err := applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, mode, []agentmodel.SecretSettingSaveInput{}, initial)
 		if err != nil || mustJSON(t, preserved) != initialJSON {
 			t.Fatalf("mode %q must preserve an existing write-only secret: %#v %v", mode, preserved, err)
 		}
 	}
-	if _, err = applySecretSettingsMode(masterKey, "tenant-a", 42, "preserve", []agentmodel.SecretSettingSaveInput{{Key: "new", Provider: "plaintext", Value: "value"}}, initial); err == nil {
+	if _, err = applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "preserve", []agentmodel.SecretSettingSaveInput{{Key: "new", Provider: "plaintext", Value: "value"}}, initial); err == nil {
 		t.Fatal("preserve with non-empty secretSettings must require explicit replace")
 	}
-	if _, err = applySecretSettingsMode(masterKey, "tenant-a", 42, "replace", nil, initial); err == nil {
+	if _, err = applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "replace", nil, initial); err == nil {
 		t.Fatal("replace with an empty array must not silently clear secrets")
 	}
-	replaced, err := applySecretSettingsMode(masterKey, "tenant-a", 42, "replace", []agentmodel.SecretSettingSaveInput{
+	replaced, err := applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "replace", []agentmodel.SecretSettingSaveInput{
 		{Key: "replacement", Provider: "plaintext", Value: "new-value"},
 	}, initial)
 	if err != nil || len(replaced.Items) != 1 || replaced.Items[0].Key != "replacement" {
 		t.Fatalf("explicit replace did not replace the set: %#v %v", replaced, err)
 	}
-	cleared, err := applySecretSettingsMode(masterKey, "tenant-a", 42, "clear", nil, initial)
+	cleared, err := applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "clear", nil, initial)
 	if err != nil || cleared != nil {
 		t.Fatalf("explicit clear must remove the stored set: %#v %v", cleared, err)
 	}
-	if _, err = applySecretSettingsMode(masterKey, "tenant-a", 42, "clear", []agentmodel.SecretSettingSaveInput{{Key: "unexpected"}}, initial); err == nil {
+	if _, err = applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "clear", []agentmodel.SecretSettingSaveInput{{Key: "unexpected"}}, initial); err == nil {
 		t.Fatal("clear with entries must be rejected as ambiguous")
 	}
 }
@@ -228,7 +232,7 @@ func TestUnsafeKMSAuthenticationFailsClosedForSaveTestAndDelivery(t *testing.T) 
 		Region: "ap-southeast-1", AuthMethod: "default",
 	}}}
 	if _, err := applySecretSettingsModeWithKeyring(keyring, "tenant-a", 42, "preserve", nil, stored); err == nil || gerror.Code(err).Code() != consts.CodeParamInvalid {
-		t.Fatalf("preserve mode retained a legacy ambient KMS configuration: %v", err)
+		t.Fatalf("preserve mode retained an unsafe ambient KMS configuration: %v", err)
 	}
 	decryptCalled := false
 	decrypt := func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) {
@@ -255,6 +259,10 @@ func mustJSON(t *testing.T, value any) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+func testSecretKeyring(key []byte) agentsecret.Keyring {
+	return agentsecret.Keyring{PrimaryID: "v1", Primary: key, Previous: map[string][]byte{}}
 }
 
 func testGCPServiceAccountCredentials() string {

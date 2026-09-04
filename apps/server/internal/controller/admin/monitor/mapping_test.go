@@ -6,7 +6,7 @@ import (
 	"vogo/internal/model"
 )
 
-func TestServerInfoMappingPreservesNestedDiagnostics(t *testing.T) {
+func TestServerInfoMappingPreservesDiagnostics(t *testing.T) {
 	response := mapServerInfoOutput(&model.ServerInfoOutput{
 		Os:       model.OsInfo{Hostname: "host-a", Os: "linux", Arch: "amd64"},
 		Runtime:  model.RuntimeInfo{GoVersion: "go1.x", GoroutineNum: 7, CpuNum: 4, Uptime: 99},

@@ -84,9 +84,6 @@ func validateJobSave(input jobmodel.JobSaveInput) error {
 	if _, ok := supportedHandlers[strings.TrimSpace(input.HandlerType)]; !ok {
 		return inputError("处理器类型不受 Agent 支持")
 	}
-	if strings.TrimSpace(input.HandlerName) == "" {
-		return inputError("处理器名称不能为空")
-	}
 	if err := validateHandlerParams(input.HandlerType, input.HandlerParams); err != nil {
 		return err
 	}

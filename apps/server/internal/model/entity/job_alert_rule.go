@@ -16,7 +16,7 @@ type JobAlertRule struct {
 	JobId           int64       `json:"job_id"           orm:"job_id"           description:""`
 	Name            string      `json:"name"             orm:"name"             description:""`
 	EventTypes      *gjson.Json `json:"event_types"      orm:"event_types"      description:""`
-	Channels        *gjson.Json `json:"channels"         orm:"channels"         description:""`
+	Channel         string      `json:"channel"          orm:"channel"          description:""`
 	Receivers       *gjson.Json `json:"receivers"        orm:"receivers"        description:""`
 	CooldownSeconds int         `json:"cooldown_seconds" orm:"cooldown_seconds" description:""`
 	Status          string      `json:"status"           orm:"status"           description:""`

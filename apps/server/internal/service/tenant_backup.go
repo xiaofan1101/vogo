@@ -45,12 +45,12 @@ type restoredTenantMetadata struct {
 }
 
 type tenantRestoreRewriter struct {
-	oldTenantId    string
-	newTenantId    string
-	nextId         func() int64
-	idMaps         map[string]map[string]interface{}
-	jobPayloadKey  []byte
-	agentSecretKey []byte
+	oldTenantId        string
+	newTenantId        string
+	nextId             func() int64
+	idMaps             map[string]map[string]interface{}
+	jobPayloadKey      []byte
+	agentSecretKeyring agentsecret.Keyring
 }
 
 type tenantBackupStorageResult struct {
@@ -360,10 +360,7 @@ func validateTenantBackupDownloadPath(root, path string) (string, error) {
 }
 
 func tenantBackupStorageDriver(ctx context.Context) string {
-	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backupDriver", "").String()))
-	if driver == "" {
-		driver = strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup.driver", "local").String()))
-	}
+	driver := strings.ToLower(strings.TrimSpace(g.Cfg().MustGet(ctx, "tenant.backup.driver", "local").String()))
 	if driver == "" {
 		return "local"
 	}
@@ -448,7 +445,7 @@ func (s *sTenantBackup) createExportJob(ctx context.Context, options tenantBacku
 	}
 	now := time.Now().UTC()
 	backupId := fmt.Sprintf("%d", utility.GenID())
-	root := g.Cfg().MustGet(ctx, "tenant.backupPath", "./storage/backups").String()
+	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
 	path, err := tenantBackupPath(root, options.tenantId, backupId, now)
 	if err != nil {
 		return tenantBackupExportJob{}, err
@@ -542,7 +539,7 @@ func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBa
 		_ = Audit().RecordPlatform(ctx, "tenant_backup", "download", record.TenantId, nil, map[string]interface{}{"backupId": id})
 		return model.TenantBackupDownloadOutput{Url: record.Url, FileName: fileName}, nil
 	}
-	root := g.Cfg().MustGet(ctx, "tenant.backupPath", "./storage/backups").String()
+	root := g.Cfg().MustGet(ctx, "tenant.backup.path", "./storage/backups").String()
 	path, err := validateTenantBackupDownloadPath(root, record.Path)
 	if err != nil {
 		return model.TenantBackupDownloadOutput{}, err
@@ -765,7 +762,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		if err != nil {
 			return err
 		}
-		rewriter.agentSecretKey, err = agentsecret.ResolveKey(ctx)
+		rewriter.agentSecretKeyring, err = agentsecret.ResolveKeyring(ctx)
 		if err != nil {
 			return err
 		}
@@ -1247,14 +1244,14 @@ func restoreJobExecutionActive(status string) bool {
 }
 
 func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, rows []map[string]interface{}) error {
-	if table == "agent_certificate_authority" && len(r.agentSecretKey) > 0 {
+	if table == "agent_certificate_authority" && len(r.agentSecretKeyring.Primary) > 0 {
 		for _, row := range rows {
 			entityID := restoreInt64(row["id"])
 			envelope, err := restoreAgentSecretEnvelope(row["private_key_ciphertext"])
 			if err != nil {
 				return fmt.Errorf("decrypt source Agent CA %d: %w", entityID, err)
 			}
-			plain, err := agentsecret.Decrypt(r.agentSecretKey, r.oldTenantId, entityID, agentsecret.PurposeCAPrivateKey, envelope)
+			plain, _, err := agentsecret.DecryptWithKeyring(r.agentSecretKeyring, r.oldTenantId, entityID, agentsecret.PurposeCAPrivateKey, envelope)
 			if err != nil {
 				return fmt.Errorf("decrypt source Agent CA %d: %w", entityID, err)
 			}
@@ -1308,10 +1305,10 @@ func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, row
 }
 
 func (r *tenantRestoreRewriter) encryptTargetSensitivePayloads(table string, rows []map[string]interface{}) error {
-	if table == "agent_certificate_authority" && len(r.agentSecretKey) > 0 {
+	if table == "agent_certificate_authority" && len(r.agentSecretKeyring.Primary) > 0 {
 		for _, row := range rows {
 			entityID := restoreInt64(row["id"])
-			envelope, err := agentsecret.Encrypt(r.agentSecretKey, r.newTenantId, entityID, agentsecret.PurposeCAPrivateKey, []byte(stringFromJSON(row["private_key_ciphertext"])))
+			envelope, err := agentsecret.EncryptWithKeyring(r.agentSecretKeyring, r.newTenantId, entityID, agentsecret.PurposeCAPrivateKey, []byte(stringFromJSON(row["private_key_ciphertext"])))
 			if err != nil {
 				return err
 			}

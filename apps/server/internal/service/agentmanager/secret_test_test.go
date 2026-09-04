@@ -14,12 +14,13 @@ import (
 
 func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T) {
 	key := []byte("12345678901234567890123456789012")
-	stored, err := prepareSecretSettings(key, "tenant-a", 42, secretTestInput(), nil)
+	keyring := testSecretKeyring(key)
+	stored, err := prepareSecretSettingsWithKeyring(keyring, "tenant-a", 42, secretTestInput(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	item := stored.Items[0]
-	provider, err := testStoredSecret(context.Background(), legacySecretCryptor(key), "tenant-a", 42, item,
+	provider, err := testStoredSecret(context.Background(), keyringSecretCryptor(keyring), "tenant-a", 42, item,
 		func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) {
 			return []byte("resolved-secret"), nil
 		})
@@ -31,7 +32,7 @@ func TestSavedSecretTestNeverReturnsPlaintextAndClassifiesKMSError(t *testing.T)
 	}
 
 	rawCause := errors.New("AWS KMS AccessDeniedException requestId=req-1 secretAccessKey=must-not-log")
-	_, err = testStoredSecret(context.Background(), legacySecretCryptor(key), "tenant-a", 42, item,
+	_, err = testStoredSecret(context.Background(), keyringSecretCryptor(keyring), "tenant-a", 42, item,
 		func(context.Context, agentsecret.KMSConfig, []byte) ([]byte, error) { return nil, rawCause })
 	code, message, cause := classifySecretTestError(err)
 	if code != secretTestCodeKMSDecryptionFailed || !errors.Is(cause, rawCause) || strings.Contains(message, "AccessDeniedException") {

@@ -123,13 +123,13 @@ func mapMenuEditInput(req *v1.MenuEditReq) *model.MenuEditInput {
 }
 
 func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
-	return &model.RoleListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status, EffectiveStatus: req.EffectiveStatus}
+	return &model.RoleListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status}
 }
 
 func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
 	items := make([]v1.RoleItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.RoleItem{Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, EffectiveStatus: item.EffectiveStatus, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.RoleItem{Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
 	}
 	return &v1.RoleListRes{Items: items, Total: output.Total}
 }
@@ -143,13 +143,13 @@ func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {
 }
 
 func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
-	return &model.UserListInput{Page: req.Page, PageSize: req.PageSize, Username: req.Username, RealName: req.RealName, DeptId: req.DeptId, Status: req.Status, EffectiveStatus: req.EffectiveStatus}
+	return &model.UserListInput{Page: req.Page, PageSize: req.PageSize, Username: req.Username, RealName: req.RealName, DeptId: req.DeptId, Status: req.Status}
 }
 
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, EffectiveStatus: item.EffectiveStatus, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.UserItem{Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
 	}
 	return &v1.UserListRes{Items: items, Total: output.Total}
 }

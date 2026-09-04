@@ -13466,9 +13466,6 @@
             },
             "type": "array"
           },
-          "effectiveStatus": {
-            "type": "string"
-          },
           "fieldPermissions": {
             "items": {
               "type": "string"
@@ -13510,15 +13507,6 @@
       },
       "admin.system.RoleListReq": {
         "properties": {
-          "effectiveStatus": {
-            "enum": [
-              "active",
-              "notStarted",
-              "expired",
-              "disabled"
-            ],
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -13779,9 +13767,6 @@
             },
             "type": "array"
           },
-          "effectiveStatus": {
-            "type": "string"
-          },
           "email": {
             "type": "string"
           },
@@ -13853,15 +13838,6 @@
           "deptId": {
             "format": "int64",
             "type": "integer"
-          },
-          "effectiveStatus": {
-            "enum": [
-              "active",
-              "notStarted",
-              "expired",
-              "disabled"
-            ],
-            "type": "string"
           },
           "page": {
             "default": 1,
@@ -42995,20 +42971,6 @@
               "format": "int32",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "effectiveStatus",
-            "required": false,
-            "schema": {
-              "enum": [
-                "active",
-                "notStarted",
-                "expired",
-                "disabled"
-              ],
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -45083,20 +45045,6 @@
             "schema": {
               "format": "int32",
               "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "effectiveStatus",
-            "required": false,
-            "schema": {
-              "enum": [
-                "active",
-                "notStarted",
-                "expired",
-                "disabled"
-              ],
-              "type": "string"
             }
           }
         ],

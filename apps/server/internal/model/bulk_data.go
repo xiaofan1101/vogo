@@ -13,7 +13,6 @@ type UserCSVExportInput struct {
 	RealName            string
 	DeptId              int64
 	Status              int
-	EffectiveStatus     string
 }
 
 type MemberCSVExportInput struct {

@@ -8,19 +8,23 @@ function readSource(relativePath: string) {
 }
 
 describe('account validity', () => {
-  it('keeps API types, edit controls, list filter, and CSV filters aligned', () => {
+  it('keeps validity controls without exposing a duplicate effective status', () => {
     const apiSource = readSource('../../api/system/user.ts');
     const editSource = readSource('../system/user/edit.vue');
     const listSource = readSource('../system/user/index.vue');
+    const enUSSource = readSource('../../locales/langs/en-US/system.json');
+    const zhCNSource = readSource('../../locales/langs/zh-CN/system.json');
 
-    expect(apiSource).toContain('effectiveStatus?: AccountEffectiveStatus');
+    expect(apiSource).not.toContain('AccountEffectiveStatus');
+    expect(apiSource).not.toContain('effectiveStatus');
     expect(apiSource).toContain('validFrom?: string');
     expect(apiSource).toContain('validUntil?: string');
     expect(editSource).toContain("type ValidityMode = 'limited' | 'permanent'");
     expect(editSource).toContain('<a-range-picker');
     expect(editSource).toContain("$t('system.texts.permanent')");
     expect(listSource).toContain("key: 'validity'");
-    expect(listSource).toContain('effectiveStatus: searchForm.effectiveStatus');
-    expect(listSource).not.toContain("dataIndex: 'effectiveStatus'");
+    expect(listSource).not.toContain('effectiveStatus');
+    expect(enUSSource).not.toContain('"effectiveStatus"');
+    expect(zhCNSource).not.toContain('"effectiveStatus"');
   });
 });

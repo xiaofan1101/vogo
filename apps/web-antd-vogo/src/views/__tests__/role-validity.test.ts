@@ -8,21 +8,21 @@ function readSource(relativePath: string) {
 }
 
 describe('role validity', () => {
-  it('keeps API types, edit controls, and list filters aligned with account validity', () => {
+  it('keeps validity controls without exposing a duplicate effective status', () => {
     const apiSource = readSource('../../api/system/role.ts');
     const editSource = readSource('../system/role/edit.vue');
     const listSource = readSource('../system/role/index.vue');
 
-    expect(apiSource).toContain('effectiveStatus?: RoleEffectiveStatus');
+    expect(apiSource).not.toContain('RoleEffectiveStatus');
+    expect(apiSource).not.toContain('effectiveStatus');
     expect(apiSource).toContain('validFrom?: string');
     expect(apiSource).toContain('validUntil?: string');
     expect(apiSource).toContain('return response.menuIds;');
     expect(editSource).toContain("type ValidityMode = 'limited' | 'permanent'");
     expect(editSource).toContain('<a-range-picker');
     expect(editSource).toContain("$t('system.texts.permanent')");
-    expect(listSource).toContain("dataIndex: 'effectiveStatus'");
     expect(listSource).toContain("key: 'validity'");
-    expect(listSource).toContain('effectiveStatus: searchForm.effectiveStatus');
+    expect(listSource).not.toContain('effectiveStatus');
   });
 
   it('protects built-in roles and the platform super administrator in the UI contract', () => {

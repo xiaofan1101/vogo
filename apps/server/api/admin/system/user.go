@@ -26,14 +26,13 @@ type GetUserInfoRes struct {
 
 // UserListReq 用户列表请求
 type UserListReq struct {
-	g.Meta          `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
-	Page            int    `json:"page" d:"1" v:"min:1"`
-	PageSize        int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Username        string `json:"username"`
-	RealName        string `json:"realName"`
-	DeptId          int64  `json:"deptId"`
-	Status          int    `json:"status"`
-	EffectiveStatus string `json:"effectiveStatus" v:"in:active,notStarted,expired,disabled#账号有效状态无效"`
+	g.Meta   `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Username string `json:"username"`
+	RealName string `json:"realName"`
+	DeptId   int64  `json:"deptId"`
+	Status   int    `json:"status"`
 }
 
 // UserListRes 用户列表响应
@@ -62,7 +61,6 @@ type UserItem struct {
 	ValidUntil               *gtime.Time `json:"validUntil"`
 	LockedUntil              *gtime.Time `json:"lockedUntil"`
 	IsLocked                 bool        `json:"isLocked"`
-	EffectiveStatus          string      `json:"effectiveStatus"`
 	Status                   int         `json:"status"`
 	Sort                     int         `json:"sort"`
 	Remark                   string      `json:"remark"`

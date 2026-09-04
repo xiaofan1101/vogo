@@ -7,12 +7,11 @@ import (
 
 // RoleListReq 角色列表请求
 type RoleListReq struct {
-	g.Meta          `path:"/list" method:"get" tags:"角色管理" summary:"获取角色列表"`
-	Page            int    `json:"page" d:"1" v:"min:1"`
-	PageSize        int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
-	Name            string `json:"name"`
-	Status          int    `json:"status"`
-	EffectiveStatus string `json:"effectiveStatus" v:"in:active,notStarted,expired,disabled#角色有效状态无效"`
+	g.Meta   `path:"/list" method:"get" tags:"角色管理" summary:"获取角色列表"`
+	Page     int    `json:"page" d:"1" v:"min:1"`
+	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
+	Name     string `json:"name"`
+	Status   int    `json:"status"`
 }
 
 // RoleListRes 角色列表响应
@@ -32,7 +31,6 @@ type RoleItem struct {
 	FieldPermissions []string    `json:"fieldPermissions"`
 	ValidFrom        *gtime.Time `json:"validFrom"`
 	ValidUntil       *gtime.Time `json:"validUntil"`
-	EffectiveStatus  string      `json:"effectiveStatus"`
 	Status           int         `json:"status"`
 	Sort             int         `json:"sort"`
 	Remark           string      `json:"remark"`

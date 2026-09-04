@@ -309,11 +309,10 @@ type NoticeEditInput struct {
 }
 
 type RoleListInput struct {
-	Page            int
-	PageSize        int
-	Name            string
-	Status          int
-	EffectiveStatus string
+	Page     int
+	PageSize int
+	Name     string
+	Status   int
 }
 
 type RoleItem struct {
@@ -326,7 +325,6 @@ type RoleItem struct {
 	FieldPermissions []string
 	ValidFrom        *gtime.Time
 	ValidUntil       *gtime.Time
-	EffectiveStatus  string
 	Status           int
 	Sort             int
 	Remark           string
@@ -428,13 +426,12 @@ type UserInfoOutput struct {
 }
 
 type UserListInput struct {
-	Page            int
-	PageSize        int
-	Username        string
-	RealName        string
-	DeptId          int64
-	Status          int
-	EffectiveStatus string
+	Page     int
+	PageSize int
+	Username string
+	RealName string
+	DeptId   int64
+	Status   int
 }
 
 type UserItem struct {
@@ -456,7 +453,6 @@ type UserItem struct {
 	ValidUntil               *gtime.Time
 	LockedUntil              *gtime.Time
 	IsLocked                 bool
-	EffectiveStatus          string
 	Status                   int
 	Sort                     int
 	Remark                   string

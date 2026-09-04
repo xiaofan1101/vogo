@@ -97,28 +97,6 @@ func loadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, 
 	return state, nil
 }
 
-func applyRoleEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Model {
-	switch status {
-	case AccountEffectiveStatusActive:
-		return model.
-			Where("r.status", consts.StatusEnabled).
-			Where("(r.valid_from IS NULL OR r.valid_from <= NOW())").
-			Where("(r.valid_until IS NULL OR r.valid_until >= NOW())")
-	case AccountEffectiveStatusNotStarted:
-		return model.
-			Where("r.status", consts.StatusEnabled).
-			Where("r.valid_from > NOW()")
-	case AccountEffectiveStatusExpired:
-		return model.
-			Where("r.status", consts.StatusEnabled).
-			Where("r.valid_until < NOW()")
-	case AccountEffectiveStatusDisabled:
-		return model.Where("r.status <> ?", consts.StatusEnabled)
-	default:
-		return model
-	}
-}
-
 // List 获取角色分页列表
 func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.RoleListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
@@ -133,7 +111,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 		if req.Status > 0 {
 			model = model.Where("r.status", req.Status)
 		}
-		return applyRoleEffectiveStatusFilter(model, req.EffectiveStatus)
+		return model
 	}
 
 	total, err := buildModel().Count()
@@ -153,14 +131,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 	if result == nil {
 		result = []model.RoleItem{}
 	}
-	now := time.Now()
 	for i := range result {
-		result[i].EffectiveStatus = RoleEffectiveStatusAt(
-			now,
-			result[i].Status,
-			result[i].ValidFrom,
-			result[i].ValidUntil,
-		)
 		deptIds, err := loadRoleDeptIds(ctx, tenantId, result[i].Id)
 		if err != nil {
 			return nil, err

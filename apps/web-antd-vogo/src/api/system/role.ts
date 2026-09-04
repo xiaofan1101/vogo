@@ -1,7 +1,5 @@
 import { requestClient } from '#/api/request';
 
-export type RoleEffectiveStatus = 'active' | 'disabled' | 'expired' | 'notStarted';
-
 export namespace RoleApi {
   export interface Item {
     id: string;
@@ -13,7 +11,6 @@ export namespace RoleApi {
     fieldPermissions: string[];
     validFrom?: string;
     validUntil?: string;
-    effectiveStatus?: RoleEffectiveStatus;
     status: number;
     sort: number;
     remark: string;
@@ -24,7 +21,6 @@ export namespace RoleApi {
     pageSize?: number;
     name?: string;
     status?: number;
-    effectiveStatus?: RoleEffectiveStatus;
   }
   export interface EditParams {
     id?: string;

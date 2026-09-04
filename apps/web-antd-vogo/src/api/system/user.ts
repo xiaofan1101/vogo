@@ -1,7 +1,5 @@
 import { requestClient } from '#/api/request';
 
-export type AccountEffectiveStatus = 'active' | 'disabled' | 'expired' | 'notStarted';
-
 export namespace UserApi {
   export interface Item {
     id: string;
@@ -22,7 +20,6 @@ export namespace UserApi {
     validUntil?: string;
     lockedUntil?: string;
     isLocked: boolean;
-    effectiveStatus?: AccountEffectiveStatus;
     status: number;
     sort: number;
     remark: string;
@@ -35,7 +32,6 @@ export namespace UserApi {
     realName?: string;
     deptId?: string;
     status?: number;
-    effectiveStatus?: AccountEffectiveStatus;
   }
   export interface EditParams {
     id?: string;

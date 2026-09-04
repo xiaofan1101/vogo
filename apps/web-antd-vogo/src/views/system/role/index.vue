@@ -3,13 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import {
-  deleteRoleApi,
-  getRoleListApi,
-  type RoleApi,
-  type RoleEffectiveStatus,
-  setRoleStatusApi,
-} from '#/api/system/role';
+import { deleteRoleApi, getRoleListApi, type RoleApi, setRoleStatusApi } from '#/api/system/role';
 import { $t } from '#/locales';
 
 import RoleEdit from './edit.vue';
@@ -26,7 +20,6 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  effectiveStatus: undefined as RoleEffectiveStatus | undefined,
   name: '',
   status: undefined as number | undefined,
 });
@@ -36,27 +29,11 @@ const columns = computed(() => [
   { dataIndex: 'code', title: $t('system.texts.roleCode'), width: 180 },
   { dataIndex: 'dataScope', title: $t('system.texts.dataScope'), width: 150 },
   { dataIndex: 'status', title: $t('system.texts.enabledStatus'), width: 110 },
-  { dataIndex: 'effectiveStatus', title: $t('system.texts.effectiveStatus'), width: 110 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.roleValidity'), width: 220 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
-
-const effectiveStatusMeta = computed<Record<RoleEffectiveStatus, { color: string; text: string }>>(
-  () => ({
-    active: { color: 'success', text: $t('system.texts.effective') },
-    disabled: { color: 'default', text: $t('system.texts.disabled2') },
-    expired: { color: 'error', text: $t('system.texts.expired') },
-    notStarted: { color: 'processing', text: $t('system.texts.notYetEffective') },
-  }),
-);
-
-function getEffectiveStatusMeta(status?: RoleEffectiveStatus) {
-  return status
-    ? effectiveStatusMeta.value[status]
-    : { color: 'default', text: $t('system.texts.unknown') };
-}
 
 function formatValidity(record: RoleApi.Item) {
   if (!record.validFrom && !record.validUntil) {
@@ -82,7 +59,6 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getRoleListApi({
-      effectiveStatus: searchForm.effectiveStatus,
       name: searchForm.name || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -109,7 +85,6 @@ function handleSearch() {
 function handleReset() {
   searchForm.name = '';
   searchForm.status = undefined;
-  searchForm.effectiveStatus = undefined;
   pagination.current = 1;
   loadData();
 }
@@ -178,21 +153,6 @@ onMounted(() => {
             <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('system.texts.effectiveStatus')">
-          <a-select
-            v-model:value="searchForm.effectiveStatus"
-            :style="{ width: '130px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option value="active">{{ $t('system.texts.effective') }}</a-select-option>
-            <a-select-option value="notStarted">
-              {{ $t('system.texts.notYetEffective') }}
-            </a-select-option>
-            <a-select-option value="expired">{{ $t('system.texts.expired') }}</a-select-option>
-            <a-select-option value="disabled">{{ $t('system.texts.disabled2') }}</a-select-option>
-          </a-select>
-        </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
           <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
@@ -241,11 +201,6 @@ onMounted(() => {
           </template>
           <template v-if="column.dataIndex === 'dataScope'">
             <a-tag>{{ dataScopeLabel(record.dataScope) }}</a-tag>
-          </template>
-          <template v-if="column.dataIndex === 'effectiveStatus'">
-            <a-tag :color="getEffectiveStatusMeta(record.effectiveStatus).color">
-              {{ getEffectiveStatusMeta(record.effectiveStatus).text }}
-            </a-tag>
           </template>
           <template v-if="column.key === 'validity'">
             <span>{{ formatValidity(record) }}</span>

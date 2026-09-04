@@ -10,7 +10,6 @@ import dayjs from 'dayjs';
 
 import { createExportTaskApi } from '#/api/system/operations';
 import {
-  type AccountEffectiveStatus,
   deleteUserApi,
   getUserListApi,
   importUsersApi,
@@ -51,7 +50,6 @@ const pagination = reactive({
   total: 0,
 });
 const searchForm = reactive({
-  effectiveStatus: undefined as AccountEffectiveStatus | undefined,
   realName: '',
   status: undefined as number | undefined,
   username: '',
@@ -99,7 +97,6 @@ async function loadData() {
     const data = await getUserListApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      effectiveStatus: searchForm.effectiveStatus,
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
@@ -126,7 +123,6 @@ function handleReset() {
   searchForm.username = '';
   searchForm.realName = '';
   searchForm.status = undefined;
-  searchForm.effectiveStatus = undefined;
   pagination.current = 1;
   loadData();
 }
@@ -223,7 +219,6 @@ async function handleExport() {
   exporting.value = true;
   try {
     await createExportTaskApi('user', {
-      effectiveStatus: searchForm.effectiveStatus,
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
@@ -293,21 +288,6 @@ onMounted(() => {
           >
             <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
             <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.effectiveStatus')">
-          <a-select
-            v-model:value="searchForm.effectiveStatus"
-            :style="{ width: '130px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option value="active">{{ $t('system.texts.effective') }}</a-select-option>
-            <a-select-option value="notStarted">
-              {{ $t('system.texts.notYetEffective') }}
-            </a-select-option>
-            <a-select-option value="expired">{{ $t('system.texts.expired') }}</a-select-option>
-            <a-select-option value="disabled">{{ $t('system.texts.disabled2') }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item>

@@ -156,28 +156,6 @@ func (s *sUser) GetUserInfo(ctx context.Context, userId int64) (res *model.UserI
 	}, nil
 }
 
-func applyAccountEffectiveStatusFilter(model *gdb.Model, status string) *gdb.Model {
-	switch status {
-	case AccountEffectiveStatusActive:
-		return model.
-			Where("u.status", consts.StatusEnabled).
-			Where("(u.valid_from IS NULL OR u.valid_from <= NOW())").
-			Where("(u.valid_until IS NULL OR u.valid_until >= NOW())")
-	case AccountEffectiveStatusNotStarted:
-		return model.
-			Where("u.status", consts.StatusEnabled).
-			Where("u.valid_from > NOW()")
-	case AccountEffectiveStatusExpired:
-		return model.
-			Where("u.status", consts.StatusEnabled).
-			Where("u.valid_until < NOW()")
-	case AccountEffectiveStatusDisabled:
-		return model.Where("u.status <> ?", consts.StatusEnabled)
-	default:
-		return model
-	}
-}
-
 // List 获取用户分页列表
 func (s *sUser) List(ctx context.Context, req *model.UserListInput) (*model.UserListOutput, error) {
 	tenantId := bizctx.TenantID(ctx)
@@ -213,7 +191,6 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		if req.Status > 0 {
 			model = model.Where("u.status", req.Status)
 		}
-		model = applyAccountEffectiveStatusFilter(model, req.EffectiveStatus)
 		return applyDataScopeModelCondition(model, dataScopeColumns{
 			Alias:        "u",
 			UserIdColumn: "id",
@@ -316,7 +293,6 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			ValidUntil:               item.ValidUntil,
 			LockedUntil:              item.LockedUntil,
 			IsLocked:                 adminUserLockedAt(now, item.LockedUntil),
-			EffectiveStatus:          AccountEffectiveStatusAt(now, item.Status, item.ValidFrom, item.ValidUntil),
 			Status:                   item.Status,
 			Sort:                     item.Sort,
 			Remark:                   item.Remark,
@@ -338,7 +314,7 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 	return prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
 		if err := writer.Write([]string{
 			"username", "password", "real_name", "email", "phone", "gender", "dept_id",
-			"post_ids", "role_ids", "valid_from", "valid_until", "effective_status", "status", "sort", "remark", "created_at",
+			"post_ids", "role_ids", "valid_from", "valid_until", "status", "sort", "remark", "created_at",
 		}); err != nil {
 			return err
 		}
@@ -352,7 +328,7 @@ func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (
 					item.Username, "", item.RealName, item.Email, item.Phone,
 					strconv.Itoa(item.Gender), strconv.FormatInt(item.DeptId, 10), item.PostIds,
 					strings.Join(item.RoleIds, ","), formatOptionalGTime(item.ValidFrom), formatOptionalGTime(item.ValidUntil),
-					item.EffectiveStatus, strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
+					strconv.Itoa(item.Status), strconv.Itoa(item.Sort),
 					item.Remark, item.CreatedAt,
 				}); err != nil {
 					return err
@@ -383,7 +359,7 @@ func (s *sUser) exportCSVPage(ctx context.Context, input model.UserCSVExportInpu
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, &model.UserListInput{
 			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
-			DeptId: input.DeptId, Status: input.Status, EffectiveStatus: input.EffectiveStatus,
+			DeptId: input.DeptId, Status: input.Status,
 		})
 		if err != nil {
 			return err

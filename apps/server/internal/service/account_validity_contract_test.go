@@ -16,7 +16,7 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 	if strings.Count(authSource, "AccountEffectiveStatusAt(") < 2 {
 		t.Fatal("login and refresh must both enforce account validity")
 	}
-	for _, snippet := range []string{"validateAccountValidityWindow", "EffectiveStatus", "bumpAdminSessionVersionTx", "cleanupAdminSessionCache"} {
+	for _, snippet := range []string{"validateAccountValidityWindow", "ValidFrom", "ValidUntil", "bumpAdminSessionVersionTx", "cleanupAdminSessionCache"} {
 		if !strings.Contains(userSource, snippet) {
 			t.Fatalf("user lifecycle is missing %q", snippet)
 		}
@@ -48,9 +48,8 @@ func TestAccountValidityCoversAuthenticationAndSessionLifecycle(t *testing.T) {
 func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
 	roleSource := readAccountValiditySource(t, "role.go")
 	menuSource := readAccountValiditySource(t, "menu.go")
-	apiSource := readAccountValiditySource(t, "../../api/admin/system/role.go")
 
-	for _, snippet := range []string{"applyRoleEffectiveStatusFilter", "RoleEffectiveStatusAt("} {
+	for _, snippet := range []string{"validateRoleValidityWindow", "ValidFrom", "ValidUntil"} {
 		if !strings.Contains(roleSource, snippet) {
 			t.Fatalf("role management lifecycle is missing %q", snippet)
 		}
@@ -63,8 +62,39 @@ func TestRoleValidityCoversPermissionAndManagementLifecycle(t *testing.T) {
 			t.Fatalf("role permission lifecycle is missing %q", snippet)
 		}
 	}
-	if strings.Count(apiSource, `json:"effectiveStatus"`) < 2 {
-		t.Fatal("role list API must expose and accept effective status")
+}
+
+func TestManagementContractsDoNotExposeDerivedEffectiveStatus(t *testing.T) {
+	for name, path := range map[string]string{
+		"user API":           "../../api/admin/system/user.go",
+		"role API":           "../../api/admin/system/role.go",
+		"management model":   "../model/admin_operations.go",
+		"bulk export model":  "../model/bulk_data.go",
+		"controller mapping": "../controller/admin/system/mapping.go",
+		"user service":       "user.go",
+		"role service":       "role.go",
+		"export task":        "export_task.go",
+	} {
+		source := readAccountValiditySource(t, path)
+		for _, forbidden := range []string{"effectiveStatus", "EffectiveStatus", "effective_status"} {
+			if strings.Contains(source, forbidden) {
+				t.Fatalf("%s still exposes derived effective status through %q", name, forbidden)
+			}
+		}
+	}
+
+	for name, path := range map[string]string{
+		"public schema":   "../../manifest/sql/public.sql",
+		"shared schema":   "../../manifest/sql/shared.sql",
+		"runtime OpenAPI": "../cmd/admin-openapi.json",
+		"generated docs":  "../../../../docs/generated/admin-openapi.json",
+	} {
+		source := readAccountValiditySource(t, path)
+		for _, forbidden := range []string{"effectiveStatus", "effective_status"} {
+			if strings.Contains(source, forbidden) {
+				t.Fatalf("%s still contains derived effective status through %q", name, forbidden)
+			}
+		}
 	}
 }
 

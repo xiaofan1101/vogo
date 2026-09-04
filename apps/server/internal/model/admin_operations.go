@@ -3,28 +3,6 @@ package model
 
 import "github.com/gogf/gf/v2/os/gtime"
 
-type AccountLockListInput struct {
-	Page     int
-	PageSize int
-	Username string
-	Status   int
-}
-
-type AccountLockItem struct {
-	Id        int64
-	Username  string
-	UserId    int64
-	Reason    string
-	ExpiresAt string
-	Status    int
-	CreatedAt string
-}
-
-type AccountLockListOutput struct {
-	Items []AccountLockItem
-	Total int
-}
-
 type LoginLogListInput struct {
 	Page      int
 	PageSize  int
@@ -476,6 +454,8 @@ type UserItem struct {
 	DeptScopeIds             []string
 	ValidFrom                *gtime.Time
 	ValidUntil               *gtime.Time
+	LockedUntil              *gtime.Time
+	IsLocked                 bool
 	EffectiveStatus          string
 	Status                   int
 	Sort                     int

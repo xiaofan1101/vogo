@@ -35,4 +35,5 @@ type AdminUser struct {
 	UpdatedAt               *gtime.Time `json:"updated_at"               orm:"updated_at"               description:""`
 	DeletedAt               *gtime.Time `json:"deleted_at"               orm:"deleted_at"               description:""`
 	MustChangePassword      bool        `json:"must_change_password"     orm:"must_change_password"     description:"是否要求用户下次登录后先修改密码"`
+	LockedUntil             *gtime.Time `json:"locked_until"             orm:"locked_until"             description:"登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点"`
 }

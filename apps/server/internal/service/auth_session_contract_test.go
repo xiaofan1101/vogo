@@ -78,6 +78,22 @@ func TestLoginDoesNotWriteRedisOrFailureLocksInsideTenantTransaction(t *testing.
 	})
 }
 
+func TestLoginLockStateIsStoredOnAdminUser(t *testing.T) {
+	authSource, err := os.ReadFile("auth.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(authSource)
+	for _, fragment := range []string{"locked_until", "recordFailedLoginAndLock"} {
+		if !strings.Contains(text, fragment) {
+			t.Fatalf("admin user lock flow missing %q", fragment)
+		}
+	}
+	if strings.Contains(text, "AuthLock()") {
+		t.Fatal("admin login must not depend on a separate account-lock service")
+	}
+}
+
 func TestRefreshTokenDoesNotPerformRedisIOInsideTenantTransaction(t *testing.T) {
 	fileSet := token.NewFileSet()
 	file, err := parser.ParseFile(fileSet, "auth.go", nil, 0)

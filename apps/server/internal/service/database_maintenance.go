@@ -546,7 +546,7 @@ var tenantSoftDeleteTables = map[string]bool{
 	"monitor_alert_incident": true, "monitor_alert_rule": true, "sms_template": true,
 	"sms_variable": true, "sys_attachment": true, "sys_config": true, "sys_cron": true,
 	"sys_dict_data": true, "sys_dict_type": true, "sys_export_task": true,
-	"sys_security_account_lock": true, "tenant_member": true, "tenant_member_group": true,
+	"tenant_member": true, "tenant_member_group": true,
 	"tenant_member_level": true, "tenant_member_menu": true, "tenant_member_notice": true,
 }
 

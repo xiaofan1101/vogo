@@ -45,6 +45,7 @@ type AdminUserColumns struct {
 	UpdatedAt               string //
 	DeletedAt               string //
 	MustChangePassword      string // 是否要求用户下次登录后先修改密码
+	LockedUntil             string // 登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -73,6 +74,7 @@ var adminUserColumns = AdminUserColumns{
 	UpdatedAt:               "updated_at",
 	DeletedAt:               "deleted_at",
 	MustChangePassword:      "must_change_password",
+	LockedUntil:             "locked_until",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

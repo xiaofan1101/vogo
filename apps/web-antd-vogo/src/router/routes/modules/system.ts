@@ -23,12 +23,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:shield', title: 'navigation.RoleManagement' },
       },
       {
-        name: 'AccountLockManagement',
-        path: '/system/account-lock',
-        component: () => import('#/views/system/account-lock/index.vue'),
-        meta: { icon: 'lucide:lock-keyhole', title: 'navigation.AccountLockManagement' },
-      },
-      {
         name: 'MenuManagement',
         path: '/system/menu',
         component: () => import('#/views/system/menu/index.vue'),

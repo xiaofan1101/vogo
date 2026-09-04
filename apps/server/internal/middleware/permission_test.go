@@ -28,6 +28,17 @@ func TestPermissionCodesForRoute(t *testing.T) {
 		codes, ok = permissionCodesForRoute(http.MethodGet, "/admin/user/list", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:user:list"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/unlock", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:user:unlock"})
+
+		codes, ok = permissionCodesForRoute(http.MethodPost, "/admin/user/lock", false)
+		t.Assert(ok, true)
+		t.Assert(codes, []string{"system:user:lock"})
+
+		_, ok = permissionCodesForRoute(http.MethodPost, "/admin/account-lock/unlock", false)
+		t.Assert(ok, false)
 	})
 }
 

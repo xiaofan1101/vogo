@@ -32,6 +32,17 @@ func TestGenerateIncludesBoundRoutesAndPermissions(t *testing.T) {
 		t.Assert(userInfo.Request, "GetUserInfoReq")
 		t.Assert(userInfo.Permission, "exempt")
 
+		userUnlock := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/user/unlock")
+		t.Assert(userUnlock.Request, "UserUnlockReq")
+		t.Assert(userUnlock.Response, "UserUnlockRes")
+		t.Assert(userUnlock.Permission, "system:user:unlock")
+		userLock := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/user/lock")
+		t.Assert(userLock.Request, "UserLockReq")
+		t.Assert(userLock.Response, "UserLockRes")
+		t.Assert(userLock.Permission, "system:user:lock")
+		t.Assert(findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/account-lock/unlock").Path, "")
+		t.Assert(findEndpoint(spec.Endpoints, "GET", "/api/v1/admin/account-lock/list").Path, "")
+
 		configPublish := findEndpoint(spec.Endpoints, "POST", "/api/v1/admin/config-center/releases/publish")
 		t.Assert(configPublish.Request, "PublishReq")
 		t.Assert(configPublish.Permission, "config-center:release:publish")

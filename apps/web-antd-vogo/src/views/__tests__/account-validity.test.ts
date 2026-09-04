@@ -8,7 +8,7 @@ function readSource(relativePath: string) {
 }
 
 describe('account validity', () => {
-  it('keeps API types, edit controls, list state, and CSV filters aligned', () => {
+  it('keeps API types, edit controls, list filter, and CSV filters aligned', () => {
     const apiSource = readSource('../../api/system/user.ts');
     const editSource = readSource('../system/user/edit.vue');
     const listSource = readSource('../system/user/index.vue');
@@ -19,8 +19,8 @@ describe('account validity', () => {
     expect(editSource).toContain("type ValidityMode = 'limited' | 'permanent'");
     expect(editSource).toContain('<a-range-picker');
     expect(editSource).toContain("$t('system.texts.permanent')");
-    expect(listSource).toContain("dataIndex: 'effectiveStatus'");
     expect(listSource).toContain("key: 'validity'");
     expect(listSource).toContain('effectiveStatus: searchForm.effectiveStatus');
+    expect(listSource).not.toContain("dataIndex: 'effectiveStatus'");
   });
 });

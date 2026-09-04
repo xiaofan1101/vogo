@@ -209,7 +209,6 @@ func TestMissingDeletesAreIdempotentPostgres(t *testing.T) {
 		name string
 		run  func(context.Context) error
 	}{
-		{"account unlock", func(ctx context.Context) error { return AuthLock().Unlock(ctx, missingID) }},
 		{"member level", func(ctx context.Context) error { return Member().LevelDelete(ctx, []int64{missingID}) }},
 		{"member group", func(ctx context.Context) error { return Member().GroupDelete(ctx, []int64{missingID}) }},
 		{"member menu", func(ctx context.Context) error { return Member().MenuDelete(ctx, []int64{missingID}) }},

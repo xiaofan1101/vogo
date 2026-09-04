@@ -144,6 +144,8 @@ var (
 							group.Bind(admin.User.Delete)
 							group.Bind(admin.User.SetStatus)
 							group.Bind(admin.User.ResetPassword)
+							group.Bind(admin.User.Lock)
+							group.Bind(admin.User.Unlock)
 							group.Bind(admin.User.ImportCSV)
 							group.Bind(admin.User.ChangePassword)
 							group.Bind(admin.User.GetProfile)
@@ -180,11 +182,6 @@ var (
 							group.Bind(admin.Role.GetMenuIds)
 							group.Bind(admin.Role.FieldPermissionCatalog)
 						})
-						group.Group("/account-lock", func(group *ghttp.RouterGroup) {
-							group.Bind(admin.AccountLock.List)
-							group.Bind(admin.AccountLock.Unlock)
-						})
-
 						// 字典管理
 						group.Group("/dict-type", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.DictType.List)

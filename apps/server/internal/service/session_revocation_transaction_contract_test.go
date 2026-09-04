@@ -18,7 +18,7 @@ func TestSecurityMutationsAdvanceAuthoritativeSessionVersionInsideTenantTransact
 		{
 			file:        "user.go",
 			receiver:    "sUser",
-			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword", "ChangePassword"},
+			methods:     []string{"Edit", "Delete", "SetStatus", "ResetPassword", "Lock", "ChangePassword"},
 			versionCall: "bumpAdminSessionVersionTx",
 			cleanupCall: "cleanupAdminSessionCache",
 		},

@@ -228,26 +228,27 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 
 	offset := (req.Page - 1) * req.PageSize
 	type userRow struct {
-		Id         int64       `json:"id"`
-		Username   string      `json:"username"`
-		RealName   string      `json:"real_name"`
-		Avatar     string      `json:"avatar"`
-		Email      string      `json:"email"`
-		Phone      string      `json:"phone"`
-		Gender     int         `json:"gender"`
-		DeptId     int64       `json:"dept_id"`
-		DeptName   string      `json:"dept_name"`
-		PostIds    string      `json:"post_ids"`
-		ValidFrom  *gtime.Time `json:"valid_from"`
-		ValidUntil *gtime.Time `json:"valid_until"`
-		Status     int         `json:"status"`
-		Sort       int         `json:"sort"`
-		Remark     string      `json:"remark"`
-		CreatedAt  string      `json:"created_at"`
+		Id          int64       `json:"id"`
+		Username    string      `json:"username"`
+		RealName    string      `json:"real_name"`
+		Avatar      string      `json:"avatar"`
+		Email       string      `json:"email"`
+		Phone       string      `json:"phone"`
+		Gender      int         `json:"gender"`
+		DeptId      int64       `json:"dept_id"`
+		DeptName    string      `json:"dept_name"`
+		PostIds     string      `json:"post_ids"`
+		ValidFrom   *gtime.Time `json:"valid_from"`
+		ValidUntil  *gtime.Time `json:"valid_until"`
+		LockedUntil *gtime.Time `json:"locked_until"`
+		Status      int         `json:"status"`
+		Sort        int         `json:"sort"`
+		Remark      string      `json:"remark"`
+		CreatedAt   string      `json:"created_at"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name").
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -313,6 +314,8 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			DeptScopeIds:             stringifyInt64Slice(deptScopeIds),
 			ValidFrom:                item.ValidFrom,
 			ValidUntil:               item.ValidUntil,
+			LockedUntil:              item.LockedUntil,
+			IsLocked:                 adminUserLockedAt(now, item.LockedUntil),
 			EffectiveStatus:          AccountEffectiveStatusAt(now, item.Status, item.ValidFrom, item.ValidUntil),
 			Status:                   item.Status,
 			Sort:                     item.Sort,
@@ -787,13 +790,17 @@ func loadUserRoleIds(ctx context.Context, tenantId string, userId int64) ([]int6
 }
 
 func platformSuperAdminRoleId(ctx context.Context, tenantId string, lock bool) (int64, error) {
+	return platformSuperAdminRoleIdTx(ctx, nil, tenantId, lock)
+}
+
+func platformSuperAdminRoleIdTx(ctx context.Context, tx gdb.TX, tenantId string, lock bool) (int64, error) {
 	if tenantId != consts.DefaultTenantId {
 		return 0, nil
 	}
 	var row struct {
 		Id int64 `json:"id"`
 	}
-	model := dao.AdminRole.Ctx(ctx).
+	model := bindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
 		Fields("id").
 		Where(do.AdminRole{TenantId: tenantId, Code: consts.RoleCodePlatformSuperAdmin}).
 		Where("is_builtin", true)
@@ -813,11 +820,19 @@ func lockPlatformSuperAdminRole(ctx context.Context, tenantId string) (int64, er
 	return platformSuperAdminRoleId(ctx, tenantId, true)
 }
 
+func lockPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string) (int64, error) {
+	return platformSuperAdminRoleIdTx(ctx, tx, tenantId, true)
+}
+
 func userHasPlatformSuperAdminRole(ctx context.Context, tenantId string, userId, superRoleId int64) (bool, error) {
+	return userHasPlatformSuperAdminRoleTx(ctx, nil, tenantId, userId, superRoleId)
+}
+
+func userHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
 	if superRoleId == 0 {
 		return false, nil
 	}
-	count, err := dao.AdminUserRole.Ctx(ctx).
+	count, err := bindDataScopeTransaction(dao.AdminUserRole.Ctx(ctx), tx).
 		Where(do.AdminUserRole{TenantId: tenantId, UserId: userId, RoleId: superRoleId}).
 		Count()
 	return count > 0, err
@@ -868,20 +883,35 @@ func countPermanentPlatformSuperAdmins(ctx context.Context, tenantId string, sup
 }
 
 func userIsEffectivePlatformSuperAdmin(ctx context.Context, tenantId string, userId, superRoleId int64) (bool, error) {
+	return userIsEffectivePlatformSuperAdminTx(ctx, nil, tenantId, userId, superRoleId)
+}
+
+func userIsEffectivePlatformSuperAdminTx(ctx context.Context, tx gdb.TX, tenantId string, userId, superRoleId int64) (bool, error) {
 	if superRoleId == 0 {
 		return false, nil
 	}
-	count, err := effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId).
+	count, err := bindDataScopeTransaction(effectivePlatformSuperAdminModel(ctx, tenantId, superRoleId), tx).
 		Where("u.id", userId).
 		Count()
 	return count > 0, err
 }
 
 func validatePlatformSuperAdminMutationActor(ctx context.Context, tenantId string, actorUserId, superRoleId int64, protected bool) error {
+	return validatePlatformSuperAdminMutationActorTx(ctx, nil, tenantId, actorUserId, superRoleId, protected)
+}
+
+func validatePlatformSuperAdminMutationActorTx(
+	ctx context.Context,
+	tx gdb.TX,
+	tenantId string,
+	actorUserId int64,
+	superRoleId int64,
+	protected bool,
+) error {
 	if !protected {
 		return nil
 	}
-	allowed, err := userIsEffectivePlatformSuperAdmin(ctx, tenantId, actorUserId, superRoleId)
+	allowed, err := userIsEffectivePlatformSuperAdminTx(ctx, tx, tenantId, actorUserId, superRoleId)
 	if err != nil {
 		return err
 	}
@@ -1117,6 +1147,103 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 	cleanupAdminSessionCache(ctx, tenantId, id)
 	return nil
+}
+
+func validateManualUserLock(now time.Time, actorUserId, targetUserId int64, lockedUntil *gtime.Time) error {
+	if actorUserId == targetUserId {
+		return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "不能锁定当前登录账号")
+	}
+	if lockedUntil == nil || !lockedUntil.Time.After(now) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "锁定截止时间必须晚于当前时间")
+	}
+	return nil
+}
+
+// Lock 手动锁定用户，并立即撤销目标用户现有会话。
+func (s *sUser) Lock(ctx context.Context, id int64, lockedUntil *gtime.Time) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	if err := validateManualUserLock(time.Now(), userId, id, lockedUntil); err != nil {
+		return err
+	}
+
+	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := checkUserDataScopeAccessTx(ctx, tx, id); err != nil {
+			return err
+		}
+		superRoleId, err := lockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
+		if err != nil {
+			return err
+		}
+		hasSuperRole, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, id, superRoleId)
+		if err != nil {
+			return err
+		}
+		if err = validatePlatformSuperAdminMutationActorTx(ctx, tx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+			return err
+		}
+
+		result, err := dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{Id: id, TenantId: tenantId}).
+			Data(do.AdminUser{LockedUntil: lockedUntil, UpdatedBy: userId}).
+			Update()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		}
+		return bumpAdminSessionVersionTx(ctx, tx, tenantId, id)
+	})
+	if err != nil {
+		return err
+	}
+	cleanupAdminSessionCache(ctx, tenantId, id)
+	return nil
+}
+
+// Unlock 解除用户的手动或登录失败临时锁定。
+func (s *sUser) Unlock(ctx context.Context, id int64) error {
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	userId := requestContext.UserID
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := checkUserDataScopeAccessTx(ctx, tx, id); err != nil {
+			return err
+		}
+		superRoleId, err := lockPlatformSuperAdminRoleTx(ctx, tx, tenantId)
+		if err != nil {
+			return err
+		}
+		hasSuperRole, err := userHasPlatformSuperAdminRoleTx(ctx, tx, tenantId, id, superRoleId)
+		if err != nil {
+			return err
+		}
+		if err = validatePlatformSuperAdminMutationActorTx(ctx, tx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+			return err
+		}
+
+		result, err := dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{Id: id, TenantId: tenantId}).
+			Data(do.AdminUser{LockedUntil: gtime.Now(), UpdatedBy: userId}).
+			Update()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return gerror.NewCode(gcode.New(consts.CodeUserNotFound, "", nil), "用户不存在")
+		}
+		return nil
+	})
 }
 
 // ChangePassword 修改当前用户密码。

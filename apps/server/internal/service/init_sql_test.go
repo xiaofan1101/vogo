@@ -57,7 +57,7 @@ func TestSharedInitSQLContainsP0P1SecurityAndInboxSchema(t *testing.T) {
 		}
 
 		userColumns := initSQLTableColumns(t, "../../manifest/sql/shared.sql", "shared.admin_user")
-		for _, field := range []string{"notification_preferences", "valid_from", "valid_until"} {
+		for _, field := range []string{"notification_preferences", "valid_from", "valid_until", "locked_until"} {
 			t.Assert(userColumns[field], true)
 		}
 		content, err := os.ReadFile("../../manifest/sql/shared.sql")
@@ -440,9 +440,11 @@ func TestSharedInitSQLRemovesRetiredMenusAndKeepsRequiredManagementEntries(t *te
 		t.Assert(strings.Contains(source, "'About', '关于'"), false)
 		t.Assert(strings.Contains(source, "'AppManagement', '应用管理'"), false)
 		t.Assert(strings.Contains(source, "'TenantPaymentConfig', '支付配置'"), true)
-		t.Assert(strings.Contains(source, "'AccountLockManagement', '账号锁定'"), true)
+		t.Assert(strings.Contains(source, "'AccountLockManagement', '账号锁定'"), false)
+		t.Assert(strings.Contains(source, "CREATE TABLE shared.sys_security_account_lock"), false)
+		t.Assert(strings.Contains(source, "system:account-lock:"), false)
 		for _, permission := range []string{
-			"system:user:import", "system:user:export",
+			"system:user:import", "system:user:export", "system:user:lock", "system:user:unlock",
 			"member:tenant-member:import", "member:tenant-member:export",
 		} {
 			t.Assert(strings.Contains(source, permission), true)

@@ -6,18 +6,6 @@ import (
 	"vogo/internal/model"
 )
 
-func mapAccountLockListInput(req *v1.AccountLockListReq) *model.AccountLockListInput {
-	return &model.AccountLockListInput{Page: req.Page, PageSize: req.PageSize, Username: req.Username, Status: req.Status}
-}
-
-func mapAccountLockListOutput(output *model.AccountLockListOutput) *v1.AccountLockListRes {
-	items := make([]v1.AccountLockItem, 0, len(output.Items))
-	for _, item := range output.Items {
-		items = append(items, v1.AccountLockItem{Id: item.Id, Username: item.Username, UserId: item.UserId, Reason: item.Reason, ExpiresAt: item.ExpiresAt, Status: item.Status, CreatedAt: item.CreatedAt})
-	}
-	return &v1.AccountLockListRes{Items: items, Total: output.Total}
-}
-
 func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
 	result := make([]v1.DeptItem, 0, len(items))
 	for _, item := range items {
@@ -161,7 +149,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, EffectiveStatus: item.EffectiveStatus, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.UserItem{Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, EffectiveStatus: item.EffectiveStatus, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
 	}
 	return &v1.UserListRes{Items: items, Total: output.Total}
 }

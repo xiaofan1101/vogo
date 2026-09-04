@@ -71,7 +71,6 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"CREATE TABLE shared.sys_log",
 			"CREATE TABLE shared.sys_attachment_delete_queue",
 			"CREATE TABLE shared.sys_cron_log",
-			"CREATE TABLE shared.sys_security_account_lock",
 			"CREATE TABLE shared.monitor_request_bucket",
 			"CREATE TABLE shared.monitor_alert_rule",
 			"CREATE TABLE shared.monitor_alert_incident",
@@ -153,6 +152,7 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 		for _, needle := range requiredShared {
 			t.Assert(strings.Contains(sharedSQL, needle), true)
 		}
+		t.Assert(strings.Contains(sharedSQL, "CREATE TABLE shared.sys_security_account_lock"), false)
 		t.Assert(strings.Contains(sharedSQL, "chk_sys_attachment_delete_queue_locator CHECK (btrim(url) <> '')"), true)
 		t.Assert(strings.Contains(sharedSQL, "public."), false)
 

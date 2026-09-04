@@ -140,9 +140,6 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"sys_export_task": {
 		"attachment_id": "sys_attachment",
 	},
-	"sys_security_account_lock": {
-		"user_id": "admin_user",
-	},
 	"tenant_member": {
 		"level_id":             "tenant_member_level",
 		"group_id":             "tenant_member_group",

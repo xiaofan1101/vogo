@@ -85,6 +85,19 @@ func TestCronLogsUseCronRoutesAndSystemStatusKeepsOnlyStatusFeatures(t *testing.
 	})
 }
 
+func TestAccountLockingIsPartOfUserManagement(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		source, err := os.ReadFile("cmd.go")
+		t.AssertNil(err)
+		text := string(source)
+
+		t.Assert(strings.Contains(text, `group.Bind(admin.User.Unlock)`), true)
+		t.Assert(strings.Contains(text, `group.Bind(admin.User.Lock)`), true)
+		t.Assert(strings.Contains(text, `group.Group("/account-lock"`), false)
+		t.Assert(strings.Contains(text, `admin.AccountLock`), false)
+	})
+}
+
 func TestLogoutRouteIsMountedBeforeAdminAuth(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		source, err := os.ReadFile("cmd.go")

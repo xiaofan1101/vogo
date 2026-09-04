@@ -60,6 +60,8 @@ type UserItem struct {
 	DeptScopeIds             []string    `json:"deptScopeIds"`
 	ValidFrom                *gtime.Time `json:"validFrom"`
 	ValidUntil               *gtime.Time `json:"validUntil"`
+	LockedUntil              *gtime.Time `json:"lockedUntil"`
+	IsLocked                 bool        `json:"isLocked"`
 	EffectiveStatus          string      `json:"effectiveStatus"`
 	Status                   int         `json:"status"`
 	Sort                     int         `json:"sort"`
@@ -120,6 +122,25 @@ type UserResetPasswordReq struct {
 
 // UserResetPasswordRes 重置密码响应
 type UserResetPasswordRes struct{}
+
+// UserLockReq 手动锁定用户请求
+type UserLockReq struct {
+	g.Meta      `path:"/lock" method:"post" tags:"用户管理" summary:"手动锁定用户"`
+	Id          int64       `json:"id" v:"required#用户ID不能为空"`
+	LockedUntil *gtime.Time `json:"lockedUntil" v:"required#锁定截止时间不能为空"`
+}
+
+// UserLockRes 手动锁定用户响应
+type UserLockRes struct{}
+
+// UserUnlockReq 解除用户登录锁定请求
+type UserUnlockReq struct {
+	g.Meta `path:"/unlock" method:"post" tags:"用户管理" summary:"解除用户登录锁定"`
+	Id     int64 `json:"id" v:"required#用户ID不能为空"`
+}
+
+// UserUnlockRes 解除用户登录锁定响应
+type UserUnlockRes struct{}
 
 type UserCSVImportReq struct {
 	g.Meta `path:"/import" method:"post" tags:"用户管理" summary:"导入用户 CSV" mime:"multipart/form-data"`

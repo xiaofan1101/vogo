@@ -87,12 +87,13 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		MustChangePassword bool        `json:"must_change_password"`
 		ValidFrom          *gtime.Time `json:"valid_from"`
 		ValidUntil         *gtime.Time `json:"valid_until"`
+		LockedUntil        *gtime.Time `json:"locked_until"`
 	}
 	passwordFailed := false
 
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password, valid_from, valid_until").
+			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password, valid_from, valid_until, locked_until").
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			LockUpdate().
 			Scan(&user)
@@ -107,13 +108,8 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		if accountStatus != AccountEffectiveStatusActive {
 			return accountLoginUnavailableError(accountStatus)
 		}
-		if locked, reason, lockErr := AuthLock().IsLocked(ctx, tx, tenantId, user.Username, user.Id); lockErr != nil {
-			return lockErr
-		} else if locked {
-			if strings.TrimSpace(reason) == "" {
-				reason = "账号已锁定"
-			}
-			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), reason)
+		if adminUserLockedAt(time.Now(), user.LockedUntil) {
+			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，账号已临时锁定")
 		}
 
 		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
@@ -203,7 +199,7 @@ func (s *sAuth) recordFailedLoginAndLock(ctx context.Context, tenantId, username
 		if err := LoginLog().recordTx(ctx, tx, tenantId, username, false, "用户名或密码错误"); err != nil {
 			return err
 		}
-		return AuthLock().RecordFailure(ctx, tx, tenantId, username, userId)
+		return s.recordFailureLockTx(ctx, tx, tenantId, username, userId)
 	})
 }
 

@@ -4,8 +4,6 @@
 
 | Method | Path | Permission |
 | ------ | ---- | ---------- |
-| `GET` | `/api/v1/admin/account-lock/list` | `system:account-lock:list` |
-| `POST` | `/api/v1/admin/account-lock/unlock` | `system:account-lock:unlock` |
 | `GET` | `/api/v1/admin/agent-manager/certificate-authorities` | `agent-manager:configuration:list,agent-manager:configuration:manage,agent-manager:ca:manage` |
 | `POST` | `/api/v1/admin/agent-manager/certificate-authorities/delete` | `agent-manager:ca:manage` |
 | `POST` | `/api/v1/admin/agent-manager/certificate-authorities/save` | `agent-manager:ca:manage` |
@@ -293,5 +291,7 @@
 | `POST` | `/api/v1/admin/user/edit` | `create=system:user:add; update=system:user:edit` |
 | `POST` | `/api/v1/admin/user/import` | `system:user:import` |
 | `GET` | `/api/v1/admin/user/list` | `system:user:list` |
+| `POST` | `/api/v1/admin/user/lock` | `system:user:lock` |
 | `POST` | `/api/v1/admin/user/reset-password` | `system:user:resetPwd` |
 | `POST` | `/api/v1/admin/user/status` | `system:user:edit` |
+| `POST` | `/api/v1/admin/user/unlock` | `system:user:unlock` |

@@ -43,7 +43,6 @@ var tenantScopedTables = []string{
 	"sys_export_task",
 	"sys_cron",
 	"sys_cron_log",
-	"sys_security_account_lock",
 	"admin_notice",
 	"admin_notice_recipient",
 	"monitor_request_bucket",

@@ -20,6 +20,8 @@ export namespace UserApi {
     deptScopeIds?: string[];
     validFrom?: string;
     validUntil?: string;
+    lockedUntil?: string;
+    isLocked: boolean;
     effectiveStatus?: AccountEffectiveStatus;
     status: number;
     sort: number;
@@ -100,6 +102,16 @@ export async function setUserStatusApi(id: string, status: number) {
 /** 重置用户密码 */
 export async function resetUserPasswordApi(id: string, password: string) {
   return requestClient.post('/admin/user/reset-password', { id, password });
+}
+
+/** 手动锁定用户 */
+export async function lockUserApi(id: string, lockedUntil: string) {
+  return requestClient.post('/admin/user/lock', { id, lockedUntil });
+}
+
+/** 解除用户登录锁定 */
+export async function unlockUserApi(id: string) {
+  return requestClient.post('/admin/user/unlock', { id });
 }
 
 export async function importUsersApi(file: File) {

@@ -65,6 +65,8 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/user/delete":         {codes: []string{"system:user:delete"}},
 	"POST /admin/user/status":         {codes: []string{"system:user:edit"}},
 	"POST /admin/user/reset-password": {codes: []string{"system:user:resetPwd"}},
+	"POST /admin/user/lock":           {codes: []string{"system:user:lock"}},
+	"POST /admin/user/unlock":         {codes: []string{"system:user:unlock"}},
 	"POST /admin/user/import":         {codes: []string{"system:user:import"}},
 
 	"GET /admin/role/list":                     {codes: []string{"system:role:list"}},
@@ -73,9 +75,6 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/role/edit":                    {createCode: "system:role:add", updateCode: "system:role:edit"},
 	"POST /admin/role/delete":                  {codes: []string{"system:role:delete"}},
 	"POST /admin/role/status":                  {codes: []string{"system:role:edit"}},
-
-	"GET /admin/account-lock/list":    {codes: []string{"system:account-lock:list"}},
-	"POST /admin/account-lock/unlock": {codes: []string{"system:account-lock:unlock"}},
 
 	"GET /admin/menu/list":    {codes: []string{"system:menu:list"}},
 	"POST /admin/menu/edit":   {createCode: "system:menu:add", updateCode: "system:menu:edit"},

@@ -189,6 +189,7 @@ CREATE TABLE shared.admin_user (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     must_change_password boolean DEFAULT false NOT NULL,
+    locked_until timestamp with time zone,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
 );
@@ -752,23 +753,6 @@ CREATE TABLE shared.sys_login_log (
     CONSTRAINT sys_login_log_pkey PRIMARY KEY (id)
 );
 
--- shared.sys_security_account_lock
-CREATE TABLE shared.sys_security_account_lock (
-    id bigint NOT NULL,
-    tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
-    username character varying(64) DEFAULT ''::character varying NOT NULL,
-    user_id bigint DEFAULT 0,
-    reason character varying(255) DEFAULT ''::character varying NOT NULL,
-    expires_at timestamp with time zone,
-    status smallint DEFAULT 1 NOT NULL,
-    created_by bigint,
-    updated_by bigint,
-    deleted_by bigint,
-    created_at timestamp with time zone DEFAULT now(),
-    updated_at timestamp with time zone DEFAULT now(),
-    deleted_at timestamp with time zone,
-    CONSTRAINT sys_security_account_lock_pkey PRIMARY KEY (id)
-);
 -- shared.monitor_request_bucket
 CREATE TABLE shared.monitor_request_bucket (
     id bigint NOT NULL,
@@ -1776,8 +1760,6 @@ CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tena
 CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);
 CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);
 
--- shared.sys_security_account_lock indexes
-CREATE INDEX idx_sys_security_account_lock_user ON shared.sys_security_account_lock USING btree (tenant_id, username);
 -- shared.tenant_member indexes
 CREATE INDEX idx_tenant_member_status ON shared.tenant_member USING btree (status);
 CREATE INDEX idx_tenant_member_tenant ON shared.tenant_member USING btree (tenant_id);
@@ -1979,9 +1961,6 @@ ALTER TABLE shared.sys_log FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.sys_login_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_sys_login_log ON shared.sys_login_log USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.sys_login_log FORCE ROW LEVEL SECURITY;
-ALTER TABLE shared.sys_security_account_lock ENABLE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation_sys_security_account_lock ON shared.sys_security_account_lock USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
-ALTER TABLE shared.sys_security_account_lock FORCE ROW LEVEL SECURITY;
 ALTER TABLE shared.tenant_member ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation_tenant_member ON shared.tenant_member USING (((tenant_id)::text = ((current_setting('app.tenant_id'::text, true))::character varying)::text));
 ALTER TABLE shared.tenant_member FORCE ROW LEVEL SECURITY;
@@ -2112,6 +2091,7 @@ COMMENT ON COLUMN shared.admin_user.dept_id IS '部门ID';
 COMMENT ON COLUMN shared.admin_user.post_ids IS '岗位ID列表(逗号分隔)';
 COMMENT ON COLUMN shared.admin_user.valid_from IS '账号生效时间';
 COMMENT ON COLUMN shared.admin_user.valid_until IS '账号失效时间';
+COMMENT ON COLUMN shared.admin_user.locked_until IS '登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点';
 COMMENT ON COLUMN shared.admin_user.must_change_password IS '是否要求用户下次登录后先修改密码';
 COMMENT ON TABLE shared.auth_session_version IS '后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增';
 COMMENT ON COLUMN shared.auth_session_version.principal_type IS '主体类型：admin 后台用户，member 前台会员';
@@ -2165,7 +2145,6 @@ COMMENT ON COLUMN shared.sys_dict_type.name IS '字典名称';
 COMMENT ON COLUMN shared.sys_dict_type.type IS '字典类型编码';
 COMMENT ON TABLE shared.sys_log IS '操作日志表';
 COMMENT ON TABLE shared.sys_login_log IS '登录日志表';
-COMMENT ON TABLE shared.sys_security_account_lock IS '安全账号锁定表';
 COMMENT ON TABLE shared.monitor_request_bucket IS '租户请求遥测一分钟聚合桶';
 COMMENT ON TABLE shared.monitor_alert_rule IS '系统监控告警规则';
 COMMENT ON TABLE shared.monitor_alert_incident IS '系统监控告警生命周期事件';
@@ -2261,7 +2240,6 @@ VALUES
   (207, 'default', 200, 2, '0/200/', 'ConfigManagement', '系统配置', '/system/config', '#/views/system/config/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1201, 'default', 200, 2, '0/200/', 'AppConfigManagement', '应用配置', '/system/app-config', '#/views/system/app-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', '文件管理', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (212, 'default', 200, 2, '0/200/', 'AccountLockManagement', '账号锁定', '/system/account-lock', '#/views/system/account-lock/index.vue', 'lucide:lock-keyhole', 2, '', '', FALSE, FALSE, 1, 11, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (213, 'default', 200, 2, '0/200/', 'ExportTaskManagement', '导出中心', '/system/export-task', '#/views/system/export-task/index.vue', 'lucide:download', 2, '', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2332,6 +2310,8 @@ VALUES
   (2014, 'default', 201, 3, '0/200/201/', 'UserResetPwd', '重置密码', '', '', '', 3, 'system:user:resetPwd', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2015, 'default', 201, 3, '0/200/201/', 'UserImport', '导入用户', '', '', '', 3, 'system:user:import', '', FALSE, FALSE, 1, 5, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2016, 'default', 201, 3, '0/200/201/', 'UserExport', '导出用户', '', '', '', 3, 'system:user:export', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2017, 'default', 201, 3, '0/200/201/', 'UserUnlock', '解除账号锁定', '', '', '', 3, 'system:user:unlock', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2018, 'default', 201, 3, '0/200/201/', 'UserLock', '锁定账号', '', '', '', 3, 'system:user:lock', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2020, 'default', 202, 3, '0/200/202/', 'RoleList', '查看角色', '', '', '', 3, 'system:role:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2021, 'default', 202, 3, '0/200/202/', 'RoleAdd', '新增角色', '', '', '', 3, 'system:role:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2022, 'default', 202, 3, '0/200/202/', 'RoleEdit', '编辑角色', '', '', '', 3, 'system:role:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2385,8 +2365,6 @@ VALUES
   (2080, 'default', 208, 3, '0/200/208/', 'AttachmentList', '查看文件', '', '', '', 3, 'system:attachment:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2081, 'default', 208, 3, '0/200/208/', 'AttachmentUpload', '上传文件', '', '', '', 3, 'system:attachment:upload', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2082, 'default', 208, 3, '0/200/208/', 'AttachmentDelete', '删除文件', '', '', '', 3, 'system:attachment:delete', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2120, 'default', 212, 3, '0/200/212/', 'AccountLockList', '查看账号锁定', '', '', '', 3, 'system:account-lock:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2121, 'default', 212, 3, '0/200/212/', 'AccountLockUnlock', '解除账号锁定', '', '', '', 3, 'system:account-lock:unlock', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2090, 'default', 209, 3, '0/200/209/', 'CronList', '查看定时任务', '', '', '', 3, 'system:cron:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2091, 'default', 209, 3, '0/200/209/', 'CronAdd', '新增定时任务', '', '', '', 3, 'system:cron:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2092, 'default', 209, 3, '0/200/209/', 'CronEdit', '编辑定时任务', '', '', '', 3, 'system:cron:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2620,7 +2598,6 @@ VALUES
   (11003, 'default', 1, 208, NOW()),
   (11004, 'default', 1, 209, NOW()),
   (11005, 'default', 1, 210, NOW()),
-  (11046, 'default', 1, 212, NOW()),
   (11006, 'default', 1, 300, NOW()),
   (11007, 'default', 1, 301, NOW()),
   (11008, 'default', 1, 302, NOW()),
@@ -2655,8 +2632,8 @@ VALUES
   (11032, 'default', 1, 2102, NOW()),
   (11033, 'default', 1, 2103, NOW()),
   (11034, 'default', 1, 2104, NOW()),
-  (11052, 'default', 1, 2120, NOW()),
-  (11053, 'default', 1, 2121, NOW()),
+  (11052, 'default', 1, 2017, NOW()),
+  (11053, 'default', 1, 2018, NOW()),
   (11035, 'default', 1, 3011, NOW()),
   (11036, 'default', 1, 3031, NOW()),
   (11037, 'default', 1, 3032, NOW()),

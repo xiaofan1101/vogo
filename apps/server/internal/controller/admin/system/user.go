@@ -61,6 +61,18 @@ func (c *cUser) ResetPassword(ctx context.Context, req *v1.UserResetPasswordReq)
 	return &v1.UserResetPasswordRes{}, err
 }
 
+// Lock 手动锁定用户
+func (c *cUser) Lock(ctx context.Context, req *v1.UserLockReq) (res *v1.UserLockRes, err error) {
+	err = service.User().Lock(ctx, req.Id, req.LockedUntil)
+	return &v1.UserLockRes{}, err
+}
+
+// Unlock 解除用户登录锁定
+func (c *cUser) Unlock(ctx context.Context, req *v1.UserUnlockReq) (res *v1.UserUnlockRes, err error) {
+	err = service.User().Unlock(ctx, req.Id)
+	return &v1.UserUnlockRes{}, err
+}
+
 func (c *cUser) ImportCSV(ctx context.Context, req *v1.UserCSVImportReq) (*v1.UserCSVImportRes, error) {
 	if req.File == nil {
 		return nil, gerror.NewCode(gcode.New(consts.CodeParamMissing, "", nil), "请选择 CSV 文件")

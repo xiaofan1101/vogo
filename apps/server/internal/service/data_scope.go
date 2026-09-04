@@ -371,14 +371,29 @@ func checkDeptDataScopeAccess(ctx context.Context, deptId int64) error {
 
 func checkUserDataScopeAccess(ctx context.Context, targetUserId int64) error {
 	scope, err := Role().CurrentDataScope(ctx)
-	if err != nil {
-		return err
+	return checkUserDataScopeAccessWithScope(ctx, nil, scope, err, targetUserId)
+}
+
+func checkUserDataScopeAccessTx(ctx context.Context, tx gdb.TX, targetUserId int64) error {
+	scope, err := Role().currentDataScopeTx(ctx, tx)
+	return checkUserDataScopeAccessWithScope(ctx, tx, scope, err, targetUserId)
+}
+
+func checkUserDataScopeAccessWithScope(
+	ctx context.Context,
+	tx gdb.TX,
+	scope dataScopeContext,
+	scopeErr error,
+	targetUserId int64,
+) error {
+	if scopeErr != nil {
+		return scopeErr
 	}
 	if scope.Scope == DataScopeAll {
 		return nil
 	}
 	tenantId := tenantIdFromContext(ctx)
-	model := dao.AdminUser.Ctx(ctx).
+	model := bindDataScopeTransaction(dao.AdminUser.Ctx(ctx), tx).
 		As("u").
 		Where("u.id", targetUserId).
 		Where("u.tenant_id", tenantId)

@@ -1,6 +1,6 @@
 # 代码生成器重构实现计划
 
-> **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 历史实施计划：仅在当前任务明确采用本计划时执行，先核对现有代码与仓库 `AGENTS.md`。步骤可按实际状态调整；旧技能名不是必需依赖，委派、提交及发布遵循当前会话授权。
 
 **Goal:** 重构代码生成功能，实现 HotGo 级别的字段级配置、智能推断、生成配置独立页面。
 

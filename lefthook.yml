@@ -1,49 +1,6 @@
-# EXAMPLE USAGE:
-#
-#   Refer for explanation to following link:
-#   https://lefthook.dev/configuration/
-#
-# pre-push:
-#   jobs:
-#     - name: packages audit
-#       tags:
-#         - frontend
-#         - security
-#       run: yarn audit
-#
-#     - name: gems audit
-#       tags:
-#         - backend
-#         - security
-#       run: bundle audit
-#
-# pre-commit:
-#   parallel: true
-#   jobs:
-#     - run: yarn eslint {staged_files}
-#       glob: "*.{js,ts,jsx,tsx}"
-#
-#     - name: rubocop
-#       glob: "*.rb"
-#       exclude:
-#         - config/application.rb
-#         - config/routes.rb
-#       run: bundle exec rubocop --force-exclusion {all_files}
-#
-#     - name: govet
-#       files: git ls-files -m
-#       glob: "*.go"
-#       run: go vet {files}
-#
-#     - script: "hello.js"
-#       runner: node
-#
-#     - script: "hello.go"
-#       runner: go run
-
 pre-commit:
   # 串行执行（不设 parallel），避免与 check:type 同时运行导致低配机内存/CPU 瞬时飙升。
-  # lint 仅检查暂存文件并自动修复后回填，大幅降低负载；check:type 仍需全量。
+  # lint 检查暂存文件并回填修复；除纯资料变更外，check:type 保留全量。
   jobs:
     - name: oxlint
       glob: '*.{js,jsx,ts,tsx,vue,cjs,mjs,cts,mts}'
@@ -65,6 +22,12 @@ pre-commit:
       run: pnpm exec stylelint --fix {staged_files}
       stage_fixed: true
     - name: checkType
+      # 仅排除资料；混合代码、依赖或配置提交仍检查。默认 glob 引擎需兼顾根目录与子目录。
+      exclude:
+        - '*.{md,MD}'
+        - '**/*.{md,MD}'
+        - '.agents/**'
+        - skills-lock.json
       run: pnpm check:type
 
 post-merge:

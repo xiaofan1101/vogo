@@ -1,6 +1,6 @@
 # 第一期：基础设施 + 代码生成器 实施计划
 
-> **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 历史实施计划：仅在当前任务明确采用本计划时执行，先核对现有代码与仓库 `AGENTS.md`。步骤可按实际状态调整；旧技能名不是必需依赖，委派、提交及发布遵循当前会话授权。
 
 **Goal:** 搭建 GoFrame 后端骨架，实现多租户基础设施、JWT 认证、统一响应，并完成 vogo-gen 代码生成器 CLI。
 

@@ -1,6 +1,6 @@
 # Tenant Unified Member CMS Portal Ops Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 历史实施计划：仅在当前任务明确采用本计划时执行，先核对现有代码与仓库 `AGENTS.md`。步骤可按实际状态调整；旧技能名不是必需依赖，委派、提交及发布遵循当前会话授权。
 
 **Goal:** Build unified tenant-scoped members, CMS-driven SaaS portal, and ops management on top of the existing Vogo SaaS backend.
 

@@ -1,6 +1,6 @@
 ---
 name: goframe-v2
-description: "GoFrame v2 development skill. Use only when the target Go project uses or is explicitly adopting GoFrame v2: the nearest go.mod requires github.com/gogf/gf/v2, existing Go files import github.com/gogf/gf/v2 or any github.com/gogf/gf/v2/... component package, or the user asks to scaffold, migrate, or build with GoFrame. Trigger for GoFrame-backed Go work such as APIs/controllers/services, middleware, routing/config, ORM/DAO/DO/entity/database operations, gf CLI/codegen, HTTP/gRPC services, and microservice conventions. Do not trigger for generic Go projects without GoFrame evidence, frontend-only work, shell scripts, or unrelated infrastructure tasks."
+description: "Develop GoFrame v2 APIs, services, ORM/DAO and gf codegen. Use when the target module uses GoFrame v2 or the user explicitly adopts it. Skip generic Go, frontend, shell and unrelated infrastructure work."
 license: Apache-2.0
 metadata:
   upstream-repository: https://github.com/gogf/skills
@@ -10,6 +10,10 @@ metadata:
 # GoFrame 开发
 
 遵循项目的 `AGENTS.md` 及其按任务引用的规则。这里提供 GoFrame 用法；附带的通用教程和示例不替代项目的分层、租户、数据库方言或安全约束。
+
+## 确认适用模块
+
+检查目标模块最近的 `go.mod` 是否依赖 `github.com/gogf/gf/v2`，或现有 Go 文件是否导入该路径及其子包；用户明确要求新建、迁移到 GoFrame 时也适用。同仓库其他模块不能仅因使用 Go 就触发本技能。
 
 ## 按任务选择资料
 

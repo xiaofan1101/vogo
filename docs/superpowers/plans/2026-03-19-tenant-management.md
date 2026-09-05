@@ -1,6 +1,6 @@
 # 租户管理功能实现计划
 
-> **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 历史实施计划：仅在当前任务明确采用本计划时执行，先核对现有代码与仓库 `AGENTS.md`。步骤可按实际状态调整；旧技能名不是必需依赖，委派、提交及发布遵循当前会话授权。
 
 **Goal:** 为 Vogo SaaS 系统新增租户管理模块（套餐管理 + 租户管理），支持租户全生命周期管理。
 

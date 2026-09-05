@@ -170,60 +170,26 @@ cspell 配置文件为 `cspell.json`，可以根据项目需求进行修改。
 
 ## Git Hook
 
-git hook 一般结合各种 lint，在 git 提交代码的时候进行代码风格校验，如果校验没通过，则不会进行提交。需要开发者自行修改后再次进行提交。
-
-### lefthook
-
-有一个问题就是校验会校验全部代码，但是我们只想校验我们自己提交的代码，这个时候就可以使用 lefthook。
-
-最有效的解决方案就是将 lint 校验放到本地，常见做法是使用 lefthook 在本地提交之前先做一次 lint 校验。
-
-项目在 `lefthook.yml` 内部定义了相应的 hooks：
-
-- `pre-commit`: 在提交前运行，用于代码格式化和检查
-  - `code-workspace`: 更新 VSCode 工作区配置
-  - `lint-md`: 格式化 Markdown 文件
-  - `lint-vue`: 格式化并检查 Vue 文件
-  - `lint-js`: 格式化并检查 JavaScript / TypeScript 文件
-  - `lint-style`: 格式化并检查样式文件
-  - `lint-package`: 格式化 `package.json`
-  - `lint-json`: 格式化其他 JSON 文件
-- `post-merge`: 在合并后运行，用于自动安装依赖
-  - `install`: 运行 `pnpm install` 安装新依赖
-- `commit-msg`: 在提交时运行，用于检查提交信息格式
-  - `commitlint`: 使用 commitlint 检查提交信息
-
-当前 hooks 可通过以下命令安装：
+项目使用 Lefthook 管理提交检查，配置以仓库根目录的 `lefthook.yml` 为准。安装 hooks：
 
 ```bash
 pnpm exec lefthook install
 ```
 
-#### 如何关闭 lefthook
+### 当前检查
 
-如果你想临时关闭 lefthook，可以使用：
+| Hook | 行为 |
+| --- | --- |
+| `pre-commit` | 串行运行 `oxlint`、`oxfmt`、`eslint`、`stylelint` 和 `checkType`；前四项按暂存文件类型选择，自动修复后回填暂存区 |
+| `post-merge` | 执行 `pnpm install` 同步依赖 |
+| `commit-msg` | 执行 `pnpm exec commitlint --edit $1` 检查提交信息 |
 
-```bash
-git commit -m 'feat: add home page' --no-verify
-```
+`checkType` 执行 `pnpm check:type`。只有暂存内容全部属于 Markdown（`.md`、`.MD`）、`.agents/` 技能资料或 `skills-lock.json` 时才跳过；代码删除、代码与文档混合提交、依赖或配置变化仍保留全量类型检查。该排除仅作用于 `checkType`，不跳过其他 hook，也不改变 CI 的必需检查。
 
-#### 如何修改 lefthook 配置
+Markdown 不由当前格式化 hook 自动处理，文档改动需自行检查引用和格式。`oxfmt` 排除两份生成的 OpenAPI JSON，准确路径见配置。
 
-如果你想修改 lefthook 的配置，可以编辑 `lefthook.yml` 文件。例如：
+### 修改配置
 
-```yaml
-pre-commit:
-  parallel: true
-  commands:
-    lint-js:
-      run: pnpm oxfmt {staged_files} && pnpm oxlint --fix {staged_files} && pnpm eslint --cache --fix {staged_files}
-      glob: "*.{js,jsx,ts,tsx}"
-```
+沿用现有 `jobs` 配置；`glob` 选择文件类型，`exclude` 排除匹配文件，`{staged_files}` 传递暂存文件，`stage_fixed` 回填修复。当前按顺序运行任务，避免多个重型检查同时占用内存。
 
-其中：
-
-- `parallel`: 是否并行执行任务
-- `commands`: 定义要执行的任务列表
-- `run`: 要执行的命令
-- `glob`: 匹配的文件模式
-- `{staged_files}`: 表示暂存的文件列表
+调整过滤规则时，使用已安装的 Lefthook 验证根目录文件、嵌套文件、删除和混合提交。默认匹配引擎的 `**/*.md` 不匹配根目录 Markdown，因此配置同时包含 `*.{md,MD}` 和 `**/*.{md,MD}`。[Lefthook 过滤说明](https://lefthook.dev/configuration/exclude/)、[匹配引擎说明](https://lefthook.dev/configuration/glob_matcher/)。

@@ -28,6 +28,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -366,7 +368,8 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			        COALESCE(TO_CHAR(m.birthday, 'YYYY-MM-DD'), '') AS birthday,
 			        COALESCE(m.level_id, 0) AS level_id, COALESCE(l.name, '') AS level_name,
 		        COALESCE(m.group_id, 0) AS group_id, COALESCE(member_group.name, '') AS group_name,
-		        m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark, m.created_at`).
+		        m.points, m.balance, m.status, m.register_at, m.register_ip, m.last_login_at, m.remark,
+		        m.created_by, m.updated_by, m.created_at, m.updated_at`).
 		Order("m.created_at DESC, m.id DESC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -401,6 +404,11 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		if !fieldPermissions.CanView("member:tenant-member", "remark") {
 			items[index].Remark = ""
 		}
+	}
+	if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.MemberItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &model.MemberListOutput{Items: items, Total: total}, nil
 }
@@ -755,9 +763,13 @@ func nilMemberAvatarAttachmentId(attachmentId int64) interface{} {
 }
 
 func (s *sMember) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
 			if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
 				return err
@@ -788,25 +800,42 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-func (s *sMember) SetStatus(ctx context.Context, id int64, status int) error {
+func (s *sMember) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
-			return err
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+				return err
+			}
+			result, updateErr := dao.TenantMember.Ctx(ctx).TX(tx).
+				Where(do.TenantMember{Id: id, TenantId: tenantId}).
+				Data(do.TenantMember{Status: status, UpdatedBy: userIdFromContext(ctx)}).
+				Update()
+			if updateErr != nil {
+				return updateErr
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员不存在")
+			}
+			if err := bumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
 		}
-		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Where(do.TenantMember{Id: id, TenantId: tenantId}).
-			Data(do.TenantMember{Status: status, UpdatedBy: userIdFromContext(ctx)}).
-			Update()
-		if err != nil {
-			return err
-		}
-		return bumpMemberSessionVersionTx(ctx, tx, tenantId, id)
+		return nil
 	})
 	if err != nil {
 		return err
 	}
-	s.cleanupPortalMemberSessions(ctx, tenantId, id)
+	for _, id := range ids {
+		s.cleanupPortalMemberSessions(ctx, tenantId, id)
+	}
 	return nil
 }
 
@@ -859,7 +888,7 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.MemberLevelItem
 	if err := buildModel().
-		Fields("id, name, code, points_min, discount, status, sort, remark, created_at").
+		Fields("id, name, code, points_min, discount, status, sort, remark, created_by, updated_by, created_at, updated_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -867,6 +896,11 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 	}
 	if items == nil {
 		items = []model.MemberLevelItem{}
+	}
+	if err := audituser.Fill(ctx, tenantId, items, func(item *model.MemberLevelItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &model.MemberLevelListOutput{Items: items, Total: total}, nil
 }
@@ -910,6 +944,10 @@ func (s *sMember) LevelEdit(ctx context.Context, req *model.MemberLevelEditInput
 }
 
 func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -944,6 +982,27 @@ func (s *sMember) LevelDelete(ctx context.Context, ids []int64) error {
 		}
 		return nil
 	})
+}
+
+func (s *sMember) LevelStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "会员等级状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	result, err := dao.TenantMemberLevel.Ctx(ctx).
+		Where(do.TenantMemberLevel{TenantId: tenantId}).WhereIn("id", ids).
+		Data(do.TenantMemberLevel{Status: status, UpdatedBy: userIdFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分会员等级不存在")
+	}
+	return nil
 }
 
 func (s *sMember) AdjustPoints(ctx context.Context, req *model.MemberPointsAdjustInput) error {

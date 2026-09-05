@@ -12,6 +12,7 @@ type AppConfigListOutput struct {
 }
 
 type AppConfigItem struct {
+	AuditInfo
 	Id          int64
 	ConfigKey   string
 	ConfigValue string
@@ -19,7 +20,6 @@ type AppConfigItem struct {
 	Status      int
 	Sort        int
 	Remark      string
-	CreatedAt   string
 }
 
 type AppConfigEditInput struct {

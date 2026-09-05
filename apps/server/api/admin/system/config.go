@@ -20,6 +20,7 @@ type ConfigListRes struct {
 
 // ConfigItem 系统配置项
 type ConfigItem struct {
+	AuditInfo
 	Id        int64  `json:"id,string"`
 	GroupName string `json:"groupName"`
 	Name      string `json:"name"`
@@ -29,7 +30,6 @@ type ConfigItem struct {
 	Status    int    `json:"status"`
 	Sort      int    `json:"sort"`
 	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
 }
 
 // ConfigEditReq 系统配置编辑请求（创建/更新）

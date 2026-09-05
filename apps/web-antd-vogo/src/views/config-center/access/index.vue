@@ -21,7 +21,11 @@ import {
   getNamespaceLinksApi,
   setConfigAccessKeyStatusApi,
 } from '#/api/config-center';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'ConfigCenterAccess' });
@@ -61,6 +65,7 @@ const keyColumns = computed(() => [
   { dataIndex: 'expiresAt', title: $t('config-center.access.expiresAt'), width: 175 },
   { dataIndex: 'lastUsedAt', title: $t('config-center.access.lastUsedAt'), width: 175 },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 85 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 130 },
 ]);
 
@@ -75,6 +80,18 @@ const instanceColumns = computed(() => [
   { dataIndex: 'releaseKey', ellipsis: true, title: 'Release Key', width: 210 },
   { dataIndex: 'lastSeenAt', title: $t('config-center.access.lastHeartbeat'), width: 175 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<ConfigCenterApi.AccessKey>({
+  deleteRequest: deleteConfigAccessKeyApi,
+  onSuccess: loadKeys,
+  statusRequest: (ids, enabled) => setConfigAccessKeyStatusApi(ids, enabled ? 1 : 2),
+});
 
 const selectedApp = computed(() => apps.value.find((item) => item.id === filters.appId));
 const namespaceOptions = computed(() =>
@@ -190,7 +207,7 @@ function closeToken() {
 }
 
 async function changeStatus(record: ConfigCenterApi.AccessKey, checked: boolean) {
-  await setConfigAccessKeyStatusApi(record.id, checked ? 1 : 2);
+  await setConfigAccessKeyStatusApi([record.id], checked ? 1 : 2);
   message.success(
     checked ? $t('config-center.access.tokenEnabled') : $t('config-center.access.tokenDisabled'),
   );
@@ -204,7 +221,7 @@ function removeKey(record: ConfigCenterApi.AccessKey) {
     okText: $t('config-center.access.deleteToken'),
     title: $t('config-center.common.confirmDelete'),
     async onOk() {
-      await deleteConfigAccessKeyApi(record.id);
+      await deleteConfigAccessKeyApi([record.id]);
       message.success($t('config-center.access.tokenDeleted'));
       await loadKeys();
     },
@@ -275,14 +292,27 @@ onMounted(async () => {
     <section class="access-content">
       <a-tabs v-model:active-key="activeTab" class="access-tabs">
         <a-tab-pane key="keys" :tab="$t('config-center.access.tokens')">
+          <TableBatchActions
+            allow-delete
+            allow-status
+            delete-access-code="config-center:access:manage"
+            :loading-action="batchLoadingAction"
+            :selected-count="batchSelectedRowKeys.length"
+            status-access-code="config-center:access:manage"
+            @clear="clearBatchSelection"
+            @delete="handleBatchDelete"
+            @disable="handleBatchStatus(false)"
+            @enable="handleBatchStatus(true)"
+          />
           <a-table
             :columns="keyColumns"
             :data-source="accessKeys"
             :loading="loading"
             :pagination="false"
+            :row-selection="batchRowSelection"
             row-key="id"
             size="small"
-            :scroll="{ x: 1250 }"
+            :scroll="{ x: 'max-content' }"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'appName'">
@@ -311,10 +341,9 @@ onMounted(async () => {
                 {{ record.lastUsedAt || $t('config-center.access.neverUsed') }}
               </template>
               <template v-else-if="column.dataIndex === 'status'">
-                <a-switch
+                <TableStatusSwitch
                   :checked="record.status === 1"
-                  size="small"
-                  @change="(checked: boolean) => changeStatus(record, checked)"
+                  :request="(checked: boolean) => changeStatus(record, checked)"
                 />
               </template>
               <template v-else-if="column.key === 'action'">

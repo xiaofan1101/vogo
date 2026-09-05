@@ -74,6 +74,30 @@ func TestPermissionPathsSupportApiV1AdminPrefix(t *testing.T) {
 
 func TestPermissionCodesForExtendedRoutes(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
+		for _, tc := range []struct {
+			path string
+			code string
+		}{
+			{"/admin/dept/status", "system:dept:edit"},
+			{"/admin/menu/status", "system:menu:edit"},
+			{"/admin/app-config/status", "system:app-config:edit"},
+			{"/admin/cms/category/status", "cms:category:edit"},
+			{"/admin/cms/page/status", "cms:page:edit"},
+			{"/admin/cms/block/status", "cms:block:edit"},
+			{"/admin/cms/doc/category/status", "cms:doc:edit"},
+			{"/admin/member/level/status", "member:level:edit"},
+			{"/admin/member/group/status", "member:group:edit"},
+			{"/admin/member/menu/status", "member:menu:manage"},
+			{"/admin/config-center/apps/status", "config-center:app:manage"},
+			{"/admin/config-center/items/status", "config-center:item:edit"},
+			{"/admin/agent-manager/configurations/status", "agent-manager:configuration:manage"},
+			{"/admin/job-center/agent-configurations/status", "job-center:configuration:manage"},
+		} {
+			codes, ok := permissionCodesForRoute(http.MethodPost, tc.path, false)
+			t.Assert(ok, true)
+			t.AssertIN(tc.code, codes)
+		}
+
 		codes, ok := permissionCodesForRoute(http.MethodPost, "/admin/dict-type/edit", false)
 		t.Assert(ok, true)
 		t.Assert(codes, []string{"system:dict-type:add"})

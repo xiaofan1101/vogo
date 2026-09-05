@@ -43,6 +43,7 @@ type UserListRes struct {
 
 // UserItem 用户项
 type UserItem struct {
+	AuditInfo
 	Id                       int64       `json:"id,string"`
 	Username                 string      `json:"username"`
 	RealName                 string      `json:"realName"`
@@ -64,7 +65,6 @@ type UserItem struct {
 	Status                   int         `json:"status"`
 	Sort                     int         `json:"sort"`
 	Remark                   string      `json:"remark"`
-	CreatedAt                string      `json:"createdAt"`
 }
 
 // UserEditReq 用户编辑请求（创建/更新）
@@ -104,8 +104,8 @@ type UserDeleteRes struct{}
 // UserStatusReq 用户状态修改请求
 type UserStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"用户管理" summary:"修改用户状态"`
-	Id     int64 `json:"id" v:"required#用户ID不能为空"`
-	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择用户"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 // UserStatusRes 用户状态修改响应

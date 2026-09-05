@@ -35,7 +35,7 @@ func (c *cRole) Delete(ctx context.Context, req *v1.RoleDeleteReq) (res *v1.Role
 
 // SetStatus 修改角色状态
 func (c *cRole) SetStatus(ctx context.Context, req *v1.RoleStatusReq) (res *v1.RoleStatusRes, err error) {
-	err = service.Role().SetStatus(ctx, req.Id, req.Status)
+	err = service.Role().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.RoleStatusRes{}, err
 }
 

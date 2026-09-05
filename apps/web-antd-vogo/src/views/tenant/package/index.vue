@@ -11,7 +11,11 @@ import {
   syncTenantPackageApi,
   type TenantPackageApi,
 } from '#/api/tenant/package';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import PackageEdit from './edit.vue';
 
@@ -45,9 +49,21 @@ const columns = computed(() => [
   { dataIndex: 'tenantCount', title: $t('tenant.package.tenantCount'), width: 110 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<TenantPackageApi.Item>({
+  deleteRequest: deleteTenantPackageApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setTenantPackageStatusApi(ids, enabled ? 1 : 2),
+});
 
 /** Format storage capacity. */
 function formatStorage(mb: number): string {
@@ -132,7 +148,7 @@ function handleDelete(record: TenantPackageApi.Item) {
 async function handleStatusChange(record: TenantPackageApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
-    await setTenantPackageStatusApi(record.id, status);
+    await setTenantPackageStatusApi([record.id], status);
     record.status = status;
     message.success($t('tenant.common.operationSuccess'));
   } catch {
@@ -192,6 +208,18 @@ onMounted(() => {
           {{ $t('tenant.package.new') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="tenant:package:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="tenant:package:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -204,6 +232,7 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('tenant.list.total', { total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
@@ -219,12 +248,10 @@ onMounted(() => {
             ¥{{ (record.monthlyPriceCents / 100).toFixed(2) }}
           </template>
           <template v-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               v-access:code="'tenant:package:status'"
               :checked="record.status === 1"
-              :checked-children="$t('tenant.package.active')"
-              :un-checked-children="$t('tenant.common.disabled')"
-              @change="(checked: boolean) => handleStatusChange(record, checked)"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">

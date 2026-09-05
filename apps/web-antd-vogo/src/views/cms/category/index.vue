@@ -8,8 +8,13 @@ import {
   deleteCmsCategoryApi,
   editCmsCategoryApi,
   getCmsCategoryListApi,
+  setCmsCategoryStatusApi,
 } from '#/api/cms/cms';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'CmsCategory' });
 
@@ -25,6 +30,18 @@ const form = reactive<CmsApi.CategoryEditParams>({
   status: 1,
   type: 'article',
 });
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<CmsApi.CategoryItem>({
+  deleteRequest: deleteCmsCategoryApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setCmsCategoryStatusApi(ids, enabled ? 1 : 2),
+});
 
 const columns = computed(() => [
   { dataIndex: 'name', title: $t('cms.category.name'), width: 220 },
@@ -32,6 +49,7 @@ const columns = computed(() => [
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
 ]);
 
@@ -48,6 +66,12 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+}
+
+async function handleStatusChange(record: CmsApi.CategoryItem, checked: boolean) {
+  await setCmsCategoryStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('cms.common.operationSucceeded'));
 }
 
 function resetForm() {
@@ -127,6 +151,18 @@ onMounted(loadData);
         <span class="text-lg font-medium">{{ $t('cms.category.title') }}</span>
         <a-button type="primary" @click="handleAdd">{{ $t('cms.category.add') }}</a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="cms:category:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="cms:category:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -137,15 +173,18 @@ onMounted(loadData);
           pageSize: pagination.pageSize,
           total: pagination.total,
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('cms.status.active') : $t('common.disabled') }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'cms:category:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">

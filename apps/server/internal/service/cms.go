@@ -16,6 +16,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -85,7 +87,7 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.CmsCategoryItem
 	if err := buildModel().
-		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_at").
+		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 		Order("cat.sort ASC, cat.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -93,6 +95,11 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 	}
 	if items == nil {
 		items = []model.CmsCategoryItem{}
+	}
+	if err := audituser.Fill(ctx, tenantId, items, func(item *model.CmsCategoryItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &model.CmsCategoryListOutput{Items: items, Total: total}, nil
 }
@@ -177,6 +184,38 @@ func validateCmsCategoryParentTx(ctx context.Context, tx gdb.TX, tenantId string
 
 func (s *sCms) CategoryDelete(ctx context.Context, ids []int64) error {
 	return s.softDelete(ctx, "cms_category", ids)
+}
+
+func (s *sCms) CategoryStatus(ctx context.Context, ids []int64, status int) error {
+	if err := validateCmsStatus(status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_category", "cat", id); err != nil {
+				return err
+			}
+			if _, err := lockCmsCategoryTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
+			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
+				Where(do.CmsCategory{Id: id, TenantId: tenantId}).
+				Data(do.CmsCategory{Status: status, UpdatedBy: userId}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "内容分类不存在")
+			}
+		}
+		return nil
+	})
 }
 
 func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
@@ -329,7 +368,7 @@ func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*mode
 	}
 	var items []model.CmsPageItem
 	if err := buildModel().
-		Fields("p.id,p.title,p.slug,p.status,p.sort,p.seo_title,p.seo_keywords,p.seo_description,p.remark,p.created_at").
+		Fields("p.id,p.title,p.slug,p.status,p.sort,p.seo_title,p.seo_keywords,p.seo_description,p.remark,p.created_by,p.updated_by,p.created_at,p.updated_at").
 		Order("p.sort ASC,p.id ASC").
 		Limit((req.Page-1)*req.PageSize, req.PageSize).
 		Scan(&items); err != nil {
@@ -337,6 +376,11 @@ func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*mode
 	}
 	if items == nil {
 		items = []model.CmsPageItem{}
+	}
+	if err := audituser.Fill(ctx, tenantId, items, func(item *model.CmsPageItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &model.CmsPageListOutput{Items: items, Total: total}, nil
 }
@@ -422,6 +466,10 @@ func (s *sCms) PageEdit(ctx context.Context, req *model.CmsPageEditInput) error 
 }
 
 func (s *sCms) PageDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -431,6 +479,38 @@ func (s *sCms) PageDelete(ctx context.Context, ids []int64) error {
 			}
 			if err := deleteCmsPageTx(ctx, tx, tenantId, userId, id); err != nil {
 				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sCms) PageStatus(ctx context.Context, ids []int64, status int) error {
+	if err := validateCmsStatus(status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_page", "p", id); err != nil {
+				return err
+			}
+			if _, err := lockCmsPageTx(ctx, tx, tenantId, id); err != nil {
+				return err
+			}
+			result, err := dao.CmsPage.Ctx(ctx).TX(tx).
+				Where(do.CmsPage{Id: id, TenantId: tenantId}).
+				Data(do.CmsPage{Status: status, UpdatedBy: userId}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面不存在")
 			}
 		}
 		return nil
@@ -495,13 +575,18 @@ func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*mo
 	offset := (req.Page - 1) * req.PageSize
 	var items []model.CmsBlockItem
 	if err := buildModel().
-		Fields("b.id, b.page_slug, b.code, b.title, b.subtitle, b.content, b.image, b.link_url, b.extra, b.status, b.sort, b.created_at").
+		Fields("b.id, b.page_slug, b.code, b.title, b.subtitle, b.content, b.image, b.link_url, b.extra, b.status, b.sort, b.created_by, b.updated_by, b.created_at, b.updated_at").
 		Order("b.sort ASC, b.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
 		return nil, err
 	}
 	normalizeCmsBlockItems(items)
+	if err := audituser.Fill(ctx, tenantId, items, func(item *model.CmsBlockItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
 	return &model.CmsBlockListOutput{Items: items, Total: total}, nil
 }
 
@@ -568,6 +653,46 @@ func (s *sCms) BlockEdit(ctx context.Context, req *model.CmsBlockEditInput) erro
 
 func (s *sCms) BlockDelete(ctx context.Context, ids []int64) error {
 	return s.softDelete(ctx, "cms_block", ids)
+}
+
+func (s *sCms) BlockStatus(ctx context.Context, ids []int64, status int) error {
+	if err := validateCmsStatus(status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	userId := userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := checkCreatorDataScopeAccessTx(ctx, tx, "cms_block", "b", id); err != nil {
+				return err
+			}
+			var current struct {
+				Id int64 `json:"id"`
+			}
+			if err := dao.CmsBlock.Ctx(ctx).TX(tx).Fields("id").
+				Where(do.CmsBlock{Id: id, TenantId: tenantId}).WhereNull("deleted_at").
+				LockUpdate().Scan(&current); err != nil && !isNoRowsError(err) {
+				return err
+			}
+			if current.Id == 0 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面区块不存在")
+			}
+			result, err := dao.CmsBlock.Ctx(ctx).TX(tx).
+				Where(do.CmsBlock{Id: id, TenantId: tenantId}).
+				Data(do.CmsBlock{Status: status, UpdatedBy: userId}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "页面区块不存在")
+			}
+		}
+		return nil
+	})
 }
 
 func (s *sCms) PortalSiteConfig(ctx context.Context, input *model.TenantPublicConfigInput) (*model.TenantPublicConfigOutput, error) {
@@ -715,6 +840,17 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 	if items == nil {
 		items = []model.CmsArticleItem{}
 	}
+	if tx != nil {
+		if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.CmsArticleItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return nil, err
+		}
+	} else if err := audituser.Fill(ctx, tenantId, items, func(item *model.CmsArticleItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
+	}
 	return &model.CmsArticleListOutput{Items: items, Total: total}, nil
 }
 
@@ -736,10 +872,15 @@ func buildCmsArticleModel(ctx context.Context, tx gdb.TX, tenantId string, withC
 func cmsArticleListFields() string {
 	return `a.id, a.category_id, COALESCE(c.name, '') AS category_name,
 		a.title, a.slug, a.summary, a.content, a.cover, a.type, a.status, a.sort,
-		a.seo_title, a.seo_keywords, a.seo_description, a.published_at, a.created_at`
+		a.seo_title, a.seo_keywords, a.seo_description, a.published_at,
+		a.created_by, a.updated_by, a.created_at, a.updated_at`
 }
 
 func (s *sCms) softDelete(ctx context.Context, table string, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {

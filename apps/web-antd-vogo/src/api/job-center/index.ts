@@ -1,3 +1,5 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { preferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 
@@ -75,7 +77,7 @@ export namespace JobCenterApi {
     trustedExecution: boolean;
   }
 
-  export interface TaskAgentConfiguration {
+  export interface TaskAgentConfiguration extends AuditInfo {
     blockStrategy: Exclude<BlockStrategy, 'inherit'>;
     environmentCode: string;
     environmentId: string;
@@ -87,7 +89,6 @@ export namespace JobCenterApi {
     settings: Record<string, unknown>;
     status: JobStatus;
     trustedExecution: boolean;
-    updatedAt: string;
   }
 
   export interface TaskAgentConfigurationListParams extends PageParams {
@@ -109,7 +110,7 @@ export namespace JobCenterApi {
     jobId: string;
   }
 
-  export interface Job {
+  export interface Job extends AuditInfo {
     apiTriggerEnabled: boolean;
     blockStrategy: BlockStrategy;
     code: string;
@@ -126,7 +127,6 @@ export namespace JobCenterApi {
     triggerType: ScheduleType;
     status: JobStatus;
     timezone: string;
-    updatedAt: string;
   }
 
   export interface JobListParams extends PageParams {
@@ -265,7 +265,7 @@ export namespace JobCenterApi {
     terminal: boolean;
   }
 
-  export interface AlertRule {
+  export interface AlertRule extends AuditInfo {
     channel: AlertChannel;
     cooldownSeconds: number;
     eventTypes: string[];
@@ -275,7 +275,6 @@ export namespace JobCenterApi {
     name: string;
     receivers: string[];
     status: JobStatus;
-    updatedAt: string;
   }
 
   export interface AlertRuleSaveParams {
@@ -385,12 +384,16 @@ export async function getJobDetailApi(id: string) {
   return requestClient.get<JobCenterApi.JobDetail>(endpoints.jobDetail, { params: { id } });
 }
 
-export async function deleteJobApi(id: string) {
-  return requestClient.post(endpoints.jobDelete, { id });
+export async function deleteJobApi(ids: string[]) {
+  return requestClient.post(endpoints.jobDelete, { ids });
 }
 
-export async function setJobStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(endpoints.jobStatus, { enabled, id });
+export async function setJobStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post(endpoints.jobStatus, { enabled, ids });
+}
+
+export async function setTaskAgentConfigurationStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post('/admin/job-center/agent-configurations/status', { enabled, ids });
 }
 
 export async function triggerJobApi(
@@ -480,12 +483,12 @@ export async function saveAlertRuleApi(data: JobCenterApi.AlertRuleSaveParams) {
   return requestClient.post(endpoints.alertRulesSave, data);
 }
 
-export async function deleteAlertRuleApi(id: string) {
-  return requestClient.post(endpoints.alertRulesDelete, { id });
+export async function deleteAlertRuleApi(ids: string[]) {
+  return requestClient.post(endpoints.alertRulesDelete, { ids });
 }
 
-export async function setAlertRuleStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(endpoints.alertRulesStatus, { enabled, id });
+export async function setAlertRuleStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post(endpoints.alertRulesStatus, { enabled, ids });
 }
 
 export async function getAlertEventsApi(params: JobCenterApi.AlertEventListParams = {}) {

@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	v1 "vogo/api/admin/member"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	"vogo/internal/service"
 )
@@ -24,8 +25,8 @@ func (c *cMember) GroupList(ctx context.Context, req *v1.TenantMemberGroupListRe
 		for _, id := range item.MenuIds {
 			menuIds = append(menuIds, strconv.FormatInt(id, 10))
 		}
-		items = append(items, v1.TenantMemberGroupItem{Id: item.Id, Name: item.Name, Code: item.Code, Status: item.Status,
-			Sort: item.Sort, Remark: item.Remark, MenuIds: menuIds, CreatedAt: item.CreatedAt})
+		items = append(items, v1.TenantMemberGroupItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, Status: item.Status,
+			Sort: item.Sort, Remark: item.Remark, MenuIds: menuIds})
 	}
 	return &v1.TenantMemberGroupListRes{Items: items, Total: output.Total}, nil
 }
@@ -41,6 +42,10 @@ func (c *cMember) GroupSave(ctx context.Context, req *v1.TenantMemberGroupSaveRe
 
 func (c *cMember) GroupDelete(ctx context.Context, req *v1.TenantMemberGroupDeleteReq) (*v1.TenantMemberGroupDeleteRes, error) {
 	return &v1.TenantMemberGroupDeleteRes{}, service.Member().GroupDelete(ctx, req.Ids)
+}
+
+func (c *cMember) GroupStatus(ctx context.Context, req *v1.TenantMemberGroupStatusReq) (*v1.TenantMemberGroupStatusRes, error) {
+	return &v1.TenantMemberGroupStatusRes{}, service.Member().GroupStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cMember) MenuList(ctx context.Context, req *v1.TenantMemberMenuListReq) (*v1.TenantMemberMenuListRes, error) {
@@ -66,6 +71,10 @@ func (c *cMember) MenuSave(ctx context.Context, req *v1.TenantMemberMenuSaveReq)
 
 func (c *cMember) MenuDelete(ctx context.Context, req *v1.TenantMemberMenuDeleteReq) (*v1.TenantMemberMenuDeleteRes, error) {
 	return &v1.TenantMemberMenuDeleteRes{}, service.Member().MenuDelete(ctx, req.Ids)
+}
+
+func (c *cMember) MenuStatus(ctx context.Context, req *v1.TenantMemberMenuStatusReq) (*v1.TenantMemberMenuStatusRes, error) {
+	return &v1.TenantMemberMenuStatusRes{}, service.Member().MenuStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cMember) BalanceAdjust(ctx context.Context, req *v1.TenantMemberBalanceAdjustReq) (*v1.TenantMemberBalanceAdjustRes, error) {
@@ -114,9 +123,9 @@ func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeList
 		for _, id := range item.TargetIds {
 			targetIds = append(targetIds, strconv.FormatInt(id, 10))
 		}
-		items = append(items, v1.TenantMemberNoticeItem{Id: item.Id, Title: item.Title, Content: item.Content, TargetType: item.TargetType,
+		items = append(items, v1.TenantMemberNoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, TargetType: item.TargetType,
 			TargetIds: targetIds, Status: item.Status, PublishedAt: item.PublishedAt, Sort: item.Sort, Remark: item.Remark,
-			RecipientCount: item.RecipientCount, ReadCount: item.ReadCount, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt})
+			RecipientCount: item.RecipientCount, ReadCount: item.ReadCount})
 	}
 	return &v1.TenantMemberNoticeListRes{Items: items, Total: output.Total}, nil
 }
@@ -153,6 +162,6 @@ func (c *cMember) NoticeRecipientList(ctx context.Context, req *v1.TenantMemberN
 }
 
 func mapMemberMenu(item model.MemberMenuItem) v1.TenantMemberMenuItem {
-	return v1.TenantMemberMenuItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Icon: item.Icon,
-		MenuType: item.MenuType, External: item.External, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt}
+	return v1.TenantMemberMenuItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Path: item.Path, Icon: item.Icon,
+		MenuType: item.MenuType, External: item.External, Status: item.Status, Sort: item.Sort, Remark: item.Remark}
 }

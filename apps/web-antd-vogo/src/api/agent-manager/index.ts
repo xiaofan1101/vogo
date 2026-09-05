@@ -1,3 +1,5 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace AgentManagerApi {
@@ -26,7 +28,7 @@ export namespace AgentManagerApi {
     total: number;
   }
 
-  export interface RuntimeEnvironment {
+  export interface RuntimeEnvironment extends AuditInfo {
     code: string;
     description: string;
     id: string;
@@ -36,7 +38,6 @@ export namespace AgentManagerApi {
     onlineCount: number;
     status: EnabledStatus;
     tenantId: string;
-    updatedAt: string;
   }
 
   export interface PlatformTenantOption {
@@ -97,7 +98,7 @@ export namespace AgentManagerApi {
     privateKeyPem: string;
   }
 
-  export interface AgentConfiguration {
+  export interface AgentConfiguration extends AuditInfo {
     agentType: AgentType;
     certificateAuthorityId: string;
     certificateValidityDays: number;
@@ -108,7 +109,6 @@ export namespace AgentManagerApi {
     revision: string;
     secretSettings: SecretSetting[];
     status: EnabledStatus;
-    updatedAt: string;
   }
 
   export interface SecretSetting {
@@ -200,7 +200,7 @@ export namespace AgentManagerApi {
     traceId?: string;
   }
 
-  export interface CertificateAuthority {
+  export interface CertificateAuthority extends AuditInfo {
     certificatePem: string;
     environmentCode: string;
     environmentId: string;
@@ -213,7 +213,6 @@ export namespace AgentManagerApi {
     privateKeyConfigured: boolean;
     serialNumber: string;
     status: 'disabled' | 'enabled' | 'revoked';
-    updatedAt: string;
   }
 
   export interface CertificateAuthorityListParams extends PageParams {
@@ -230,7 +229,7 @@ export namespace AgentManagerApi {
     privateKeyPem?: string;
   }
 
-  export interface AgentNode {
+  export interface AgentNode extends AuditInfo {
     agentId: string;
     agentType: AgentType;
     arch: string;
@@ -253,7 +252,6 @@ export namespace AgentManagerApi {
     registeredAt: string;
     status: NodeStatus;
     totalSlots: number;
-    updatedAt: string;
     version: string;
   }
 
@@ -348,12 +346,12 @@ export function saveRuntimeEnvironmentApi(data: AgentManagerApi.RuntimeEnvironme
   return requestClient.post<{ id: string }>(`${prefix}/environments/save`, data);
 }
 
-export function setRuntimeEnvironmentStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(`${prefix}/environments/status`, { enabled, id });
+export function setRuntimeEnvironmentStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post(`${prefix}/environments/status`, { enabled, ids });
 }
 
-export function deleteRuntimeEnvironmentApi(id: string) {
-  return requestClient.post(`${prefix}/environments/delete`, { id });
+export function deleteRuntimeEnvironmentApi(ids: string[]) {
+  return requestClient.post(`${prefix}/environments/delete`, { ids });
 }
 
 export function getPlatformTenantOptionsApi() {
@@ -379,18 +377,18 @@ export function savePlatformRuntimeEnvironmentApi(
 
 export function setPlatformRuntimeEnvironmentStatusApi(
   tenantId: string,
-  id: string,
+  ids: string[],
   enabled: boolean,
 ) {
   return requestClient.post(`${platformPrefix}/environments/status`, {
     enabled,
-    id,
+    ids,
     tenantId,
   });
 }
 
-export function deletePlatformRuntimeEnvironmentApi(tenantId: string, id: string) {
-  return requestClient.post(`${platformPrefix}/environments/delete`, { id, tenantId });
+export function deletePlatformRuntimeEnvironmentApi(tenantId: string, ids: string[]) {
+  return requestClient.post(`${platformPrefix}/environments/delete`, { ids, tenantId });
 }
 
 export function getPlatformGatewayCertificateApi() {
@@ -417,6 +415,10 @@ export function getAgentConfigurationsApi(params: AgentManagerApi.ConfigurationL
 
 export function saveAgentConfigurationApi(data: AgentManagerApi.ConfigurationSaveParams) {
   return requestClient.post<{ id: string }>(`${prefix}/configurations/save`, data);
+}
+
+export function setAgentConfigurationStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post(`${prefix}/configurations/status`, { enabled, ids });
 }
 
 export function getAgentPackageReadinessApi(id: string) {
@@ -457,12 +459,12 @@ export function saveCertificateAuthorityApi(data: AgentManagerApi.CertificateAut
   return requestClient.post<{ id: string }>(`${prefix}/certificate-authorities/save`, data);
 }
 
-export function setCertificateAuthorityStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(`${prefix}/certificate-authorities/status`, { enabled, id });
+export function setCertificateAuthorityStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post(`${prefix}/certificate-authorities/status`, { enabled, ids });
 }
 
-export function deleteCertificateAuthorityApi(id: string) {
-  return requestClient.post(`${prefix}/certificate-authorities/delete`, { id });
+export function deleteCertificateAuthorityApi(ids: string[]) {
+  return requestClient.post(`${prefix}/certificate-authorities/delete`, { ids });
 }
 
 export function getAgentNodesApi(params: AgentManagerApi.NodeListParams = {}) {
@@ -484,8 +486,8 @@ export async function getAllAgentNodesApi(
   }
 }
 
-export function setAgentNodeStatusApi(id: string, enabled: boolean) {
-  return requestClient.post(`${prefix}/nodes/status`, { enabled, id });
+export function setAgentNodeStatusApi(ids: string[], enabled: boolean) {
+  return requestClient.post(`${prefix}/nodes/status`, { enabled, ids });
 }
 
 export function approveAgentNodeApi(id: string) {
@@ -496,8 +498,8 @@ export function drainAgentNodeApi(id: string, draining: boolean) {
   return requestClient.post(`${prefix}/nodes/drain`, { draining, id });
 }
 
-export function deleteAgentNodeApi(id: string) {
-  return requestClient.post(`${prefix}/nodes/delete`, { id });
+export function deleteAgentNodeApi(ids: string[]) {
+  return requestClient.post(`${prefix}/nodes/delete`, { ids });
 }
 
 export function getAgentConnectionsApi() {

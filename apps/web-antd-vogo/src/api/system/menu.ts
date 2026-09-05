@@ -1,7 +1,9 @@
-import { requestClient } from "#/api/request";
+import type { AuditInfo } from '#/api/core/audit';
+
+import { requestClient } from '#/api/request';
 
 export namespace MenuApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     pid: string;
     name: string;
@@ -17,7 +19,6 @@ export namespace MenuApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
     children?: Item[];
   }
   export interface EditParams {
@@ -41,15 +42,20 @@ export namespace MenuApi {
 
 /** 获取菜单列表 */
 export async function getMenuListApi() {
-  return requestClient.get<MenuApi.Item[]>("/admin/menu/list");
+  return requestClient.get<MenuApi.Item[]>('/admin/menu/list');
 }
 
 /** 编辑菜单 */
 export async function editMenuApi(data: MenuApi.EditParams) {
-  return requestClient.post("/admin/menu/edit", data);
+  return requestClient.post('/admin/menu/edit', data);
 }
 
 /** 删除菜单 */
 export async function deleteMenuApi(ids: string[]) {
-  return requestClient.post("/admin/menu/delete", { ids });
+  return requestClient.post('/admin/menu/delete', { ids });
+}
+
+/** 设置菜单状态 */
+export async function setMenuStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/menu/status', { ids, status });
 }

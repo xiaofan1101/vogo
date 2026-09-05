@@ -10,7 +10,10 @@ import {
   getCmsArticleListApi,
   setCmsArticleStatusApi,
 } from '#/api/cms/cms';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'CmsArticle' });
 
@@ -33,9 +36,19 @@ const columns = computed(() => [
   { dataIndex: 'publishedAt', title: $t('cms.article.publishedAt'), width: 180 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('cms.common.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 190 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<CmsApi.ArticleItem>({
+  deleteRequest: deleteCmsArticleApi,
+  onSuccess: loadData,
+});
 
 async function loadData() {
   loading.value = true;
@@ -148,6 +161,14 @@ onMounted(loadData);
         <span class="text-lg font-medium">{{ $t('cms.article.title') }}</span>
         <a-button type="primary" @click="handleAdd">{{ $t('cms.article.add') }}</a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="cms:article:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -158,6 +179,7 @@ onMounted(loadData);
           pageSize: pagination.pageSize,
           total: pagination.total,
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"

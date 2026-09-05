@@ -6,6 +6,7 @@ import (
 
 	"github.com/gogf/gf/v2/net/ghttp"
 	adminapi "vogo/api/admin/agentmanager"
+	commonController "vogo/internal/controller/admin/common"
 	agentmodel "vogo/internal/model/agentmanager"
 	agentmanagerService "vogo/internal/service/agentmanager"
 )
@@ -30,13 +31,14 @@ func (c *cAgentManager) ConfigurationList(ctx context.Context, req *adminapi.Con
 			})
 		}
 		items = append(items, adminapi.ConfigurationItem{
-			Id: item.Id, RuntimeEnvironmentId: item.RuntimeEnvironmentId,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, RuntimeEnvironmentId: item.RuntimeEnvironmentId,
 			EnvironmentCode: item.EnvironmentCode, EnvironmentName: item.EnvironmentName,
 			AgentType:               item.AgentType,
 			CertificateAuthorityId:  item.CertificateAuthorityId,
 			CertificateValidityDays: item.CertificateValidityDays,
 			SecretSettings:          secretSettings,
-			Revision:                item.Revision, Status: item.Status, UpdatedAt: item.UpdatedAt,
+			Revision:                item.Revision, Status: item.Status,
 		})
 	}
 	return &adminapi.ConfigurationListRes{Items: items, Total: data.Total}, nil
@@ -63,6 +65,11 @@ func (c *cAgentManager) ConfigurationSave(ctx context.Context, req *adminapi.Con
 		SecretSettings:          secretSettings, Enabled: req.Enabled,
 	})
 	return &adminapi.ConfigurationSaveRes{Id: id}, err
+}
+
+func (c *cAgentManager) ConfigurationStatus(ctx context.Context, req *adminapi.ConfigurationStatusReq) (*adminapi.ConfigurationStatusRes, error) {
+	err := agentmanagerService.AgentManager().ConfigurationStatus(ctx, req.Ids, req.Enabled)
+	return &adminapi.ConfigurationStatusRes{}, err
 }
 
 func (c *cAgentManager) ConfigurationPackage(ctx context.Context, req *adminapi.ConfigurationPackageReq) (*adminapi.ConfigurationPackageRes, error) {
@@ -124,11 +131,11 @@ func (c *cAgentManager) CertificateAuthorityList(ctx context.Context, req *admin
 	items := make([]adminapi.CertificateAuthorityItem, 0, len(data.Items))
 	for _, item := range data.Items {
 		items = append(items, adminapi.CertificateAuthorityItem{
-			Id: item.Id, EnvironmentId: item.RuntimeEnvironmentId, EnvironmentCode: item.EnvironmentCode,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, EnvironmentId: item.RuntimeEnvironmentId, EnvironmentCode: item.EnvironmentCode,
 			EnvironmentName: item.EnvironmentName, Name: item.Name, CertificatePem: item.CertificatePem,
 			Fingerprint: item.Fingerprint, SerialNumber: item.SerialNumber, NotBefore: item.NotBefore,
 			NotAfter: item.NotAfter, Status: item.Status, PrivateKeyConfigured: item.PrivateKeyConfigured,
-			UpdatedAt: item.UpdatedAt,
 		})
 	}
 	return &adminapi.CertificateAuthorityListRes{Items: items, Total: data.Total}, nil
@@ -143,11 +150,11 @@ func (c *cAgentManager) CertificateAuthoritySave(ctx context.Context, req *admin
 }
 
 func (c *cAgentManager) CertificateAuthorityStatus(ctx context.Context, req *adminapi.CertificateAuthorityStatusReq) (*adminapi.CertificateAuthorityStatusRes, error) {
-	err := agentmanagerService.AgentManager().CertificateAuthorityStatus(ctx, agentmodel.CertificateAuthorityStatusInput{Id: req.Id, Enabled: req.Enabled})
+	err := agentmanagerService.AgentManager().CertificateAuthorityStatus(ctx, agentmodel.CertificateAuthorityStatusInput{Ids: req.Ids, Enabled: req.Enabled})
 	return &adminapi.CertificateAuthorityStatusRes{}, err
 }
 
 func (c *cAgentManager) CertificateAuthorityDelete(ctx context.Context, req *adminapi.CertificateAuthorityDeleteReq) (*adminapi.CertificateAuthorityDeleteRes, error) {
-	err := agentmanagerService.AgentManager().CertificateAuthorityDelete(ctx, req.Id)
+	err := agentmanagerService.AgentManager().CertificateAuthorityDelete(ctx, req.Ids)
 	return &adminapi.CertificateAuthorityDeleteRes{}, err
 }

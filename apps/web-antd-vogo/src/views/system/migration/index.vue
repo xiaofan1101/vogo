@@ -16,8 +16,8 @@ const columns = computed(() => [
   { dataIndex: 'schemaName', title: 'Schema', width: 160 },
   { dataIndex: 'version', title: $t('system.texts.version'), width: 120 },
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
-  { dataIndex: 'updatedAt', title: $t('system.texts.updatedAt'), width: 180 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'updatedAt', title: $t('system.texts.updatedAt'), width: 180 },
 ]);
 
 async function loadData() {

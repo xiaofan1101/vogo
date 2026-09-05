@@ -16,10 +16,11 @@ func TestCmsMappingPreservesPublicContract(t *testing.T) {
 	}
 
 	response := mapCmsArticleListOutput(&model.CmsArticleListOutput{Items: []model.CmsArticleItem{{
-		Id: 9, CategoryId: 8, CategoryName: "News", Title: "Release", Slug: "release",
+		AuditInfo: model.AuditInfo{CreatedAt: "2026-08-29"},
+		Id:        9, CategoryId: 8, CategoryName: "News", Title: "Release", Slug: "release",
 		Summary: "summary", Content: "content", Cover: "cover.png", Type: "news", Status: 1,
 		Sort: 3, SeoTitle: "SEO", SeoKeywords: "key", SeoDescription: "description",
-		PublishedAt: "2026-08-30", CreatedAt: "2026-08-29",
+		PublishedAt: "2026-08-30",
 	}}, Total: 1})
 	if response.Total != 1 || len(response.Items) != 1 {
 		t.Fatalf("unexpected article response: %+v", response)

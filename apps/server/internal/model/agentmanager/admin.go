@@ -1,5 +1,7 @@
 package agentmanager
 
+import "vogo/internal/model"
+
 type PageInput struct {
 	Page     int
 	PageSize int
@@ -17,6 +19,7 @@ type PlatformRuntimeEnvironmentListInput struct {
 }
 
 type RuntimeEnvironmentItem struct {
+	model.AuditInfo
 	Id          int64
 	TenantId    string
 	Code        string
@@ -26,7 +29,6 @@ type RuntimeEnvironmentItem struct {
 	Status      string
 	NodeCount   int
 	OnlineCount int
-	UpdatedAt   string
 }
 
 type RuntimeEnvironmentListOutput struct {
@@ -55,7 +57,7 @@ type PlatformRuntimeEnvironmentSaveInput struct {
 }
 
 type RuntimeEnvironmentStatusInput struct {
-	Id      int64
+	Ids     []int64
 	Enabled bool
 }
 
@@ -78,6 +80,7 @@ type ConfigurationListInput struct {
 }
 
 type ConfigurationItem struct {
+	model.AuditInfo
 	Id                      int64
 	RuntimeEnvironmentId    int64
 	EnvironmentCode         string
@@ -88,7 +91,6 @@ type ConfigurationItem struct {
 	SecretSettings          []SecretSettingItem
 	Revision                int64
 	Status                  string
-	UpdatedAt               string
 }
 
 type SecretSettingItem struct {
@@ -213,6 +215,7 @@ type NodeListInput struct {
 }
 
 type NodeItem struct {
+	model.AuditInfo
 	Id                     int64
 	RuntimeEnvironmentId   int64
 	EnvironmentCode        string
@@ -236,7 +239,6 @@ type NodeItem struct {
 	LastSeenAt             string
 	CredentialExpiresAt    string
 	CertificateFingerprint string
-	UpdatedAt              string
 }
 
 type NodeListOutput struct {
@@ -245,7 +247,7 @@ type NodeListOutput struct {
 }
 
 type NodeStatusInput struct {
-	Id      int64
+	Ids     []int64
 	Enabled bool
 }
 
@@ -265,6 +267,7 @@ type CertificateAuthorityListInput struct {
 }
 
 type CertificateAuthorityItem struct {
+	model.AuditInfo
 	Id                   int64
 	RuntimeEnvironmentId int64
 	EnvironmentCode      string
@@ -277,7 +280,6 @@ type CertificateAuthorityItem struct {
 	NotAfter             string
 	Status               string
 	PrivateKeyConfigured bool
-	UpdatedAt            string
 }
 
 type CertificateAuthorityListOutput struct {
@@ -295,7 +297,7 @@ type CertificateAuthoritySaveInput struct {
 }
 
 type CertificateAuthorityStatusInput struct {
-	Id      int64
+	Ids     []int64
 	Enabled bool
 }
 

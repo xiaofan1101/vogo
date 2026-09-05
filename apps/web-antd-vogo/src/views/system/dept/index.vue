@@ -3,8 +3,12 @@ import { computed, onMounted, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteDeptApi, type DeptApi, getDeptListApi } from '#/api/system/dept';
+import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import DeptEdit from './edit.vue';
 
@@ -26,9 +30,21 @@ const columns = computed(() => [
     width: 80,
   },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<DeptApi.Item>({
+  deleteRequest: deleteDeptApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setDeptStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -37,6 +53,12 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+}
+
+async function handleStatusChange(record: DeptApi.Item, checked: boolean) {
+  await setDeptStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('system.texts.operationSuccessful'));
 }
 
 function handleAdd() {
@@ -79,12 +101,25 @@ onMounted(() => {
           {{ $t('system.texts.addDepartment') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:dept:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:dept:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
         :pagination="false"
+        :row-selection="batchRowSelection"
         children-column-name="children"
         default-expand-all-rows
         row-key="id"
@@ -92,9 +127,11 @@ onMounted(() => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'system:dept:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">

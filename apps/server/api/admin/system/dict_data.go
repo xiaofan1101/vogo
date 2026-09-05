@@ -20,6 +20,7 @@ type DictDataListRes struct {
 
 // DictDataItem 字典数据项
 type DictDataItem struct {
+	AuditInfo
 	Id        int64  `json:"id,string"`
 	DictType  string `json:"dictType"`
 	Label     string `json:"label"`
@@ -30,7 +31,6 @@ type DictDataItem struct {
 	Status    int    `json:"status"`
 	Sort      int    `json:"sort"`
 	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
 }
 
 // DictDataEditReq 字典数据编辑请求（创建/更新）
@@ -63,8 +63,8 @@ type DictDataDeleteRes struct{}
 // DictDataStatusReq 字典数据状态修改请求
 type DictDataStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"字典数据管理" summary:"修改字典数据状态"`
-	Id     int64 `json:"id" v:"required#字典数据ID不能为空"`
-	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择字典数据"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 // DictDataStatusRes 字典数据状态修改响应

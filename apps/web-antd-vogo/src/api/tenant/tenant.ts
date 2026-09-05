@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace TenantApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     name: string;
     systemName: string;
@@ -14,7 +16,6 @@ export namespace TenantApi {
     expireAt: string;
     status: number;
     sort: number;
-    createdAt: string;
   }
   export interface Detail {
     id: string;

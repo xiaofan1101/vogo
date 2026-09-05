@@ -13,6 +13,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -65,10 +67,15 @@ func (s *sCms) DocumentCategoryList(ctx context.Context, input *model.CmsCategor
 		}
 		items := []model.CmsCategoryItem{}
 		if err := buildModel().
-			Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_at").
+			Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 			Order("cat.sort ASC, cat.id ASC").
 			Limit((input.Page-1)*input.PageSize, input.PageSize).
 			Scan(&items); err != nil {
+			return err
+		}
+		if err := audituser.FillTx(ctx, tx, tenantID, items, func(item *model.CmsCategoryItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
 			return err
 		}
 		output.Items = items
@@ -135,6 +142,10 @@ func (s *sCms) DocumentCategorySave(ctx context.Context, input *model.CmsCategor
 }
 
 func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	userID := userIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -163,6 +174,35 @@ func (s *sCms) DocumentCategoryDelete(ctx context.Context, ids []int64) error {
 			if _, err := dao.CmsCategory.Ctx(ctx).TX(tx).
 				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: cmsDocumentType}).Delete(); err != nil {
 				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *sCms) DocumentCategoryStatus(ctx context.Context, ids []int64, status int) error {
+	if err := validateCmsStatus(status, consts.StatusEnabled, consts.StatusDisabled); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantID := tenantIdFromContext(ctx)
+	userID := userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := validateDocumentCategoryTx(ctx, tx, tenantID, id, true); err != nil {
+				return err
+			}
+			result, err := dao.CmsCategory.Ctx(ctx).TX(tx).
+				Where(do.CmsCategory{Id: id, TenantId: tenantID, Type: cmsDocumentType}).
+				Data(do.CmsCategory{Status: status, UpdatedBy: userID}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return cmsDocumentParamError("文档分类不存在")
 			}
 		}
 		return nil
@@ -245,6 +285,10 @@ func (s *sCms) DocumentSave(ctx context.Context, input *model.CmsArticleEditInpu
 }
 
 func (s *sCms) DocumentDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	userID := userIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
@@ -431,8 +475,13 @@ func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, k
 func (s *sCms) documentCategoriesTx(ctx context.Context, tx gdb.TX, tenantID, keyword string, status int, dataScope dataScopeContext, publicOnly bool) ([]model.CmsCategoryItem, error) {
 	items := []model.CmsCategoryItem{}
 	err := s.documentCategoryModel(ctx, tx, tenantID, keyword, status, dataScope, publicOnly).
-		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_at").
+		Fields("cat.id, cat.pid, cat.name, cat.slug, cat.type, cat.status, cat.sort, cat.remark, cat.created_by, cat.updated_by, cat.created_at, cat.updated_at").
 		Order("cat.sort ASC, cat.id ASC").Scan(&items)
+	if err == nil && !publicOnly {
+		err = audituser.FillTx(ctx, tx, tenantID, items, func(item *model.CmsCategoryItem) *model.AuditInfo {
+			return &item.AuditInfo
+		})
+	}
 	return items, err
 }
 
@@ -457,6 +506,11 @@ func (s *sCms) documentArticlesTx(ctx context.Context, tx gdb.TX, tenantID, keyw
 	items := []model.CmsArticleItem{}
 	err := query.Fields(cmsDocumentFields(includeContent)).
 		Order("a.sort ASC, a.published_at DESC NULLS LAST, a.id DESC").Scan(&items)
+	if err == nil && !publicOnly {
+		err = audituser.FillTx(ctx, tx, tenantID, items, func(item *model.CmsArticleItem) *model.AuditInfo {
+			return &item.AuditInfo
+		})
+	}
 	return items, err
 }
 
@@ -467,7 +521,8 @@ func cmsDocumentFields(includeContent bool) string {
 	}
 	return `a.id, a.category_id, COALESCE(c.name, '') AS category_name,
 		a.title, a.slug, a.summary, ` + content + `, '' AS cover, a.type, a.status, a.sort,
-		a.seo_title, a.seo_keywords, a.seo_description, a.published_at, a.created_at`
+		a.seo_title, a.seo_keywords, a.seo_description, a.published_at,
+		a.created_by, a.updated_by, a.created_at, a.updated_at`
 }
 
 func validateDocumentCategoryTx(ctx context.Context, tx gdb.TX, tenantID string, id int64, checkDataScope bool) error {

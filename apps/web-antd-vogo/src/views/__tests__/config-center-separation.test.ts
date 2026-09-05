@@ -39,7 +39,7 @@ describe('config menu separation', () => {
     );
     expect(systemConfigPage).toContain('saveAllGroups');
     expect(systemConfigPage).not.toContain('xl:grid-cols-2');
-    expect(systemConfigApi).toContain('"/admin/config/list"');
+    expect(systemConfigApi).toContain("'/admin/config/list'");
     expect(systemConfigApi).not.toContain('/admin/config/center');
     expect(systemConfigPage).not.toContain("'system.texts.addConfiguration'");
     expect(systemConfigPage).not.toContain("'system.texts.deleteConfiguration'");
@@ -60,8 +60,8 @@ describe('config menu separation', () => {
 
     expect(systemRoute).toContain("title: 'navigation.AppConfigManagement'");
     expect(systemRoute).toContain("path: '/system/app-config'");
-    expect(appConfigApi).toContain('"/admin/app-config/list"');
-    expect(appConfigApi).toContain('"/admin/app-config/edit"');
+    expect(appConfigApi).toContain("'/admin/app-config/list'");
+    expect(appConfigApi).toContain("'/admin/app-config/edit'");
     expect(appConfigApi).toContain('configKey: string');
     expect(appConfigApi).not.toContain('appCode');
     expect(appConfigApi).not.toContain('namespace:');

@@ -3,13 +3,14 @@ package system
 
 import (
 	v1 "vogo/api/admin/system"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 )
 
 func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
 	result := make([]v1.DeptItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.DeptItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Leader: item.Leader, Phone: item.Phone, Email: item.Email, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt, Children: mapDeptItems(item.Children)})
+		result = append(result, v1.DeptItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Leader: item.Leader, Phone: item.Phone, Email: item.Email, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
 	}
 	return result
 }
@@ -25,7 +26,7 @@ func mapPostListInput(req *v1.PostListReq) *model.PostListInput {
 func mapPostListOutput(output *model.PostListOutput) *v1.PostListRes {
 	items := make([]v1.PostItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.PostItem{Id: item.Id, Name: item.Name, Code: item.Code, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.PostItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.PostListRes{Items: items, Total: output.Total}
 }
@@ -41,7 +42,7 @@ func mapDictDataListInput(req *v1.DictDataListReq) *model.DictDataListInput {
 func mapDictDataItems(items []model.DictDataItem) []v1.DictDataItem {
 	result := make([]v1.DictDataItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.DictDataItem{Id: item.Id, DictType: item.DictType, Label: item.Label, Value: item.Value, CssClass: item.CssClass, ListClass: item.ListClass, IsDefault: item.IsDefault, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		result = append(result, v1.DictDataItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, DictType: item.DictType, Label: item.Label, Value: item.Value, CssClass: item.CssClass, ListClass: item.ListClass, IsDefault: item.IsDefault, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return result
 }
@@ -61,7 +62,7 @@ func mapNoticeListInput(req *v1.NoticeListReq) *model.NoticeListInput {
 func mapNoticeListOutput(output *model.NoticeListOutput) *v1.NoticeListRes {
 	items := make([]v1.NoticeItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.NoticeItem{Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.NoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.NoticeListRes{Items: items, Total: output.Total}
 }
@@ -77,7 +78,7 @@ func mapConfigListInput(req *v1.ConfigListReq) *model.ConfigListInput {
 func mapConfigListOutput(output *model.ConfigListOutput) *v1.ConfigListRes {
 	items := make([]v1.ConfigItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.ConfigItem{Id: item.Id, GroupName: item.GroupName, Name: item.Name, Key: item.Key, Value: item.Value, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.ConfigItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, GroupName: item.GroupName, Name: item.Name, Key: item.Key, Value: item.Value, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.ConfigListRes{Items: items, Total: output.Total}
 }
@@ -93,7 +94,7 @@ func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
 func mapDictTypeListOutput(output *model.DictTypeListOutput) *v1.DictTypeListRes {
 	items := make([]v1.DictTypeItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.DictTypeItem{Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.DictTypeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.DictTypeListRes{Items: items, Total: output.Total}
 }
@@ -113,7 +114,7 @@ func mapMenuItems(items []model.MenuItem) []v1.MenuItem {
 func mapMenuListItems(items []model.MenuListItem) []v1.MenuListItem {
 	result := make([]v1.MenuListItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.MenuListItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt, Children: mapMenuListItems(item.Children)})
+		result = append(result, v1.MenuListItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Title: item.Title, Path: item.Path, Component: item.Component, Icon: item.Icon, Type: item.Type, AuthCode: item.AuthCode, Redirect: item.Redirect, HideInMenu: item.HideInMenu, AffixTab: item.AffixTab, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapMenuListItems(item.Children)})
 	}
 	return result
 }
@@ -129,7 +130,7 @@ func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
 func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
 	items := make([]v1.RoleItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.RoleItem{Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.RoleListRes{Items: items, Total: output.Total}
 }
@@ -149,7 +150,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.UserItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{Items: items, Total: output.Total}
 }

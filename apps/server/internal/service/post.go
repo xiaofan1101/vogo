@@ -8,6 +8,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -40,7 +42,7 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 
 	var result []model.PostItem
 	if err := buildModel().
-		Fields("id,name,code,status,sort,remark,created_at").
+		Fields("id,name,code,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -48,6 +50,11 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 	}
 	if result == nil {
 		result = []model.PostItem{}
+	}
+	if err := audituser.Fill(ctx, tenantIdFromContext(ctx), result, func(item *model.PostItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.PostListOutput{Items: result, Total: total}, nil
@@ -86,6 +93,10 @@ func (s *sPost) Edit(ctx context.Context, req *model.PostEditInput) error {
 
 // Delete 删除岗位
 func (s *sPost) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)}).Where("id", id)
 		if _, err := model.Data(do.AdminPost{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
@@ -102,10 +113,14 @@ func (s *sPost) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改岗位状态
-func (s *sPost) SetStatus(ctx context.Context, id int64, status int) error {
-	_, err := dao.AdminPost.Ctx(ctx).
+func (s *sPost) SetStatus(ctx context.Context, ids []int64, status int) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	_, err = dao.AdminPost.Ctx(ctx).
 		Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)}).
-		Where("id", id).
+		WhereIn("id", ids).
 		Data(do.AdminPost{Status: status, UpdatedBy: userIdFromContext(ctx)}).
 		Update()
 	return err

@@ -20,13 +20,13 @@ type DictTypeListRes struct {
 
 // DictTypeItem 字典类型项
 type DictTypeItem struct {
-	Id        int64  `json:"id,string"`
-	Name      string `json:"name"`
-	Type      string `json:"type"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
+	AuditInfo
+	Id     int64  `json:"id,string"`
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Status int    `json:"status"`
+	Sort   int    `json:"sort"`
+	Remark string `json:"remark"`
 }
 
 // DictTypeEditReq 字典类型编辑请求（创建/更新）
@@ -55,8 +55,8 @@ type DictTypeDeleteRes struct{}
 // DictTypeStatusReq 字典类型状态修改请求
 type DictTypeStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"字典类型管理" summary:"修改字典类型状态"`
-	Id     int64 `json:"id" v:"required#字典类型ID不能为空"`
-	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择字典类型"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 // DictTypeStatusRes 字典类型状态修改响应

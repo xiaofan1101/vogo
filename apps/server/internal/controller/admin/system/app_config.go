@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/system"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	systemService "vogo/internal/service/system"
 )
@@ -45,6 +46,12 @@ func (c *cAppConfig) Delete(ctx context.Context, req *v1.AppConfigDeleteReq) (re
 	return &v1.AppConfigDeleteRes{}, err
 }
 
+// SetStatus 修改应用配置状态
+func (c *cAppConfig) SetStatus(ctx context.Context, req *v1.AppConfigStatusReq) (res *v1.AppConfigStatusRes, err error) {
+	err = systemService.AppConfig().SetStatus(ctx, req.Ids, req.Status)
+	return &v1.AppConfigStatusRes{}, err
+}
+
 // GetByKey 根据键获取应用配置值
 func (c *cAppConfig) GetByKey(ctx context.Context, req *v1.AppConfigGetByKeyReq) (res *v1.AppConfigGetByKeyRes, err error) {
 	value, err := systemService.AppConfig().GetByKey(ctx, req.ConfigKey)
@@ -58,6 +65,7 @@ func toApiAppConfigItems(items []model.AppConfigItem) []v1.AppConfigItem {
 	result := make([]v1.AppConfigItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.AppConfigItem{
+			AuditInfo:   commonController.MapAuditInfo(item.AuditInfo),
 			Id:          item.Id,
 			ConfigKey:   item.ConfigKey,
 			ConfigValue: item.ConfigValue,
@@ -65,7 +73,6 @@ func toApiAppConfigItems(items []model.AppConfigItem) []v1.AppConfigItem {
 			Status:      item.Status,
 			Sort:        item.Sort,
 			Remark:      item.Remark,
-			CreatedAt:   item.CreatedAt,
 		})
 	}
 	return result

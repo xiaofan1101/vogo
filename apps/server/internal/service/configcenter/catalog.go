@@ -10,6 +10,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -91,10 +93,15 @@ func (s *Service) AppList(ctx context.Context, in model.ConfigCenterAppListInput
 	}
 	items := make([]model.ConfigCenterAppItem, 0)
 	if err = buildModel().
-		Fields("id, app_id, name, owner, description, status, created_at").
+		Fields("id, app_id, name, owner, description, status, created_by, updated_by, created_at, updated_at").
 		Order("created_at DESC, id DESC").
 		Limit((page-1)*pageSize, pageSize).
 		Scan(&items); err != nil {
+		return nil, err
+	}
+	if err := audituser.Fill(ctx, tenantID, items, func(item *model.ConfigCenterAppItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
 		return nil, err
 	}
 	return &model.ConfigCenterAppListOutput{Items: items, Total: total}, nil
@@ -206,52 +213,80 @@ func (s *Service) AppSave(ctx context.Context, in model.ConfigCenterAppSaveInput
 	return appID, err
 }
 
-func (s *Service) AppDelete(ctx context.Context, id int64) error {
+func (s *Service) AppDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
 	)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		var environmentRows []configCenterIDRow
-		if err := tx.Model(dao.ConfigEnvironment.Table()).
-			Fields("id").
-			Where(do.ConfigEnvironment{TenantId: tenantID, AppId: id}).
-			Scan(&environmentRows); err != nil {
-			return err
-		}
-		for _, environmentID := range configCenterRowIDs(environmentRows) {
-			if err := s.deleteEnvironmentTx(ctx, tx, tenantID, environmentID, userID); err != nil {
+		for _, id := range ids {
+			var environmentRows []configCenterIDRow
+			if err := tx.Model(dao.ConfigEnvironment.Table()).
+				Fields("id").
+				Where(do.ConfigEnvironment{TenantId: tenantID, AppId: id}).
+				Scan(&environmentRows); err != nil {
+				return err
+			}
+			for _, environmentID := range configCenterRowIDs(environmentRows) {
+				if err := s.deleteEnvironmentTx(ctx, tx, tenantID, environmentID, userID); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.Model(dao.ConfigInstance.Table()).Where("tenant_id", tenantID).Where("app_id", id).Delete(); err != nil {
+				return err
+			}
+			if _, err := tx.Model(dao.ConfigAccessKeyLocator.Table()).
+				Where(do.ConfigAccessKeyLocator{TenantId: tenantID, AppId: id}).Delete(); err != nil {
+				return err
+			}
+			if _, err := tx.Model(dao.ConfigAccessKey.Table()).
+				Where(do.ConfigAccessKey{TenantId: tenantID, AppId: id}).
+				Data(do.ConfigAccessKey{Status: 2, DeletedBy: userID}).Update(); err != nil {
+				return err
+			}
+			if _, err := tx.Model(dao.ConfigAccessKey.Table()).
+				Where(do.ConfigAccessKey{TenantId: tenantID, AppId: id}).Delete(); err != nil {
+				return err
+			}
+			result, err := tx.Model(dao.ConfigApp.Table()).
+				Where(do.ConfigApp{TenantId: tenantID, Id: id}).
+				Data(do.ConfigApp{DeletedBy: userID}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected == 0 {
+				return configCenterError("配置应用不存在")
+			}
+			if _, err = tx.Model(dao.ConfigApp.Table()).Where(do.ConfigApp{TenantId: tenantID, Id: id}).Delete(); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.Model(dao.ConfigInstance.Table()).Where("tenant_id", tenantID).Where("app_id", id).Delete(); err != nil {
-			return err
-		}
-		if _, err := tx.Model(dao.ConfigAccessKeyLocator.Table()).
-			Where(do.ConfigAccessKeyLocator{TenantId: tenantID, AppId: id}).Delete(); err != nil {
-			return err
-		}
-		if _, err := tx.Model(dao.ConfigAccessKey.Table()).
-			Where(do.ConfigAccessKey{TenantId: tenantID, AppId: id}).
-			Data(do.ConfigAccessKey{Status: 2, DeletedBy: userID}).Update(); err != nil {
-			return err
-		}
-		if _, err := tx.Model(dao.ConfigAccessKey.Table()).
-			Where(do.ConfigAccessKey{TenantId: tenantID, AppId: id}).Delete(); err != nil {
-			return err
-		}
-		result, err := tx.Model(dao.ConfigApp.Table()).
-			Where(do.ConfigApp{TenantId: tenantID, Id: id}).
-			Data(do.ConfigApp{DeletedBy: userID}).Update()
-		if err != nil {
-			return err
-		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
-			return configCenterError("配置应用不存在")
-		}
-		_, err = tx.Model(dao.ConfigApp.Table()).Where(do.ConfigApp{TenantId: tenantID, Id: id}).Delete()
-		return err
+		return nil
 	})
+}
+
+func (s *Service) AppStatus(ctx context.Context, ids []int64, status int) error {
+	if status != 1 && status != 2 {
+		return configCenterError("配置应用状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	result, err := dao.ConfigApp.Ctx(ctx).
+		Where(do.ConfigApp{TenantId: tenantIDFromContext(ctx)}).WhereIn("id", ids).
+		Data(do.ConfigApp{Status: status, UpdatedBy: userIDFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return configCenterError("部分配置应用不存在")
+	}
+	return nil
 }
 
 func (s *Service) EnvironmentList(ctx context.Context, appID int64) ([]model.ConfigCenterEnvironmentItem, error) {

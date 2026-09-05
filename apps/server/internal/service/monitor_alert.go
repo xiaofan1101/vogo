@@ -26,6 +26,8 @@ import (
 	"vogo/internal/notification"
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -151,6 +153,11 @@ func (s *sMonitor) AlertRuleList(ctx context.Context, input *model.MonitorAlertR
 			}
 			output.Items = append(output.Items, item)
 		}
+		if err := audituser.FillTx(ctx, tx, tenantId, output.Items, func(item *model.MonitorAlertRuleItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
+		}
 		return nil
 	})
 	return output, err
@@ -224,43 +231,55 @@ func (s *sMonitor) AlertRuleSave(ctx context.Context, input *model.MonitorAlertR
 	return ruleId, err
 }
 
-func (s *sMonitor) AlertRuleDelete(ctx context.Context, id int64) error {
+func (s *sMonitor) AlertRuleDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	now := gtime.Now()
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).
-			Data(do.MonitorAlertRule{DeletedBy: bizctx.UserID(ctx)}).Update()
-		if err != nil {
-			return err
+		for _, id := range ids {
+			result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).
+				Data(do.MonitorAlertRule{DeletedBy: bizctx.UserID(ctx)}).Update()
+			if err != nil {
+				return err
+			}
+			affected, _ := result.RowsAffected()
+			if affected == 0 {
+				return monitorAlertInputError("告警规则不存在")
+			}
+			if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).Delete(); err != nil {
+				return err
+			}
+			if _, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).
+				Where(do.MonitorAlertIncident{TenantId: tenantId, RuleId: id}).WhereIn("status", []string{"firing", "acknowledged"}).
+				Data(do.MonitorAlertIncident{Status: "resolved", ResolvedBy: bizctx.UserID(ctx), ResolvedAt: now}).Update(); err != nil {
+				return err
+			}
 		}
-		affected, _ := result.RowsAffected()
-		if affected == 0 {
-			return monitorAlertInputError("告警规则不存在")
-		}
-		if _, err = dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).Delete(); err != nil {
-			return err
-		}
-		_, err = dao.MonitorAlertIncident.Ctx(ctx).TX(tx).
-			Where(do.MonitorAlertIncident{TenantId: tenantId, RuleId: id}).WhereIn("status", []string{"firing", "acknowledged"}).
-			Data(do.MonitorAlertIncident{Status: "resolved", ResolvedBy: bizctx.UserID(ctx), ResolvedAt: now}).Update()
-		return err
+		return nil
 	})
 }
 
-func (s *sMonitor) AlertRuleStatus(ctx context.Context, id int64, status int) error {
+func (s *sMonitor) AlertRuleStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
 		return monitorAlertInputError("规则状态无效")
 	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{Id: id, TenantId: tenantId}).
+		result, err := dao.MonitorAlertRule.Ctx(ctx).TX(tx).Where(do.MonitorAlertRule{TenantId: tenantId}).WhereIn("id", ids).
 			Data(do.MonitorAlertRule{Status: status, CurrentHits: 0, UpdatedBy: bizctx.UserID(ctx)}).Update()
 		if err != nil {
 			return err
 		}
 		affected, _ := result.RowsAffected()
-		if affected == 0 {
-			return monitorAlertInputError("告警规则不存在")
+		if affected != int64(len(ids)) {
+			return monitorAlertInputError("部分告警规则不存在")
 		}
 		return nil
 	})
@@ -325,11 +344,13 @@ func monitorAlertRuleItem(ctx context.Context, row entity.MonitorAlertRule) (mod
 	for _, receiver := range receivers {
 		masked = append(masked, maskMonitorReceiver(receiver))
 	}
-	return model.MonitorAlertRuleItem{Id: row.Id, Name: row.Name, Metric: row.Metric, Comparator: row.Comparator,
+	return model.MonitorAlertRuleItem{AuditInfo: model.AuditInfo{
+		CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+		CreatedAt: formatGTime(row.CreatedAt), UpdatedAt: formatGTime(row.UpdatedAt),
+	}, Id: row.Id, Name: row.Name, Metric: row.Metric, Comparator: row.Comparator,
 		Threshold: row.Threshold, WindowMinutes: row.WindowMinutes, ConsecutiveHits: row.ConsecutiveHits,
 		CooldownSeconds: row.CooldownSeconds, Channels: jsonStrings(row.Channels), Receivers: masked,
-		SilencedUntil: formatGTime(row.SilencedUntil), Status: row.Status, Sort: row.Sort, Remark: row.Remark,
-		CreatedAt: formatGTime(row.CreatedAt), UpdatedAt: formatGTime(row.UpdatedAt)}, nil
+		SilencedUntil: formatGTime(row.SilencedUntil), Status: row.Status, Sort: row.Sort, Remark: row.Remark}, nil
 }
 
 func decryptMonitorRuleReceivers(ctx context.Context, row entity.MonitorAlertRule) ([]string, error) {

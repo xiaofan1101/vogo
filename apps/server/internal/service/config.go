@@ -13,6 +13,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
 	"vogo/utility"
 )
 
@@ -88,7 +89,7 @@ func (s *sConfig) List(ctx context.Context, req *model.ConfigListInput) (*model.
 
 	var result []model.ConfigItem
 	if err := buildModel().
-		Fields("id,group_name,name,key,value,type,status,sort,remark,created_at").
+		Fields("id,group_name,name,key,value,type,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -96,6 +97,11 @@ func (s *sConfig) List(ctx context.Context, req *model.ConfigListInput) (*model.
 	}
 	if result == nil {
 		result = []model.ConfigItem{}
+	}
+	if err := audituser.Fill(ctx, tenantIdFromContext(ctx), result, func(item *model.ConfigItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.ConfigListOutput{Items: result, Total: total}, nil

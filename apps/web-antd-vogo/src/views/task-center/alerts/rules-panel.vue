@@ -11,9 +11,12 @@ import {
   saveAlertRuleApi,
   setAlertRuleStatusApi,
 } from '#/api/job-center';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
-import { statusColor, statusText } from '../shared';
 import { isValidAlertReceiver } from './receiver-validation';
 
 defineOptions({ name: 'TaskAlertRulesPanel' });
@@ -88,6 +91,18 @@ const receiverRules = computed(() => [
     },
   },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<JobCenterApi.AlertRule>({
+  deleteRequest: deleteAlertRuleApi,
+  onSuccess: loadData,
+  statusRequest: setAlertRuleStatusApi,
+});
 
 async function loadData() {
   loading.value = true;
@@ -148,7 +163,7 @@ async function submit() {
 }
 
 async function changeStatus(record: JobCenterApi.AlertRule, enabled: boolean) {
-  await setAlertRuleStatusApi(record.id, enabled);
+  await setAlertRuleStatusApi([record.id], enabled);
   message.success($t('task-center.alertRules.statusChanged'));
   await loadData();
 }
@@ -158,7 +173,7 @@ function remove(record: JobCenterApi.AlertRule) {
     content: $t('task-center.alertRules.deleteConfirm', { name: record.name }),
     title: $t('task-center.alertRules.delete'),
     async onOk() {
-      await deleteAlertRuleApi(record.id);
+      await deleteAlertRuleApi([record.id]);
       message.success($t('task-center.alertRules.deleted'));
       await loadData();
     },
@@ -182,6 +197,18 @@ function remove(record: JobCenterApi.AlertRule) {
       </a-space>
     </div>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+    <TableBatchActions
+      allow-delete
+      allow-status
+      delete-access-code="job-center:alert:manage"
+      :loading-action="batchLoadingAction"
+      :selected-count="batchSelectedRowKeys.length"
+      status-access-code="job-center:alert:manage"
+      @clear="clearBatchSelection"
+      @delete="handleBatchDelete"
+      @disable="handleBatchStatus(false)"
+      @enable="handleBatchStatus(true)"
+    />
     <a-table
       :scroll="{ x: 'max-content' }"
       :columns="[
@@ -189,6 +216,7 @@ function remove(record: JobCenterApi.AlertRule) {
         { dataIndex: 'jobId', title: $t('task-center.executions.job'), width: 180 },
         { dataIndex: 'channel', title: $t('task-center.alertRules.channel'), width: 140 },
         { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+        ...createAuditColumns(),
         { key: 'action', title: $t('task-center.common.actions'), width: 210 },
       ]"
       :data-source="rules"
@@ -200,6 +228,7 @@ function remove(record: JobCenterApi.AlertRule) {
         showTotal: (total: number) => $t('task-center.common.total', { total }),
         total: pagination.total,
       }"
+      :row-selection="batchRowSelection"
       row-key="id"
       size="small"
       @change="tableChange"
@@ -216,16 +245,14 @@ function remove(record: JobCenterApi.AlertRule) {
           <a-tag>{{ record.channel }}</a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'status'">
-          <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+          <TableStatusSwitch
+            v-access:code="'job-center:alert:manage'"
+            :checked="record.status === 'enabled'"
+            :request="(checked: boolean) => changeStatus(record, checked)"
+          />
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space>
-            <a-switch
-              v-access:code="'job-center:alert:manage'"
-              :checked="record.status === 'enabled'"
-              size="small"
-              @change="(checked: boolean) => changeStatus(record, checked)"
-            />
             <a-button
               v-access:code="'job-center:alert:manage'"
               size="small"

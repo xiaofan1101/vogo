@@ -8,14 +8,14 @@ type MemberGroupListInput struct {
 }
 
 type MemberGroupItem struct {
-	Id        int64
-	Name      string
-	Code      string
-	Status    int
-	Sort      int
-	Remark    string
-	MenuIds   []int64
-	CreatedAt string
+	AuditInfo
+	Id      int64
+	Name    string
+	Code    string
+	Status  int
+	Sort    int
+	Remark  string
+	MenuIds []int64
 }
 
 type MemberGroupListOutput struct {
@@ -34,17 +34,17 @@ type MemberGroupSaveInput struct {
 }
 
 type MemberMenuItem struct {
-	Id        int64
-	Pid       int64
-	Name      string
-	Path      string
-	Icon      string
-	MenuType  string
-	External  bool
-	Status    int
-	Sort      int
-	Remark    string
-	CreatedAt string
+	AuditInfo
+	Id       int64
+	Pid      int64
+	Name     string
+	Path     string
+	Icon     string
+	MenuType string
+	External bool
+	Status   int
+	Sort     int
+	Remark   string
 }
 
 type MemberMenuSaveInput struct {
@@ -135,6 +135,7 @@ type MemberNoticeSaveInput struct {
 }
 
 type MemberNoticeItem struct {
+	AuditInfo
 	Id             int64
 	Title          string
 	Content        string
@@ -146,8 +147,6 @@ type MemberNoticeItem struct {
 	Remark         string
 	RecipientCount int
 	ReadCount      int
-	CreatedAt      string
-	UpdatedAt      string
 }
 
 type MemberNoticeListOutput struct {

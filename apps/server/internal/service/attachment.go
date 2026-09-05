@@ -33,6 +33,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -312,6 +313,10 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 
 // Delete 删除附件
 func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID

@@ -11,6 +11,7 @@ type TemplateListReq struct {
 }
 
 type TemplateItem struct {
+	AuditInfo
 	Id                 int64  `json:"id,string"`
 	Code               string `json:"code"`
 	Name               string `json:"name"`
@@ -19,8 +20,6 @@ type TemplateItem struct {
 	Signature          string `json:"signature"`
 	Status             int    `json:"status"`
 	Remark             string `json:"remark"`
-	CreatedAt          string `json:"createdAt"`
-	UpdatedAt          string `json:"updatedAt"`
 }
 
 type TemplateListRes struct {
@@ -53,8 +52,8 @@ type TemplateDeleteRes struct{}
 
 type TemplateStatusReq struct {
 	g.Meta `path:"/template/status" method:"post" tags:"短信中心" summary:"修改短信模板状态"`
-	Id     int64 `json:"id" v:"required"`
-	Status int   `json:"status" v:"required|in:1,2"`
+	Ids    []int64 `json:"ids" v:"required"`
+	Status int     `json:"status" v:"required|in:1,2"`
 }
 
 type TemplateStatusRes struct{}
@@ -68,14 +67,13 @@ type VariableListReq struct {
 }
 
 type VariableItem struct {
-	Id        int64  `json:"id,string"`
-	Code      string `json:"code"`
-	Name      string `json:"name"`
-	Example   string `json:"example"`
-	Status    int    `json:"status"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
+	AuditInfo
+	Id      int64  `json:"id,string"`
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	Example string `json:"example"`
+	Status  int    `json:"status"`
+	Remark  string `json:"remark"`
 }
 
 type VariableListRes struct {
@@ -106,8 +104,8 @@ type VariableDeleteRes struct{}
 
 type VariableStatusReq struct {
 	g.Meta `path:"/variable/status" method:"post" tags:"短信中心" summary:"修改短信变量状态"`
-	Id     int64 `json:"id" v:"required"`
-	Status int   `json:"status" v:"required|in:1,2"`
+	Ids    []int64 `json:"ids" v:"required"`
+	Status int     `json:"status" v:"required|in:1,2"`
 }
 
 type VariableStatusRes struct{}

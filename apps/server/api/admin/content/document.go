@@ -41,6 +41,14 @@ type CmsDocumentCategoryDeleteReq struct {
 
 type CmsDocumentCategoryDeleteRes struct{}
 
+type CmsDocumentCategoryStatusReq struct {
+	g.Meta `path:"/doc/category/status" method:"post" tags:"文档中心" summary:"修改文档分类状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择文档分类"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type CmsDocumentCategoryStatusRes struct{}
+
 type CmsDocumentListReq struct {
 	g.Meta     `path:"/doc/list" method:"get" tags:"文档中心" summary:"获取文档列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`

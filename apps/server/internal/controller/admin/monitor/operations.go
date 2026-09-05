@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/monitor"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	"vogo/internal/service"
 )
@@ -100,11 +101,11 @@ func (c *cMonitor) AlertRuleSave(ctx context.Context, req *v1.AlertRuleSaveReq) 
 }
 
 func (c *cMonitor) AlertRuleDelete(ctx context.Context, req *v1.AlertRuleDeleteReq) (*v1.AlertRuleDeleteRes, error) {
-	return &v1.AlertRuleDeleteRes{}, service.Monitor().AlertRuleDelete(ctx, req.Id)
+	return &v1.AlertRuleDeleteRes{}, service.Monitor().AlertRuleDelete(ctx, req.Ids)
 }
 
 func (c *cMonitor) AlertRuleStatus(ctx context.Context, req *v1.AlertRuleStatusReq) (*v1.AlertRuleStatusRes, error) {
-	return &v1.AlertRuleStatusRes{}, service.Monitor().AlertRuleStatus(ctx, req.Id, req.Status)
+	return &v1.AlertRuleStatusRes{}, service.Monitor().AlertRuleStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cMonitor) AlertRuleSilence(ctx context.Context, req *v1.AlertRuleSilenceReq) (*v1.AlertRuleSilenceRes, error) {
@@ -149,11 +150,10 @@ func (c *cMonitor) AlertIncidentResolve(ctx context.Context, req *v1.AlertIncide
 }
 
 func mapMonitorAlertRule(item model.MonitorAlertRuleItem) v1.MonitorAlertRuleItem {
-	return v1.MonitorAlertRuleItem{Id: item.Id, Name: item.Name, Metric: item.Metric, Comparator: item.Comparator,
+	return v1.MonitorAlertRuleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Metric: item.Metric, Comparator: item.Comparator,
 		Threshold: item.Threshold, WindowMinutes: item.WindowMinutes, ConsecutiveHits: item.ConsecutiveHits,
 		CooldownSeconds: item.CooldownSeconds, Channels: item.Channels, Receivers: item.Receivers,
-		SilencedUntil: item.SilencedUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark,
-		CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+		SilencedUntil: item.SilencedUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark}
 }
 
 func mapMonitorAlertIncident(item model.MonitorAlertIncidentItem) v1.MonitorAlertIncidentItem {

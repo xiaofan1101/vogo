@@ -24,8 +24,8 @@ const columns = computed(() => [
   { dataIndex: 'subject', title: $t('operations.queue.subject'), width: 260 },
   { dataIndex: 'retryCount', title: $t('operations.common.retryCount'), width: 100 },
   { dataIndex: 'error', title: $t('operations.common.error'), width: 300 },
-  { dataIndex: 'updatedAt', title: $t('operations.common.updatedAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
+  { dataIndex: 'updatedAt', title: $t('operations.common.updatedAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 

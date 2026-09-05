@@ -173,7 +173,7 @@ func TestMissingSingleRecordsReturnBusinessErrorsPostgres(t *testing.T) {
 			return Cron().RunNow(ctx, missingID)
 		}},
 		{"enable cron", "定时任务不存在", func(ctx context.Context, tx gdb.TX) error {
-			return Cron().SetStatus(ctx, missingID, 1)
+			return Cron().SetStatus(ctx, []int64{missingID}, 1)
 		}},
 		{"export detail", "导出任务不存在", func(ctx context.Context, tx gdb.TX) error {
 			_, err := ExportTask().Detail(ctx, missingID)

@@ -15,7 +15,10 @@ import {
   saveMemberNoticeApi,
   setMemberNoticeStatusApi,
 } from '#/api/member/member';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'TenantMemberNotice' });
 
@@ -60,8 +63,19 @@ const columns = computed(() => [
   { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<MemberApi.NoticeItem>({
+  deleteRequest: deleteMemberNoticeApi,
+  onSuccess: loadData,
+});
 const recipientColumns = computed(() => [
   { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
@@ -223,12 +237,21 @@ onMounted(async () => {
           {{ $t('operations.common.add') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="member:notice:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
         :pagination="pagination"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="
           (page: any) => {

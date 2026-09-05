@@ -15,6 +15,8 @@ import (
 	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -91,7 +93,7 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 	if err = buildModel().
 		Fields(`tp.id, tp.name, tp.code, tp.max_users, tp.max_storage,
 			        COALESCE(tp.monthly_price_cents, 0) AS monthly_price_cents,
-		        tp.status, tp.sort, tp.remark, tp.created_at,
+		        tp.status, tp.sort, tp.remark, tp.created_by, tp.updated_by, tp.created_at, tp.updated_at,
 		        COALESCE(tc.cnt, 0) AS tenant_count`).
 		Order("tp.sort ASC, tp.created_at DESC").
 		Limit(offset, req.PageSize).
@@ -100,6 +102,11 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 	}
 	if result == nil {
 		result = []model.TenantPackageItem{}
+	}
+	if err := audituser.Fill(ctx, consts.DefaultTenantId, result, func(item *model.TenantPackageItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.TenantPackageListOutput{Items: result, Total: total}, nil
@@ -181,6 +188,10 @@ func (s *sTenantPackage) Edit(ctx context.Context, req *model.TenantPackageEditI
 
 // Delete 删除套餐
 func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
+	ids, err := batchids.NormalizeStrings(ids)
+	if err != nil {
+		return err
+	}
 	userId := bizctx.UserID(ctx)
 
 	for _, id := range ids {
@@ -212,13 +223,20 @@ func (s *sTenantPackage) Delete(ctx context.Context, ids []string) error {
 }
 
 // SetStatus 修改套餐状态
-func (s *sTenantPackage) SetStatus(ctx context.Context, id string, status int) error {
+func (s *sTenantPackage) SetStatus(ctx context.Context, ids []string, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return tenantParamError("套餐状态无效")
+	}
+	ids, err := batchids.NormalizeStrings(ids)
+	if err != nil {
+		return err
+	}
 	userId := bizctx.UserID(ctx)
 
 	// 停用时检查是否有关联的启用中租户
 	if status == consts.StatusDisabled {
 		count, err := dbmodel.Public(ctx, dao.Tenant).
-			Where(do.Tenant{PackageId: id, Status: consts.TenantStatusEnabled}).
+			Where(do.Tenant{Status: consts.TenantStatusEnabled}).WhereIn("package_id", ids).
 			Count()
 		if err != nil {
 			return err
@@ -228,14 +246,20 @@ func (s *sTenantPackage) SetStatus(ctx context.Context, id string, status int) e
 		}
 	}
 
-	_, err := dbmodel.Public(ctx, dao.TenantPackage).
-		Where(do.TenantPackage{Id: id}).
+	result, err := dbmodel.Public(ctx, dao.TenantPackage).
+		WhereIn("id", ids).
 		Data(do.TenantPackage{Status: status, UpdatedBy: userId}).
 		Update()
-	if err == nil {
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return tenantParamError("部分套餐不存在")
+	}
+	for _, id := range ids {
 		_ = Audit().RecordPlatform(ctx, "tenant_package", "status", id, nil, map[string]interface{}{"status": status})
 	}
-	return err
+	return nil
 }
 
 // SyncPreview 预览套餐菜单同步影响。

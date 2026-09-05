@@ -34,6 +34,6 @@ func (c *cPost) Delete(ctx context.Context, req *v1.PostDeleteReq) (res *v1.Post
 
 // SetStatus 修改岗位状态
 func (c *cPost) SetStatus(ctx context.Context, req *v1.PostStatusReq) (res *v1.PostStatusRes, err error) {
-	err = service.Post().SetStatus(ctx, req.Id, req.Status)
+	err = service.Post().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.PostStatusRes{}, err
 }

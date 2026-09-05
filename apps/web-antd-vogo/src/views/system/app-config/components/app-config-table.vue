@@ -8,8 +8,13 @@ import {
   deleteAppConfigApi,
   editAppConfigApi,
   getAppConfigListApi,
+  setAppConfigStatusApi,
 } from '#/api/system/app-config';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import { formatJsonConfigValue, validateJsonConfigValue } from './json-value';
 
@@ -56,6 +61,7 @@ const columns = computed(() => [
   { dataIndex: 'valueType', title: $t('system.texts.type'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
 
@@ -66,6 +72,18 @@ const valueTypeOptions = computed(() => [
   { label: 'JSON', value: 'json' },
   { label: $t('system.texts.text'), value: 'text' },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<AppConfigApi.Item>({
+  deleteRequest: deleteAppConfigApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setAppConfigStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -80,6 +98,12 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+}
+
+async function handleStatusChange(record: AppConfigApi.Item, checked: boolean) {
+  await setAppConfigStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('system.texts.operationSuccessful'));
 }
 
 function resetEditForm(record?: AppConfigApi.Item) {
@@ -199,6 +223,18 @@ onMounted(() => {
           {{ $t('system.texts.addConfiguration') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:app-config:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:app-config:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -211,15 +247,18 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'system:app-config:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">

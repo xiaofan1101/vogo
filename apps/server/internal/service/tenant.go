@@ -28,6 +28,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
 	"vogo/utility"
 )
 
@@ -100,7 +101,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	if err = buildModel().
 		Fields(`t.id,t.name,COALESCE(t.system_name,'') AS system_name,t.package_id,
 			COALESCE(tp.name,'') AS package_name,t.schema_mode,t.contact_name,t.contact_phone,
-			t.domain,t.expire_at,t.status,t.sort,t.created_at`).
+			t.domain,t.expire_at,t.status,t.sort,t.created_by,t.updated_by,t.created_at,t.updated_at`).
 		Order("t.sort ASC,t.created_at DESC").
 		Page(req.Page, req.PageSize).
 		Scan(&result); err != nil {
@@ -108,6 +109,11 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 	}
 	if result == nil {
 		result = []model.TenantItem{}
+	}
+	if err := audituser.Fill(ctx, consts.DefaultTenantId, result, func(item *model.TenantItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.TenantListOutput{Items: result, Total: total}, nil

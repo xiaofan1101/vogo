@@ -14,6 +14,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -27,6 +29,7 @@ func Menu() *sMenu {
 
 // menuRow 数据库菜单行
 type menuRow struct {
+	model.AuditInfo
 	Id         int64  `json:"id"`
 	Pid        int64  `json:"pid"`
 	Level      int    `json:"level"`
@@ -44,7 +47,6 @@ type menuRow struct {
 	Status     int    `json:"status"`
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
-	CreatedAt  string `json:"created_at"`
 }
 
 type menuMutationState struct {
@@ -212,7 +214,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 
 	var rows []menuRow
 	if err := dao.AdminMenu.Ctx(ctx).
-		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_at").
+		Fields("id, pid, name, title, path, component, icon, type, auth_code, redirect, hide_in_menu, affix_tab, status, sort, remark, created_by, updated_by, created_at, updated_at").
 		Where(do.AdminMenu{TenantId: tenantId}).
 		Order("sort ASC, id ASC").
 		Scan(&rows); err != nil {
@@ -222,6 +224,7 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 	items := make([]model.MenuListItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, model.MenuListItem{
+			AuditInfo:  row.AuditInfo,
 			Id:         row.Id,
 			Pid:        row.Pid,
 			Name:       row.Name,
@@ -237,8 +240,12 @@ func (s *sMenu) List(ctx context.Context) (model.MenuListOutput, error) {
 			Status:     row.Status,
 			Sort:       row.Sort,
 			Remark:     row.Remark,
-			CreatedAt:  row.CreatedAt,
 		})
+	}
+	if err := audituser.Fill(ctx, tenantId, items, func(item *model.MenuListItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return buildMenuListTree(items, 0), nil
@@ -357,14 +364,9 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
-	menuIds := uniqueInt64s(ids)
-	if len(menuIds) == 0 {
-		return nil
-	}
-	for _, id := range menuIds {
-		if id <= 0 {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单ID无效")
-		}
+	menuIds, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
 	}
 
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -427,6 +429,41 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 		}
 		if affected, _ := result.RowsAffected(); affected != int64(len(menuIds)) {
 			return gerror.New("菜单已被并发删除")
+		}
+		return nil
+	})
+}
+
+// SetStatus 修改菜单状态
+func (s *sMenu) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "菜单状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	requestContext := bizctx.Current(ctx)
+	tenantId := requestContext.TenantID
+	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			current, err := loadMenuMutationStateTx(ctx, tx, tenantId, id)
+			if err != nil {
+				return err
+			}
+			if tenantId != consts.DefaultTenantId && isProtectedPlatformMenuRow(current.AuthCode, current.Path) {
+				return newProtectedPlatformPermissionError()
+			}
+			result, err := dao.AdminMenu.Ctx(ctx).TX(tx).
+				Where(do.AdminMenu{Id: id, TenantId: tenantId}).
+				Data(do.AdminMenu{Status: status, UpdatedBy: requestContext.UserID}).
+				Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.New("菜单已被删除或修改")
+			}
 		}
 		return nil
 	})

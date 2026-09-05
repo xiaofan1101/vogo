@@ -10,6 +10,8 @@ import {
   signAttachmentUrlApi,
   uploadAttachmentApi,
 } from '#/api/system/attachment';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'AttachmentManagement' });
@@ -37,6 +39,16 @@ const columns = computed(() => [
   { dataIndex: 'createdAt', title: $t('system.texts.uploadedAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 150 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<AttachmentApi.Item>({
+  deleteRequest: deleteAttachmentApi,
+  onSuccess: loadData,
+});
 
 /** Format the file size. */
 function formatSize(size: number): string {
@@ -160,6 +172,14 @@ onMounted(() => {
           </a-button>
         </a-upload>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="system:attachment:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -172,6 +192,7 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"

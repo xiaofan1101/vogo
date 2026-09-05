@@ -24,6 +24,7 @@ type TenantMemberListRes struct {
 
 // TenantMemberItem 会员列表项。
 type TenantMemberItem struct {
+	AuditInfo
 	Id                 int64  `json:"id,string"`
 	UserId             string `json:"userId"`
 	Username           string `json:"username"`
@@ -46,7 +47,6 @@ type TenantMemberItem struct {
 	RegisterIp         string `json:"registerIp"`
 	LastLoginAt        string `json:"lastLoginAt"`
 	Remark             string `json:"remark"`
-	CreatedAt          string `json:"createdAt"`
 }
 
 // TenantMemberEditReq 会员编辑请求。
@@ -91,8 +91,8 @@ type TenantMemberDeleteRes struct{}
 // TenantMemberStatusReq 会员状态请求。
 type TenantMemberStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"会员管理" summary:"修改会员状态"`
-	Id     int64 `json:"id" v:"required#会员ID不能为空"`
-	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 type TenantMemberStatusRes struct{}
@@ -132,6 +132,7 @@ type TenantMemberLevelListRes struct {
 }
 
 type TenantMemberLevelItem struct {
+	AuditInfo
 	Id        int64   `json:"id,string"`
 	Name      string  `json:"name"`
 	Code      string  `json:"code"`
@@ -140,7 +141,6 @@ type TenantMemberLevelItem struct {
 	Status    int     `json:"status"`
 	Sort      int     `json:"sort"`
 	Remark    string  `json:"remark"`
-	CreatedAt string  `json:"createdAt"`
 }
 
 type TenantMemberLevelEditReq struct {
@@ -163,6 +163,14 @@ type TenantMemberLevelDeleteReq struct {
 }
 
 type TenantMemberLevelDeleteRes struct{}
+
+type TenantMemberLevelStatusReq struct {
+	g.Meta `path:"/level/status" method:"post" tags:"会员等级" summary:"修改会员等级状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员等级"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type TenantMemberLevelStatusRes struct{}
 
 type TenantMemberPointsAdjustReq struct {
 	g.Meta   `path:"/points/adjust" method:"post" tags:"会员积分" summary:"调整会员积分"`

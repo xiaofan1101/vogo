@@ -43,7 +43,7 @@ func (c *cTenantPackage) Delete(ctx context.Context, req *v1.TenantPackageDelete
 
 // SetStatus 修改套餐状态
 func (c *cTenantPackage) SetStatus(ctx context.Context, req *v1.TenantPackageStatusReq) (res *v1.TenantPackageStatusRes, err error) {
-	err = service.TenantPackage().SetStatus(ctx, req.Id, req.Status)
+	err = service.TenantPackage().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.TenantPackageStatusRes{}, err
 }
 

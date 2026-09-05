@@ -23,6 +23,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -321,6 +322,10 @@ func (s *sGen) Edit(ctx context.Context, in model.GenCodesEditInput) (*model.Gen
 
 // Delete 删除生成配置
 func (s *sGen) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID

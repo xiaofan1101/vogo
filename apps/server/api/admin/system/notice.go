@@ -20,6 +20,7 @@ type NoticeListRes struct {
 
 // NoticeItem 通知公告项
 type NoticeItem struct {
+	AuditInfo
 	Id         int64    `json:"id,string"`
 	Title      string   `json:"title"`
 	Content    string   `json:"content"`
@@ -29,7 +30,6 @@ type NoticeItem struct {
 	Status     int      `json:"status"`
 	Sort       int      `json:"sort"`
 	Remark     string   `json:"remark"`
-	CreatedAt  string   `json:"createdAt"`
 }
 
 // NoticeEditReq 通知公告编辑请求（创建/更新）

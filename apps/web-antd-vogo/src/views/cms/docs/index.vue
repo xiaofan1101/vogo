@@ -13,9 +13,14 @@ import {
   getCmsDocumentListApi,
   saveCmsDocumentApi,
   saveCmsDocumentCategoryApi,
+  setCmsDocumentCategoryStatusApi,
   setCmsDocumentStatusApi,
 } from '#/api/cms/document';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'CmsDocumentCenter' });
 
@@ -59,6 +64,7 @@ const categoryColumns = computed(() => [
   { dataIndex: 'slug', title: $t('operations.docs.slug'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 const documentColumns = computed(() => [
@@ -68,9 +74,31 @@ const documentColumns = computed(() => [
   { dataIndex: 'publishedAt', title: $t('operations.docs.publishedAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
+const {
+  clearSelection: clearCategoryBatchSelection,
+  handleBatchDelete: handleCategoryBatchDelete,
+  handleBatchStatus: handleCategoryBatchStatus,
+  loadingAction: categoryBatchLoadingAction,
+  rowSelection: categoryBatchRowSelection,
+  selectedRowKeys: categoryBatchSelectedRowKeys,
+} = useTableBatchSelection<CmsDocumentApi.CategoryItem>({
+  deleteRequest: deleteCmsDocumentCategoryApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setCmsDocumentCategoryStatusApi(ids, enabled ? 1 : 2),
+});
+const {
+  clearSelection: clearDocumentBatchSelection,
+  handleBatchDelete: handleDocumentBatchDelete,
+  loadingAction: documentBatchLoadingAction,
+  rowSelection: documentBatchRowSelection,
+  selectedRowKeys: documentBatchSelectedRowKeys,
+} = useTableBatchSelection<CmsDocumentApi.DocumentItem>({
+  deleteRequest: deleteCmsDocumentApi,
+  onSuccess: loadData,
+});
 
 async function loadData() {
   loading.value = true;
@@ -119,6 +147,12 @@ function removeCategory(record: CmsDocumentApi.CategoryItem) {
       await loadData();
     },
   });
+}
+
+async function changeCategoryStatus(record: CmsDocumentApi.CategoryItem, checked: boolean) {
+  await setCmsDocumentCategoryStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('operations.common.operationSuccess'));
 }
 
 function editDocument(record?: CmsDocumentApi.DocumentItem) {
@@ -196,23 +230,35 @@ onMounted(loadData);
             >
               {{ $t('operations.common.add') }}
             </a-button>
-</template><a-table
+          </template>
+          <TableBatchActions
+            allow-delete
+            allow-status
+            delete-access-code="cms:doc:delete"
+            :loading-action="categoryBatchLoadingAction"
+            :selected-count="categoryBatchSelectedRowKeys.length"
+            status-access-code="cms:doc:edit"
+            @clear="clearCategoryBatchSelection"
+            @delete="handleCategoryBatchDelete"
+            @disable="handleCategoryBatchStatus(false)"
+            @enable="handleCategoryBatchStatus(true)"
+          />
+          <a-table
             :scroll="{ x: 'max-content' }"
             :columns="categoryColumns"
             :data-source="categories"
             :loading="loading"
             :pagination="false"
+            :row-selection="categoryBatchRowSelection"
             row-key="id"
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'status'">
-                <a-tag :color="record.status === 1 ? 'green' : 'default'">
-                  {{
-                    record.status === 1
-                      ? $t('operations.common.enabled')
-                      : $t('operations.common.disabled')
-                  }}
-                </a-tag>
+                <TableStatusSwitch
+                  v-access:code="'cms:doc:edit'"
+                  :checked="record.status === 1"
+                  :request="(checked: boolean) => changeCategoryStatus(record, checked)"
+                />
 </template><template v-else-if="column.key === 'action'">
                 <a-space>
                   <a-button
@@ -275,12 +321,21 @@ onMounted(loadData);
               {{ $t('operations.docs.addDocument') }}
             </a-button>
           </div>
+          <TableBatchActions
+            allow-delete
+            delete-access-code="cms:doc:delete"
+            :loading-action="documentBatchLoadingAction"
+            :selected-count="documentBatchSelectedRowKeys.length"
+            @clear="clearDocumentBatchSelection"
+            @delete="handleDocumentBatchDelete"
+          />
           <a-table
             :scroll="{ x: 'max-content' }"
             :columns="documentColumns"
             :data-source="documents"
             :loading="loading"
             :pagination="pagination"
+            :row-selection="documentBatchRowSelection"
             row-key="id"
             @change="
               (page: any) => {

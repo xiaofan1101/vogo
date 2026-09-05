@@ -18,6 +18,7 @@ type AppConfigListRes struct {
 
 // AppConfigItem 应用配置项
 type AppConfigItem struct {
+	AuditInfo
 	Id          int64  `json:"id,string"`
 	ConfigKey   string `json:"configKey"`
 	ConfigValue string `json:"configValue"`
@@ -25,7 +26,6 @@ type AppConfigItem struct {
 	Status      int    `json:"status"`
 	Sort        int    `json:"sort"`
 	Remark      string `json:"remark"`
-	CreatedAt   string `json:"createdAt"`
 }
 
 // AppConfigEditReq 应用配置编辑请求
@@ -51,6 +51,16 @@ type AppConfigDeleteReq struct {
 
 // AppConfigDeleteRes 应用配置删除响应
 type AppConfigDeleteRes struct{}
+
+// AppConfigStatusReq 应用配置状态修改请求
+type AppConfigStatusReq struct {
+	g.Meta `path:"/status" method:"post" tags:"应用配置" summary:"修改应用配置状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择应用配置"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+// AppConfigStatusRes 应用配置状态修改响应
+type AppConfigStatusRes struct{}
 
 // AppConfigGetByKeyReq 根据键获取应用配置值请求
 type AppConfigGetByKeyReq struct {

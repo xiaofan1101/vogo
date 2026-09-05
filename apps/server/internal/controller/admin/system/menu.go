@@ -45,3 +45,9 @@ func (c *cMenu) Delete(ctx context.Context, req *v1.MenuDeleteReq) (res *v1.Menu
 	err = service.Menu().Delete(ctx, req.Ids)
 	return &v1.MenuDeleteRes{}, err
 }
+
+// SetStatus 修改菜单状态
+func (c *cMenu) SetStatus(ctx context.Context, req *v1.MenuStatusReq) (res *v1.MenuStatusRes, err error) {
+	err = service.Menu().SetStatus(ctx, req.Ids, req.Status)
+	return &v1.MenuStatusRes{}, err
+}

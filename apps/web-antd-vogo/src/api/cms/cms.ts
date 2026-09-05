@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace CmsApi {
-  export interface CategoryItem {
+  export interface CategoryItem extends AuditInfo {
     id: string;
     pid: string;
     name: string;
@@ -10,7 +12,6 @@ export namespace CmsApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
 
   export interface CategoryEditParams {
@@ -24,7 +25,7 @@ export namespace CmsApi {
     remark?: string;
   }
 
-  export interface ArticleItem {
+  export interface ArticleItem extends AuditInfo {
     id: string;
     categoryId: string;
     categoryName: string;
@@ -40,7 +41,6 @@ export namespace CmsApi {
     seoKeywords: string;
     seoDescription: string;
     publishedAt: string;
-    createdAt: string;
   }
 
   export interface ArticleEditParams {
@@ -59,7 +59,7 @@ export namespace CmsApi {
     seoDescription?: string;
   }
 
-  export interface BlockItem {
+  export interface BlockItem extends AuditInfo {
     id: string;
     pageSlug: string;
     code: string;
@@ -71,10 +71,9 @@ export namespace CmsApi {
     extra: Record<string, any>;
     status: number;
     sort: number;
-    createdAt: string;
   }
 
-  export interface PageItem {
+  export interface PageItem extends AuditInfo {
     id: string;
     title: string;
     slug: string;
@@ -84,7 +83,6 @@ export namespace CmsApi {
     seoKeywords: string;
     seoDescription: string;
     remark: string;
-    createdAt: string;
   }
 
   export interface PageEditParams {
@@ -121,6 +119,10 @@ export async function getCmsCategoryListApi(params: Record<string, any>) {
   );
 }
 
+export function setCmsCategoryStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cms/category/status', { ids, status });
+}
+
 export async function editCmsCategoryApi(data: CmsApi.CategoryEditParams) {
   return requestClient.post('/admin/cms/category/edit', data);
 }
@@ -146,6 +148,14 @@ export async function deleteCmsArticleApi(ids: string[]) {
 
 export async function setCmsArticleStatusApi(id: string, status: number) {
   return requestClient.post('/admin/cms/article/status', { id, status });
+}
+
+export function setCmsPageStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cms/page/status', { ids, status });
+}
+
+export function setCmsBlockStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cms/block/status', { ids, status });
 }
 
 export async function getCmsPageListApi(params: Record<string, any>) {

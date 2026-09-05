@@ -10,8 +10,13 @@ import {
   getTaskEnvironmentOptionsApi,
   type JobCenterApi,
   saveTaskAgentConfigurationApi,
+  setTaskAgentConfigurationStatusApi,
 } from '#/api/job-center';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'TaskCenterConfiguration' });
 
@@ -53,8 +58,19 @@ const columns = computed(() => [
   { dataIndex: 'trustedExecution', title: $t('task-center.configuration.trusted'), width: 130 },
   { dataIndex: 'revision', title: $t('task-center.configuration.revision'), width: 110 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 100 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<JobCenterApi.TaskAgentConfiguration>({
+  onSuccess: loadConfigurations,
+  statusRequest: setTaskAgentConfigurationStatusApi,
+});
 
 async function loadEnvironments() {
   environments.value = (await getTaskEnvironmentOptionsApi()).items;
@@ -73,6 +89,12 @@ async function loadConfigurations() {
   } finally {
     loading.value = false;
   }
+}
+
+async function changeStatus(record: JobCenterApi.TaskAgentConfiguration, checked: boolean) {
+  await setTaskAgentConfigurationStatusApi([record.id], checked);
+  await loadConfigurations();
+  message.success($t('operations.common.operationSuccess'));
 }
 
 function search() {
@@ -164,6 +186,15 @@ onMounted(async () => {
     </a-card>
 
     <a-card>
+      <TableBatchActions
+        allow-status
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="job-center:configuration:manage"
+        @clear="clearBatchSelection"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :columns="columns"
         :data-source="configurations"
@@ -175,7 +206,8 @@ onMounted(async () => {
           showTotal: (total: number) => $t('task-center.common.total', { total }),
           total: pagination.total,
         }"
-        :scroll="{ x: 1150 }"
+        :scroll="{ x: 'max-content' }"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="tableChange"
       >
@@ -200,9 +232,11 @@ onMounted(async () => {
             </a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 'enabled' ? 'green' : 'default'">
-              {{ $t(`task-center.status.${record.status}`) }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'job-center:configuration:manage'"
+              :checked="record.status === 'enabled'"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
           </template>
           <template v-else-if="column.key === 'action'">
             <a-button

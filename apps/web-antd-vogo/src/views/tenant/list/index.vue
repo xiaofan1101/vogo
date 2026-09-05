@@ -12,6 +12,7 @@ import {
   type TenantApi,
 } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import TenantDetail from '../detail/index.vue';
 import TenantEdit from './edit.vue';
@@ -61,7 +62,7 @@ const columns = computed(() => [
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 160 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('tenant.common.sort'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
 ]);
 
@@ -292,7 +293,7 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('tenant.list.total', { total }),
         }"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 'max-content' }"
         row-key="id"
         size="middle"
         @change="handleTableChange"

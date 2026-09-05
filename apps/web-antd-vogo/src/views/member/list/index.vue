@@ -23,7 +23,11 @@ import {
   uploadMemberAvatarApi,
 } from '#/api/member/member';
 import { createExportTaskApi } from '#/api/system/operations';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'TenantMemberList' });
@@ -46,7 +50,6 @@ const avatarPreviewObjectUrl = ref('');
 const pendingAvatarFile = ref<File>();
 const levelList = ref<MemberApi.LevelItem[]>([]);
 const groupList = ref<MemberApi.GroupItem[]>([]);
-const selectedRowKeys = ref<string[]>([]);
 const groupOpen = ref(false);
 const groupSaving = ref(false);
 const selectedGroupId = ref<string>();
@@ -85,9 +88,23 @@ const columns = computed(() => [
   { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
   { dataIndex: 'balance', title: $t('operations.member.balance'), width: 120 },
   { dataIndex: 'lastLoginAt', title: $t('member.list.lastLogin'), width: 180 },
-  { dataIndex: 'status', fixed: 'right' as const, title: $t('member.common.status'), width: 100 },
+  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 340 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedIds,
+  selectedRowKeys,
+} = useTableBatchSelection<MemberApi.MemberItem>({
+  deleteRequest: deleteMemberApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setMemberStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -281,7 +298,7 @@ function handleDelete(record: MemberApi.MemberItem) {
 }
 
 async function handleStatus(record: MemberApi.MemberItem, checked: boolean) {
-  await setMemberStatusApi(record.id, checked ? 1 : 2);
+  await setMemberStatusApi([record.id], checked ? 1 : 2);
   record.status = checked ? 1 : 2;
   message.success($t('member.common.operationSuccess'));
 }
@@ -398,10 +415,10 @@ function handleBulkGroup() {
 async function handleBulkGroupSubmit() {
   groupSaving.value = true;
   try {
-    await setMembersGroupApi(selectedRowKeys.value, selectedGroupId.value);
+    await setMembersGroupApi(selectedIds.value, selectedGroupId.value);
     message.success($t('operations.common.operationSuccess'));
     groupOpen.value = false;
-    selectedRowKeys.value = [];
+    clearBatchSelection();
     await loadData();
   } finally {
     groupSaving.value = false;
@@ -524,6 +541,18 @@ onBeforeUnmount(() => {
           </a-button>
         </div>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="member:tenant-member:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="selectedRowKeys.length"
+        status-access-code="member:tenant-member:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :columns="columns"
         :data-source="dataSource"
@@ -534,11 +563,8 @@ onBeforeUnmount(() => {
           total: pagination.total,
           showSizeChanger: true,
         }"
-        :row-selection="{
-          selectedRowKeys,
-          onChange: (keys: string[]) => (selectedRowKeys = keys),
-        }"
-        :scroll="{ x: 1550 }"
+        :row-selection="batchRowSelection"
+        :scroll="{ x: 'max-content' }"
         row-key="id"
         size="middle"
         @change="handleTableChange"
@@ -556,10 +582,10 @@ onBeforeUnmount(() => {
             <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               v-access:code="'member:tenant-member:status'"
               :checked="record.status === 1"
-              @change="(checked: boolean) => handleStatus(record, checked)"
+              :request="(checked: boolean) => handleStatus(record, checked)"
             />
           </template>
           <template v-else-if="column.key === 'action'">

@@ -18,6 +18,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -122,7 +124,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 	offset := (req.Page - 1) * req.PageSize
 	var result []model.RoleItem
 	if err := buildModel().
-		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_at").
+		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at").
 		Order("r.sort ASC, r.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -137,6 +139,11 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 			return nil, err
 		}
 		result[i].DeptIds = stringifyInt64Slice(deptIds)
+	}
+	if err := audituser.Fill(ctx, tenantId, result, func(item *model.RoleItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.RoleListOutput{Items: result, Total: total}, nil
@@ -316,6 +323,10 @@ func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet
 
 // Delete 删除角色
 func (s *sRole) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -359,28 +370,37 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改角色状态
-func (s *sRole) SetStatus(ctx context.Context, id int64, status int) error {
+func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "角色状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
 
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
-		if err != nil {
-			return err
-		}
-		if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
-			return err
-		}
-		result, err := dao.AdminRole.Ctx(ctx).TX(tx).
-			Where(do.AdminRole{Id: id, TenantId: tenantId}).
-			Data(do.AdminRole{Status: status, UpdatedBy: userId}).
-			Update()
-		if err != nil {
-			return err
-		}
-		if affected, _ := result.RowsAffected(); affected != 1 {
-			return gerror.New("角色已被删除")
+		for _, id := range ids {
+			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
+			if err != nil {
+				return err
+			}
+			if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
+				return err
+			}
+			result, err := dao.AdminRole.Ctx(ctx).TX(tx).
+				Where(do.AdminRole{Id: id, TenantId: tenantId}).
+				Data(do.AdminRole{Status: status, UpdatedBy: userId}).
+				Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.New("角色已被删除")
+			}
 		}
 		return nil
 	})

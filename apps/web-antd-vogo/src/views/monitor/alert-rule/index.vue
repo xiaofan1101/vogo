@@ -12,7 +12,11 @@ import {
   silenceAlertRuleApi,
   testAlertChannelApi,
 } from '#/api/monitor/operations';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'MonitorAlertRule' });
@@ -67,8 +71,21 @@ const columns = computed(() => [
   { dataIndex: 'silencedUntil', title: $t('operations.alert.silencedUntil'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<MonitorOperationsApi.AlertRuleItem>({
+  deleteRequest: deleteAlertRuleApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setAlertRuleStatusApi(ids, enabled ? 1 : 2),
+});
 
 function resetForm() {
   Object.assign(form, {
@@ -152,7 +169,7 @@ async function saveRule() {
 }
 
 async function changeStatus(record: MonitorOperationsApi.AlertRuleItem, checked: boolean) {
-  await setAlertRuleStatusApi(record.id, checked ? 1 : 2);
+  await setAlertRuleStatusApi([record.id], checked ? 1 : 2);
   await loadData();
 }
 
@@ -168,7 +185,7 @@ function removeRule(record: MonitorOperationsApi.AlertRuleItem) {
     content: $t('operations.alert.deleteConfirm', { name: record.name }),
     title: $t('operations.common.confirm'),
     async onOk() {
-      await deleteAlertRuleApi(record.id);
+      await deleteAlertRuleApi([record.id]);
       await loadData();
     },
   });
@@ -234,12 +251,25 @@ onMounted(loadData);
           </a-button>
         </a-space>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="monitor:alert-rule:manage"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="monitor:alert-rule:manage"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
         :pagination="pagination"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="
           (page: any) => {
@@ -259,10 +289,10 @@ onMounted(loadData);
             <div v-for="receiver in record.receivers" :key="receiver">{{ receiver }}</div>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               :checked="record.status === 1"
               v-access:code="'monitor:alert-rule:manage'"
-              @change="changeStatus(record, Boolean($event))"
+              :request="(checked: boolean) => changeStatus(record, checked)"
             />
           </template>
           <template v-else-if="column.key === 'action'">

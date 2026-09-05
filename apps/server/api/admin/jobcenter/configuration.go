@@ -19,6 +19,7 @@ type TaskEnvironmentOptionsRes struct {
 }
 
 type TaskAgentConfigurationItem struct {
+	AuditInfo
 	Id               int64          `json:"id,string"`
 	EnvironmentId    int64          `json:"environmentId,string"`
 	EnvironmentCode  string         `json:"environmentCode"`
@@ -30,7 +31,6 @@ type TaskAgentConfigurationItem struct {
 	Settings         map[string]any `json:"settings"`
 	Revision         int64          `json:"revision,string"`
 	Status           string         `json:"status"`
-	UpdatedAt        string         `json:"updatedAt"`
 }
 
 type TaskAgentConfigurationListReq struct {
@@ -56,3 +56,11 @@ type TaskAgentConfigurationSaveReq struct {
 }
 
 type TaskAgentConfigurationSaveRes struct{}
+
+type TaskAgentConfigurationStatusReq struct {
+	g.Meta  `path:"/agent-configurations/status" method:"post" tags:"任务中心" summary:"启停 Task Agent 配置"`
+	Ids     []int64 `json:"ids" v:"required#请选择 Task Agent 配置"`
+	Enabled bool    `json:"enabled"`
+}
+
+type TaskAgentConfigurationStatusRes struct{}

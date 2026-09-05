@@ -9,13 +9,13 @@ type IdRes struct {
 type EmptyRes struct{}
 
 type AppItem struct {
+	AuditInfo
 	Id          int64  `json:"id,string"`
 	AppId       string `json:"appId"`
 	Name        string `json:"name"`
 	Owner       string `json:"owner"`
 	Description string `json:"description"`
 	Status      int    `json:"status"`
-	CreatedAt   string `json:"createdAt"`
 }
 
 type AppListReq struct {
@@ -45,10 +45,18 @@ type AppSaveRes = IdRes
 
 type AppDeleteReq struct {
 	g.Meta `path:"/apps/delete" method:"post" tags:"配置中心" summary:"删除配置应用"`
-	Id     int64 `json:"id" v:"required#应用 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择配置应用"`
 }
 
 type AppDeleteRes = EmptyRes
+
+type AppStatusReq struct {
+	g.Meta `path:"/apps/status" method:"post" tags:"配置中心" summary:"修改配置应用状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择配置应用"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type AppStatusRes = EmptyRes
 
 type EnvironmentItem struct {
 	Id              int64  `json:"id,string"`
@@ -222,6 +230,7 @@ type NamespaceLinkDeleteReq struct {
 type NamespaceLinkDeleteRes = EmptyRes
 
 type ConfigItem struct {
+	AuditInfo
 	Id         int64  `json:"id,string"`
 	Key        string `json:"key"`
 	Value      string `json:"value"`
@@ -232,7 +241,6 @@ type ConfigItem struct {
 	Sort       int    `json:"sort"`
 	Remark     string `json:"remark"`
 	ChangeType string `json:"changeType"`
-	UpdatedAt  string `json:"updatedAt"`
 }
 
 type ItemListReq struct {
@@ -267,6 +275,14 @@ type ItemDeleteReq struct {
 }
 
 type ItemDeleteRes = EmptyRes
+
+type ItemStatusReq struct {
+	g.Meta `path:"/items/status" method:"post" tags:"配置中心" summary:"修改配置项状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择配置项"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type ItemStatusRes = EmptyRes
 
 type ItemSyncTarget struct {
 	EnvironmentId     int64  `json:"environmentId,string"`
@@ -465,6 +481,7 @@ type StopGrayReq struct {
 type StopGrayRes = EmptyRes
 
 type AccessKeyItem struct {
+	AuditInfo
 	Id              int64    `json:"id,string"`
 	AppId           int64    `json:"appId,string"`
 	AppCode         string   `json:"appCode"`
@@ -477,7 +494,6 @@ type AccessKeyItem struct {
 	Status          int      `json:"status"`
 	ExpiresAt       string   `json:"expiresAt"`
 	LastUsedAt      string   `json:"lastUsedAt"`
-	CreatedAt       string   `json:"createdAt"`
 }
 
 type AccessKeyListReq struct {
@@ -506,15 +522,15 @@ type AccessKeyCreateRes struct {
 
 type AccessKeyStatusReq struct {
 	g.Meta `path:"/access-keys/status" method:"post" tags:"配置中心" summary:"修改接入令牌状态"`
-	Id     int64 `json:"id" v:"required#令牌 ID 不能为空"`
-	Status int   `json:"status" v:"in:1,2#令牌状态无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择接入令牌"`
+	Status int     `json:"status" v:"in:1,2#令牌状态无效"`
 }
 
 type AccessKeyStatusRes = EmptyRes
 
 type AccessKeyDeleteReq struct {
 	g.Meta `path:"/access-keys/delete" method:"post" tags:"配置中心" summary:"删除接入令牌"`
-	Id     int64 `json:"id" v:"required#令牌 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择接入令牌"`
 }
 
 type AccessKeyDeleteRes = EmptyRes

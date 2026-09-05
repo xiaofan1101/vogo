@@ -11,11 +11,14 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
 	coreService "vogo/internal/service"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -174,8 +177,14 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 	}
 	items := make([]jobmodel.JobItem, 0)
 	err = model.Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
-		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,j.updated_at`).
+		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,
+		j.created_by,j.updated_by,j.created_at,j.updated_at`).
 		Order("j.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
+	if err == nil {
+		err = audituser.Fill(ctx, tenantId, items, func(item *jobmodel.JobItem) *coreModel.AuditInfo {
+			return &item.AuditInfo
+		})
+	}
 	return &jobmodel.JobListOutput{Items: items, Total: total}, err
 }
 
@@ -364,100 +373,124 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 	})
 }
 
-func (s *Service) JobDelete(ctx context.Context, id int64) error {
-	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
-	if _, err := ensureJobAccess(ctx, tenantId, id); err != nil {
+func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
 		return err
 	}
-	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		var row struct {
-			Id      int64  `json:"id"`
-			TokenId string `json:"api_token_id"`
-		}
-		model := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_token_id").
-			Where(do.JobDefinition{Id: id, TenantId: tenantId})
-		model, err := applyJobDataScope(txCtx, model, "")
-		if err != nil {
-			return err
-		}
-		if err = optionalScanError(model.LockUpdate().Scan(&row)); err != nil {
-			return err
-		}
-		if row.Id == 0 {
-			return permissionError("任务不存在或无权访问")
-		}
-		active, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).Where(do.JobExecution{TenantId: tenantId, JobId: id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Count()
-		if err != nil {
-			return err
-		}
-		if active > 0 {
-			return businessError("任务仍有未结束执行，不能删除")
-		}
-		jobModel := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId})
-		if _, err = jobModel.Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
-			return err
-		}
-		if _, err = jobModel.Delete(); err != nil {
-			return err
-		}
-		dependencyModel := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where("tenant_id=? AND (parent_job_id=? OR child_job_id=?)", tenantId, id, id)
-		if _, err = dependencyModel.Data(do.JobDependency{DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
-			return err
-		}
-		if _, err = dependencyModel.Delete(); err != nil {
-			return err
-		}
-		if row.TokenId != "" {
-			_, err = dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
-				Where(do.JobTriggerIdentityLocator{TokenId: row.TokenId, TenantId: tenantId}).
-				Data(do.JobTriggerIdentityLocator{Status: "revoked"}).Update()
-		}
-		return err
-	})
-}
-
-func (s *Service) JobStatus(ctx context.Context, id int64, enabled bool) error {
 	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
-	if _, err := ensureJobAccess(ctx, tenantId, id); err != nil {
-		return err
+	for _, id := range ids {
+		if _, err = ensureJobAccess(ctx, tenantId, id); err != nil {
+			return err
+		}
 	}
 	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		var row entity.JobDefinition
-		if err := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
-			Where(do.JobDefinition{Id: id, TenantId: tenantId}).LockUpdate().Scan(&row)); err != nil {
-			return err
-		}
-		if row.Id == 0 {
-			return permissionError("任务不存在或无权访问")
-		}
-		if enabled {
-			configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, row.RuntimeEnvironmentId, true)
+		for _, id := range ids {
+			var row struct {
+				Id      int64  `json:"id"`
+				TokenId string `json:"api_token_id"`
+			}
+			model := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_token_id").
+				Where(do.JobDefinition{Id: id, TenantId: tenantId})
+			model, err = applyJobDataScope(txCtx, model, "")
 			if err != nil {
 				return err
 			}
-			allowed := true
-			if requiresTrustedExecution(row.HandlerType) {
-				var err error
-				allowed, err = coreService.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
-				if err != nil {
+			if err = optionalScanError(model.LockUpdate().Scan(&row)); err != nil {
+				return err
+			}
+			if row.Id == 0 {
+				return permissionError("任务不存在或无权访问")
+			}
+			active, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).Where(do.JobExecution{TenantId: tenantId, JobId: id}).WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Count()
+			if err != nil {
+				return err
+			}
+			if active > 0 {
+				return businessError("任务仍有未结束执行，不能删除")
+			}
+			jobModel := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId})
+			if _, err = jobModel.Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+				return err
+			}
+			if _, err = jobModel.Delete(); err != nil {
+				return err
+			}
+			dependencyModel := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where("tenant_id=? AND (parent_job_id=? OR child_job_id=?)", tenantId, id, id)
+			if _, err = dependencyModel.Data(do.JobDependency{DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+				return err
+			}
+			if _, err = dependencyModel.Delete(); err != nil {
+				return err
+			}
+			if row.TokenId != "" {
+				if _, err = dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
+					Where(do.JobTriggerIdentityLocator{TokenId: row.TokenId, TenantId: tenantId}).
+					Data(do.JobTriggerIdentityLocator{Status: "revoked"}).Update(); err != nil {
 					return err
 				}
 			}
-			if err := validateTrustedJobExecution(row.HandlerType, configuration.TrustedExecution, allowed, true); err != nil {
+		}
+		return nil
+	})
+}
+
+func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	for _, id := range ids {
+		if _, err = ensureJobAccess(ctx, tenantId, id); err != nil {
+			return err
+		}
+	}
+	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			var row entity.JobDefinition
+			if err := optionalScanError(tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).
+				Where(do.JobDefinition{Id: id, TenantId: tenantId}).LockUpdate().Scan(&row)); err != nil {
 				return err
 			}
-		}
-		var next *gtime.Time
-		if enabled && row.ScheduleType != "none" {
-			value, err := NextScheduledAt(ScheduleSpec{Type: row.ScheduleType, CronExpression: row.CronExpression, IntervalSeconds: int64(row.IntervalSeconds), Timezone: row.Timezone}, time.Now())
+			if row.Id == 0 {
+				return permissionError("任务不存在或无权访问")
+			}
+			if enabled {
+				configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, row.RuntimeEnvironmentId, true)
+				if err != nil {
+					return err
+				}
+				allowed := true
+				if requiresTrustedExecution(row.HandlerType) {
+					var err error
+					allowed, err = coreService.Menu().HasAnyAccessCode(txCtx, userId, []string{"job-center:job:script"})
+					if err != nil {
+						return err
+					}
+				}
+				if err := validateTrustedJobExecution(row.HandlerType, configuration.TrustedExecution, allowed, true); err != nil {
+					return err
+				}
+			}
+			var next *gtime.Time
+			if enabled && row.ScheduleType != "none" {
+				value, err := NextScheduledAt(ScheduleSpec{Type: row.ScheduleType, CronExpression: row.CronExpression, IntervalSeconds: int64(row.IntervalSeconds), Timezone: row.Timezone}, time.Now())
+				if err != nil {
+					return err
+				}
+				next = gtime.NewFromTime(value)
+			}
+			result, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).
+				Data(do.JobDefinition{Status: normalizeStatus(enabled), NextTriggerAt: next, UpdatedBy: userId}).Update()
 			if err != nil {
 				return err
 			}
-			next = gtime.NewFromTime(value)
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return permissionError("任务不存在或无权访问")
+			}
 		}
-		_, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).
-			Data(do.JobDefinition{Status: normalizeStatus(enabled), NextTriggerAt: next, UpdatedBy: userId}).Update()
-		return err
+		return nil
 	})
 }
 

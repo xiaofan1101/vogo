@@ -34,7 +34,7 @@ func (c *cDictData) Delete(ctx context.Context, req *v1.DictDataDeleteReq) (res 
 
 // SetStatus 修改字典数据状态
 func (c *cDictData) SetStatus(ctx context.Context, req *v1.DictDataStatusReq) (res *v1.DictDataStatusRes, err error) {
-	err = service.DictData().SetStatus(ctx, req.Id, req.Status)
+	err = service.DictData().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.DictDataStatusRes{}, err
 }
 

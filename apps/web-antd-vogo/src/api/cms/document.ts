@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace CmsDocumentApi {
-  export interface CategoryItem {
+  export interface CategoryItem extends AuditInfo {
     id: string;
     pid: string;
     name: string;
@@ -9,10 +11,9 @@ export namespace CmsDocumentApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
 
-  export interface DocumentItem {
+  export interface DocumentItem extends AuditInfo {
     id: string;
     categoryId: string;
     categoryName: string;
@@ -26,8 +27,6 @@ export namespace CmsDocumentApi {
     seoKeywords: string;
     seoDescription: string;
     publishedAt: string;
-    createdAt: string;
-    updatedAt: string;
   }
 }
 
@@ -51,6 +50,10 @@ export function saveCmsDocumentCategoryApi(data: Partial<CmsDocumentApi.Category
 
 export function deleteCmsDocumentCategoryApi(ids: string[]) {
   return requestClient.post('/admin/cms/doc/category/delete', { ids });
+}
+
+export function setCmsDocumentCategoryStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cms/doc/category/status', { ids, status });
 }
 
 export function getCmsDocumentListApi(params: Record<string, any>) {

@@ -10,6 +10,8 @@ import {
   getCronLogDetailApi,
   retryCronLogApi,
 } from '#/api/system/cron';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'CronLogDrawer' });
@@ -21,7 +23,6 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { default: false });
 const loading = ref(false);
 const dataSource = ref<CronApi.LogItem[]>([]);
-const selectedRowKeys = ref<string[]>([]);
 const detailOpen = ref(false);
 const detail = ref<CronApi.LogItem>();
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
@@ -52,11 +53,22 @@ async function loadData() {
     });
     dataSource.value = data.items;
     pagination.total = data.total;
-    selectedRowKeys.value = [];
+    clearBatchSelection();
   } finally {
     loading.value = false;
   }
 }
+
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<CronApi.LogItem>({
+  deleteRequest: clearCronLogApi,
+  onSuccess: loadData,
+});
 
 function handleTableChange(page: any) {
   pagination.current = page.current;
@@ -81,22 +93,6 @@ function retry(record: CronApi.LogItem) {
     async onOk() {
       await retryCronLogApi(record.id);
       message.success($t('system.texts.taskRetryCompleted'));
-      await loadData();
-    },
-  });
-}
-
-function clearSelectedLogs() {
-  const ids = selectedRowKeys.value;
-  if (ids.length === 0) {
-    return;
-  }
-  Modal.confirm({
-    title: $t('system.texts.cleanUpScheduledTaskLogs'),
-    content: $t('system.texts.deleteTheSelectedArg0Logs', { arg0: ids.length }),
-    async onOk() {
-      await clearCronLogApi(ids);
-      message.success($t('system.texts.scheduledTaskLogsCleanedUp'));
       await loadData();
     },
   });
@@ -141,15 +137,16 @@ watch(
         </a-button>
         <a-button @click="loadData">{{ $t('system.texts.refresh') }}</a-button>
       </a-space>
-      <a-button
-        v-access:code="'system:cron:log-clear'"
-        danger
-        :disabled="selectedRowKeys.length === 0"
-        @click="clearSelectedLogs"
-      >
-        {{ $t('system.texts.deleteSelectedArg0', { arg0: selectedRowKeys.length }) }}
-      </a-button>
     </div>
+
+    <TableBatchActions
+      allow-delete
+      delete-access-code="system:cron:log-clear"
+      :loading-action="batchLoadingAction"
+      :selected-count="batchSelectedRowKeys.length"
+      @clear="clearBatchSelection"
+      @delete="handleBatchDelete"
+    />
 
     <a-table
       :scroll="{ x: 'max-content' }"
@@ -163,10 +160,7 @@ watch(
         showSizeChanger: true,
         showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
       }"
-      :row-selection="{
-        selectedRowKeys,
-        onChange: (keys: string[]) => (selectedRowKeys = keys),
-      }"
+      :row-selection="batchRowSelection"
       row-key="id"
       size="middle"
       @change="handleTableChange"

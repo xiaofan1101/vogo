@@ -23,6 +23,7 @@ type TenantListRes struct {
 
 // TenantItem 租户列表项
 type TenantItem struct {
+	AuditInfo
 	Id           string `json:"id"`
 	Name         string `json:"name"`
 	SystemName   string `json:"systemName"`
@@ -35,7 +36,6 @@ type TenantItem struct {
 	ExpireAt     string `json:"expireAt"`
 	Status       int    `json:"status"`
 	Sort         int    `json:"sort"`
-	CreatedAt    string `json:"createdAt"`
 }
 
 // TenantDetailReq 租户详情请求

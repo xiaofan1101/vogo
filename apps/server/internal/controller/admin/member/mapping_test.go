@@ -24,11 +24,12 @@ func TestMemberMappingPreservesPublicContract(t *testing.T) {
 	}
 
 	response := mapMemberListOutput(&model.MemberListOutput{Items: []model.MemberItem{{
-		Id: 7, UserId: "u1", Username: "alice", Phone: "123", Email: "a@example.com",
+		AuditInfo: model.AuditInfo{CreatedAt: "created"},
+		Id:        7, UserId: "u1", Username: "alice", Phone: "123", Email: "a@example.com",
 		Nickname: "Ali", RealName: "Alice", AvatarAttachmentId: 11, AvatarUrl: "https://example/avatar",
 		Gender: 2, Birthday: "2000-01-02", LevelId: 3, LevelName: "Gold", Points: 99,
 		Status: 1, RegisterAt: "register", RegisterIp: "127.0.0.1", LastLoginAt: "last",
-		Remark: "remark", CreatedAt: "created",
+		Remark: "remark",
 	}}, Total: 1})
 	if response.Total != 1 || len(response.Items) != 1 {
 		t.Fatalf("unexpected member response: %+v", response)

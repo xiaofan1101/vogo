@@ -9,8 +9,13 @@ import {
   getMemberMenuListApi,
   type MemberApi,
   saveMemberGroupApi,
+  setMemberGroupStatusApi,
 } from '#/api/member/member';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'TenantMemberGroup' });
 
@@ -36,9 +41,21 @@ const columns = computed(() => [
   { dataIndex: 'menuIds', title: $t('operations.member.menuPermissions'), width: 260 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 90 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 90 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<MemberApi.GroupItem>({
+  deleteRequest: deleteMemberGroupApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setMemberGroupStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -53,6 +70,12 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+}
+
+async function changeStatus(record: MemberApi.GroupItem, checked: boolean) {
+  await setMemberGroupStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('operations.common.operationSuccess'));
 }
 
 function edit(record?: MemberApi.GroupItem) {
@@ -128,12 +151,25 @@ onMounted(loadData);
           {{ $t('operations.common.add') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="member:group:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="member:group:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
         :pagination="pagination"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="
           (page: any) => {
@@ -145,13 +181,11 @@ onMounted(loadData);
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'menuIds'">{{ record.menuIds.length }}</template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'default'">
-              {{
-                record.status === 1
-                  ? $t('operations.common.enabled')
-                  : $t('operations.common.disabled')
-              }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'member:group:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>

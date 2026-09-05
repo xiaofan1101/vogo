@@ -20,6 +20,7 @@ type TenantPackageListRes struct {
 
 // TenantPackageItem 套餐列表项
 type TenantPackageItem struct {
+	AuditInfo
 	Id                string `json:"id"`
 	Name              string `json:"name"`
 	Code              string `json:"code"`
@@ -30,7 +31,6 @@ type TenantPackageItem struct {
 	Sort              int    `json:"sort"`
 	Remark            string `json:"remark"`
 	TenantCount       int    `json:"tenantCount"`
-	CreatedAt         string `json:"createdAt"`
 }
 
 // TenantPackageDetailReq 套餐详情请求
@@ -85,8 +85,8 @@ type TenantPackageDeleteRes struct{}
 // TenantPackageStatusReq 套餐状态修改请求
 type TenantPackageStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"套餐管理" summary:"修改套餐状态"`
-	Id     string `json:"id" v:"required#套餐ID不能为空"`
-	Status int    `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []string `json:"ids" v:"required#请选择套餐"`
+	Status int      `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 // TenantPackageStatusRes 套餐状态修改响应

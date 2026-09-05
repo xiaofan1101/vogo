@@ -1,7 +1,9 @@
-import { requestClient } from "#/api/request";
+import type { AuditInfo } from '#/api/core/audit';
+
+import { requestClient } from '#/api/request';
 
 export namespace ConfigApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     groupName: string;
     name: string;
@@ -11,7 +13,6 @@ export namespace ConfigApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
   export interface ListParams {
     page?: number;
@@ -35,24 +36,24 @@ export namespace ConfigApi {
 
 /** 获取配置列表 */
 export async function getConfigListApi(params: ConfigApi.ListParams) {
-  return requestClient.get<{ items: ConfigApi.Item[]; total: number }>("/admin/config/list", {
+  return requestClient.get<{ items: ConfigApi.Item[]; total: number }>('/admin/config/list', {
     params,
   });
 }
 
 /** 编辑配置 */
 export async function editConfigApi(data: ConfigApi.EditParams) {
-  return requestClient.post("/admin/config/edit", data);
+  return requestClient.post('/admin/config/edit', data);
 }
 
 /** 删除配置 */
 export async function deleteConfigApi(ids: string[]) {
-  return requestClient.post("/admin/config/delete", { ids });
+  return requestClient.post('/admin/config/delete', { ids });
 }
 
 /** 根据 key 获取配置值 */
 export async function getConfigByKeyApi(key: string) {
-  return requestClient.get<string>("/admin/config/key", {
+  return requestClient.get<string>('/admin/config/key', {
     params: { key },
   });
 }

@@ -42,6 +42,7 @@ func TestAdminApiResponseIDsDoNotSerializeAsJSONNumbers(t *testing.T) {
 		fields []string
 	}{
 		{common.LoginRes{}, []string{"UserId"}},
+		{common.AuditInfo{}, []string{"CreatedBy", "UpdatedBy"}},
 		{system.GetUserInfoRes{}, []string{"UserId"}},
 		{system.UserItem{}, []string{"Id", "DeptId"}},
 		{system.RoleItem{}, []string{"Id"}},

@@ -8,6 +8,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -43,7 +45,7 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 
 	var result []model.DictDataItem
 	if err := buildModel().
-		Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_at").
+		Fields("id,dict_type,label,value,css_class,list_class,is_default,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -51,6 +53,11 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 	}
 	if result == nil {
 		result = []model.DictDataItem{}
+	}
+	if err := audituser.Fill(ctx, tenantIdFromContext(ctx), result, func(item *model.DictDataItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.DictDataListOutput{Items: result, Total: total}, nil
@@ -97,6 +104,10 @@ func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) erro
 
 // Delete 删除字典数据
 func (s *sDictData) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		if _, err := dao.SysDictData.Ctx(ctx).
 			Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
@@ -116,10 +127,14 @@ func (s *sDictData) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改字典数据状态
-func (s *sDictData) SetStatus(ctx context.Context, id int64, status int) error {
-	_, err := dao.SysDictData.Ctx(ctx).
+func (s *sDictData) SetStatus(ctx context.Context, ids []int64, status int) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	_, err = dao.SysDictData.Ctx(ctx).
 		Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
-		Where("id", id).
+		WhereIn("id", ids).
 		Data(do.SysDictData{Status: status, UpdatedBy: userIdFromContext(ctx)}).
 		Update()
 	return err

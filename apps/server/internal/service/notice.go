@@ -16,6 +16,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -48,10 +50,15 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	}
 	result := make([]model.NoticeItem, 0)
 	if err := buildModel().
-		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_at").
+		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC, id DESC").
 		Limit((req.Page-1)*req.PageSize, req.PageSize).
 		Scan(&result); err != nil {
+		return nil, err
+	}
+	if err := audituser.Fill(ctx, tenantIdFromContext(ctx), result, func(item *model.NoticeItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
 		return nil, err
 	}
 	return &model.NoticeListOutput{Items: result, Total: total}, nil
@@ -138,6 +145,10 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 }
 
 func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {

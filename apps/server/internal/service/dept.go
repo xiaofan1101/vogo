@@ -12,6 +12,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -44,20 +46,20 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	}
 
 	var items []struct {
-		Id        int64  `json:"id"`
-		Pid       int64  `json:"pid"`
-		Name      string `json:"name"`
-		Leader    string `json:"leader"`
-		Phone     string `json:"phone"`
-		Email     string `json:"email"`
-		Status    int    `json:"status"`
-		Sort      int    `json:"sort"`
-		Remark    string `json:"remark"`
-		CreatedAt string `json:"created_at"`
+		model.AuditInfo
+		Id     int64  `json:"id"`
+		Pid    int64  `json:"pid"`
+		Name   string `json:"name"`
+		Leader string `json:"leader"`
+		Phone  string `json:"phone"`
+		Email  string `json:"email"`
+		Status int    `json:"status"`
+		Sort   int    `json:"sort"`
+		Remark string `json:"remark"`
 	}
 
 	if err := query.
-		Fields("d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_at").
+		Fields("d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_by, d.updated_by, d.created_at, d.updated_at").
 		Order("d.sort ASC, d.id ASC").
 		Scan(&items); err != nil {
 		return nil, err
@@ -67,6 +69,7 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	flat := make([]model.DeptItem, 0, len(items))
 	for _, item := range items {
 		flat = append(flat, model.DeptItem{
+			AuditInfo: item.AuditInfo,
 			Id:        item.Id,
 			Pid:       item.Pid,
 			Name:      item.Name,
@@ -76,8 +79,12 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 			Status:    item.Status,
 			Sort:      item.Sort,
 			Remark:    item.Remark,
-			CreatedAt: item.CreatedAt,
 		})
+	}
+	if err := audituser.Fill(ctx, tenantId, flat, func(item *model.DeptItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return buildVisibleDeptTree(flat), nil
@@ -158,6 +165,10 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 
 // Delete 删除部门
 func (s *sDept) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
@@ -177,6 +188,35 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 			Delete(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// SetStatus 修改部门状态
+func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部门状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err = checkDeptDataScopeAccess(ctx, id); err != nil {
+			return err
+		}
+	}
+	requestContext := bizctx.Current(ctx)
+	result, err := dao.AdminDept.Ctx(ctx).
+		Where(do.AdminDept{TenantId: requestContext.TenantID}).
+		WhereIn("id", ids).
+		Data(do.AdminDept{Status: status, UpdatedBy: requestContext.UserID}).
+		Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分部门不存在")
 	}
 	return nil
 }

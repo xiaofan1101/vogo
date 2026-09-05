@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace UserApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     username: string;
     realName: string;
@@ -23,7 +25,6 @@ export namespace UserApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
   export interface ListParams {
     page?: number;
@@ -91,8 +92,8 @@ export async function deleteUserApi(ids: string[]) {
 }
 
 /** 设置用户状态 */
-export async function setUserStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/user/status', { id, status });
+export async function setUserStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/user/status', { ids, status });
 }
 
 /** 重置用户密码 */

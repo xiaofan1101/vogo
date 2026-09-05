@@ -29,6 +29,11 @@ func (c *cCms) CategoryDelete(ctx context.Context, req *v1.CmsCategoryDeleteReq)
 	return &v1.CmsCategoryDeleteRes{}, err
 }
 
+func (c *cCms) CategoryStatus(ctx context.Context, req *v1.CmsCategoryStatusReq) (res *v1.CmsCategoryStatusRes, err error) {
+	err = service.Cms().CategoryStatus(ctx, req.Ids, req.Status)
+	return &v1.CmsCategoryStatusRes{}, err
+}
+
 func (c *cCms) ArticleList(ctx context.Context, req *v1.CmsArticleListReq) (res *v1.CmsArticleListRes, err error) {
 	output, err := service.Cms().ArticleList(ctx, mapCmsArticleListInput(req))
 	if err != nil {
@@ -70,6 +75,11 @@ func (c *cCms) PageDelete(ctx context.Context, req *v1.CmsPageDeleteReq) (res *v
 	return &v1.CmsPageDeleteRes{}, err
 }
 
+func (c *cCms) PageStatus(ctx context.Context, req *v1.CmsPageStatusReq) (res *v1.CmsPageStatusRes, err error) {
+	err = service.Cms().PageStatus(ctx, req.Ids, req.Status)
+	return &v1.CmsPageStatusRes{}, err
+}
+
 func (c *cCms) BlockList(ctx context.Context, req *v1.CmsBlockListReq) (res *v1.CmsBlockListRes, err error) {
 	output, err := service.Cms().BlockList(ctx, mapCmsBlockListInput(req))
 	if err != nil {
@@ -86,4 +96,9 @@ func (c *cCms) BlockEdit(ctx context.Context, req *v1.CmsBlockEditReq) (res *v1.
 func (c *cCms) BlockDelete(ctx context.Context, req *v1.CmsBlockDeleteReq) (res *v1.CmsBlockDeleteRes, err error) {
 	err = service.Cms().BlockDelete(ctx, req.Ids)
 	return &v1.CmsBlockDeleteRes{}, err
+}
+
+func (c *cCms) BlockStatus(ctx context.Context, req *v1.CmsBlockStatusReq) (res *v1.CmsBlockStatusRes, err error) {
+	err = service.Cms().BlockStatus(ctx, req.Ids, req.Status)
+	return &v1.CmsBlockStatusRes{}, err
 }

@@ -32,9 +32,15 @@ import {
   saveConfigNamespaceApi,
   saveNamespaceLinkApi,
   searchConfigItemsApi,
+  setConfigAppStatusApi,
+  setConfigItemStatusApi,
   syncConfigItemsApi,
 } from '#/api/config-center';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'ConfigCenterConfig' });
 
@@ -51,7 +57,6 @@ const selectedAppId = ref<string>();
 const selectedEnvironmentId = ref<string>();
 const selectedClusterId = ref<string>();
 const selectedNamespaceId = ref<string>();
-const selectedRowKeys = ref<string[]>([]);
 const keyword = ref('');
 const searchOpen = ref(false);
 const searchResults = ref<ConfigCenterApi.SearchItem[]>([]);
@@ -152,7 +157,7 @@ const appColumns = computed(() => [
     width: 280,
   },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
-  { dataIndex: 'createdAt', title: $t('config-center.common.createdAt'), width: 175 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
 const itemColumns = computed(() => [
@@ -165,8 +170,9 @@ const itemColumns = computed(() => [
   },
   { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
   { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
-  { dataIndex: 'updatedAt', title: $t('config-center.common.updatedAt'), width: 175 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
   { dataIndex: 'sort', title: $t('config-center.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 110 },
 ]);
 const searchColumns = computed(() => [
@@ -176,6 +182,38 @@ const searchColumns = computed(() => [
   { dataIndex: 'key', title: $t('config-center.config.configKey'), width: 210 },
   { dataIndex: 'value', title: $t('config-center.common.value'), ellipsis: true, width: 320 },
 ]);
+
+const {
+  clearSelection: clearAppBatchSelection,
+  handleBatchDelete: handleAppBatchDelete,
+  handleBatchStatus: handleAppBatchStatus,
+  loadingAction: appBatchLoadingAction,
+  rowSelection: appBatchRowSelection,
+  selectedRowKeys: appBatchSelectedRowKeys,
+} = useTableBatchSelection<ConfigCenterApi.App>({
+  deleteRequest: deleteConfigAppApi,
+  onSuccess: loadApps,
+  statusRequest: (ids, enabled) => setConfigAppStatusApi(ids, enabled ? 1 : 2),
+});
+
+const {
+  clearSelection: clearItemBatchSelection,
+  handleBatchDelete: handleItemBatchDelete,
+  handleBatchStatus: handleItemBatchStatus,
+  loadingAction: itemBatchLoadingAction,
+  rowSelection: itemBatchRowSelection,
+  selectedIds: selectedItemIds,
+  selectedRowKeys,
+} = useTableBatchSelection<ConfigCenterApi.Item>({
+  deleteRequest: async (ids) => {
+    if (!selectedNamespaceId.value) return;
+    await deleteConfigItemsApi(selectedNamespaceId.value, ids);
+  },
+  onSuccess: async () => {
+    await Promise.all([loadNamespaces(), loadItems()]);
+  },
+  statusRequest: (ids, enabled) => setConfigItemStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadApps() {
   const data = await getConfigAppsApi({ page: 1, pageSize: 200 });
@@ -205,9 +243,21 @@ async function loadNamespaces() {
 }
 
 async function loadItems() {
-  selectedRowKeys.value = [];
+  clearItemBatchSelection();
   if (!selectedNamespaceId.value) return void (items.value = []);
   items.value = (await getConfigItemsApi(selectedNamespaceId.value)).items;
+}
+
+async function changeAppStatus(record: ConfigCenterApi.App, checked: boolean) {
+  await setConfigAppStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('operations.common.operationSuccess'));
+}
+
+async function changeItemStatus(record: ConfigCenterApi.Item, checked: boolean) {
+  await setConfigItemStatusApi([record.id], checked ? 1 : 2);
+  await Promise.all([loadNamespaces(), loadItems()]);
+  message.success($t('operations.common.operationSuccess'));
 }
 
 function clearWorkspace() {
@@ -219,7 +269,7 @@ function clearWorkspace() {
   selectedEnvironmentId.value = undefined;
   selectedClusterId.value = undefined;
   selectedNamespaceId.value = undefined;
-  selectedRowKeys.value = [];
+  clearItemBatchSelection();
 }
 
 async function loadWorkspaceContext() {
@@ -436,7 +486,7 @@ function removeApp(record?: ConfigCenterApi.App) {
   if (!app) return;
   confirmDelete(
     $t('config-center.config.deleteApplicationConfirm', { name: app.name }),
-    () => deleteConfigAppApi(app.id),
+    () => deleteConfigAppApi([app.id]),
     async () => {
       await loadApps();
       if (selectedAppId.value === app.id) showAppList();
@@ -547,18 +597,6 @@ async function saveItem() {
   );
 }
 
-async function removeSelectedItems() {
-  if (!selectedNamespaceId.value || selectedRowKeys.value.length === 0) return;
-  confirmDelete(
-    $t('config-center.config.deleteSelectedConfirm', { total: selectedRowKeys.value.length }),
-    () => deleteConfigItemsApi(selectedNamespaceId.value!, selectedRowKeys.value),
-    async () => {
-      await loadNamespaces();
-      await loadItems();
-    },
-  );
-}
-
 async function openSync() {
   if (!selectedNamespace.value || items.value.length === 0) return;
   Object.assign(syncForm, {
@@ -588,7 +626,7 @@ async function handleSync() {
   saving.value = true;
   try {
     const result = await syncConfigItemsApi({
-      itemIds: syncForm.itemRange === 'selected' ? selectedRowKeys.value : [],
+      itemIds: syncForm.itemRange === 'selected' ? selectedItemIds.value : [],
       sourceNamespaceId: selectedNamespace.value.id,
       strategy: syncForm.strategy,
       targetClusterIds: syncForm.targetClusterIds,
@@ -726,6 +764,18 @@ onMounted(refreshAll);
         </div>
       </header>
 
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="config-center:app:manage"
+        :loading-action="appBatchLoadingAction"
+        :selected-count="appBatchSelectedRowKeys.length"
+        status-access-code="config-center:app:manage"
+        @clear="clearAppBatchSelection"
+        @delete="handleAppBatchDelete"
+        @disable="handleAppBatchStatus(false)"
+        @enable="handleAppBatchStatus(true)"
+      />
       <a-table
         v-if="apps.length > 0 || loading"
         :columns="appColumns"
@@ -733,8 +783,9 @@ onMounted(refreshAll);
         :data-source="apps"
         :loading="loading"
         :pagination="{ pageSize: 15, showSizeChanger: false }"
+        :row-selection="appBatchRowSelection"
         row-key="id"
-        :scroll="{ x: 1050 }"
+        :scroll="{ x: 'max-content' }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'name'">
@@ -744,13 +795,11 @@ onMounted(refreshAll);
             <span class="font-mono">{{ record.appId }}</span>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'default'">
-              {{
-                record.status === 1
-                  ? $t('config-center.common.enabled')
-                  : $t('config-center.common.disabled')
-              }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'config-center:app:manage'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => changeAppStatus(record, checked)"
+            />
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="app-row-actions">
@@ -1013,30 +1062,30 @@ onMounted(refreshAll);
                 <a-button size="small" type="primary" @click="openItem()">
                   <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
                 </a-button>
-                <a-button
-                  danger
-                  :disabled="selectedRowKeys.length === 0"
-                  size="small"
-                  :title="$t('config-center.config.deleteSelected')"
-                  @click="removeSelectedItems"
-                >
-                  <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
-                </a-button>
               </div>
             </div>
+            <TableBatchActions
+              allow-delete
+              allow-status
+              delete-access-code="config-center:item:edit"
+              :loading-action="itemBatchLoadingAction"
+              :selected-count="selectedRowKeys.length"
+              status-access-code="config-center:item:edit"
+              @clear="clearItemBatchSelection"
+              @delete="handleItemBatchDelete"
+              @disable="handleItemBatchStatus(false)"
+              @enable="handleItemBatchStatus(true)"
+            />
             <a-table
               v-if="items.length > 0 || loading"
               :columns="itemColumns"
               :data-source="items"
               :loading="loading"
               :pagination="false"
-              :row-selection="{
-                selectedRowKeys,
-                onChange: (keys: any[]) => (selectedRowKeys = keys as string[]),
-              }"
+              :row-selection="itemBatchRowSelection"
               row-key="id"
               size="small"
-              :scroll="{ x: 900, y: 'calc(100vh - 320px)' }"
+              :scroll="{ x: 'max-content', y: 'calc(100vh - 320px)' }"
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.dataIndex === 'key'">
@@ -1064,6 +1113,13 @@ onMounted(refreshAll);
                     }}
                   </a-tag>
                   <span v-else>-</span>
+                </template>
+                <template v-else-if="column.dataIndex === 'status'">
+                  <TableStatusSwitch
+                    v-access:code="'config-center:item:edit'"
+                    :checked="record.status === 1"
+                    :request="(checked: boolean) => changeItemStatus(record, checked)"
+                  />
                 </template>
                 <template v-else-if="column.key === 'action'">
                   <a-button size="small" type="link" @click="openItem(record)">

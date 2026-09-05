@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace CronApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     name: string;
     groupName: string;
@@ -12,7 +14,6 @@ export namespace CronApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
   export interface ListParams {
     page?: number;
@@ -72,8 +73,8 @@ export async function deleteCronApi(ids: string[]) {
 }
 
 /** 设置定时任务状态 */
-export async function setCronStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/cron/status', { id, status });
+export async function setCronStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/cron/status', { ids, status });
 }
 
 export async function runCronApi(id: string) {

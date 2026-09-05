@@ -17,7 +17,11 @@ import {
   setPlatformRuntimeEnvironmentStatusApi,
   setRuntimeEnvironmentStatusApi,
 } from '#/api/agent-manager';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'AgentRuntimeEnvironments' });
 
@@ -48,10 +52,33 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('agent-manager.environments.name'), width: 240 },
   { dataIndex: 'code', title: $t('agent-manager.environments.code'), width: 180 },
   { dataIndex: 'nodes', title: $t('agent-manager.environments.nodes'), width: 150 },
-  { dataIndex: 'updatedAt', title: $t('agent-manager.common.updatedAt'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+  selectedRows: batchSelectedRows,
+} = useTableBatchSelection<AgentManagerApi.RuntimeEnvironment>({
+  deleteRequest: (ids) => {
+    if (isPlatformTenant.value) {
+      return deletePlatformRuntimeEnvironmentApi(selectedTenantId.value!, ids);
+    }
+    return deleteRuntimeEnvironmentApi(ids);
+  },
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => {
+    if (isPlatformTenant.value) {
+      return setPlatformRuntimeEnvironmentStatusApi(selectedTenantId.value!, ids, enabled);
+    }
+    return setRuntimeEnvironmentStatusApi(ids, enabled);
+  },
+});
 
 async function loadPlatformTenants() {
   if (!isPlatformTenant.value) return;
@@ -150,9 +177,9 @@ async function save() {
 
 async function changeStatus(item: AgentManagerApi.RuntimeEnvironment, enabled: boolean) {
   if (isPlatformTenant.value) {
-    await setPlatformRuntimeEnvironmentStatusApi(item.tenantId, item.id, enabled);
+    await setPlatformRuntimeEnvironmentStatusApi(item.tenantId, [item.id], enabled);
   } else {
-    await setRuntimeEnvironmentStatusApi(item.id, enabled);
+    await setRuntimeEnvironmentStatusApi([item.id], enabled);
   }
   message.success($t('agent-manager.common.statusChanged'));
   await loadData();
@@ -164,9 +191,9 @@ function remove(item: AgentManagerApi.RuntimeEnvironment) {
     title: $t('agent-manager.environments.delete'),
     async onOk() {
       if (isPlatformTenant.value) {
-        await deletePlatformRuntimeEnvironmentApi(item.tenantId, item.id);
+        await deletePlatformRuntimeEnvironmentApi(item.tenantId, [item.id]);
       } else {
-        await deleteRuntimeEnvironmentApi(item.id);
+        await deleteRuntimeEnvironmentApi([item.id]);
       }
       message.success($t('agent-manager.common.deleted'));
       await loadData();
@@ -246,6 +273,18 @@ onMounted(async () => {
 
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <a-card>
+      <TableBatchActions
+        allow-status
+        :allow-delete="batchSelectedRows.every((record) => !record.isDefault)"
+        delete-access-code="agent-manager:environment:manage"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="agent-manager:environment:manage"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :columns="columns"
         :data-source="items"
@@ -256,7 +295,8 @@ onMounted(async () => {
           showSizeChanger: true,
           total: pagination.total,
         }"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: 'max-content' }"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="tableChange"
       >
@@ -279,18 +319,14 @@ onMounted(async () => {
             {{ record.onlineCount }} / {{ record.nodeCount }}
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 'enabled' ? 'green' : 'default'">
-              {{ $t(`agent-manager.status.${record.status}`) }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'agent-manager:environment:manage'"
+              :checked="record.status === 'enabled'"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="2">
-              <a-switch
-                v-access:code="'agent-manager:environment:manage'"
-                :checked="record.status === 'enabled'"
-                size="small"
-                @change="(checked: boolean) => changeStatus(record, checked)"
-              />
               <a-button
                 v-access:code="'agent-manager:environment:manage'"
                 size="small"

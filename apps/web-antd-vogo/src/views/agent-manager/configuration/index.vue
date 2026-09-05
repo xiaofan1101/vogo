@@ -19,10 +19,15 @@ import {
   saveAgentConfigurationApi,
   saveCertificateAuthorityApi,
   savePlatformGatewayCertificateApi,
+  setAgentConfigurationStatusApi,
   setCertificateAuthorityStatusApi,
   testAgentSecretApi,
 } from '#/api/agent-manager';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import { authMethods, validateSecretSettings } from './secret-setting-options';
 import SecretSettingsEditor from './secret-settings-editor.vue';
@@ -214,6 +219,7 @@ const configurationColumns = computed(() => [
   },
   { dataIndex: 'revision', title: $t('agent-manager.configuration.revision'), width: 100 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 340 },
 ]);
 const authorityColumns = computed(() => [
@@ -223,8 +229,32 @@ const authorityColumns = computed(() => [
   { dataIndex: 'validity', title: $t('agent-manager.ca.validity'), width: 260 },
   { dataIndex: 'privateKeyConfigured', title: $t('agent-manager.ca.privateKey'), width: 130 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
 ]);
+const {
+  clearSelection: clearConfigurationBatchSelection,
+  handleBatchStatus: handleConfigurationBatchStatus,
+  loadingAction: configurationBatchLoadingAction,
+  rowSelection: configurationBatchRowSelection,
+  selectedRowKeys: configurationBatchSelectedRowKeys,
+} = useTableBatchSelection<AgentManagerApi.AgentConfiguration>({
+  onSuccess: loadConfigurations,
+  statusRequest: setAgentConfigurationStatusApi,
+});
+const {
+  clearSelection: clearAuthorityBatchSelection,
+  handleBatchDelete: handleAuthorityBatchDelete,
+  handleBatchStatus: handleAuthorityBatchStatus,
+  loadingAction: authorityBatchLoadingAction,
+  rowSelection: authorityBatchRowSelection,
+  selectedRowKeys: authorityBatchSelectedRowKeys,
+  selectedRows: authorityBatchSelectedRows,
+} = useTableBatchSelection<AgentManagerApi.CertificateAuthority>({
+  deleteRequest: deleteCertificateAuthorityApi,
+  onSuccess: loadAuthorities,
+  statusRequest: setCertificateAuthorityStatusApi,
+});
 
 async function loadEnvironments() {
   environments.value = (await getRuntimeEnvironmentOptionsApi()).items;
@@ -607,9 +637,18 @@ async function saveAuthority() {
 }
 
 async function changeAuthorityStatus(item: AgentManagerApi.CertificateAuthority, enabled: boolean) {
-  await setCertificateAuthorityStatusApi(item.id, enabled);
+  await setCertificateAuthorityStatusApi([item.id], enabled);
   message.success($t('agent-manager.common.statusChanged'));
   await loadAuthorities();
+}
+
+async function changeConfigurationStatus(
+  item: AgentManagerApi.AgentConfiguration,
+  enabled: boolean,
+) {
+  await setAgentConfigurationStatusApi([item.id], enabled);
+  message.success($t('agent-manager.common.statusChanged'));
+  await loadConfigurations();
 }
 
 function removeAuthority(item: AgentManagerApi.CertificateAuthority) {
@@ -617,7 +656,7 @@ function removeAuthority(item: AgentManagerApi.CertificateAuthority) {
     content: $t('agent-manager.ca.deleteConfirm', { name: item.name }),
     title: $t('agent-manager.common.delete'),
     async onOk() {
-      await deleteCertificateAuthorityApi(item.id);
+      await deleteCertificateAuthorityApi([item.id]);
       message.success($t('agent-manager.common.deleted'));
       await loadAuthorities();
     },
@@ -667,12 +706,22 @@ onMounted(async () => {
               @change="configurationEnvironmentChanged"
             />
           </div>
+          <TableBatchActions
+            allow-status
+            :loading-action="configurationBatchLoadingAction"
+            :selected-count="configurationBatchSelectedRowKeys.length"
+            status-access-code="agent-manager:configuration:manage"
+            @clear="clearConfigurationBatchSelection"
+            @disable="handleConfigurationBatchStatus(false)"
+            @enable="handleConfigurationBatchStatus(true)"
+          />
           <a-table
             :columns="configurationColumns"
             :data-source="configurations"
             :loading="loading"
             :pagination="configurationPagination"
-            :scroll="{ x: 1250 }"
+            :scroll="{ x: 'max-content' }"
+            :row-selection="configurationBatchRowSelection"
             row-key="id"
             @change="configurationTableChange"
           >
@@ -694,9 +743,11 @@ onMounted(async () => {
                 }}
               </template>
               <template v-else-if="column.dataIndex === 'status'">
-                <a-tag :color="record.status === 'enabled' ? 'green' : 'default'">
-                  {{ $t(`agent-manager.status.${record.status}`) }}
-                </a-tag>
+                <TableStatusSwitch
+                  v-access:code="'agent-manager:configuration:manage'"
+                  :checked="record.status === 'enabled'"
+                  :request="(checked: boolean) => changeConfigurationStatus(record, checked)"
+                />
               </template>
               <template v-else-if="column.key === 'action'">
                 <a-space :size="2">
@@ -761,12 +812,30 @@ onMounted(async () => {
               {{ $t('agent-manager.ca.add') }}
             </a-button>
           </div>
+          <TableBatchActions
+            allow-delete
+            :allow-disable="
+              authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
+            "
+            :allow-enable="
+              authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
+            "
+            delete-access-code="agent-manager:ca:manage"
+            :loading-action="authorityBatchLoadingAction"
+            :selected-count="authorityBatchSelectedRowKeys.length"
+            status-access-code="agent-manager:ca:manage"
+            @clear="clearAuthorityBatchSelection"
+            @delete="handleAuthorityBatchDelete"
+            @disable="handleAuthorityBatchStatus(false)"
+            @enable="handleAuthorityBatchStatus(true)"
+          />
           <a-table
             :columns="authorityColumns"
             :data-source="authorities"
             :loading="loading"
             :pagination="authorityPagination"
-            :scroll="{ x: 1400 }"
+            :scroll="{ x: 'max-content' }"
+            :row-selection="authorityBatchRowSelection"
             row-key="id"
             @change="authorityTableChange"
           >
@@ -792,18 +861,18 @@ onMounted(async () => {
                 </a-tag>
               </template>
               <template v-else-if="column.dataIndex === 'status'">
-                <a-tag :color="record.status === 'enabled' ? 'green' : 'default'">
+                <TableStatusSwitch
+                  v-if="record.status !== 'revoked'"
+                  v-access:code="'agent-manager:ca:manage'"
+                  :checked="record.status === 'enabled'"
+                  :request="(checked: boolean) => changeAuthorityStatus(record, checked)"
+                />
+                <a-tag v-else color="red">
                   {{ $t(`agent-manager.status.${record.status}`) }}
                 </a-tag>
               </template>
               <template v-else-if="column.key === 'action'">
                 <a-space :size="2">
-                  <a-switch
-                    v-access:code="'agent-manager:ca:manage'"
-                    :checked="record.status === 'enabled'"
-                    size="small"
-                    @change="(checked: boolean) => changeAuthorityStatus(record, checked)"
-                  />
                   <a-button
                     v-access:code="'agent-manager:ca:manage'"
                     size="small"

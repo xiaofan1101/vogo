@@ -8,6 +8,7 @@ type PageReq struct {
 }
 
 type RuntimeEnvironmentItem struct {
+	AuditInfo
 	Id          int64  `json:"id,string"`
 	TenantId    string `json:"tenantId"`
 	Code        string `json:"code"`
@@ -17,7 +18,6 @@ type RuntimeEnvironmentItem struct {
 	Status      string `json:"status"`
 	NodeCount   int    `json:"nodeCount"`
 	OnlineCount int    `json:"onlineCount"`
-	UpdatedAt   string `json:"updatedAt"`
 }
 
 type RuntimeEnvironmentListReq struct {
@@ -62,14 +62,14 @@ type RuntimeEnvironmentSaveRes struct {
 
 type RuntimeEnvironmentStatusReq struct {
 	g.Meta  `path:"/environments/status" method:"post" tags:"Agent 管理" summary:"启停运行环境"`
-	Id      int64 `json:"id,string" v:"required#运行环境 ID 不能为空"`
-	Enabled bool  `json:"enabled"`
+	Ids     []int64 `json:"ids" v:"required#请选择运行环境"`
+	Enabled bool    `json:"enabled"`
 }
 type RuntimeEnvironmentStatusRes struct{}
 
 type RuntimeEnvironmentDeleteReq struct {
 	g.Meta `path:"/environments/delete" method:"post" tags:"Agent 管理" summary:"删除运行环境"`
-	Id     int64 `json:"id,string" v:"required#运行环境 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择运行环境"`
 }
 type RuntimeEnvironmentDeleteRes struct{}
 
@@ -116,17 +116,17 @@ type PlatformRuntimeEnvironmentSaveRes struct {
 
 type PlatformRuntimeEnvironmentStatusReq struct {
 	g.Meta   `path:"/environments/status" method:"post" tags:"Agent 管理" summary:"平台启停运行环境"`
-	TenantId string `json:"tenantId" v:"required#请选择租户"`
-	Id       int64  `json:"id,string" v:"required#运行环境 ID 不能为空"`
-	Enabled  bool   `json:"enabled"`
+	TenantId string  `json:"tenantId" v:"required#请选择租户"`
+	Ids      []int64 `json:"ids" v:"required#请选择运行环境"`
+	Enabled  bool    `json:"enabled"`
 }
 
 type PlatformRuntimeEnvironmentStatusRes struct{}
 
 type PlatformRuntimeEnvironmentDeleteReq struct {
 	g.Meta   `path:"/environments/delete" method:"post" tags:"Agent 管理" summary:"平台删除运行环境"`
-	TenantId string `json:"tenantId" v:"required#请选择租户"`
-	Id       int64  `json:"id,string" v:"required#运行环境 ID 不能为空"`
+	TenantId string  `json:"tenantId" v:"required#请选择租户"`
+	Ids      []int64 `json:"ids" v:"required#请选择运行环境"`
 }
 
 type PlatformRuntimeEnvironmentDeleteRes struct{}

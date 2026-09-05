@@ -22,10 +22,13 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	"vogo/internal/security/agentsecret"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -90,13 +93,19 @@ func (s *Service) CertificateAuthorityList(ctx context.Context, input agentmodel
 	items := make([]agentmodel.CertificateAuthorityItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, agentmodel.CertificateAuthorityItem{
+			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
 			Name: row.Name, CertificatePem: row.CertificatePem, Fingerprint: row.Fingerprint,
 			SerialNumber: row.SerialNumber, NotBefore: formatDBTime(row.NotBefore), NotAfter: formatDBTime(row.NotAfter),
 			Status: row.Status, PrivateKeyConfigured: row.PrivateKeyCiphertext != nil && strings.TrimSpace(row.PrivateKeyCiphertext.String()) != "",
-			UpdatedAt: formatDBTime(row.UpdatedAt),
 		})
+	}
+	if err := audituser.Fill(ctx, tenantID, items, func(item *agentmodel.CertificateAuthorityItem) *coreModel.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &agentmodel.CertificateAuthorityListOutput{Items: items, Total: total}, nil
 }
@@ -212,7 +221,8 @@ func (s *Service) CertificateAuthorityStatus(ctx context.Context, input agentmod
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	if err := ensurePositiveID(input.Id, "CA ID"); err != nil {
+	ids, err := batchids.NormalizeInt64(input.Ids)
+	if err != nil {
 		return err
 	}
 	tenantID := tenantIDFromContext(ctx)
@@ -221,56 +231,65 @@ func (s *Service) CertificateAuthorityStatus(ctx context.Context, input agentmod
 		status = "enabled"
 	}
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		var row entity.AgentCertificateAuthority
-		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
-			return err
-		}
-		if row.Id == 0 || row.Status == "revoked" {
-			return adminBusinessError("CA 不存在或已撤销")
-		}
-		if row.Status == "enabled" && status == "disabled" {
-			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
+		for _, id := range ids {
+			var row entity.AgentCertificateAuthority
+			if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+				Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
+				return err
+			}
+			if row.Id == 0 || row.Status == "revoked" {
+				return adminBusinessError("CA 不存在或已撤销")
+			}
+			if row.Status == "enabled" && status == "disabled" {
+				if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+				Where(do.AgentCertificateAuthority{Id: row.Id, TenantId: tenantID}).
+				Data(do.AgentCertificateAuthority{Status: status, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
 				return err
 			}
 		}
-		_, err := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: row.Id, TenantId: tenantID}).
-			Data(do.AgentCertificateAuthority{Status: status, UpdatedBy: userIDFromContext(ctx)}).Update()
-		return err
+		return nil
 	})
 }
 
-func (s *Service) CertificateAuthorityDelete(ctx context.Context, id int64) error {
+func (s *Service) CertificateAuthorityDelete(ctx context.Context, ids []int64) error {
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	if err := ensurePositiveID(id, "CA ID"); err != nil {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
 		return err
 	}
 	tenantID := tenantIDFromContext(ctx)
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		var row entity.AgentCertificateAuthority
-		if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
-			return err
+		for _, id := range ids {
+			var row entity.AgentCertificateAuthority
+			if err := normalizeOptionalScan(tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+				Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
+				return err
+			}
+			if row.Id == 0 {
+				return adminBusinessError("CA 不存在")
+			}
+			if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
+				return err
+			}
+			userID := userIDFromContext(ctx)
+			model := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
+				Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID})
+			if _, err := model.Data(do.AgentCertificateAuthority{
+				Status: "revoked", DeletedBy: userID, UpdatedBy: userID,
+			}).Update(); err != nil {
+				return err
+			}
+			if _, err := model.Delete(); err != nil {
+				return err
+			}
 		}
-		if row.Id == 0 {
-			return adminBusinessError("CA 不存在")
-		}
-		if err := ensureCertificateAuthorityCanDeactivate(txCtx, tx, tenantID, row.Id); err != nil {
-			return err
-		}
-		userID := userIDFromContext(ctx)
-		model := tx.Model(dao.AgentCertificateAuthority.Table()).Ctx(txCtx).
-			Where(do.AgentCertificateAuthority{Id: id, TenantId: tenantID})
-		if _, err := model.Data(do.AgentCertificateAuthority{
-			Status: "revoked", DeletedBy: userID, UpdatedBy: userID,
-		}).Update(); err != nil {
-			return err
-		}
-		_, err := model.Delete()
-		return err
+		return nil
 	})
 }
 

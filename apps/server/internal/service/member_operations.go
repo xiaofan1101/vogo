@@ -22,6 +22,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -75,8 +77,17 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 			for _, value := range values {
 				menuIds = append(menuIds, value.Int64())
 			}
-			output.Items = append(output.Items, model.MemberGroupItem{Id: row.Id, Name: row.Name, Code: row.Code,
-				Status: row.Status, Sort: row.Sort, Remark: row.Remark, MenuIds: menuIds, CreatedAt: formatGTime(row.CreatedAt)})
+			output.Items = append(output.Items, model.MemberGroupItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+					CreatedAt: formatGTime(row.CreatedAt), UpdatedAt: formatGTime(row.UpdatedAt)},
+				Id: row.Id, Name: row.Name, Code: row.Code, Status: row.Status, Sort: row.Sort,
+				Remark: row.Remark, MenuIds: menuIds,
+			})
+		}
+		if err := audituser.FillTx(ctx, tx, tenantId, output.Items, func(item *model.MemberGroupItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -143,6 +154,10 @@ func (s *sMember) GroupSave(ctx context.Context, input *model.MemberGroupSaveInp
 }
 
 func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {
@@ -176,6 +191,27 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 		}
 		return nil
 	})
+}
+
+func (s *sMember) GroupStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return memberOperationInputError("会员分组状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	result, err := dao.TenantMemberGroup.Ctx(ctx).
+		Where(do.TenantMemberGroup{TenantId: tenantId}).WhereIn("id", ids).
+		Data(do.TenantMemberGroup{Status: status, UpdatedBy: userIdFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return memberOperationInputError("部分会员分组不存在")
+	}
+	return nil
 }
 
 func (s *sMember) SetGroup(ctx context.Context, memberIds []int64, groupId int64) error {
@@ -212,9 +248,17 @@ func (s *sMember) MenuList(ctx context.Context) ([]model.MemberMenuItem, error) 
 			return err
 		}
 		for _, row := range rows {
-			items = append(items, model.MemberMenuItem{Id: row.Id, Pid: row.Pid, Name: row.Name, Path: row.Path, Icon: row.Icon,
+			items = append(items, model.MemberMenuItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+					CreatedAt: formatGTime(row.CreatedAt), UpdatedAt: formatGTime(row.UpdatedAt)},
+				Id: row.Id, Pid: row.Pid, Name: row.Name, Path: row.Path, Icon: row.Icon,
 				MenuType: row.MenuType, External: row.External, Status: row.Status, Sort: row.Sort, Remark: row.Remark,
-				CreatedAt: formatGTime(row.CreatedAt)})
+			})
+		}
+		if err := audituser.FillTx(ctx, tx, tenantId, items, func(item *model.MemberMenuItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -312,6 +356,10 @@ func (s *sMember) MenuSave(ctx context.Context, input *model.MemberMenuSaveInput
 }
 
 func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {
@@ -345,6 +393,27 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 		}
 		return nil
 	})
+}
+
+func (s *sMember) MenuStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return memberOperationInputError("会员菜单状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantId := tenantIdFromContext(ctx)
+	result, err := dao.TenantMemberMenu.Ctx(ctx).
+		Where(do.TenantMemberMenu{TenantId: tenantId}).WhereIn("id", ids).
+		Data(do.TenantMemberMenu{Status: status, UpdatedBy: userIdFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return memberOperationInputError("部分会员菜单不存在")
+	}
+	return nil
 }
 
 func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceAdjustInput) error {
@@ -479,10 +548,19 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 			return err
 		}
 		for _, row := range rows {
-			output.Items = append(output.Items, model.MemberNoticeItem{Id: row.Id, Title: row.Title, Content: row.Content,
-				TargetType: row.TargetType, TargetIds: int64sFromJSON(row.TargetIds), Status: row.Status,
+			output.Items = append(output.Items, model.MemberNoticeItem{
+				AuditInfo: model.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+					CreatedAt: formatGTime(row.CreatedAt), UpdatedAt: formatGTime(row.UpdatedAt)},
+				Id: row.Id, Title: row.Title, Content: row.Content, TargetType: row.TargetType,
+				TargetIds: int64sFromJSON(row.TargetIds), Status: row.Status,
 				PublishedAt: formatGTime(row.PublishedAt), Sort: row.Sort, Remark: row.Remark,
-				RecipientCount: row.RecipientCount, ReadCount: row.ReadCount, CreatedAt: formatGTime(row.CreatedAt), UpdatedAt: formatGTime(row.UpdatedAt)})
+				RecipientCount: row.RecipientCount, ReadCount: row.ReadCount,
+			})
+		}
+		if err := audituser.FillTx(ctx, tx, tenantId, output.Items, func(item *model.MemberNoticeItem) *model.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -605,6 +683,10 @@ func syncMemberNoticeRecipientsTx(ctx context.Context, tx gdb.TX, tenantId strin
 }
 
 func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {

@@ -12,13 +12,13 @@ type ConfigCenterAppListInput struct {
 }
 
 type ConfigCenterAppItem struct {
+	AuditInfo
 	Id          int64
 	AppId       string
 	Name        string
 	Owner       string
 	Description string
 	Status      int
-	CreatedAt   string
 }
 
 type ConfigCenterAppListOutput struct {
@@ -122,6 +122,7 @@ type ConfigCenterNamespaceLinkSaveInput struct {
 }
 
 type ConfigCenterItem struct {
+	AuditInfo
 	Id         int64
 	Key        string
 	Value      string
@@ -132,7 +133,6 @@ type ConfigCenterItem struct {
 	Sort       int
 	Remark     string
 	ChangeType string
-	UpdatedAt  string
 }
 
 type ConfigCenterItemSaveInput struct {
@@ -287,6 +287,7 @@ type ConfigCenterRollbackInput struct {
 }
 
 type ConfigCenterAccessKeyItem struct {
+	AuditInfo
 	Id              int64
 	AppId           int64
 	AppCode         string
@@ -299,7 +300,6 @@ type ConfigCenterAccessKeyItem struct {
 	Status          int
 	ExpiresAt       string
 	LastUsedAt      string
-	CreatedAt       string
 }
 
 type ConfigCenterAccessKeyCreateInput struct {

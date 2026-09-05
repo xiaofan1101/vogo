@@ -3,6 +3,7 @@ package jobcenter
 import "github.com/gogf/gf/v2/frame/g"
 
 type AlertRuleItem struct {
+	AuditInfo
 	Id              int64    `json:"id,string"`
 	Name            string   `json:"name"`
 	JobId           int64    `json:"jobId,string"`
@@ -12,7 +13,6 @@ type AlertRuleItem struct {
 	Receivers       []string `json:"receivers"`
 	CooldownSeconds int      `json:"cooldownSeconds"`
 	Status          string   `json:"status"`
-	UpdatedAt       string   `json:"updatedAt"`
 }
 
 type AlertRuleListReq struct {
@@ -44,15 +44,15 @@ type AlertRuleSaveRes = IdRes
 
 type AlertRuleDeleteReq struct {
 	g.Meta `path:"/alert-rules/delete" method:"post" tags:"任务中心" summary:"删除告警规则"`
-	Id     int64 `json:"id,string" v:"required#告警规则 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择告警规则"`
 }
 
 type AlertRuleDeleteRes = EmptyRes
 
 type AlertRuleStatusReq struct {
 	g.Meta  `path:"/alert-rules/status" method:"post" tags:"任务中心" summary:"启停告警规则"`
-	Id      int64 `json:"id,string" v:"required#告警规则 ID 不能为空"`
-	Enabled bool  `json:"enabled"`
+	Ids     []int64 `json:"ids" v:"required#请选择告警规则"`
+	Enabled bool    `json:"enabled"`
 }
 
 type AlertRuleStatusRes = EmptyRes

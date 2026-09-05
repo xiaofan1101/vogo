@@ -12,6 +12,8 @@ import {
   getGenSelectsApi,
   getGenTableListApi,
 } from '#/api/dev/gen';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'CodeGenerator' });
@@ -31,7 +33,6 @@ const selects = ref<GenApi.SelectsData>({
 // List state
 const loading = ref(false);
 const dataSource = ref<GenApi.CodesItem[]>([]);
-const selectedRowKeys = ref<string[]>([]);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -72,6 +73,17 @@ async function loadData() {
   }
 }
 
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<GenApi.CodesItem>({
+  deleteRequest: deleteGenCodesApi,
+  onSuccess: loadData,
+});
+
 function handleTableChange(pag: any) {
   pagination.current = pag.current;
   pagination.pageSize = pag.pageSize;
@@ -105,24 +117,6 @@ function handleDelete(record: GenApi.CodesItem) {
     async onOk() {
       await deleteGenCodesApi([record.id]);
       message.success($t('dev.texts.deletedSuccessfully'));
-      await loadData();
-    },
-  });
-}
-
-/** Delete selected generator records. */
-function handleBatchDelete() {
-  if (selectedRowKeys.value.length === 0) {
-    message.warning($t('dev.texts.selectRecordsToDeleteFirst'));
-    return;
-  }
-  Modal.confirm({
-    content: $t('dev.texts.deleteTheSelectedArg0Records', { arg0: selectedRowKeys.value.length }),
-    title: $t('dev.texts.confirmBulkDeletion'),
-    async onOk() {
-      await deleteGenCodesApi(selectedRowKeys.value);
-      message.success($t('dev.texts.deletedSuccessfully'));
-      selectedRowKeys.value = [];
       await loadData();
     },
   });
@@ -291,11 +285,16 @@ onMounted(async () => {
           <a-button type="primary" @click="openCreateModal">
             {{ $t('dev.texts.generateNow') }}
           </a-button>
-          <a-button danger @click="handleBatchDelete">
-            {{ $t('dev.texts.deleteSelected') }}
-          </a-button>
         </a-space>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="dev:gen:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :columns="columns"
         :data-source="dataSource"
@@ -307,10 +306,7 @@ onMounted(async () => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('dev.texts.arg0Items', { arg0: total }),
         }"
-        :row-selection="{
-          selectedRowKeys,
-          onChange: (keys: string[]) => (selectedRowKeys = keys),
-        }"
+        :row-selection="batchRowSelection"
         :scroll="{ x: 1100 }"
         row-key="id"
         size="middle"

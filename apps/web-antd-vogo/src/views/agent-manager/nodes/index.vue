@@ -15,7 +15,11 @@ import {
   getRuntimeEnvironmentOptionsApi,
   setAgentNodeStatusApi,
 } from '#/api/agent-manager';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'AgentNodes' });
 
@@ -59,6 +63,7 @@ const columns = computed(() => [
   { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 150 },
   { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.lastSeen'), width: 190 },
   { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 210 },
 ]);
 const channelColumns = computed(() => [
@@ -68,6 +73,19 @@ const channelColumns = computed(() => [
   { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.channelLastSeen'), width: 190 },
   { dataIndex: 'remoteAddress', title: $t('agent-manager.nodes.remoteAddress'), width: 220 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+  selectedRows: batchSelectedRows,
+} = useTableBatchSelection<AgentManagerApi.AgentNode>({
+  deleteRequest: deleteAgentNodeApi,
+  onSuccess: loadData,
+  statusRequest: setAgentNodeStatusApi,
+});
 
 function connectionFor(node: AgentManagerApi.AgentNode) {
   return connectionMap.value.get(
@@ -140,7 +158,7 @@ function tableChange(page: { current: number; pageSize: number }) {
 }
 
 async function changeStatus(node: AgentManagerApi.AgentNode, enabled: boolean) {
-  await setAgentNodeStatusApi(node.id, enabled);
+  await setAgentNodeStatusApi([node.id], enabled);
   message.success($t('agent-manager.common.statusChanged'));
   await loadData();
 }
@@ -173,7 +191,7 @@ function remove(node: AgentManagerApi.AgentNode) {
     content: $t('agent-manager.nodes.deleteConfirm', { name: node.name || node.agentId }),
     title: $t('agent-manager.common.delete'),
     async onOk() {
-      await deleteAgentNodeApi(node.id);
+      await deleteAgentNodeApi([node.id]);
       message.success($t('agent-manager.common.deleted'));
       await loadData();
     },
@@ -241,6 +259,23 @@ onMounted(async () => {
 
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <a-card>
+      <TableBatchActions
+        allow-delete
+        :allow-disable="
+          batchSelectedRows.every((record) => !['pending', 'revoked'].includes(record.status))
+        "
+        :allow-enable="
+          batchSelectedRows.every((record) => !['pending', 'revoked'].includes(record.status))
+        "
+        delete-access-code="agent-manager:node:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="agent-manager:node:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :columns="columns"
         :data-source="items"
@@ -251,7 +286,8 @@ onMounted(async () => {
           showSizeChanger: true,
           total: pagination.total,
         }"
-        :scroll="{ x: 1900 }"
+        :scroll="{ x: 'max-content' }"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="tableChange"
       >
@@ -304,7 +340,13 @@ onMounted(async () => {
             <span v-else>-</span>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="statusColor(record.status)">
+            <TableStatusSwitch
+              v-if="!['pending', 'revoked'].includes(record.status)"
+              v-access:code="'agent-manager:node:status'"
+              :checked="record.status !== 'disabled'"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
+            <a-tag v-else :color="statusColor(record.status)">
               {{ $t(`agent-manager.status.${record.status}`) }}
             </a-tag>
           </template>
@@ -313,13 +355,6 @@ onMounted(async () => {
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="2">
-              <a-switch
-                v-if="!['pending', 'revoked'].includes(record.status)"
-                v-access:code="'agent-manager:node:status'"
-                :checked="record.status !== 'disabled'"
-                size="small"
-                @change="(checked: boolean) => changeStatus(record, checked)"
-              />
               <a-button
                 v-if="record.status === 'pending'"
                 v-access:code="'agent-manager:node:approve'"

@@ -38,6 +38,11 @@ func (c *cCms) DocumentCategoryDelete(ctx context.Context, req *v1.CmsDocumentCa
 	return &v1.CmsDocumentCategoryDeleteRes{}, err
 }
 
+func (c *cCms) DocumentCategoryStatus(ctx context.Context, req *v1.CmsDocumentCategoryStatusReq) (*v1.CmsDocumentCategoryStatusRes, error) {
+	err := service.Cms().DocumentCategoryStatus(ctx, req.Ids, req.Status)
+	return &v1.CmsDocumentCategoryStatusRes{}, err
+}
+
 func (c *cCms) DocumentList(ctx context.Context, req *v1.CmsDocumentListReq) (*v1.CmsDocumentListRes, error) {
 	output, err := service.Cms().DocumentList(ctx, &model.CmsArticleListInput{
 		Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, CategoryId: req.CategoryId, Status: req.Status,

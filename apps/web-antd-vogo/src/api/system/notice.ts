@@ -1,10 +1,12 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { preferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 
 import { apiBaseURL, requestClient } from '#/api/request';
 
 export namespace NoticeApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     title: string;
     content: string;
@@ -14,7 +16,6 @@ export namespace NoticeApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
   export interface ListParams {
     page?: number;

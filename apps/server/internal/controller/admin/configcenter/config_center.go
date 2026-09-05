@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/configcenter"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	configService "vogo/internal/service/configcenter"
 )
@@ -22,7 +23,7 @@ func (c *cConfigCenter) AppList(ctx context.Context, req *v1.AppListReq) (*v1.Ap
 	}
 	items := make([]v1.AppItem, 0, len(data.Items))
 	for _, item := range data.Items {
-		items = append(items, v1.AppItem{Id: item.Id, AppId: item.AppId, Name: item.Name, Owner: item.Owner, Description: item.Description, Status: item.Status, CreatedAt: item.CreatedAt})
+		items = append(items, v1.AppItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, AppId: item.AppId, Name: item.Name, Owner: item.Owner, Description: item.Description, Status: item.Status})
 	}
 	return &v1.AppListRes{Items: items, Total: data.Total}, nil
 }
@@ -36,8 +37,13 @@ func (c *cConfigCenter) AppSave(ctx context.Context, req *v1.AppSaveReq) (*v1.Ap
 }
 
 func (c *cConfigCenter) AppDelete(ctx context.Context, req *v1.AppDeleteReq) (*v1.AppDeleteRes, error) {
-	err := configService.ConfigCenter().AppDelete(ctx, req.Id)
+	err := configService.ConfigCenter().AppDelete(ctx, req.Ids)
 	return &v1.AppDeleteRes{}, err
+}
+
+func (c *cConfigCenter) AppStatus(ctx context.Context, req *v1.AppStatusReq) (*v1.AppStatusRes, error) {
+	err := configService.ConfigCenter().AppStatus(ctx, req.Ids, req.Status)
+	return &v1.AppStatusRes{}, err
 }
 
 func (c *cConfigCenter) EnvironmentList(ctx context.Context, req *v1.EnvironmentListReq) (*v1.EnvironmentListRes, error) {
@@ -158,9 +164,10 @@ func (c *cConfigCenter) ItemList(ctx context.Context, req *v1.ItemListReq) (*v1.
 	items := make([]v1.ConfigItem, 0, len(data))
 	for _, item := range data {
 		items = append(items, v1.ConfigItem{
-			Id: item.Id, Key: item.Key, Value: item.Value, ValueType: item.ValueType,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, Key: item.Key, Value: item.Value, ValueType: item.ValueType,
 			IsSecret: item.IsSecret, HasValue: item.HasValue, Status: item.Status, Sort: item.Sort,
-			Remark: item.Remark, ChangeType: item.ChangeType, UpdatedAt: item.UpdatedAt,
+			Remark: item.Remark, ChangeType: item.ChangeType,
 		})
 	}
 	return &v1.ItemListRes{Items: items}, nil
@@ -178,6 +185,11 @@ func (c *cConfigCenter) ItemSave(ctx context.Context, req *v1.ItemSaveReq) (*v1.
 func (c *cConfigCenter) ItemDelete(ctx context.Context, req *v1.ItemDeleteReq) (*v1.ItemDeleteRes, error) {
 	err := configService.ConfigCenter().ItemDelete(ctx, req.NamespaceId, req.Ids)
 	return &v1.ItemDeleteRes{}, err
+}
+
+func (c *cConfigCenter) ItemStatus(ctx context.Context, req *v1.ItemStatusReq) (*v1.ItemStatusRes, error) {
+	err := configService.ConfigCenter().ItemStatus(ctx, req.Ids, req.Status)
+	return &v1.ItemStatusRes{}, err
 }
 
 func (c *cConfigCenter) ItemSyncTargetList(ctx context.Context, req *v1.ItemSyncTargetListReq) (*v1.ItemSyncTargetListRes, error) {
@@ -326,12 +338,12 @@ func (c *cConfigCenter) AccessKeyCreate(ctx context.Context, req *v1.AccessKeyCr
 }
 
 func (c *cConfigCenter) AccessKeyStatus(ctx context.Context, req *v1.AccessKeyStatusReq) (*v1.AccessKeyStatusRes, error) {
-	err := configService.ConfigCenter().AccessKeySetStatus(ctx, req.Id, req.Status)
+	err := configService.ConfigCenter().AccessKeySetStatus(ctx, req.Ids, req.Status)
 	return &v1.AccessKeyStatusRes{}, err
 }
 
 func (c *cConfigCenter) AccessKeyDelete(ctx context.Context, req *v1.AccessKeyDeleteReq) (*v1.AccessKeyDeleteRes, error) {
-	err := configService.ConfigCenter().AccessKeyDelete(ctx, req.Id)
+	err := configService.ConfigCenter().AccessKeyDelete(ctx, req.Ids)
 	return &v1.AccessKeyDeleteRes{}, err
 }
 
@@ -386,10 +398,11 @@ func toAccessKeyItems(data []model.ConfigCenterAccessKeyItem) []v1.AccessKeyItem
 	items := make([]v1.AccessKeyItem, 0, len(data))
 	for _, item := range data {
 		items = append(items, v1.AccessKeyItem{
-			Id: item.Id, AppId: item.AppId, AppCode: item.AppCode, AppName: item.AppName,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, AppId: item.AppId, AppCode: item.AppCode, AppName: item.AppName,
 			EnvironmentId: item.EnvironmentId, EnvironmentCode: item.EnvironmentCode,
 			KeyId: item.KeyId, Name: item.Name, NamespaceScopes: item.NamespaceScopes,
-			Status: item.Status, ExpiresAt: item.ExpiresAt, LastUsedAt: item.LastUsedAt, CreatedAt: item.CreatedAt,
+			Status: item.Status, ExpiresAt: item.ExpiresAt, LastUsedAt: item.LastUsedAt,
 		})
 	}
 	return items

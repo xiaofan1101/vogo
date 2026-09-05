@@ -51,7 +51,7 @@ func (c *cUser) Delete(ctx context.Context, req *v1.UserDeleteReq) (res *v1.User
 
 // SetStatus 修改用户状态
 func (c *cUser) SetStatus(ctx context.Context, req *v1.UserStatusReq) (res *v1.UserStatusRes, err error) {
-	err = service.User().SetStatus(ctx, req.Id, req.Status)
+	err = service.User().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.UserStatusRes{}, err
 }
 

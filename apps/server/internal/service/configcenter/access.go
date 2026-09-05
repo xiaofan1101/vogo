@@ -14,6 +14,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -28,10 +30,11 @@ type configCenterInstanceRow struct {
 }
 
 func (s *Service) AccessKeyList(ctx context.Context, appID, environmentID int64) ([]model.ConfigCenterAccessKeyItem, error) {
+	tenantID := tenantIDFromContext(ctx)
 	query := dao.ConfigAccessKey.Ctx(ctx).As("k").
 		InnerJoin("config_app a", "a.id=k.app_id AND a.tenant_id=k.tenant_id AND a.deleted_at IS NULL").
 		InnerJoin("config_environment e", "e.id=k.environment_id AND e.app_id=k.app_id AND e.tenant_id=k.tenant_id AND e.deleted_at IS NULL").
-		Where("k.tenant_id", tenantIDFromContext(ctx))
+		Where("k.tenant_id", tenantID)
 	if appID > 0 {
 		query = query.Where("k.app_id", appID)
 	}
@@ -39,7 +42,7 @@ func (s *Service) AccessKeyList(ctx context.Context, appID, environmentID int64)
 		query = query.Where("k.environment_id", environmentID)
 	}
 	rows := make([]configCenterAccessKeyRow, 0)
-	err := query.Fields("k.id,k.app_id,a.app_id AS app_code,a.name AS app_name,k.environment_id,e.code AS environment_code,k.key_id,k.name,k.namespace_scopes,k.status,k.expires_at,k.last_used_at,k.created_at").
+	err := query.Fields("k.id,k.app_id,a.app_id AS app_code,a.name AS app_name,k.environment_id,e.code AS environment_code,k.key_id,k.name,k.namespace_scopes,k.status,k.expires_at,k.last_used_at,k.created_by,k.updated_by,k.created_at,k.updated_at").
 		Order("k.created_at DESC,k.id DESC").Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -54,6 +57,11 @@ func (s *Service) AccessKeyList(ctx context.Context, appID, environmentID int64)
 			item.NamespaceScopes = make([]string, 0)
 		}
 		items = append(items, item)
+	}
+	if err := audituser.Fill(ctx, tenantID, items, func(item *model.ConfigCenterAccessKeyItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return items, nil
 }
@@ -109,59 +117,76 @@ func (s *Service) AccessKeyCreate(ctx context.Context, in model.ConfigCenterAcce
 			return insertErr
 		}
 		item = model.ConfigCenterAccessKeyItem{
-			Id: id, AppId: in.AppId, AppCode: app.AppCode, AppName: app.AppName,
+			AuditInfo: model.AuditInfo{CreatedBy: userID, UpdatedBy: userID, CreatedAt: gtime.Now().String(), UpdatedAt: gtime.Now().String()},
+			Id:        id, AppId: in.AppId, AppCode: app.AppCode, AppName: app.AppName,
 			EnvironmentId: in.EnvironmentId, EnvironmentCode: app.EnvironmentCode,
 			KeyId: keyID, Name: name, NamespaceScopes: scopes, Status: 1,
-			ExpiresAt: in.ExpiresAt, CreatedAt: gtime.Now().String(),
+			ExpiresAt: in.ExpiresAt,
 		}
 		return nil
 	})
 	return item, token, err
 }
 
-func (s *Service) AccessKeySetStatus(ctx context.Context, id int64, status int) error {
+func (s *Service) AccessKeySetStatus(ctx context.Context, ids []int64, status int) error {
 	if status != 1 && status != 2 {
 		return configCenterError("令牌状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
 	}
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		var key entity.ConfigAccessKey
-		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).LockUpdate().Scan(&key); err != nil && !isConfigCenterNoRows(err) {
+		var keys []entity.ConfigAccessKey
+		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID}).WhereIn("id", ids).Order("id ASC").LockUpdate().Scan(&keys); err != nil {
 			return err
 		}
-		if key.Id == 0 {
-			return configCenterError("接入令牌不存在")
+		if len(keys) != len(ids) {
+			return configCenterError("部分接入令牌不存在")
 		}
-		if _, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).
+		if _, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.ConfigAccessKey{Status: status, UpdatedBy: userID}).Update(); err != nil {
 			return err
 		}
-		_, err := tx.Model("public.config_access_key_locator").Where(do.ConfigAccessKeyLocator{KeyId: key.KeyId, TenantId: tenantID}).
+		keyIDs := make([]string, 0, len(keys))
+		for _, key := range keys {
+			keyIDs = append(keyIDs, key.KeyId)
+		}
+		_, err := tx.Model("public.config_access_key_locator").Where(do.ConfigAccessKeyLocator{TenantId: tenantID}).WhereIn("key_id", keyIDs).
 			Data(do.ConfigAccessKeyLocator{Status: status}).Update()
 		return err
 	})
 }
 
-func (s *Service) AccessKeyDelete(ctx context.Context, id int64) error {
+func (s *Service) AccessKeyDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIDFromContext(ctx)
 	userID := userIDFromContext(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
-		var key entity.ConfigAccessKey
-		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).LockUpdate().Scan(&key); err != nil && !isConfigCenterNoRows(err) {
+		var keys []entity.ConfigAccessKey
+		if err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID}).WhereIn("id", ids).Order("id ASC").LockUpdate().Scan(&keys); err != nil {
 			return err
 		}
-		if key.Id == 0 {
-			return configCenterError("接入令牌不存在")
+		if len(keys) != len(ids) {
+			return configCenterError("部分接入令牌不存在")
 		}
-		if _, err := tx.Model("public.config_access_key_locator").Where(do.ConfigAccessKeyLocator{KeyId: key.KeyId, TenantId: tenantID}).Delete(); err != nil {
+		keyIDs := make([]string, 0, len(keys))
+		for _, key := range keys {
+			keyIDs = append(keyIDs, key.KeyId)
+		}
+		if _, err := tx.Model("public.config_access_key_locator").Where(do.ConfigAccessKeyLocator{TenantId: tenantID}).WhereIn("key_id", keyIDs).Delete(); err != nil {
 			return err
 		}
-		if _, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).
+		if _, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.ConfigAccessKey{Status: 2, DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
 			return err
 		}
-		_, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, Id: id}).Delete()
+		_, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID}).WhereIn("id", ids).Delete()
 		return err
 	})
 }

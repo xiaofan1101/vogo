@@ -42,6 +42,7 @@ type MenuListRes []MenuListItem
 
 // MenuListItem 菜单管理项
 type MenuListItem struct {
+	AuditInfo
 	Id         int64          `json:"id,string"`
 	Pid        int64          `json:"pid,string"`
 	Name       string         `json:"name"`
@@ -57,7 +58,6 @@ type MenuListItem struct {
 	Status     int            `json:"status"`
 	Sort       int            `json:"sort"`
 	Remark     string         `json:"remark"`
-	CreatedAt  string         `json:"createdAt"`
 	Children   []MenuListItem `json:"children,omitempty"`
 }
 
@@ -92,3 +92,13 @@ type MenuDeleteReq struct {
 
 // MenuDeleteRes 菜单删除响应
 type MenuDeleteRes struct{}
+
+// MenuStatusReq 菜单状态修改请求
+type MenuStatusReq struct {
+	g.Meta `path:"/status" method:"post" tags:"菜单管理" summary:"修改菜单状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择菜单"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+// MenuStatusRes 菜单状态修改响应
+type MenuStatusRes struct{}

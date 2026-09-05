@@ -2,6 +2,7 @@ package tenant
 
 import (
 	v1 "vogo/api/admin/tenant"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 )
 
@@ -17,11 +18,12 @@ func tenantListResponse(output *model.TenantListOutput) *v1.TenantListRes {
 	items := make([]v1.TenantItem, len(output.Items))
 	for i, item := range output.Items {
 		items[i] = v1.TenantItem{
-			Id: item.Id, Name: item.Name, SystemName: item.SystemName,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, Name: item.Name, SystemName: item.SystemName,
 			PackageId: item.PackageId, PackageName: item.PackageName,
 			SchemaMode: item.SchemaMode, ContactName: item.ContactName,
 			ContactPhone: item.ContactPhone, Domain: item.Domain, ExpireAt: item.ExpireAt,
-			Status: item.Status, Sort: item.Sort, CreatedAt: item.CreatedAt,
+			Status: item.Status, Sort: item.Sort,
 		}
 	}
 	return &v1.TenantListRes{Items: items, Total: output.Total}
@@ -126,10 +128,11 @@ func tenantPackageListResponse(output *model.TenantPackageListOutput) *v1.Tenant
 	items := make([]v1.TenantPackageItem, len(output.Items))
 	for i, item := range output.Items {
 		items[i] = v1.TenantPackageItem{
-			Id: item.Id, Name: item.Name, Code: item.Code, MaxUsers: item.MaxUsers,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, Name: item.Name, Code: item.Code, MaxUsers: item.MaxUsers,
 			MaxStorage: item.MaxStorage, MonthlyPriceCents: item.MonthlyPriceCents,
 			Status: item.Status, Sort: item.Sort, Remark: item.Remark,
-			TenantCount: item.TenantCount, CreatedAt: item.CreatedAt,
+			TenantCount: item.TenantCount,
 		}
 	}
 	return &v1.TenantPackageListRes{Items: items, Total: output.Total}

@@ -8,6 +8,7 @@ type JobDependencyInput struct {
 }
 
 type JobItem struct {
+	AuditInfo
 	Id                int64  `json:"id,string"`
 	EnvironmentId     int64  `json:"environmentId,string"`
 	EnvironmentName   string `json:"environmentName"`
@@ -24,7 +25,6 @@ type JobItem struct {
 	Status            string `json:"status"`
 	NextTriggerAt     string `json:"nextTriggerAt"`
 	LastTriggeredAt   string `json:"lastTriggeredAt"`
-	UpdatedAt         string `json:"updatedAt"`
 }
 
 type JobListReq struct {
@@ -121,15 +121,15 @@ type JobSaveRes = IdRes
 
 type JobDeleteReq struct {
 	g.Meta `path:"/jobs/delete" method:"post" tags:"任务中心" summary:"删除任务"`
-	Id     int64 `json:"id,string" v:"required#任务 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择任务"`
 }
 
 type JobDeleteRes = EmptyRes
 
 type JobStatusReq struct {
 	g.Meta  `path:"/jobs/status" method:"post" tags:"任务中心" summary:"启停任务"`
-	Id      int64 `json:"id,string" v:"required#任务 ID 不能为空"`
-	Enabled bool  `json:"enabled"`
+	Ids     []int64 `json:"ids" v:"required#请选择任务"`
+	Enabled bool    `json:"enabled"`
 }
 
 type JobStatusRes = EmptyRes

@@ -12,10 +12,14 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	coreModel "vogo/internal/model"
 	agentmodel "vogo/internal/model/agentmanager"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	coreService "vogo/internal/service"
+	"vogo/internal/service/audituser"
+	jobcenterService "vogo/internal/service/jobcenter"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -56,12 +60,12 @@ type runtimeEnvironmentModelSource interface {
 func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelSource, tenantID string, input agentmodel.RuntimeEnvironmentListInput) (*agentmodel.RuntimeEnvironmentListOutput, error) {
 	page, pageSize := normalizePage(input.Page, input.PageSize)
 	model := source.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).As("e").
-		Fields(`e.id,e.code,e.name,e.description,e.is_default,e.status,e.updated_at,
+		Fields(`e.id,e.code,e.name,e.description,e.is_default,e.status,e.created_by,e.updated_by,e.created_at,e.updated_at,
 			COUNT(n.id) AS node_count,
 			COUNT(n.id) FILTER (WHERE n.status='online') AS online_count`).
 		LeftJoin(dao.AgentNode.Table()+" n", "n.tenant_id=e.tenant_id AND n.runtime_environment_id=e.id AND n.deleted_at IS NULL").
 		Where("e.tenant_id", tenantID).Where("e.deleted_at IS NULL").
-		Group("e.id,e.code,e.name,e.description,e.is_default,e.status,e.updated_at")
+		Group("e.id,e.code,e.name,e.description,e.is_default,e.status,e.created_by,e.updated_by,e.created_at,e.updated_at")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 		model = model.Where("e.code ILIKE ? OR e.name ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
 	}
@@ -88,6 +92,9 @@ func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelS
 		Status      string      `json:"status"`
 		NodeCount   int         `json:"node_count"`
 		OnlineCount int         `json:"online_count"`
+		CreatedBy   int64       `json:"created_by"`
+		UpdatedBy   int64       `json:"updated_by"`
+		CreatedAt   *gtime.Time `json:"created_at"`
 		UpdatedAt   *gtime.Time `json:"updated_at"`
 	}
 	if err = model.Order("e.is_default DESC,e.created_at ASC").Page(page, pageSize).Scan(&rows); err != nil {
@@ -96,10 +103,23 @@ func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelS
 	items := make([]agentmodel.RuntimeEnvironmentItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, agentmodel.RuntimeEnvironmentItem{
+			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
 			Id: row.Id, TenantId: tenantID, Code: row.Code, Name: row.Name, Description: row.Description,
 			IsDefault: row.IsDefault, Status: row.Status, NodeCount: row.NodeCount,
-			OnlineCount: row.OnlineCount, UpdatedAt: formatDBTime(row.UpdatedAt),
+			OnlineCount: row.OnlineCount,
 		})
+	}
+	if tx, ok := source.(gdb.TX); ok {
+		if err := audituser.FillTx(ctx, tx, tenantID, items, func(item *agentmodel.RuntimeEnvironmentItem) *coreModel.AuditInfo {
+			return &item.AuditInfo
+		}); err != nil {
+			return nil, err
+		}
+	} else if err := audituser.Fill(ctx, tenantID, items, func(item *agentmodel.RuntimeEnvironmentItem) *coreModel.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &agentmodel.RuntimeEnvironmentListOutput{Items: items, Total: total}, nil
 }
@@ -272,44 +292,51 @@ func (s *Service) PlatformRuntimeEnvironmentStatus(ctx context.Context, input ag
 	if err = s.runtimeEnvironmentStatus(ctx, tenantID, input.RuntimeEnvironmentStatusInput); err != nil {
 		return err
 	}
-	recordPlatformRuntimeEnvironmentAudit(ctx, "status", tenantID, input.Id, "", runtimeEnvironmentAuditStatus(input.Enabled))
+	for _, id := range input.Ids {
+		recordPlatformRuntimeEnvironmentAudit(ctx, "status", tenantID, id, "", runtimeEnvironmentAuditStatus(input.Enabled))
+	}
 	return nil
 }
 
 func (s *Service) runtimeEnvironmentStatus(ctx context.Context, tenantID string, input agentmodel.RuntimeEnvironmentStatusInput) error {
-	if err := ensurePositiveID(input.Id, "运行环境 ID"); err != nil {
+	ids, err := batchids.NormalizeInt64(input.Ids)
+	if err != nil {
 		return err
 	}
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		var row entity.AgentRuntimeEnvironment
-		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: input.Id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
-			return err
+		for _, id := range ids {
+			var row entity.AgentRuntimeEnvironment
+			if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+				Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
+				return err
+			}
+			if row.Id == 0 {
+				return adminBusinessError("运行环境不存在")
+			}
+			status := "disabled"
+			if input.Enabled {
+				status = "enabled"
+			} else if err := ensureNoActiveEnvironmentExecutions(txCtx, tx, tenantID, row.Id); err != nil {
+				return err
+			}
+			if _, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+				Where(do.AgentRuntimeEnvironment{Id: row.Id, TenantId: tenantID}).
+				Data(do.AgentRuntimeEnvironment{Status: status, UpdatedBy: userIDFromContext(ctx)}).Update(); err != nil {
+				return err
+			}
 		}
-		if row.Id == 0 {
-			return adminBusinessError("运行环境不存在")
-		}
-		status := "disabled"
-		if input.Enabled {
-			status = "enabled"
-		} else if err := ensureNoActiveEnvironmentExecutions(txCtx, tx, tenantID, row.Id); err != nil {
-			return err
-		}
-		_, err := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: row.Id, TenantId: tenantID}).
-			Data(do.AgentRuntimeEnvironment{Status: status, UpdatedBy: userIDFromContext(ctx)}).Update()
-		return err
+		return nil
 	})
 }
 
-func (s *Service) RuntimeEnvironmentDelete(ctx context.Context, id int64) error {
+func (s *Service) RuntimeEnvironmentDelete(ctx context.Context, ids []int64) error {
 	if err := requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	return s.runtimeEnvironmentDelete(ctx, tenantIDFromContext(ctx), id)
+	return s.runtimeEnvironmentDelete(ctx, tenantIDFromContext(ctx), ids)
 }
 
-func (s *Service) PlatformRuntimeEnvironmentDelete(ctx context.Context, tenantID string, id int64) error {
+func (s *Service) PlatformRuntimeEnvironmentDelete(ctx context.Context, tenantID string, ids []int64) error {
 	resolvedTenantID, err := platformRuntimeTenantFromContext(ctx, tenantID)
 	if err != nil {
 		return err
@@ -317,59 +344,70 @@ func (s *Service) PlatformRuntimeEnvironmentDelete(ctx context.Context, tenantID
 	if err = requireAllDataScope(ctx); err != nil {
 		return err
 	}
-	if err = s.runtimeEnvironmentDelete(ctx, resolvedTenantID, id); err != nil {
+	ids, err = batchids.NormalizeInt64(ids)
+	if err != nil {
 		return err
 	}
-	recordPlatformRuntimeEnvironmentAudit(ctx, "delete", resolvedTenantID, id, "", "deleted")
+	if err = s.runtimeEnvironmentDelete(ctx, resolvedTenantID, ids); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		recordPlatformRuntimeEnvironmentAudit(ctx, "delete", resolvedTenantID, id, "", "deleted")
+	}
 	return nil
 }
 
-func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string, id int64) error {
-	if err := ensurePositiveID(id, "运行环境 ID"); err != nil {
+func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
 		return err
 	}
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		var row entity.AgentRuntimeEnvironment
-		if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
-			return err
-		}
-		if row.Id == 0 {
-			return adminBusinessError("运行环境不存在")
-		}
-		if row.IsDefault {
-			return adminBusinessError("默认运行环境不能删除")
-		}
-		for table, message := range map[string]string{
-			dao.AgentNode.Table():                 "运行环境仍有 Agent 节点",
-			dao.AgentCertificateAuthority.Table(): "运行环境仍有 mTLS CA",
-			dao.JobDefinition.Table():             "运行环境仍有关联任务",
-		} {
-			count, err := tx.Model(table).Ctx(txCtx).Where("tenant_id", tenantID).
-				Where("runtime_environment_id", id).Count()
-			if err != nil {
+		for _, id := range ids {
+			var row entity.AgentRuntimeEnvironment
+			if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+				Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
 				return err
 			}
-			if count > 0 {
-				return adminBusinessError(message)
+			if row.Id == 0 {
+				return adminBusinessError("运行环境不存在")
+			}
+			if row.IsDefault {
+				return adminBusinessError("默认运行环境不能删除")
+			}
+			for table, message := range map[string]string{
+				dao.AgentNode.Table():                 "运行环境仍有 Agent 节点",
+				dao.AgentCertificateAuthority.Table(): "运行环境仍有 mTLS CA",
+				dao.JobDefinition.Table():             "运行环境仍有关联任务",
+			} {
+				count, err := tx.Model(table).Ctx(txCtx).Where("tenant_id", tenantID).
+					Where("runtime_environment_id", id).Count()
+				if err != nil {
+					return err
+				}
+				if count > 0 {
+					return adminBusinessError(message)
+				}
+			}
+			userID := userIDFromContext(ctx)
+			configurationModel := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+				Where(do.AgentConfiguration{TenantId: tenantID, RuntimeEnvironmentId: id})
+			if _, err := configurationModel.Data(do.AgentConfiguration{DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
+				return err
+			}
+			if _, err := configurationModel.Delete(); err != nil {
+				return err
+			}
+			environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+				Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID})
+			if _, err := environmentModel.Data(do.AgentRuntimeEnvironment{DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
+				return err
+			}
+			if _, err := environmentModel.Delete(); err != nil {
+				return err
 			}
 		}
-		userID := userIDFromContext(ctx)
-		configurationModel := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
-			Where(do.AgentConfiguration{TenantId: tenantID, RuntimeEnvironmentId: id})
-		if _, err := configurationModel.Data(do.AgentConfiguration{DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
-			return err
-		}
-		if _, err := configurationModel.Delete(); err != nil {
-			return err
-		}
-		environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-			Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID})
-		if _, err := environmentModel.Data(do.AgentRuntimeEnvironment{DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
-			return err
-		}
-		_, err := environmentModel.Delete()
-		return err
+		return nil
 	})
 }
 
@@ -432,12 +470,19 @@ func (s *Service) ConfigurationList(ctx context.Context, input agentmodel.Config
 			return nil, err
 		}
 		items = append(items, agentmodel.ConfigurationItem{
+			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+				CreatedAt: formatDBTime(row.CreatedAt), UpdatedAt: formatDBTime(row.UpdatedAt)},
 			Id: row.Id, RuntimeEnvironmentId: row.RuntimeEnvironmentId, EnvironmentCode: row.EnvironmentCode,
 			EnvironmentName: row.EnvironmentName, AgentType: row.AgentType,
 			CertificateAuthorityId: authorityID, CertificateValidityDays: validityDays,
 			SecretSettings: summarizeSecretSettings(secretSettings),
-			Revision:       row.Revision, Status: row.Status, UpdatedAt: formatDBTime(row.UpdatedAt),
+			Revision:       row.Revision, Status: row.Status,
 		})
+	}
+	if err := audituser.Fill(ctx, tenantID, items, func(item *agentmodel.ConfigurationItem) *coreModel.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &agentmodel.ConfigurationListOutput{Items: items, Total: total}, nil
 }
@@ -549,6 +594,13 @@ func (s *Service) ConfigurationSave(ctx context.Context, input agentmodel.Config
 		return err
 	})
 	return input.Id, err
+}
+
+func (s *Service) ConfigurationStatus(ctx context.Context, ids []int64, enabled bool) error {
+	if err := requireAllDataScope(ctx); err != nil {
+		return err
+	}
+	return jobcenterService.JobCenter().TaskAgentConfigurationStatus(ctx, ids, enabled)
 }
 
 func validateConfigurationInput(input agentmodel.ConfigurationSaveInput) error {

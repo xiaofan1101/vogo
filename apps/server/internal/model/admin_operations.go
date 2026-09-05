@@ -62,17 +62,17 @@ type OperLogListOutput struct {
 }
 
 type DeptItem struct {
-	Id        int64
-	Pid       int64
-	Name      string
-	Leader    string
-	Phone     string
-	Email     string
-	Status    int
-	Sort      int
-	Remark    string
-	CreatedAt string
-	Children  []DeptItem
+	AuditInfo
+	Id       int64
+	Pid      int64
+	Name     string
+	Leader   string
+	Phone    string
+	Email    string
+	Status   int
+	Sort     int
+	Remark   string
+	Children []DeptItem
 }
 
 type DeptListOutput []DeptItem
@@ -97,13 +97,13 @@ type PostListInput struct {
 }
 
 type PostItem struct {
-	Id        int64
-	Name      string
-	Code      string
-	Status    int
-	Sort      int
-	Remark    string
-	CreatedAt string
+	AuditInfo
+	Id     int64
+	Name   string
+	Code   string
+	Status int
+	Sort   int
+	Remark string
 }
 
 type PostListOutput struct {
@@ -129,6 +129,7 @@ type DictDataListInput struct {
 }
 
 type DictDataItem struct {
+	AuditInfo
 	Id        int64
 	DictType  string
 	Label     string
@@ -139,7 +140,6 @@ type DictDataItem struct {
 	Status    int
 	Sort      int
 	Remark    string
-	CreatedAt string
 }
 
 type DictDataListOutput struct {
@@ -169,13 +169,13 @@ type DictTypeListInput struct {
 }
 
 type DictTypeItem struct {
-	Id        int64
-	Name      string
-	Type      string
-	Status    int
-	Sort      int
-	Remark    string
-	CreatedAt string
+	AuditInfo
+	Id     int64
+	Name   string
+	Type   string
+	Status int
+	Sort   int
+	Remark string
 }
 
 type DictTypeListOutput struct {
@@ -201,6 +201,7 @@ type ConfigListInput struct {
 }
 
 type ConfigItem struct {
+	AuditInfo
 	Id        int64
 	GroupName string
 	Name      string
@@ -210,7 +211,6 @@ type ConfigItem struct {
 	Status    int
 	Sort      int
 	Remark    string
-	CreatedAt string
 }
 
 type ConfigListOutput struct {
@@ -239,6 +239,7 @@ type CronListInput struct {
 }
 
 type CronItem struct {
+	AuditInfo
 	Id             int64
 	Name           string
 	GroupName      string
@@ -249,7 +250,6 @@ type CronItem struct {
 	Status         int
 	Sort           int
 	Remark         string
-	CreatedAt      string
 }
 
 type CronListOutput struct {
@@ -279,6 +279,7 @@ type NoticeListInput struct {
 }
 
 type NoticeItem struct {
+	AuditInfo
 	Id         int64
 	Title      string
 	Content    string
@@ -288,7 +289,6 @@ type NoticeItem struct {
 	Status     int
 	Sort       int
 	Remark     string
-	CreatedAt  string
 }
 
 type NoticeListOutput struct {
@@ -316,6 +316,7 @@ type RoleListInput struct {
 }
 
 type RoleItem struct {
+	AuditInfo
 	Id               int64
 	Name             string
 	Code             string
@@ -328,7 +329,6 @@ type RoleItem struct {
 	Status           int
 	Sort             int
 	Remark           string
-	CreatedAt        string
 }
 
 type RoleListOutput struct {
@@ -374,6 +374,7 @@ type MenuMeta struct {
 }
 
 type MenuListItem struct {
+	AuditInfo
 	Id         int64
 	Pid        int64
 	Name       string
@@ -389,7 +390,6 @@ type MenuListItem struct {
 	Status     int
 	Sort       int
 	Remark     string
-	CreatedAt  string
 	Children   []MenuListItem
 }
 
@@ -435,6 +435,7 @@ type UserListInput struct {
 }
 
 type UserItem struct {
+	AuditInfo
 	Id                       int64
 	Username                 string
 	RealName                 string
@@ -456,7 +457,6 @@ type UserItem struct {
 	Status                   int
 	Sort                     int
 	Remark                   string
-	CreatedAt                string
 }
 
 type UserListOutput struct {

@@ -32,9 +32,17 @@ function extractColumnDefinitions(source: string) {
 }
 
 function extractColumnKeys(body: string) {
-  return [...body.matchAll(/\b(?:dataIndex|key):\s*['"]([^'"]+)['"]/g)].map(
-    (match) => match[1] ?? '',
-  );
+  const keys: string[] = [];
+  for (const match of body.matchAll(
+    /\b(?:dataIndex|key):\s*['"]([^'"]+)['"]|\.\.\.createAuditColumns\(\)/g,
+  )) {
+    if (match[1]) {
+      keys.push(match[1]);
+    } else {
+      keys.push('createdByName', 'createdAt', 'updatedByName', 'updatedAt');
+    }
+  }
+  return keys;
 }
 
 describe('list display consistency', () => {
@@ -85,7 +93,8 @@ describe('list display consistency', () => {
 
   it('keeps tenant list sort in its frontend contract', () => {
     const source = readSource('api/tenant/tenant.ts');
-    const itemContract = source.match(/export interface Item \{[\s\S]*?\n  \}/)?.[0] ?? '';
+    const itemContract =
+      source.match(/export interface Item(?: extends \w+)? \{[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(itemContract).toContain('sort: number;');
   });
 
@@ -145,7 +154,57 @@ describe('list display consistency', () => {
     expect(keys).not.toContain('path');
   });
 
-  it('keeps actor and soft-delete metadata out of ordinary list columns', () => {
+  it('shows creator and last modifier with both timestamps in mutable management lists', () => {
+    const auditedColumns: Record<string, string[]> = {
+      'views/agent-manager/configuration/index.vue': ['configurationColumns', 'authorityColumns'],
+      'views/agent-manager/environments/index.vue': ['columns'],
+      'views/agent-manager/nodes/index.vue': ['columns'],
+      'views/cms/article/index.vue': ['columns'],
+      'views/cms/block/index.vue': ['columns'],
+      'views/cms/category/index.vue': ['columns'],
+      'views/cms/docs/index.vue': ['categoryColumns', 'documentColumns'],
+      'views/cms/page/index.vue': ['columns'],
+      'views/config-center/access/index.vue': ['keyColumns'],
+      'views/config-center/config/index.vue': ['appColumns', 'itemColumns'],
+      'views/member/group/index.vue': ['columns'],
+      'views/member/level/index.vue': ['columns'],
+      'views/member/list/index.vue': ['columns'],
+      'views/member/menu/index.vue': ['columns'],
+      'views/member/notice/index.vue': ['columns'],
+      'views/monitor/alert-rule/index.vue': ['columns'],
+      'views/sms/template/index.vue': ['columns'],
+      'views/sms/variable/index.vue': ['columns'],
+      'views/system/app-config/components/app-config-table.vue': ['columns'],
+      'views/system/cron/index.vue': ['columns'],
+      'views/system/dept/index.vue': ['columns'],
+      'views/system/dict/data.vue': ['columns'],
+      'views/system/dict/index.vue': ['columns'],
+      'views/system/menu/index.vue': ['columns'],
+      'views/system/notice/index.vue': ['columns'],
+      'views/system/post/index.vue': ['columns'],
+      'views/system/role/index.vue': ['columns'],
+      'views/system/user/index.vue': ['columns'],
+      'views/task-center/alerts/rules-panel.vue': ['inlineColumns#1'],
+      'views/task-center/configuration/index.vue': ['columns'],
+      'views/task-center/jobs/index.vue': ['columns'],
+      'views/tenant/list/index.vue': ['columns'],
+      'views/tenant/package/index.vue': ['columns'],
+    };
+    const expected = ['createdByName', 'createdAt', 'updatedByName', 'updatedAt'];
+
+    for (const [path, columnNames] of Object.entries(auditedColumns)) {
+      const definitions = extractColumnDefinitions(readSource(path));
+      for (const columnName of columnNames) {
+        const definition = definitions.find((item) => item.name === columnName);
+        expect(definition, `${path}:${columnName}`).toBeDefined();
+        expect(extractColumnKeys(definition?.body ?? ''), `${path}:${columnName}`).toEqual(
+          expect.arrayContaining(expected),
+        );
+      }
+    }
+  });
+
+  it('keeps raw actor IDs and soft-delete metadata out of ordinary list columns', () => {
     const internalAuditFields = ['createdBy', 'deletedAt', 'deletedBy', 'updatedBy'];
     const viewsRoot = join(appRoot, 'views');
 
@@ -178,8 +237,15 @@ describe('list display consistency', () => {
     }
   });
 
-  it('keeps status, sort and created time as the final columns in that order', () => {
-    const canonicalOrder = ['status', 'sort', 'createdAt'];
+  it('keeps status, sort and audit fields as the final columns in that order', () => {
+    const canonicalOrder = [
+      'status',
+      'sort',
+      'createdByName',
+      'createdAt',
+      'updatedByName',
+      'updatedAt',
+    ];
     const viewsRoot = join(appRoot, 'views');
 
     for (const absolutePath of listVueFiles(viewsRoot)) {
@@ -189,9 +255,13 @@ describe('list display consistency', () => {
       const parsedTargetCount = definitions
         .flatMap((definition) => extractColumnKeys(definition.body))
         .filter((key) => canonicalOrder.includes(key)).length;
-      const sourceTargetCount = [
-        ...source.matchAll(/\b(?:dataIndex|key):\s*['"](status|sort|createdAt)['"]/g),
-      ].length;
+      const sourceTargetCount =
+        [
+          ...source.matchAll(
+            /\b(?:dataIndex|key):\s*['"](status|sort|createdByName|createdAt|updatedByName|updatedAt)['"]/g,
+          ),
+        ].length +
+        (source.match(/\.\.\.createAuditColumns\(\)/g)?.length ?? 0) * 4;
       expect(parsedTargetCount, `${relativePath}:column coverage`).toBe(sourceTargetCount);
 
       for (const definition of definitions) {

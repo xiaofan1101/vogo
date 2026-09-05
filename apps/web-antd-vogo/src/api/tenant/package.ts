@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace TenantPackageApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     name: string;
     code: string;
@@ -12,7 +14,6 @@ export namespace TenantPackageApi {
     sort: number;
     remark: string;
     tenantCount: number;
-    createdAt: string;
   }
   export interface Detail {
     id: string;
@@ -85,8 +86,8 @@ export async function deleteTenantPackageApi(ids: string[]) {
 }
 
 /** 设置套餐状态 */
-export async function setTenantPackageStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/platform/package/status', { id, status });
+export async function setTenantPackageStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/platform/package/status', { ids, status });
 }
 
 /** 预览套餐同步影响 */

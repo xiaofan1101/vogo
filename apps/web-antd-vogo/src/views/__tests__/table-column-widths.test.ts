@@ -39,6 +39,10 @@ function tableOpeningTags(source: string) {
   for (const tagName of ['<a-table', '<Table']) {
     let offset = 0;
     while ((offset = source.indexOf(tagName, offset)) >= 0) {
+      if (tagName === '<Table' && !/[\s/>]/.test(source[offset + tagName.length] ?? '')) {
+        offset += tagName.length;
+        continue;
+      }
       let quote = '';
       let end = offset;
       for (; end < source.length; end += 1) {

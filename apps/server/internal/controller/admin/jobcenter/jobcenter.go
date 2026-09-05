@@ -9,6 +9,7 @@ import (
 
 	v1 "vogo/api/admin/jobcenter"
 	"vogo/internal/consts"
+	commonController "vogo/internal/controller/admin/common"
 	jobmodel "vogo/internal/model/jobcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
 )
@@ -43,11 +44,12 @@ func (c *cJobCenter) TaskAgentConfigurationList(ctx context.Context, req *v1.Tas
 	items := make([]v1.TaskAgentConfigurationItem, 0, len(data.Items))
 	for _, item := range data.Items {
 		items = append(items, v1.TaskAgentConfigurationItem{
-			Id: item.Id, EnvironmentId: item.EnvironmentId,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, EnvironmentId: item.EnvironmentId,
 			EnvironmentCode: item.EnvironmentCode, EnvironmentName: item.EnvironmentName,
 			RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
 			MaxConcurrency: item.MaxConcurrency, TrustedExecution: item.TrustedExecution,
-			Settings: item.Settings, Revision: item.Revision, Status: item.Status, UpdatedAt: item.UpdatedAt,
+			Settings: item.Settings, Revision: item.Revision, Status: item.Status,
 		})
 	}
 	return &v1.TaskAgentConfigurationListRes{Items: items, Total: data.Total}, nil
@@ -59,6 +61,11 @@ func (c *cJobCenter) TaskAgentConfigurationSave(ctx context.Context, req *v1.Tas
 		MaxConcurrency: req.MaxConcurrency, TrustedExecution: req.TrustedExecution, Settings: req.Settings,
 	})
 	return &v1.TaskAgentConfigurationSaveRes{}, err
+}
+
+func (c *cJobCenter) TaskAgentConfigurationStatus(ctx context.Context, req *v1.TaskAgentConfigurationStatusReq) (*v1.TaskAgentConfigurationStatusRes, error) {
+	err := jobcenterService.JobCenter().TaskAgentConfigurationStatus(ctx, req.Ids, req.Enabled)
+	return &v1.TaskAgentConfigurationStatusRes{}, err
 }
 
 func (c *cJobCenter) Overview(ctx context.Context, _ *v1.OverviewReq) (*v1.OverviewRes, error) {
@@ -84,10 +91,10 @@ func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobLi
 	}
 	items := make([]v1.JobItem, 0, len(data.Items))
 	for _, item := range data.Items {
-		items = append(items, v1.JobItem{Id: item.Id, EnvironmentId: item.EnvironmentId, EnvironmentName: item.EnvironmentName, Code: item.Code, Name: item.Name,
+		items = append(items, v1.JobItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, EnvironmentId: item.EnvironmentId, EnvironmentName: item.EnvironmentName, Code: item.Code, Name: item.Name,
 			TriggerType: item.ScheduleType, CronExpression: item.CronExpression, Timezone: item.Timezone, IntervalSeconds: item.IntervalSeconds,
 			HandlerType: item.HandlerType, RouteStrategy: item.RouteStrategy, BlockStrategy: item.BlockStrategy,
-			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt, UpdatedAt: item.UpdatedAt})
+			ApiTriggerEnabled: item.ApiTriggerEnabled, Status: item.Status, NextTriggerAt: item.NextTriggerAt, LastTriggeredAt: item.LastTriggeredAt})
 	}
 	return &v1.JobListRes{Items: items, Total: data.Total}, nil
 }
@@ -128,12 +135,12 @@ func (c *cJobCenter) JobSave(ctx context.Context, req *v1.JobSaveReq) (*v1.JobSa
 }
 
 func (c *cJobCenter) JobDelete(ctx context.Context, req *v1.JobDeleteReq) (*v1.JobDeleteRes, error) {
-	err := jobcenterService.JobCenter().JobDelete(ctx, req.Id)
+	err := jobcenterService.JobCenter().JobDelete(ctx, req.Ids)
 	return &v1.JobDeleteRes{}, err
 }
 
 func (c *cJobCenter) JobStatus(ctx context.Context, req *v1.JobStatusReq) (*v1.JobStatusRes, error) {
-	err := jobcenterService.JobCenter().JobStatus(ctx, req.Id, req.Enabled)
+	err := jobcenterService.JobCenter().JobStatus(ctx, req.Ids, req.Enabled)
 	return &v1.JobStatusRes{}, err
 }
 
@@ -255,8 +262,8 @@ func (c *cJobCenter) AlertRuleList(ctx context.Context, req *v1.AlertRuleListReq
 	}
 	items := make([]v1.AlertRuleItem, 0, len(data.Items))
 	for _, item := range data.Items {
-		items = append(items, v1.AlertRuleItem{Id: item.Id, Name: item.Name, JobId: item.JobId, JobName: item.JobName, EventTypes: item.EventTypes,
-			Channel: item.Channel, Receivers: item.Receivers, CooldownSeconds: item.CooldownSeconds, Status: item.Status, UpdatedAt: item.UpdatedAt})
+		items = append(items, v1.AlertRuleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, JobId: item.JobId, JobName: item.JobName, EventTypes: item.EventTypes,
+			Channel: item.Channel, Receivers: item.Receivers, CooldownSeconds: item.CooldownSeconds, Status: item.Status})
 	}
 	return &v1.AlertRuleListRes{Items: items, Total: data.Total}, nil
 }
@@ -268,12 +275,12 @@ func (c *cJobCenter) AlertRuleSave(ctx context.Context, req *v1.AlertRuleSaveReq
 }
 
 func (c *cJobCenter) AlertRuleDelete(ctx context.Context, req *v1.AlertRuleDeleteReq) (*v1.AlertRuleDeleteRes, error) {
-	err := jobcenterService.JobCenter().AlertRuleDelete(ctx, req.Id)
+	err := jobcenterService.JobCenter().AlertRuleDelete(ctx, req.Ids)
 	return &v1.AlertRuleDeleteRes{}, err
 }
 
 func (c *cJobCenter) AlertRuleStatus(ctx context.Context, req *v1.AlertRuleStatusReq) (*v1.AlertRuleStatusRes, error) {
-	err := jobcenterService.JobCenter().AlertRuleStatus(ctx, req.Id, req.Enabled)
+	err := jobcenterService.JobCenter().AlertRuleStatus(ctx, req.Ids, req.Enabled)
 	return &v1.AlertRuleStatusRes{}, err
 }
 

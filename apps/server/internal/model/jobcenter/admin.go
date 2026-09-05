@@ -1,6 +1,10 @@
 package jobcenter
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"vogo/internal/model"
+)
 
 type PageInput struct {
 	Page     int
@@ -22,6 +26,7 @@ type TaskAgentConfigurationListInput struct {
 }
 
 type TaskAgentConfigurationItem struct {
+	model.AuditInfo
 	Id               int64
 	EnvironmentId    int64
 	EnvironmentCode  string
@@ -33,7 +38,6 @@ type TaskAgentConfigurationItem struct {
 	Settings         map[string]any
 	Revision         int64
 	Status           string
-	UpdatedAt        string
 }
 
 type TaskAgentConfigurationListOutput struct {
@@ -78,6 +82,7 @@ type JobListInput struct {
 }
 
 type JobItem struct {
+	model.AuditInfo
 	Id                int64
 	EnvironmentId     int64
 	EnvironmentName   string
@@ -94,7 +99,6 @@ type JobItem struct {
 	Status            string
 	NextTriggerAt     string
 	LastTriggeredAt   string
-	UpdatedAt         string
 }
 
 type JobListOutput struct {
@@ -266,6 +270,7 @@ type AlertRuleListInput struct {
 }
 
 type AlertRuleItem struct {
+	model.AuditInfo
 	Id              int64
 	Name            string
 	JobId           int64
@@ -275,7 +280,6 @@ type AlertRuleItem struct {
 	Receivers       []string
 	CooldownSeconds int
 	Status          string
-	UpdatedAt       string
 }
 
 type AlertRuleListOutput struct {

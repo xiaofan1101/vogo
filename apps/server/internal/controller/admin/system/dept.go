@@ -31,3 +31,9 @@ func (c *cDept) Delete(ctx context.Context, req *v1.DeptDeleteReq) (res *v1.Dept
 	err = service.Dept().Delete(ctx, req.Ids)
 	return &v1.DeptDeleteRes{}, err
 }
+
+// SetStatus 修改部门状态
+func (c *cDept) SetStatus(ctx context.Context, req *v1.DeptStatusReq) (res *v1.DeptStatusRes, err error) {
+	err = service.Dept().SetStatus(ctx, req.Ids, req.Status)
+	return &v1.DeptStatusRes{}, err
+}

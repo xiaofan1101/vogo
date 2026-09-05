@@ -9,7 +9,11 @@ import {
   getDictTypeListApi,
   setDictTypeStatusApi,
 } from '#/api/system/dict-type';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import DictData from './data.vue';
 import DictTypeEdit from './edit.vue';
@@ -38,9 +42,21 @@ const columns = computed(() => [
   { dataIndex: 'type', title: $t('system.texts.dictionaryType'), width: 220 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 240 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<DictTypeApi.Item>({
+  deleteRequest: deleteDictTypeApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setDictTypeStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -101,9 +117,9 @@ function handleDelete(record: DictTypeApi.Item) {
 }
 
 async function handleStatusChange(record: DictTypeApi.Item, checked: boolean) {
-  const status = checked ? 1 : 0;
+  const status = checked ? 1 : 2;
   try {
-    await setDictTypeStatusApi(record.id, status);
+    await setDictTypeStatusApi([record.id], status);
     record.status = status;
     message.success($t('system.texts.operationSuccessful'));
   } catch {
@@ -168,6 +184,18 @@ onMounted(() => {
           {{ $t('system.texts.addDictionaryType') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:dict-type:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:dict-type:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -180,17 +208,16 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               :checked="record.status === 1"
-              :checked-children="$t('system.texts.active')"
-              :un-checked-children="$t('system.texts.disabled')"
-              @change="(checked: boolean) => handleStatusChange(record, checked)"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">

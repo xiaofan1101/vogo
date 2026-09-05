@@ -17,15 +17,15 @@ type CmsCategoryListRes struct {
 }
 
 type CmsCategoryItem struct {
-	Id        int64  `json:"id,string"`
-	Pid       int64  `json:"pid,string"`
-	Name      string `json:"name"`
-	Slug      string `json:"slug"`
-	Type      string `json:"type"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
+	AuditInfo
+	Id     int64  `json:"id,string"`
+	Pid    int64  `json:"pid,string"`
+	Name   string `json:"name"`
+	Slug   string `json:"slug"`
+	Type   string `json:"type"`
+	Status int    `json:"status"`
+	Sort   int    `json:"sort"`
+	Remark string `json:"remark"`
 }
 
 type CmsCategoryEditReq struct {
@@ -49,6 +49,14 @@ type CmsCategoryDeleteReq struct {
 
 type CmsCategoryDeleteRes struct{}
 
+type CmsCategoryStatusReq struct {
+	g.Meta `path:"/category/status" method:"post" tags:"内容分类" summary:"修改内容分类状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择内容分类"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type CmsCategoryStatusRes struct{}
+
 type CmsArticleListReq struct {
 	g.Meta     `path:"/article/list" method:"get" tags:"文章管理" summary:"获取文章列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
@@ -65,6 +73,7 @@ type CmsArticleListRes struct {
 }
 
 type CmsArticleItem struct {
+	AuditInfo
 	Id             int64  `json:"id,string"`
 	CategoryId     int64  `json:"categoryId,string"`
 	CategoryName   string `json:"categoryName"`
@@ -80,7 +89,6 @@ type CmsArticleItem struct {
 	SeoKeywords    string `json:"seoKeywords"`
 	SeoDescription string `json:"seoDescription"`
 	PublishedAt    string `json:"publishedAt"`
-	CreatedAt      string `json:"createdAt"`
 }
 
 type CmsArticleEditReq struct {
@@ -131,6 +139,7 @@ type CmsPageListRes struct {
 }
 
 type CmsPageItem struct {
+	AuditInfo
 	Id             int64  `json:"id,string"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
@@ -140,7 +149,6 @@ type CmsPageItem struct {
 	SeoKeywords    string `json:"seoKeywords"`
 	SeoDescription string `json:"seoDescription"`
 	Remark         string `json:"remark"`
-	CreatedAt      string `json:"createdAt"`
 }
 
 type CmsPageEditReq struct {
@@ -165,6 +173,14 @@ type CmsPageDeleteReq struct {
 
 type CmsPageDeleteRes struct{}
 
+type CmsPageStatusReq struct {
+	g.Meta `path:"/page/status" method:"post" tags:"页面管理" summary:"修改页面状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择页面"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type CmsPageStatusRes struct{}
+
 type CmsBlockListReq struct {
 	g.Meta   `path:"/block/list" method:"get" tags:"页面区块" summary:"获取页面区块列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
@@ -180,18 +196,18 @@ type CmsBlockListRes struct {
 }
 
 type CmsBlockItem struct {
-	Id        int64                  `json:"id,string"`
-	PageSlug  string                 `json:"pageSlug"`
-	Code      string                 `json:"code"`
-	Title     string                 `json:"title"`
-	Subtitle  string                 `json:"subtitle"`
-	Content   string                 `json:"content"`
-	Image     string                 `json:"image"`
-	LinkUrl   string                 `json:"linkUrl"`
-	Extra     map[string]interface{} `json:"extra"`
-	Status    int                    `json:"status"`
-	Sort      int                    `json:"sort"`
-	CreatedAt string                 `json:"createdAt"`
+	AuditInfo
+	Id       int64                  `json:"id,string"`
+	PageSlug string                 `json:"pageSlug"`
+	Code     string                 `json:"code"`
+	Title    string                 `json:"title"`
+	Subtitle string                 `json:"subtitle"`
+	Content  string                 `json:"content"`
+	Image    string                 `json:"image"`
+	LinkUrl  string                 `json:"linkUrl"`
+	Extra    map[string]interface{} `json:"extra"`
+	Status   int                    `json:"status"`
+	Sort     int                    `json:"sort"`
 }
 
 type CmsBlockEditReq struct {
@@ -217,3 +233,11 @@ type CmsBlockDeleteReq struct {
 }
 
 type CmsBlockDeleteRes struct{}
+
+type CmsBlockStatusReq struct {
+	g.Meta `path:"/block/status" method:"post" tags:"页面区块" summary:"修改页面区块状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择页面区块"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type CmsBlockStatusRes struct{}

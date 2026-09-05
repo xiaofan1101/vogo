@@ -19,13 +19,13 @@ type PostListRes struct {
 
 // PostItem 岗位项
 type PostItem struct {
-	Id        int64  `json:"id,string"`
-	Name      string `json:"name"`
-	Code      string `json:"code"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
+	AuditInfo
+	Id     int64  `json:"id,string"`
+	Name   string `json:"name"`
+	Code   string `json:"code"`
+	Status int    `json:"status"`
+	Sort   int    `json:"sort"`
+	Remark string `json:"remark"`
 }
 
 // PostEditReq 岗位编辑请求（创建/更新）
@@ -54,8 +54,8 @@ type PostDeleteRes struct{}
 // PostStatusReq 岗位状态修改请求
 type PostStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"岗位管理" summary:"修改岗位状态"`
-	Id     int64 `json:"id" v:"required#岗位ID不能为空"`
-	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择岗位"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 // PostStatusRes 岗位状态修改响应

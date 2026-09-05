@@ -10,11 +10,14 @@ import (
 	"github.com/gogf/gf/v2/encoding/gjson"
 
 	"vogo/internal/dao"
+	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
 	coreService "vogo/internal/service"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -50,9 +53,12 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		Receivers       *gjson.Json `json:"receivers"`
 		CooldownSeconds int         `json:"cooldown_seconds"`
 		Status          string      `json:"status"`
+		CreatedBy       int64       `json:"created_by"`
+		UpdatedBy       int64       `json:"updated_by"`
+		CreatedAt       string      `json:"created_at"`
 		UpdatedAt       string      `json:"updated_at"`
 	}
-	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.cooldown_seconds,r.status,r.updated_at").
+	err = model.Fields("r.id,r.name,r.job_id,COALESCE(j.name,'') AS job_name,r.event_types,r.channel,r.receivers,r.cooldown_seconds,r.status,r.created_by,r.updated_by,r.created_at,r.updated_at").
 		Order("r.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -67,7 +73,11 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		return nil, err
 	}
 	for _, row := range rows {
-		item := jobmodel.AlertRuleItem{Id: row.Id, Name: row.Name, JobId: row.JobId, JobName: row.JobName, Channel: row.Channel, CooldownSeconds: row.CooldownSeconds, Status: row.Status, UpdatedAt: row.UpdatedAt}
+		item := jobmodel.AlertRuleItem{
+			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt},
+			Id:        row.Id, Name: row.Name, JobId: row.JobId, JobName: row.JobName, Channel: row.Channel,
+			CooldownSeconds: row.CooldownSeconds, Status: row.Status,
+		}
 		if row.EventTypes != nil {
 			_ = row.EventTypes.Scan(&item.EventTypes)
 		}
@@ -86,6 +96,11 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 			}
 		}
 		items = append(items, item)
+	}
+	if err := audituser.Fill(ctx, tenantId, items, func(item *jobmodel.AlertRuleItem) *coreModel.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &jobmodel.AlertRuleListOutput{Items: items, Total: total}, nil
 }
@@ -195,37 +210,54 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 	return input.Id, err
 }
 
-func (s *Service) AlertRuleDelete(ctx context.Context, id int64) error {
-	if _, err := ensureAlertRuleAccess(ctx, id); err != nil {
-		return err
-	}
-	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
-	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
-		model := tx.Model(dao.JobAlertRule.Table()).Ctx(txCtx).Where(do.JobAlertRule{Id: id, TenantId: tenantID})
-		result, err := model.Data(do.JobAlertRule{
-			Status: jobmodel.StatusDisabled, DeletedBy: userID, UpdatedBy: userID,
-		}).Update()
-		if err != nil {
-			return err
-		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
-			return businessError("告警规则不存在")
-		}
-		_, err = model.Delete()
-		return err
-	})
-}
-
-func (s *Service) AlertRuleStatus(ctx context.Context, id int64, enabled bool) error {
-	if _, err := ensureAlertRuleAccess(ctx, id); err != nil {
-		return err
-	}
-	result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: id, TenantId: tenantIdFromContext(ctx)}).Data(do.JobAlertRule{Status: normalizeStatus(enabled), UpdatedBy: userIdFromContext(ctx)}).Update()
+func (s *Service) AlertRuleDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
 	if err != nil {
 		return err
 	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return businessError("告警规则不存在")
+	for _, id := range ids {
+		if _, err = ensureAlertRuleAccess(ctx, id); err != nil {
+			return err
+		}
+	}
+	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			model := tx.Model(dao.JobAlertRule.Table()).Ctx(txCtx).Where(do.JobAlertRule{Id: id, TenantId: tenantID})
+			result, err := model.Data(do.JobAlertRule{
+				Status: jobmodel.StatusDisabled, DeletedBy: userID, UpdatedBy: userID,
+			}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected == 0 {
+				return businessError("告警规则不存在")
+			}
+			if _, err = model.Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) AlertRuleStatus(ctx context.Context, ids []int64, enabled bool) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err = ensureAlertRuleAccess(ctx, id); err != nil {
+			return err
+		}
+	}
+	result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{TenantId: tenantIdFromContext(ctx)}).WhereIn("id", ids).
+		Data(do.JobAlertRule{Status: normalizeStatus(enabled), UpdatedBy: userIdFromContext(ctx)}).Update()
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return businessError("部分告警规则不存在")
 	}
 	return nil
 }

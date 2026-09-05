@@ -9,8 +9,13 @@ import {
   editCmsBlockApi,
   getCmsBlockListApi,
   getCmsPageListApi,
+  setCmsBlockStatusApi,
 } from '#/api/cms/cms';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'CmsBlock' });
 
@@ -27,6 +32,18 @@ const form = reactive<CmsApi.BlockEditParams>({
   status: 1,
   title: '',
 });
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<CmsApi.BlockItem>({
+  deleteRequest: deleteCmsBlockApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setCmsBlockStatusApi(ids, enabled ? 1 : 2),
+});
 
 const columns = computed(() => [
   { dataIndex: 'pageSlug', title: $t('cms.block.page'), width: 120 },
@@ -35,6 +52,7 @@ const columns = computed(() => [
   { dataIndex: 'subtitle', title: $t('cms.block.subtitle'), width: 260 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 150 },
 ]);
 
@@ -58,6 +76,12 @@ async function loadPages() {
   const data = await getCmsPageListApi({ page: 1, pageSize: 100 });
   pages.value = data.items;
   if (!searchForm.pageSlug && data.items[0]) searchForm.pageSlug = data.items[0].slug;
+}
+
+async function handleStatusChange(record: CmsApi.BlockItem, checked: boolean) {
+  await setCmsBlockStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('cms.common.operationSucceeded'));
 }
 
 function resetForm() {
@@ -150,6 +174,18 @@ onMounted(async () => {
         <span class="text-lg font-medium">{{ $t('cms.block.title') }}</span>
         <a-button type="primary" @click="handleAdd">{{ $t('cms.block.add') }}</a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="cms:block:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="cms:block:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -160,15 +196,18 @@ onMounted(async () => {
           pageSize: pagination.pageSize,
           total: pagination.total,
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('cms.status.active') : $t('common.disabled') }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'cms:block:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">

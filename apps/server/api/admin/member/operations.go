@@ -24,14 +24,14 @@ type TenantMemberGroupListRes struct {
 }
 
 type TenantMemberGroupItem struct {
-	Id        int64    `json:"id,string"`
-	Name      string   `json:"name"`
-	Code      string   `json:"code"`
-	Status    int      `json:"status"`
-	Sort      int      `json:"sort"`
-	Remark    string   `json:"remark"`
-	MenuIds   []string `json:"menuIds"`
-	CreatedAt string   `json:"createdAt"`
+	AuditInfo
+	Id      int64    `json:"id,string"`
+	Name    string   `json:"name"`
+	Code    string   `json:"code"`
+	Status  int      `json:"status"`
+	Sort    int      `json:"sort"`
+	Remark  string   `json:"remark"`
+	MenuIds []string `json:"menuIds"`
 }
 
 type TenantMemberGroupSaveReq struct {
@@ -56,6 +56,14 @@ type TenantMemberGroupDeleteReq struct {
 
 type TenantMemberGroupDeleteRes struct{}
 
+type TenantMemberGroupStatusReq struct {
+	g.Meta `path:"/group/status" method:"post" tags:"会员分组" summary:"修改会员分组状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员分组"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type TenantMemberGroupStatusRes struct{}
+
 type TenantMemberMenuListReq struct {
 	g.Meta `path:"/menu/list" method:"get" tags:"会员菜单" summary:"获取会员菜单"`
 }
@@ -65,17 +73,17 @@ type TenantMemberMenuListRes struct {
 }
 
 type TenantMemberMenuItem struct {
-	Id        int64  `json:"id,string"`
-	Pid       int64  `json:"pid,string"`
-	Name      string `json:"name"`
-	Path      string `json:"path"`
-	Icon      string `json:"icon"`
-	MenuType  string `json:"menuType"`
-	External  bool   `json:"external"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"createdAt"`
+	AuditInfo
+	Id       int64  `json:"id,string"`
+	Pid      int64  `json:"pid,string"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	Icon     string `json:"icon"`
+	MenuType string `json:"menuType"`
+	External bool   `json:"external"`
+	Status   int    `json:"status"`
+	Sort     int    `json:"sort"`
+	Remark   string `json:"remark"`
 }
 
 type TenantMemberMenuSaveReq struct {
@@ -102,6 +110,14 @@ type TenantMemberMenuDeleteReq struct {
 }
 
 type TenantMemberMenuDeleteRes struct{}
+
+type TenantMemberMenuStatusReq struct {
+	g.Meta `path:"/menu/status" method:"post" tags:"会员菜单" summary:"修改会员菜单状态"`
+	Ids    []int64 `json:"ids" v:"required#请选择会员菜单"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+}
+
+type TenantMemberMenuStatusRes struct{}
 
 type TenantMemberBalanceAdjustReq struct {
 	g.Meta   `path:"/balance/adjust" method:"post" tags:"会员资金" summary:"调整会员资金"`
@@ -178,6 +194,7 @@ type TenantMemberNoticeListRes struct {
 }
 
 type TenantMemberNoticeItem struct {
+	AuditInfo
 	Id             int64    `json:"id,string"`
 	Title          string   `json:"title"`
 	Content        string   `json:"content"`
@@ -189,8 +206,6 @@ type TenantMemberNoticeItem struct {
 	Remark         string   `json:"remark"`
 	RecipientCount int      `json:"recipientCount"`
 	ReadCount      int      `json:"readCount"`
-	CreatedAt      string   `json:"createdAt"`
-	UpdatedAt      string   `json:"updatedAt"`
 }
 
 type TenantMemberNoticeSaveReq struct {

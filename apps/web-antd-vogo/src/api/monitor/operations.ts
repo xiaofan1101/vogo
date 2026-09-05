@@ -1,3 +1,5 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace MonitorOperationsApi {
@@ -65,7 +67,7 @@ export namespace MonitorOperationsApi {
     message: string;
   }
 
-  export interface AlertRuleItem {
+  export interface AlertRuleItem extends AuditInfo {
     id: string;
     name: string;
     metric: string;
@@ -80,8 +82,6 @@ export namespace MonitorOperationsApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
-    updatedAt: string;
   }
 
   export interface AlertDeliveryItem {
@@ -162,12 +162,12 @@ export function saveAlertRuleApi(data: Partial<MonitorOperationsApi.AlertRuleIte
   return requestClient.post<{ id: string }>('/admin/monitor/alert-rules/save', data);
 }
 
-export function deleteAlertRuleApi(id: string) {
-  return requestClient.post('/admin/monitor/alert-rules/delete', { id });
+export function deleteAlertRuleApi(ids: string[]) {
+  return requestClient.post('/admin/monitor/alert-rules/delete', { ids });
 }
 
-export function setAlertRuleStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/monitor/alert-rules/status', { id, status });
+export function setAlertRuleStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/monitor/alert-rules/status', { ids, status });
 }
 
 export function silenceAlertRuleApi(id: string, until = '') {

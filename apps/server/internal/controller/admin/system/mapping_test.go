@@ -18,9 +18,10 @@ func TestUserMappingPreservesPublicContract(t *testing.T) {
 	}
 
 	response := mapUserListOutput(&model.UserListOutput{Items: []model.UserItem{{
-		Id: 9, Username: "alice", RealName: "Alice", DeptId: 8, DeptName: "Ops",
+		AuditInfo: model.AuditInfo{CreatedAt: "2026-08-30"},
+		Id:        9, Username: "alice", RealName: "Alice", DeptId: 8, DeptName: "Ops",
 		RoleIds: []string{"3"}, DeptScopeIds: []string{"8"}, IsPlatformSuperAdmin: true,
-		Status: 1, CreatedAt: "2026-08-30",
+		Status: 1,
 	}}, Total: 1})
 	if response.Total != 1 || len(response.Items) != 1 {
 		t.Fatalf("unexpected user response: %+v", response)

@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace RoleApi {
-  export interface Item {
+  export interface Item extends AuditInfo {
     id: string;
     name: string;
     code: string;
@@ -14,7 +16,6 @@ export namespace RoleApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
   export interface ListParams {
     page?: number;
@@ -69,8 +70,8 @@ export async function deleteRoleApi(ids: string[]) {
 }
 
 /** 设置角色状态 */
-export async function setRoleStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/role/status', { id, status });
+export async function setRoleStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/role/status', { ids, status });
 }
 
 /** 获取角色菜单ID列表 */

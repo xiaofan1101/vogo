@@ -1,3 +1,5 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace ConfigCenterApi {
@@ -6,9 +8,8 @@ export namespace ConfigCenterApi {
     total: number;
   }
 
-  export interface App {
+  export interface App extends AuditInfo {
     appId: string;
-    createdAt: string;
     description: string;
     id: string;
     name: string;
@@ -74,7 +75,7 @@ export namespace ConfigCenterApi {
     targetClusterId: string;
   }
 
-  export interface Item {
+  export interface Item extends AuditInfo {
     changeType: 'added' | 'modified' | 'none' | 'removed';
     hasValue: boolean;
     id: string;
@@ -83,7 +84,6 @@ export namespace ConfigCenterApi {
     remark: string;
     sort: number;
     status: number;
-    updatedAt: string;
     value: string;
     valueType: string;
   }
@@ -156,11 +156,10 @@ export namespace ConfigCenterApi {
     valueType: string;
   }
 
-  export interface AccessKey {
+  export interface AccessKey extends AuditInfo {
     appCode: string;
     appId: string;
     appName: string;
-    createdAt: string;
     environmentCode: string;
     environmentId: string;
     expiresAt: string;
@@ -214,8 +213,12 @@ export function saveConfigAppApi(data: Record<string, any>) {
   return requestClient.post<{ id: string }>(`${base}/apps/save`, data);
 }
 
-export function deleteConfigAppApi(id: string) {
-  return requestClient.post(`${base}/apps/delete`, { id });
+export function deleteConfigAppApi(ids: string[]) {
+  return requestClient.post(`${base}/apps/delete`, { ids });
+}
+
+export function setConfigAppStatusApi(ids: string[], status: number) {
+  return requestClient.post(`${base}/apps/status`, { ids, status });
 }
 
 export function getConfigEnvironmentsApi(appId: string) {
@@ -293,6 +296,10 @@ export function saveConfigItemApi(data: Record<string, any>) {
 
 export function deleteConfigItemsApi(namespaceId: string, ids: string[]) {
   return requestClient.post(`${base}/items/delete`, { ids, namespaceId });
+}
+
+export function setConfigItemStatusApi(ids: string[], status: number) {
+  return requestClient.post(`${base}/items/status`, { ids, status });
 }
 
 export function getConfigItemSyncTargetsApi(sourceNamespaceId: string) {
@@ -385,12 +392,12 @@ export function createConfigAccessKeyApi(data: Record<string, any>) {
   );
 }
 
-export function setConfigAccessKeyStatusApi(id: string, status: number) {
-  return requestClient.post(`${base}/access-keys/status`, { id, status });
+export function setConfigAccessKeyStatusApi(ids: string[], status: number) {
+  return requestClient.post(`${base}/access-keys/status`, { ids, status });
 }
 
-export function deleteConfigAccessKeyApi(id: string) {
-  return requestClient.post(`${base}/access-keys/delete`, { id });
+export function deleteConfigAccessKeyApi(ids: string[]) {
+  return requestClient.post(`${base}/access-keys/delete`, { ids });
 }
 
 export function getConfigInstancesApi(params: Record<string, any>) {

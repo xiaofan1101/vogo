@@ -18,7 +18,7 @@ describe('dictionary data layout', () => {
     expect(source).toMatch(
       /\{\s*dataIndex: ['"]value['"],\s*ellipsis: true,\s*title: \$t\(['"]system\.texts\.dictionaryValue['"]\),\s*width: 160\s*\}/,
     );
-    expect(source).toContain(':scroll="{ x: 1020 }"');
+    expect(source).toContain(':scroll="{ x: \'max-content\' }"');
     expect(source).toContain('class="dict-data-search mb-4"');
   });
 

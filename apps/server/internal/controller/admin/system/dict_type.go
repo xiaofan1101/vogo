@@ -34,6 +34,6 @@ func (c *cDictType) Delete(ctx context.Context, req *v1.DictTypeDeleteReq) (res 
 
 // SetStatus 修改字典类型状态
 func (c *cDictType) SetStatus(ctx context.Context, req *v1.DictTypeStatusReq) (res *v1.DictTypeStatusRes, err error) {
-	err = service.DictType().SetStatus(ctx, req.Id, req.Status)
+	err = service.DictType().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.DictTypeStatusRes{}, err
 }

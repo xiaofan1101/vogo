@@ -22,6 +22,7 @@ type RoleListRes struct {
 
 // RoleItem 角色项
 type RoleItem struct {
+	AuditInfo
 	Id               int64       `json:"id,string"`
 	Name             string      `json:"name"`
 	Code             string      `json:"code"`
@@ -34,7 +35,6 @@ type RoleItem struct {
 	Status           int         `json:"status"`
 	Sort             int         `json:"sort"`
 	Remark           string      `json:"remark"`
-	CreatedAt        string      `json:"createdAt"`
 }
 
 // RoleEditReq 角色编辑请求（创建/更新）
@@ -69,8 +69,8 @@ type RoleDeleteRes struct{}
 // RoleStatusReq 角色状态修改请求
 type RoleStatusReq struct {
 	g.Meta `path:"/status" method:"post" tags:"角色管理" summary:"修改角色状态"`
-	Id     int64 `json:"id" v:"required#角色ID不能为空"`
-	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择角色"`
+	Status int     `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
 
 // RoleStatusRes 角色状态修改响应

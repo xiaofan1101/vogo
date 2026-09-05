@@ -2,6 +2,7 @@ package member
 
 import (
 	v1 "vogo/api/admin/member"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 )
 
@@ -13,11 +14,12 @@ func mapMemberListOutput(output *model.MemberListOutput) *v1.TenantMemberListRes
 	items := make([]v1.TenantMemberItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.TenantMemberItem{
-			Id: item.Id, UserId: item.UserId, Username: item.Username, Phone: item.Phone, Email: item.Email,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, UserId: item.UserId, Username: item.Username, Phone: item.Phone, Email: item.Email,
 			Nickname: item.Nickname, RealName: item.RealName, AvatarAttachmentId: item.AvatarAttachmentId,
 			AvatarUrl: item.AvatarUrl, Gender: item.Gender, Birthday: item.Birthday, LevelId: item.LevelId,
 			LevelName: item.LevelName, GroupId: item.GroupId, GroupName: item.GroupName, Points: item.Points, Balance: item.Balance, Status: item.Status, RegisterAt: item.RegisterAt,
-			RegisterIp: item.RegisterIp, LastLoginAt: item.LastLoginAt, Remark: item.Remark, CreatedAt: item.CreatedAt,
+			RegisterIp: item.RegisterIp, LastLoginAt: item.LastLoginAt, Remark: item.Remark,
 		})
 	}
 	return &v1.TenantMemberListRes{Items: items, Total: output.Total}
@@ -46,7 +48,7 @@ func mapMemberLevelListInput(req *v1.TenantMemberLevelListReq) *model.MemberLeve
 func mapMemberLevelListOutput(output *model.MemberLevelListOutput) *v1.TenantMemberLevelListRes {
 	items := make([]v1.TenantMemberLevelItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.TenantMemberLevelItem{Id: item.Id, Name: item.Name, Code: item.Code, PointsMin: item.PointsMin, Discount: item.Discount, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		items = append(items, v1.TenantMemberLevelItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, PointsMin: item.PointsMin, Discount: item.Discount, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.TenantMemberLevelListRes{Items: items, Total: output.Total}
 }

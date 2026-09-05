@@ -18,6 +18,7 @@ type TenantListOutput struct {
 }
 
 type TenantItem struct {
+	AuditInfo
 	Id           string `json:"id"`
 	Name         string `json:"name"`
 	SystemName   string `json:"system_name"`
@@ -30,7 +31,6 @@ type TenantItem struct {
 	ExpireAt     string `json:"expire_at"`
 	Status       int    `json:"status"`
 	Sort         int    `json:"sort"`
-	CreatedAt    string `json:"created_at"`
 }
 
 type TenantDetailOutput struct {
@@ -170,6 +170,7 @@ type TenantPackageListOutput struct {
 }
 
 type TenantPackageItem struct {
+	AuditInfo
 	Id                string `json:"id"`
 	Name              string `json:"name"`
 	Code              string `json:"code"`
@@ -180,7 +181,6 @@ type TenantPackageItem struct {
 	Sort              int    `json:"sort"`
 	Remark            string `json:"remark"`
 	TenantCount       int    `json:"tenant_count"`
-	CreatedAt         string `json:"created_at"`
 }
 
 type TenantPackageDetailOutput struct {

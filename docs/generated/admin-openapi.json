@@ -55,14 +55,21 @@
         ],
         "type": "object"
       },
+      "admin.agentmanager.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
+      },
       "admin.agentmanager.CertificateAuthorityDeleteReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -73,6 +80,15 @@
       "admin.agentmanager.CertificateAuthorityItem": {
         "properties": {
           "certificatePem": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "environmentCode": {
@@ -109,6 +125,12 @@
             "type": "string"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -201,12 +223,16 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -246,6 +272,15 @@
             "format": "int32",
             "type": "integer"
           },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "environmentCode": {
             "type": "string"
           },
@@ -271,6 +306,12 @@
             "type": "string"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -502,6 +543,28 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "admin.agentmanager.ConfigurationStatusReq": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.agentmanager.ConfigurationStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.agentmanager.ConnectionItem": {
@@ -769,12 +832,16 @@
       },
       "admin.agentmanager.NodeDeleteReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -827,6 +894,15 @@
           "configRevision": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "credentialExpiresAt": {
             "type": "string"
           },
@@ -877,6 +953,12 @@
             "type": "integer"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           },
           "version": {
@@ -946,12 +1028,16 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -1132,15 +1218,19 @@
       },
       "admin.agentmanager.PlatformRuntimeEnvironmentDeleteReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "tenantId": {
             "type": "string"
           }
         },
         "required": [
-          "id",
+          "ids",
           "tenantId"
         ],
         "type": "object"
@@ -1244,15 +1334,19 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "tenantId": {
             "type": "string"
           }
         },
         "required": [
-          "id",
+          "ids",
           "tenantId"
         ],
         "type": "object"
@@ -1293,12 +1387,16 @@
       },
       "admin.agentmanager.RuntimeEnvironmentDeleteReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -1309,6 +1407,15 @@
       "admin.agentmanager.RuntimeEnvironmentItem": {
         "properties": {
           "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "description": {
@@ -1338,6 +1445,12 @@
             "type": "string"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -1460,12 +1573,16 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -2708,6 +2825,29 @@
         },
         "type": "object"
       },
+      "admin.common.AuditInfo": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.common.GetAccessCodesReq": {
         "properties": {},
         "type": "object"
@@ -2836,13 +2976,16 @@
       },
       "admin.configcenter.AccessKeyDeleteReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -2861,6 +3004,12 @@
             "type": "string"
           },
           "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "environmentCode": {
@@ -2893,6 +3042,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2923,9 +3081,12 @@
       },
       "admin.configcenter.AccessKeyStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -2937,7 +3098,7 @@
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -2946,13 +3107,16 @@
       },
       "admin.configcenter.AppDeleteReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -2965,6 +3129,12 @@
             "type": "string"
           },
           "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "description": {
@@ -2982,6 +3152,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -3059,6 +3238,36 @@
       },
       "admin.configcenter.AppSaveRes": {
         "$ref": "#/components/schemas/admin.configcenter.IdRes"
+      },
+      "admin.configcenter.AppStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.configcenter.AppStatusRes": {
+        "$ref": "#/components/schemas/admin.configcenter.EmptyRes"
+      },
+      "admin.configcenter.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
       "admin.configcenter.ClusterDeleteReq": {
         "properties": {
@@ -3170,6 +3379,15 @@
           "changeType": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "hasValue": {
             "type": "boolean"
           },
@@ -3194,6 +3412,12 @@
             "type": "integer"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           },
           "value": {
@@ -3597,6 +3821,33 @@
       },
       "admin.configcenter.ItemSaveRes": {
         "$ref": "#/components/schemas/admin.configcenter.IdRes"
+      },
+      "admin.configcenter.ItemStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.configcenter.ItemStatusRes": {
+        "$ref": "#/components/schemas/admin.configcenter.EmptyRes"
       },
       "admin.configcenter.ItemSyncReq": {
         "properties": {
@@ -4308,6 +4559,9 @@
       "admin.configcenter.StopGrayRes": {
         "$ref": "#/components/schemas/admin.configcenter.EmptyRes"
       },
+      "admin.content.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
+      },
       "admin.content.CmsArticleDeleteReq": {
         "properties": {
           "ids": {
@@ -4406,6 +4660,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -4439,6 +4699,15 @@
             "type": "string"
           },
           "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -4604,6 +4873,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "extra": {
             "additionalProperties": true,
             "type": "object"
@@ -4632,6 +4907,15 @@
             "type": "string"
           },
           "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -4679,6 +4963,34 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "admin.content.CmsBlockStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.content.CmsBlockStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.content.CmsCategoryDeleteReq": {
@@ -4751,6 +5063,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -4775,6 +5093,15 @@
             "type": "integer"
           },
           "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -4822,6 +5149,34 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "admin.content.CmsCategoryStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.content.CmsCategoryStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.content.CmsDocumentCategoryDeleteReq": {
@@ -4920,6 +5275,34 @@
         "type": "object"
       },
       "admin.content.CmsDocumentCategorySaveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.content.CmsDocumentCategoryStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.content.CmsDocumentCategoryStatusRes": {
         "properties": {},
         "type": "object"
       },
@@ -5166,6 +5549,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -5193,6 +5582,15 @@
             "type": "integer"
           },
           "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -5237,6 +5635,34 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "admin.content.CmsPageStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.content.CmsPageStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.content.PortalArticleDetailReq": {
@@ -6227,12 +6653,16 @@
       },
       "admin.jobcenter.AlertRuleDeleteReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -6247,6 +6677,15 @@
           "cooldownSeconds": {
             "format": "int32",
             "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
           },
           "eventTypes": {
             "items": {
@@ -6276,6 +6715,12 @@
             "type": "string"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -6384,17 +6829,24 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
       "admin.jobcenter.AlertRuleStatusRes": {
         "$ref": "#/components/schemas/admin.jobcenter.EmptyRes"
+      },
+      "admin.jobcenter.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
       "admin.jobcenter.EmptyRes": {
         "properties": {},
@@ -6854,12 +7306,16 @@
       },
       "admin.jobcenter.JobDeleteReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -7004,6 +7460,15 @@
           "code": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "cronExpression": {
             "type": "string"
           },
@@ -7045,6 +7510,12 @@
             "type": "string"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -7299,12 +7770,16 @@
           "enabled": {
             "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -7401,6 +7876,15 @@
           "blockStrategy": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "environmentCode": {
             "type": "string"
           },
@@ -7434,6 +7918,12 @@
             "type": "boolean"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -7535,6 +8025,28 @@
         "properties": {},
         "type": "object"
       },
+      "admin.jobcenter.TaskAgentConfigurationStatusReq": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.jobcenter.TaskAgentConfigurationStatusRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.jobcenter.TaskEnvironmentOption": {
         "properties": {
           "code": {
@@ -7569,6 +8081,9 @@
           }
         },
         "type": "object"
+      },
+      "admin.member.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
       "admin.member.TenantMemberAvatarUploadReq": {
         "properties": {
@@ -7918,6 +8433,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -7940,6 +8461,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8037,6 +8567,34 @@
         },
         "type": "object"
       },
+      "admin.member.TenantMemberGroupStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.member.TenantMemberGroupStatusRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.member.TenantMemberItem": {
         "properties": {
           "avatarAttachmentId": {
@@ -8053,6 +8611,12 @@
             "type": "string"
           },
           "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "email": {
@@ -8110,6 +8674,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           },
           "userId": {
             "type": "string"
@@ -8196,6 +8769,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "discount": {
             "format": "double",
             "type": "number"
@@ -8220,6 +8799,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8263,6 +8851,34 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "admin.member.TenantMemberLevelStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.member.TenantMemberLevelStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.member.TenantMemberListReq": {
@@ -8406,6 +9022,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "external": {
             "type": "boolean"
           },
@@ -8437,6 +9059,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8520,6 +9151,34 @@
         },
         "type": "object"
       },
+      "admin.member.TenantMemberMenuStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.member.TenantMemberMenuStatusRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.member.TenantMemberNoticeDeleteReq": {
         "properties": {
           "ids": {
@@ -8545,6 +9204,12 @@
             "type": "string"
           },
           "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "id": {
@@ -8585,6 +9250,12 @@
             "type": "string"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -8920,9 +9591,12 @@
       },
       "admin.member.TenantMemberStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -8934,7 +9608,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -9081,13 +9755,16 @@
       },
       "admin.monitor.AlertRuleDeleteReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
@@ -9246,9 +9923,12 @@
       },
       "admin.monitor.AlertRuleStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -9260,13 +9940,16 @@
           }
         },
         "required": [
-          "id"
+          "ids"
         ],
         "type": "object"
       },
       "admin.monitor.AlertRuleStatusRes": {
         "properties": {},
         "type": "object"
+      },
+      "admin.monitor.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
       "admin.monitor.CpuInfo": {
         "properties": {
@@ -9367,6 +10050,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "cronExpression": {
             "type": "string"
           },
@@ -9396,6 +10085,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9597,9 +10295,12 @@
       },
       "admin.monitor.CronStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -9611,7 +10312,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -10009,6 +10710,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -10043,6 +10750,12 @@
             "type": "number"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           },
           "windowMinutes": {
@@ -10905,6 +11618,9 @@
         },
         "type": "object"
       },
+      "admin.sms.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
+      },
       "admin.sms.LogItem": {
         "properties": {
           "createdAt": {
@@ -11094,6 +11810,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -11114,6 +11836,12 @@
             "type": "integer"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -11210,9 +11938,12 @@
       },
       "admin.sms.TemplateStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -11224,7 +11955,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -11260,6 +11991,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "example": {
             "type": "string"
           },
@@ -11277,6 +12014,12 @@
             "type": "integer"
           },
           "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -11366,9 +12109,12 @@
       },
       "admin.sms.VariableStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -11380,7 +12126,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -11477,6 +12223,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -11490,6 +12242,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           },
           "valueType": {
             "type": "string"
@@ -11532,6 +12293,37 @@
           }
         },
         "type": "object"
+      },
+      "admin.system.AppConfigStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.AppConfigStatusRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
       "admin.system.ConfigDeleteReq": {
         "properties": {
@@ -11623,6 +12415,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "groupName": {
             "type": "string"
           },
@@ -11647,6 +12445,15 @@
             "type": "integer"
           },
           "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           },
           "value": {
@@ -11773,6 +12580,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },
@@ -11801,6 +12614,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -11814,6 +12636,34 @@
           "$ref": "#/components/schemas/admin.system.DeptItem"
         },
         "type": "array"
+      },
+      "admin.system.DeptStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.DeptStatusRes": {
+        "properties": {},
+        "type": "object"
       },
       "admin.system.DictDataDeleteReq": {
         "properties": {
@@ -11910,6 +12760,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "cssClass": {
             "type": "string"
           },
@@ -11938,6 +12794,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           },
           "value": {
             "type": "string"
@@ -11990,9 +12855,12 @@
       },
       "admin.system.DictDataStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -12004,7 +12872,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -12073,6 +12941,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -12091,6 +12965,15 @@
             "type": "integer"
           },
           "type": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -12141,9 +13024,12 @@
       },
       "admin.system.DictTypeStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -12155,7 +13041,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -12590,6 +13476,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "hideInMenu": {
             "type": "boolean"
           },
@@ -12628,6 +13520,15 @@
           "type": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -12664,6 +13565,34 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "admin.system.MenuStatusReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ids",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.MenuStatusRes": {
+        "properties": {},
         "type": "object"
       },
       "admin.system.NoticeDeleteReq": {
@@ -12880,6 +13809,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -12909,6 +13844,15 @@
           "type": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -13081,6 +14025,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -13097,6 +14047,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -13143,9 +14102,12 @@
       },
       "admin.system.PostStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -13157,7 +14119,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -13456,6 +14418,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "dataScope": {
             "format": "int32",
             "type": "integer"
@@ -13491,6 +14459,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           },
           "validFrom": {
             "format": "date-time",
@@ -13570,9 +14547,12 @@
       },
       "admin.system.RoleStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -13584,7 +14564,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -13755,6 +14735,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "deptId": {
             "type": "string"
           },
@@ -13816,6 +14802,15 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           },
           "username": {
             "type": "string"
@@ -13991,9 +14986,12 @@
       },
       "admin.system.UserStatusReq": {
         "properties": {
-          "id": {
-            "format": "int64",
-            "type": "integer"
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -14005,7 +15003,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -14029,6 +15027,9 @@
       "admin.system.UserUnlockRes": {
         "properties": {},
         "type": "object"
+      },
+      "admin.tenant.AuditInfo": {
+        "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
       "admin.tenant.TenantBackupDownloadReq": {
         "properties": {
@@ -14376,6 +15377,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "domain": {
             "type": "string"
           },
@@ -14406,6 +15413,15 @@
             "type": "integer"
           },
           "systemName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
             "type": "string"
           }
         },
@@ -14608,6 +15624,12 @@
           "createdAt": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -14640,6 +15662,15 @@
           "tenantCount": {
             "format": "int32",
             "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedByName": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -14689,8 +15720,11 @@
       },
       "admin.tenant.TenantPackageStatusReq": {
         "properties": {
-          "id": {
-            "type": "string"
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [
@@ -14702,7 +15736,7 @@
           }
         },
         "required": [
-          "id",
+          "ids",
           "status"
         ],
         "type": "object"
@@ -16626,6 +17660,97 @@
         "x-response-type": "ConfigurationSecretTestRes"
       }
     },
+    "/api/v1/admin/agent-manager/configurations/status": {
+      "post": {
+        "operationId": "ConfigurationStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.agentmanager.ConfigurationStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.agentmanager.ConfigurationStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "启停 Agent 配置",
+        "tags": [
+          "Agent 管理"
+        ],
+        "x-permission": "agent-manager:configuration:manage",
+        "x-request-type": "ConfigurationStatusReq",
+        "x-response-type": "ConfigurationStatusRes"
+      }
+    },
     "/api/v1/admin/agent-manager/connections": {
       "get": {
         "operationId": "ConnectionList",
@@ -18236,6 +19361,97 @@
         "x-response-type": "AppConfigListRes"
       }
     },
+    "/api/v1/admin/app-config/status": {
+      "post": {
+        "operationId": "AppConfigStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.AppConfigStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.AppConfigStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改应用配置状态",
+        "tags": [
+          "应用配置"
+        ],
+        "x-permission": "system:app-config:edit",
+        "x-request-type": "AppConfigStatusReq",
+        "x-response-type": "AppConfigStatusRes"
+      }
+    },
     "/api/v1/admin/attachment/delete": {
       "post": {
         "operationId": "AttachmentDelete",
@@ -19672,6 +20888,97 @@
         "x-response-type": "CmsBlockListRes"
       }
     },
+    "/api/v1/admin/cms/block/status": {
+      "post": {
+        "operationId": "CmsBlockStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsBlockStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsBlockStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改页面区块状态",
+        "tags": [
+          "页面区块"
+        ],
+        "x-permission": "cms:block:edit",
+        "x-request-type": "CmsBlockStatusReq",
+        "x-response-type": "CmsBlockStatusRes"
+      }
+    },
     "/api/v1/admin/cms/category/delete": {
       "post": {
         "operationId": "CmsCategoryDelete",
@@ -19986,6 +21293,97 @@
         "x-response-type": "CmsCategoryListRes"
       }
     },
+    "/api/v1/admin/cms/category/status": {
+      "post": {
+        "operationId": "CmsCategoryStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsCategoryStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsCategoryStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改内容分类状态",
+        "tags": [
+          "内容分类"
+        ],
+        "x-permission": "cms:category:edit",
+        "x-request-type": "CmsCategoryStatusReq",
+        "x-response-type": "CmsCategoryStatusRes"
+      }
+    },
     "/api/v1/admin/cms/doc/category/delete": {
       "post": {
         "operationId": "CmsDocumentCategoryDelete",
@@ -20296,6 +21694,97 @@
         "x-permission": "create=cms:doc:add; update=cms:doc:edit",
         "x-request-type": "CmsDocumentCategorySaveReq",
         "x-response-type": "CmsDocumentCategorySaveRes"
+      }
+    },
+    "/api/v1/admin/cms/doc/category/status": {
+      "post": {
+        "operationId": "CmsDocumentCategoryStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsDocumentCategoryStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsDocumentCategoryStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改文档分类状态",
+        "tags": [
+          "文档中心"
+        ],
+        "x-permission": "cms:doc:edit",
+        "x-request-type": "CmsDocumentCategoryStatusReq",
+        "x-response-type": "CmsDocumentCategoryStatusRes"
       }
     },
     "/api/v1/admin/cms/doc/delete": {
@@ -20790,6 +22279,403 @@
         "x-permission": "cms:doc:list",
         "x-request-type": "CmsDocumentTreeReq",
         "x-response-type": "CmsDocumentTreeRes"
+      }
+    },
+    "/api/v1/admin/cms/page/delete": {
+      "post": {
+        "operationId": "CmsPageDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsPageDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsPageDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除页面",
+        "tags": [
+          "页面管理"
+        ],
+        "x-permission": "cms:page:delete",
+        "x-request-type": "CmsPageDeleteReq",
+        "x-response-type": "CmsPageDeleteRes"
+      }
+    },
+    "/api/v1/admin/cms/page/edit": {
+      "post": {
+        "operationId": "CmsPageEdit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsPageEditReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsPageEditRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "创建或更新页面",
+        "tags": [
+          "页面管理"
+        ],
+        "x-permission": "create=cms:page:add; update=cms:page:edit",
+        "x-request-type": "CmsPageEditReq",
+        "x-response-type": "CmsPageEditRes"
+      }
+    },
+    "/api/v1/admin/cms/page/list": {
+      "get": {
+        "operationId": "CmsPageList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": -1,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsPageListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "获取页面列表",
+        "tags": [
+          "页面管理"
+        ],
+        "x-permission": "cms:page:list",
+        "x-request-type": "CmsPageListReq",
+        "x-response-type": "CmsPageListRes"
+      }
+    },
+    "/api/v1/admin/cms/page/status": {
+      "post": {
+        "operationId": "CmsPageStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.content.CmsPageStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.content.CmsPageStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改页面状态",
+        "tags": [
+          "页面管理"
+        ],
+        "x-permission": "cms:page:edit",
+        "x-request-type": "CmsPageStatusReq",
+        "x-response-type": "CmsPageStatusRes"
       }
     },
     "/api/v1/admin/config-center/access-keys": {
@@ -21470,6 +23356,97 @@
         "x-permission": "config-center:app:manage",
         "x-request-type": "AppSaveReq",
         "x-response-type": "AppSaveRes"
+      }
+    },
+    "/api/v1/admin/config-center/apps/status": {
+      "post": {
+        "operationId": "AppStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.configcenter.AppStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.configcenter.AppStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改配置应用状态",
+        "tags": [
+          "配置中心"
+        ],
+        "x-permission": "config-center:app:manage",
+        "x-request-type": "AppStatusReq",
+        "x-response-type": "AppStatusRes"
       }
     },
     "/api/v1/admin/config-center/clusters": {
@@ -22607,6 +24584,97 @@
         "x-permission": "config-center:item:edit",
         "x-request-type": "ItemSaveReq",
         "x-response-type": "ItemSaveRes"
+      }
+    },
+    "/api/v1/admin/config-center/items/status": {
+      "post": {
+        "operationId": "ItemStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.configcenter.ItemStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.configcenter.ItemStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改配置项状态",
+        "tags": [
+          "配置中心"
+        ],
+        "x-permission": "config-center:item:edit",
+        "x-request-type": "ItemStatusReq",
+        "x-response-type": "ItemStatusRes"
       }
     },
     "/api/v1/admin/config-center/items/sync": {
@@ -25808,6 +27876,97 @@
         "x-response-type": "DeptListRes"
       }
     },
+    "/api/v1/admin/dept/status": {
+      "post": {
+        "operationId": "DeptStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.DeptStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DeptStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改部门状态",
+        "tags": [
+          "部门管理"
+        ],
+        "x-permission": "system:dept:edit",
+        "x-request-type": "DeptStatusReq",
+        "x-response-type": "DeptStatusRes"
+      }
+    },
     "/api/v1/admin/dict-data/delete": {
       "post": {
         "operationId": "DictDataDelete",
@@ -27501,6 +29660,97 @@
         "x-permission": "job-center:configuration:manage",
         "x-request-type": "TaskAgentConfigurationSaveReq",
         "x-response-type": "TaskAgentConfigurationSaveRes"
+      }
+    },
+    "/api/v1/admin/job-center/agent-configurations/status": {
+      "post": {
+        "operationId": "TaskAgentConfigurationStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.jobcenter.TaskAgentConfigurationStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.jobcenter.TaskAgentConfigurationStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "启停 Task Agent 配置",
+        "tags": [
+          "任务中心"
+        ],
+        "x-permission": "job-center:configuration:manage",
+        "x-request-type": "TaskAgentConfigurationStatusReq",
+        "x-response-type": "TaskAgentConfigurationStatusRes"
       }
     },
     "/api/v1/admin/job-center/alert-events": {
@@ -31058,6 +33308,97 @@
         "x-response-type": "TenantMemberSetGroupRes"
       }
     },
+    "/api/v1/admin/member/group/status": {
+      "post": {
+        "operationId": "TenantMemberGroupStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.TenantMemberGroupStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.TenantMemberGroupStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改会员分组状态",
+        "tags": [
+          "会员分组"
+        ],
+        "x-permission": "member:group:edit",
+        "x-request-type": "TenantMemberGroupStatusReq",
+        "x-response-type": "TenantMemberGroupStatusRes"
+      }
+    },
     "/api/v1/admin/member/import": {
       "post": {
         "operationId": "TenantMemberCSVImport",
@@ -31453,6 +33794,97 @@
         "x-permission": "member:level:list,member:tenant-member:list,member:tenant-member:add,member:tenant-member:edit",
         "x-request-type": "TenantMemberLevelListReq",
         "x-response-type": "TenantMemberLevelListRes"
+      }
+    },
+    "/api/v1/admin/member/level/status": {
+      "post": {
+        "operationId": "TenantMemberLevelStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.TenantMemberLevelStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.TenantMemberLevelStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改会员等级状态",
+        "tags": [
+          "会员等级"
+        ],
+        "x-permission": "member:level:edit",
+        "x-request-type": "TenantMemberLevelStatusReq",
+        "x-response-type": "TenantMemberLevelStatusRes"
       }
     },
     "/api/v1/admin/member/list": {
@@ -31980,6 +34412,97 @@
         "x-permission": "member:menu:manage",
         "x-request-type": "TenantMemberMenuSaveReq",
         "x-response-type": "TenantMemberMenuSaveRes"
+      }
+    },
+    "/api/v1/admin/member/menu/status": {
+      "post": {
+        "operationId": "TenantMemberMenuStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.TenantMemberMenuStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.TenantMemberMenuStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改会员菜单状态",
+        "tags": [
+          "会员菜单"
+        ],
+        "x-permission": "member:menu:manage",
+        "x-request-type": "TenantMemberMenuStatusReq",
+        "x-response-type": "TenantMemberMenuStatusRes"
       }
     },
     "/api/v1/admin/member/notice/delete": {
@@ -33240,6 +35763,97 @@
         "x-permission": "system:menu:list",
         "x-request-type": "MenuListReq",
         "x-response-type": "MenuListRes"
+      }
+    },
+    "/api/v1/admin/menu/status": {
+      "post": {
+        "operationId": "MenuStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.MenuStatusReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.MenuStatusRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "修改菜单状态",
+        "tags": [
+          "菜单管理"
+        ],
+        "x-permission": "system:menu:edit",
+        "x-request-type": "MenuStatusReq",
+        "x-response-type": "MenuStatusRes"
       }
     },
     "/api/v1/admin/monitor/alert-incidents/acknowledge": {

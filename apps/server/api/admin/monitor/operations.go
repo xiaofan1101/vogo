@@ -149,15 +149,15 @@ type AlertRuleSaveRes struct {
 
 type AlertRuleDeleteReq struct {
 	g.Meta `path:"/alert-rules/delete" method:"post" tags:"系统告警" summary:"删除告警规则"`
-	Id     int64 `json:"id" v:"required#规则 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择告警规则"`
 }
 
 type AlertRuleDeleteRes struct{}
 
 type AlertRuleStatusReq struct {
 	g.Meta `path:"/alert-rules/status" method:"post" tags:"系统告警" summary:"修改告警规则状态"`
-	Id     int64 `json:"id" v:"required#规则 ID 不能为空"`
-	Status int   `json:"status" v:"in:1,2#状态无效"`
+	Ids    []int64 `json:"ids" v:"required#请选择告警规则"`
+	Status int     `json:"status" v:"in:1,2#状态无效"`
 }
 
 type AlertRuleStatusRes struct{}
@@ -181,6 +181,7 @@ type AlertChannelTestRes struct {
 }
 
 type MonitorAlertRuleItem struct {
+	AuditInfo
 	Id              int64    `json:"id,string"`
 	Name            string   `json:"name"`
 	Metric          string   `json:"metric"`
@@ -195,8 +196,6 @@ type MonitorAlertRuleItem struct {
 	Status          int      `json:"status"`
 	Sort            int      `json:"sort"`
 	Remark          string   `json:"remark"`
-	CreatedAt       string   `json:"createdAt"`
-	UpdatedAt       string   `json:"updatedAt"`
 }
 
 type AlertIncidentListReq struct {

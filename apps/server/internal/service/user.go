@@ -21,6 +21,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -205,6 +207,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 
 	offset := (req.Page - 1) * req.PageSize
 	type userRow struct {
+		model.AuditInfo
 		Id          int64       `json:"id"`
 		Username    string      `json:"username"`
 		RealName    string      `json:"real_name"`
@@ -221,11 +224,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		Status      int         `json:"status"`
 		Sort        int         `json:"sort"`
 		Remark      string      `json:"remark"`
-		CreatedAt   string      `json:"created_at"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.status, u.sort, u.remark, u.created_at, COALESCE(d.name, '') as dept_name").
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -275,6 +277,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		}
 
 		result = append(result, model.UserItem{
+			AuditInfo:                item.AuditInfo,
 			Id:                       item.Id,
 			Username:                 item.Username,
 			RealName:                 item.RealName,
@@ -296,8 +299,12 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			Status:                   item.Status,
 			Sort:                     item.Sort,
 			Remark:                   item.Remark,
-			CreatedAt:                item.CreatedAt,
 		})
+	}
+	if err := audituser.FillTx(ctx, tx, tenantId, result, func(item *model.UserItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.UserListOutput{Items: result, Total: total}, nil
@@ -952,10 +959,14 @@ func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds
 
 // Delete 删除用户
 func (s *sUser) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
@@ -1023,55 +1034,74 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改用户状态
-func (s *sUser) SetStatus(ctx context.Context, id int64, status int) error {
+func (s *sUser) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
 	userId := requestContext.UserID
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		if err := checkUserDataScopeAccess(ctx, id); err != nil {
-			return err
-		}
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		superRoleId, err := lockPlatformSuperAdminRole(ctx, tenantId)
 		if err != nil {
 			return err
 		}
-		state, err := loadUserProtectionState(ctx, tenantId, id, true)
-		if err != nil {
-			return err
-		}
-		hasSuperRole, err := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
-		if err != nil {
-			return err
-		}
-		if err = validatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
-			return err
-		}
-		currentPermanentSuper := hasSuperRole &&
-			isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
-		nextPermanentSuper := hasSuperRole &&
-			isPermanentPlatformSuperAdminAccount(status, state.ValidFrom, state.ValidUntil)
-		otherPermanentSuperCount, err := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
-		if err != nil {
-			return err
-		}
-		if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
-			return err
-		}
+		for _, id := range ids {
+			if err = checkUserDataScopeAccess(ctx, id); err != nil {
+				return err
+			}
+			state, loadErr := loadUserProtectionState(ctx, tenantId, id, true)
+			if loadErr != nil {
+				return loadErr
+			}
+			hasSuperRole, roleErr := userHasPlatformSuperAdminRole(ctx, tenantId, id, superRoleId)
+			if roleErr != nil {
+				return roleErr
+			}
+			if err = validatePlatformSuperAdminMutationActor(ctx, tenantId, userId, superRoleId, hasSuperRole); err != nil {
+				return err
+			}
+			currentPermanentSuper := hasSuperRole &&
+				isPermanentPlatformSuperAdminAccount(state.Status, state.ValidFrom, state.ValidUntil)
+			nextPermanentSuper := hasSuperRole &&
+				isPermanentPlatformSuperAdminAccount(status, state.ValidFrom, state.ValidUntil)
+			otherPermanentSuperCount, countErr := countPermanentPlatformSuperAdmins(ctx, tenantId, superRoleId, id)
+			if countErr != nil {
+				return countErr
+			}
+			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
+				return err
+			}
 
-		_, err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Where(do.AdminUser{Id: id, TenantId: tenantId}).
-			Data(do.AdminUser{Status: status, UpdatedBy: userId}).
-			Update()
-		if err != nil || status == consts.StatusEnabled {
-			return err
+			result, updateErr := dao.AdminUser.Ctx(ctx).TX(tx).
+				Where(do.AdminUser{Id: id, TenantId: tenantId}).
+				Data(do.AdminUser{Status: status, UpdatedBy: userId}).
+				Update()
+			if updateErr != nil {
+				return updateErr
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "用户不存在")
+			}
+			if status != consts.StatusEnabled {
+				if err = bumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
+					return err
+				}
+			}
 		}
-		return bumpAdminSessionVersionTx(ctx, tx, tenantId, id)
+		return nil
 	})
 	if err != nil {
 		return err
 	}
 	if status != consts.StatusEnabled {
-		cleanupAdminSessionCache(ctx, tenantId, id)
+		for _, id := range ids {
+			cleanupAdminSessionCache(ctx, tenantId, id)
+		}
 	}
 	return nil
 }

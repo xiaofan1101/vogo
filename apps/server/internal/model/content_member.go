@@ -16,15 +16,15 @@ type CmsCategoryListOutput struct {
 }
 
 type CmsCategoryItem struct {
-	Id        int64  `json:"id"`
-	Pid       int64  `json:"pid"`
-	Name      string `json:"name"`
-	Slug      string `json:"slug"`
-	Type      string `json:"type"`
-	Status    int    `json:"status"`
-	Sort      int    `json:"sort"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"created_at"`
+	AuditInfo
+	Id     int64  `json:"id"`
+	Pid    int64  `json:"pid"`
+	Name   string `json:"name"`
+	Slug   string `json:"slug"`
+	Type   string `json:"type"`
+	Status int    `json:"status"`
+	Sort   int    `json:"sort"`
+	Remark string `json:"remark"`
 }
 
 type CmsCategoryEditInput struct {
@@ -53,6 +53,7 @@ type CmsArticleListOutput struct {
 }
 
 type CmsArticleItem struct {
+	AuditInfo
 	Id             int64  `json:"id"`
 	CategoryId     int64  `json:"category_id"`
 	CategoryName   string `json:"category_name"`
@@ -68,7 +69,6 @@ type CmsArticleItem struct {
 	SeoKeywords    string `json:"seo_keywords"`
 	SeoDescription string `json:"seo_description"`
 	PublishedAt    string `json:"published_at"`
-	CreatedAt      string `json:"created_at"`
 }
 
 type CmsArticleEditInput struct {
@@ -100,6 +100,7 @@ type CmsPageListOutput struct {
 }
 
 type CmsPageItem struct {
+	AuditInfo
 	Id             int64  `json:"id"`
 	Title          string `json:"title"`
 	Slug           string `json:"slug"`
@@ -109,7 +110,6 @@ type CmsPageItem struct {
 	SeoKeywords    string `json:"seo_keywords"`
 	SeoDescription string `json:"seo_description"`
 	Remark         string `json:"remark"`
-	CreatedAt      string `json:"created_at"`
 }
 
 type CmsPageEditInput struct {
@@ -138,18 +138,18 @@ type CmsBlockListOutput struct {
 }
 
 type CmsBlockItem struct {
-	Id        int64                  `json:"id"`
-	PageSlug  string                 `json:"page_slug"`
-	Code      string                 `json:"code"`
-	Title     string                 `json:"title"`
-	Subtitle  string                 `json:"subtitle"`
-	Content   string                 `json:"content"`
-	Image     string                 `json:"image"`
-	LinkUrl   string                 `json:"link_url"`
-	Extra     map[string]interface{} `json:"extra"`
-	Status    int                    `json:"status"`
-	Sort      int                    `json:"sort"`
-	CreatedAt string                 `json:"created_at"`
+	AuditInfo
+	Id       int64                  `json:"id"`
+	PageSlug string                 `json:"page_slug"`
+	Code     string                 `json:"code"`
+	Title    string                 `json:"title"`
+	Subtitle string                 `json:"subtitle"`
+	Content  string                 `json:"content"`
+	Image    string                 `json:"image"`
+	LinkUrl  string                 `json:"link_url"`
+	Extra    map[string]interface{} `json:"extra"`
+	Status   int                    `json:"status"`
+	Sort     int                    `json:"sort"`
 }
 
 type CmsBlockEditInput struct {
@@ -218,6 +218,7 @@ type MemberListOutput struct {
 }
 
 type MemberItem struct {
+	AuditInfo
 	Id                 int64  `json:"id"`
 	UserId             string `json:"user_id"`
 	Username           string `json:"username"`
@@ -240,7 +241,6 @@ type MemberItem struct {
 	RegisterIp         string `json:"register_ip"`
 	LastLoginAt        string `json:"last_login_at"`
 	Remark             string `json:"remark"`
-	CreatedAt          string `json:"created_at"`
 }
 
 type MemberEditInput struct {
@@ -273,6 +273,7 @@ type MemberLevelListOutput struct {
 }
 
 type MemberLevelItem struct {
+	AuditInfo
 	Id        int64   `json:"id"`
 	Name      string  `json:"name"`
 	Code      string  `json:"code"`
@@ -281,7 +282,6 @@ type MemberLevelItem struct {
 	Status    int     `json:"status"`
 	Sort      int     `json:"sort"`
 	Remark    string  `json:"remark"`
-	CreatedAt string  `json:"created_at"`
 }
 
 type MemberLevelEditInput struct {

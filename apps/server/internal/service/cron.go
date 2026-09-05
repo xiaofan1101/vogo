@@ -12,6 +12,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -144,12 +146,13 @@ func (s *sCron) loadLogForRetry(ctx context.Context, tenantId string, id int64) 
 }
 
 func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
-	if len(ids) == 0 {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请选择要删除的任务日志")
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
 	}
 	query := dao.SysCronLog.Ctx(ctx).Where(do.SysCronLog{TenantId: tenantIdFromContext(ctx)})
-	query = query.WhereIn("id", uniqueInt64s(ids))
-	_, err := query.Delete()
+	query = query.WhereIn("id", ids)
+	_, err = query.Delete()
 	return err
 }
 
@@ -177,7 +180,7 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 
 	var result []model.CronItem
 	if err := buildModel().
-		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_at").
+		Fields("id,name,group_name,invoke_target,cron_expression,misfire_policy,concurrent,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -185,6 +188,11 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	}
 	if result == nil {
 		result = []model.CronItem{}
+	}
+	if err := audituser.Fill(ctx, tenantIdFromContext(ctx), result, func(item *model.CronItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.CronListOutput{Items: result, Total: total}, nil
@@ -258,6 +266,10 @@ func (s *sCron) Edit(ctx context.Context, req *model.CronEditInput) error {
 
 // Delete 删除定时任务
 func (s *sCron) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		if _, err := dao.SysCron.Ctx(ctx).
 			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
@@ -277,49 +289,65 @@ func (s *sCron) Delete(ctx context.Context, ids []int64) error {
 	return nil
 }
 
-// SetStatus 修改定时任务状态
-func (s *sCron) SetStatus(ctx context.Context, id int64, status int) error {
-	var task struct {
+// SetStatus 批量修改定时任务状态。
+func (s *sCron) SetStatus(ctx context.Context, ids []int64, status int) error {
+	if status != consts.StatusEnabled && status != consts.StatusDisabled {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	type cronStatusTask struct {
+		Id             int64  `json:"id"`
 		Name           string `json:"name"`
 		InvokeTarget   string `json:"invoke_target"`
 		CronExpression string `json:"cron_expression"`
 		Concurrent     bool   `json:"concurrent"`
 	}
+	tasks := make([]cronStatusTask, 0, len(ids))
 	if status == consts.StatusEnabled {
 		if err := dao.SysCron.Ctx(ctx).
-			Fields("name,invoke_target,cron_expression,concurrent").
+			Fields("id,name,invoke_target,cron_expression,concurrent").
 			Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Scan(&task); err != nil && !isNoRowsError(err) {
+			WhereIn("id", ids).Order("id ASC").
+			Scan(&tasks); err != nil {
 			return err
 		}
-		if task.Name == "" {
-			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "定时任务不存在")
+		if len(tasks) != len(ids) {
+			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分定时任务不存在")
 		}
-		if err := validateCronInvocationScope(tenantIdFromContext(ctx), task.InvokeTarget); err != nil {
-			return err
-		}
-		if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
-			return err
+		for _, task := range tasks {
+			if err := validateCronInvocationScope(tenantIdFromContext(ctx), task.InvokeTarget); err != nil {
+				return err
+			}
+			if err := CronEngine().ValidateTask(ctx, task.InvokeTarget, task.CronExpression); err != nil {
+				return err
+			}
 		}
 	}
 
-	_, err := dao.SysCron.Ctx(ctx).
+	result, err := dao.SysCron.Ctx(ctx).
 		Where(do.SysCron{TenantId: tenantIdFromContext(ctx)}).
-		Where("id", id).
+		WhereIn("id", ids).
 		Data(do.SysCron{Status: status, UpdatedBy: userIdFromContext(ctx)}).
 		Update()
 	if err != nil {
 		return err
 	}
+	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分定时任务不存在")
+	}
 
+	for _, id := range ids {
+		CronEngine().RemoveTask(ctx, id)
+	}
 	if status == consts.StatusEnabled {
-		CronEngine().RemoveTask(ctx, id)
-		if err := CronEngine().AddTask(ctx, id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent); err != nil {
-			return err
+		for _, task := range tasks {
+			if err := CronEngine().AddTask(ctx, task.Id, task.Name, task.InvokeTarget, task.CronExpression, task.Concurrent); err != nil {
+				return err
+			}
 		}
-	} else {
-		CronEngine().RemoveTask(ctx, id)
 	}
 
 	return nil

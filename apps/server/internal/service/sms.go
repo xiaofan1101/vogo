@@ -33,6 +33,8 @@ import (
 	"vogo/internal/security/jobpayload"
 	"vogo/internal/security/outboundhttp"
 	"vogo/internal/security/safelog"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -95,8 +97,13 @@ func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInp
 			return err
 		}
 		output.Total = total
-		return query.Fields("id,code,name,content,provider_template_id,signature,status,remark,created_at,updated_at").
-			Order("created_at DESC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items)
+		if err := query.Fields("id,code,name,content,provider_template_id,signature,status,remark,created_by,updated_by,created_at,updated_at").
+			Order("created_at DESC,id DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+			return err
+		}
+		return audituser.FillTx(ctx, tx, tenantID, output.Items, func(item *model.SmsTemplateItem) *model.AuditInfo {
+			return &item.AuditInfo
+		})
 	})
 	return output, err
 }
@@ -142,6 +149,10 @@ func (s *sSMS) TemplateSave(ctx context.Context, input *model.SmsTemplateSaveInp
 }
 
 func (s *sSMS) TemplateDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {
@@ -157,20 +168,24 @@ func (s *sSMS) TemplateDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sSMS) TemplateStatus(ctx context.Context, id int64, status int) error {
+func (s *sSMS) TemplateStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return smsInputError("短信模板状态无效")
 	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{Id: id, TenantId: tenantID}).
+		result, err := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.SmsTemplate{Status: status, UpdatedBy: userIdFromContext(ctx)}).Update()
 		if err != nil {
 			return err
 		}
 		affected, _ := result.RowsAffected()
-		if affected == 0 {
-			return smsInputError("短信模板不存在")
+		if affected != int64(len(ids)) {
+			return smsInputError("部分短信模板不存在")
 		}
 		return nil
 	})
@@ -192,8 +207,13 @@ func (s *sSMS) VariableList(ctx context.Context, input *model.SmsVariableListInp
 			return err
 		}
 		output.Total = total
-		return query.Fields("id,code,name,example,status,remark,created_at,updated_at").Order("created_at DESC,id DESC").
-			Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items)
+		if err := query.Fields("id,code,name,example,status,remark,created_by,updated_by,created_at,updated_at").Order("created_at DESC,id DESC").
+			Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&output.Items); err != nil {
+			return err
+		}
+		return audituser.FillTx(ctx, tx, tenantID, output.Items, func(item *model.SmsVariableItem) *model.AuditInfo {
+			return &item.AuditInfo
+		})
 	})
 	return output, err
 }
@@ -251,6 +271,10 @@ func (s *sSMS) VariableSave(ctx context.Context, input *model.SmsVariableSaveInp
 }
 
 func (s *sSMS) VariableDelete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {
@@ -281,20 +305,24 @@ func (s *sSMS) VariableDelete(ctx context.Context, ids []int64) error {
 	})
 }
 
-func (s *sSMS) VariableStatus(ctx context.Context, id int64, status int) error {
+func (s *sSMS) VariableStatus(ctx context.Context, ids []int64, status int) error {
 	if status != consts.StatusEnabled && status != consts.StatusDisabled {
 		return smsInputError("短信变量状态无效")
 	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
-		result, err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{Id: id, TenantId: tenantID}).
+		result, err := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID}).WhereIn("id", ids).
 			Data(do.SmsVariable{Status: status, UpdatedBy: userIdFromContext(ctx)}).Update()
 		if err != nil {
 			return err
 		}
 		affected, _ := result.RowsAffected()
-		if affected == 0 {
-			return smsInputError("短信变量不存在")
+		if affected != int64(len(ids)) {
+			return smsInputError("部分短信变量不存在")
 		}
 		return nil
 	})

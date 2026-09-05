@@ -10,7 +10,11 @@ import {
   runCronApi,
   setCronStatusApi,
 } from '#/api/system/cron';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import CronEdit from './edit.vue';
 import CronLogDrawer from './log-drawer.vue';
@@ -46,9 +50,21 @@ const columns = computed(() => [
   { dataIndex: 'cronExpression', title: $t('system.texts.cronExpression'), width: 140 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 280 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<CronApi.Item>({
+  deleteRequest: deleteCronApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setCronStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -116,7 +132,7 @@ function handleDelete(record: CronApi.Item) {
 async function handleStatusChange(record: CronApi.Item, checked: boolean) {
   const status = checked ? 1 : 2;
   try {
-    await setCronStatusApi(record.id, status);
+    await setCronStatusApi([record.id], status);
     record.status = status;
     message.success($t('system.texts.operationSuccessful'));
   } catch {
@@ -187,6 +203,18 @@ onMounted(() => {
           {{ $t('system.texts.addScheduledTask') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:cron:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:cron:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -199,17 +227,16 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               :checked="record.status === 1"
-              :checked-children="$t('system.texts.active')"
-              :un-checked-children="$t('system.texts.disabled')"
-              @change="(checked: boolean) => handleStatusChange(record, checked)"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">

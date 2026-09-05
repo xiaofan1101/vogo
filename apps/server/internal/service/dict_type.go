@@ -8,6 +8,8 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -43,7 +45,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 
 	var result []model.DictTypeItem
 	if err := buildModel().
-		Fields("id,name,type,status,sort,remark,created_at").
+		Fields("id,name,type,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC, id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -51,6 +53,11 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	}
 	if result == nil {
 		result = []model.DictTypeItem{}
+	}
+	if err := audituser.Fill(ctx, tenantIdFromContext(ctx), result, func(item *model.DictTypeItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 
 	return &model.DictTypeListOutput{Items: result, Total: total}, nil
@@ -89,6 +96,10 @@ func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) erro
 
 // Delete 删除字典类型
 func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		if _, err := dao.SysDictType.Ctx(ctx).
 			Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).
@@ -108,10 +119,14 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 }
 
 // SetStatus 修改字典类型状态
-func (s *sDictType) SetStatus(ctx context.Context, id int64, status int) error {
-	_, err := dao.SysDictType.Ctx(ctx).
+func (s *sDictType) SetStatus(ctx context.Context, ids []int64, status int) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	_, err = dao.SysDictType.Ctx(ctx).
 		Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).
-		Where("id", id).
+		WhereIn("id", ids).
 		Data(do.SysDictType{Status: status, UpdatedBy: userIdFromContext(ctx)}).
 		Update()
 	return err

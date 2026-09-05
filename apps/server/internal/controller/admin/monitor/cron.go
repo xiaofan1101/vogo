@@ -34,7 +34,7 @@ func (c *cCron) Delete(ctx context.Context, req *v1.CronDeleteReq) (res *v1.Cron
 
 // SetStatus 修改定时任务状态
 func (c *cCron) SetStatus(ctx context.Context, req *v1.CronStatusReq) (res *v1.CronStatusRes, err error) {
-	err = service.Cron().SetStatus(ctx, req.Id, req.Status)
+	err = service.Cron().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.CronStatusRes{}, err
 }
 

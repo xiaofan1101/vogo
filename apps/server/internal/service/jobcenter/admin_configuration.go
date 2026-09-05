@@ -11,11 +11,14 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/agentsecret"
 	coreService "vogo/internal/service"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 )
 
 const taskAgentType = "task"
@@ -82,13 +85,19 @@ func (s *Service) TaskAgentConfigurationList(ctx context.Context, input jobmodel
 			return nil, err
 		}
 		items = append(items, jobmodel.TaskAgentConfigurationItem{
+			AuditInfo: coreModel.AuditInfo{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy,
+				CreatedAt: taskConfigurationTime(row.CreatedAt), UpdatedAt: taskConfigurationTime(row.UpdatedAt)},
 			Id: row.Id, EnvironmentId: row.RuntimeEnvironmentId,
 			EnvironmentCode: row.EnvironmentCode, EnvironmentName: row.EnvironmentName,
 			RouteStrategy: row.RouteStrategy, BlockStrategy: row.BlockStrategy,
 			MaxConcurrency: row.MaxConcurrency, TrustedExecution: row.TrustedExecution,
 			Settings: settings, Revision: row.Revision, Status: row.Status,
-			UpdatedAt: taskConfigurationTime(row.UpdatedAt),
 		})
+	}
+	if err := audituser.Fill(ctx, tenantID, items, func(item *jobmodel.TaskAgentConfigurationItem) *coreModel.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return &jobmodel.TaskAgentConfigurationListOutput{Items: items, Total: total}, nil
 }
@@ -152,6 +161,58 @@ func (s *Service) TaskAgentConfigurationSave(ctx context.Context, input jobmodel
 		}
 		if affected, _ := result.RowsAffected(); affected == 0 {
 			return businessError("Task Agent 配置不存在")
+		}
+		return nil
+	})
+}
+
+func (s *Service) TaskAgentConfigurationStatus(ctx context.Context, ids []int64, enabled bool) error {
+	if err := requireAllDataScope(ctx); err != nil {
+		return err
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	tenantID, userID := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	return s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			var existing entity.AgentConfiguration
+			if err := optionalScanError(tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+				Where(do.AgentConfiguration{Id: id, TenantId: tenantID, AgentType: taskAgentType}).
+				LockUpdate().Scan(&existing)); err != nil {
+				return err
+			}
+			if existing.Id == 0 {
+				return businessError("Task Agent 配置不存在")
+			}
+			status := "disabled"
+			if enabled {
+				status = "enabled"
+			}
+			if existing.Status == "enabled" && status == "disabled" {
+				count, err := tx.Model(dao.JobExecution.Table()).Ctx(txCtx).
+					Where(do.JobExecution{TenantId: tenantID, RuntimeEnvironmentId: existing.RuntimeEnvironmentId}).
+					WhereIn("status", []string{"queued", "dispatching", "running", "cancelling"}).Count()
+				if err != nil {
+					return err
+				}
+				if count > 0 {
+					return businessError("运行环境仍有进行中任务，请先终止或排空")
+				}
+			}
+			if existing.Status == status {
+				continue
+			}
+			result, err := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
+				Where(do.AgentConfiguration{Id: id, TenantId: tenantID, AgentType: taskAgentType}).
+				Data(do.AgentConfiguration{Status: status, Revision: existing.Revision + 1, UpdatedBy: userID}).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected != 1 {
+				return businessError("Task Agent 配置已被并发修改")
+			}
 		}
 		return nil
 	})

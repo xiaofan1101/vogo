@@ -3,6 +3,7 @@ package agentmanager
 import "github.com/gogf/gf/v2/frame/g"
 
 type ConfigurationItem struct {
+	AuditInfo
 	Id                      int64               `json:"id,string"`
 	RuntimeEnvironmentId    int64               `json:"environmentId,string"`
 	EnvironmentCode         string              `json:"environmentCode"`
@@ -13,7 +14,6 @@ type ConfigurationItem struct {
 	SecretSettings          []SecretSettingItem `json:"secretSettings"`
 	Revision                int64               `json:"revision,string"`
 	Status                  string              `json:"status"`
-	UpdatedAt               string              `json:"updatedAt"`
 }
 
 type SecretSettingItem struct {
@@ -73,6 +73,14 @@ type ConfigurationSaveRes struct {
 	Id int64 `json:"id,string"`
 }
 
+type ConfigurationStatusReq struct {
+	g.Meta  `path:"/configurations/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 配置"`
+	Ids     []int64 `json:"ids" v:"required#请选择 Agent 配置"`
+	Enabled bool    `json:"enabled"`
+}
+
+type ConfigurationStatusRes struct{}
+
 type ConfigurationPackageReq struct {
 	g.Meta          `path:"/configurations/package" method:"post" tags:"Agent 管理" summary:"下载租户 Agent 安装包"`
 	Id              int64  `json:"id,string" v:"required#Agent 配置 ID 不能为空"`
@@ -122,6 +130,7 @@ type ConfigurationSecretTestRes struct {
 }
 
 type CertificateAuthorityItem struct {
+	AuditInfo
 	Id                   int64  `json:"id,string"`
 	EnvironmentId        int64  `json:"environmentId,string"`
 	EnvironmentCode      string `json:"environmentCode"`
@@ -134,7 +143,6 @@ type CertificateAuthorityItem struct {
 	NotAfter             string `json:"notAfter"`
 	Status               string `json:"status"`
 	PrivateKeyConfigured bool   `json:"privateKeyConfigured"`
-	UpdatedAt            string `json:"updatedAt"`
 }
 
 type CertificateAuthorityListReq struct {
@@ -163,13 +171,13 @@ type CertificateAuthoritySaveRes struct {
 
 type CertificateAuthorityStatusReq struct {
 	g.Meta  `path:"/certificate-authorities/status" method:"post" tags:"Agent 管理" summary:"启停 mTLS CA"`
-	Id      int64 `json:"id,string" v:"required#CA ID 不能为空"`
-	Enabled bool  `json:"enabled"`
+	Ids     []int64 `json:"ids" v:"required#请选择 CA"`
+	Enabled bool    `json:"enabled"`
 }
 type CertificateAuthorityStatusRes struct{}
 
 type CertificateAuthorityDeleteReq struct {
 	g.Meta `path:"/certificate-authorities/delete" method:"post" tags:"Agent 管理" summary:"删除 mTLS CA"`
-	Id     int64 `json:"id,string" v:"required#CA ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择 CA"`
 }
 type CertificateAuthorityDeleteRes struct{}

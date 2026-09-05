@@ -9,6 +9,8 @@ import {
   getLoginLogListApi,
   type LoginLogApi,
 } from '#/api/system/login-log';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
 
@@ -40,6 +42,16 @@ const columns = computed(() => [
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<LoginLogApi.Item>({
+  deleteRequest: deleteLoginLogApi,
+  onSuccess: loadData,
+});
 
 async function loadData() {
   loading.value = true;
@@ -159,6 +171,14 @@ onMounted(() => {
           {{ $t('system.texts.clearLogs') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="monitor:login-log:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -171,6 +191,7 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"

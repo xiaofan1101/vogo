@@ -1,7 +1,9 @@
+import type { AuditInfo } from '#/api/core/audit';
+
 import { requestClient } from '#/api/request';
 
 export namespace MemberApi {
-  export interface MemberItem {
+  export interface MemberItem extends AuditInfo {
     id: string;
     userId: string;
     username: string;
@@ -24,7 +26,6 @@ export namespace MemberApi {
     registerIp: string;
     lastLoginAt: string;
     remark: string;
-    createdAt: string;
   }
 
   export interface MemberEditParams {
@@ -44,7 +45,7 @@ export namespace MemberApi {
     remark?: string;
   }
 
-  export interface LevelItem {
+  export interface LevelItem extends AuditInfo {
     id: string;
     name: string;
     code: string;
@@ -53,7 +54,6 @@ export namespace MemberApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
 
   export interface LevelEditParams {
@@ -100,7 +100,7 @@ export namespace MemberApi {
     url: string;
   }
 
-  export interface GroupItem {
+  export interface GroupItem extends AuditInfo {
     id: string;
     name: string;
     code: string;
@@ -108,10 +108,9 @@ export namespace MemberApi {
     sort: number;
     remark: string;
     menuIds: string[];
-    createdAt: string;
   }
 
-  export interface MenuItem {
+  export interface MenuItem extends AuditInfo {
     id: string;
     pid: string;
     name: string;
@@ -122,7 +121,6 @@ export namespace MemberApi {
     status: number;
     sort: number;
     remark: string;
-    createdAt: string;
   }
 
   export interface BalanceLogItem {
@@ -148,7 +146,7 @@ export namespace MemberApi {
     createdAt: string;
   }
 
-  export interface NoticeItem {
+  export interface NoticeItem extends AuditInfo {
     id: string;
     title: string;
     content: string;
@@ -160,8 +158,6 @@ export namespace MemberApi {
     remark: string;
     recipientCount: number;
     readCount: number;
-    createdAt: string;
-    updatedAt: string;
   }
 
   export interface NoticeRecipientItem {
@@ -195,8 +191,8 @@ export async function deleteMemberApi(ids: string[]) {
   return requestClient.post('/admin/member/delete', { ids });
 }
 
-export async function setMemberStatusApi(id: string, status: number) {
-  return requestClient.post('/admin/member/status', { id, status });
+export async function setMemberStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/member/status', { ids, status });
 }
 
 export async function resetMemberPasswordApi(id: string, password: string) {
@@ -230,6 +226,10 @@ export async function deleteMemberLevelApi(ids: string[]) {
   return requestClient.post('/admin/member/level/delete', { ids });
 }
 
+export async function setMemberLevelStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/member/level/status', { ids, status });
+}
+
 export async function getMemberPointsLogApi(params: Record<string, any>) {
   return requestClient.get<{ items: MemberApi.PointsLogItem[]; total: number }>(
     '/admin/member/points-log/list',
@@ -259,6 +259,10 @@ export function deleteMemberGroupApi(ids: string[]) {
   return requestClient.post('/admin/member/group/delete', { ids });
 }
 
+export function setMemberGroupStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/member/group/status', { ids, status });
+}
+
 export function setMembersGroupApi(memberIds: string[], groupId?: string) {
   return requestClient.post('/admin/member/group/set-members', {
     groupId: groupId || 0,
@@ -276,6 +280,10 @@ export function saveMemberMenuApi(data: Partial<MemberApi.MenuItem>) {
 
 export function deleteMemberMenuApi(ids: string[]) {
   return requestClient.post('/admin/member/menu/delete', { ids });
+}
+
+export function setMemberMenuStatusApi(ids: string[], status: number) {
+  return requestClient.post('/admin/member/menu/status', { ids, status });
 }
 
 export function adjustMemberBalanceApi(

@@ -17,7 +17,11 @@ import {
   triggerJobApi,
 } from '#/api/job-center';
 import { apiBaseURL } from '#/api/request';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import { statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
@@ -59,8 +63,22 @@ const columns = computed(() => [
   { dataIndex: 'handlerType', title: $t('task-center.jobs.handler'), width: 180 },
   { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
   { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+  selectedRows: batchSelectedRows,
+} = useTableBatchSelection<JobCenterApi.Job>({
+  deleteRequest: deleteJobApi,
+  onSuccess: jobSaved,
+  statusRequest: setJobStatusApi,
+});
 const credentialEndpoint = computed(() => {
   const base = apiBaseURL.replace(/\/+$/, '');
   const prefix = /^https?:\/\//u.test(base)
@@ -137,7 +155,7 @@ async function jobSaved() {
 }
 
 async function changeStatus(record: JobCenterApi.Job, enabled: boolean) {
-  await setJobStatusApi(record.id, enabled);
+  await setJobStatusApi([record.id], enabled);
   message.success($t('task-center.jobs.statusChanged'));
   await loadData();
 }
@@ -178,7 +196,7 @@ function remove(record: JobCenterApi.Job) {
     content: $t('task-center.jobs.deleteConfirm', { name: record.name }),
     title: $t('task-center.jobs.delete'),
     async onOk() {
-      await deleteJobApi(record.id);
+      await deleteJobApi([record.id]);
       message.success($t('task-center.jobs.deleted'));
       await Promise.all([loadData(), loadReferenceJobs()]);
     },
@@ -296,6 +314,21 @@ onMounted(async () => {
 
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
     <a-card>
+      <TableBatchActions
+        allow-delete
+        allow-disable
+        :allow-enable="
+          canManageScripts || batchSelectedRows.every((record) => !isScriptJob(record))
+        "
+        delete-access-code="job-center:job:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="job-center:job:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :columns="columns"
         :data-source="jobs"
@@ -307,7 +340,8 @@ onMounted(async () => {
           showTotal: (total: number) => $t('task-center.common.total', { total }),
           total: pagination.total,
         }"
-        :scroll="{ x: 1450 }"
+        :scroll="{ x: 'max-content' }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="tableChange"
@@ -327,20 +361,21 @@ onMounted(async () => {
             <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+            <TableStatusSwitch
+              v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
+              v-access:code="'job-center:job:status'"
+              :checked="record.status === 'enabled'"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
+            <a-tag v-else :color="statusColor(record.status)">
+              {{ statusText(record.status) }}
+            </a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'nextTriggerAt'">
             {{ record.nextTriggerAt || '-' }}
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space :size="2">
-              <a-switch
-                v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
-                v-access:code="'job-center:job:status'"
-                :checked="record.status === 'enabled'"
-                size="small"
-                @change="(checked: boolean) => changeStatus(record, checked)"
-              />
               <a-button
                 v-if="!isScriptJob(record) || canManageScripts"
                 v-access:code="'job-center:job:trigger'"

@@ -2,6 +2,7 @@ package content
 
 import (
 	v1 "vogo/api/admin/content"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	"vogo/utility"
 )
@@ -13,7 +14,7 @@ func mapCmsCategoryListInput(req *v1.CmsCategoryListReq) *model.CmsCategoryListI
 func mapCmsCategoryItems(items []model.CmsCategoryItem) []v1.CmsCategoryItem {
 	result := make([]v1.CmsCategoryItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.CmsCategoryItem{Id: item.Id, Pid: item.Pid, Name: item.Name, Slug: item.Slug, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark, CreatedAt: item.CreatedAt})
+		result = append(result, v1.CmsCategoryItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Slug: item.Slug, Type: item.Type, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return result
 }
@@ -34,11 +35,12 @@ func mapCmsArticleItems(items []model.CmsArticleItem) []v1.CmsArticleItem {
 	result := make([]v1.CmsArticleItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.CmsArticleItem{
-			Id: item.Id, CategoryId: item.CategoryId, CategoryName: item.CategoryName,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, CategoryId: item.CategoryId, CategoryName: item.CategoryName,
 			Title: item.Title, Slug: item.Slug, Summary: item.Summary, Content: item.Content,
 			Cover: item.Cover, Type: item.Type, Status: item.Status, Sort: item.Sort,
 			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
-			PublishedAt: item.PublishedAt, CreatedAt: item.CreatedAt,
+			PublishedAt: item.PublishedAt,
 		})
 	}
 	return result
@@ -65,9 +67,10 @@ func mapCmsPageItems(items []model.CmsPageItem) []v1.CmsPageItem {
 	result := make([]v1.CmsPageItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.CmsPageItem{
-			Id: item.Id, Title: item.Title, Slug: item.Slug, Status: item.Status, Sort: item.Sort,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, Title: item.Title, Slug: item.Slug, Status: item.Status, Sort: item.Sort,
 			SeoTitle: item.SeoTitle, SeoKeywords: item.SeoKeywords, SeoDescription: item.SeoDescription,
-			Remark: item.Remark, CreatedAt: item.CreatedAt,
+			Remark: item.Remark,
 		})
 	}
 	return result
@@ -93,9 +96,10 @@ func mapCmsBlockItems(items []model.CmsBlockItem) []v1.CmsBlockItem {
 	result := make([]v1.CmsBlockItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, v1.CmsBlockItem{
-			Id: item.Id, PageSlug: item.PageSlug, Code: item.Code, Title: item.Title,
+			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
+			Id:        item.Id, PageSlug: item.PageSlug, Code: item.Code, Title: item.Title,
 			Subtitle: item.Subtitle, Content: item.Content, Image: item.Image, LinkUrl: item.LinkUrl,
-			Extra: item.Extra, Status: item.Status, Sort: item.Sort, CreatedAt: item.CreatedAt,
+			Extra: item.Extra, Status: item.Status, Sort: item.Sort,
 		})
 	}
 	return result

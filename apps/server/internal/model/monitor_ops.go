@@ -139,6 +139,7 @@ type MonitorAlertRuleSaveInput struct {
 }
 
 type MonitorAlertRuleItem struct {
+	AuditInfo
 	Id              int64
 	Name            string
 	Metric          string
@@ -153,8 +154,6 @@ type MonitorAlertRuleItem struct {
 	Status          int
 	Sort            int
 	Remark          string
-	CreatedAt       string
-	UpdatedAt       string
 }
 
 type MonitorAlertRuleListOutput struct {

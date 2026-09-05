@@ -3,8 +3,12 @@ import { computed, onMounted, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteMenuApi, getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { deleteMenuApi, getMenuListApi, type MenuApi, setMenuStatusApi } from '#/api/system/menu';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import MenuEdit from './edit.vue';
@@ -33,8 +37,21 @@ const columns = computed(() => [
   { dataIndex: 'authCode', title: $t('system.texts.permissionIdentifier'), width: 160 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<MenuApi.Item>({
+  deleteRequest: deleteMenuApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setMenuStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -43,6 +60,12 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+}
+
+async function handleStatusChange(record: MenuApi.Item, checked: boolean) {
+  await setMenuStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('system.texts.operationSuccessful'));
 }
 
 function handleAdd() {
@@ -85,12 +108,25 @@ onMounted(() => {
         <span class="text-lg font-medium">{{ $t('system.texts.menuManagement') }}</span>
         <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addMenu') }}</a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:menu:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:menu:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :columns="columns"
         :data-source="dataSource"
         :loading="loading"
         :pagination="false"
-        :scroll="{ x: 1400 }"
+        :row-selection="batchRowSelection"
+        :scroll="{ x: 'max-content' }"
         children-column-name="children"
         default-expand-all-rows
         row-key="id"
@@ -106,9 +142,11 @@ onMounted(() => {
             </a-tag>
           </template>
           <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('system.texts.active') : $t('system.texts.disabled') }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'system:menu:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
           <template v-else-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">

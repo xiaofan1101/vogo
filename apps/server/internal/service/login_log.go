@@ -11,6 +11,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -162,6 +163,10 @@ func (s *sLoginLog) listTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 
 // Delete 删除登录日志
 func (s *sLoginLog) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := bizctx.TenantID(ctx)
 
 	for _, id := range ids {

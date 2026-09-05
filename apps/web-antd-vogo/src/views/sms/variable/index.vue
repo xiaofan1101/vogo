@@ -10,7 +10,11 @@ import {
   setSmsVariableStatusApi,
   type SmsApi,
 } from '#/api/sms';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'SmsVariable' });
 
@@ -33,9 +37,21 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('operations.sms.variableName'), width: 200 },
   { dataIndex: 'example', title: $t('operations.sms.example'), width: 260 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<SmsApi.VariableItem>({
+  deleteRequest: deleteSmsVariableApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setSmsVariableStatusApi(ids, enabled ? 1 : 2),
+});
 async function loadData() {
   loading.value = true;
   try {
@@ -75,7 +91,7 @@ async function save() {
   }
 }
 async function toggle(record: SmsApi.VariableItem, checked: boolean) {
-  await setSmsVariableStatusApi(record.id, checked ? 1 : 2);
+  await setSmsVariableStatusApi([record.id], checked ? 1 : 2);
   await loadData();
 }
 function remove(record: SmsApi.VariableItem) {
@@ -112,12 +128,25 @@ onMounted(loadData);
           {{ $t('operations.common.add') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="sms:variable:manage"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="sms:variable:manage"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
         :data-source="rows"
         :loading="loading"
         :pagination="pagination"
+        :row-selection="batchRowSelection"
         row-key="id"
         @change="
           (page: any) => {
@@ -128,10 +157,10 @@ onMounted(loadData);
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               v-access:code="'sms:variable:manage'"
               :checked="record.status === 1"
-              @change="toggle(record, Boolean($event))"
+              :request="(checked: boolean) => toggle(record, checked)"
             />
 </template><template v-else-if="column.key === 'action'">
             <a-space>

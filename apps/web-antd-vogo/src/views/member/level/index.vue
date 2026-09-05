@@ -8,8 +8,13 @@ import {
   editMemberLevelApi,
   getMemberLevelListApi,
   type MemberApi,
+  setMemberLevelStatusApi,
 } from '#/api/member/member';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 defineOptions({ name: 'TenantMemberLevel' });
 
@@ -34,8 +39,21 @@ const columns = computed(() => [
   { dataIndex: 'discount', title: $t('member.level.discount'), width: 100 },
   { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('member.common.sort'), width: 80 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 150 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  handleBatchStatus,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<MemberApi.LevelItem>({
+  deleteRequest: deleteMemberLevelApi,
+  onSuccess: loadData,
+  statusRequest: (ids, enabled) => setMemberLevelStatusApi(ids, enabled ? 1 : 2),
+});
 
 async function loadData() {
   loading.value = true;
@@ -49,6 +67,12 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+}
+
+async function handleStatusChange(record: MemberApi.LevelItem, checked: boolean) {
+  await setMemberLevelStatusApi([record.id], checked ? 1 : 2);
+  record.status = checked ? 1 : 2;
+  message.success($t('member.common.operationSuccess'));
 }
 
 function resetForm() {
@@ -114,6 +138,18 @@ onMounted(loadData);
         <span class="text-lg font-medium">{{ $t('member.level.title') }}</span>
         <a-button type="primary" @click="handleAdd">{{ $t('member.level.add') }}</a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="member:level:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="member:level:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -124,15 +160,18 @@ onMounted(loadData);
           pageSize: pagination.pageSize,
           total: pagination.total,
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'red'">
-              {{ record.status === 1 ? $t('member.common.enabled') : $t('member.common.disabled') }}
-            </a-tag>
+            <TableStatusSwitch
+              v-access:code="'member:level:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
           <template v-if="column.key === 'action'">
             <a-button size="small" type="link" @click="handleEdit(record)">

@@ -17,6 +17,8 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	"vogo/internal/service/audituser"
+	"vogo/internal/utility/batchids"
 	"vogo/utility"
 )
 
@@ -27,7 +29,7 @@ func (s *Service) ItemList(ctx context.Context, namespaceID int64) ([]model.Conf
 	)
 	if err := dao.ConfigItem.Ctx(ctx).
 		Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID}).
-		Fields("id,key,value,value_type,is_secret,status,sort,remark,updated_at").
+		Fields("id,key,value,value_type,is_secret,status,sort,remark,created_by,updated_by,created_at,updated_at").
 		Order("sort ASC,key ASC,id ASC").Scan(&items); err != nil {
 		return nil, err
 	}
@@ -53,6 +55,11 @@ func (s *Service) ItemList(ctx context.Context, namespaceID int64) ([]model.Conf
 		if items[i].IsSecret {
 			items[i].Value = maskedSecretValue
 		}
+	}
+	if err := audituser.Fill(ctx, tenantID, items, func(item *model.ConfigCenterItem) *model.AuditInfo {
+		return &item.AuditInfo
+	}); err != nil {
+		return nil, err
 	}
 	return items, nil
 }
@@ -139,8 +146,9 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 }
 
 func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64) error {
-	if len(ids) == 0 {
-		return configCenterError("请选择要删除的配置项")
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
 	}
 	var (
 		tenantID = tenantIDFromContext(ctx)
@@ -159,6 +167,56 @@ func (s *Service) ItemDelete(ctx context.Context, namespaceID int64, ids []int64
 			return err
 		}
 		return bumpNamespaceDraftVersion(tx, tenantID, namespaceID, userID)
+	})
+}
+
+func (s *Service) ItemStatus(ctx context.Context, ids []int64, status int) error {
+	if status != 1 && status != 2 {
+		return configCenterError("配置项状态无效")
+	}
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	var (
+		tenantID = tenantIDFromContext(ctx)
+		userID   = userIDFromContext(ctx)
+	)
+	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var current []struct {
+			Id          int64 `json:"id"`
+			NamespaceId int64 `json:"namespace_id"`
+		}
+		if err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).Fields("id,namespace_id").
+			Where(do.ConfigItem{TenantId: tenantID}).WhereIn("id", ids).Order("id ASC").LockUpdate().Scan(&current); err != nil {
+			return err
+		}
+		if len(current) != len(ids) {
+			return configCenterError("部分配置项不存在")
+		}
+		result, err := tx.Model(dao.ConfigItem.Table()).Ctx(ctx).
+			Where(do.ConfigItem{TenantId: tenantID}).WhereIn("id", ids).
+			Data(do.ConfigItem{Status: status, UpdatedBy: userID}).Update()
+		if err != nil {
+			return err
+		}
+		if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
+			return configCenterError("部分配置项不存在")
+		}
+		namespaceIDs := make([]int64, 0, len(current))
+		for _, item := range current {
+			namespaceIDs = append(namespaceIDs, item.NamespaceId)
+		}
+		namespaceIDs, err = batchids.NormalizeInt64(namespaceIDs)
+		if err != nil {
+			return err
+		}
+		for _, namespaceID := range namespaceIDs {
+			if err = bumpNamespaceDraftVersion(tx, tenantID, namespaceID, userID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

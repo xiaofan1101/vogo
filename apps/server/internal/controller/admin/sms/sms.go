@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "vogo/api/admin/sms"
+	commonController "vogo/internal/controller/admin/common"
 	"vogo/internal/model"
 	"vogo/internal/service"
 )
@@ -19,9 +20,9 @@ func (c *cSMS) TemplateList(ctx context.Context, req *v1.TemplateListReq) (*v1.T
 	}
 	items := make([]v1.TemplateItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.TemplateItem{Id: item.Id, Code: item.Code, Name: item.Name, Content: item.Content,
+		items = append(items, v1.TemplateItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Code: item.Code, Name: item.Name, Content: item.Content,
 			ProviderTemplateId: item.ProviderTemplateId, Signature: item.Signature, Status: item.Status,
-			Remark: item.Remark, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt})
+			Remark: item.Remark})
 	}
 	return &v1.TemplateListRes{Items: items, Total: output.Total}, nil
 }
@@ -38,7 +39,7 @@ func (c *cSMS) TemplateDelete(ctx context.Context, req *v1.TemplateDeleteReq) (*
 }
 
 func (c *cSMS) TemplateStatus(ctx context.Context, req *v1.TemplateStatusReq) (*v1.TemplateStatusRes, error) {
-	return &v1.TemplateStatusRes{}, service.SMS().TemplateStatus(ctx, req.Id, req.Status)
+	return &v1.TemplateStatusRes{}, service.SMS().TemplateStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cSMS) VariableList(ctx context.Context, req *v1.VariableListReq) (*v1.VariableListRes, error) {
@@ -48,8 +49,8 @@ func (c *cSMS) VariableList(ctx context.Context, req *v1.VariableListReq) (*v1.V
 	}
 	items := make([]v1.VariableItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.VariableItem{Id: item.Id, Code: item.Code, Name: item.Name, Example: item.Example,
-			Status: item.Status, Remark: item.Remark, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt})
+		items = append(items, v1.VariableItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Code: item.Code, Name: item.Name, Example: item.Example,
+			Status: item.Status, Remark: item.Remark})
 	}
 	return &v1.VariableListRes{Items: items, Total: output.Total}, nil
 }
@@ -65,7 +66,7 @@ func (c *cSMS) VariableDelete(ctx context.Context, req *v1.VariableDeleteReq) (*
 }
 
 func (c *cSMS) VariableStatus(ctx context.Context, req *v1.VariableStatusReq) (*v1.VariableStatusRes, error) {
-	return &v1.VariableStatusRes{}, service.SMS().VariableStatus(ctx, req.Id, req.Status)
+	return &v1.VariableStatusRes{}, service.SMS().VariableStatus(ctx, req.Ids, req.Status)
 }
 
 func (c *cSMS) Preview(ctx context.Context, req *v1.PreviewReq) (*v1.PreviewRes, error) {

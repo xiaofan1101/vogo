@@ -4,10 +4,12 @@ import (
 	"context"
 
 	"github.com/gogf/gf/v2/database/gdb"
+
 	"vogo/internal/bizctx"
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/utility/batchids"
 )
 
 type sOperLog struct{}
@@ -82,6 +84,10 @@ func (s *sOperLog) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 
 // Delete 删除操作日志
 func (s *sOperLog) Delete(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
 	tenantId := bizctx.TenantID(ctx)
 
 	for _, id := range ids {

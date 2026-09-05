@@ -8,6 +8,7 @@ type SmsTemplateListInput struct {
 }
 
 type SmsTemplateItem struct {
+	AuditInfo
 	Id                 int64  `json:"id"`
 	Code               string `json:"code"`
 	Name               string `json:"name"`
@@ -16,8 +17,6 @@ type SmsTemplateItem struct {
 	Signature          string `json:"signature"`
 	Status             int    `json:"status"`
 	Remark             string `json:"remark"`
-	CreatedAt          string `json:"created_at"`
-	UpdatedAt          string `json:"updated_at"`
 }
 
 type SmsTemplateListOutput struct {
@@ -44,14 +43,13 @@ type SmsVariableListInput struct {
 }
 
 type SmsVariableItem struct {
-	Id        int64  `json:"id"`
-	Code      string `json:"code"`
-	Name      string `json:"name"`
-	Example   string `json:"example"`
-	Status    int    `json:"status"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	AuditInfo
+	Id      int64  `json:"id"`
+	Code    string `json:"code"`
+	Name    string `json:"name"`
+	Example string `json:"example"`
+	Status  int    `json:"status"`
+	Remark  string `json:"remark"`
 }
 
 type SmsVariableListOutput struct {

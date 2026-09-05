@@ -3,6 +3,7 @@ package agentmanager
 import "github.com/gogf/gf/v2/frame/g"
 
 type NodeItem struct {
+	AuditInfo
 	Id                     int64             `json:"id,string"`
 	EnvironmentId          int64             `json:"environmentId,string"`
 	EnvironmentCode        string            `json:"environmentCode"`
@@ -26,7 +27,6 @@ type NodeItem struct {
 	LastSeenAt             string            `json:"lastSeenAt"`
 	CredentialExpiresAt    string            `json:"credentialExpiresAt"`
 	CertificateFingerprint string            `json:"certificateFingerprint"`
-	UpdatedAt              string            `json:"updatedAt"`
 }
 
 type NodeListReq struct {
@@ -44,8 +44,8 @@ type NodeListRes struct {
 
 type NodeStatusReq struct {
 	g.Meta  `path:"/nodes/status" method:"post" tags:"Agent 管理" summary:"启停 Agent 节点"`
-	Id      int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
-	Enabled bool  `json:"enabled"`
+	Ids     []int64 `json:"ids" v:"required#请选择 Agent 节点"`
+	Enabled bool    `json:"enabled"`
 }
 type NodeStatusRes struct{}
 type NodeApproveReq struct {
@@ -61,6 +61,6 @@ type NodeDrainReq struct {
 type NodeDrainRes struct{}
 type NodeDeleteReq struct {
 	g.Meta `path:"/nodes/delete" method:"post" tags:"Agent 管理" summary:"删除 Agent 节点"`
-	Id     int64 `json:"id,string" v:"required#Agent 节点 ID 不能为空"`
+	Ids    []int64 `json:"ids" v:"required#请选择 Agent 节点"`
 }
 type NodeDeleteRes struct{}

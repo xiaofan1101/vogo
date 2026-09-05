@@ -41,7 +41,7 @@ func (c *cMember) Delete(ctx context.Context, req *v1.TenantMemberDeleteReq) (re
 }
 
 func (c *cMember) SetStatus(ctx context.Context, req *v1.TenantMemberStatusReq) (res *v1.TenantMemberStatusRes, err error) {
-	err = service.Member().SetStatus(ctx, req.Id, req.Status)
+	err = service.Member().SetStatus(ctx, req.Ids, req.Status)
 	return &v1.TenantMemberStatusRes{}, err
 }
 
@@ -82,6 +82,11 @@ func (c *cMember) LevelEdit(ctx context.Context, req *v1.TenantMemberLevelEditRe
 func (c *cMember) LevelDelete(ctx context.Context, req *v1.TenantMemberLevelDeleteReq) (res *v1.TenantMemberLevelDeleteRes, err error) {
 	err = service.Member().LevelDelete(ctx, req.Ids)
 	return &v1.TenantMemberLevelDeleteRes{}, err
+}
+
+func (c *cMember) LevelStatus(ctx context.Context, req *v1.TenantMemberLevelStatusReq) (res *v1.TenantMemberLevelStatusRes, err error) {
+	err = service.Member().LevelStatus(ctx, req.Ids, req.Status)
+	return &v1.TenantMemberLevelStatusRes{}, err
 }
 
 func (c *cMember) AdjustPoints(ctx context.Context, req *v1.TenantMemberPointsAdjustReq) (res *v1.TenantMemberPointsAdjustRes, err error) {

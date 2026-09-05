@@ -9,6 +9,8 @@ import {
   getOperLogListApi,
   type OperLogApi,
 } from '#/api/system/oper-log';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
 
@@ -42,6 +44,16 @@ const columns = computed(() => [
   { dataIndex: 'createdAt', title: $t('system.texts.operationTime'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 120 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<OperLogApi.Item>({
+  deleteRequest: deleteOperLogApi,
+  onSuccess: loadData,
+});
 
 async function loadData() {
   loading.value = true;
@@ -166,6 +178,14 @@ onMounted(() => {
           {{ $t('system.texts.clearLogs') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="monitor:oper-log:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -178,6 +198,7 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"

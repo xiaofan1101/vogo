@@ -9,7 +9,11 @@ import {
   type NoticeApi,
   setNoticeStatusApi,
 } from '#/api/system/notice';
+import TableBatchActions from '#/components/table-batch-actions.vue';
+import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
+import { createAuditColumns } from '#/utils/audit-columns';
 
 import NoticeEdit from './edit.vue';
 
@@ -40,9 +44,19 @@ const columns = computed(() => [
   { dataIndex: 'type', title: $t('system.texts.type'), width: 100 },
   { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
   { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
-  { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
+  ...createAuditColumns(),
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
 ]);
+const {
+  clearSelection: clearBatchSelection,
+  handleBatchDelete,
+  loadingAction: batchLoadingAction,
+  rowSelection: batchRowSelection,
+  selectedRowKeys: batchSelectedRowKeys,
+} = useTableBatchSelection<NoticeApi.Item>({
+  deleteRequest: deleteNoticeApi,
+  onSuccess: loadData,
+});
 
 async function loadData() {
   loading.value = true;
@@ -169,6 +183,14 @@ onMounted(() => {
           {{ $t('system.texts.addAnnouncement') }}
         </a-button>
       </div>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="system:notice:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -181,6 +203,7 @@ onMounted(() => {
           showSizeChanger: true,
           showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
         }"
+        :row-selection="batchRowSelection"
         row-key="id"
         size="middle"
         @change="handleTableChange"
@@ -192,11 +215,9 @@ onMounted(() => {
             </a-tag>
           </template>
           <template v-if="column.dataIndex === 'status'">
-            <a-switch
+            <TableStatusSwitch
               :checked="record.status === 1"
-              :checked-children="$t('system.texts.active')"
-              :un-checked-children="$t('system.texts.disabled')"
-              @change="(checked: boolean) => handleStatusChange(record, checked)"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
           </template>
           <template v-if="column.key === 'action'">

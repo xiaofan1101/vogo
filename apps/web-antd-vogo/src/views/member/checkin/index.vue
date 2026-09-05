@@ -13,11 +13,10 @@ const rows = ref<MemberApi.CheckinItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ beginDate: '', endDate: '', memberId: '' });
 const columns = computed(() => [
-  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: 170 },
-  { dataIndex: 'username', title: $t('operations.member.username'), width: 160 },
+  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
   { dataIndex: 'rewardPoints', title: $t('operations.member.rewardPoints'), width: 120 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.member.checkinAt'), width: 180 },
 ]);
 
 async function loadData() {
@@ -84,7 +83,14 @@ onMounted(loadData);
             loadData();
           }
         "
-      />
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'memberInfo'">
+            <div>{{ record.username || '—' }}</div>
+            <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+          </template>
+        </template>
+      </a-table>
     </a-card>
   </div>
 </template>

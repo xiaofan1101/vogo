@@ -17,7 +17,7 @@ const columns = computed(() => [
   { dataIndex: 'points', title: $t('member.pointsLog.changedPoints'), width: 120 },
   { dataIndex: 'balance', title: $t('member.pointsLog.balance'), width: 120 },
   { dataIndex: 'reason', title: $t('member.pointsLog.reason'), width: 260 },
-  { dataIndex: 'createdAt', title: $t('member.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.member.changedAt'), width: 180 },
 ]);
 
 async function loadData() {

@@ -41,7 +41,7 @@ const columns = computed(() => [
   { dataIndex: 'fileName', title: $t('operations.export.fileName'), width: 260 },
   { dataIndex: 'expiresAt', title: $t('operations.export.expiresAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.export.submittedAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);
 

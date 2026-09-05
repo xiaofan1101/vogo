@@ -8,16 +8,18 @@ function readSource(relativePath: string) {
 }
 
 describe('member info', () => {
-  it('shows member register time and register ip', () => {
+  it('keeps member register time and register ip in member details', () => {
     const apiSource = readSource('api/member/member.ts');
     const viewSource = readSource('views/member/list/index.vue');
 
     expect(apiSource).toContain('registerAt: string');
     expect(apiSource).toContain('registerIp: string');
-    expect(viewSource).toMatch(/dataIndex: ['"]registerAt['"]/);
-    expect(viewSource).toMatch(/dataIndex: ['"]registerIp['"]/);
+    expect(viewSource).not.toMatch(/dataIndex: ['"]registerAt['"]/);
+    expect(viewSource).not.toMatch(/dataIndex: ['"]registerIp['"]/);
     expect(viewSource).toContain('member.list.registerAt');
     expect(viewSource).toContain('member.list.registerIp');
+    expect(viewSource).toContain('selectedMember.registerAt');
+    expect(viewSource).toContain('selectedMember.registerIp');
   });
 
   it('generates user ids and uploads cropped avatar attachments', () => {

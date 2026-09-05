@@ -11,15 +11,14 @@ const rows = ref<MemberApi.BalanceLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const search = reactive({ changeType: '', memberId: '' });
 const columns = computed(() => [
-  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: 170 },
-  { dataIndex: 'username', title: $t('operations.member.username'), width: 150 },
+  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'changeType', title: $t('operations.member.changeType'), width: 120 },
   { dataIndex: 'amount', title: $t('operations.member.amount'), width: 120 },
   { dataIndex: 'beforeBalance', title: $t('operations.member.beforeBalance'), width: 130 },
   { dataIndex: 'afterBalance', title: $t('operations.member.afterBalance'), width: 130 },
   { dataIndex: 'bizNo', title: $t('operations.member.bizNo'), width: 190 },
   { dataIndex: 'reason', title: $t('operations.common.reason'), width: 240 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.member.changedAt'), width: 180 },
 ]);
 
 async function loadData() {
@@ -82,9 +81,15 @@ onMounted(loadData);
           }
         "
       >
-        <template #bodyCell="{ column, text }">
+        <template #bodyCell="{ column, record, text }">
+          <template v-if="column.key === 'memberInfo'">
+            <div>{{ record.username || '—' }}</div>
+            <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+          </template>
           <template
-            v-if="['amount', 'beforeBalance', 'afterBalance'].includes(String(column.dataIndex))"
+            v-else-if="
+              ['amount', 'beforeBalance', 'afterBalance'].includes(String(column.dataIndex))
+            "
           >
             {{ Number(text).toLocaleString() }}
           </template>

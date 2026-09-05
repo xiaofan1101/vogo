@@ -63,11 +63,10 @@ const columns = computed(() => [
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
 const recipientColumns = computed(() => [
-  { dataIndex: 'memberId', title: $t('operations.member.memberId'), width: 170 },
-  { dataIndex: 'username', title: $t('operations.member.username'), width: 160 },
+  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'isRead', title: $t('operations.member.readStatus'), width: 100 },
   { dataIndex: 'readAt', title: $t('operations.member.readAt'), width: 180 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.member.sentAt'), width: 180 },
 ]);
 
 async function loadOptions() {
@@ -356,7 +355,11 @@ onMounted(async () => {
         @change="(page: any) => loadRecipients(page.current || 1)"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'isRead'">
+          <template v-if="column.key === 'memberInfo'">
+            <div>{{ record.username || '—' }}</div>
+            <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'isRead'">
             <a-tag :color="record.isRead ? 'green' : 'default'">
               {{ record.isRead ? $t('operations.member.read') : $t('operations.member.unread') }}
             </a-tag>

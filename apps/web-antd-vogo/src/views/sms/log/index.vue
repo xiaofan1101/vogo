@@ -19,7 +19,7 @@ const columns = computed(() => [
   { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
   { dataIndex: 'sentAt', title: $t('operations.sms.sentAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
-  { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('operations.sms.requestedAt'), width: 180 },
 ]);
 async function loadData() {
   loading.value = true;

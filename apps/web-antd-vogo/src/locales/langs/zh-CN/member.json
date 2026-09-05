@@ -32,6 +32,7 @@
   },
   "list": {
     "accountInfo": "账号信息",
+    "contactInfo": "联系方式",
     "add": "新增会员",
     "addPoints": "增加积分",
     "adjustReason": "调整原因",

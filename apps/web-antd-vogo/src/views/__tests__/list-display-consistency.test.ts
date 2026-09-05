@@ -89,6 +89,95 @@ describe('list display consistency', () => {
     expect(itemContract).toContain('sort: number;');
   });
 
+  it('groups member identity and contact fields in the member list', () => {
+    const source = readSource('views/member/list/index.vue');
+    const columns = extractColumnDefinitions(source).find(
+      (definition) => definition.name === 'columns',
+    );
+    const keys = extractColumnKeys(columns?.body ?? '');
+
+    expect(keys).toContain('memberInfo');
+    expect(keys).toContain('contactInfo');
+    for (const redundantColumn of [
+      'email',
+      'nickname',
+      'phone',
+      'realName',
+      'registerAt',
+      'registerIp',
+      'userId',
+      'username',
+    ]) {
+      expect(keys).not.toContain(redundantColumn);
+    }
+    expect(source).toContain('selectedMember.registerAt');
+    expect(source).toContain('selectedMember.registerIp');
+  });
+
+  it('groups member IDs and accounts in member activity lists', () => {
+    const targets = [
+      ['views/member/balance-log/index.vue', 'columns'],
+      ['views/member/checkin/index.vue', 'columns'],
+      ['views/member/notice/index.vue', 'recipientColumns'],
+    ] as const;
+
+    for (const [path, columnName] of targets) {
+      const columns = extractColumnDefinitions(readSource(path)).find(
+        (definition) => definition.name === columnName,
+      );
+      const keys = extractColumnKeys(columns?.body ?? '');
+      expect(keys, `${path}:${columnName}`).toContain('memberInfo');
+      expect(keys, `${path}:${columnName}`).not.toContain('memberId');
+      expect(keys, `${path}:${columnName}`).not.toContain('username');
+    }
+  });
+
+  it('shows tenant and backup file identities instead of internal storage fields', () => {
+    const source = readSource('views/tenant/backup/index.vue');
+    const columns = extractColumnDefinitions(source).find(
+      (definition) => definition.name === 'columns',
+    );
+    const keys = extractColumnKeys(columns?.body ?? '');
+
+    expect(keys).toContain('tenantInfo');
+    expect(keys).toContain('fileName');
+    expect(keys).not.toContain('tenantId');
+    expect(keys).not.toContain('path');
+  });
+
+  it('keeps actor and soft-delete metadata out of ordinary list columns', () => {
+    const internalAuditFields = ['createdBy', 'deletedAt', 'deletedBy', 'updatedBy'];
+    const viewsRoot = join(appRoot, 'views');
+
+    for (const absolutePath of listVueFiles(viewsRoot)) {
+      const relativePath = absolutePath.slice(appRoot.length + 1);
+      const source = readFileSync(absolutePath, 'utf8');
+      for (const definition of extractColumnDefinitions(source)) {
+        const keys = extractColumnKeys(definition.body);
+        expect(
+          keys.filter((key) => internalAuditFields.includes(key)),
+          `${relativePath}:${definition.name}`,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  it('uses business event labels for operational timestamps', () => {
+    const expectedLabels: Record<string, string> = {
+      'views/member/balance-log/index.vue': 'operations.member.changedAt',
+      'views/member/checkin/index.vue': 'operations.member.checkinAt',
+      'views/member/notice/index.vue': 'operations.member.sentAt',
+      'views/member/points-log/index.vue': 'operations.member.changedAt',
+      'views/sms/log/index.vue': 'operations.sms.requestedAt',
+      'views/system/export-task/index.vue': 'operations.export.submittedAt',
+      'views/tenant/backup/index.vue': 'tenant.backup.submittedAt',
+    };
+
+    for (const [path, translationKey] of Object.entries(expectedLabels)) {
+      expect(readSource(path), path).toContain(`$t('${translationKey}')`);
+    }
+  });
+
   it('keeps status, sort and created time as the final columns in that order', () => {
     const canonicalOrder = ['status', 'sort', 'createdAt'];
     const viewsRoot = join(appRoot, 'views');

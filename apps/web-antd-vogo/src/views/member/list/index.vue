@@ -78,20 +78,14 @@ const form = reactive<MemberApi.MemberEditParams>({
 });
 
 const columns = computed(() => [
-  { dataIndex: 'userId', title: $t('member.list.userId'), width: 170 },
-  { dataIndex: 'username', title: $t('member.list.username'), width: 140 },
-  { dataIndex: 'nickname', title: $t('member.list.nickname'), width: 140 },
-  { dataIndex: 'realName', title: $t('member.list.realName'), width: 140 },
-  { dataIndex: 'phone', title: $t('member.list.phone'), width: 140 },
-  { dataIndex: 'email', title: $t('member.list.email'), width: 180 },
+  { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 250 },
+  { key: 'contactInfo', title: $t('member.list.contactInfo'), width: 220 },
   { dataIndex: 'levelName', title: $t('member.list.level'), width: 120 },
   { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
   { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
   { dataIndex: 'balance', title: $t('operations.member.balance'), width: 120 },
   { dataIndex: 'lastLoginAt', title: $t('member.list.lastLogin'), width: 180 },
-  { dataIndex: 'registerAt', title: $t('member.list.registerAt'), width: 180 },
-  { dataIndex: 'registerIp', title: $t('member.list.registerIp'), width: 150 },
-  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
+  { dataIndex: 'status', fixed: 'right' as const, title: $t('member.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 340 },
 ]);
 
@@ -544,20 +538,31 @@ onBeforeUnmount(() => {
           selectedRowKeys,
           onChange: (keys: string[]) => (selectedRowKeys = keys),
         }"
-        :scroll="{ x: 2200 }"
+        :scroll="{ x: 1550 }"
         row-key="id"
         size="middle"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
+          <template v-if="column.key === 'memberInfo'">
+            <div class="font-medium">{{ record.username }}</div>
+            <div class="text-xs text-gray-500">
+              {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
+            </div>
+            <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
+          </template>
+          <template v-else-if="column.key === 'contactInfo'">
+            <div>{{ record.phone || '—' }}</div>
+            <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
             <a-switch
               v-access:code="'member:tenant-member:status'"
               :checked="record.status === 1"
               @change="(checked: boolean) => handleStatus(record, checked)"
             />
           </template>
-          <template v-if="column.key === 'action'">
+          <template v-else-if="column.key === 'action'">
             <a-button
               v-access:code="'member:tenant-member:edit'"
               size="small"

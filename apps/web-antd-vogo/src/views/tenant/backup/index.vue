@@ -20,6 +20,9 @@ defineOptions({ name: 'TenantBackup' });
 const loading = ref(false);
 const items = ref<TenantBackupApi.Item[]>([]);
 const tenantOptions = ref<TenantApi.Item[]>([]);
+const tenantNameMap = computed(
+  () => new Map(tenantOptions.value.map((tenant) => [tenant.id, tenant.name])),
+);
 const pagination = reactive({
   current: 1,
   pageSize: 10,
@@ -44,13 +47,13 @@ const restoreForm = reactive({
 const restoring = ref(false);
 
 const columns = computed(() => [
-  { dataIndex: 'tenantId', title: $t('tenant.common.tenantId'), width: 140 },
+  { key: 'tenantInfo', title: $t('tenant.common.tenant'), width: 220 },
   { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
   { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
   { dataIndex: 'size', title: $t('tenant.backup.size'), width: 110 },
-  { dataIndex: 'path', title: $t('tenant.backup.path'), width: 320 },
+  { key: 'fileName', title: $t('tenant.backup.fileName'), width: 260 },
   { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
-  { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
+  { dataIndex: 'createdAt', title: $t('tenant.backup.submittedAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
 ]);
 
@@ -66,6 +69,10 @@ function formatSize(size: number): string {
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} MB`;
   if (size >= 1024) return `${(size / 1024).toFixed(2)} KB`;
   return `${size} B`;
+}
+
+function getBackupFileName(path: string, fallback = '—'): string {
+  return path.split(/[/\\]/).pop() || fallback;
 }
 
 async function loadTenants() {
@@ -148,7 +155,7 @@ async function submitRestore() {
 
 async function handleDownload(record: TenantBackupApi.Item) {
   const blob = await downloadTenantBackupApi(record.id);
-  const fileName = record.path.split(/[/\\]/).pop() || `${record.id}.json`;
+  const fileName = getBackupFileName(record.path, `${record.id}.json`);
   downloadFileFromBlob({ fileName, source: blob });
 }
 
@@ -210,7 +217,7 @@ onMounted(async () => {
           total: pagination.total,
           showSizeChanger: true,
         }"
-        :scroll="{ x: 1100 }"
+        :scroll="{ x: 1240 }"
         row-key="id"
         @change="
           (p: any) => {
@@ -221,22 +228,28 @@ onMounted(async () => {
         "
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
+          <template v-if="column.key === 'tenantInfo'">
+            <div>{{ tenantNameMap.get(record.tenantId) || record.tenantId }}</div>
+            <div v-if="tenantNameMap.has(record.tenantId)" class="font-mono text-xs text-gray-500">
+              {{ record.tenantId }}
+            </div>
+          </template>
+          <template v-else-if="column.key === 'fileName'">
+            <span class="font-mono text-xs">{{ getBackupFileName(record.path) }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
             <a-tag :color="statusMap[record.status as string]?.color || 'default'">
               {{ statusMap[record.status as string]?.text || record.status }}
             </a-tag>
             <div v-if="record.error" class="text-xs text-red-500">{{ record.error }}</div>
           </template>
-          <template v-if="column.dataIndex === 'driver'">
+          <template v-else-if="column.dataIndex === 'driver'">
             <a-tag>{{ record.driver || 'local' }}</a-tag>
           </template>
-          <template v-if="column.dataIndex === 'size'">
+          <template v-else-if="column.dataIndex === 'size'">
             {{ formatSize(record.size) }}
           </template>
-          <template v-if="column.dataIndex === 'path'">
-            <span class="font-mono text-xs">{{ record.path }}</span>
-          </template>
-          <template v-if="column.key === 'action'">
+          <template v-else-if="column.key === 'action'">
             <a-button
               v-access:code="'tenant:backup:download'"
               :disabled="record.status !== 'success'"

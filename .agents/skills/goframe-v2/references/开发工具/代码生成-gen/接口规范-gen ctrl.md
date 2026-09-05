@@ -95,7 +95,7 @@ EXAMPLE
 
 ### 自动模式（推荐）
 
-如果您是使用的 `GolandIDE`，那么可以使用我们提供的配置文件：[watchers.xml](gen-ctrl-watchers.xml)  自动监听代码文件修改时自动生成接口文件。使用方式，如下图：
+如果您是使用的 `GolandIDE`，那么可以使用我们提供的配置文件：[watchers.xml](https://goframe.org/assets/files/gen-ctrl-watchers-f1a1394efa52b1e0346499277a717078.xml)  自动监听代码文件修改时自动生成接口文件。使用方式，如下图：
 
 ## 使用示例
 

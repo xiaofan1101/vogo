@@ -1,6 +1,6 @@
 使用 `goframe` 框架进行 `websocket` 开发相当简单。我们以下通过实现一个简单的 `echo服务器` 来演示 `goframe` 框架的 `websocket` 的使用（客户端使用`HTML5`实现）。
 
-示例代码：[Websocket Example](/examples/httpserver/websocket)
+示例代码：[Websocket Example](https://goframe.org/examples/httpserver/websocket)
 
 ## HTML5客户端
 

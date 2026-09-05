@@ -56,7 +56,7 @@ gfcli:
 | `dumpEnv`       | `false`                              | 每次编译之前在终端打印当前编译环境的环境变量信息                                             |                                                                                                                                                                                                                  |
 
 :::tip
-编译时的内置变量可以在运行时通过 `gbuild` 包 [构建信息-gbuild](../组件列表/系统相关/构建信息-gbuild.md) 获取。
+编译时的内置变量可以在运行时通过 `gbuild` 包 [构建信息-gbuild](https://goframe.org/docs/components/os-gbuild) 获取。
 :::
 
 ## 使用示例

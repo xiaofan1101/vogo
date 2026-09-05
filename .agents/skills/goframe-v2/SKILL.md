@@ -1,150 +1,38 @@
 ---
 name: goframe-v2
-description: GoFrame development skill. TRIGGER when writing/modifying Go files, implementing services, creating APIs, or database operations. DO NOT TRIGGER for frontend/shell scripts.
+description: "GoFrame v2 development skill. Use only when the target Go project uses or is explicitly adopting GoFrame v2: the nearest go.mod requires github.com/gogf/gf/v2, existing Go files import github.com/gogf/gf/v2 or any github.com/gogf/gf/v2/... component package, or the user asks to scaffold, migrate, or build with GoFrame. Trigger for GoFrame-backed Go work such as APIs/controllers/services, middleware, routing/config, ORM/DAO/DO/entity/database operations, gf CLI/codegen, HTTP/gRPC services, and microservice conventions. Do not trigger for generic Go projects without GoFrame evidence, frontend-only work, shell scripts, or unrelated infrastructure tasks."
 license: Apache-2.0
+metadata:
+  upstream-repository: https://github.com/gogf/skills
+  upstream-commit: 911705dce72b18a297781c8bd0c0004018cfd4fe
 ---
 
-# Critical Conventions
+# GoFrame 开发
 
-## Project Development Standards
+遵循项目的 `AGENTS.md` 及其按任务引用的规则。这里提供 GoFrame 用法；附带的通用教程和示例不替代项目的分层、租户、数据库方言或安全约束。
 
-- For complete projects (HTTP/microservices), install GoFrame CLI and use `gf init` to create project scaffolding. See [Project Creation - init](./references/开发工具/项目创建-init.md) for details.
-- Auto-generated code files (dao, do, entity) MUST NOT be manually created or modified per GoFrame conventions.
-- Unless explicitly requested, do NOT use the `logic/` directory for business logic. Implement business logic directly in the `service/` directory.
-- Reference complete project examples:
-  - HTTP service best practice: [user-http-service](./examples/practices/user-http-service)
-  - gRPC service best practice: [user-grpc-service](./examples/practices/user-grpc-service)
+## 按任务选择资料
 
-## Component Usage Standards
+只读取当前任务需要的资料；已读且未变化的文件不重复读取。
 
-- Before creating new methods or variables, check if they already exist elsewhere and reuse existing implementations.
-- Use the `gerror` component for all error handling to ensure complete stack traces for traceability.
-- When exploring new components, prioritize GoFrame built-in components and reference best practice code from examples.
-- **Database Operations MUST use DO objects** (`internal/model/do/`), never `g.Map` or `map[string]interface{}`. DO struct fields are `interface{}`; unset fields remain `nil` and are automatically ignored by the ORM:
+| 当前任务 | 资料入口 |
+| --- | --- |
+| 调整模块目录或分层职责 | [工程目录设计](references/框架设计/工程开发设计/工程目录设计.md) |
+| 新建 GoFrame 工程 | [项目创建](references/开发工具/项目创建-init.md)；仅在明确创建新工程时使用 `gf init` |
+| 修改 API 定义或参数校验 | [API 定义](references/项目脚手架/接口开发/Step3%20-%20编写api接口定义.md) |
+| 生成或更新 controller | [接口规范](references/开发工具/代码生成-gen/接口规范-gen%20ctrl.md) |
+| 修改路由或中间件注册 | [配置与路由](references/项目脚手架/接口开发/Step6%20-%20配置与路由.md) |
+| 表结构变化后生成 DAO | [数据规范](references/开发工具/代码生成-gen/数据规范-gen%20dao.md) |
+| ORM 条件更新与可选字段 | [指针属性与 do 对象](references/核心组件/数据库ORM/ORM最佳实践/利用指针属性和do对象实现灵活的修改接口.md) |
+| ORM 时间维护、软删除或恢复 | [时间维护配置](references/核心组件/数据库ORM/ORM链式操作/ORM链式操作-时间维护/ORM链式操作-时间维护.md)、[基本使用与 Unscoped](references/核心组件/数据库ORM/ORM链式操作/ORM链式操作-时间维护/时间维护-基本使用.md) |
+| ORM 事务编排 | [闭包事务](references/核心组件/数据库ORM/ORM事务处理/ORM事务处理-闭包操作.md) |
 
-  ```go
-  // Good - use DO object
-  dao.Users.Ctx(ctx).Where(cols.Id, id).Data(do.User{Uid: uid}).Update()
+其他组件先按名称搜索 `references/`；需要完整示例时再搜索 `examples/`。两个目录的 `README.MD` 是检索索引，可用 `rg` 搜索对应条目，无需整份加载。
 
-  // Good - conditional fields, unset fields are nil and ignored
-  data := do.User{}
-  if password != "" { data.PasswordHash = hash }
-  if isAdmin != nil { data.IsAdmin = *isAdmin }
-  dao.Users.Ctx(ctx).Where(cols.Id, id).Data(data).Update()
+## 使用边界
 
-  // Good - explicitly set a column to NULL using gdb.Raw
-  dao.Instances.Ctx(ctx).Where(cols.Id, id).Data(do.Instance{IdleSince: gdb.Raw("NULL")}).Update()
-
-  // Bad - never use g.Map for database operations
-  dao.Users.Ctx(ctx).Data(g.Map{cols.Uid: uid}).Update()
-  ```
-
-## Code Style Standards
-
-- **Variable Declarations**: When defining multiple variables, use a `var` block to group them for better alignment and readability:
-
-  ```go
-  // Good - aligned and clean
-  var (
-      authSvc       *auth.Service
-      bizCtxSvc     *bizctx.Service
-      k8sSvc        *svcK8s.Service
-      notebookSvc   *notebook.Service
-      middlewareSvc *middleware.Service
-  )
-
-  // Avoid - scattered declarations
-  authSvc := auth.New()
-  bizCtxSvc := bizctx.New()
-  k8sSvc := svcK8s.New()
-  ```
-
-- Apply this pattern when you have 3 or more related variable declarations in the same scope.
-
-## Soft Delete & Time Maintenance
-
-GoFrame provides **automatic** soft delete and time maintenance features. When a table contains `created_at`, `updated_at`, or `deleted_at` fields, the ORM handles these automatically.
-
-### Automatic Time Fields
-
-| Field        | Auto Behavior                                                     |
-| ------------ | ----------------------------------------------------------------- |
-| `created_at` | Auto-written on `Insert/InsertAndGetId`, never modified afterward |
-| `updated_at` | Auto-written on `Insert/Update/Save`                              |
-| `deleted_at` | Auto-written on `Delete` (soft delete), auto-filtered on queries  |
-
-### Critical Rules
-
-**1. NEVER manually set time fields** - GoFrame handles these automatically:
-
-```go
-// WRONG - redundant manual time setting
-dao.User.Ctx(ctx).Data(do.User{
-    Name:      "john",
-    CreatedAt: gtime.Now(),  // REDUNDANT! Framework handles this
-    UpdatedAt: gtime.Now(),  // REDUNDANT! Framework handles this
-}).Insert()
-
-// CORRECT - let framework handle time fields
-dao.User.Ctx(ctx).Data(do.User{
-    Name: "john",
-}).Insert()
-```
-
-**2. NEVER manually add `WhereNull(cols.DeletedAt)`** - GoFrame auto-adds soft delete filter:
-
-```go
-// WRONG - redundant soft delete condition
-dao.User.Ctx(ctx).
-    Where(do.User{Status: 1}).
-    WhereNull(cols.DeletedAt).  // REDUNDANT! Framework auto-adds this
-    Scan(&list)
-
-// CORRECT - framework auto-adds deleted_at IS NULL
-dao.User.Ctx(ctx).
-    Where(do.User{Status: 1}).
-    Scan(&list)
-```
-
-**3. Use `Delete()` for soft delete** - Framework converts to `UPDATE SET deleted_at = NOW()`:
-
-```go
-// CORRECT - use Delete(), framework handles soft delete
-dao.User.Ctx(ctx).Where(do.User{Id: id}).Delete()
-// Actual SQL: UPDATE `sys_user` SET `deleted_at`=NOW() WHERE `id`=?
-
-// WRONG - manual Update with deleted_at
-dao.User.Ctx(ctx).
-    Where(do.User{Id: id}).
-    Data(do.User{DeletedAt: gtime.Now()}).  // REDUNDANT!
-    Update()
-```
-
-### Field Type Support
-
-The `deleted_at` field supports multiple types:
-
-- **DateTime/Timestamp**: Default, stores deletion time
-- **Integer**: Stores Unix timestamp (seconds)
-- **Boolean**: Stores 0/1 for deleted state
-
-### Configuration (Optional)
-
-Time field names can be customized in `config.yaml`:
-
-```yaml
-database:
-  default:
-    createdAt: "created_at" # Custom field name
-    updatedAt: "updated_at"
-    deletedAt: "deleted_at"
-    timeMaintainDisabled: false # Set true to disable this feature
-```
-
-# GoFrame Documentation
-
-Complete GoFrame development resources covering component design, usage, best practices, and considerations: [GoFrame Documentation](./references/README.MD)
-
-# GoFrame Code Examples
-
-Rich practical code examples covering HTTP services, gRPC services, and various project types: [GoFrame Examples](./examples/README.MD)
+- `dao/do/entity` 由 `gf gen dao` 生成，不手工新增或修改其中的 Go 文件；表结构准备及生成流程遵循项目规则。
+- 标准 ORM 写入使用生成的 `do` 对象，不用 `g.Map` 或 `map[string]interface{}` 代替；Raw SQL、迁移和备份恢复按项目明确允许的场景处理。
+- DO 中未赋值的 `nil` 字段会被 ORM 忽略；明确写入 SQL NULL 时使用 `gdb.Raw("NULL")`。
+- 自动时间维护已启用的常规 ORM 操作，通常无需重复设置时间字段或软删除条件。先核对字段配置及查询方式；`Unscoped`、关闭自动维护、Raw SQL、备份恢复或指定历史时间有各自语义，不能机械删除其显式时间或过滤逻辑。自动软删除过滤也不替代租户和权限条件。
+- 错误处理沿用项目现有模式，需要补充堆栈时使用 `gerror`；代码风格跟随当前模块，不为套用示例重排无关代码。

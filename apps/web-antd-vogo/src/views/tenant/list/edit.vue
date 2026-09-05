@@ -10,6 +10,7 @@ import {
 } from '#/api/tenant/package';
 import { editTenantApi, type TenantApi } from '#/api/tenant/tenant';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'TenantEdit' });
 
@@ -23,6 +24,7 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>('open', { default: false });
 
+const datePickerPresets = computed(() => createDatePickerPresets());
 const confirmLoading = ref(false);
 const formRef = ref();
 const activeTab = ref('basic');
@@ -304,6 +306,7 @@ async function handleOk() {
               <a-form-item :label="$t('tenant.list.expireAt')" name="expireAt">
                 <a-date-picker
                   v-model:value="formState.expireAt"
+                  :presets="datePickerPresets"
                   :placeholder="$t('tenant.list.validateExpireAt')"
                   style="width: 100%"
                   value-format="YYYY-MM-DD"

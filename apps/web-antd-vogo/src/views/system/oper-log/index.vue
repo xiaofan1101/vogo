@@ -10,9 +10,11 @@ import {
   type OperLogApi,
 } from '#/api/system/oper-log';
 import { $t } from '#/locales';
+import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'OperLogManagement' });
 
+const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const loading = ref(false);
 const dataSource = ref<OperLogApi.Item[]>([]);
 const detailOpen = ref(false);
@@ -35,8 +37,8 @@ const columns = computed(() => [
   { dataIndex: 'url', title: $t('system.texts.requestUrl'), ellipsis: true, width: 320 },
   { dataIndex: 'username', title: $t('system.texts.operator'), width: 120 },
   { dataIndex: 'ip', title: $t('system.texts.operationIp'), width: 140 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 100 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.operationTime'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 120 },
 ]);
@@ -144,7 +146,11 @@ onMounted(() => {
           </a-select>
         </a-form-item>
         <a-form-item :label="$t('system.texts.operationTime')">
-          <a-range-picker v-model:value="searchForm.dateRange" value-format="YYYY-MM-DD" />
+          <a-range-picker
+            v-model:value="searchForm.dateRange"
+            :presets="historyDateRangePresets"
+            value-format="YYYY-MM-DD"
+          />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>

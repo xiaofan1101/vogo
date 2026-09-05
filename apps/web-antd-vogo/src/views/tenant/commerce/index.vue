@@ -148,8 +148,8 @@ const invoiceColumns = computed(() => [
   { dataIndex: 'invoiceNo', title: $t('tenant.commerce.invoiceNo'), width: 150 },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 110 },
   { dataIndex: 'fileUrl', title: $t('tenant.commerce.electronicFile'), width: 100 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'issuedAt', title: $t('tenant.commerce.invoiceIssuedAt'), width: 180 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
 ]);
 
@@ -158,18 +158,18 @@ const contractColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'name', title: $t('tenant.commerce.contractName'), width: 220 },
   { dataIndex: 'attachmentUrl', title: $t('tenant.commerce.attachment'), width: 100 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'reviewedAt', title: $t('tenant.commerce.reviewedAt'), width: 180 },
   { dataIndex: 'archivedAt', title: $t('tenant.commerce.archivedAt'), width: 180 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 230 },
 ]);
 
 const subscriptionColumns = computed(() => [
   { dataIndex: 'tenantName', title: $t('tenant.common.tenant'), width: 180 },
   { dataIndex: 'packageName', title: $t('tenant.common.package'), width: 150 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'expireAt', title: $t('tenant.list.expireAt'), width: 180 },
   { dataIndex: 'autoRenew', title: $t('tenant.commerce.autoRenew'), width: 100 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
 ]);
 
@@ -182,16 +182,16 @@ const paymentColumns = computed(() => [
     width: 220,
   },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.amount'), width: 120 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'paidAt', title: $t('tenant.commerce.paidAt'), width: 180 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
 ]);
 
 const refundColumns = computed(() => [
   { dataIndex: 'orderNo', title: $t('tenant.commerce.orderNo'), width: 190 },
   { dataIndex: 'amountCents', title: $t('tenant.commerce.refundAmount'), width: 120 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { dataIndex: 'reason', title: $t('tenant.commerce.reason'), width: 260 },
   { dataIndex: 'refundedAt', title: $t('tenant.commerce.refundedAt'), width: 180 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 100 },
   { key: 'action', title: $t('tenant.common.actions'), width: 100 },
 ]);
 

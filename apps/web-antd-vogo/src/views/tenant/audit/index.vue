@@ -7,9 +7,11 @@ import { Button, Card, DatePicker, Form, Input, Space, Table, Tag } from 'ant-de
 
 import { getPlatformAuditListApi, type PlatformAuditApi } from '#/api/platform/audit';
 import { $t } from '#/locales';
+import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'PlatformAudit' });
 
+const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const loading = ref(false);
 const items = ref<PlatformAuditApi.Item[]>([]);
 const total = ref(0);
@@ -105,7 +107,11 @@ onMounted(loadList);
           <Input v-model:value="filters.traceId" allow-clear placeholder="traceId" />
         </Form.Item>
         <Form.Item :label="$t('tenant.common.time')">
-          <DatePicker.RangePicker v-model:value="range" value-format="YYYY-MM-DD HH:mm:ss" />
+          <DatePicker.RangePicker
+            v-model:value="range"
+            :presets="historyDateRangePresets"
+            value-format="YYYY-MM-DD HH:mm:ss"
+          />
         </Form.Item>
         <Form.Item>
           <Space>

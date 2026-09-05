@@ -22,9 +22,11 @@ import {
   setConfigAccessKeyStatusApi,
 } from '#/api/config-center';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'ConfigCenterAccess' });
 
+const datePickerPresets = computed(() => createDatePickerPresets());
 const activeTab = ref('keys');
 const loading = ref(false);
 const saving = ref(false);
@@ -397,6 +399,7 @@ onMounted(async () => {
         <a-form-item :label="$t('config-center.access.expiresAt')">
           <a-date-picker
             v-model:value="keyForm.expiresAt"
+            :presets="datePickerPresets"
             class="w-full"
             show-time
             :placeholder="$t('config-center.access.expiresAtPlaceholder')"

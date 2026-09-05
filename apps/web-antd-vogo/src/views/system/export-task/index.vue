@@ -36,11 +36,11 @@ const exportTypes = ['user', 'member', 'oper_log', 'login_log'];
 const columns = computed(() => [
   { dataIndex: 'id', title: 'ID', width: 170 },
   { dataIndex: 'exportType', title: $t('operations.export.type'), width: 140 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
   { dataIndex: 'progress', title: $t('operations.export.progress'), width: 180 },
   { dataIndex: 'rowCount', title: $t('operations.export.rowCount'), width: 110 },
   { dataIndex: 'fileName', title: $t('operations.export.fileName'), width: 260 },
   { dataIndex: 'expiresAt', title: $t('operations.export.expiresAt'), width: 180 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 110 },
   { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 260 },
 ]);

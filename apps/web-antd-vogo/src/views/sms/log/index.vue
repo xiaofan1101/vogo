@@ -16,9 +16,9 @@ const columns = computed(() => [
   { dataIndex: 'phoneMasked', title: $t('operations.sms.phone'), width: 150 },
   { dataIndex: 'templateSnapshot', title: $t('operations.sms.content'), width: 320 },
   { dataIndex: 'provider', title: $t('operations.sms.provider'), width: 120 },
-  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'error', title: $t('operations.common.error'), width: 260 },
   { dataIndex: 'sentAt', title: $t('operations.sms.sentAt'), width: 180 },
+  { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'createdAt', title: $t('operations.common.createdAt'), width: 180 },
 ]);
 async function loadData() {

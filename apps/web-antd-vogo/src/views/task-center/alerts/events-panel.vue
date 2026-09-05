@@ -39,11 +39,11 @@ const columns = computed(() => [
   { dataIndex: 'eventType', title: $t('task-center.alertEvents.eventType'), width: 110 },
   { dataIndex: 'channel', title: $t('task-center.alertEvents.channel'), width: 100 },
   { dataIndex: 'receiver', title: $t('task-center.alertEvents.receiver'), width: 220 },
-  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { dataIndex: 'retryCount', title: $t('task-center.alertEvents.retryCount'), width: 100 },
   { dataIndex: 'scheduledAt', title: $t('task-center.alertEvents.scheduledAt'), width: 180 },
   { dataIndex: 'sentAt', title: $t('task-center.alertEvents.sentAt'), width: 180 },
   { dataIndex: 'errorMessage', title: $t('task-center.alertEvents.error'), width: 220 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 90 },
 ]);
 

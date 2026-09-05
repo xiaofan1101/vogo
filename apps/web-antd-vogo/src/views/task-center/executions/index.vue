@@ -17,12 +17,14 @@ import {
   retryExecutionApi,
 } from '#/api/job-center';
 import { $t } from '#/locales';
+import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
 
 import { formatDuration, statusColor, statusText } from '../shared';
 import ExecutionDetailDrawer from './detail-drawer.vue';
 
 defineOptions({ name: 'TaskCenterExecutions' });
 
+const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
 const loading = ref(false);
@@ -42,11 +44,11 @@ const filters = reactive({
 const columns = computed(() => [
   { dataIndex: 'jobName', title: $t('task-center.executions.job'), width: 230 },
   { dataIndex: 'triggerType', title: $t('task-center.executions.triggerType'), width: 125 },
-  { dataIndex: 'status', title: $t('task-center.common.status'), width: 115 },
   { dataIndex: 'progress', title: $t('task-center.executions.progress'), width: 170 },
   { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
   { dataIndex: 'startedAt', title: $t('task-center.executions.startedAt'), width: 180 },
   { dataIndex: 'error', title: $t('task-center.executions.error'), ellipsis: true, width: 300 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 115 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 190 },
 ]);
 
@@ -197,7 +199,11 @@ onMounted(async () => {
           />
         </a-form-item>
         <a-form-item :label="$t('task-center.executions.startedRange')">
-          <a-range-picker v-model:value="startedRange" show-time />
+          <a-range-picker
+            v-model:value="startedRange"
+            :presets="historyDateRangePresets"
+            show-time
+          />
         </a-form-item>
         <a-form-item>
           <a-space>

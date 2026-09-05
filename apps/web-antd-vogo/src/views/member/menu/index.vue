@@ -35,8 +35,8 @@ const columns = computed(() => [
   { dataIndex: 'path', title: $t('operations.member.path'), width: 220 },
   { dataIndex: 'menuType', title: $t('operations.member.menuType'), width: 100 },
   { dataIndex: 'external', title: $t('operations.member.external'), width: 100 },
-  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
   { key: 'action', title: $t('operations.common.actions'), width: 160 },
 ]);
 

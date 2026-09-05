@@ -3,9 +3,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberCheckinListApi, type MemberApi } from '#/api/member/member';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'TenantMemberCheckin' });
 
+const datePickerPresets = computed(() => createDatePickerPresets());
 const loading = ref(false);
 const rows = ref<MemberApi.CheckinItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
@@ -47,11 +49,13 @@ onMounted(loadData);
         />
         <a-date-picker
           v-model:value="search.beginDate"
+          :presets="datePickerPresets"
           :placeholder="$t('operations.common.beginDate')"
           value-format="YYYY-MM-DD"
         />
         <a-date-picker
           v-model:value="search.endDate"
+          :presets="datePickerPresets"
           :placeholder="$t('operations.common.endDate')"
           value-format="YYYY-MM-DD"
         />

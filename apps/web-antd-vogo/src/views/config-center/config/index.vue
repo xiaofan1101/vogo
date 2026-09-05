@@ -151,8 +151,8 @@ const appColumns = computed(() => [
     title: $t('config-center.common.description'),
     width: 280,
   },
-  { dataIndex: 'createdAt', title: $t('config-center.common.createdAt'), width: 175 },
   { dataIndex: 'status', title: $t('config-center.common.status'), width: 90 },
+  { dataIndex: 'createdAt', title: $t('config-center.common.createdAt'), width: 175 },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
 const itemColumns = computed(() => [
@@ -165,8 +165,8 @@ const itemColumns = computed(() => [
   },
   { dataIndex: 'valueType', title: $t('config-center.common.type'), width: 100 },
   { dataIndex: 'changeType', title: $t('config-center.common.change'), width: 90 },
-  { dataIndex: 'sort', title: $t('config-center.common.sort'), width: 80 },
   { dataIndex: 'updatedAt', title: $t('config-center.common.updatedAt'), width: 175 },
+  { dataIndex: 'sort', title: $t('config-center.common.sort'), width: 80 },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 110 },
 ]);
 const searchColumns = computed(() => [

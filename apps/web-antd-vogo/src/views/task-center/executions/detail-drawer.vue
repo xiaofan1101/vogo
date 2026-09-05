@@ -180,8 +180,8 @@ onUnmounted(stopPolling);
                 title: $t('task-center.executions.attempt'),
                 width: 100,
               },
-              { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
               { dataIndex: 'error', title: $t('task-center.executions.error') },
+              { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
             ]"
             :data-source="detail.shards"
             :pagination="false"
@@ -201,9 +201,9 @@ onUnmounted(stopPolling);
             :columns="[
               { dataIndex: 'attemptNo', title: '#', width: 65 },
               { dataIndex: 'agentId', title: 'Agent' },
-              { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
               { dataIndex: 'durationMs', title: $t('task-center.executions.duration'), width: 110 },
               { dataIndex: 'error', title: $t('task-center.executions.error') },
+              { dataIndex: 'status', title: $t('task-center.common.status'), width: 110 },
             ]"
             :data-source="detail.attempts"
             :pagination="false"

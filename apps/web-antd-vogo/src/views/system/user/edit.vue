@@ -10,6 +10,7 @@ import { getPostListApi, type PostApi } from '#/api/system/post';
 import { getRoleListApi, type RoleApi } from '#/api/system/role';
 import { editUserApi, type UserApi } from '#/api/system/user';
 import { $t } from '#/locales';
+import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'UserEdit' });
 
@@ -24,6 +25,7 @@ type ValidityRange = [null | string, null | string];
 
 const open = defineModel<boolean>('open', { default: false });
 
+const futureDateRangePresets = computed(() => createFutureDateRangePresets());
 const userStore = useUserStore();
 const confirmLoading = ref(false);
 const deptTree = ref<TreeSelectProps['treeData']>([]);
@@ -291,6 +293,7 @@ async function handleOk() {
             v-model:value="validityRange"
             :allow-empty="[true, true]"
             :disabled="isPlatformSuperAdminLocked"
+            :presets="futureDateRangePresets"
             :placeholder="[
               $t('system.texts.effectiveTimeOptional'),
               $t('system.texts.expirationTimeOptional'),

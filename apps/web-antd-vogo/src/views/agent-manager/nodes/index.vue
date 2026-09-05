@@ -57,8 +57,8 @@ const columns = computed(() => [
   { dataIndex: 'slots', title: $t('agent-manager.nodes.slots'), width: 130 },
   { dataIndex: 'configRevision', title: $t('agent-manager.configuration.revision'), width: 120 },
   { dataIndex: 'connection', title: $t('agent-manager.nodes.connection'), width: 150 },
-  { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   { dataIndex: 'lastSeenAt', title: $t('agent-manager.nodes.lastSeen'), width: 190 },
+  { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 210 },
 ]);
 const channelColumns = computed(() => [

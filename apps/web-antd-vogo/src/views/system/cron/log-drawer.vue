@@ -28,10 +28,10 @@ const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
 const searchForm = reactive({ status: undefined as number | undefined });
 
 const columns = computed(() => [
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
   { dataIndex: 'error', title: $t('system.texts.errorMessage'), ellipsis: true, width: 320 },
   { dataIndex: 'duration', title: $t('system.texts.durationMs'), width: 110 },
   { dataIndex: 'startedAt', title: $t('system.texts.startTime'), width: 180 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 90 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 140 },
 ]);
 

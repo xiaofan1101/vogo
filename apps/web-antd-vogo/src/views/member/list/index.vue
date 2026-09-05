@@ -24,9 +24,11 @@ import {
 } from '#/api/member/member';
 import { createExportTaskApi } from '#/api/system/operations';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'TenantMemberList' });
 
+const datePickerPresets = computed(() => createDatePickerPresets());
 const router = useRouter();
 
 const loading = ref(false);
@@ -86,10 +88,10 @@ const columns = computed(() => [
   { dataIndex: 'groupName', title: $t('operations.member.groupName'), width: 120 },
   { dataIndex: 'points', title: $t('member.list.points'), width: 100 },
   { dataIndex: 'balance', title: $t('operations.member.balance'), width: 120 },
-  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
   { dataIndex: 'lastLoginAt', title: $t('member.list.lastLogin'), width: 180 },
   { dataIndex: 'registerAt', title: $t('member.list.registerAt'), width: 180 },
   { dataIndex: 'registerIp', title: $t('member.list.registerIp'), width: 150 },
+  { dataIndex: 'status', title: $t('member.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('member.common.actions'), width: 340 },
 ]);
 
@@ -695,6 +697,7 @@ onBeforeUnmount(() => {
             <a-form-item :label="$t('member.list.birthday')">
               <a-date-picker
                 v-model:value="form.birthday"
+                :presets="datePickerPresets"
                 class="w-full"
                 :placeholder="$t('member.list.selectBirthday')"
                 value-format="YYYY-MM-DD"

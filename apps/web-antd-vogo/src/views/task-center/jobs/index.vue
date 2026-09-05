@@ -57,8 +57,8 @@ const columns = computed(() => [
   { dataIndex: 'triggerType', title: $t('task-center.jobs.scheduleType'), width: 130 },
   { dataIndex: 'schedule', title: $t('task-center.jobs.schedule'), width: 180 },
   { dataIndex: 'handlerType', title: $t('task-center.jobs.handler'), width: 180 },
-  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { dataIndex: 'nextTriggerAt', title: $t('task-center.jobs.nextTriggerAt'), width: 180 },
+  { dataIndex: 'status', title: $t('task-center.common.status'), width: 100 },
   { fixed: 'right' as const, key: 'action', title: $t('task-center.common.actions'), width: 330 },
 ]);
 const credentialEndpoint = computed(() => {

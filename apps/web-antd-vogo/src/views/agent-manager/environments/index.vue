@@ -48,8 +48,8 @@ const columns = computed(() => [
   { dataIndex: 'name', title: $t('agent-manager.environments.name'), width: 240 },
   { dataIndex: 'code', title: $t('agent-manager.environments.code'), width: 180 },
   { dataIndex: 'nodes', title: $t('agent-manager.environments.nodes'), width: 150 },
-  { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   { dataIndex: 'updatedAt', title: $t('agent-manager.common.updatedAt'), width: 190 },
+  { dataIndex: 'status', title: $t('agent-manager.common.status'), width: 110 },
   { fixed: 'right' as const, key: 'action', title: $t('agent-manager.common.actions'), width: 220 },
 ]);
 

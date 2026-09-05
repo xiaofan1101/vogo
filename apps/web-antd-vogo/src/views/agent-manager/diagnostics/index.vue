@@ -147,7 +147,6 @@ const columns = computed(() => [
 const comparisonColumns = computed(() => [
   { dataIndex: 'nodeName', title: $t('agent-manager.diagnostics.node'), width: 220 },
   { dataIndex: 'environmentName', title: $t('agent-manager.common.environment'), width: 180 },
-  { dataIndex: 'status', title: $t('agent-manager.diagnostics.thresholdStatus'), width: 130 },
   { dataIndex: 'sampleCount', title: $t('agent-manager.diagnostics.analysisScope'), width: 150 },
   { dataIndex: 'cpuPercent', title: $t('agent-manager.diagnostics.cpu'), width: 100 },
   { dataIndex: 'memoryBytes', title: $t('agent-manager.diagnostics.memory'), width: 120 },
@@ -156,6 +155,7 @@ const comparisonColumns = computed(() => [
   { dataIndex: 'reconnectCount', title: $t('agent-manager.diagnostics.reconnects'), width: 110 },
   { dataIndex: 'websocketRttMs', title: $t('agent-manager.diagnostics.rtt'), width: 110 },
   { dataIndex: 'collectedAt', title: $t('agent-manager.diagnostics.collectedAt'), width: 190 },
+  { dataIndex: 'status', title: $t('agent-manager.diagnostics.thresholdStatus'), width: 130 },
 ]);
 
 function numberValue(value: null | number | string | undefined) {

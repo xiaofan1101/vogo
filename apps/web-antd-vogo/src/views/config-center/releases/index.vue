@@ -52,9 +52,9 @@ const columns = computed(() => [
     width: 260,
   },
   { dataIndex: 'releaseType', title: $t('config-center.common.type'), width: 95 },
-  { dataIndex: 'status', title: $t('config-center.common.status'), width: 95 },
   { dataIndex: 'requestedName', title: $t('config-center.releases.requester'), width: 105 },
   { dataIndex: 'requestedAt', title: $t('config-center.releases.requestedAt'), width: 175 },
+  { dataIndex: 'status', title: $t('config-center.common.status'), width: 95 },
   { fixed: 'right' as const, key: 'action', title: $t('config-center.common.actions'), width: 230 },
 ]);
 

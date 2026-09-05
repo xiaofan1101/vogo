@@ -12,6 +12,7 @@ import {
   type RoleApi,
 } from '#/api/system/role';
 import { $t } from '#/locales';
+import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import {
@@ -35,6 +36,7 @@ type ValidityRange = [null | string, null | string];
 
 const open = defineModel<boolean>('open', { default: false });
 
+const futureDateRangePresets = computed(() => createFutureDateRangePresets());
 const confirmLoading = ref(false);
 const formRef = ref();
 const deptTreeData = ref<TreeSelectProps['treeData']>([]);
@@ -378,6 +380,7 @@ async function handleOk() {
             v-model:value="validityRange"
             :allow-empty="[true, true]"
             :disabled="isPlatformSuperRole"
+            :presets="futureDateRangePresets"
             :placeholder="[
               $t('system.texts.effectiveTimeOptional'),
               $t('system.texts.expirationTimeOptional'),

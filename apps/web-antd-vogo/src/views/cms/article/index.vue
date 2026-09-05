@@ -30,9 +30,9 @@ const form = reactive<CmsApi.ArticleEditParams>({
 const columns = computed(() => [
   { dataIndex: 'title', title: $t('cms.common.title'), width: 260 },
   { dataIndex: 'type', title: $t('cms.common.type'), width: 120 },
+  { dataIndex: 'publishedAt', title: $t('cms.article.publishedAt'), width: 180 },
   { dataIndex: 'status', title: $t('cms.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('cms.common.sort'), width: 80 },
-  { dataIndex: 'publishedAt', title: $t('cms.article.publishedAt'), width: 180 },
   { dataIndex: 'createdAt', title: $t('cms.common.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('cms.common.actions'), width: 190 },
 ]);

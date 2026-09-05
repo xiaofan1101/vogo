@@ -10,9 +10,11 @@ import {
   type LoginLogApi,
 } from '#/api/system/login-log';
 import { $t } from '#/locales';
+import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'LoginLogManagement' });
 
+const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const loading = ref(false);
 const dataSource = ref<LoginLogApi.Item[]>([]);
 const pagination = reactive({
@@ -33,9 +35,9 @@ const columns = computed(() => [
   { dataIndex: 'location', title: $t('system.texts.loginLocation'), width: 160 },
   { dataIndex: 'browser', title: $t('system.texts.browser'), width: 140 },
   { dataIndex: 'os', title: $t('system.texts.operatingSystem'), width: 140 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { dataIndex: 'msg', title: $t('system.texts.message'), ellipsis: true, width: 260 },
   { dataIndex: 'loginTime', title: $t('system.texts.loginTime'), width: 180 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 80 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 80 },
 ]);
 
@@ -137,7 +139,11 @@ onMounted(() => {
           </a-select>
         </a-form-item>
         <a-form-item :label="$t('system.texts.loginTime')">
-          <a-range-picker v-model:value="searchForm.dateRange" value-format="YYYY-MM-DD" />
+          <a-range-picker
+            v-model:value="searchForm.dateRange"
+            :presets="historyDateRangePresets"
+            value-format="YYYY-MM-DD"
+          />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>

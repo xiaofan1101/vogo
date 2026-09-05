@@ -46,10 +46,10 @@ const restoring = ref(false);
 const columns = computed(() => [
   { dataIndex: 'tenantId', title: $t('tenant.common.tenantId'), width: 140 },
   { dataIndex: 'type', title: $t('tenant.backup.type'), width: 100 },
-  { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
   { dataIndex: 'driver', title: $t('tenant.backup.driver'), width: 90 },
   { dataIndex: 'size', title: $t('tenant.backup.size'), width: 110 },
   { dataIndex: 'path', title: $t('tenant.backup.path'), width: 320 },
+  { dataIndex: 'status', title: $t('tenant.common.status'), width: 110 },
   { dataIndex: 'createdAt', title: $t('tenant.common.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('tenant.common.actions'), width: 170 },
 ]);

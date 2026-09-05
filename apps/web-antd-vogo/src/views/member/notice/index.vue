@@ -57,9 +57,9 @@ const columns = computed(() => [
   { dataIndex: 'targetType', title: $t('operations.member.targetType'), width: 120 },
   { dataIndex: 'recipientCount', title: $t('operations.member.recipientCount'), width: 120 },
   { dataIndex: 'readCount', title: $t('operations.member.readCount'), width: 100 },
+  { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt'), width: 180 },
   { dataIndex: 'status', title: $t('operations.common.status'), width: 100 },
   { dataIndex: 'sort', title: $t('operations.common.sort'), width: 80 },
-  { dataIndex: 'publishedAt', title: $t('operations.member.publishedAt'), width: 180 },
   { key: 'action', title: $t('operations.common.actions'), width: 300 },
 ]);
 const recipientColumns = computed(() => [

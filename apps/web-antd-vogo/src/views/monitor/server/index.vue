@@ -38,9 +38,9 @@ function formatUptime(seconds: number): string {
 const slowRequestColumns = computed(() => [
   { title: $t('monitor.server.requestMethod'), dataIndex: 'method', width: 90 },
   { title: $t('monitor.server.requestUrl'), dataIndex: 'url', width: 320 },
-  { title: $t('monitor.common.status'), dataIndex: 'status', width: 90 },
   { title: $t('monitor.server.requestDuration'), dataIndex: 'duration', width: 110 },
   { title: $t('monitor.server.requestUser'), dataIndex: 'username', width: 130 },
+  { title: $t('monitor.common.status'), dataIndex: 'status', width: 90 },
   { title: $t('monitor.server.requestTime'), dataIndex: 'createdAt', width: 190 },
 ]);
 

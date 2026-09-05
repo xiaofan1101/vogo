@@ -13,9 +13,11 @@ import {
   testAlertChannelApi,
 } from '#/api/monitor/operations';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'MonitorAlertRule' });
 
+const datePickerPresets = computed(() => createDatePickerPresets());
 const loading = ref(false);
 const saving = ref(false);
 const editOpen = ref(false);
@@ -368,6 +370,7 @@ onMounted(loadData);
         <a-form-item :label="$t('operations.alert.silencedUntil')">
           <a-date-picker
             v-model:value="form.silencedUntil"
+            :presets="datePickerPresets"
             class="w-full"
             show-time
             value-format="YYYY-MM-DD HH:mm:ss"

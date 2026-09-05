@@ -20,11 +20,13 @@ import {
   type UserApi,
 } from '#/api/system/user';
 import { $t } from '#/locales';
+import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 import UserEdit from './edit.vue';
 
 defineOptions({ name: 'UserManagement' });
 
+const datePickerPresets = computed(() => createDatePickerPresets());
 const userStore = useUserStore();
 const router = useRouter();
 const loading = ref(false);
@@ -60,10 +62,10 @@ const columns = computed(() => [
   { dataIndex: 'realName', title: $t('system.texts.name'), width: 120 },
   { dataIndex: 'deptName', title: $t('system.texts.department'), width: 120 },
   { dataIndex: 'phone', title: $t('system.texts.mobileNumber'), width: 140 },
-  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'lockedUntil', title: $t('system.texts.accountLock'), width: 180 },
   { ellipsis: true, key: 'validity', title: $t('system.texts.accountValidity'), width: 220 },
+  { dataIndex: 'status', title: $t('system.texts.status'), width: 100 },
+  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
   { dataIndex: 'createdAt', title: $t('system.texts.createdAt'), width: 180 },
   { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 260 },
 ]);
@@ -440,6 +442,7 @@ onMounted(() => {
         <a-form-item :label="$t('system.texts.lockUntil')" required>
           <a-date-picker
             v-model:value="lockUntil"
+            :presets="datePickerPresets"
             class="w-full"
             show-time
             value-format="YYYY-MM-DD HH:mm:ss"

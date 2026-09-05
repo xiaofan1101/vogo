@@ -19,6 +19,7 @@ type SysExportTask struct {
 	Progress     int         `json:"progress"      orm:"progress"      description:""`
 	RowCount     int         `json:"row_count"     orm:"row_count"     description:""`
 	FileName     string      `json:"file_name"     orm:"file_name"     description:""`
+	AttachmentId int64       `json:"attachment_id" orm:"attachment_id" description:""`
 	Error        string      `json:"error"         orm:"error"         description:""`
 	ExpiresAt    *gtime.Time `json:"expires_at"    orm:"expires_at"    description:""`
 	StartedAt    *gtime.Time `json:"started_at"    orm:"started_at"    description:""`
@@ -29,5 +30,4 @@ type SysExportTask struct {
 	CreatedAt    *gtime.Time `json:"created_at"    orm:"created_at"    description:""`
 	UpdatedAt    *gtime.Time `json:"updated_at"    orm:"updated_at"    description:""`
 	DeletedAt    *gtime.Time `json:"deleted_at"    orm:"deleted_at"    description:""`
-	AttachmentId int64       `json:"attachment_id" orm:"attachment_id" description:""`
 }

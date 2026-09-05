@@ -25,6 +25,9 @@ type MonitorAlertRule struct {
 	Channels        *gjson.Json //
 	Receivers       *gjson.Json //
 	SilencedUntil   *gtime.Time //
+	CurrentHits     any         //
+	LastEvaluatedAt *gtime.Time //
+	LastNotifiedAt  *gtime.Time //
 	Status          any         //
 	Sort            any         //
 	Remark          any         //
@@ -34,7 +37,4 @@ type MonitorAlertRule struct {
 	CreatedAt       *gtime.Time //
 	UpdatedAt       *gtime.Time //
 	DeletedAt       *gtime.Time //
-	CurrentHits     any         //
-	LastEvaluatedAt *gtime.Time //
-	LastNotifiedAt  *gtime.Time //
 }

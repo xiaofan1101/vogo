@@ -62,6 +62,11 @@ func systemRuntimeConfigKeys() map[string]string {
 		"audit.loginLog.retentionDays":         "登录日志清理保留天数",
 		"audit.operLog.retentionDays":          "操作日志清理保留天数",
 		"audit.cronLog.retentionDays":          "任务日志清理保留天数",
+		"audit.memberLoginLog.retentionDays":   "会员登录日志清理保留天数",
+		"audit.smsSendLog.retentionDays":       "短信发送日志清理保留天数",
+		"audit.queue.retentionDays":            "终态队列清理保留天数",
+		"audit.configInstance.retentionDays":   "离线配置实例清理保留天数",
+		"audit.packageSync.retentionDays":      "套餐同步历史清理保留天数",
 	}
 }
 

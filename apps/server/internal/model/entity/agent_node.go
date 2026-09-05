@@ -14,12 +14,12 @@ type AgentNode struct {
 	Id                     int64       `json:"id"                      orm:"id"                      description:""`
 	TenantId               string      `json:"tenant_id"               orm:"tenant_id"               description:""`
 	RuntimeEnvironmentId   int64       `json:"runtime_environment_id"  orm:"runtime_environment_id"  description:""`
-	MachineId              string      `json:"machine_id"              orm:"machine_id"              description:""`
+	MachineId              string      `json:"machine_id"              orm:"machine_id"              description:"宿主机器稳定标识，同一机器上的不同 Agent 实例共享"`
 	AgentType              string      `json:"agent_type"              orm:"agent_type"              description:""`
-	AgentId                string      `json:"agent_id"                orm:"agent_id"                description:""`
+	AgentId                string      `json:"agent_id"                orm:"agent_id"                description:"具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例"`
 	Name                   string      `json:"name"                    orm:"name"                    description:""`
 	TokenId                string      `json:"token_id"                orm:"token_id"                description:""`
-	SecretHash             string      `json:"secret_hash"             orm:"secret_hash"             description:""`
+	SecretHash             string      `json:"secret_hash"             orm:"secret_hash"             description:"完整 Bearer token 的 SHA-256 哈希，不保存明文凭证"`
 	Hostname               string      `json:"hostname"                orm:"hostname"                description:""`
 	Ip                     string      `json:"ip"                      orm:"ip"                      description:""`
 	Version                string      `json:"version"                 orm:"version"                 description:""`

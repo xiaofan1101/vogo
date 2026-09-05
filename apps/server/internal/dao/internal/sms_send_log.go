@@ -23,6 +23,7 @@ type SmsSendLogDao struct {
 type SmsSendLogColumns struct {
 	Id                string //
 	TenantId          string //
+	RequestId         string //
 	TemplateId        string //
 	TemplateCode      string //
 	PhoneMasked       string //
@@ -36,13 +37,13 @@ type SmsSendLogColumns struct {
 	SentAt            string //
 	CreatedBy         string //
 	CreatedAt         string //
-	RequestId         string //
 }
 
 // smsSendLogColumns holds the columns for the table sms_send_log.
 var smsSendLogColumns = SmsSendLogColumns{
 	Id:                "id",
 	TenantId:          "tenant_id",
+	RequestId:         "request_id",
 	TemplateId:        "template_id",
 	TemplateCode:      "template_code",
 	PhoneMasked:       "phone_masked",
@@ -56,7 +57,6 @@ var smsSendLogColumns = SmsSendLogColumns{
 	SentAt:            "sent_at",
 	CreatedBy:         "created_by",
 	CreatedAt:         "created_at",
-	RequestId:         "request_id",
 }
 
 // NewSmsSendLogDao creates and returns a new DAO object for table data access.

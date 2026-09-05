@@ -16,12 +16,12 @@ type AgentNode struct {
 	Id                     any         //
 	TenantId               any         //
 	RuntimeEnvironmentId   any         //
-	MachineId              any         //
+	MachineId              any         // 宿主机器稳定标识，同一机器上的不同 Agent 实例共享
 	AgentType              any         //
-	AgentId                any         //
+	AgentId                any         // 具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例
 	Name                   any         //
 	TokenId                any         //
-	SecretHash             any         //
+	SecretHash             any         // 完整 Bearer token 的 SHA-256 哈希，不保存明文凭证
 	Hostname               any         //
 	Ip                     any         //
 	Version                any         //

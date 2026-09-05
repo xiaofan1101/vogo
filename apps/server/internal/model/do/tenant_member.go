@@ -24,7 +24,9 @@ type TenantMember struct {
 	Gender             any         //
 	Birthday           *gtime.Time // 会员出生日期
 	LevelId            any         //
+	GroupId            any         //
 	Points             any         //
+	Balance            any         //
 	Status             any         //
 	RegisterAt         *gtime.Time //
 	RegisterIp         any         //
@@ -37,6 +39,4 @@ type TenantMember struct {
 	UpdatedAt          *gtime.Time //
 	DeletedAt          *gtime.Time //
 	AvatarAttachmentId any         // 会员头像附件ID
-	GroupId            any         //
-	Balance            any         //
 }

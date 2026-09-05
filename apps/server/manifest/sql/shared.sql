@@ -1047,7 +1047,10 @@ CREATE TABLE shared.tenant_member_notice_recipient (
     member_id bigint NOT NULL,
     is_read boolean DEFAULT false NOT NULL,
     read_at timestamp with time zone,
+    deleted_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
     CONSTRAINT tenant_member_notice_recipient_pkey PRIMARY KEY (id)
 );
 -- shared.sms_template
@@ -1621,6 +1624,7 @@ CREATE INDEX idx_monitor_alert_incident_status ON shared.monitor_alert_incident 
 -- shared.monitor_alert_delivery indexes
 CREATE INDEX idx_monitor_alert_delivery_dispatch ON shared.monitor_alert_delivery USING btree (tenant_id, status, scheduled_at);
 CREATE INDEX idx_monitor_alert_delivery_incident ON shared.monitor_alert_delivery USING btree (tenant_id, incident_id, created_at DESC);
+CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled'));
 -- shared.admin_dept indexes
 CREATE INDEX idx_admin_dept_pid ON shared.admin_dept USING btree (pid);
 CREATE INDEX idx_admin_dept_status ON shared.admin_dept USING btree (status);
@@ -1699,6 +1703,7 @@ CREATE INDEX idx_sys_attachment_tenant_id ON shared.sys_attachment USING btree (
 CREATE INDEX idx_sys_attachment_delete_queue_status ON shared.sys_attachment_delete_queue USING btree (status);
 CREATE INDEX idx_sys_attachment_delete_queue_claim ON shared.sys_attachment_delete_queue USING btree (tenant_id, status, processed_at, created_at);
 CREATE INDEX idx_sys_attachment_delete_queue_tenant ON shared.sys_attachment_delete_queue USING btree (tenant_id);
+CREATE INDEX idx_sys_attachment_delete_queue_retention ON shared.sys_attachment_delete_queue USING btree (tenant_id, processed_at, id) WHERE (status IN ('done', 'cancelled') AND processed_at IS NOT NULL);
 -- shared.sys_export_task indexes
 CREATE INDEX idx_sys_export_task_status ON shared.sys_export_task USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sys_export_task_expires ON shared.sys_export_task USING btree (tenant_id, status, expires_at, id) WHERE (deleted_at IS NULL AND (status = 'succeeded' OR (status = 'expired' AND attachment_id > 0)));
@@ -1773,8 +1778,7 @@ CREATE UNIQUE INDEX uk_tenant_member_username ON shared.tenant_member USING btre
 CREATE INDEX idx_tenant_member_level_tenant ON shared.tenant_member_level USING btree (tenant_id);
 CREATE UNIQUE INDEX uk_tenant_member_level_code ON shared.tenant_member_level USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_login_log indexes
-CREATE INDEX idx_tenant_member_login_log_created ON shared.tenant_member_login_log USING btree (created_at);
-CREATE INDEX idx_tenant_member_login_log_tenant ON shared.tenant_member_login_log USING btree (tenant_id);
+CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);
 -- shared.tenant_member_points_log indexes
 CREATE INDEX idx_tenant_member_points_log_member ON shared.tenant_member_points_log USING btree (member_id);
 CREATE INDEX idx_tenant_member_points_log_tenant ON shared.tenant_member_points_log USING btree (tenant_id);
@@ -1795,8 +1799,8 @@ CREATE INDEX idx_tenant_member_checkin_date ON shared.tenant_member_checkin USIN
 -- shared.tenant_member_notice indexes
 CREATE INDEX idx_tenant_member_notice_status ON shared.tenant_member_notice USING btree (tenant_id, status, published_at DESC) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_notice_recipient indexes
-CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id);
-CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC);
+CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC) WHERE (deleted_at IS NULL);
 -- shared.sms_template indexes
 CREATE UNIQUE INDEX uk_sms_template_code ON shared.sms_template USING btree (tenant_id, code) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_sms_template_status ON shared.sms_template USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
@@ -2216,7 +2220,12 @@ VALUES
   (120061, 'default', 'audit', '操作日志模块', 'sys.log.module', 'auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms,monitor,sms,export,queue', 'textarea', 1, 1, '需要记录操作日志的模块，逗号分隔', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120062, 'default', 'audit', '登录日志保留天数', 'audit.loginLog.retentionDays', '180', 'number', 1, 2, '登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120063, 'default', 'audit', '操作日志保留天数', 'audit.operLog.retentionDays', '180', 'number', 1, 3, '操作日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (120065, 'default', 'audit', '任务日志保留天数', 'audit.cronLog.retentionDays', '180', 'number', 1, 4, '定时任务日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120064, 'default', 'audit', '会员登录日志保留天数', 'audit.memberLoginLog.retentionDays', '180', 'number', 1, 5, '会员登录日志清理任务参考值', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120066, 'default', 'audit', '短信发送日志保留天数', 'audit.smsSendLog.retentionDays', '180', 'number', 1, 6, '仅清理已结束的短信发送记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120067, 'default', 'audit', '终态队列保留天数', 'audit.queue.retentionDays', '30', 'number', 1, 7, '仅清理已完成或已取消的附件与告警投递队列', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120068, 'default', 'audit', '离线配置实例保留天数', 'audit.configInstance.retentionDays', '7', 'number', 1, 8, '清理超过保留期未上报心跳的配置客户端实例', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (120069, 'default', 'audit', '套餐同步历史保留天数', 'audit.packageSync.retentionDays', '365', 'number', 1, 9, '平台套餐菜单同步记录保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.agent_runtime_environment
 INSERT INTO shared.agent_runtime_environment (id, tenant_id, code, name, description, is_default, status, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -2821,8 +2830,8 @@ VALUES
   (804, 'default', '监控宿主机采样', 'monitor', 'monitor_collect', '0 * * * * *', 0, FALSE, 1, 1, '全局保存一分钟宿主机和依赖健康样本', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (805, 'default', '系统告警评估', 'monitor', 'monitor_alert_evaluate', '5 * * * * *', 0, FALSE, 1, 2, '评估遥测与宿主机规则并推进告警生命周期', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (806, 'default', '异步导出任务处理', 'system', 'export_task_process', '*/5 * * * * *', 0, FALSE, 1, 3, '领取并处理待执行的租户导出任务', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 0, FALSE, 1, 4, '清理到期遥测、监控样本和导出文件', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 0, FALSE, 1, 5, '按租户配置分批清理日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (807, 'default', '运维历史数据清理', 'system', 'ops_retention_cleanup', '0 15 * * * *', 0, FALSE, 1, 4, '清理到期遥测、监控样本、终态队列、离线实例、套餐同步记录和导出文件', NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (808, 'default', '系统日志保留清理', 'system', 'cleanExpiredLogs', '0 30 2 * * *', 0, FALSE, 1, 5, '按租户配置分批清理后台、会员、短信日志与平台审计记录', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (809, 'default', '短信发送结果恢复', 'system', 'sms_send_recovery', '0 */5 * * * *', 0, FALSE, 1, 6, '将长时间未确认的发送中记录标记为未知，禁止自动重发', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (810, 'default', '租户归档到期清理', 'tenant', 'tenant_archive_purge', '0 0 3 * * *', 0, FALSE, 1, 7, '仅清理已成功归档且超过保留期的租户数据', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (811, 'default', '数据完整性巡检', 'system', 'orphan_integrity_scan', '0 0 4 * * *', 0, FALSE, 1, 8, '只读检查孤儿关系并记录失败日志，不自动删除数据', NULL, NULL, NULL, NOW(), NOW(), NULL);

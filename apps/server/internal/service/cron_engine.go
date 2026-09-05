@@ -416,18 +416,27 @@ func cleanExpiredLogs(ctx context.Context) error {
 	for _, scope := range scopes {
 		scope := scope
 		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			operCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.operLog.retentionDays", 180)
-			loginCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.loginLog.retentionDays", 180)
-			cronCutoff := retentionCutoffTx(ctx, tx, scope.Id, "audit.cronLog.retentionDays", 180)
+			var (
+				operCutoff        = retentionCutoffTx(ctx, tx, scope.Id, "audit.operLog.retentionDays", 180)
+				loginCutoff       = retentionCutoffTx(ctx, tx, scope.Id, "audit.loginLog.retentionDays", 180)
+				cronCutoff        = retentionCutoffTx(ctx, tx, scope.Id, "audit.cronLog.retentionDays", 180)
+				memberLoginCutoff = retentionCutoffTx(ctx, tx, scope.Id, "audit.memberLoginLog.retentionDays", 180)
+				smsSendCutoff     = retentionCutoffTx(ctx, tx, scope.Id, "audit.smsSendLog.retentionDays", 180)
+			)
 			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_log", "created_at", scope.Id, operCutoff); err != nil {
 				return fmt.Errorf("清理操作日志失败: %w", err)
 			}
-
 			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_login_log", "login_time", scope.Id, loginCutoff); err != nil {
 				return fmt.Errorf("清理登录日志失败: %w", err)
 			}
 			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_cron_log", "started_at", scope.Id, cronCutoff); err != nil {
 				return fmt.Errorf("清理定时任务日志失败: %w", err)
+			}
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "tenant_member_login_log", "created_at", scope.Id, memberLoginCutoff); err != nil {
+				return fmt.Errorf("清理会员登录日志失败: %w", err)
+			}
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sms_send_log", "created_at", scope.Id, smsSendCutoff); err != nil {
+				return fmt.Errorf("清理短信发送日志失败: %w", err)
 			}
 			return nil
 		}); err != nil {

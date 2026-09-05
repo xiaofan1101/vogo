@@ -542,8 +542,8 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 			ReadCount      int `json:"read_count"`
 		}
 		if err = query.Fields(`n.*,
-			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id) AS recipient_count,
-			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.is_read=true) AS read_count`).
+			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.deleted_at IS NULL) AS recipient_count,
+			(SELECT COUNT(*) FROM tenant_member_notice_recipient r WHERE r.tenant_id=n.tenant_id AND r.notice_id=n.id AND r.is_read=true AND r.deleted_at IS NULL) AS read_count`).
 			Order("n.sort ASC,n.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&rows); err != nil {
 			return err
 		}
@@ -670,12 +670,36 @@ func syncMemberNoticeRecipientsTx(ctx context.Context, tx gdb.TX, tenantId strin
 	for _, value := range values {
 		memberIds = append(memberIds, value.Int64())
 	}
-	if _, err = dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: noticeId}).Delete(); err != nil {
+	existingValues, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
+		Fields("member_id").
+		Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: noticeId}).
+		Array()
+	if err != nil {
 		return err
 	}
+	existing := make(map[int64]struct{}, len(existingValues))
+	for _, value := range existingValues {
+		existing[value.Int64()] = struct{}{}
+	}
+
+	stale := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
+		Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: noticeId})
+	if len(memberIds) > 0 {
+		stale = stale.WhereNotIn("member_id", memberIds)
+	}
+	if _, err = stale.Data(do.TenantMemberNoticeRecipient{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+		return err
+	}
+	if _, err = stale.Delete(); err != nil {
+		return err
+	}
+
 	for _, memberId := range memberIds {
+		if _, ok := existing[memberId]; ok {
+			continue
+		}
 		if _, err = dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Data(do.TenantMemberNoticeRecipient{Id: utility.GenID(), TenantId: tenantId,
-			NoticeId: noticeId, MemberId: memberId, IsRead: false}).Insert(); err != nil {
+			NoticeId: noticeId, MemberId: memberId, IsRead: false}).InsertIgnore(); err != nil {
 			return err
 		}
 	}
@@ -690,7 +714,12 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {
-			if _, err := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: id}).Delete(); err != nil {
+			recipients := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
+				Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: id})
+			if _, err := recipients.Data(do.TenantMemberNoticeRecipient{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+				return err
+			}
+			if _, err := recipients.Delete(); err != nil {
 				return err
 			}
 			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).

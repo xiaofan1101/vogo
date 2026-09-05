@@ -17,4 +17,7 @@ type TenantMemberNoticeRecipient struct {
 	IsRead    bool        `json:"is_read"    orm:"is_read"    description:""`
 	ReadAt    *gtime.Time `json:"read_at"    orm:"read_at"    description:""`
 	CreatedAt *gtime.Time `json:"created_at" orm:"created_at" description:""`
+	DeletedBy int64       `json:"deleted_by" orm:"deleted_by" description:""`
+	UpdatedAt *gtime.Time `json:"updated_at" orm:"updated_at" description:""`
+	DeletedAt *gtime.Time `json:"deleted_at" orm:"deleted_at" description:""`
 }

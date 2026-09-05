@@ -22,7 +22,9 @@ type TenantMember struct {
 	Gender             int         `json:"gender"               orm:"gender"               description:""`
 	Birthday           *gtime.Time `json:"birthday"             orm:"birthday"             description:"会员出生日期"`
 	LevelId            int64       `json:"level_id"             orm:"level_id"             description:""`
+	GroupId            int64       `json:"group_id"             orm:"group_id"             description:""`
 	Points             int64       `json:"points"               orm:"points"               description:""`
+	Balance            int64       `json:"balance"              orm:"balance"              description:""`
 	Status             int         `json:"status"               orm:"status"               description:""`
 	RegisterAt         *gtime.Time `json:"register_at"          orm:"register_at"          description:""`
 	RegisterIp         string      `json:"register_ip"          orm:"register_ip"          description:""`
@@ -35,6 +37,4 @@ type TenantMember struct {
 	UpdatedAt          *gtime.Time `json:"updated_at"           orm:"updated_at"           description:""`
 	DeletedAt          *gtime.Time `json:"deleted_at"           orm:"deleted_at"           description:""`
 	AvatarAttachmentId int64       `json:"avatar_attachment_id" orm:"avatar_attachment_id" description:"会员头像附件ID"`
-	GroupId            int64       `json:"group_id"             orm:"group_id"             description:""`
-	Balance            int64       `json:"balance"              orm:"balance"              description:""`
 }

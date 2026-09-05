@@ -23,6 +23,9 @@ type MonitorAlertRule struct {
 	Channels        *gjson.Json `json:"channels"          orm:"channels"          description:""`
 	Receivers       *gjson.Json `json:"receivers"         orm:"receivers"         description:""`
 	SilencedUntil   *gtime.Time `json:"silenced_until"    orm:"silenced_until"    description:""`
+	CurrentHits     int         `json:"current_hits"      orm:"current_hits"      description:""`
+	LastEvaluatedAt *gtime.Time `json:"last_evaluated_at" orm:"last_evaluated_at" description:""`
+	LastNotifiedAt  *gtime.Time `json:"last_notified_at"  orm:"last_notified_at"  description:""`
 	Status          int         `json:"status"            orm:"status"            description:""`
 	Sort            int         `json:"sort"              orm:"sort"              description:""`
 	Remark          string      `json:"remark"            orm:"remark"            description:""`
@@ -32,7 +35,4 @@ type MonitorAlertRule struct {
 	CreatedAt       *gtime.Time `json:"created_at"        orm:"created_at"        description:""`
 	UpdatedAt       *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	DeletedAt       *gtime.Time `json:"deleted_at"        orm:"deleted_at"        description:""`
-	CurrentHits     int         `json:"current_hits"      orm:"current_hits"      description:""`
-	LastEvaluatedAt *gtime.Time `json:"last_evaluated_at" orm:"last_evaluated_at" description:""`
-	LastNotifiedAt  *gtime.Time `json:"last_notified_at"  orm:"last_notified_at"  description:""`
 }

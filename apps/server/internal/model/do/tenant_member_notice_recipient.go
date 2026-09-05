@@ -19,4 +19,7 @@ type TenantMemberNoticeRecipient struct {
 	IsRead    any         //
 	ReadAt    *gtime.Time //
 	CreatedAt *gtime.Time //
+	DeletedBy any         //
+	UpdatedAt *gtime.Time //
+	DeletedAt *gtime.Time //
 }

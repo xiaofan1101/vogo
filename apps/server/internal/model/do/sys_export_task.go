@@ -21,6 +21,7 @@ type SysExportTask struct {
 	Progress     any         //
 	RowCount     any         //
 	FileName     any         //
+	AttachmentId any         //
 	Error        any         //
 	ExpiresAt    *gtime.Time //
 	StartedAt    *gtime.Time //
@@ -31,5 +32,4 @@ type SysExportTask struct {
 	CreatedAt    *gtime.Time //
 	UpdatedAt    *gtime.Time //
 	DeletedAt    *gtime.Time //
-	AttachmentId any         //
 }

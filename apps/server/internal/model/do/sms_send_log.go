@@ -15,6 +15,7 @@ type SmsSendLog struct {
 	g.Meta            `orm:"table:sms_send_log, do:true"`
 	Id                any         //
 	TenantId          any         //
+	RequestId         any         //
 	TemplateId        any         //
 	TemplateCode      any         //
 	PhoneMasked       any         //
@@ -28,5 +29,4 @@ type SmsSendLog struct {
 	SentAt            *gtime.Time //
 	CreatedBy         any         //
 	CreatedAt         *gtime.Time //
-	RequestId         any         //
 }

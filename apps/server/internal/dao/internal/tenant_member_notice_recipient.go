@@ -28,6 +28,9 @@ type TenantMemberNoticeRecipientColumns struct {
 	IsRead    string //
 	ReadAt    string //
 	CreatedAt string //
+	DeletedBy string //
+	UpdatedAt string //
+	DeletedAt string //
 }
 
 // tenantMemberNoticeRecipientColumns holds the columns for the table tenant_member_notice_recipient.
@@ -39,6 +42,9 @@ var tenantMemberNoticeRecipientColumns = TenantMemberNoticeRecipientColumns{
 	IsRead:    "is_read",
 	ReadAt:    "read_at",
 	CreatedAt: "created_at",
+	DeletedBy: "deleted_by",
+	UpdatedAt: "updated_at",
+	DeletedAt: "deleted_at",
 }
 
 // NewTenantMemberNoticeRecipientDao creates and returns a new DAO object for table data access.

@@ -29,6 +29,7 @@ type SysExportTaskColumns struct {
 	Progress     string //
 	RowCount     string //
 	FileName     string //
+	AttachmentId string //
 	Error        string //
 	ExpiresAt    string //
 	StartedAt    string //
@@ -39,7 +40,6 @@ type SysExportTaskColumns struct {
 	CreatedAt    string //
 	UpdatedAt    string //
 	DeletedAt    string //
-	AttachmentId string //
 }
 
 // sysExportTaskColumns holds the columns for the table sys_export_task.
@@ -52,6 +52,7 @@ var sysExportTaskColumns = SysExportTaskColumns{
 	Progress:     "progress",
 	RowCount:     "row_count",
 	FileName:     "file_name",
+	AttachmentId: "attachment_id",
 	Error:        "error",
 	ExpiresAt:    "expires_at",
 	StartedAt:    "started_at",
@@ -62,7 +63,6 @@ var sysExportTaskColumns = SysExportTaskColumns{
 	CreatedAt:    "created_at",
 	UpdatedAt:    "updated_at",
 	DeletedAt:    "deleted_at",
-	AttachmentId: "attachment_id",
 }
 
 // NewSysExportTaskDao creates and returns a new DAO object for table data access.

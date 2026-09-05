@@ -126,6 +126,7 @@ func TestSharedInitSQLContainsP0P2GapCompletionSchema(t *testing.T) {
 			},
 			"shared.tenant_member_notice_recipient": {
 				"tenant_id", "notice_id", "member_id", "is_read", "read_at",
+				"updated_at", "deleted_by", "deleted_at",
 			},
 			"shared.sms_template": {
 				"tenant_id", "code", "name", "content", "provider_template_id", "signature",
@@ -202,6 +203,8 @@ func TestSharedInitSQLContainsP0P2GapCompletionSchema(t *testing.T) {
 			"CONSTRAINT chk_tenant_member_menu_type CHECK (menu_type IN ('menu', 'link'))",
 			"CONSTRAINT chk_sys_export_task_status CHECK",
 			"CONSTRAINT chk_sys_export_task_attachment CHECK (attachment_id >= 0)",
+			"CREATE UNIQUE INDEX uk_tenant_member_notice_recipient ON shared.tenant_member_notice_recipient USING btree (tenant_id, notice_id, member_id) WHERE (deleted_at IS NULL);",
+			"CREATE INDEX idx_tenant_member_notice_recipient_inbox ON shared.tenant_member_notice_recipient USING btree (tenant_id, member_id, is_read, created_at DESC) WHERE (deleted_at IS NULL);",
 			"'MonitorOverview', '运维大盘'",
 			"'MonitorAlertRule', '告警规则'",
 			"'TenantMemberGroup', '会员分组'",
@@ -304,6 +307,17 @@ func TestSharedInitSQLSeedsDatabaseMaintenanceCronJobs(t *testing.T) {
 		content, err := os.ReadFile("../../manifest/sql/shared.sql")
 		t.AssertNil(err)
 		source := string(content)
+		for _, configKey := range []string{
+			"audit.memberLoginLog.retentionDays",
+			"audit.smsSendLog.retentionDays",
+			"audit.queue.retentionDays",
+			"audit.configInstance.retentionDays",
+			"audit.packageSync.retentionDays",
+		} {
+			if !strings.Contains(source, "'"+configKey+"'") {
+				t.Fatalf("shared.sql missing maintenance config seed %s", configKey)
+			}
+		}
 		for _, invokeTarget := range []string{
 			"cleanExpiredLogs",
 			"sms_send_recovery",
@@ -326,6 +340,7 @@ func TestInitSQLContainsMaintenanceQueryIndexes(t *testing.T) {
 		"CREATE INDEX idx_tenant_archive_purge ON public.tenant USING btree (purge_after, id) WHERE (deleted_at IS NOT NULL AND archive_status IN ('archived', 'purging') AND purge_after IS NOT NULL);",
 		"CREATE INDEX idx_tenant_backup_tenant_created ON public.tenant_backup_record USING btree (tenant_id, created_at DESC);",
 		"CREATE INDEX idx_tenant_backup_archive_success ON public.tenant_backup_record USING btree (tenant_id) WHERE (type = 'archive' AND status = 'success');",
+		"CREATE INDEX idx_tenant_package_sync_created ON public.tenant_package_sync_record USING btree (created_at);",
 	} {
 		if !strings.Contains(string(publicContent), fragment) {
 			t.Fatalf("public.sql missing maintenance index %q", fragment)
@@ -342,6 +357,9 @@ func TestInitSQLContainsMaintenanceQueryIndexes(t *testing.T) {
 		"CREATE INDEX idx_sys_log_tenant_user_created ON shared.sys_log USING btree (tenant_id, user_id, created_at DESC);",
 		"CREATE INDEX idx_sys_login_log_tenant_login_time ON shared.sys_login_log USING btree (tenant_id, login_time);",
 		"CREATE INDEX idx_sys_login_log_failure_window ON shared.sys_login_log USING btree (tenant_id, username, login_time DESC) WHERE (status = 2);",
+		"CREATE INDEX idx_sys_attachment_delete_queue_retention ON shared.sys_attachment_delete_queue USING btree (tenant_id, processed_at, id) WHERE (status IN ('done', 'cancelled') AND processed_at IS NOT NULL);",
+		"CREATE INDEX idx_monitor_alert_delivery_retention ON shared.monitor_alert_delivery USING btree (tenant_id, updated_at, id) WHERE (status IN ('sent', 'cancelled'));",
+		"CREATE INDEX idx_tenant_member_login_log_retention ON shared.tenant_member_login_log USING btree (tenant_id, created_at, id);",
 	} {
 		if !strings.Contains(string(sharedContent), fragment) {
 			t.Fatalf("shared.sql missing maintenance index %q", fragment)

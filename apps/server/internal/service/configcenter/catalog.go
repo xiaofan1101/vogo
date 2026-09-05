@@ -649,9 +649,6 @@ func (s *Service) deleteNamespaceTx(ctx context.Context, tx gdb.TX, tenantID str
 	if _, err := tx.Model(dao.ConfigReleaseMessage.Table()).Where(do.ConfigReleaseMessage{TenantId: tenantID, NamespaceId: id}).Delete(); err != nil {
 		return err
 	}
-	if _, err := tx.Model(dao.ConfigRelease.Table()).Where(do.ConfigRelease{TenantId: tenantID, NamespaceId: id}).Delete(); err != nil {
-		return err
-	}
 	if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: id}).Data(do.ConfigItem{DeletedBy: userID}).Update(); err != nil {
 		return err
 	}

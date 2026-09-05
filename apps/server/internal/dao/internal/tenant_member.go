@@ -33,7 +33,9 @@ type TenantMemberColumns struct {
 	Gender             string //
 	Birthday           string // 会员出生日期
 	LevelId            string //
+	GroupId            string //
 	Points             string //
+	Balance            string //
 	Status             string //
 	RegisterAt         string //
 	RegisterIp         string //
@@ -46,8 +48,6 @@ type TenantMemberColumns struct {
 	UpdatedAt          string //
 	DeletedAt          string //
 	AvatarAttachmentId string // 会员头像附件ID
-	GroupId            string //
-	Balance            string //
 }
 
 // tenantMemberColumns holds the columns for the table tenant_member.
@@ -64,7 +64,9 @@ var tenantMemberColumns = TenantMemberColumns{
 	Gender:             "gender",
 	Birthday:           "birthday",
 	LevelId:            "level_id",
+	GroupId:            "group_id",
 	Points:             "points",
+	Balance:            "balance",
 	Status:             "status",
 	RegisterAt:         "register_at",
 	RegisterIp:         "register_ip",
@@ -77,8 +79,6 @@ var tenantMemberColumns = TenantMemberColumns{
 	UpdatedAt:          "updated_at",
 	DeletedAt:          "deleted_at",
 	AvatarAttachmentId: "avatar_attachment_id",
-	GroupId:            "group_id",
-	Balance:            "balance",
 }
 
 // NewTenantMemberDao creates and returns a new DAO object for table data access.

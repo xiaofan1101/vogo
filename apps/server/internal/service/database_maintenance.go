@@ -28,34 +28,49 @@ const (
 
 var maintenanceIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-var tenantRetentionTargets = map[string]string{
-	"monitor_request_bucket": "bucket_at",
-	"sys_cron_log":           "started_at",
-	"sys_log":                "created_at",
-	"sys_login_log":          "login_time",
+type tenantRetentionTarget struct {
+	TimeColumn string
+	Predicate  string
+}
+
+var tenantRetentionTargets = map[string]tenantRetentionTarget{
+	"monitor_request_bucket":      {TimeColumn: "bucket_at"},
+	"sys_cron_log":                {TimeColumn: "started_at"},
+	"sys_log":                     {TimeColumn: "created_at"},
+	"sys_login_log":               {TimeColumn: "login_time"},
+	"tenant_member_login_log":     {TimeColumn: "created_at"},
+	"sms_send_log":                {TimeColumn: "created_at", Predicate: "status IN ('sent','failed','unknown')"},
+	"sys_attachment_delete_queue": {TimeColumn: "processed_at", Predicate: "status IN ('done','cancelled')"},
+	"monitor_alert_delivery":      {TimeColumn: "updated_at", Predicate: "status IN ('sent','cancelled')"},
+	"config_instance":             {TimeColumn: "last_seen_at"},
 }
 
 var globalRetentionTargets = map[string]string{
-	"monitor_host_sample": "sampled_at",
+	"monitor_host_sample":        "sampled_at",
+	"tenant_package_sync_record": "created_at",
 }
 
 func buildTenantRetentionDeleteSQL(table, timeColumn string) (string, error) {
-	allowedColumn, ok := tenantRetentionTargets[table]
-	if !ok || allowedColumn != timeColumn || !maintenanceIdentifierPattern.MatchString(table) ||
+	target, ok := tenantRetentionTargets[table]
+	if !ok || target.TimeColumn != timeColumn || !maintenanceIdentifierPattern.MatchString(table) ||
 		!maintenanceIdentifierPattern.MatchString(timeColumn) {
 		return "", fmt.Errorf("不允许的保留策略清理目标")
+	}
+	predicate := ""
+	if target.Predicate != "" {
+		predicate = " AND " + target.Predicate
 	}
 	return fmt.Sprintf(`
 		WITH victims AS (
 			SELECT ctid FROM %s
-			 WHERE tenant_id=$1 AND %s<$2
+			 WHERE tenant_id=$1 AND %s<$2%s
 			 ORDER BY %s,ctid
 			 FOR UPDATE SKIP LOCKED
 			 LIMIT $3
 		)
 		DELETE FROM %s target USING victims
 		 WHERE target.ctid=victims.ctid
-	`, table, timeColumn, timeColumn, table), nil
+	`, table, timeColumn, predicate, timeColumn, table), nil
 }
 
 func buildGlobalRetentionDeleteSQL(table, timeColumn string) (string, error) {
@@ -522,13 +537,13 @@ func tenantPurgeHasRemainingRowsTx(ctx context.Context, tx gdb.TX, tenantId, sch
 }
 
 type tenantOrphanRelation struct {
-	ChildTable       string
-	ChildColumn      string
-	ParentTable      string
-	ParentColumn     string
-	TextReference    bool
-	ChildSoftDelete  bool
-	ParentSoftDelete bool
+	ChildTable         string
+	ChildColumn        string
+	ParentTable        string
+	ParentColumn       string
+	TextReference      bool
+	ChildSoftDelete    bool
+	ParentMustBeActive bool
 }
 
 var tenantSoftDeleteTables = map[string]bool{
@@ -548,6 +563,41 @@ var tenantSoftDeleteTables = map[string]bool{
 	"sys_dict_data": true, "sys_dict_type": true, "sys_export_task": true,
 	"tenant_member": true, "tenant_member_group": true,
 	"tenant_member_level": true, "tenant_member_menu": true, "tenant_member_notice": true,
+	"tenant_member_notice_recipient": true,
+}
+
+// tenantHistoricalReferences lists snapshot/history relations whose parent may be soft-deleted.
+// Every relation not listed here is a strong relation and requires an active parent when that
+// parent supports soft deletion. Physical parent loss is still reported for both relation kinds.
+var tenantHistoricalReferences = map[string]bool{
+	"admin_notice_recipient.user_id":                 true,
+	"agent_diagnostic_sample.node_id":                true,
+	"agent_diagnostic_sample.runtime_environment_id": true,
+	"config_release.namespace_id":                    true,
+	"job_alert_event.execution_id":                   true,
+	"job_alert_event.job_id":                         true,
+	"job_alert_event.rule_id":                        true,
+	"job_execution.job_id":                           true,
+	"job_execution.runtime_environment_id":           true,
+	"job_execution_attempt.agent_id":                 true,
+	"job_execution_shard.assigned_agent_id":          true,
+	"job_execution_shard.preferred_agent_id":         true,
+	"monitor_alert_delivery.incident_id":             true,
+	"monitor_alert_incident.rule_id":                 true,
+	"sms_send_log.template_id":                       true,
+	"sys_attachment_delete_queue.attachment_id":      true,
+	"tenant_member_balance_log.member_id":            true,
+	"tenant_member_checkin.member_id":                true,
+	"tenant_member_login_log.member_id":              true,
+	"tenant_member_notice_recipient.member_id":       true,
+	"tenant_member_points_log.member_id":             true,
+}
+
+func tenantOrphanParentMustBeActive(childTable, childColumn, parentTable string) bool {
+	if !tenantSoftDeleteTables[parentTable] {
+		return false
+	}
+	return !tenantHistoricalReferences[childTable+"."+childColumn]
 }
 
 func buildTenantOrphanProbeSQL(relation tenantOrphanRelation) (string, error) {
@@ -567,7 +617,7 @@ func buildTenantOrphanProbeSQL(relation tenantOrphanRelation) (string, error) {
 		return "", fmt.Errorf("无效的孤儿巡检父表")
 	}
 	parentJoin := ""
-	if relation.ParentSoftDelete {
+	if relation.ParentMustBeActive {
 		parentJoin = " AND parent.deleted_at IS NULL"
 	}
 	childFilter := ""
@@ -607,13 +657,15 @@ func tenantOrphanRelations() []tenantOrphanRelation {
 			}
 			relations = append(relations, tenantOrphanRelation{
 				ChildTable: childTable, ChildColumn: childColumn, ParentTable: parentTable,
-				ChildSoftDelete: tenantSoftDeleteTables[childTable], ParentSoftDelete: tenantSoftDeleteTables[parentTable],
+				ChildSoftDelete:    tenantSoftDeleteTables[childTable],
+				ParentMustBeActive: tenantOrphanParentMustBeActive(childTable, childColumn, parentTable),
 			})
 		}
 	}
 	relations = append(relations, tenantOrphanRelation{
 		ChildTable: "cms_block", ChildColumn: "page_slug", ParentTable: "cms_page", ParentColumn: "slug", TextReference: true,
-		ChildSoftDelete: tenantSoftDeleteTables["cms_block"], ParentSoftDelete: tenantSoftDeleteTables["cms_page"],
+		ChildSoftDelete:    tenantSoftDeleteTables["cms_block"],
+		ParentMustBeActive: tenantOrphanParentMustBeActive("cms_block", "page_slug", "cms_page"),
 	})
 	sort.Slice(relations, func(i, j int) bool {
 		left := relations[i].ChildTable + "." + relations[i].ChildColumn

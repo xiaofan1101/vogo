@@ -647,13 +647,35 @@ func cleanupOperationsRetentionCron(ctx context.Context) error {
 		return err
 	}
 	for _, scope := range scopes {
-		retentionDays := Config().RuntimeIntForTenant(ctx, scope.Id, "monitor.telemetryRetentionDays", "", 30)
-		if retentionDays < 1 {
-			retentionDays = 30
-		}
-		cutoff := time.Now().Add(-time.Duration(retentionDays) * 24 * time.Hour)
 		if err := Tenant().WithTenantContext(ctx, scope.Id, func(ctx context.Context, tx gdb.TX) error {
-			return deleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, cutoff)
+			var (
+				telemetryRetentionDays = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "monitor.telemetryRetentionDays", "", 30)
+				queueRetentionDays     = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.queue.retentionDays", "", 30)
+				instanceRetentionDays  = Config().RuntimeIntForTenantTx(ctx, tx, scope.Id, "audit.configInstance.retentionDays", "", 7)
+			)
+			if telemetryRetentionDays < 1 {
+				telemetryRetentionDays = 30
+			}
+			if queueRetentionDays < 1 {
+				queueRetentionDays = 30
+			}
+			if instanceRetentionDays < 1 {
+				instanceRetentionDays = 7
+			}
+			now := time.Now()
+			telemetryCutoff := now.Add(-time.Duration(telemetryRetentionDays) * 24 * time.Hour)
+			queueCutoff := now.Add(-time.Duration(queueRetentionDays) * 24 * time.Hour)
+			instanceCutoff := now.Add(-time.Duration(instanceRetentionDays) * 24 * time.Hour)
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "monitor_request_bucket", "bucket_at", scope.Id, telemetryCutoff); err != nil {
+				return err
+			}
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "sys_attachment_delete_queue", "processed_at", scope.Id, queueCutoff); err != nil {
+				return err
+			}
+			if err := deleteTenantRetentionBatchesTx(ctx, tx, "monitor_alert_delivery", "updated_at", scope.Id, queueCutoff); err != nil {
+				return err
+			}
+			return deleteTenantRetentionBatchesTx(ctx, tx, "config_instance", "last_seen_at", scope.Id, instanceCutoff)
 		}); err != nil {
 			return err
 		}
@@ -662,8 +684,19 @@ func cleanupOperationsRetentionCron(ctx context.Context) error {
 	if globalRetentionDays < 1 {
 		globalRetentionDays = 30
 	}
-	globalCutoff := time.Now().Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
+	packageSyncRetentionDays := Config().RuntimeIntForTenant(ctx, "default", "audit.packageSync.retentionDays", "", 365)
+	if packageSyncRetentionDays < 1 {
+		packageSyncRetentionDays = 365
+	}
+	now := time.Now()
+	var (
+		globalCutoff      = now.Add(-time.Duration(globalRetentionDays) * 24 * time.Hour)
+		packageSyncCutoff = now.Add(-time.Duration(packageSyncRetentionDays) * 24 * time.Hour)
+	)
 	return g.DB().TransactionWithOptions(ctx, gdb.TxOptions{Propagation: gdb.PropagationRequiresNew}, func(ctx context.Context, tx gdb.TX) error {
-		return deleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff)
+		if err := deleteGlobalRetentionBatchesTx(ctx, tx, "monitor_host_sample", "sampled_at", globalCutoff); err != nil {
+			return err
+		}
+		return deleteGlobalRetentionBatchesTx(ctx, tx, "tenant_package_sync_record", "created_at", packageSyncCutoff)
 	})
 }

@@ -24,12 +24,12 @@ type AgentNodeColumns struct {
 	Id                     string //
 	TenantId               string //
 	RuntimeEnvironmentId   string //
-	MachineId              string //
+	MachineId              string // 宿主机器稳定标识，同一机器上的不同 Agent 实例共享
 	AgentType              string //
-	AgentId                string //
+	AgentId                string // 具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例
 	Name                   string //
 	TokenId                string //
-	SecretHash             string //
+	SecretHash             string // 完整 Bearer token 的 SHA-256 哈希，不保存明文凭证
 	Hostname               string //
 	Ip                     string //
 	Version                string //

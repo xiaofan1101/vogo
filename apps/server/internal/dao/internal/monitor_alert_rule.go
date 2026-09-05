@@ -33,6 +33,9 @@ type MonitorAlertRuleColumns struct {
 	Channels        string //
 	Receivers       string //
 	SilencedUntil   string //
+	CurrentHits     string //
+	LastEvaluatedAt string //
+	LastNotifiedAt  string //
 	Status          string //
 	Sort            string //
 	Remark          string //
@@ -42,9 +45,6 @@ type MonitorAlertRuleColumns struct {
 	CreatedAt       string //
 	UpdatedAt       string //
 	DeletedAt       string //
-	CurrentHits     string //
-	LastEvaluatedAt string //
-	LastNotifiedAt  string //
 }
 
 // monitorAlertRuleColumns holds the columns for the table monitor_alert_rule.
@@ -61,6 +61,9 @@ var monitorAlertRuleColumns = MonitorAlertRuleColumns{
 	Channels:        "channels",
 	Receivers:       "receivers",
 	SilencedUntil:   "silenced_until",
+	CurrentHits:     "current_hits",
+	LastEvaluatedAt: "last_evaluated_at",
+	LastNotifiedAt:  "last_notified_at",
 	Status:          "status",
 	Sort:            "sort",
 	Remark:          "remark",
@@ -70,9 +73,6 @@ var monitorAlertRuleColumns = MonitorAlertRuleColumns{
 	CreatedAt:       "created_at",
 	UpdatedAt:       "updated_at",
 	DeletedAt:       "deleted_at",
-	CurrentHits:     "current_hits",
-	LastEvaluatedAt: "last_evaluated_at",
-	LastNotifiedAt:  "last_notified_at",
 }
 
 // NewMonitorAlertRuleDao creates and returns a new DAO object for table data access.

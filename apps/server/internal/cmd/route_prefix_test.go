@@ -57,8 +57,7 @@ func TestFrontendStaticRoutesUseSchemeBLayout(t *testing.T) {
 		t.AssertNil(err)
 		text := string(source)
 
-		t.Assert(strings.Contains(text, `s.SetServerRoot("resource/public/portal")`), true)
-		t.Assert(strings.Contains(text, `s.AddStaticPath("/admin", "resource/public/admin")`), true)
+		t.Assert(strings.Contains(text, `bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")`), true)
 		t.Assert(strings.Contains(text, `strings.HasPrefix(path, "/api/")`), true)
 	})
 }

@@ -38,6 +38,7 @@ type AgentConfigurationColumns struct {
 	CreatedAt            string //
 	UpdatedAt            string //
 	DeletedAt            string //
+	DeleteBatchId        string // 所属主记录删除批次；独立删除为空
 }
 
 // agentConfigurationColumns holds the columns for the table agent_configuration.
@@ -59,6 +60,7 @@ var agentConfigurationColumns = AgentConfigurationColumns{
 	CreatedAt:            "created_at",
 	UpdatedAt:            "updated_at",
 	DeletedAt:            "deleted_at",
+	DeleteBatchId:        "delete_batch_id",
 }
 
 // NewAgentConfigurationDao creates and returns a new DAO object for table data access.

@@ -12,22 +12,23 @@ import (
 
 // AdminNotice is the golang structure of table admin_notice for DAO operations like Where/Data.
 type AdminNotice struct {
-	g.Meta      `orm:"table:admin_notice, do:true"`
-	Id          any         //
-	TenantId    any         //
-	Title       any         //
-	Content     any         //
-	Type        any         // 类型(1通知 2公告)
-	Status      any         //
-	TargetType  any         // 接收范围(all全部 users指定用户)
-	TargetIds   *gjson.Json // 指定接收用户ID数组
-	PublishedAt *gtime.Time //
-	Sort        any         //
-	Remark      any         //
-	CreatedBy   any         //
-	UpdatedBy   any         //
-	DeletedBy   any         //
-	CreatedAt   *gtime.Time //
-	UpdatedAt   *gtime.Time //
-	DeletedAt   *gtime.Time //
+	g.Meta        `orm:"table:admin_notice, do:true"`
+	Id            any         //
+	TenantId      any         //
+	Title         any         //
+	Content       any         //
+	Type          any         // 类型(1通知 2公告)
+	Status        any         //
+	TargetType    any         // 接收范围(all全部 users指定用户)
+	TargetIds     *gjson.Json // 指定接收用户ID数组
+	PublishedAt   *gtime.Time //
+	Sort          any         //
+	Remark        any         //
+	CreatedBy     any         //
+	UpdatedBy     any         //
+	DeletedBy     any         //
+	CreatedAt     *gtime.Time //
+	UpdatedAt     *gtime.Time //
+	DeletedAt     *gtime.Time //
+	DeleteBatchId any         // 所属主记录删除批次；独立删除为空
 }

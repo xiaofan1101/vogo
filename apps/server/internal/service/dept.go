@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
@@ -92,75 +93,77 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 
 // Edit 创建或更新部门
 func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
-	requestContext := bizctx.Current(ctx)
-	tenantId := requestContext.TenantID
-	userId := requestContext.UserID
+	return Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		requestContext := bizctx.Current(ctx)
+		tenantId := requestContext.TenantID
+		userId := requestContext.UserID
 
-	// 计算 level 和 tree_path
-	level := 1
-	treePath := "0/"
-	if req.Pid > 0 {
-		if err := checkDeptDataScopeAccess(ctx, req.Pid); err != nil {
-			return err
-		}
-		var parent struct {
-			Level    int    `json:"level"`
-			TreePath string `json:"tree_path"`
-		}
-		if err := dao.AdminDept.Ctx(ctx).
-			Fields("level, tree_path").
-			Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
-			Scan(&parent); err != nil {
-			if isNoRowsError(err) {
-				return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上级部门不存在")
+		// 计算 level 和 tree_path
+		level := 1
+		treePath := "0/"
+		if req.Pid > 0 {
+			if err := checkDeptDataScopeAccess(ctx, req.Pid); err != nil {
+				return err
 			}
-			return err
+			var parent struct {
+				Level    int    `json:"level"`
+				TreePath string `json:"tree_path"`
+			}
+			if err := dao.AdminDept.Ctx(ctx).TX(tx).
+				Fields("level, tree_path").LockUpdate().
+				Where(do.AdminDept{Id: req.Pid, TenantId: tenantId}).
+				Scan(&parent); err != nil {
+				if isNoRowsError(err) {
+					return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "上级部门不存在")
+				}
+				return err
+			}
+			level = parent.Level + 1
+			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
 		}
-		level = parent.Level + 1
-		treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
-	}
 
-	if req.Id > 0 {
-		if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
+		if req.Id > 0 {
+			if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
+				return err
+			}
+			_, err := dao.AdminDept.Ctx(ctx).TX(tx).
+				Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
+				Data(do.AdminDept{
+					Pid:       req.Pid,
+					Level:     level,
+					TreePath:  treePath,
+					Name:      req.Name,
+					Leader:    req.Leader,
+					Phone:     req.Phone,
+					Email:     req.Email,
+					Status:    req.Status,
+					Sort:      req.Sort,
+					Remark:    req.Remark,
+					UpdatedBy: userId,
+				}).
+				Update()
 			return err
 		}
-		_, err := dao.AdminDept.Ctx(ctx).
-			Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
-			Data(do.AdminDept{
-				Pid:       req.Pid,
-				Level:     level,
-				TreePath:  treePath,
-				Name:      req.Name,
-				Leader:    req.Leader,
-				Phone:     req.Phone,
-				Email:     req.Email,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: userId,
-			}).
-			Update()
+
+		// 创建
+		id := utility.GenID()
+		_, err := dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{
+			Id:        id,
+			TenantId:  tenantId,
+			Pid:       req.Pid,
+			Level:     level,
+			TreePath:  treePath,
+			Name:      req.Name,
+			Leader:    req.Leader,
+			Phone:     req.Phone,
+			Email:     req.Email,
+			Status:    req.Status,
+			Sort:      req.Sort,
+			Remark:    req.Remark,
+			CreatedBy: userId,
+		}).Insert()
 		return err
-	}
-
-	// 创建
-	id := utility.GenID()
-	_, err := dao.AdminDept.Ctx(ctx).Data(do.AdminDept{
-		Id:        id,
-		TenantId:  tenantId,
-		Pid:       req.Pid,
-		Level:     level,
-		TreePath:  treePath,
-		Name:      req.Name,
-		Leader:    req.Leader,
-		Phone:     req.Phone,
-		Email:     req.Email,
-		Status:    req.Status,
-		Sort:      req.Sort,
-		Remark:    req.Remark,
-		CreatedBy: userId,
-	}).Insert()
-	return err
+	})
 }
 
 // Delete 删除部门
@@ -170,26 +173,41 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 		return err
 	}
 	requestContext := bizctx.Current(ctx)
-	tenantId := requestContext.TenantID
-	userId := requestContext.UserID
-
-	for _, id := range ids {
-		if err := checkDeptDataScopeAccess(ctx, id); err != nil {
-			return err
+	tenantID, actor := requestContext.TenantID, requestContext.UserID
+	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := checkDeptDataScopeAccess(ctx, id); err != nil {
+				return err
+			}
+			row, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				return deletedDataInputError("部门不存在或已删除")
+			}
+			if err := validateDeletedDataReferences(ctx, tx, "admin_dept", id, true); err != nil {
+				return err
+			}
+			batchID := utility.GenID()
+			if err := softDeletePermissionRelationsTx(ctx, tx, tenantID, "admin_dept", id, actor, batchID); err != nil {
+				return err
+			}
+			if _, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: id, TenantId: tenantID}).Data(do.AdminDept{DeletedBy: actor, DeleteBatchId: batchID}).Update(); err != nil {
+				return err
+			}
+			result, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: id, TenantId: tenantID}).Delete()
+			if err != nil {
+				return err
+			}
+			if n, err := result.RowsAffected(); err != nil {
+				return err
+			} else if n != 1 {
+				return deletedDataInputError("部门状态已变化")
+			}
 		}
-		if _, err := dao.AdminDept.Ctx(ctx).
-			Where(do.AdminDept{Id: id, TenantId: tenantId}).
-			Data(do.AdminDept{DeletedBy: userId}).
-			Update(); err != nil {
-			return err
-		}
-		if _, err := dao.AdminDept.Ctx(ctx).
-			Where(do.AdminDept{Id: id, TenantId: tenantId}).
-			Delete(); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // SetStatus 修改部门状态

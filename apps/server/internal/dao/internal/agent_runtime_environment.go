@@ -21,36 +21,38 @@ type AgentRuntimeEnvironmentDao struct {
 
 // AgentRuntimeEnvironmentColumns defines and stores column names for the table agent_runtime_environment.
 type AgentRuntimeEnvironmentColumns struct {
-	Id          string //
-	TenantId    string //
-	Code        string //
-	Name        string //
-	Description string //
-	IsDefault   string //
-	Status      string //
-	CreatedBy   string //
-	UpdatedBy   string //
-	DeletedBy   string //
-	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
+	Id            string //
+	TenantId      string //
+	Code          string //
+	Name          string //
+	Description   string //
+	IsDefault     string //
+	Status        string //
+	CreatedBy     string //
+	UpdatedBy     string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 所属主记录删除批次；独立删除为空
 }
 
 // agentRuntimeEnvironmentColumns holds the columns for the table agent_runtime_environment.
 var agentRuntimeEnvironmentColumns = AgentRuntimeEnvironmentColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	Code:        "code",
-	Name:        "name",
-	Description: "description",
-	IsDefault:   "is_default",
-	Status:      "status",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
-	DeletedBy:   "deleted_by",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	Code:          "code",
+	Name:          "name",
+	Description:   "description",
+	IsDefault:     "is_default",
+	Status:        "status",
+	CreatedBy:     "created_by",
+	UpdatedBy:     "updated_by",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewAgentRuntimeEnvironmentDao creates and returns a new DAO object for table data access.

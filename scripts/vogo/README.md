@@ -6,6 +6,11 @@
 然后从仓库根目录 `.dev` 统一启动。`build` 和 `package` 仍是生产构建，产物输出到
 `dist/vogo`。
 
+Server 上的管理后台入口为 `/admin/`。根地址 `/` 优先展示
+`resource/public/portal/index.html` 官网首页（支持磁盘文件和内嵌资源）；未部署官网首页时，
+GET/HEAD 请求会临时重定向到 `/admin/`，避免空目录返回 Forbidden。前端源码开发使用
+`pnpm dev:antd-vogo`，访问 Vite 输出的开发地址。
+
 ## 命令
 
 ```bash

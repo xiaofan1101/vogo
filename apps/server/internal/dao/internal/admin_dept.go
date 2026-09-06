@@ -21,46 +21,48 @@ type AdminDeptDao struct {
 
 // AdminDeptColumns defines and stores column names for the table admin_dept.
 type AdminDeptColumns struct {
-	Id        string //
-	TenantId  string //
-	Pid       string // 父级ID
-	Level     string // 层级深度
-	TreePath  string // 关系路径
-	Name      string // 部门名称
-	Leader    string // 负责人
-	Phone     string // 联系电话
-	Email     string // 邮箱
-	Status    string //
-	Sort      string //
-	Remark    string //
-	CreatedBy string //
-	UpdatedBy string //
-	DeletedBy string //
-	CreatedAt string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id            string //
+	TenantId      string //
+	Pid           string // 父级ID
+	Level         string // 层级深度
+	TreePath      string // 关系路径
+	Name          string // 部门名称
+	Leader        string // 负责人
+	Phone         string // 联系电话
+	Email         string // 邮箱
+	Status        string //
+	Sort          string //
+	Remark        string //
+	CreatedBy     string //
+	UpdatedBy     string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
 }
 
 // adminDeptColumns holds the columns for the table admin_dept.
 var adminDeptColumns = AdminDeptColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	Pid:       "pid",
-	Level:     "level",
-	TreePath:  "tree_path",
-	Name:      "name",
-	Leader:    "leader",
-	Phone:     "phone",
-	Email:     "email",
-	Status:    "status",
-	Sort:      "sort",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	Pid:           "pid",
+	Level:         "level",
+	TreePath:      "tree_path",
+	Name:          "name",
+	Leader:        "leader",
+	Phone:         "phone",
+	Email:         "email",
+	Status:        "status",
+	Sort:          "sort",
+	Remark:        "remark",
+	CreatedBy:     "created_by",
+	UpdatedBy:     "updated_by",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewAdminDeptDao creates and returns a new DAO object for table data access.

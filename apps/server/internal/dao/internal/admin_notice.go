@@ -21,44 +21,46 @@ type AdminNoticeDao struct {
 
 // AdminNoticeColumns defines and stores column names for the table admin_notice.
 type AdminNoticeColumns struct {
-	Id          string //
-	TenantId    string //
-	Title       string //
-	Content     string //
-	Type        string // 类型(1通知 2公告)
-	Status      string //
-	TargetType  string // 接收范围(all全部 users指定用户)
-	TargetIds   string // 指定接收用户ID数组
-	PublishedAt string //
-	Sort        string //
-	Remark      string //
-	CreatedBy   string //
-	UpdatedBy   string //
-	DeletedBy   string //
-	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
+	Id            string //
+	TenantId      string //
+	Title         string //
+	Content       string //
+	Type          string // 类型(1通知 2公告)
+	Status        string //
+	TargetType    string // 接收范围(all全部 users指定用户)
+	TargetIds     string // 指定接收用户ID数组
+	PublishedAt   string //
+	Sort          string //
+	Remark        string //
+	CreatedBy     string //
+	UpdatedBy     string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 所属主记录删除批次；独立删除为空
 }
 
 // adminNoticeColumns holds the columns for the table admin_notice.
 var adminNoticeColumns = AdminNoticeColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	Title:       "title",
-	Content:     "content",
-	Type:        "type",
-	Status:      "status",
-	TargetType:  "target_type",
-	TargetIds:   "target_ids",
-	PublishedAt: "published_at",
-	Sort:        "sort",
-	Remark:      "remark",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
-	DeletedBy:   "deleted_by",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	Title:         "title",
+	Content:       "content",
+	Type:          "type",
+	Status:        "status",
+	TargetType:    "target_type",
+	TargetIds:     "target_ids",
+	PublishedAt:   "published_at",
+	Sort:          "sort",
+	Remark:        "remark",
+	CreatedBy:     "created_by",
+	UpdatedBy:     "updated_by",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewAdminNoticeDao creates and returns a new DAO object for table data access.

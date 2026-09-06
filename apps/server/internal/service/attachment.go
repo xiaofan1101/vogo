@@ -251,12 +251,25 @@ func (s *sAttachment) finishAttachmentDeleteQueueItem(ctx context.Context, tenan
 			data.RetryCount = gdb.Raw("retry_count + 1")
 			data.Error = attachmentDeleteQueueError(deleteErr)
 		}
-		_, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
+		result, err := dao.SysAttachmentDeleteQueue.Ctx(ctx).TX(tx).
 			Where(do.SysAttachmentDeleteQueue{Id: queueId, TenantId: tenantId, Status: attachmentQueueStatusProcessing}).
 			Where("processed_at", leaseAt).
 			Data(data).
 			Update()
-		return err
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return nil
+		}
+		if deleteErr == nil {
+			return finalizeAttachmentPurgeTx(ctx, tx, tenantId, queueId)
+		}
+		return nil
 	})
 }
 
@@ -319,7 +332,6 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 	}
 	requestContext := bizctx.Current(ctx)
 	tenantId := requestContext.TenantID
-	userId := requestContext.UserID
 
 	for _, id := range ids {
 		if err := checkCreatorDataScopeAccess(ctx, "sys_attachment", "a", id); err != nil {
@@ -327,7 +339,7 @@ func (s *sAttachment) Delete(ctx context.Context, ids []int64) error {
 		}
 	}
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		return deleteAttachmentsTx(ctx, tx, tenantId, userId, ids)
+		return softDeleteAttachmentsRetainingObjectsTx(ctx, tx, ids)
 	})
 }
 
@@ -488,6 +500,9 @@ func (s *sAttachment) storeAttachmentSource(ctx context.Context, source attachme
 	}
 
 	err = withAttachmentTenantTransaction(ctx, tenantId, gdb.PropagationRequiresNew, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureAttachmentQuotaAvailableTx(ctx, tx, tenantId, object.Size); err != nil {
+			return err
+		}
 		if _, insertErr := dao.SysAttachment.Ctx(ctx).TX(tx).Data(do.SysAttachment{
 			Id:        id,
 			TenantId:  tenantId,

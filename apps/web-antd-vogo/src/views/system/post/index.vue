@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import { deletePostApi, getPostListApi, type PostApi, setPostStatusApi } from '#/api/system/post';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -48,6 +49,12 @@ const {
   onSuccess: loadData,
   statusRequest: (ids, enabled) => setPostStatusApi(ids, enabled ? 1 : 2),
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 
 async function loadData() {
   loading.value = true;
@@ -126,87 +133,101 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('system.texts.postName')">
-          <a-input
-            v-model:value="searchForm.name"
-            allow-clear
-            :placeholder="$t('system.texts.enterAPostName')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
-          <a-select
-            v-model:value="searchForm.status"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('system.texts.postManagement') }}</span>
-        <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addPost') }}</a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="system:post:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="system:post:edit"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
+  <BusinessDataView
+    resource="system:post"
+    :fields="[
+      { key: 'name', title: $t('system.texts.postName') },
+      { key: 'code', title: $t('system.texts.postCode') },
+    ]"
+    @change="handleDataViewChange"
+    @restored="loadData"
+  >
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('system.texts.postName')">
+            <a-input
+              v-model:value="searchForm.name"
+              allow-clear
+              :placeholder="$t('system.texts.enterAPostName')"
             />
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.status')">
+            <a-select
+              v-model:value="searchForm.status"
+              :style="{ width: '120px' }"
+              allow-clear
+              :placeholder="$t('system.texts.select')"
+            >
+              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+              <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+{{
+              $t('system.texts.search2')
+            }}
+</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
 
-    <PostEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-  </div>
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('system.texts.postManagement') }}</span>
+          <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addPost') }}</a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="system:post:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="system:post:edit"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button size="small" type="link" @click="handleEdit(record)">
+                {{ $t('system.texts.edit') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="handleDelete(record)">
+                {{ $t('system.texts.delete') }}
+              </a-button>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
+
+      <PostEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    </div>
+  </BusinessDataView>
 </template>

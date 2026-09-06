@@ -55,6 +55,7 @@ var (
 	Cron          = monitorController.Cron
 	Dashboard     = dashboardController.Dashboard
 	Dept          = systemController.Dept
+	DeletedData   = systemController.DeletedData
 	DictData      = systemController.DictData
 	DictType      = systemController.DictType
 	ExportTask    = systemController.ExportTask

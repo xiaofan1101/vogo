@@ -5,6 +5,7 @@ import { onBeforeRouteLeave } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, editConfigApi, getConfigListApi } from '#/api/system/config';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigManagement' });
@@ -548,101 +549,113 @@ onBeforeRouteLeave((_to, _from, next) => {
 </script>
 
 <template>
-  <div class="system-config-page p-4">
-    <a-alert
-      class="mb-3"
-      :message="
-        $t('system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving')
-      "
-      show-icon
-      type="info"
-    />
+  <BusinessDataView resource="system:config" @restored="loadData">
+    <div class="system-config-page p-4">
+      <a-alert
+        class="mb-3"
+        :message="
+          $t(
+            'system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving',
+          )
+        "
+        show-icon
+        type="info"
+      />
 
-    <div class="system-config-panel">
-      <div class="system-config-toolbar">
-        <div class="system-config-tabs">
-          <button
-            v-for="group in configGroups"
-            :key="group.groupName"
-            :class="{ 'is-active': activeGroupKey === group.groupName }"
-            class="system-config-tab"
-            type="button"
-            @click="activeGroupKey = group.groupName"
-          >
-            {{ group.title }}
-          </button>
-        </div>
+      <div class="system-config-panel">
+        <div class="system-config-toolbar">
+          <div class="system-config-tabs">
+            <button
+              v-for="group in configGroups"
+              :key="group.groupName"
+              :class="{ 'is-active': activeGroupKey === group.groupName }"
+              class="system-config-tab"
+              type="button"
+              @click="activeGroupKey = group.groupName"
+            >
+              {{ group.title }}
+            </button>
+          </div>
 
-        <a-space>
-          <a-button :loading="loading" @click="handleReload">
-            {{ $t('system.texts.refresh') }}
-          </a-button>
-          <a-button :disabled="!isDirty" :loading="savingAll" type="primary" @click="saveAllGroups">
-            {{ $t('system.texts.save') }}
-          </a-button>
-        </a-space>
-      </div>
-
-      <a-alert v-if="isDirty" class="system-config-dirty-alert" show-icon type="warning">
-        <template #message>{{ $t('system.texts.thereAreUnsavedChanges') }}</template>
-        <template #description>
-          {{ $t('system.texts.unsavedChangesWillBeLostAfterLeavingSaveOrDiscardTheChangesFirst') }}
-        </template>
-        <template #action>
           <a-space>
-            <a-button size="small" @click="resetLocalChanges">
-              {{ $t('system.texts.discardChanges') }}
+            <a-button :loading="loading" @click="handleReload">
+              {{ $t('system.texts.refresh') }}
             </a-button>
-            <a-button :loading="savingAll" size="small" type="primary" @click="saveAllGroups">
+            <a-button
+              :disabled="!isDirty"
+              :loading="savingAll"
+              type="primary"
+              @click="saveAllGroups"
+            >
               {{ $t('system.texts.save') }}
             </a-button>
           </a-space>
-        </template>
-      </a-alert>
+        </div>
 
-      <a-spin :spinning="loading">
-        <a-form :key="activeGroup.groupName" class="system-config-form" layout="vertical">
-          <a-form-item v-for="field in activeGroup.fields" :key="field.key" :label="field.label">
-            <a-switch
-              v-if="field.type === 'boolean'"
-              :checked="Boolean(fieldValue(field))"
-              :checked-children="$t('system.texts.enabled')"
-              :un-checked-children="$t('system.texts.disabled')"
-              @change="(checked: boolean) => setFieldValue(field, checked)"
-            />
-            <a-input-number
-              v-else-if="field.type === 'number'"
-              :min="0"
-              :value="Number(fieldValue(field))"
-              class="w-full"
-              @change="(value: number | null) => setFieldValue(field, value ?? 0)"
-            />
-            <a-select
-              v-else-if="field.type === 'select'"
-              :options="field.options"
-              :value="String(fieldValue(field))"
-              @change="(value: string) => setFieldValue(field, value)"
-            />
-            <a-textarea
-              v-else-if="field.type === 'textarea'"
-              :rows="4"
-              :value="String(fieldValue(field))"
-              @change="
-                (event: Event) => setFieldValue(field, (event.target as HTMLTextAreaElement).value)
-              "
-            />
-            <a-input
-              v-else
-              :value="String(fieldValue(field))"
-              @change="
-                (event: Event) => setFieldValue(field, (event.target as HTMLInputElement).value)
-              "
-            />
-          </a-form-item>
-        </a-form>
-      </a-spin>
+        <a-alert v-if="isDirty" class="system-config-dirty-alert" show-icon type="warning">
+          <template #message>{{ $t('system.texts.thereAreUnsavedChanges') }}</template>
+          <template #description>
+            {{
+              $t('system.texts.unsavedChangesWillBeLostAfterLeavingSaveOrDiscardTheChangesFirst')
+            }}
+          </template>
+          <template #action>
+            <a-space>
+              <a-button size="small" @click="resetLocalChanges">
+                {{ $t('system.texts.discardChanges') }}
+              </a-button>
+              <a-button :loading="savingAll" size="small" type="primary" @click="saveAllGroups">
+                {{ $t('system.texts.save') }}
+              </a-button>
+            </a-space>
+          </template>
+        </a-alert>
+
+        <a-spin :spinning="loading">
+          <a-form :key="activeGroup.groupName" class="system-config-form" layout="vertical">
+            <a-form-item v-for="field in activeGroup.fields" :key="field.key" :label="field.label">
+              <a-switch
+                v-if="field.type === 'boolean'"
+                :checked="Boolean(fieldValue(field))"
+                :checked-children="$t('system.texts.enabled')"
+                :un-checked-children="$t('system.texts.disabled')"
+                @change="(checked: boolean) => setFieldValue(field, checked)"
+              />
+              <a-input-number
+                v-else-if="field.type === 'number'"
+                :min="0"
+                :value="Number(fieldValue(field))"
+                class="w-full"
+                @change="(value: number | null) => setFieldValue(field, value ?? 0)"
+              />
+              <a-select
+                v-else-if="field.type === 'select'"
+                :options="field.options"
+                :value="String(fieldValue(field))"
+                @change="(value: string) => setFieldValue(field, value)"
+              />
+              <a-textarea
+                v-else-if="field.type === 'textarea'"
+                :rows="4"
+                :value="String(fieldValue(field))"
+                @change="
+                  (event: Event) =>
+                    setFieldValue(field, (event.target as HTMLTextAreaElement).value)
+                "
+              />
+              <a-input
+                v-else
+                :value="String(fieldValue(field))"
+                @change="
+                  (event: Event) => setFieldValue(field, (event.target as HTMLInputElement).value)
+                "
+              />
+            </a-form-item>
+          </a-form>
+        </a-spin>
+      </div>
     </div>
-  </div>
+  </BusinessDataView>
 </template>
 
 <style scoped>

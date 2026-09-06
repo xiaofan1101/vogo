@@ -10,6 +10,7 @@ import {
   saveMemberMenuApi,
   setMemberMenuStatusApi,
 } from '#/api/member/member';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -57,6 +58,10 @@ const {
   onSuccess: loadData,
   statusRequest: (ids, enabled) => setMemberMenuStatusApi(ids, enabled ? 1 : 2),
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+}
 
 async function loadData() {
   loading.value = true;
@@ -125,113 +130,123 @@ onMounted(loadData);
 </script>
 
 <template>
-  <div v-access:code="'member:menu:list'" class="p-4">
-    <a-card :title="$t('operations.member.menuTitle')">
-      <div class="mb-4 flex justify-end">
-        <a-button v-access:code="'member:menu:manage'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="member:menu:manage"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="member:menu:manage"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        :pagination="false"
-        :row-selection="batchRowSelection"
-        row-key="id"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'external'">
-            {{ record.external ? $t('operations.common.yes') : $t('operations.common.no') }}
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'member:menu:manage'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => changeStatus(record, checked)"
-            />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button
+  <BusinessDataView
+    resource="member:menu"
+    :fields="[
+      { key: 'name', title: $t('operations.member.menuName') },
+      { key: 'path', title: $t('operations.member.path') },
+    ]"
+    @change="handleDataViewChange"
+    @restored="loadData"
+  >
+    <div v-access:code="'member:menu:list'" class="p-4">
+      <a-card :title="$t('operations.member.menuTitle')">
+        <div class="mb-4 flex justify-end">
+          <a-button v-access:code="'member:menu:manage'" type="primary" @click="edit()">
+            {{ $t('operations.common.add') }}
+          </a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="member:menu:manage"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="member:menu:manage"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="false"
+          :row-selection="batchRowSelection"
+          row-key="id"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'external'">
+              {{ record.external ? $t('operations.common.yes') : $t('operations.common.no') }}
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
                 v-access:code="'member:menu:manage'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }}
+                :checked="record.status === 1"
+                :request="(checked: boolean) => changeStatus(record, checked)"
+              />
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-space>
+                <a-button
+                  v-access:code="'member:menu:manage'"
+                  size="small"
+                  type="link"
+                  @click="edit(record)"
+                >
+                  {{ $t('operations.common.edit') }}
 </a-button><a-button
-                v-access:code="'member:menu:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
+                  v-access:code="'member:menu:manage'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="remove(record)"
+                >
+                  {{ $t('operations.common.delete') }}
+                </a-button>
+              </a-space>
+            </template>
           </template>
-        </template>
-      </a-table>
-    </a-card>
-    <a-modal
-      v-model:open="open"
-      :confirm-loading="saving"
-      :title="form.id ? $t('operations.member.editMenu') : $t('operations.member.addMenu')"
-      @ok="save"
-    >
-      <a-form :label-col="{ span: 6 }" :model="form">
-        <a-form-item :label="$t('operations.member.parentMenu')">
-          <a-select v-model:value="form.pid">
-            <a-select-option value="0">{{ $t('operations.member.rootMenu') }}</a-select-option><a-select-option v-for="item in parentOptions" :key="item.id" :value="item.id">
-              {{ item.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.menuName')" required>
-          <a-input v-model:value="form.name" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.path')" required>
-          <a-input v-model:value="form.path" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.icon')">
-          <a-input v-model:value="form.icon" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.menuType')">
-          <a-radio-group v-model:value="form.menuType">
-            <a-radio value="menu">{{ $t('operations.member.internalMenu') }}</a-radio><a-radio value="link">{{ $t('operations.member.link') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.external')">
-          <a-switch v-model:checked="form.external" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.sort')">
-          <a-input-number v-model:value="form.sort" :min="0" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.status')">
-          <a-select v-model:value="form.status">
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.remark')">
-          <a-textarea v-model:value="form.remark" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+        </a-table>
+      </a-card>
+      <a-modal
+        v-model:open="open"
+        :confirm-loading="saving"
+        :title="form.id ? $t('operations.member.editMenu') : $t('operations.member.addMenu')"
+        @ok="save"
+      >
+        <a-form :label-col="{ span: 6 }" :model="form">
+          <a-form-item :label="$t('operations.member.parentMenu')">
+            <a-select v-model:value="form.pid">
+              <a-select-option value="0">{{ $t('operations.member.rootMenu') }}</a-select-option><a-select-option v-for="item in parentOptions" :key="item.id" :value="item.id">
+                {{ item.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.menuName')" required>
+            <a-input v-model:value="form.name" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.path')" required>
+            <a-input v-model:value="form.path" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.icon')">
+            <a-input v-model:value="form.icon" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.menuType')">
+            <a-radio-group v-model:value="form.menuType">
+              <a-radio value="menu">{{ $t('operations.member.internalMenu') }}</a-radio><a-radio value="link">{{ $t('operations.member.link') }}</a-radio>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.external')">
+            <a-switch v-model:checked="form.external" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.sort')">
+            <a-input-number v-model:value="form.sort" :min="0" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.status')">
+            <a-select v-model:value="form.status">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+                {{ $t('operations.common.disabled') }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.remark')">
+            <a-textarea v-model:value="form.remark" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

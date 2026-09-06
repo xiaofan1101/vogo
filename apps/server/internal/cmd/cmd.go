@@ -40,10 +40,7 @@ var (
 
 			s := g.Server()
 			s.SetDumpRouterMap(false)
-			s.SetServerRoot("resource/public/portal")
-			s.AddStaticPath("/admin", "resource/public/admin")
-			s.SetIndexFolder(false)
-			s.BindStatusHandler(http.StatusNotFound, serveFrontendFallback)
+			bindFrontendRoutes(s, "resource/public/portal", "resource/public/admin")
 
 			if err := service.Config().ApplyRuntime(ctx); err != nil {
 				g.Log().Warningf(ctx, "应用系统运行配置失败 error=%s", safelog.DiagnosticError(err))
@@ -136,6 +133,13 @@ var (
 							group.Bind(admin.AgentManager.CertificateAuthorityDelete)
 							group.Bind(admin.AgentManager.DiagnosticList)
 							group.Bind(admin.AgentManager.ConnectionList)
+						})
+
+						group.Group("/deleted-data", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.DeletedData.List)
+							group.Bind(admin.DeletedData.Preview)
+							group.Bind(admin.DeletedData.Restore)
+							group.Bind(admin.DeletedData.Purge)
 						})
 
 						group.Group("/user", func(group *ghttp.RouterGroup) {
@@ -563,16 +567,36 @@ var (
 	}
 )
 
-func serveFrontendFallback(r *ghttp.Request) {
+func bindFrontendRoutes(s *ghttp.Server, portalRoot, adminRoot string) {
+	s.SetServerRoot(portalRoot)
+	s.AddStaticPath("/admin", adminRoot)
+	s.SetIndexFolder(false)
+	// 未部署官网时，根地址仍提供后台入口；部署官网后保留官网首页。
+	serveRoot := func(r *ghttp.Request) {
+		indexPath := gfile.Join(portalRoot, "index.html")
+		if gres.Contains(indexPath) || gfile.Exists(indexPath) {
+			r.Response.ServeFile(indexPath)
+			return
+		}
+		r.Response.RedirectTo("/admin/", http.StatusFound)
+	}
+	s.BindHandler("GET:/", serveRoot)
+	s.BindHandler("HEAD:/", serveRoot)
+	s.BindStatusHandler(http.StatusNotFound, func(r *ghttp.Request) {
+		serveFrontendFallback(r, portalRoot, adminRoot)
+	})
+}
+
+func serveFrontendFallback(r *ghttp.Request, portalRoot, adminRoot string) {
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/api/") {
 		r.Response.WriteStatus(http.StatusNotFound)
 		return
 	}
 
-	root := "resource/public/portal"
+	root := portalRoot
 	if path == "/admin" || strings.HasPrefix(path, "/admin/") {
-		root = "resource/public/admin"
+		root = adminRoot
 	}
 	if serveFrontendIndex(r, root) {
 		return

@@ -10,6 +10,7 @@ import {
   getCmsCategoryListApi,
   setCmsCategoryStatusApi,
 } from '#/api/cms/cms';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -128,96 +129,104 @@ function handleTableChange(pag: any) {
 }
 
 onMounted(loadData);
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('cms.common.keyword')">
-          <a-input
-            v-model:value="searchForm.keyword"
-            allow-clear
-            :placeholder="$t('cms.category.nameOrSlug')"
-          />
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('cms.category.title') }}</span>
-        <a-button type="primary" @click="handleAdd">{{ $t('cms.category.add') }}</a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="cms:category:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="cms:category:edit"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'cms:category:edit'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
+  <BusinessDataView resource="cms:category" @restored="loadData" @change="handleDataViewChange">
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('cms.common.keyword')">
+            <a-input
+              v-model:value="searchForm.keyword"
+              allow-clear
+              :placeholder="$t('cms.category.nameOrSlug')"
             />
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('cms.category.title') }}</span>
+          <a-button type="primary" @click="handleAdd">{{ $t('cms.category.add') }}</a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="cms:category:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="cms:category:edit"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'cms:category:edit'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button size="small" type="link" @click="handleEdit(record)">
+                {{ $t('common.edit') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="handleDelete(record)">
+                {{ $t('common.delete') }}
+              </a-button>
+            </template>
           </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              {{ $t('common.edit') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('common.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+        </a-table>
+      </a-card>
 
-    <a-modal
-      v-model:open="editOpen"
-      :confirm-loading="saving"
-      :title="$t('cms.category.title')"
-      @ok="handleSave"
-    >
-      <a-form :model="form" layout="vertical">
-        <a-form-item :label="$t('cms.category.name')" required>
-          <a-input v-model:value="form.name" />
-        </a-form-item>
-        <a-form-item label="Slug">
-          <a-input v-model:value="form.slug" :placeholder="$t('cms.category.slugHint')" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.common.type')">
-          <a-input v-model:value="form.type" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.common.sort')">
-          <a-input-number v-model:value="form.sort" class="w-full" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="editOpen"
+        :confirm-loading="saving"
+        :title="$t('cms.category.title')"
+        @ok="handleSave"
+      >
+        <a-form :model="form" layout="vertical">
+          <a-form-item :label="$t('cms.category.name')" required>
+            <a-input v-model:value="form.name" />
+          </a-form-item>
+          <a-form-item label="Slug">
+            <a-input v-model:value="form.slug" :placeholder="$t('cms.category.slugHint')" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.common.type')">
+            <a-input v-model:value="form.type" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.common.sort')">
+            <a-input-number v-model:value="form.sort" class="w-full" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

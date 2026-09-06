@@ -21,20 +21,26 @@ type AdminRoleMenuDao struct {
 
 // AdminRoleMenuColumns defines and stores column names for the table admin_role_menu.
 type AdminRoleMenuColumns struct {
-	Id        string //
-	TenantId  string //
-	RoleId    string //
-	MenuId    string //
-	CreatedAt string //
+	Id            string //
+	TenantId      string //
+	RoleId        string //
+	MenuId        string //
+	CreatedAt     string //
+	DeletedBy     string // 执行删除的后台用户 ID
+	DeletedAt     string // 软删除时间；NULL 表示有效关联
+	DeleteBatchId string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
 }
 
 // adminRoleMenuColumns holds the columns for the table admin_role_menu.
 var adminRoleMenuColumns = AdminRoleMenuColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	RoleId:    "role_id",
-	MenuId:    "menu_id",
-	CreatedAt: "created_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	RoleId:        "role_id",
+	MenuId:        "menu_id",
+	CreatedAt:     "created_at",
+	DeletedBy:     "deleted_by",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewAdminRoleMenuDao creates and returns a new DAO object for table data access.

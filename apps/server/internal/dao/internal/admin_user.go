@@ -46,6 +46,7 @@ type AdminUserColumns struct {
 	DeletedAt               string //
 	MustChangePassword      string // 是否要求用户下次登录后先修改密码
 	LockedUntil             string // 登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点
+	DeleteBatchId           string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
 }
 
 // adminUserColumns holds the columns for the table admin_user.
@@ -75,6 +76,7 @@ var adminUserColumns = AdminUserColumns{
 	DeletedAt:               "deleted_at",
 	MustChangePassword:      "must_change_password",
 	LockedUntil:             "locked_until",
+	DeleteBatchId:           "delete_batch_id",
 }
 
 // NewAdminUserDao creates and returns a new DAO object for table data access.

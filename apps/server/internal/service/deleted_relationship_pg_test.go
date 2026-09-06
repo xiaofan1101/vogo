@@ -1,0 +1,68 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+// Uses rolled-back fixture rows only; never alters or clears application data.
+func TestDeletedRoleBindingRemainsStoredAndCanBeReassignedPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires the PostgreSQL integration database")
+	}
+	ctx := context.Background()
+	rollback := errors.New("rollback deleted-binding fixture")
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		id, userID, roleID := utility.GenID(), utility.GenID(), utility.GenID()
+		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO shared, public"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", "deleted_binding_test"); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
+			Id: id, TenantId: "deleted_binding_test", UserId: userID, RoleId: roleID,
+		}).Insert(); err != nil {
+			return err
+		}
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).
+			Where(do.AdminUserRole{Id: id, TenantId: "deleted_binding_test"}).Delete(); err != nil {
+			return err
+		}
+		stored, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Unscoped().
+			Where(do.AdminUserRole{Id: id, TenantId: "deleted_binding_test"}).Count()
+		if err != nil {
+			return err
+		}
+		if stored != 1 {
+			t.Error("deleting a binding must retain the original row for recovery")
+		}
+		active, err := dao.AdminUserRole.Ctx(ctx).TX(tx).
+			Where(do.AdminUserRole{UserId: userID, TenantId: "deleted_binding_test"}).Count()
+		if err != nil {
+			return err
+		}
+		if active != 0 {
+			t.Error("deleted bindings must not be returned by ordinary queries")
+		}
+		if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).Data(do.AdminUserRole{
+			Id: utility.GenID(), TenantId: "deleted_binding_test", UserId: userID, RoleId: roleID,
+		}).Insert(); err != nil {
+			return err
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatalf("binding deletion/reassignment: %v", err)
+	}
+}

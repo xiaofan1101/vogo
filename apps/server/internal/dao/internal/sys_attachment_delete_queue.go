@@ -21,32 +21,34 @@ type SysAttachmentDeleteQueueDao struct {
 
 // SysAttachmentDeleteQueueColumns defines and stores column names for the table sys_attachment_delete_queue.
 type SysAttachmentDeleteQueueColumns struct {
-	Id           string //
-	TenantId     string //
-	AttachmentId string //
-	Driver       string //
-	Path         string //
-	Url          string //
-	Status       string //
-	Error        string //
-	RetryCount   string //
-	CreatedAt    string //
-	ProcessedAt  string //
+	Id             string //
+	TenantId       string //
+	AttachmentId   string //
+	Driver         string //
+	Path           string //
+	Url            string //
+	Status         string //
+	Error          string //
+	RetryCount     string //
+	CreatedAt      string //
+	ProcessedAt    string //
+	PurgeRequested string // 已请求永久删除；对象清理成功后才移除元数据，与恢复互斥
 }
 
 // sysAttachmentDeleteQueueColumns holds the columns for the table sys_attachment_delete_queue.
 var sysAttachmentDeleteQueueColumns = SysAttachmentDeleteQueueColumns{
-	Id:           "id",
-	TenantId:     "tenant_id",
-	AttachmentId: "attachment_id",
-	Driver:       "driver",
-	Path:         "path",
-	Url:          "url",
-	Status:       "status",
-	Error:        "error",
-	RetryCount:   "retry_count",
-	CreatedAt:    "created_at",
-	ProcessedAt:  "processed_at",
+	Id:             "id",
+	TenantId:       "tenant_id",
+	AttachmentId:   "attachment_id",
+	Driver:         "driver",
+	Path:           "path",
+	Url:            "url",
+	Status:         "status",
+	Error:          "error",
+	RetryCount:     "retry_count",
+	CreatedAt:      "created_at",
+	ProcessedAt:    "processed_at",
+	PurgeRequested: "purge_requested",
 }
 
 // NewSysAttachmentDeleteQueueDao creates and returns a new DAO object for table data access.

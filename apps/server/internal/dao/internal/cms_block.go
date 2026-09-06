@@ -21,48 +21,50 @@ type CmsBlockDao struct {
 
 // CmsBlockColumns defines and stores column names for the table cms_block.
 type CmsBlockColumns struct {
-	Id        string //
-	TenantId  string //
-	PageSlug  string //
-	Code      string //
-	Title     string //
-	Subtitle  string //
-	Content   string //
-	Image     string //
-	LinkUrl   string //
-	Extra     string //
-	Status    string //
-	Sort      string //
-	Remark    string //
-	CreatedBy string //
-	UpdatedBy string //
-	DeletedBy string //
-	CreatedAt string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id             string //
+	TenantId       string //
+	PageSlug       string //
+	Code           string //
+	Title          string //
+	Subtitle       string //
+	Content        string //
+	Image          string //
+	LinkUrl        string //
+	Extra          string //
+	Status         string //
+	Sort           string //
+	Remark         string //
+	CreatedBy      string //
+	UpdatedBy      string //
+	DeletedBy      string //
+	CreatedAt      string //
+	UpdatedAt      string //
+	DeletedAt      string //
+	DeleteParentId string // 软删除时的原父记录 ID，防止同名父记录重建后关联错位
 }
 
 // cmsBlockColumns holds the columns for the table cms_block.
 var cmsBlockColumns = CmsBlockColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	PageSlug:  "page_slug",
-	Code:      "code",
-	Title:     "title",
-	Subtitle:  "subtitle",
-	Content:   "content",
-	Image:     "image",
-	LinkUrl:   "link_url",
-	Extra:     "extra",
-	Status:    "status",
-	Sort:      "sort",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:             "id",
+	TenantId:       "tenant_id",
+	PageSlug:       "page_slug",
+	Code:           "code",
+	Title:          "title",
+	Subtitle:       "subtitle",
+	Content:        "content",
+	Image:          "image",
+	LinkUrl:        "link_url",
+	Extra:          "extra",
+	Status:         "status",
+	Sort:           "sort",
+	Remark:         "remark",
+	CreatedBy:      "created_by",
+	UpdatedBy:      "updated_by",
+	DeletedBy:      "deleted_by",
+	CreatedAt:      "created_at",
+	UpdatedAt:      "updated_at",
+	DeletedAt:      "deleted_at",
+	DeleteParentId: "delete_parent_id",
 }
 
 // NewCmsBlockDao creates and returns a new DAO object for table data access.

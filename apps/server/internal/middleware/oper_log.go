@@ -33,6 +33,9 @@ var operTitleMap = map[string]string{
 	"login":   "登录",
 	"logout":  "登出",
 	"refresh": "刷新Token",
+	"preview": "恢复/永久删除预检",
+	"restore": "恢复已删除数据",
+	"purge":   "永久删除数据",
 }
 
 const (
@@ -227,6 +230,11 @@ func persistOperationLog(entry operationLogEntry) {
 }
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
+	// Recovery changes effective permissions and purge is irreversible. These
+	// lifecycle operations retain an audit trail regardless of optional modules.
+	if module == "deleted-data" {
+		return true
+	}
 	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
 	for _, item := range strings.Split(value, ",") {
 		if strings.TrimSpace(item) == module {

@@ -19,6 +19,7 @@ import {
   unlockUserApi,
   type UserApi,
 } from '#/api/system/user';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -111,6 +112,12 @@ function isManualLockDisabled(record: UserApi.Item) {
     record.id === userStore.userInfo?.userId ||
     (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin.value)
   );
+}
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
 }
 
 async function loadData() {
@@ -284,218 +291,232 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('system.texts.username')">
-          <a-input
-            v-model:value="searchForm.username"
-            allow-clear
-            :placeholder="$t('system.texts.enterAUsername')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.name')">
-          <a-input
-            v-model:value="searchForm.realName"
-            allow-clear
-            :placeholder="$t('system.texts.enterAName')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
-          <a-select
-            v-model:value="searchForm.status"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('system.texts.userManagement') }}</span>
-        <div class="flex items-center gap-2">
-          <a-upload
-            accept=".csv,text/csv"
-            :before-upload="handleImport"
-            :disabled="importing"
-            :show-upload-list="false"
-          >
-            <a-button v-access:code="'system:user:import'" :loading="importing">
-              <template #icon><IconifyIcon icon="lucide:upload" /></template>
-              {{ $t('system.texts.import') }}
-            </a-button>
-          </a-upload>
-          <a-button
-            v-access:code="'system:export:create'"
-            :loading="exporting"
-            @click="handleExport"
-          >
-            <template #icon><IconifyIcon icon="lucide:download" /></template>
-            {{ $t('system.texts.export') }}
-          </a-button>
-          <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>
-            {{ $t('system.texts.addUser') }}
-          </a-button>
-        </div>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="system:user:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="system:user:edit"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'system:user:edit'"
-              :checked="record.status === 1"
-              :disabled="isPlatformSuperAdminOperationDisabled(record)"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
+  <BusinessDataView
+    resource="system:user"
+    :fields="[
+      { key: 'username', title: $t('system.texts.username') },
+      { key: 'real_name', title: $t('system.texts.name') },
+    ]"
+    @change="handleDataViewChange"
+    @restored="loadData"
+  >
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('system.texts.username')">
+            <a-input
+              v-model:value="searchForm.username"
+              allow-clear
+              :placeholder="$t('system.texts.enterAUsername')"
             />
-          </template>
-          <template v-if="column.dataIndex === 'username'">
-            <a-space>
-              <span>{{ record.username }}</span>
-              <a-tag v-if="record.isPlatformSuperAdmin" color="red">
-                {{ $t('system.texts.platformSuperAdministrator') }}
-              </a-tag>
-            </a-space>
-          </template>
-          <template v-if="column.dataIndex === 'lockedUntil'">
-            <a-space v-if="record.isLocked" direction="vertical" :size="0">
-              <a-tag color="error">{{ $t('system.texts.locked') }}</a-tag>
-              <span class="text-xs text-gray-500">
-                {{ record.lockedUntil }}
-              </span>
-            </a-space>
-            <span v-else>—</span>
-          </template>
-          <template v-if="column.key === 'validity'">
-            <span>{{ formatValidity(record) }}</span>
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button
-              v-access:code="'system:user:edit'"
-              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.name')">
+            <a-input
+              v-model:value="searchForm.realName"
+              allow-clear
+              :placeholder="$t('system.texts.enterAName')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.status')">
+            <a-select
+              v-model:value="searchForm.status"
+              :style="{ width: '120px' }"
+              allow-clear
+              :placeholder="$t('system.texts.select')"
             >
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:user:resetPwd'"
-              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-              size="small"
-              type="link"
-              @click="handleResetPassword(record)"
-            >
-              {{ $t('system.texts.resetPassword') }}
-            </a-button>
-            <a-button
-              v-if="!record.isLocked"
-              v-access:code="'system:user:lock'"
-              :disabled="isManualLockDisabled(record)"
-              size="small"
-              type="link"
-              @click="handleLock(record)"
-            >
-              {{ $t('system.texts.lock') }}
-            </a-button>
-            <a-button
-              v-if="record.isLocked"
-              v-access:code="'system:user:unlock'"
-              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-              size="small"
-              type="link"
-              @click="handleUnlock(record)"
-            >
-              {{ $t('system.texts.unlock') }}
-            </a-button>
-            <a-button
-              v-access:code="'system:user:delete'"
-              :disabled="isPlatformSuperAdminOperationDisabled(record)"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+{{
+              $t('system.texts.search2')
+            }}
+</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
 
-    <UserEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('system.texts.userManagement') }}</span>
+          <div class="flex items-center gap-2">
+            <a-upload
+              accept=".csv,text/csv"
+              :before-upload="handleImport"
+              :disabled="importing"
+              :show-upload-list="false"
+            >
+              <a-button v-access:code="'system:user:import'" :loading="importing">
+                <template #icon><IconifyIcon icon="lucide:upload" /></template>
+                {{ $t('system.texts.import') }}
+              </a-button>
+            </a-upload>
+            <a-button
+              v-access:code="'system:export:create'"
+              :loading="exporting"
+              @click="handleExport"
+            >
+              <template #icon><IconifyIcon icon="lucide:download" /></template>
+              {{ $t('system.texts.export') }}
+            </a-button>
+            <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
+              <template #icon><IconifyIcon icon="lucide:plus" /></template>
+              {{ $t('system.texts.addUser') }}
+            </a-button>
+          </div>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="system:user:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="system:user:edit"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'system:user:edit'"
+                :checked="record.status === 1"
+                :disabled="isPlatformSuperAdminOperationDisabled(record)"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-if="column.dataIndex === 'username'">
+              <a-space>
+                <span>{{ record.username }}</span>
+                <a-tag v-if="record.isPlatformSuperAdmin" color="red">
+                  {{ $t('system.texts.platformSuperAdministrator') }}
+                </a-tag>
+              </a-space>
+            </template>
+            <template v-if="column.dataIndex === 'lockedUntil'">
+              <a-space v-if="record.isLocked" direction="vertical" :size="0">
+                <a-tag color="error">{{ $t('system.texts.locked') }}</a-tag>
+                <span class="text-xs text-gray-500">
+                  {{ record.lockedUntil }}
+                </span>
+              </a-space>
+              <span v-else>—</span>
+            </template>
+            <template v-if="column.key === 'validity'">
+              <span>{{ formatValidity(record) }}</span>
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button
+                v-access:code="'system:user:edit'"
+                :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+                size="small"
+                type="link"
+                @click="handleEdit(record)"
+              >
+                {{ $t('system.texts.edit') }}
+              </a-button>
+              <a-button
+                v-access:code="'system:user:resetPwd'"
+                :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+                size="small"
+                type="link"
+                @click="handleResetPassword(record)"
+              >
+                {{ $t('system.texts.resetPassword') }}
+              </a-button>
+              <a-button
+                v-if="!record.isLocked"
+                v-access:code="'system:user:lock'"
+                :disabled="isManualLockDisabled(record)"
+                size="small"
+                type="link"
+                @click="handleLock(record)"
+              >
+                {{ $t('system.texts.lock') }}
+              </a-button>
+              <a-button
+                v-if="record.isLocked"
+                v-access:code="'system:user:unlock'"
+                :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+                size="small"
+                type="link"
+                @click="handleUnlock(record)"
+              >
+                {{ $t('system.texts.unlock') }}
+              </a-button>
+              <a-button
+                v-access:code="'system:user:delete'"
+                :disabled="isPlatformSuperAdminOperationDisabled(record)"
+                danger
+                size="small"
+                type="link"
+                @click="handleDelete(record)"
+              >
+                {{ $t('system.texts.delete') }}
+              </a-button>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
 
-    <a-modal
-      v-model:open="lockOpen"
-      :confirm-loading="locking"
-      :title="$t('system.texts.lockAccountArg0', { arg0: lockTarget?.username || '' })"
-      @ok="handleLockSubmit"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('system.texts.lockUntil')" required>
-          <a-date-picker
-            v-model:value="lockUntil"
-            :presets="datePickerPresets"
-            class="w-full"
-            show-time
-            value-format="YYYY-MM-DD HH:mm:ss"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <UserEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
 
-    <a-modal
-      v-model:open="resetOpen"
-      :confirm-loading="resetting"
-      :title="$t('system.texts.resetPassword')"
-      @ok="handleResetPasswordSubmit"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('system.texts.userArg0', { arg0: resetTarget?.username || '' })">
-          <a-input-password
-            v-model:value="resetPassword"
-            autocomplete="new-password"
-            :placeholder="$t('system.texts.enterANewPasswordThatMeetsTheCurrentSecurityPolicy')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="lockOpen"
+        :confirm-loading="locking"
+        :title="$t('system.texts.lockAccountArg0', { arg0: lockTarget?.username || '' })"
+        @ok="handleLockSubmit"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('system.texts.lockUntil')" required>
+            <a-date-picker
+              v-model:value="lockUntil"
+              :presets="datePickerPresets"
+              class="w-full"
+              show-time
+              value-format="YYYY-MM-DD HH:mm:ss"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="resetOpen"
+        :confirm-loading="resetting"
+        :title="$t('system.texts.resetPassword')"
+        @ok="handleResetPasswordSubmit"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('system.texts.userArg0', { arg0: resetTarget?.username || '' })">
+            <a-input-password
+              v-model:value="resetPassword"
+              autocomplete="new-password"
+              :placeholder="$t('system.texts.enterANewPasswordThatMeetsTheCurrentSecurityPolicy')"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

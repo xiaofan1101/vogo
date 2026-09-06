@@ -21,44 +21,46 @@ type SysDictDataDao struct {
 
 // SysDictDataColumns defines and stores column names for the table sys_dict_data.
 type SysDictDataColumns struct {
-	Id        string //
-	TenantId  string //
-	DictType  string //
-	Label     string //
-	Value     string //
-	CssClass  string //
-	ListClass string //
-	IsDefault string //
-	Status    string //
-	Sort      string //
-	Remark    string //
-	CreatedBy string //
-	UpdatedBy string //
-	DeletedBy string //
-	CreatedAt string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id             string //
+	TenantId       string //
+	DictType       string //
+	Label          string //
+	Value          string //
+	CssClass       string //
+	ListClass      string //
+	IsDefault      string //
+	Status         string //
+	Sort           string //
+	Remark         string //
+	CreatedBy      string //
+	UpdatedBy      string //
+	DeletedBy      string //
+	CreatedAt      string //
+	UpdatedAt      string //
+	DeletedAt      string //
+	DeleteParentId string // 软删除时的原父记录 ID，防止同名父记录重建后关联错位
 }
 
 // sysDictDataColumns holds the columns for the table sys_dict_data.
 var sysDictDataColumns = SysDictDataColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	DictType:  "dict_type",
-	Label:     "label",
-	Value:     "value",
-	CssClass:  "css_class",
-	ListClass: "list_class",
-	IsDefault: "is_default",
-	Status:    "status",
-	Sort:      "sort",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:             "id",
+	TenantId:       "tenant_id",
+	DictType:       "dict_type",
+	Label:          "label",
+	Value:          "value",
+	CssClass:       "css_class",
+	ListClass:      "list_class",
+	IsDefault:      "is_default",
+	Status:         "status",
+	Sort:           "sort",
+	Remark:         "remark",
+	CreatedBy:      "created_by",
+	UpdatedBy:      "updated_by",
+	DeletedBy:      "deleted_by",
+	CreatedAt:      "created_at",
+	UpdatedAt:      "updated_at",
+	DeletedAt:      "deleted_at",
+	DeleteParentId: "delete_parent_id",
 }
 
 // NewSysDictDataDao creates and returns a new DAO object for table data access.

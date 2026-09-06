@@ -408,6 +408,9 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 			return err
 		}
 		for _, role := range adminRoles {
+			if isDeletedDataPermission(row.AuthCode) {
+				continue
+			}
 			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
 				Id: utility.GenID(), TenantId: tenantId, RoleId: role.Id, MenuId: newId,
 			}).InsertIgnore(); err != nil {

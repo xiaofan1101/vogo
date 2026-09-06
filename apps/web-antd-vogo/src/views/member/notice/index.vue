@@ -15,6 +15,7 @@ import {
   saveMemberNoticeApi,
   setMemberNoticeStatusApi,
 } from '#/api/member/member';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -190,205 +191,213 @@ async function showRecipients(record: MemberApi.NoticeItem) {
 onMounted(async () => {
   await Promise.all([loadData(), loadOptions()]);
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div v-access:code="'member:notice:list'" class="p-4">
-    <a-card :title="$t('operations.member.noticeManagementTitle')">
-      <div class="mb-4 flex flex-wrap justify-between gap-3">
-        <a-space wrap>
-          <a-input
-            v-model:value="search.keyword"
-            :placeholder="$t('operations.common.keyword')"
-            allow-clear
-          />
-          <a-select
-            v-model:value="search.targetType"
-            :placeholder="$t('operations.member.targetType')"
-            allow-clear
-            style="width: 140px"
-          >
-            <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option><a-select-option value="groups">
-              {{ $t('operations.member.targetGroups') }}
+  <BusinessDataView resource="member:notice" @restored="loadData" @change="handleDataViewChange">
+    <div v-access:code="'member:notice:list'" class="p-4">
+      <a-card :title="$t('operations.member.noticeManagementTitle')">
+        <div class="mb-4 flex flex-wrap justify-between gap-3">
+          <a-space wrap>
+            <a-input
+              v-model:value="search.keyword"
+              :placeholder="$t('operations.common.keyword')"
+              allow-clear
+            />
+            <a-select
+              v-model:value="search.targetType"
+              :placeholder="$t('operations.member.targetType')"
+              allow-clear
+              style="width: 140px"
+            >
+              <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option><a-select-option value="groups">
+                {{ $t('operations.member.targetGroups') }}
 </a-select-option><a-select-option value="members">
-              {{ $t('operations.member.targetMembers') }}
-            </a-select-option>
-          </a-select>
-          <a-select
-            v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
-            allow-clear
-            style="width: 120px"
-          >
-            <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.member.draft') }}
-            </a-select-option>
-          </a-select>
-          <a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
+                {{ $t('operations.member.targetMembers') }}
+              </a-select-option>
+            </a-select>
+            <a-select
+              v-model:value="search.status"
+              :placeholder="$t('operations.common.status')"
+              allow-clear
+              style="width: 120px"
+            >
+              <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option><a-select-option :value="2">
+                {{ $t('operations.member.draft') }}
+              </a-select-option>
+            </a-select>
+            <a-button
+              @click="
+                pagination.current = 1;
+                loadData();
+              "
+            >
+              {{ $t('operations.common.search') }}
+            </a-button>
+          </a-space>
+          <a-button v-access:code="'member:notice:add'" type="primary" @click="edit()">
+            {{ $t('operations.common.add') }}
           </a-button>
-        </a-space>
-        <a-button v-access:code="'member:notice:add'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        delete-access-code="member:notice:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        :pagination="pagination"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        @change="
-          (page: any) => {
-            pagination.current = page.current || 1;
-            loadData();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'targetType'">
-            {{ $t(`operations.member.target_${record.targetType}`) }}
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <a-tag :color="record.status === 1 ? 'green' : 'default'">
-              {{
-                record.status === 1
-                  ? $t('operations.member.published')
-                  : $t('operations.member.draft')
-              }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space wrap>
-              <a-button size="small" type="link" @click="showPreview(record)">
-                {{ $t('operations.common.preview') }}
-              </a-button>
-              <a-button size="small" type="link" @click="showRecipients(record)">
-                {{ $t('operations.member.recipients') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:notice:edit'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:notice:publish'"
-                size="small"
-                type="link"
-                @click="changeStatus(record, record.status === 1 ? 2 : 1)"
-              >
+        </div>
+        <TableBatchActions
+          allow-delete
+          delete-access-code="member:notice:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="pagination"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          @change="
+            (page: any) => {
+              pagination.current = page.current || 1;
+              loadData();
+            }
+          "
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'targetType'">
+              {{ $t(`operations.member.target_${record.targetType}`) }}
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <a-tag :color="record.status === 1 ? 'green' : 'default'">
                 {{
                   record.status === 1
-                    ? $t('operations.member.unpublish')
-                    : $t('operations.member.publish')
+                    ? $t('operations.member.published')
+                    : $t('operations.member.draft')
                 }}
-              </a-button>
-              <a-button
-                v-access:code="'member:notice:delete'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
+              </a-tag>
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-space wrap>
+                <a-button size="small" type="link" @click="showPreview(record)">
+                  {{ $t('operations.common.preview') }}
+                </a-button>
+                <a-button size="small" type="link" @click="showRecipients(record)">
+                  {{ $t('operations.member.recipients') }}
+                </a-button>
+                <a-button
+                  v-access:code="'member:notice:edit'"
+                  size="small"
+                  type="link"
+                  @click="edit(record)"
+                >
+                  {{ $t('operations.common.edit') }}
+                </a-button>
+                <a-button
+                  v-access:code="'member:notice:publish'"
+                  size="small"
+                  type="link"
+                  @click="changeStatus(record, record.status === 1 ? 2 : 1)"
+                >
+                  {{
+                    record.status === 1
+                      ? $t('operations.member.unpublish')
+                      : $t('operations.member.publish')
+                  }}
+                </a-button>
+                <a-button
+                  v-access:code="'member:notice:delete'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="remove(record)"
+                >
+                  {{ $t('operations.common.delete') }}
+                </a-button>
+              </a-space>
+            </template>
           </template>
-        </template>
-      </a-table>
-    </a-card>
+        </a-table>
+      </a-card>
 
-    <a-modal
-      v-model:open="open"
-      :confirm-loading="saving"
-      :title="form.id ? $t('operations.member.editNotice') : $t('operations.member.addNotice')"
-      :width="760"
-      @ok="save"
-    >
-      <a-form :label-col="{ span: 5 }" :model="form">
-        <a-form-item :label="$t('operations.member.noticeTitleField')" required>
-          <a-input v-model:value="form.title" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.targetType')" required>
-          <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
-            <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio><a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio><a-radio value="members">
-              {{ $t('operations.member.targetMembers') }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item
-          v-if="form.targetType !== 'all'"
-          :label="$t('operations.member.targets')"
-          required
-        >
-          <a-select
-            v-model:value="form.targetIds"
-            :options="targetOptions"
-            mode="multiple"
-            option-filter-prop="label"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.markdownContent')" required>
-          <a-textarea v-model:value="form.content" :rows="12" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.status')">
-          <a-select v-model:value="form.status">
-            <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option><a-select-option :value="1">
-              {{ $t('operations.member.published') }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.remark')">
-          <a-textarea v-model:value="form.remark" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal v-model:open="previewOpen" :footer="null" :title="form.title" :width="760">
-      <article class="prose max-w-none" v-html="previewHtml"></article>
-    </a-modal>
-    <a-drawer
-      v-model:open="recipientsOpen"
-      :title="$t('operations.member.recipients')"
-      :width="720"
-    >
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="recipientColumns"
-        :data-source="recipients"
-        :pagination="{ pageSize: 20, total: recipientTotal }"
-        row-key="memberId"
-        @change="(page: any) => loadRecipients(page.current || 1)"
+      <a-modal
+        v-model:open="open"
+        :confirm-loading="saving"
+        :title="form.id ? $t('operations.member.editNotice') : $t('operations.member.addNotice')"
+        :width="760"
+        @ok="save"
       >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'memberInfo'">
-            <div>{{ record.username || '—' }}</div>
-            <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+        <a-form :label-col="{ span: 5 }" :model="form">
+          <a-form-item :label="$t('operations.member.noticeTitleField')" required>
+            <a-input v-model:value="form.title" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.targetType')" required>
+            <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
+              <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio><a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio><a-radio value="members">
+                {{ $t('operations.member.targetMembers') }}
+              </a-radio>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item
+            v-if="form.targetType !== 'all'"
+            :label="$t('operations.member.targets')"
+            required
+          >
+            <a-select
+              v-model:value="form.targetIds"
+              :options="targetOptions"
+              mode="multiple"
+              option-filter-prop="label"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.markdownContent')" required>
+            <a-textarea v-model:value="form.content" :rows="12" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.status')">
+            <a-select v-model:value="form.status">
+              <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option><a-select-option :value="1">
+                {{ $t('operations.member.published') }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.remark')">
+            <a-textarea v-model:value="form.remark" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal v-model:open="previewOpen" :footer="null" :title="form.title" :width="760">
+        <article class="prose max-w-none" v-html="previewHtml"></article>
+      </a-modal>
+      <a-drawer
+        v-model:open="recipientsOpen"
+        :title="$t('operations.member.recipients')"
+        :width="720"
+      >
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="recipientColumns"
+          :data-source="recipients"
+          :pagination="{ pageSize: 20, total: recipientTotal }"
+          row-key="memberId"
+          @change="(page: any) => loadRecipients(page.current || 1)"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'memberInfo'">
+              <div>{{ record.username || '—' }}</div>
+              <div class="font-mono text-xs text-gray-500">{{ record.memberId }}</div>
+            </template>
+            <template v-else-if="column.dataIndex === 'isRead'">
+              <a-tag :color="record.isRead ? 'green' : 'default'">
+                {{ record.isRead ? $t('operations.member.read') : $t('operations.member.unread') }}
+              </a-tag>
+            </template>
           </template>
-          <template v-else-if="column.dataIndex === 'isRead'">
-            <a-tag :color="record.isRead ? 'green' : 'default'">
-              {{ record.isRead ? $t('operations.member.read') : $t('operations.member.unread') }}
-            </a-tag>
-          </template>
-        </template>
-      </a-table>
-    </a-drawer>
-  </div>
+        </a-table>
+      </a-drawer>
+    </div>
+  </BusinessDataView>
 </template>

@@ -10,6 +10,7 @@ import {
   setSmsVariableStatusApi,
   type SmsApi,
 } from '#/api/sms';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -105,108 +106,116 @@ function remove(record: SmsApi.VariableItem) {
   });
 }
 onMounted(loadData);
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div v-access:code="'sms:variable:list'" class="p-4">
-    <a-card :title="$t('operations.sms.variableTitle')">
-      <div class="mb-4 flex justify-between gap-3">
-        <a-space>
-          <a-input
-            v-model:value="search.keyword"
-            :placeholder="$t('operations.common.keyword')"
-            allow-clear
-          /><a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
-          </a-button>
+  <BusinessDataView resource="sms:variable" @restored="loadData" @change="handleDataViewChange">
+    <div v-access:code="'sms:variable:list'" class="p-4">
+      <a-card :title="$t('operations.sms.variableTitle')">
+        <div class="mb-4 flex justify-between gap-3">
+          <a-space>
+            <a-input
+              v-model:value="search.keyword"
+              :placeholder="$t('operations.common.keyword')"
+              allow-clear
+            /><a-button
+              @click="
+                pagination.current = 1;
+                loadData();
+              "
+            >
+              {{ $t('operations.common.search') }}
+            </a-button>
 </a-space><a-button v-access:code="'sms:variable:manage'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="sms:variable:manage"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="sms:variable:manage"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        :pagination="pagination"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        @change="
-          (page: any) => {
-            pagination.current = page.current || 1;
-            loadData();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'sms:variable:manage'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => toggle(record, checked)"
-            />
+            {{ $t('operations.common.add') }}
+          </a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="sms:variable:manage"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="sms:variable:manage"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="pagination"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          @change="
+            (page: any) => {
+              pagination.current = page.current || 1;
+              loadData();
+            }
+          "
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'sms:variable:manage'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => toggle(record, checked)"
+              />
 </template><template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button
-                v-access:code="'sms:variable:manage'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }}
+              <a-space>
+                <a-button
+                  v-access:code="'sms:variable:manage'"
+                  size="small"
+                  type="link"
+                  @click="edit(record)"
+                >
+                  {{ $t('operations.common.edit') }}
 </a-button><a-button
-                v-access:code="'sms:variable:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
+                  v-access:code="'sms:variable:manage'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="remove(record)"
+                >
+                  {{ $t('operations.common.delete') }}
+                </a-button>
+              </a-space>
+            </template>
           </template>
-        </template>
-      </a-table>
+        </a-table>
 </a-card><a-modal
-      v-model:open="open"
-      :confirm-loading="saving"
-      :title="form.id ? $t('operations.sms.editVariable') : $t('operations.sms.addVariable')"
-      @ok="save"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('operations.common.code')" required>
-          <a-input v-model:value="form.code" />
+        v-model:open="open"
+        :confirm-loading="saving"
+        :title="form.id ? $t('operations.sms.editVariable') : $t('operations.sms.addVariable')"
+        @ok="save"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('operations.common.code')" required>
+            <a-input v-model:value="form.code" />
 </a-form-item><a-form-item :label="$t('operations.sms.variableName')" required>
-          <a-input v-model:value="form.name" />
+            <a-input v-model:value="form.name" />
 </a-form-item><a-form-item :label="$t('operations.sms.example')">
-          <a-input v-model:value="form.example" />
+            <a-input v-model:value="form.example" />
 </a-form-item><a-form-item :label="$t('operations.common.status')">
-          <a-select v-model:value="form.status">
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
-          </a-select>
+            <a-select v-model:value="form.status">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+                {{ $t('operations.common.disabled') }}
+              </a-select-option>
+            </a-select>
 </a-form-item><a-form-item :label="$t('operations.common.remark')">
-          <a-textarea v-model:value="form.remark" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+            <a-textarea v-model:value="form.remark" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

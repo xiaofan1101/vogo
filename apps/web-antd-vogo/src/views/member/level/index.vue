@@ -10,6 +10,7 @@ import {
   type MemberApi,
   setMemberLevelStatusApi,
 } from '#/api/member/member';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -129,94 +130,102 @@ function handleTableChange(pag: any) {
 }
 
 onMounted(loadData);
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('member.level.title') }}</span>
-        <a-button type="primary" @click="handleAdd">{{ $t('member.level.add') }}</a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="member:level:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="member:level:edit"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'member:level:edit'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
+  <BusinessDataView resource="member:level" @restored="loadData" @change="handleDataViewChange">
+    <div class="p-4">
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('member.level.title') }}</span>
+          <a-button type="primary" @click="handleAdd">{{ $t('member.level.add') }}</a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="member:level:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="member:level:edit"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'member:level:edit'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button size="small" type="link" @click="handleEdit(record)">
+                {{ $t('member.common.edit') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="handleDelete(record)">
+                {{ $t('member.common.delete') }}
+              </a-button>
+            </template>
           </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              {{ $t('member.common.edit') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('member.common.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+        </a-table>
+      </a-card>
 
-    <a-modal
-      v-model:open="editOpen"
-      :confirm-loading="saving"
-      :title="$t('member.level.title')"
-      @ok="handleSave"
-    >
-      <a-form :model="form" layout="vertical">
-        <a-form-item :label="$t('member.level.name')" required>
-          <a-input v-model:value="form.name" />
-        </a-form-item>
-        <a-form-item :label="$t('member.level.code')" required>
-          <a-input v-model:value="form.code" />
-        </a-form-item>
-        <a-form-item :label="$t('member.level.minPoints')">
-          <a-input-number v-model:value="form.pointsMin" class="w-full" :min="0" />
-        </a-form-item>
-        <a-form-item :label="$t('member.level.discount')">
-          <a-input-number
-            v-model:value="form.discount"
-            class="w-full"
-            :min="0"
-            :max="1"
-            :step="0.01"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('member.common.status')">
-          <a-radio-group v-model:value="form.status">
-            <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
-            <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="editOpen"
+        :confirm-loading="saving"
+        :title="$t('member.level.title')"
+        @ok="handleSave"
+      >
+        <a-form :model="form" layout="vertical">
+          <a-form-item :label="$t('member.level.name')" required>
+            <a-input v-model:value="form.name" />
+          </a-form-item>
+          <a-form-item :label="$t('member.level.code')" required>
+            <a-input v-model:value="form.code" />
+          </a-form-item>
+          <a-form-item :label="$t('member.level.minPoints')">
+            <a-input-number v-model:value="form.pointsMin" class="w-full" :min="0" />
+          </a-form-item>
+          <a-form-item :label="$t('member.level.discount')">
+            <a-input-number
+              v-model:value="form.discount"
+              class="w-full"
+              :min="0"
+              :max="1"
+              :step="0.01"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('member.common.status')">
+            <a-radio-group v-model:value="form.status">
+              <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
+              <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
+            </a-radio-group>
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

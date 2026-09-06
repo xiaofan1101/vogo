@@ -21,22 +21,28 @@ type AdminRoleDeptDao struct {
 
 // AdminRoleDeptColumns defines and stores column names for the table admin_role_dept.
 type AdminRoleDeptColumns struct {
-	Id        string //
-	TenantId  string //
-	RoleId    string //
-	DeptId    string //
-	CreatedBy string //
-	CreatedAt string //
+	Id            string //
+	TenantId      string //
+	RoleId        string //
+	DeptId        string //
+	CreatedBy     string //
+	CreatedAt     string //
+	DeletedBy     string // 执行删除的后台用户 ID
+	DeletedAt     string // 软删除时间；NULL 表示有效关联
+	DeleteBatchId string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
 }
 
 // adminRoleDeptColumns holds the columns for the table admin_role_dept.
 var adminRoleDeptColumns = AdminRoleDeptColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	RoleId:    "role_id",
-	DeptId:    "dept_id",
-	CreatedBy: "created_by",
-	CreatedAt: "created_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	RoleId:        "role_id",
+	DeptId:        "dept_id",
+	CreatedBy:     "created_by",
+	CreatedAt:     "created_at",
+	DeletedBy:     "deleted_by",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewAdminRoleDeptDao creates and returns a new DAO object for table data access.

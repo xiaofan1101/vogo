@@ -99,6 +99,8 @@ var tenantBackupPublicArrayTables = []string{
 }
 
 var tenantRestoreReferenceColumns = map[string]map[string]string{
+	"sys_dict_data": {"delete_parent_id": "sys_dict_type"},
+	"cms_block":     {"delete_parent_id": "cms_page"},
 	"admin_user": {
 		"dept_id": "admin_dept",
 	},
@@ -298,6 +300,7 @@ type tenantRestoreNaturalReference struct {
 }
 
 var tenantRestoreNaturalReferenceColumns = map[string]map[string]tenantRestoreNaturalReference{
+	"sys_dict_data": {"dict_type": {ParentTable: "sys_dict_type", ParentColumn: "type"}},
 	"cms_block": {
 		"page_slug": {ParentTable: "cms_page", ParentColumn: "slug"},
 	},

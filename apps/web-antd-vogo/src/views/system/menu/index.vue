@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import { deleteMenuApi, getMenuListApi, type MenuApi, setMenuStatusApi } from '#/api/system/menu';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -102,64 +103,75 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('system.texts.menuManagement') }}</span>
-        <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addMenu') }}</a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="system:menu:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="system:menu:edit"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="false"
-        :row-selection="batchRowSelection"
-        :scroll="{ x: 'max-content' }"
-        children-column-name="children"
-        default-expand-all-rows
-        row-key="id"
-        size="middle"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'title'">
-            {{ localizeBuiltInMenuTitle(record) }}
+  <BusinessDataView
+    resource="system:menu"
+    :fields="[
+      { key: 'title', title: $t('system.texts.menuName') },
+      { key: 'path', title: $t('system.texts.routePath') },
+      { key: 'auth_code', title: $t('system.texts.permissionIdentifier') },
+    ]"
+    @change="clearBatchSelection"
+    @restored="loadData"
+  >
+    <div class="p-4">
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('system.texts.menuManagement') }}</span>
+          <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addMenu') }}</a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="system:menu:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="system:menu:edit"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="false"
+          :row-selection="batchRowSelection"
+          :scroll="{ x: 'max-content' }"
+          children-column-name="children"
+          default-expand-all-rows
+          row-key="id"
+          size="middle"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'title'">
+              {{ localizeBuiltInMenuTitle(record) }}
+            </template>
+            <template v-else-if="column.dataIndex === 'type'">
+              <a-tag :color="record.type === 0 ? 'blue' : record.type === 1 ? 'green' : 'orange'">
+                {{ menuTypeMap[record.type as number] }}
+              </a-tag>
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'system:menu:edit'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-button size="small" type="link" @click="handleEdit(record)">
+                {{ $t('system.texts.edit') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="handleDelete(record)">
+                {{ $t('system.texts.delete') }}
+              </a-button>
+            </template>
           </template>
-          <template v-else-if="column.dataIndex === 'type'">
-            <a-tag :color="record.type === 0 ? 'blue' : record.type === 1 ? 'green' : 'orange'">
-              {{ menuTypeMap[record.type as number] }}
-            </a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'system:menu:edit'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+        </a-table>
+      </a-card>
 
-    <MenuEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-  </div>
+      <MenuEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    </div>
+  </BusinessDataView>
 </template>

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -483,6 +484,27 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		invalidateSessions   bool
 	)
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if req.DeptId > 0 {
+			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
+				return err
+			}
+		}
+		for _, postID := range strings.Split(req.PostIds, ",") {
+			if strings.TrimSpace(postID) == "" {
+				continue
+			}
+			id, err := strconv.ParseInt(strings.TrimSpace(postID), 10, 64)
+			if err != nil || id <= 0 {
+				return deletedDataInputError("岗位关联无效")
+			}
+			post, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantId}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if post.IsEmpty() {
+				return deletedDataInputError("岗位不存在或已删除")
+			}
+		}
 		if req.RoleIds != nil {
 			if err := ensureTenantRoleIdsAssignable(ctx, tenantId, req.RoleIds); err != nil {
 				return err
@@ -620,7 +642,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if count > 0 {
 				return gerror.NewCode(gcode.New(consts.CodeUserExists, "", nil), "用户名已存在")
 			}
-			if err := Tenant().EnsureQuotaAvailable(ctx, tenantId, "max_users", 1); err != nil {
+			if err := ensureUserQuotaAvailableTx(ctx, tx, tenantId, 1); err != nil {
 				return err
 			}
 
@@ -824,7 +846,7 @@ func userHasPlatformSuperAdminRoleTx(ctx context.Context, tx gdb.TX, tenantId st
 func platformSuperAdminUserModel(ctx context.Context, tenantId string, superRoleId int64) *gdb.Model {
 	return dao.AdminUser.Ctx(ctx).
 		As("u").
-		InnerJoin("admin_user_role ur", "ur.user_id = u.id AND ur.tenant_id = u.tenant_id").
+		InnerJoin("admin_user_role ur", "ur.user_id = u.id AND ur.tenant_id = u.tenant_id AND ur.deleted_at IS NULL").
 		Where("u.tenant_id", tenantId).
 		Where("ur.role_id", superRoleId)
 }
@@ -943,6 +965,8 @@ func ensureTenantRoleIdsAssignable(ctx context.Context, tenantId string, roleIds
 		Fields("id").
 		Where(do.AdminRole{TenantId: tenantId}).
 		WhereIn("id", roleIds).
+		Order("id ASC").
+		LockUpdate().
 		Array()
 	if err != nil {
 		return err
@@ -999,9 +1023,10 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 			if err = bumpAdminSessionVersionTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
+			batchID := utility.GenID()
 			if _, err := dao.AdminUser.Ctx(ctx).TX(tx).
 				Where(do.AdminUser{Id: id, TenantId: tenantId}).
-				Data(do.AdminUser{DeletedBy: userId}).
+				Data(do.AdminUser{DeletedBy: userId, DeleteBatchId: batchID}).
 				Update(); err != nil {
 				return err
 			}
@@ -1010,14 +1035,7 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 				Delete(); err != nil {
 				return err
 			}
-			if _, err := dao.AdminUserRole.Ctx(ctx).TX(tx).
-				Where(do.AdminUserRole{UserId: id, TenantId: tenantId}).
-				Delete(); err != nil {
-				return err
-			}
-			if _, err := dao.AdminUserDataScope.Ctx(ctx).TX(tx).
-				Where(do.AdminUserDataScope{UserId: id, TenantId: tenantId}).
-				Delete(); err != nil {
+			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_user", id, userId, batchID); err != nil {
 				return err
 			}
 		}
@@ -1300,4 +1318,15 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 	}
 	cleanupAdminSessionCache(ctx, tenantId, userId)
 	return nil
+}
+
+func ensureUserQuotaAvailableTx(ctx context.Context, tx gdb.TX, tenantID string, count int64) error {
+	row, err := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Id: tenantID}).Fields("id").LockUpdate().One()
+	if err != nil {
+		return err
+	}
+	if row.IsEmpty() {
+		return deletedDataInputError("当前租户不可用")
+	}
+	return Tenant().EnsureQuotaAvailable(ctx, tenantID, "max_users", count)
 }

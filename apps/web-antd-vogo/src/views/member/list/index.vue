@@ -23,6 +23,7 @@ import {
   uploadMemberAvatarApi,
 } from '#/api/member/member';
 import { createExportTaskApi } from '#/api/system/operations';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -462,495 +463,511 @@ onBeforeUnmount(() => {
   clearPendingAvatarFile();
   clearAvatarCropSource();
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('member.list.keyword')">
-          <a-input
-            v-model:value="searchForm.keyword"
-            allow-clear
-            :placeholder="$t('member.list.keywordPlaceholder')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('member.common.status')">
-          <a-select
-            v-model:value="searchForm.status"
-            allow-clear
-            :placeholder="$t('member.common.select')"
-            style="width: 120px"
-          >
-            <a-select-option :value="1">{{ $t('member.common.enabled') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.groupName')">
-          <a-select
-            v-model:value="searchForm.groupId"
-            allow-clear
-            :placeholder="$t('operations.member.selectGroup')"
-            style="width: 160px"
-          >
-            <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
-              {{ group.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('member.common.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('member.list.title') }}</span>
-        <div class="flex items-center gap-2">
-          <a-button
-            v-access:code="'member:group:edit'"
-            :disabled="selectedRowKeys.length === 0"
-            @click="handleBulkGroup"
-          >
-            {{ $t('operations.member.bulkSetGroup') }}
-          </a-button>
-          <a-upload
-            accept=".csv,text/csv"
-            :before-upload="handleImport"
-            :disabled="importing"
-            :show-upload-list="false"
-          >
-            <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
-              <template #icon><IconifyIcon icon="lucide:upload" /></template>
-              {{ $t('member.list.import') }}
-            </a-button>
-          </a-upload>
-          <a-button
-            v-access:code="'system:export:create'"
-            :loading="exporting"
-            @click="handleExport"
-          >
-            <template #icon><IconifyIcon icon="lucide:download" /></template>
-            {{ $t('member.list.export') }}
-          </a-button>
-          <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="handleAdd">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>
-            {{ $t('member.list.add') }}
-          </a-button>
-        </div>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="member:tenant-member:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="selectedRowKeys.length"
-        status-access-code="member:tenant-member:status"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-        }"
-        :row-selection="batchRowSelection"
-        :scroll="{ x: 'max-content' }"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'memberInfo'">
-            <div class="font-medium">{{ record.username }}</div>
-            <div class="text-xs text-gray-500">
-              {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
-            </div>
-            <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
-          </template>
-          <template v-else-if="column.key === 'contactInfo'">
-            <div>{{ record.phone || '—' }}</div>
-            <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'member:tenant-member:status'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatus(record, checked)"
+  <BusinessDataView
+    resource="member:tenant-member"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('member.list.keyword')">
+            <a-input
+              v-model:value="searchForm.keyword"
+              allow-clear
+              :placeholder="$t('member.list.keywordPlaceholder')"
             />
-          </template>
-          <template v-else-if="column.key === 'action'">
+          </a-form-item>
+          <a-form-item :label="$t('member.common.status')">
+            <a-select
+              v-model:value="searchForm.status"
+              allow-clear
+              :placeholder="$t('member.common.select')"
+              style="width: 120px"
+            >
+              <a-select-option :value="1">{{ $t('member.common.enabled') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.groupName')">
+            <a-select
+              v-model:value="searchForm.groupId"
+              allow-clear
+              :placeholder="$t('operations.member.selectGroup')"
+              style="width: 160px"
+            >
+              <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+                {{ group.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+{{
+              $t('member.common.search')
+            }}
+</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('member.common.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
+
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('member.list.title') }}</span>
+          <div class="flex items-center gap-2">
             <a-button
-              v-access:code="'member:tenant-member:edit'"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
+              v-access:code="'member:group:edit'"
+              :disabled="selectedRowKeys.length === 0"
+              @click="handleBulkGroup"
             >
-              {{ $t('member.common.edit') }}
+              {{ $t('operations.member.bulkSetGroup') }}
             </a-button>
+            <a-upload
+              accept=".csv,text/csv"
+              :before-upload="handleImport"
+              :disabled="importing"
+              :show-upload-list="false"
+            >
+              <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
+                <template #icon><IconifyIcon icon="lucide:upload" /></template>
+                {{ $t('member.list.import') }}
+              </a-button>
+            </a-upload>
             <a-button
-              v-access:code="'member:tenant-member:points'"
-              size="small"
-              type="link"
-              @click="handleAdjustPoints(record)"
+              v-access:code="'system:export:create'"
+              :loading="exporting"
+              @click="handleExport"
             >
-              {{ $t('member.list.addPoints') }}
+              <template #icon><IconifyIcon icon="lucide:download" /></template>
+              {{ $t('member.list.export') }}
             </a-button>
-            <a-button
-              v-access:code="'member:balance:adjust'"
-              size="small"
-              type="link"
-              @click="handleAdjustBalance(record)"
-            >
-              {{ $t('operations.member.adjustBalance') }}
+            <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="handleAdd">
+              <template #icon><IconifyIcon icon="lucide:plus" /></template>
+              {{ $t('member.list.add') }}
             </a-button>
-            <a-button
-              v-access:code="'member:tenant-member:reset-password'"
-              size="small"
-              type="link"
-              @click="handleResetPassword(record)"
-            >
-              {{ $t('member.list.resetPassword') }}
-            </a-button>
-            <a-button
-              v-access:code="'member:tenant-member:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('member.common.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
-
-    <a-modal
-      v-model:open="editOpen"
-      :confirm-loading="saving"
-      :width="760"
-      :title="$t('member.list.memberInfo')"
-      @cancel="handleEditCancel"
-      @ok="handleSave"
-    >
-      <a-descriptions v-if="selectedMember" :column="3" class="mb-4" size="small" bordered>
-        <a-descriptions-item :label="$t('member.list.registerAt')">
-          {{ selectedMember.registerAt || '-' }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('member.list.registerIp')">
-          {{ selectedMember.registerIp || '-' }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('member.list.currentPoints')">
-          {{ selectedMember.points }}
-        </a-descriptions-item>
-      </a-descriptions>
-      <a-form :model="form" layout="vertical">
-        <a-divider orientation="left" plain>{{ $t('member.list.accountInfo') }}</a-divider>
-        <a-row :gutter="16">
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item
-              :label="$t('member.list.userId')"
-              :extra="$t('member.list.tenantGeneratedId')"
-            >
-              <a-input
-                :value="selectedMember?.userId"
-                disabled
-                :placeholder="$t('member.list.saveGenerated')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.username')" required>
-              <a-input
-                v-model:value="form.username"
-                :placeholder="$t('member.list.validateAccount')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.password')" :required="!selectedMember">
-              <a-input-password
-                v-model:value="form.password"
-                :placeholder="$t('member.list.passwordEditPlaceholder')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.common.status')">
-              <a-radio-group v-model:value="form.status">
-                <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
-                <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
-              </a-radio-group>
-            </a-form-item>
-          </a-col>
-        </a-row>
-
-        <a-divider orientation="left" plain>{{ $t('member.list.basicProfile') }}</a-divider>
-        <a-row :gutter="16">
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.nickname')">
-              <a-input
-                v-model:value="form.nickname"
-                allow-clear
-                :placeholder="$t('member.list.validateNickname')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.realName')">
-              <a-input
-                v-model:value="form.realName"
-                allow-clear
-                :placeholder="$t('member.list.validateRealName')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.gender')">
-              <a-radio-group v-model:value="form.gender">
-                <a-radio :value="0">{{ $t('member.gender.unknown') }}</a-radio>
-                <a-radio :value="1">{{ $t('member.gender.male') }}</a-radio>
-                <a-radio :value="2">{{ $t('member.gender.female') }}</a-radio>
-              </a-radio-group>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.birthday')">
-              <a-date-picker
-                v-model:value="form.birthday"
-                :presets="datePickerPresets"
-                class="w-full"
-                :placeholder="$t('member.list.selectBirthday')"
-                value-format="YYYY-MM-DD"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.phone')">
-              <a-input
-                v-model:value="form.phone"
-                allow-clear
-                :placeholder="$t('member.list.validatePhone')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12" :xs="24" :sm="12">
-            <a-form-item :label="$t('member.list.email')">
-              <a-input
-                v-model:value="form.email"
-                allow-clear
-                :placeholder="$t('member.list.validateEmail')"
-              />
-            </a-form-item>
-          </a-col>
-          <a-col :span="24">
-            <a-form-item :label="$t('member.list.avatar')">
-              <div class="flex w-full flex-wrap items-center gap-3">
-                <a-avatar :size="64" :src="avatarPreviewUrl">
-                  {{ form.nickname?.slice(0, 1) || form.username.slice(0, 1) }}
-                </a-avatar>
-                <a-upload
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  :before-upload="handleAvatarSelect"
-                  :disabled="saving"
-                  :show-upload-list="false"
-                >
-                  <a-button>
-                    <template #icon><IconifyIcon icon="lucide:image-up" /></template>
-                    {{
-                      avatarPreviewUrl
-                        ? $t('member.list.changeAvatar')
-                        : $t('member.list.selectAvatar')
-                    }}
-                  </a-button>
-                </a-upload>
-                <a-tooltip v-if="avatarPreviewUrl" :title="$t('member.list.removeAvatar')">
-                  <a-button danger type="text" @click="handleAvatarRemove">
-                    <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
-                  </a-button>
-                </a-tooltip>
-                <span class="text-xs text-muted-foreground">{{
-                  $t('member.list.avatarFormats')
-                }}</span>
-              </div>
-            </a-form-item>
-          </a-col>
-        </a-row>
-
-        <a-divider orientation="left" plain>{{ $t('member.list.memberAttributes') }}</a-divider>
-        <a-form-item :label="$t('member.list.level')">
-          <a-select
-            v-model:value="form.levelId"
-            allow-clear
-            :placeholder="$t('member.list.selectLevel')"
-          >
-            <a-select-option
-              v-for="level in levelList"
-              :key="level.id"
-              :disabled="level.status !== 1"
-              :value="level.id"
-            >
-              {{ level.name }}{{ level.status === 1 ? '' : $t('member.list.disabledSuffix') }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.groupName')">
-          <a-select
-            v-model:value="form.groupId"
-            allow-clear
-            :placeholder="$t('operations.member.selectGroup')"
-          >
-            <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
-              {{ group.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('member.list.remark')">
-          <a-textarea
-            v-model:value="form.remark"
-            :maxlength="500"
-            :rows="3"
-            :placeholder="$t('member.list.validateRemark')"
-            show-count
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      v-model:open="avatarCropOpen"
-      :confirm-loading="avatarCropping"
-      :width="548"
-      centered
-      destroy-on-close
-      :title="$t('member.list.uploadCropTitle')"
-      @cancel="handleAvatarCropCancel"
-      @ok="handleAvatarCropConfirm"
-    >
-      <VCropper
-        v-if="avatarCropSource"
-        ref="avatarCropperRef"
-        :img="avatarCropSource"
-        aspect-ratio="1:1"
-        class="member-avatar-cropper"
-      />
-    </a-modal>
-
-    <a-modal
-      v-model:open="pointsOpen"
-      :confirm-loading="pointsAdjusting"
-      :title="$t('member.list.addPoints')"
-      @ok="handleAdjustPointsSubmit"
-    >
-      <a-descriptions :column="2" class="mb-4" size="small" bordered>
-        <a-descriptions-item :label="$t('member.list.member')">
-          {{ pointsTarget?.nickname || pointsTarget?.username || '-' }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('member.list.currentPoints')">
-          {{ pointsTarget?.points ?? 0 }}
-        </a-descriptions-item>
-      </a-descriptions>
-      <a-form layout="vertical">
-        <a-form-item :label="$t('member.list.points')" required>
-          <a-input-number
-            v-model:value="pointsForm.points"
-            :min="1"
-            :precision="0"
-            class="w-full"
-            :placeholder="$t('member.list.pointsPlaceholder')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('member.list.adjustReason')" required>
-          <a-textarea
-            v-model:value="pointsForm.reason"
-            :maxlength="255"
-            :rows="3"
-            :placeholder="$t('member.list.validateReason')"
-            show-count
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal
-      v-model:open="resetOpen"
-      :confirm-loading="resetting"
-      :title="$t('member.list.resetPassword')"
-      @ok="handleResetPasswordSubmit"
-    >
-      <a-form layout="vertical">
-        <a-form-item
-          :label="$t('member.list.resetPasswordLabel', { name: resetTarget?.username || '' })"
+          </div>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="member:tenant-member:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="selectedRowKeys.length"
+          status-access-code="member:tenant-member:status"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+          }"
+          :row-selection="batchRowSelection"
+          :scroll="{ x: 'max-content' }"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
         >
-          <a-input-password
-            v-model:value="resetPassword"
-            autocomplete="new-password"
-            :placeholder="$t('member.list.validateNewPassword')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'memberInfo'">
+              <div class="font-medium">{{ record.username }}</div>
+              <div class="text-xs text-gray-500">
+                {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
+              </div>
+              <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
+            </template>
+            <template v-else-if="column.key === 'contactInfo'">
+              <div>{{ record.phone || '—' }}</div>
+              <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'member:tenant-member:status'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatus(record, checked)"
+              />
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-button
+                v-access:code="'member:tenant-member:edit'"
+                size="small"
+                type="link"
+                @click="handleEdit(record)"
+              >
+                {{ $t('member.common.edit') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:tenant-member:points'"
+                size="small"
+                type="link"
+                @click="handleAdjustPoints(record)"
+              >
+                {{ $t('member.list.addPoints') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:balance:adjust'"
+                size="small"
+                type="link"
+                @click="handleAdjustBalance(record)"
+              >
+                {{ $t('operations.member.adjustBalance') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:tenant-member:reset-password'"
+                size="small"
+                type="link"
+                @click="handleResetPassword(record)"
+              >
+                {{ $t('member.list.resetPassword') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:tenant-member:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="handleDelete(record)"
+              >
+                {{ $t('member.common.delete') }}
+              </a-button>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
 
-    <a-modal
-      v-model:open="groupOpen"
-      :confirm-loading="groupSaving"
-      :title="$t('operations.member.bulkSetGroup')"
-      @ok="handleBulkGroupSubmit"
-    >
-      <a-alert
-        class="mb-4"
-        :message="$t('operations.member.selectedMembers', { count: selectedRowKeys.length })"
-        show-icon
-        type="info"
-      />
-      <a-select
-        v-model:value="selectedGroupId"
-        allow-clear
-        class="w-full"
-        :placeholder="$t('operations.member.noGroupHint')"
+      <a-modal
+        v-model:open="editOpen"
+        :confirm-loading="saving"
+        :width="760"
+        :title="$t('member.list.memberInfo')"
+        @cancel="handleEditCancel"
+        @ok="handleSave"
       >
-        <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
-          {{ group.name }}
-        </a-select-option>
-      </a-select>
-    </a-modal>
+        <a-descriptions v-if="selectedMember" :column="3" class="mb-4" size="small" bordered>
+          <a-descriptions-item :label="$t('member.list.registerAt')">
+            {{ selectedMember.registerAt || '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('member.list.registerIp')">
+            {{ selectedMember.registerIp || '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('member.list.currentPoints')">
+            {{ selectedMember.points }}
+          </a-descriptions-item>
+        </a-descriptions>
+        <a-form :model="form" layout="vertical">
+          <a-divider orientation="left" plain>{{ $t('member.list.accountInfo') }}</a-divider>
+          <a-row :gutter="16">
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item
+                :label="$t('member.list.userId')"
+                :extra="$t('member.list.tenantGeneratedId')"
+              >
+                <a-input
+                  :value="selectedMember?.userId"
+                  disabled
+                  :placeholder="$t('member.list.saveGenerated')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.username')" required>
+                <a-input
+                  v-model:value="form.username"
+                  :placeholder="$t('member.list.validateAccount')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.password')" :required="!selectedMember">
+                <a-input-password
+                  v-model:value="form.password"
+                  :placeholder="$t('member.list.passwordEditPlaceholder')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.common.status')">
+                <a-radio-group v-model:value="form.status">
+                  <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
+                  <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
+                </a-radio-group>
+              </a-form-item>
+            </a-col>
+          </a-row>
 
-    <a-modal
-      v-model:open="balanceOpen"
-      :confirm-loading="balanceSaving"
-      :title="$t('operations.member.adjustBalance')"
-      @ok="handleAdjustBalanceSubmit"
-    >
-      <a-descriptions :column="2" class="mb-4" bordered size="small">
-        <a-descriptions-item :label="$t('operations.member.username')">
-          {{ balanceTarget?.username || '-' }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('operations.member.currentBalance')">
-          {{ balanceTarget?.balance ?? 0 }}
-        </a-descriptions-item>
-      </a-descriptions>
-      <a-form layout="vertical">
-        <a-form-item :label="$t('operations.member.adjustAmount')" required>
-          <a-input-number v-model:value="balanceForm.amount" class="w-full" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.member.bizNo')" required>
-          <a-input v-model:value="balanceForm.bizNo" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.reason')" required>
-          <a-textarea v-model:value="balanceForm.reason" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+          <a-divider orientation="left" plain>{{ $t('member.list.basicProfile') }}</a-divider>
+          <a-row :gutter="16">
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.nickname')">
+                <a-input
+                  v-model:value="form.nickname"
+                  allow-clear
+                  :placeholder="$t('member.list.validateNickname')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.realName')">
+                <a-input
+                  v-model:value="form.realName"
+                  allow-clear
+                  :placeholder="$t('member.list.validateRealName')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.gender')">
+                <a-radio-group v-model:value="form.gender">
+                  <a-radio :value="0">{{ $t('member.gender.unknown') }}</a-radio>
+                  <a-radio :value="1">{{ $t('member.gender.male') }}</a-radio>
+                  <a-radio :value="2">{{ $t('member.gender.female') }}</a-radio>
+                </a-radio-group>
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.birthday')">
+                <a-date-picker
+                  v-model:value="form.birthday"
+                  :presets="datePickerPresets"
+                  class="w-full"
+                  :placeholder="$t('member.list.selectBirthday')"
+                  value-format="YYYY-MM-DD"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.phone')">
+                <a-input
+                  v-model:value="form.phone"
+                  allow-clear
+                  :placeholder="$t('member.list.validatePhone')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="12" :xs="24" :sm="12">
+              <a-form-item :label="$t('member.list.email')">
+                <a-input
+                  v-model:value="form.email"
+                  allow-clear
+                  :placeholder="$t('member.list.validateEmail')"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="24">
+              <a-form-item :label="$t('member.list.avatar')">
+                <div class="flex w-full flex-wrap items-center gap-3">
+                  <a-avatar :size="64" :src="avatarPreviewUrl">
+                    {{ form.nickname?.slice(0, 1) || form.username.slice(0, 1) }}
+                  </a-avatar>
+                  <a-upload
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    :before-upload="handleAvatarSelect"
+                    :disabled="saving"
+                    :show-upload-list="false"
+                  >
+                    <a-button>
+                      <template #icon><IconifyIcon icon="lucide:image-up" /></template>
+                      {{
+                        avatarPreviewUrl
+                          ? $t('member.list.changeAvatar')
+                          : $t('member.list.selectAvatar')
+                      }}
+                    </a-button>
+                  </a-upload>
+                  <a-tooltip v-if="avatarPreviewUrl" :title="$t('member.list.removeAvatar')">
+                    <a-button danger type="text" @click="handleAvatarRemove">
+                      <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
+                    </a-button>
+                  </a-tooltip>
+                  <span class="text-xs text-muted-foreground">{{
+                    $t('member.list.avatarFormats')
+                  }}</span>
+                </div>
+              </a-form-item>
+            </a-col>
+          </a-row>
+
+          <a-divider orientation="left" plain>{{ $t('member.list.memberAttributes') }}</a-divider>
+          <a-form-item :label="$t('member.list.level')">
+            <a-select
+              v-model:value="form.levelId"
+              allow-clear
+              :placeholder="$t('member.list.selectLevel')"
+            >
+              <a-select-option
+                v-for="level in levelList"
+                :key="level.id"
+                :disabled="level.status !== 1"
+                :value="level.id"
+              >
+                {{ level.name }}{{ level.status === 1 ? '' : $t('member.list.disabledSuffix') }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.groupName')">
+            <a-select
+              v-model:value="form.groupId"
+              allow-clear
+              :placeholder="$t('operations.member.selectGroup')"
+            >
+              <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+                {{ group.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('member.list.remark')">
+            <a-textarea
+              v-model:value="form.remark"
+              :maxlength="500"
+              :rows="3"
+              :placeholder="$t('member.list.validateRemark')"
+              show-count
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="avatarCropOpen"
+        :confirm-loading="avatarCropping"
+        :width="548"
+        centered
+        destroy-on-close
+        :title="$t('member.list.uploadCropTitle')"
+        @cancel="handleAvatarCropCancel"
+        @ok="handleAvatarCropConfirm"
+      >
+        <VCropper
+          v-if="avatarCropSource"
+          ref="avatarCropperRef"
+          :img="avatarCropSource"
+          aspect-ratio="1:1"
+          class="member-avatar-cropper"
+        />
+      </a-modal>
+
+      <a-modal
+        v-model:open="pointsOpen"
+        :confirm-loading="pointsAdjusting"
+        :title="$t('member.list.addPoints')"
+        @ok="handleAdjustPointsSubmit"
+      >
+        <a-descriptions :column="2" class="mb-4" size="small" bordered>
+          <a-descriptions-item :label="$t('member.list.member')">
+            {{ pointsTarget?.nickname || pointsTarget?.username || '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('member.list.currentPoints')">
+            {{ pointsTarget?.points ?? 0 }}
+          </a-descriptions-item>
+        </a-descriptions>
+        <a-form layout="vertical">
+          <a-form-item :label="$t('member.list.points')" required>
+            <a-input-number
+              v-model:value="pointsForm.points"
+              :min="1"
+              :precision="0"
+              class="w-full"
+              :placeholder="$t('member.list.pointsPlaceholder')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('member.list.adjustReason')" required>
+            <a-textarea
+              v-model:value="pointsForm.reason"
+              :maxlength="255"
+              :rows="3"
+              :placeholder="$t('member.list.validateReason')"
+              show-count
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="resetOpen"
+        :confirm-loading="resetting"
+        :title="$t('member.list.resetPassword')"
+        @ok="handleResetPasswordSubmit"
+      >
+        <a-form layout="vertical">
+          <a-form-item
+            :label="$t('member.list.resetPasswordLabel', { name: resetTarget?.username || '' })"
+          >
+            <a-input-password
+              v-model:value="resetPassword"
+              autocomplete="new-password"
+              :placeholder="$t('member.list.validateNewPassword')"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="groupOpen"
+        :confirm-loading="groupSaving"
+        :title="$t('operations.member.bulkSetGroup')"
+        @ok="handleBulkGroupSubmit"
+      >
+        <a-alert
+          class="mb-4"
+          :message="$t('operations.member.selectedMembers', { count: selectedRowKeys.length })"
+          show-icon
+          type="info"
+        />
+        <a-select
+          v-model:value="selectedGroupId"
+          allow-clear
+          class="w-full"
+          :placeholder="$t('operations.member.noGroupHint')"
+        >
+          <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+            {{ group.name }}
+          </a-select-option>
+        </a-select>
+      </a-modal>
+
+      <a-modal
+        v-model:open="balanceOpen"
+        :confirm-loading="balanceSaving"
+        :title="$t('operations.member.adjustBalance')"
+        @ok="handleAdjustBalanceSubmit"
+      >
+        <a-descriptions :column="2" class="mb-4" bordered size="small">
+          <a-descriptions-item :label="$t('operations.member.username')">
+            {{ balanceTarget?.username || '-' }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('operations.member.currentBalance')">
+            {{ balanceTarget?.balance ?? 0 }}
+          </a-descriptions-item>
+        </a-descriptions>
+        <a-form layout="vertical">
+          <a-form-item :label="$t('operations.member.adjustAmount')" required>
+            <a-input-number v-model:value="balanceForm.amount" class="w-full" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.member.bizNo')" required>
+            <a-input v-model:value="balanceForm.bizNo" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.reason')" required>
+            <a-textarea v-model:value="balanceForm.reason" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>
 getMemberGroupListApi,

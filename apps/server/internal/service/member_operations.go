@@ -178,8 +178,14 @@ func (s *sMember) GroupDelete(ctx context.Context, ids []int64) error {
 			if count > 0 {
 				return memberOperationInputError("分组仍有会员占用，不能删除")
 			}
-			if _, err = dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: id}).Delete(); err != nil {
+			grants, err := dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, GroupId: id}).Count()
+			if err != nil {
 				return err
+			}
+			// An unassigned portal menu is public. Removing the last group here
+			// would silently expand visibility; grants must be edited explicitly.
+			if grants > 0 {
+				return memberOperationInputError("分组仍有菜单授权，请先明确调整菜单权限后再删除")
 			}
 			if _, err = dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{Id: id, TenantId: tenantId}).
 				Data(do.TenantMemberGroup{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
@@ -380,11 +386,12 @@ func (s *sMember) MenuDelete(ctx context.Context, ids []int64) error {
 			if children > 0 {
 				return memberOperationInputError("请先删除子菜单")
 			}
-			if _, err = dao.TenantMemberGroupMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberGroupMenu{TenantId: tenantId, MenuId: id}).Delete(); err != nil {
+			batch := utility.GenID()
+			if err = softDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_menu", id, userIdFromContext(ctx), batch); err != nil {
 				return err
 			}
 			if _, err = dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).
-				Data(do.TenantMemberMenu{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+				Data(do.TenantMemberMenu{DeletedBy: userIdFromContext(ctx), DeleteBatchId: batch}).Update(); err != nil {
 				return err
 			}
 			if _, err = dao.TenantMemberMenu.Ctx(ctx).TX(tx).Where(do.TenantMemberMenu{Id: id, TenantId: tenantId}).Delete(); err != nil {
@@ -714,16 +721,19 @@ func (s *sMember) NoticeDelete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range uniqueInt64s(ids) {
-			recipients := dao.TenantMemberNoticeRecipient.Ctx(ctx).TX(tx).
-				Where(do.TenantMemberNoticeRecipient{TenantId: tenantId, NoticeId: id})
-			if _, err := recipients.Data(do.TenantMemberNoticeRecipient{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+			root, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
+			if err != nil {
 				return err
 			}
-			if _, err := recipients.Delete(); err != nil {
+			if root.IsEmpty() {
+				return deletedDataInputError("通知不存在")
+			}
+			batch := utility.GenID()
+			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "tenant_member_notice", id, userIdFromContext(ctx), batch); err != nil {
 				return err
 			}
 			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).
-				Data(do.TenantMemberNotice{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+				Data(do.TenantMemberNotice{DeletedBy: userIdFromContext(ctx), DeleteBatchId: batch}).Update(); err != nil {
 				return err
 			}
 			if _, err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).Delete(); err != nil {
@@ -741,7 +751,7 @@ func (s *sMember) NoticeStatus(ctx context.Context, id int64, status int) error 
 	tenantId := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		var notice entity.TenantMemberNotice
-		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).Scan(&notice); err != nil && !isNoRowsError(err) {
+		if err := dao.TenantMemberNotice.Ctx(ctx).TX(tx).Where(do.TenantMemberNotice{Id: id, TenantId: tenantId}).LockUpdate().Scan(&notice); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if notice.Id == 0 {
@@ -1048,10 +1058,10 @@ func (s *sMember) PortalMenus(ctx context.Context, auth model.MemberPortalAuthen
 		var rows []entity.TenantMemberMenu
 		query := dao.TenantMemberMenu.Ctx(ctx).TX(tx).As("menu").Where("menu.tenant_id", auth.TenantId).Where("menu.status", 1)
 		if member.GroupId > 0 {
-			query = query.Where(`NOT EXISTS (SELECT 1 FROM tenant_member_group_menu any_map WHERE any_map.tenant_id=menu.tenant_id AND any_map.menu_id=menu.id)
-				OR EXISTS (SELECT 1 FROM tenant_member_group_menu own_map WHERE own_map.tenant_id=menu.tenant_id AND own_map.menu_id=menu.id AND own_map.group_id=?)`, member.GroupId)
+			query = query.Where(`NOT EXISTS (SELECT 1 FROM tenant_member_group_menu any_map WHERE any_map.tenant_id=menu.tenant_id AND any_map.menu_id=menu.id AND any_map.deleted_at IS NULL)
+				OR EXISTS (SELECT 1 FROM tenant_member_group_menu own_map WHERE own_map.tenant_id=menu.tenant_id AND own_map.menu_id=menu.id AND own_map.deleted_at IS NULL AND own_map.group_id=?)`, member.GroupId)
 		} else {
-			query = query.Where("NOT EXISTS (SELECT 1 FROM tenant_member_group_menu map WHERE map.tenant_id=menu.tenant_id AND map.menu_id=menu.id)")
+			query = query.Where("NOT EXISTS (SELECT 1 FROM tenant_member_group_menu map WHERE map.tenant_id=menu.tenant_id AND map.menu_id=menu.id AND map.deleted_at IS NULL)")
 		}
 		if err = query.Order("menu.sort ASC,menu.id ASC").Scan(&rows); err != nil {
 			return err

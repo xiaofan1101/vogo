@@ -36,6 +36,7 @@ import {
   setConfigItemStatusApi,
   syncConfigItemsApi,
 } from '#/api/config-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -741,808 +742,831 @@ async function saveShared() {
 
 watch(routeAppId, syncWorkspaceFromRoute);
 onMounted(refreshAll);
+
+function handleDataViewChange() {
+  clearAppBatchSelection();
+  clearItemBatchSelection();
+}
 </script>
 
 <template>
-  <div class="config-workbench p-4">
-    <section v-if="!selectedApp" class="app-catalog">
-      <header class="catalog-heading">
-        <div>
-          <h2>{{ $t('config-center.config.applications') }}</h2>
-          <span>{{ $t('config-center.config.applicationTotal', { total: apps.length }) }}</span>
-        </div>
-        <div class="catalog-actions">
-          <a-button
-            :loading="loading"
-            :title="$t('config-center.config.refreshApplications')"
-            @click="refreshAll"
-          >
-            <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-</a-button><a-button type="primary" @click="openApp()">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createApplication') }}
-          </a-button>
-        </div>
-      </header>
-
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="config-center:app:manage"
-        :loading-action="appBatchLoadingAction"
-        :selected-count="appBatchSelectedRowKeys.length"
-        status-access-code="config-center:app:manage"
-        @clear="clearAppBatchSelection"
-        @delete="handleAppBatchDelete"
-        @disable="handleAppBatchStatus(false)"
-        @enable="handleAppBatchStatus(true)"
-      />
-      <a-table
-        v-if="apps.length > 0 || loading"
-        :columns="appColumns"
-        :custom-row="appRowProps"
-        :data-source="apps"
-        :loading="loading"
-        :pagination="{ pageSize: 15, showSizeChanger: false }"
-        :row-selection="appBatchRowSelection"
-        row-key="id"
-        :scroll="{ x: 'max-content' }"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'name'">
-            <strong>{{ record.name }}</strong>
-          </template>
-          <template v-else-if="column.dataIndex === 'appId'">
-            <span class="font-mono">{{ record.appId }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'config-center:app:manage'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => changeAppStatus(record, checked)"
-            />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <div class="app-row-actions">
-              <a-button size="small" type="link" @click.stop="enterApp(record)">
-                {{ $t('config-center.config.enterConfiguration') }}
-              </a-button>
-              <a-button size="small" type="link" @click.stop="openApp(record)">
-                {{ $t('config-center.common.edit') }}
-              </a-button>
-              <a-button danger size="small" type="link" @click.stop="removeApp(record)">
-                {{ $t('config-center.common.delete') }}
-              </a-button>
-            </div>
-          </template>
-        </template>
-      </a-table>
-      <div v-else class="guided-empty app-empty">
-        <a-empty :description="$t('config-center.config.noApplications')">
-          <a-button type="primary" @click="openApp()">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createFirstApplication') }}
-          </a-button>
-        </a-empty>
-      </div>
-    </section>
-
-    <section v-else class="app-workspace">
-      <header class="workspace-heading">
-        <div class="app-identity">
-          <a-button
-            :title="$t('config-center.config.backToApplications')"
-            type="text"
-            @click="showAppList"
-          >
-            <template #icon><IconifyIcon icon="lucide:arrow-left" /></template>
-          </a-button>
+  <BusinessDataView
+    resource="config-center:app"
+    :resources="[
+      'config-center:app',
+      'config-center:environment',
+      'config-center:cluster',
+      'config-center:namespace',
+      'config-center:link',
+      'config-center:item',
+    ]"
+    @restored="refreshAll"
+    @change="handleDataViewChange"
+  >
+    <div class="config-workbench p-4">
+      <section v-if="!selectedApp" class="app-catalog">
+        <header class="catalog-heading">
           <div>
-            <div class="app-title">
-              <h2>{{ selectedApp.name }}</h2>
-              <a-tag color="blue">{{ selectedApp.appId }}</a-tag>
-            </div>
-            <span>{{ selectedApp.owner || $t('config-center.config.ownerNotSet') }}</span>
+            <h2>{{ $t('config-center.config.applications') }}</h2>
+            <span>{{ $t('config-center.config.applicationTotal', { total: apps.length }) }}</span>
           </div>
-        </div>
-        <div class="workspace-actions">
-          <a-button
-            :title="$t('config-center.config.editApplication')"
-            @click="openApp(selectedApp)"
-          >
-            <template #icon><IconifyIcon icon="lucide:pencil" /></template>
-          </a-button>
-          <a-dropdown>
-            <a-button>
-              <template #icon><IconifyIcon icon="lucide:settings-2" /></template>{{ $t('config-center.config.environmentsClusters') }}
+          <div class="catalog-actions">
+            <a-button
+              :loading="loading"
+              :title="$t('config-center.config.refreshApplications')"
+              @click="refreshAll"
+            >
+              <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
+</a-button><a-button type="primary" @click="openApp()">
+              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createApplication') }}
             </a-button>
-            <template #overlay>
-              <a-menu>
-                <a-menu-item @click="openEnvironment()">
-                  {{ $t('config-center.config.createEnvironment') }}
-                </a-menu-item>
-                <a-menu-item
-                  :disabled="!selectedEnvironment"
-                  @click="openEnvironment(selectedEnvironment)"
-                >
-                  {{ $t('config-center.config.editCurrentEnvironment') }}
-                </a-menu-item>
-                <a-menu-item danger :disabled="!selectedEnvironment" @click="removeEnvironment">
-                  {{ $t('config-center.config.deleteCurrentEnvironment') }}
-                </a-menu-item>
-                <a-menu-divider />
-                <a-menu-item :disabled="!selectedEnvironment" @click="openCluster()">
-                  {{ $t('config-center.config.createCluster') }}
-                </a-menu-item>
-                <a-menu-item :disabled="!selectedCluster" @click="openCluster(selectedCluster)">
-                  {{ $t('config-center.config.editCurrentCluster') }}
-                </a-menu-item>
-                <a-menu-item danger :disabled="!selectedCluster" @click="removeCluster">
-                  {{ $t('config-center.config.deleteCurrentCluster') }}
-                </a-menu-item>
-              </a-menu>
-            </template>
-          </a-dropdown>
-          <a-button
-            :loading="loading"
-            :title="$t('config-center.config.refreshCurrentApplication')"
-            @click="refreshAll"
-          >
-            <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-          </a-button>
-        </div>
-      </header>
+          </div>
+        </header>
 
-      <div class="context-toolbar">
-        <div class="environment-context">
-          <span class="context-label">{{ $t('config-center.common.environment') }}</span>
-          <a-segmented
-            v-if="environments.length > 0"
-            v-model:value="selectedEnvironmentId"
-            :options="environments.map((item) => ({ label: item.code, value: item.id }))"
-            @change="handleEnvironmentChange"
-          />
-          <span v-else class="context-missing">{{ $t('config-center.common.notCreated') }}</span>
-        </div>
-        <div class="cluster-context">
-          <span class="context-label">{{ $t('config-center.common.cluster') }}</span>
-          <a-select
-            v-model:value="selectedClusterId"
-            class="cluster-selector"
-            :placeholder="$t('config-center.config.selectCluster')"
-            :options="clusters.map((item) => ({ label: item.name, value: item.id }))"
-            @change="handleClusterChange"
-          />
-        </div>
-        <a-input-search
-          v-model:value="keyword"
-          class="search"
-          :disabled="!selectedCluster"
-          :placeholder="$t('config-center.config.searchPlaceholder')"
-          @search="handleSearch"
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="config-center:app:manage"
+          :loading-action="appBatchLoadingAction"
+          :selected-count="appBatchSelectedRowKeys.length"
+          status-access-code="config-center:app:manage"
+          @clear="clearAppBatchSelection"
+          @delete="handleAppBatchDelete"
+          @disable="handleAppBatchStatus(false)"
+          @enable="handleAppBatchStatus(true)"
         />
-        <div class="config-actions">
-          <a-button
-            :disabled="!selectedNamespace"
-            :title="$t('config-center.config.exportConfiguration')"
-            @click="handleExport"
-          >
-            <template #icon><IconifyIcon icon="lucide:download" /></template>
-          </a-button>
-          <a-button
-            :disabled="!selectedNamespace"
-            :title="$t('config-center.config.importConfiguration')"
-            @click="importOpen = true"
-          >
-            <template #icon><IconifyIcon icon="lucide:upload" /></template>
-          </a-button>
-          <a-button :disabled="!selectedNamespace" type="primary" @click="publishOpen = true">
-            <template #icon><IconifyIcon icon="lucide:rocket" /></template>{{ $t('config-center.config.publish') }}
-          </a-button>
+        <a-table
+          v-if="apps.length > 0 || loading"
+          :columns="appColumns"
+          :custom-row="appRowProps"
+          :data-source="apps"
+          :loading="loading"
+          :pagination="{ pageSize: 15, showSizeChanger: false }"
+          :row-selection="appBatchRowSelection"
+          row-key="id"
+          :scroll="{ x: 'max-content' }"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'name'">
+              <strong>{{ record.name }}</strong>
+            </template>
+            <template v-else-if="column.dataIndex === 'appId'">
+              <span class="font-mono">{{ record.appId }}</span>
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'config-center:app:manage'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => changeAppStatus(record, checked)"
+              />
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <div class="app-row-actions">
+                <a-button size="small" type="link" @click.stop="enterApp(record)">
+                  {{ $t('config-center.config.enterConfiguration') }}
+                </a-button>
+                <a-button size="small" type="link" @click.stop="openApp(record)">
+                  {{ $t('config-center.common.edit') }}
+                </a-button>
+                <a-button danger size="small" type="link" @click.stop="removeApp(record)">
+                  {{ $t('config-center.common.delete') }}
+                </a-button>
+              </div>
+            </template>
+          </template>
+        </a-table>
+        <div v-else class="guided-empty app-empty">
+          <a-empty :description="$t('config-center.config.noApplications')">
+            <a-button type="primary" @click="openApp()">
+              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createFirstApplication') }}
+            </a-button>
+          </a-empty>
         </div>
-      </div>
+      </section>
 
-      <div v-if="!selectedEnvironment" class="guided-empty hierarchy-empty">
-        <a-empty :description="$t('config-center.config.noEnvironments')">
-          <a-button type="primary" @click="openEnvironment()">
-            {{ $t('config-center.config.createEnvironment') }}
-          </a-button>
-        </a-empty>
-      </div>
-      <div v-else-if="!selectedCluster" class="guided-empty hierarchy-empty">
-        <a-empty :description="$t('config-center.config.noClusters')">
-          <a-button type="primary" @click="openCluster()">
-            {{ $t('config-center.config.createCluster') }}
-          </a-button>
-        </a-empty>
-      </div>
-
-      <main v-else class="config-main">
-        <aside class="namespace-pane">
-          <div class="pane-heading">
-            <span>{{ $t('config-center.common.namespace') }}</span>
-            <div class="pane-actions">
-              <a-button
-                size="small"
-                :title="$t('config-center.config.linkSharedNamespaceTip')"
-                type="text"
-                @click="openShared"
-              >
-                <template #icon><IconifyIcon icon="lucide:link" /></template>
-              </a-button>
-              <a-button
-                :disabled="!selectedCluster"
-                size="small"
-                type="link"
-                @click="openNamespace()"
-              >
-                <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createNamespace') }}
-              </a-button>
+      <section v-else class="app-workspace">
+        <header class="workspace-heading">
+          <div class="app-identity">
+            <a-button
+              :title="$t('config-center.config.backToApplications')"
+              type="text"
+              @click="showAppList"
+            >
+              <template #icon><IconifyIcon icon="lucide:arrow-left" /></template>
+            </a-button>
+            <div>
+              <div class="app-title">
+                <h2>{{ selectedApp.name }}</h2>
+                <a-tag color="blue">{{ selectedApp.appId }}</a-tag>
+              </div>
+              <span>{{ selectedApp.owner || $t('config-center.config.ownerNotSet') }}</span>
             </div>
           </div>
-          <div class="namespace-list">
-            <button
-              v-for="namespace in namespaces"
-              :key="namespace.id"
-              class="namespace-row"
-              :class="{ active: namespace.id === selectedNamespaceId }"
-              @click="handleNamespaceChange(namespace.id)"
+          <div class="workspace-actions">
+            <a-button
+              :title="$t('config-center.config.editApplication')"
+              @click="openApp(selectedApp)"
             >
-              <span class="namespace-name">
-                <IconifyIcon icon="lucide:file-cog" />{{ namespace.name }}
-              </span>
-              <span class="namespace-meta">
-                v{{ namespace.publishedVersion }}<i v-if="namespace.hasDraftChanges"></i>
-              </span>
-            </button>
-            <button
-              v-for="link in links"
-              :key="`link-${link.id}`"
-              class="namespace-row shared"
-              disabled
+              <template #icon><IconifyIcon icon="lucide:pencil" /></template>
+            </a-button>
+            <a-dropdown>
+              <a-button>
+                <template #icon><IconifyIcon icon="lucide:settings-2" /></template>{{ $t('config-center.config.environmentsClusters') }}
+              </a-button>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item @click="openEnvironment()">
+                    {{ $t('config-center.config.createEnvironment') }}
+                  </a-menu-item>
+                  <a-menu-item
+                    :disabled="!selectedEnvironment"
+                    @click="openEnvironment(selectedEnvironment)"
+                  >
+                    {{ $t('config-center.config.editCurrentEnvironment') }}
+                  </a-menu-item>
+                  <a-menu-item danger :disabled="!selectedEnvironment" @click="removeEnvironment">
+                    {{ $t('config-center.config.deleteCurrentEnvironment') }}
+                  </a-menu-item>
+                  <a-menu-divider />
+                  <a-menu-item :disabled="!selectedEnvironment" @click="openCluster()">
+                    {{ $t('config-center.config.createCluster') }}
+                  </a-menu-item>
+                  <a-menu-item :disabled="!selectedCluster" @click="openCluster(selectedCluster)">
+                    {{ $t('config-center.config.editCurrentCluster') }}
+                  </a-menu-item>
+                  <a-menu-item danger :disabled="!selectedCluster" @click="removeCluster">
+                    {{ $t('config-center.config.deleteCurrentCluster') }}
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+            <a-button
+              :loading="loading"
+              :title="$t('config-center.config.refreshCurrentApplication')"
+              @click="refreshAll"
             >
-              <span class="namespace-name">
-                <IconifyIcon icon="lucide:link-2" />{{ link.namespaceName }}
-              </span>
-              <span class="namespace-meta">{{ $t('config-center.common.shared') }}</span>
-            </button>
-            <div v-if="namespaces.length === 0 && !loading" class="namespace-empty">
-              <a-empty :description="$t('config-center.config.noNamespaces')">
+              <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
+            </a-button>
+          </div>
+        </header>
+
+        <div class="context-toolbar">
+          <div class="environment-context">
+            <span class="context-label">{{ $t('config-center.common.environment') }}</span>
+            <a-segmented
+              v-if="environments.length > 0"
+              v-model:value="selectedEnvironmentId"
+              :options="environments.map((item) => ({ label: item.code, value: item.id }))"
+              @change="handleEnvironmentChange"
+            />
+            <span v-else class="context-missing">{{ $t('config-center.common.notCreated') }}</span>
+          </div>
+          <div class="cluster-context">
+            <span class="context-label">{{ $t('config-center.common.cluster') }}</span>
+            <a-select
+              v-model:value="selectedClusterId"
+              class="cluster-selector"
+              :placeholder="$t('config-center.config.selectCluster')"
+              :options="clusters.map((item) => ({ label: item.name, value: item.id }))"
+              @change="handleClusterChange"
+            />
+          </div>
+          <a-input-search
+            v-model:value="keyword"
+            class="search"
+            :disabled="!selectedCluster"
+            :placeholder="$t('config-center.config.searchPlaceholder')"
+            @search="handleSearch"
+          />
+          <div class="config-actions">
+            <a-button
+              :disabled="!selectedNamespace"
+              :title="$t('config-center.config.exportConfiguration')"
+              @click="handleExport"
+            >
+              <template #icon><IconifyIcon icon="lucide:download" /></template>
+            </a-button>
+            <a-button
+              :disabled="!selectedNamespace"
+              :title="$t('config-center.config.importConfiguration')"
+              @click="importOpen = true"
+            >
+              <template #icon><IconifyIcon icon="lucide:upload" /></template>
+            </a-button>
+            <a-button :disabled="!selectedNamespace" type="primary" @click="publishOpen = true">
+              <template #icon><IconifyIcon icon="lucide:rocket" /></template>{{ $t('config-center.config.publish') }}
+            </a-button>
+          </div>
+        </div>
+
+        <div v-if="!selectedEnvironment" class="guided-empty hierarchy-empty">
+          <a-empty :description="$t('config-center.config.noEnvironments')">
+            <a-button type="primary" @click="openEnvironment()">
+              {{ $t('config-center.config.createEnvironment') }}
+            </a-button>
+          </a-empty>
+        </div>
+        <div v-else-if="!selectedCluster" class="guided-empty hierarchy-empty">
+          <a-empty :description="$t('config-center.config.noClusters')">
+            <a-button type="primary" @click="openCluster()">
+              {{ $t('config-center.config.createCluster') }}
+            </a-button>
+          </a-empty>
+        </div>
+
+        <main v-else class="config-main">
+          <aside class="namespace-pane">
+            <div class="pane-heading">
+              <span>{{ $t('config-center.common.namespace') }}</span>
+              <div class="pane-actions">
+                <a-button
+                  size="small"
+                  :title="$t('config-center.config.linkSharedNamespaceTip')"
+                  type="text"
+                  @click="openShared"
+                >
+                  <template #icon><IconifyIcon icon="lucide:link" /></template>
+                </a-button>
                 <a-button
                   :disabled="!selectedCluster"
                   size="small"
-                  type="primary"
+                  type="link"
                   @click="openNamespace()"
                 >
-                  {{ $t('config-center.config.createFirstNamespace') }}
+                  <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createNamespace') }}
                 </a-button>
-              </a-empty>
+              </div>
             </div>
-          </div>
-        </aside>
-
-        <section class="config-content">
-          <div v-if="loading && !selectedNamespace" class="workspace-loading">
-            <a-spin />
-          </div>
-          <template v-else-if="selectedNamespace">
-            <div class="content-heading">
-              <div>
-                <div class="title-line">
-                  <strong>{{ selectedNamespace.name }}</strong>
-                  <a-tag color="blue">{{ selectedNamespace.format }}</a-tag>
-                  <a-tag v-if="selectedNamespace.isPublic" color="cyan">
-                    {{ $t('config-center.common.shared') }}
-                  </a-tag>
-                  <a-tag v-if="hasDraftChanges" color="orange">
-                    {{ $t('config-center.config.unpublishedChanges') }}
-                  </a-tag>
-                </div>
-                <span class="content-path">
-                  {{ selectedEnvironment.code }} / {{ selectedCluster.code }}
+            <div class="namespace-list">
+              <button
+                v-for="namespace in namespaces"
+                :key="namespace.id"
+                class="namespace-row"
+                :class="{ active: namespace.id === selectedNamespaceId }"
+                @click="handleNamespaceChange(namespace.id)"
+              >
+                <span class="namespace-name">
+                  <IconifyIcon icon="lucide:file-cog" />{{ namespace.name }}
                 </span>
-              </div>
-              <div class="content-actions">
-                <a-button
-                  size="small"
-                  :title="$t('config-center.config.editNamespace')"
-                  @click="openNamespace(selectedNamespace)"
-                >
-                  <template #icon><IconifyIcon icon="lucide:pencil" /></template>
-                </a-button>
-                <a-button
-                  class="delete-namespace-action"
-                  danger
-                  size="small"
-                  @click="removeNamespace"
-                >
-                  <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
-                </a-button>
-                <a-button :disabled="items.length === 0" size="small" @click="openSync">
-                  <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
-                </a-button>
-                <a-button size="small" type="primary" @click="openItem()">
-                  <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
-                </a-button>
+                <span class="namespace-meta">
+                  v{{ namespace.publishedVersion }}<i v-if="namespace.hasDraftChanges"></i>
+                </span>
+              </button>
+              <button
+                v-for="link in links"
+                :key="`link-${link.id}`"
+                class="namespace-row shared"
+                disabled
+              >
+                <span class="namespace-name">
+                  <IconifyIcon icon="lucide:link-2" />{{ link.namespaceName }}
+                </span>
+                <span class="namespace-meta">{{ $t('config-center.common.shared') }}</span>
+              </button>
+              <div v-if="namespaces.length === 0 && !loading" class="namespace-empty">
+                <a-empty :description="$t('config-center.config.noNamespaces')">
+                  <a-button
+                    :disabled="!selectedCluster"
+                    size="small"
+                    type="primary"
+                    @click="openNamespace()"
+                  >
+                    {{ $t('config-center.config.createFirstNamespace') }}
+                  </a-button>
+                </a-empty>
               </div>
             </div>
-            <TableBatchActions
-              allow-delete
-              allow-status
-              delete-access-code="config-center:item:edit"
-              :loading-action="itemBatchLoadingAction"
-              :selected-count="selectedRowKeys.length"
-              status-access-code="config-center:item:edit"
-              @clear="clearItemBatchSelection"
-              @delete="handleItemBatchDelete"
-              @disable="handleItemBatchStatus(false)"
-              @enable="handleItemBatchStatus(true)"
-            />
-            <a-table
-              v-if="items.length > 0 || loading"
-              :columns="itemColumns"
-              :data-source="items"
-              :loading="loading"
-              :pagination="false"
-              :row-selection="itemBatchRowSelection"
-              row-key="id"
-              size="small"
-              :scroll="{ x: 'max-content', y: 'calc(100vh - 320px)' }"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.dataIndex === 'key'">
-                  <span class="font-mono">{{ record.key }}</span>
-                  <IconifyIcon
-                    v-if="record.isSecret"
-                    class="ml-2 text-orange-500"
-                    icon="lucide:lock-keyhole"
-                  />
-                </template>
-                <template v-else-if="column.dataIndex === 'value'">
-                  <span class="config-value" :class="{ secret: record.isSecret }">
-                    {{ record.value || '-' }}
+          </aside>
+
+          <section class="config-content">
+            <div v-if="loading && !selectedNamespace" class="workspace-loading">
+              <a-spin />
+            </div>
+            <template v-else-if="selectedNamespace">
+              <div class="content-heading">
+                <div>
+                  <div class="title-line">
+                    <strong>{{ selectedNamespace.name }}</strong>
+                    <a-tag color="blue">{{ selectedNamespace.format }}</a-tag>
+                    <a-tag v-if="selectedNamespace.isPublic" color="cyan">
+                      {{ $t('config-center.common.shared') }}
+                    </a-tag>
+                    <a-tag v-if="hasDraftChanges" color="orange">
+                      {{ $t('config-center.config.unpublishedChanges') }}
+                    </a-tag>
+                  </div>
+                  <span class="content-path">
+                    {{ selectedEnvironment.code }} / {{ selectedCluster.code }}
                   </span>
-                </template>
-                <template v-else-if="column.dataIndex === 'changeType'">
-                  <a-tag
-                    v-if="record.changeType !== 'none'"
-                    :color="record.changeType === 'added' ? 'green' : 'orange'"
+                </div>
+                <div class="content-actions">
+                  <a-button
+                    size="small"
+                    :title="$t('config-center.config.editNamespace')"
+                    @click="openNamespace(selectedNamespace)"
                   >
-                    {{
-                      record.changeType === 'added'
-                        ? $t('config-center.common.added')
-                        : $t('config-center.common.modified')
-                    }}
-                  </a-tag>
-                  <span v-else>-</span>
-                </template>
-                <template v-else-if="column.dataIndex === 'status'">
-                  <TableStatusSwitch
-                    v-access:code="'config-center:item:edit'"
-                    :checked="record.status === 1"
-                    :request="(checked: boolean) => changeItemStatus(record, checked)"
-                  />
-                </template>
-                <template v-else-if="column.key === 'action'">
-                  <a-button size="small" type="link" @click="openItem(record)">
-                    {{ $t('config-center.common.edit') }}
+                    <template #icon><IconifyIcon icon="lucide:pencil" /></template>
                   </a-button>
+                  <a-button
+                    class="delete-namespace-action"
+                    danger
+                    size="small"
+                    @click="removeNamespace"
+                  >
+                    <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
+                  </a-button>
+                  <a-button :disabled="items.length === 0" size="small" @click="openSync">
+                    <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
+                  </a-button>
+                  <a-button size="small" type="primary" @click="openItem()">
+                    <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
+                  </a-button>
+                </div>
+              </div>
+              <TableBatchActions
+                allow-delete
+                allow-status
+                delete-access-code="config-center:item:edit"
+                :loading-action="itemBatchLoadingAction"
+                :selected-count="selectedRowKeys.length"
+                status-access-code="config-center:item:edit"
+                @clear="clearItemBatchSelection"
+                @delete="handleItemBatchDelete"
+                @disable="handleItemBatchStatus(false)"
+                @enable="handleItemBatchStatus(true)"
+              />
+              <a-table
+                v-if="items.length > 0 || loading"
+                :columns="itemColumns"
+                :data-source="items"
+                :loading="loading"
+                :pagination="false"
+                :row-selection="itemBatchRowSelection"
+                row-key="id"
+                size="small"
+                :scroll="{ x: 'max-content', y: 'calc(100vh - 320px)' }"
+              >
+                <template #bodyCell="{ column, record }">
+                  <template v-if="column.dataIndex === 'key'">
+                    <span class="font-mono">{{ record.key }}</span>
+                    <IconifyIcon
+                      v-if="record.isSecret"
+                      class="ml-2 text-orange-500"
+                      icon="lucide:lock-keyhole"
+                    />
+                  </template>
+                  <template v-else-if="column.dataIndex === 'value'">
+                    <span class="config-value" :class="{ secret: record.isSecret }">
+                      {{ record.value || '-' }}
+                    </span>
+                  </template>
+                  <template v-else-if="column.dataIndex === 'changeType'">
+                    <a-tag
+                      v-if="record.changeType !== 'none'"
+                      :color="record.changeType === 'added' ? 'green' : 'orange'"
+                    >
+                      {{
+                        record.changeType === 'added'
+                          ? $t('config-center.common.added')
+                          : $t('config-center.common.modified')
+                      }}
+                    </a-tag>
+                    <span v-else>-</span>
+                  </template>
+                  <template v-else-if="column.dataIndex === 'status'">
+                    <TableStatusSwitch
+                      v-access:code="'config-center:item:edit'"
+                      :checked="record.status === 1"
+                      :request="(checked: boolean) => changeItemStatus(record, checked)"
+                    />
+                  </template>
+                  <template v-else-if="column.key === 'action'">
+                    <a-button size="small" type="link" @click="openItem(record)">
+                      {{ $t('config-center.common.edit') }}
+                    </a-button>
+                  </template>
                 </template>
-              </template>
-            </a-table>
+              </a-table>
+              <div v-else class="guided-empty config-empty">
+                <a-empty :description="$t('config-center.config.noConfigItems')">
+                  <a-button type="primary" @click="openItem()">
+                    <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.addFirstConfig') }}
+                  </a-button>
+                </a-empty>
+              </div>
+            </template>
             <div v-else class="guided-empty config-empty">
-              <a-empty :description="$t('config-center.config.noConfigItems')">
-                <a-button type="primary" @click="openItem()">
-                  <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.addFirstConfig') }}
+              <a-empty :description="$t('config-center.config.createNamespaceFirst')">
+                <a-button type="primary" @click="openNamespace()">
+                  {{ $t('config-center.config.createNamespace') }}
                 </a-button>
               </a-empty>
             </div>
-          </template>
-          <div v-else class="guided-empty config-empty">
-            <a-empty :description="$t('config-center.config.createNamespaceFirst')">
-              <a-button type="primary" @click="openNamespace()">
-                {{ $t('config-center.config.createNamespace') }}
-              </a-button>
-            </a-empty>
-          </div>
-        </section>
-      </main>
-    </section>
+          </section>
+        </main>
+      </section>
 
-    <a-modal
-      v-model:open="appOpen"
-      :confirm-loading="saving"
-      :title="
-        appForm.id
-          ? $t('config-center.config.editApplication')
-          : $t('config-center.config.createApplication')
-      "
-      @ok="saveApp"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.applicationCode')" required>
-          <a-input
-            v-model:value="appForm.appId"
-            :disabled="!!appForm.id"
-            :placeholder="$t('config-center.config.applicationCodePlaceholder')"
-          />
+      <a-modal
+        v-model:open="appOpen"
+        :confirm-loading="saving"
+        :title="
+          appForm.id
+            ? $t('config-center.config.editApplication')
+            : $t('config-center.config.createApplication')
+        "
+        @ok="saveApp"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.applicationCode')" required>
+            <a-input
+              v-model:value="appForm.appId"
+              :disabled="!!appForm.id"
+              :placeholder="$t('config-center.config.applicationCodePlaceholder')"
+            />
 </a-form-item><a-form-item :label="$t('config-center.config.applicationName')" required>
-          <a-input v-model:value="appForm.name" />
+            <a-input v-model:value="appForm.name" />
 </a-form-item><a-form-item :label="$t('config-center.config.owner')">
-          <a-input v-model:value="appForm.owner" />
+            <a-input v-model:value="appForm.owner" />
 </a-form-item><a-form-item :label="$t('config-center.common.description')">
-          <a-textarea v-model:value="appForm.description" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="environmentOpen"
-      :confirm-loading="saving"
-      :title="
-        environmentForm.id
-          ? $t('config-center.config.editEnvironment')
-          : $t('config-center.config.createEnvironment')
-      "
-      @ok="saveEnvironment"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.environmentCode')" required>
-          <a-input
-            v-model:value="environmentForm.code"
-            :disabled="!!environmentForm.id"
-            :placeholder="$t('config-center.config.environmentCodePlaceholder')"
-          />
+            <a-textarea v-model:value="appForm.description" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="environmentOpen"
+        :confirm-loading="saving"
+        :title="
+          environmentForm.id
+            ? $t('config-center.config.editEnvironment')
+            : $t('config-center.config.createEnvironment')
+        "
+        @ok="saveEnvironment"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.environmentCode')" required>
+            <a-input
+              v-model:value="environmentForm.code"
+              :disabled="!!environmentForm.id"
+              :placeholder="$t('config-center.config.environmentCodePlaceholder')"
+            />
 </a-form-item><a-form-item :label="$t('config-center.config.environmentName')" required>
-          <a-input v-model:value="environmentForm.name" />
+            <a-input v-model:value="environmentForm.name" />
 </a-form-item><a-form-item :label="$t('config-center.config.releaseApproval')">
-          <a-switch v-model:checked="environmentForm.requireApproval" /><span
-            class="ml-2 text-gray-500"
-            >{{ $t('config-center.config.releaseApprovalTip') }}</span>
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="clusterOpen"
-      :confirm-loading="saving"
-      :title="
-        clusterForm.id
-          ? $t('config-center.config.editCluster')
-          : $t('config-center.config.createCluster')
-      "
-      @ok="saveCluster"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.clusterCode')" required>
-          <a-input
-            v-model:value="clusterForm.code"
-            :disabled="!!clusterForm.id"
-            :placeholder="$t('config-center.config.clusterCodePlaceholder')"
-          />
+            <a-switch v-model:checked="environmentForm.requireApproval" /><span
+              class="ml-2 text-gray-500"
+              >{{ $t('config-center.config.releaseApprovalTip') }}</span>
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="clusterOpen"
+        :confirm-loading="saving"
+        :title="
+          clusterForm.id
+            ? $t('config-center.config.editCluster')
+            : $t('config-center.config.createCluster')
+        "
+        @ok="saveCluster"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.clusterCode')" required>
+            <a-input
+              v-model:value="clusterForm.code"
+              :disabled="!!clusterForm.id"
+              :placeholder="$t('config-center.config.clusterCodePlaceholder')"
+            />
 </a-form-item><a-form-item :label="$t('config-center.config.clusterName')" required>
-          <a-input v-model:value="clusterForm.name" />
+            <a-input v-model:value="clusterForm.name" />
 </a-form-item><a-form-item :label="$t('config-center.common.dataCenter')">
-          <a-input
-            v-model:value="clusterForm.dataCenter"
-            :disabled="!!clusterForm.id"
-            :placeholder="$t('config-center.config.dataCenterPlaceholder')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="namespaceOpen"
-      :confirm-loading="saving"
-      :title="
-        namespaceForm.id
-          ? $t('config-center.config.editNamespace')
-          : $t('config-center.config.createNamespace')
-      "
-      @ok="saveNamespace"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.location')">
-          <a-input :value="namespaceParentLabel" disabled />
+            <a-input
+              v-model:value="clusterForm.dataCenter"
+              :disabled="!!clusterForm.id"
+              :placeholder="$t('config-center.config.dataCenterPlaceholder')"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="namespaceOpen"
+        :confirm-loading="saving"
+        :title="
+          namespaceForm.id
+            ? $t('config-center.config.editNamespace')
+            : $t('config-center.config.createNamespace')
+        "
+        @ok="saveNamespace"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.location')">
+            <a-input :value="namespaceParentLabel" disabled />
 </a-form-item><a-form-item :label="$t('config-center.common.name')" required>
-          <a-input
-            v-model:value="namespaceForm.name"
-            :disabled="!!namespaceForm.id"
-            :placeholder="$t('config-center.config.namespaceNamePlaceholder')"
-          />
+            <a-input
+              v-model:value="namespaceForm.name"
+              :disabled="!!namespaceForm.id"
+              :placeholder="$t('config-center.config.namespaceNamePlaceholder')"
+            />
 </a-form-item><a-form-item :label="$t('config-center.config.format')">
-          <a-select
-            v-model:value="namespaceForm.format"
-            :disabled="!!namespaceForm.id"
-            :options="
-              ['properties', 'json', 'yaml', 'xml', 'text'].map((value) => ({
-                label: value,
-                value,
-              }))
-            "
-          />
-</a-form-item><a-form-item :label="$t('config-center.config.tenantShared')">
-          <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ml-2 text-gray-500">{{
-            $t('config-center.config.tenantSharedTip')
-          }}</span>
-</a-form-item><a-form-item :label="$t('config-center.common.remark')">
-          <a-textarea v-model:value="namespaceForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="itemOpen"
-      :confirm-loading="saving"
-      :title="
-        itemForm.id
-          ? $t('config-center.config.editConfigItem')
-          : $t('config-center.config.createConfigItem')
-      "
-      width="720px"
-      @ok="saveItem"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.configKey')" required>
-          <a-input
-            v-model:value="itemForm.key"
-            :disabled="selectedNamespace?.format !== 'properties' || !!itemForm.id"
-          />
-        </a-form-item>
-        <div class="form-grid">
-          <a-form-item :label="$t('config-center.config.valueType')">
             <a-select
-              v-model:value="itemForm.valueType"
+              v-model:value="namespaceForm.format"
+              :disabled="!!namespaceForm.id"
               :options="
-                ['string', 'number', 'boolean', 'json', 'text'].map((value) => ({
+                ['properties', 'json', 'yaml', 'xml', 'text'].map((value) => ({
                   label: value,
                   value,
                 }))
               "
             />
-</a-form-item><a-form-item :label="$t('config-center.config.secretConfig')">
-            <a-switch v-model:checked="itemForm.isSecret" /><span class="ml-2 text-gray-500">{{
-              $t('config-center.config.encryptedStorage')
+</a-form-item><a-form-item :label="$t('config-center.config.tenantShared')">
+            <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ml-2 text-gray-500">{{
+              $t('config-center.config.tenantSharedTip')
             }}</span>
-          </a-form-item>
-        </div>
-        <a-form-item
-          :label="$t('config-center.config.configValue')"
-          :extra="
-            itemForm.keepSecret && !itemForm.value
-              ? $t('config-center.config.keepSecretTip')
-              : undefined
-          "
-        >
-          <a-textarea
-            v-model:value="itemForm.value"
-            class="font-mono"
-            :placeholder="
-              itemForm.isSecret
-                ? $t('config-center.config.secretValuePlaceholder')
-                : $t('config-center.config.valuePlaceholder')
-            "
-            :rows="selectedNamespace?.format === 'properties' ? 6 : 14"
-          />
 </a-form-item><a-form-item :label="$t('config-center.common.remark')">
-          <a-input v-model:value="itemForm.remark" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="publishOpen"
-      :confirm-loading="saving"
-      :title="$t('config-center.config.publishConfiguration')"
-      @ok="handlePublish"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.releaseTitle')" required>
-          <a-input v-model:value="publishForm.title" />
-</a-form-item><a-form-item :label="$t('config-center.config.releaseMethod')">
-          <a-radio-group v-model:value="publishForm.releaseType" option-type="button">
-            <a-radio-button value="normal">
-              {{ $t('config-center.config.fullRelease') }}
-</a-radio-button><a-radio-button
-              :disabled="
-                !selectedNamespace?.currentReleaseId || selectedNamespace?.currentReleaseId === '0'
-              "
-              value="gray"
-            >
-              {{ $t('config-center.config.grayRelease') }}
-            </a-radio-button>
-          </a-radio-group>
-</a-form-item><template v-if="publishForm.releaseType === 'gray'">
-          <a-form-item :label="$t('config-center.common.clientIp')">
-            <a-textarea
-              v-model:value="publishForm.ips"
-              :rows="3"
-              :placeholder="$t('config-center.config.clientIpPlaceholder')"
+            <a-textarea v-model:value="namespaceForm.remark" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="itemOpen"
+        :confirm-loading="saving"
+        :title="
+          itemForm.id
+            ? $t('config-center.config.editConfigItem')
+            : $t('config-center.config.createConfigItem')
+        "
+        width="720px"
+        @ok="saveItem"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.configKey')" required>
+            <a-input
+              v-model:value="itemForm.key"
+              :disabled="selectedNamespace?.format !== 'properties' || !!itemForm.id"
             />
           </a-form-item>
           <div class="form-grid">
-            <a-form-item :label="$t('config-center.config.labelName')">
-              <a-input
-                v-model:value="publishForm.labelKey"
-                :placeholder="$t('config-center.config.labelNamePlaceholder')"
+            <a-form-item :label="$t('config-center.config.valueType')">
+              <a-select
+                v-model:value="itemForm.valueType"
+                :options="
+                  ['string', 'number', 'boolean', 'json', 'text'].map((value) => ({
+                    label: value,
+                    value,
+                  }))
+                "
               />
-</a-form-item><a-form-item :label="$t('config-center.config.labelValue')">
-              <a-input
-                v-model:value="publishForm.labelValues"
-                :placeholder="$t('config-center.config.labelValuesPlaceholder')"
-              />
+</a-form-item><a-form-item :label="$t('config-center.config.secretConfig')">
+              <a-switch v-model:checked="itemForm.isSecret" /><span class="ml-2 text-gray-500">{{
+                $t('config-center.config.encryptedStorage')
+              }}</span>
             </a-form-item>
           </div>
-</template><a-form-item :label="$t('config-center.releases.releaseNotes')">
-          <a-textarea v-model:value="publishForm.comment" :rows="3" />
-</a-form-item><a-alert
-          v-if="selectedEnvironment?.requireApproval"
-          show-icon
-          type="warning"
-          :message="$t('config-center.config.approvalRequiredTip')"
-        />
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="syncOpen"
-      :body-style="{ maxHeight: 'calc(100vh - 240px)', overflowY: 'auto' }"
-      :confirm-loading="saving"
-      :title="$t('config-center.config.syncConfiguration')"
-      width="680px"
-      @ok="handleSync"
-    >
-      <a-alert
-        class="mb-4"
-        :description="$t('config-center.config.syncDescription')"
-        :message="$t('config-center.config.syncDraftOnly')"
-        show-icon
-        type="info"
-      />
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.sourceLocation')">
-          <a-input :value="`${namespaceParentLabel} / ${selectedNamespace?.name ?? ''}`" disabled />
-        </a-form-item>
-        <a-form-item :label="$t('config-center.config.targetEnvironment')" required>
-          <a-spin :spinning="syncTargetsLoading">
-            <a-checkbox-group v-model:value="syncForm.targetClusterIds" class="sync-target-list">
-              <div
-                v-for="target in syncTargets"
-                :key="target.environmentId"
-                class="sync-target-row"
-              >
-                <a-checkbox
-                  :disabled="!target.available"
-                  :value="target.clusterId || `environment-${target.environmentId}`"
-                >
-                  <span class="sync-target-title">
-                    {{ target.environmentCode }} / {{ target.clusterName || target.clusterCode }}
-                  </span>
-                </a-checkbox>
-                <span class="sync-target-detail">
-                  <template v-if="target.available">
-                    {{
-                      target.namespaceExists
-                        ? $t('config-center.config.updateExistingNamespace', {
-                            name: selectedNamespace?.name,
-                          })
-                        : $t('config-center.config.createNamespaceAutomatically', {
-                            name: selectedNamespace?.name,
-                          })
-                    }}
-                    <template v-if="target.dataCenter"> · {{ target.dataCenter }}</template>
-                  </template>
-                  <template v-else>{{ target.unavailableReason }}</template>
-                </span>
-              </div>
-            </a-checkbox-group>
-            <a-empty
-              v-if="!syncTargetsLoading && syncTargets.length === 0"
-              :description="$t('config-center.config.noOtherEnvironments')"
-            />
-          </a-spin>
-        </a-form-item>
-        <a-form-item :label="$t('config-center.config.syncScope')">
-          <a-radio-group v-model:value="syncForm.itemRange">
-            <a-radio value="all">
-              {{ $t('config-center.config.allConfigs', { total: items.length }) }}
-            </a-radio>
-            <a-radio :disabled="selectedRowKeys.length === 0" value="selected">
-              {{ $t('config-center.config.selectedConfigs', { total: selectedRowKeys.length }) }}
-            </a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item :label="$t('config-center.config.duplicateHandling')">
-          <a-radio-group v-model:value="syncForm.strategy">
-            <a-radio value="cover">{{ $t('config-center.config.overwriteDuplicates') }}</a-radio>
-            <a-radio value="ignore">{{ $t('config-center.config.keepDuplicates') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal
-      v-model:open="importOpen"
-      :title="$t('config-center.config.importConfiguration')"
-      @ok="handleImport"
-    >
-      <a-alert
-        class="mb-3"
-        :message="$t('config-center.config.importTip')"
-        show-icon
-        type="info"
-      /><a-textarea
-        v-model:value="importText"
-        class="font-mono"
-        :rows="12"
-        placeholder="[{&quot;key&quot;:&quot;timeout&quot;,&quot;value&quot;:&quot;3000&quot;,&quot;valueType&quot;:&quot;number&quot;,&quot;isSecret&quot;:false}]"
-      /><a-checkbox v-model:checked="importReplace" class="mt-3">
-        {{ $t('config-center.config.overwriteSameKey') }}
-      </a-checkbox>
-    </a-modal>
-    <a-modal
-      v-model:open="sharedOpen"
-      :confirm-loading="saving"
-      :title="$t('config-center.config.linkSharedNamespace')"
-      @ok="saveShared"
-    >
-      <a-alert
-        class="mb-4"
-        :description="$t('config-center.config.sharedNamespaceDescription')"
-        :message="$t('config-center.config.featureDescription')"
-        show-icon
-        type="info"
-      /><a-form layout="vertical">
-        <a-form-item :label="$t('config-center.config.sourceNamespace')" required>
-          <a-select
-            v-model:value="sharedForm.sourceNamespaceId"
-            :options="
-              publicNamespaces.map((item) => ({
-                label: `${item.sourceAppName} / ${item.sourceNamespaceName}`,
-                value: item.sourceNamespaceId,
-              }))
+          <a-form-item
+            :label="$t('config-center.config.configValue')"
+            :extra="
+              itemForm.keepSecret && !itemForm.value
+                ? $t('config-center.config.keepSecretTip')
+                : undefined
             "
-            @change="
-              (value: string) =>
-                (sharedForm.namespaceName =
-                  publicNamespaces.find((item) => item.sourceNamespaceId === value)
-                    ?.namespaceName || '')
-            "
-          />
-</a-form-item><a-form-item :label="$t('config-center.config.localAlias')" required>
-          <a-input v-model:value="sharedForm.namespaceName" />
-        </a-form-item>
-</a-form><a-divider>{{ $t('config-center.config.linked') }}</a-divider><a-list size="small" :data-source="links">
-        <template #renderItem="{ item }">
-          <a-list-item>
-            <span>{{ item.namespaceName }} ← {{ item.sourceAppName }}/{{
-                item.sourceNamespaceName
-              }}</span><a-button
-              danger
-              size="small"
-              type="link"
-              @click="
-                confirmDelete(
-                  $t('config-center.config.unlinkConfirm'),
-                  () => deleteNamespaceLinkApi(item.id),
-                  loadNamespaces,
-                )
+          >
+            <a-textarea
+              v-model:value="itemForm.value"
+              class="font-mono"
+              :placeholder="
+                itemForm.isSecret
+                  ? $t('config-center.config.secretValuePlaceholder')
+                  : $t('config-center.config.valuePlaceholder')
               "
-            >
-              {{ $t('config-center.common.delete') }}
-            </a-button>
-          </a-list-item>
-        </template>
-      </a-list>
-    </a-modal>
-    <a-modal
-      v-model:open="searchOpen"
-      :footer="null"
-      :title="$t('config-center.config.configSearch')"
-      width="900px"
-    >
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="searchColumns"
-        :data-source="searchResults"
-        :pagination="false"
-        row-key="namespaceId"
-        size="small"
-      />
-    </a-modal>
-  </div>
+              :rows="selectedNamespace?.format === 'properties' ? 6 : 14"
+            />
+</a-form-item><a-form-item :label="$t('config-center.common.remark')">
+            <a-input v-model:value="itemForm.remark" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="publishOpen"
+        :confirm-loading="saving"
+        :title="$t('config-center.config.publishConfiguration')"
+        @ok="handlePublish"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.releaseTitle')" required>
+            <a-input v-model:value="publishForm.title" />
+</a-form-item><a-form-item :label="$t('config-center.config.releaseMethod')">
+            <a-radio-group v-model:value="publishForm.releaseType" option-type="button">
+              <a-radio-button value="normal">
+                {{ $t('config-center.config.fullRelease') }}
+</a-radio-button><a-radio-button
+                :disabled="
+                  !selectedNamespace?.currentReleaseId ||
+                  selectedNamespace?.currentReleaseId === '0'
+                "
+                value="gray"
+              >
+                {{ $t('config-center.config.grayRelease') }}
+              </a-radio-button>
+            </a-radio-group>
+</a-form-item><template v-if="publishForm.releaseType === 'gray'">
+            <a-form-item :label="$t('config-center.common.clientIp')">
+              <a-textarea
+                v-model:value="publishForm.ips"
+                :rows="3"
+                :placeholder="$t('config-center.config.clientIpPlaceholder')"
+              />
+            </a-form-item>
+            <div class="form-grid">
+              <a-form-item :label="$t('config-center.config.labelName')">
+                <a-input
+                  v-model:value="publishForm.labelKey"
+                  :placeholder="$t('config-center.config.labelNamePlaceholder')"
+                />
+</a-form-item><a-form-item :label="$t('config-center.config.labelValue')">
+                <a-input
+                  v-model:value="publishForm.labelValues"
+                  :placeholder="$t('config-center.config.labelValuesPlaceholder')"
+                />
+              </a-form-item>
+            </div>
+</template><a-form-item :label="$t('config-center.releases.releaseNotes')">
+            <a-textarea v-model:value="publishForm.comment" :rows="3" />
+</a-form-item><a-alert
+            v-if="selectedEnvironment?.requireApproval"
+            show-icon
+            type="warning"
+            :message="$t('config-center.config.approvalRequiredTip')"
+          />
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="syncOpen"
+        :body-style="{ maxHeight: 'calc(100vh - 240px)', overflowY: 'auto' }"
+        :confirm-loading="saving"
+        :title="$t('config-center.config.syncConfiguration')"
+        width="680px"
+        @ok="handleSync"
+      >
+        <a-alert
+          class="mb-4"
+          :description="$t('config-center.config.syncDescription')"
+          :message="$t('config-center.config.syncDraftOnly')"
+          show-icon
+          type="info"
+        />
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.sourceLocation')">
+            <a-input
+              :value="`${namespaceParentLabel} / ${selectedNamespace?.name ?? ''}`"
+              disabled
+            />
+          </a-form-item>
+          <a-form-item :label="$t('config-center.config.targetEnvironment')" required>
+            <a-spin :spinning="syncTargetsLoading">
+              <a-checkbox-group v-model:value="syncForm.targetClusterIds" class="sync-target-list">
+                <div
+                  v-for="target in syncTargets"
+                  :key="target.environmentId"
+                  class="sync-target-row"
+                >
+                  <a-checkbox
+                    :disabled="!target.available"
+                    :value="target.clusterId || `environment-${target.environmentId}`"
+                  >
+                    <span class="sync-target-title">
+                      {{ target.environmentCode }} / {{ target.clusterName || target.clusterCode }}
+                    </span>
+                  </a-checkbox>
+                  <span class="sync-target-detail">
+                    <template v-if="target.available">
+                      {{
+                        target.namespaceExists
+                          ? $t('config-center.config.updateExistingNamespace', {
+                              name: selectedNamespace?.name,
+                            })
+                          : $t('config-center.config.createNamespaceAutomatically', {
+                              name: selectedNamespace?.name,
+                            })
+                      }}
+                      <template v-if="target.dataCenter"> · {{ target.dataCenter }}</template>
+                    </template>
+                    <template v-else>{{ target.unavailableReason }}</template>
+                  </span>
+                </div>
+              </a-checkbox-group>
+              <a-empty
+                v-if="!syncTargetsLoading && syncTargets.length === 0"
+                :description="$t('config-center.config.noOtherEnvironments')"
+              />
+            </a-spin>
+          </a-form-item>
+          <a-form-item :label="$t('config-center.config.syncScope')">
+            <a-radio-group v-model:value="syncForm.itemRange">
+              <a-radio value="all">
+                {{ $t('config-center.config.allConfigs', { total: items.length }) }}
+              </a-radio>
+              <a-radio :disabled="selectedRowKeys.length === 0" value="selected">
+                {{ $t('config-center.config.selectedConfigs', { total: selectedRowKeys.length }) }}
+              </a-radio>
+            </a-radio-group>
+          </a-form-item>
+          <a-form-item :label="$t('config-center.config.duplicateHandling')">
+            <a-radio-group v-model:value="syncForm.strategy">
+              <a-radio value="cover">{{ $t('config-center.config.overwriteDuplicates') }}</a-radio>
+              <a-radio value="ignore">{{ $t('config-center.config.keepDuplicates') }}</a-radio>
+            </a-radio-group>
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal
+        v-model:open="importOpen"
+        :title="$t('config-center.config.importConfiguration')"
+        @ok="handleImport"
+      >
+        <a-alert
+          class="mb-3"
+          :message="$t('config-center.config.importTip')"
+          show-icon
+          type="info"
+        /><a-textarea
+          v-model:value="importText"
+          class="font-mono"
+          :rows="12"
+          placeholder="[{&quot;key&quot;:&quot;timeout&quot;,&quot;value&quot;:&quot;3000&quot;,&quot;valueType&quot;:&quot;number&quot;,&quot;isSecret&quot;:false}]"
+        /><a-checkbox v-model:checked="importReplace" class="mt-3">
+          {{ $t('config-center.config.overwriteSameKey') }}
+        </a-checkbox>
+      </a-modal>
+      <a-modal
+        v-model:open="sharedOpen"
+        :confirm-loading="saving"
+        :title="$t('config-center.config.linkSharedNamespace')"
+        @ok="saveShared"
+      >
+        <a-alert
+          class="mb-4"
+          :description="$t('config-center.config.sharedNamespaceDescription')"
+          :message="$t('config-center.config.featureDescription')"
+          show-icon
+          type="info"
+        /><a-form layout="vertical">
+          <a-form-item :label="$t('config-center.config.sourceNamespace')" required>
+            <a-select
+              v-model:value="sharedForm.sourceNamespaceId"
+              :options="
+                publicNamespaces.map((item) => ({
+                  label: `${item.sourceAppName} / ${item.sourceNamespaceName}`,
+                  value: item.sourceNamespaceId,
+                }))
+              "
+              @change="
+                (value: string) =>
+                  (sharedForm.namespaceName =
+                    publicNamespaces.find((item) => item.sourceNamespaceId === value)
+                      ?.namespaceName || '')
+              "
+            />
+</a-form-item><a-form-item :label="$t('config-center.config.localAlias')" required>
+            <a-input v-model:value="sharedForm.namespaceName" />
+          </a-form-item>
+</a-form><a-divider>{{ $t('config-center.config.linked') }}</a-divider><a-list size="small" :data-source="links">
+          <template #renderItem="{ item }">
+            <a-list-item>
+              <span>{{ item.namespaceName }} ← {{ item.sourceAppName }}/{{
+                  item.sourceNamespaceName
+                }}</span><a-button
+                danger
+                size="small"
+                type="link"
+                @click="
+                  confirmDelete(
+                    $t('config-center.config.unlinkConfirm'),
+                    () => deleteNamespaceLinkApi(item.id),
+                    loadNamespaces,
+                  )
+                "
+              >
+                {{ $t('config-center.common.delete') }}
+              </a-button>
+            </a-list-item>
+          </template>
+        </a-list>
+      </a-modal>
+      <a-modal
+        v-model:open="searchOpen"
+        :footer="null"
+        :title="$t('config-center.config.configSearch')"
+        width="900px"
+      >
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="searchColumns"
+          :data-source="searchResults"
+          :pagination="false"
+          row-key="namespaceId"
+          size="small"
+        />
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>
 
 <style scoped>

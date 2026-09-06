@@ -107,6 +107,9 @@ func (s *Service) ItemSave(ctx context.Context, in model.ConfigCenterItemSaveInp
 
 	id := in.Id
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), in.NamespaceId); err != nil {
+			return err
+		}
 		data := do.ConfigItem{
 			Key: key, ValueType: valueType, IsSecret: in.IsSecret,
 			Status: in.Status, Sort: in.Sort, Remark: strings.TrimSpace(in.Remark), UpdatedBy: userID,
@@ -240,6 +243,9 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 
 	changed := 0
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), namespaceID); err != nil {
+			return err
+		}
 		for _, item := range items {
 			key := strings.TrimSpace(item.Key)
 			var existing struct {

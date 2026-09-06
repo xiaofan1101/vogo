@@ -153,14 +153,20 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 	userId := userIdFromContext(ctx)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			if _, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).
-				Where(do.AdminNoticeRecipient{TenantId: tenantId, NoticeId: id}).
-				Delete(); err != nil {
+			root, err := dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: tenantId, Id: id}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if root.IsEmpty() {
+				return deletedDataInputError("通知不存在")
+			}
+			batch := utility.GenID()
+			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_notice", id, userId, batch); err != nil {
 				return err
 			}
 			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).
 				Where(do.AdminNotice{Id: id, TenantId: tenantId}).
-				Data(do.AdminNotice{DeletedBy: userId}).
+				Data(do.AdminNotice{DeletedBy: userId, DeleteBatchId: batch}).
 				Update(); err != nil {
 				return err
 			}
@@ -186,7 +192,7 @@ func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
 		if err := dao.AdminNotice.Ctx(ctx).TX(tx).
 			Fields("id, target_type, target_ids").
 			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
-			Scan(&notice); err != nil && !isNoRowsError(err) {
+			LockUpdate().Scan(&notice); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if notice.Id == 0 {

@@ -363,51 +363,61 @@ func (s *Service) runtimeEnvironmentDelete(ctx context.Context, tenantID string,
 		return err
 	}
 	return s.withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
-		for _, id := range ids {
-			var row entity.AgentRuntimeEnvironment
-			if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-				Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
-				return err
-			}
-			if row.Id == 0 {
-				return adminBusinessError("运行环境不存在")
-			}
-			if row.IsDefault {
-				return adminBusinessError("默认运行环境不能删除")
-			}
-			for table, message := range map[string]string{
-				dao.AgentNode.Table():                 "运行环境仍有 Agent 节点",
-				dao.AgentCertificateAuthority.Table(): "运行环境仍有 mTLS CA",
-				dao.JobDefinition.Table():             "运行环境仍有关联任务",
-			} {
-				count, err := tx.Model(table).Ctx(txCtx).Where("tenant_id", tenantID).
-					Where("runtime_environment_id", id).Count()
+		return tx.Transaction(txCtx, func(txCtx context.Context, tx gdb.TX) error {
+			for _, id := range ids {
+				var row entity.AgentRuntimeEnvironment
+				if err := normalizeOptionalScan(tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+					Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID}).LockUpdate().Scan(&row)); err != nil {
+					return err
+				}
+				if row.Id == 0 {
+					return adminBusinessError("运行环境不存在")
+				}
+				if row.IsDefault {
+					return adminBusinessError("默认运行环境不能删除")
+				}
+				for table, message := range map[string]string{
+					dao.AgentNode.Table():                 "运行环境仍有 Agent 节点",
+					dao.AgentCertificateAuthority.Table(): "运行环境仍有 mTLS CA",
+					dao.JobDefinition.Table():             "运行环境仍有关联任务",
+				} {
+					count, err := tx.Model(table).Ctx(txCtx).Where("tenant_id", tenantID).
+						Where("runtime_environment_id", id).Count()
+					if err != nil {
+						return err
+					}
+					if count > 0 {
+						return adminBusinessError(message)
+					}
+				}
+				userID := userIDFromContext(ctx)
+				batch := utility.GenID()
+				if err := coreService.SoftDeleteOwnedRelationsTx(txCtx, tx, "agent_runtime_environment", id, userID, batch); err != nil {
+					return err
+				}
+				// Configuration locks also serialize ticket issuance; expired/consumed
+				// tickets remain historical references and are never revived.
+				ticket, err := dao.AgentEnrollmentTicket.Ctx(txCtx).TX(tx).
+					Where(do.AgentEnrollmentTicket{TenantId: tenantID, RuntimeEnvironmentId: id, Status: "issued"}).
+					WhereGT("expires_at", gtime.Now()).Fields("id").Limit(1).LockUpdate().One()
 				if err != nil {
 					return err
 				}
-				if count > 0 {
-					return adminBusinessError(message)
+				if !ticket.IsEmpty() {
+					return adminBusinessError("运行环境仍有有效注册票据，不能删除")
+				}
+
+				environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
+					Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID})
+				if _, err := environmentModel.Data(do.AgentRuntimeEnvironment{DeletedBy: userID, UpdatedBy: userID, DeleteBatchId: batch}).Update(); err != nil {
+					return err
+				}
+				if _, err := environmentModel.Delete(); err != nil {
+					return err
 				}
 			}
-			userID := userIDFromContext(ctx)
-			configurationModel := tx.Model(dao.AgentConfiguration.Table()).Ctx(txCtx).
-				Where(do.AgentConfiguration{TenantId: tenantID, RuntimeEnvironmentId: id})
-			if _, err := configurationModel.Data(do.AgentConfiguration{DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
-				return err
-			}
-			if _, err := configurationModel.Delete(); err != nil {
-				return err
-			}
-			environmentModel := tx.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(txCtx).
-				Where(do.AgentRuntimeEnvironment{Id: id, TenantId: tenantID})
-			if _, err := environmentModel.Data(do.AgentRuntimeEnvironment{DeletedBy: userID, UpdatedBy: userID}).Update(); err != nil {
-				return err
-			}
-			if _, err := environmentModel.Delete(); err != nil {
-				return err
-			}
-		}
-		return nil
+			return nil
+		})
 	})
 }
 

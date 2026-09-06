@@ -39,6 +39,7 @@ type AdminRoleColumns struct {
 	UpdatedAt        string //
 	DeletedAt        string //
 	IsBuiltin        string // 是否系统内置角色
+	DeleteBatchId    string // 当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑
 }
 
 // adminRoleColumns holds the columns for the table admin_role.
@@ -61,6 +62,7 @@ var adminRoleColumns = AdminRoleColumns{
 	UpdatedAt:        "updated_at",
 	DeletedAt:        "deleted_at",
 	IsBuiltin:        "is_builtin",
+	DeleteBatchId:    "delete_batch_id",
 }
 
 // NewAdminRoleDao creates and returns a new DAO object for table data access.

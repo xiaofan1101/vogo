@@ -10,6 +10,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	core "vogo/internal/service"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -218,50 +219,19 @@ func (s *Service) AppDelete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	var (
-		tenantID = tenantIDFromContext(ctx)
-		userID   = userIDFromContext(ctx)
-	)
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
-			var environmentRows []configCenterIDRow
-			if err := tx.Model(dao.ConfigEnvironment.Table()).
-				Fields("id").
-				Where(do.ConfigEnvironment{TenantId: tenantID, AppId: id}).
-				Scan(&environmentRows); err != nil {
+			if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_app", id); err != nil {
 				return err
 			}
-			for _, environmentID := range configCenterRowIDs(environmentRows) {
-				if err := s.deleteEnvironmentTx(ctx, tx, tenantID, environmentID, userID); err != nil {
-					return err
-				}
-			}
-			if _, err := tx.Model(dao.ConfigInstance.Table()).Where("tenant_id", tenantID).Where("app_id", id).Delete(); err != nil {
+			if _, err := dao.ConfigInstance.Ctx(ctx).TX(tx).Where(do.ConfigInstance{TenantId: tenantIDFromContext(ctx), AppId: id}).Delete(); err != nil {
 				return err
 			}
-			if _, err := tx.Model(dao.ConfigAccessKeyLocator.Table()).
-				Where(do.ConfigAccessKeyLocator{TenantId: tenantID, AppId: id}).Delete(); err != nil {
+			root := tx.Model(dao.ConfigApp.Table()).Where(do.ConfigApp{TenantId: tenantIDFromContext(ctx), Id: id})
+			if _, err := root.Data(do.ConfigApp{DeletedBy: userIDFromContext(ctx)}).Update(); err != nil {
 				return err
 			}
-			if _, err := tx.Model(dao.ConfigAccessKey.Table()).
-				Where(do.ConfigAccessKey{TenantId: tenantID, AppId: id}).
-				Data(do.ConfigAccessKey{Status: 2, DeletedBy: userID}).Update(); err != nil {
-				return err
-			}
-			if _, err := tx.Model(dao.ConfigAccessKey.Table()).
-				Where(do.ConfigAccessKey{TenantId: tenantID, AppId: id}).Delete(); err != nil {
-				return err
-			}
-			result, err := tx.Model(dao.ConfigApp.Table()).
-				Where(do.ConfigApp{TenantId: tenantID, Id: id}).
-				Data(do.ConfigApp{DeletedBy: userID}).Update()
-			if err != nil {
-				return err
-			}
-			if affected, _ := result.RowsAffected(); affected == 0 {
-				return configCenterError("配置应用不存在")
-			}
-			if _, err = tx.Model(dao.ConfigApp.Table()).Where(do.ConfigApp{TenantId: tenantID, Id: id}).Delete(); err != nil {
+			if _, err := root.Delete(); err != nil {
 				return err
 			}
 		}
@@ -299,6 +269,19 @@ func (s *Service) EnvironmentList(ctx context.Context, appID int64) ([]model.Con
 }
 
 func (s *Service) EnvironmentSave(ctx context.Context, in model.ConfigCenterEnvironmentSaveInput) (int64, error) {
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigApp.Ctx(ctx), in.AppId); err != nil {
+			return err
+		}
+		var saveErr error
+		id, saveErr = s.environmentSaveLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) environmentSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterEnvironmentSaveInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -310,7 +293,7 @@ func (s *Service) EnvironmentSave(ctx context.Context, in model.ConfigCenterEnvi
 	if strings.TrimSpace(in.Name) == "" {
 		return 0, configCenterError("环境名称不能为空")
 	}
-	appCount, err := dao.ConfigApp.Ctx(ctx).Where(do.ConfigApp{TenantId: tenantID, Id: in.AppId}).Count()
+	appCount, err := dao.ConfigApp.Ctx(ctx).TX(tx).Where(do.ConfigApp{TenantId: tenantID, Id: in.AppId}).Count()
 	if err != nil {
 		return 0, err
 	}
@@ -325,7 +308,7 @@ func (s *Service) EnvironmentSave(ctx context.Context, in model.ConfigCenterEnvi
 			AppId int64  `json:"app_id"`
 			Code  string `json:"code"`
 		}
-		if err = dao.ConfigEnvironment.Ctx(ctx).Fields("app_id,code").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).Fields("app_id,code").Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == 0 {
@@ -334,7 +317,7 @@ func (s *Service) EnvironmentSave(ctx context.Context, in model.ConfigCenterEnvi
 		if current.AppId != in.AppId || current.Code != code {
 			return 0, configCenterError("环境所属应用和环境编码创建后不能修改")
 		}
-		_, err = dao.ConfigEnvironment.Ctx(ctx).
+		_, err = dao.ConfigEnvironment.Ctx(ctx).TX(tx).
 			Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.Id}).
 			Data(do.ConfigEnvironment{Code: code, Name: strings.TrimSpace(in.Name), RequireApproval: in.RequireApproval, Status: in.Status, Sort: in.Sort, UpdatedBy: userID}).Update()
 		if isUniqueViolation(err) {
@@ -379,38 +362,17 @@ func (s *Service) EnvironmentDelete(ctx context.Context, id int64) error {
 }
 
 func (s *Service) deleteEnvironmentTx(ctx context.Context, tx gdb.TX, tenantID string, id, userID int64) error {
-	count, err := tx.Model(dao.ConfigEnvironment.Table()).Where(do.ConfigEnvironment{TenantId: tenantID, Id: id}).Count()
-	if err != nil {
+	if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_environment", id); err != nil {
 		return err
 	}
-	if count == 0 {
-		return configCenterError("应用环境不存在")
-	}
-	var clusterRows []configCenterIDRow
-	if err := tx.Model(dao.ConfigCluster.Table()).Fields("id").Where(do.ConfigCluster{TenantId: tenantID, EnvironmentId: id}).Scan(&clusterRows); err != nil {
+	if _, err := dao.ConfigInstance.Ctx(ctx).TX(tx).Where(do.ConfigInstance{TenantId: tenantIDFromContext(ctx), EnvironmentId: id}).Delete(); err != nil {
 		return err
 	}
-	for _, clusterID := range configCenterRowIDs(clusterRows) {
-		if err := s.deleteClusterTx(ctx, tx, tenantID, clusterID, userID); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.Model(dao.ConfigInstance.Table()).Where("tenant_id", tenantID).Where("environment_id", id).Delete(); err != nil {
+	root := tx.Model(dao.ConfigEnvironment.Table()).Where(do.ConfigEnvironment{TenantId: tenantID, Id: id})
+	if _, err := root.Data(do.ConfigEnvironment{DeletedBy: userID}).Update(); err != nil {
 		return err
 	}
-	if _, err := tx.Model(dao.ConfigAccessKeyLocator.Table()).Where(do.ConfigAccessKeyLocator{TenantId: tenantID, EnvironmentId: id}).Delete(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, EnvironmentId: id}).Data(do.ConfigAccessKey{Status: 2, DeletedBy: userID}).Update(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigAccessKey.Table()).Where(do.ConfigAccessKey{TenantId: tenantID, EnvironmentId: id}).Delete(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigEnvironment.Table()).Where(do.ConfigEnvironment{TenantId: tenantID, Id: id}).Data(do.ConfigEnvironment{DeletedBy: userID}).Update(); err != nil {
-		return err
-	}
-	_, err = tx.Model(dao.ConfigEnvironment.Table()).Where(do.ConfigEnvironment{TenantId: tenantID, Id: id}).Delete()
+	_, err := root.Delete()
 	return err
 }
 
@@ -424,6 +386,19 @@ func (s *Service) ClusterList(ctx context.Context, environmentID int64) ([]model
 }
 
 func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterSaveInput) (int64, error) {
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigEnvironment.Ctx(ctx), in.EnvironmentId); err != nil {
+			return err
+		}
+		var saveErr error
+		id, saveErr = s.clusterSaveLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) clusterSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterClusterSaveInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -438,7 +413,7 @@ func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterS
 	var environment struct {
 		AppId int64 `json:"app_id"`
 	}
-	if err := dao.ConfigEnvironment.Ctx(ctx).
+	if err := dao.ConfigEnvironment.Ctx(ctx).TX(tx).
 		Fields("app_id").
 		Where(do.ConfigEnvironment{TenantId: tenantID, Id: in.EnvironmentId}).
 		Scan(&environment); err != nil && !isConfigCenterNoRows(err) {
@@ -465,7 +440,7 @@ func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterS
 			Code          string `json:"code"`
 			DataCenter    string `json:"data_center"`
 		}
-		if err := dao.ConfigCluster.Ctx(ctx).Fields("environment_id,code,data_center").Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err := dao.ConfigCluster.Ctx(ctx).TX(tx).Fields("environment_id,code,data_center").Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.EnvironmentId == 0 {
@@ -474,7 +449,7 @@ func (s *Service) ClusterSave(ctx context.Context, in model.ConfigCenterClusterS
 		if current.EnvironmentId != in.EnvironmentId || current.Code != code || current.DataCenter != strings.TrimSpace(in.DataCenter) {
 			return 0, configCenterError("集群所属环境、集群编码和数据中心创建后不能修改")
 		}
-		_, err := dao.ConfigCluster.Ctx(ctx).Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Data(data).Update()
+		_, err := dao.ConfigCluster.Ctx(ctx).TX(tx).Where(do.ConfigCluster{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
 			return 0, configCenterError("同环境和数据中心下的集群编码已存在")
 		}
@@ -507,35 +482,14 @@ func (s *Service) ClusterDelete(ctx context.Context, id int64) error {
 }
 
 func (s *Service) deleteClusterTx(ctx context.Context, tx gdb.TX, tenantID string, id, userID int64) error {
-	count, err := tx.Model(dao.ConfigCluster.Table()).Where(do.ConfigCluster{TenantId: tenantID, Id: id}).Count()
-	if err != nil {
+	if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_cluster", id); err != nil {
 		return err
 	}
-	if count == 0 {
-		return configCenterError("环境集群不存在")
-	}
-	var namespaceRows []configCenterIDRow
-	if err := tx.Model(dao.ConfigNamespace.Table()).Fields("id").Where(do.ConfigNamespace{TenantId: tenantID, ClusterId: id}).Scan(&namespaceRows); err != nil {
+	root := tx.Model(dao.ConfigCluster.Table()).Where(do.ConfigCluster{TenantId: tenantID, Id: id})
+	if _, err := root.Data(do.ConfigCluster{DeletedBy: userID}).Update(); err != nil {
 		return err
 	}
-	for _, namespaceID := range configCenterRowIDs(namespaceRows) {
-		if err := s.deleteNamespaceTx(ctx, tx, tenantID, namespaceID, userID); err != nil {
-			return err
-		}
-	}
-	if err := deleteLinkedNamespaceInstancesTx(ctx, tx, tenantID, configCenterNamespaceLinkTargetCondition, id); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigNamespaceLink.Table()).Where(do.ConfigNamespaceLink{TenantId: tenantID, TargetClusterId: id}).Data(do.ConfigNamespaceLink{DeletedBy: userID}).Update(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigNamespaceLink.Table()).Where(do.ConfigNamespaceLink{TenantId: tenantID, TargetClusterId: id}).Delete(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigCluster.Table()).Where(do.ConfigCluster{TenantId: tenantID, Id: id}).Data(do.ConfigCluster{DeletedBy: userID}).Update(); err != nil {
-		return err
-	}
-	_, err = tx.Model(dao.ConfigCluster.Table()).Where(do.ConfigCluster{TenantId: tenantID, Id: id}).Delete()
+	_, err := root.Delete()
 	return err
 }
 
@@ -551,6 +505,26 @@ func (s *Service) NamespaceList(ctx context.Context, clusterID int64) ([]model.C
 }
 
 func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamespaceSaveInput) (int64, error) {
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigCluster.Ctx(ctx), in.ClusterId); err != nil {
+			return err
+		}
+		found, err := dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantIDFromContext(ctx), TargetClusterId: in.ClusterId, NamespaceName: strings.TrimSpace(in.Name)}).Fields("id").Limit(1).One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return configCenterError("同名共享命名空间已存在")
+		}
+		var saveErr error
+		id, saveErr = s.namespaceSaveLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) namespaceSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceSaveInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -583,7 +557,7 @@ func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamesp
 			Name      string `json:"name"`
 			Format    string `json:"format"`
 		}
-		if err = dao.ConfigNamespace.Ctx(ctx).Fields("app_id,cluster_id,name,format").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Fields("app_id,cluster_id,name,format").Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.AppId == 0 {
@@ -592,7 +566,7 @@ func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamesp
 		if current.AppId != clusterScope.AppId || current.ClusterId != in.ClusterId || current.Name != name || current.Format != format {
 			return 0, configCenterError("命名空间所属应用、集群、名称和格式创建后不能修改")
 		}
-		_, err = dao.ConfigNamespace.Ctx(ctx).Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Data(data).Update()
+		_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
 			return 0, configCenterError("该集群下命名空间已存在")
 		}
@@ -603,7 +577,7 @@ func (s *Service) NamespaceSave(ctx context.Context, in model.ConfigCenterNamesp
 	data.TenantId = tenantID
 	data.DraftVersion = 0
 	data.CreatedBy = userID
-	_, err = dao.ConfigNamespace.Ctx(ctx).Data(data).Insert()
+	_, err = dao.ConfigNamespace.Ctx(ctx).TX(tx).Data(data).Insert()
 	if isUniqueViolation(err) {
 		return 0, configCenterError("该集群下命名空间已存在")
 	}
@@ -621,50 +595,20 @@ func (s *Service) NamespaceDelete(ctx context.Context, id int64) error {
 }
 
 func (s *Service) deleteNamespaceTx(ctx context.Context, tx gdb.TX, tenantID string, id, userID int64) error {
-	var scope struct {
-		AppId         int64  `json:"app_id"`
-		EnvironmentId int64  `json:"environment_id"`
-		ClusterCode   string `json:"cluster_code"`
-		DataCenter    string `json:"data_center"`
-		NamespaceName string `json:"namespace_name"`
-	}
-	if err := tx.Model(dao.ConfigNamespace.Table()).As("n").
-		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").
-		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
-		Where("n.tenant_id", tenantID).Where("n.id", id).
-		Fields("n.app_id,e.id AS environment_id,c.code AS cluster_code,c.data_center,n.name AS namespace_name").Scan(&scope); err != nil && !isConfigCenterNoRows(err) {
-		return err
-	}
-	if scope.AppId == 0 {
-		return configCenterError("命名空间不存在")
-	}
-	if _, err := tx.Model(dao.ConfigInstance.Table()).
-		Where("tenant_id", tenantID).Where("app_id", scope.AppId).Where("environment_id", scope.EnvironmentId).
-		Where("cluster_name", scope.ClusterCode).Where("data_center", scope.DataCenter).Where("namespace_name", scope.NamespaceName).Delete(); err != nil {
-		return err
-	}
-	if err := deleteLinkedNamespaceInstancesTx(ctx, tx, tenantID, configCenterNamespaceLinkSourceCondition, id); err != nil {
+	if err := core.RestrictDeletedDataChildrenTx(ctx, tx, "config_namespace", id); err != nil {
 		return err
 	}
 	if _, err := tx.Model(dao.ConfigReleaseMessage.Table()).Where(do.ConfigReleaseMessage{TenantId: tenantID, NamespaceId: id}).Delete(); err != nil {
 		return err
 	}
-	if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: id}).Data(do.ConfigItem{DeletedBy: userID}).Update(); err != nil {
+	if err := deleteNamespaceInstancesTx(ctx, tx, tenantID, id); err != nil {
 		return err
 	}
-	if _, err := tx.Model(dao.ConfigItem.Table()).Where(do.ConfigItem{TenantId: tenantID, NamespaceId: id}).Delete(); err != nil {
+	root := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: id})
+	if _, err := root.Data(do.ConfigNamespace{DeletedBy: userID}).Update(); err != nil {
 		return err
 	}
-	if _, err := tx.Model(dao.ConfigNamespaceLink.Table()).Where(do.ConfigNamespaceLink{TenantId: tenantID, SourceNamespaceId: id}).Data(do.ConfigNamespaceLink{DeletedBy: userID}).Update(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigNamespaceLink.Table()).Where(do.ConfigNamespaceLink{TenantId: tenantID, SourceNamespaceId: id}).Delete(); err != nil {
-		return err
-	}
-	if _, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: id}).Data(do.ConfigNamespace{DeletedBy: userID}).Update(); err != nil {
-		return err
-	}
-	_, err := tx.Model(dao.ConfigNamespace.Table()).Where(do.ConfigNamespace{TenantId: tenantID, Id: id}).Delete()
+	_, err := root.Delete()
 	return err
 }
 
@@ -704,6 +648,29 @@ func (s *Service) PublicNamespaceList(ctx context.Context, targetClusterID int64
 }
 
 func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNamespaceLinkSaveInput) (int64, error) {
+	var id int64
+	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), in.SourceNamespaceId); err != nil {
+			return err
+		}
+		if err := lockConfigParentTx(ctx, tx, dao.ConfigCluster.Ctx(ctx), in.TargetClusterId); err != nil {
+			return err
+		}
+		found, err := dao.ConfigNamespace.Ctx(ctx).TX(tx).Where(do.ConfigNamespace{TenantId: tenantIDFromContext(ctx), ClusterId: in.TargetClusterId, Name: strings.TrimSpace(in.NamespaceName)}).Fields("id").Limit(1).One()
+		if err != nil {
+			return err
+		}
+		if !found.IsEmpty() {
+			return configCenterError("同名命名空间已存在")
+		}
+		var saveErr error
+		id, saveErr = s.namespaceLinkSaveLocked(ctx, tx, in)
+		return saveErr
+	})
+	return id, err
+}
+
+func (s *Service) namespaceLinkSaveLocked(ctx context.Context, tx gdb.TX, in model.ConfigCenterNamespaceLinkSaveInput) (int64, error) {
 	var (
 		tenantID = tenantIDFromContext(ctx)
 		userID   = userIDFromContext(ctx)
@@ -722,7 +689,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 		ClusterCode     string `json:"cluster_code"`
 		DataCenter      string `json:"data_center"`
 	}
-	err = dao.ConfigNamespace.Ctx(ctx).As("n").
+	err = dao.ConfigNamespace.Ctx(ctx).TX(tx).As("n").
 		InnerJoin("config_cluster c", "c.id=n.cluster_id AND c.tenant_id=n.tenant_id AND c.deleted_at IS NULL").
 		InnerJoin("config_environment e", "e.id=c.environment_id AND e.tenant_id=n.tenant_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.id", in.SourceNamespaceId).Where("n.is_public", true).Where("n.status", 1).
@@ -752,7 +719,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 			SourceNamespaceId int64  `json:"source_namespace_id"`
 			NamespaceName     string `json:"namespace_name"`
 		}
-		if err = dao.ConfigNamespaceLink.Ctx(ctx).Fields("target_cluster_id,source_namespace_id,namespace_name").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
+		if err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Fields("target_cluster_id,source_namespace_id,namespace_name").Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Scan(&current); err != nil && !isConfigCenterNoRows(err) {
 			return 0, err
 		}
 		if current.TargetClusterId == 0 {
@@ -761,7 +728,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 		if current.TargetClusterId != in.TargetClusterId || current.SourceNamespaceId != in.SourceNamespaceId || current.NamespaceName != alias {
 			return 0, configCenterError("共享命名空间关联标识创建后不能修改")
 		}
-		_, err = dao.ConfigNamespaceLink.Ctx(ctx).Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Data(data).Update()
+		_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Where(do.ConfigNamespaceLink{TenantId: tenantID, Id: in.Id}).Data(data).Update()
 		if isUniqueViolation(err) {
 			return 0, configCenterError("该集群已关联同名共享命名空间")
 		}
@@ -771,7 +738,7 @@ func (s *Service) NamespaceLinkSave(ctx context.Context, in model.ConfigCenterNa
 	data.Id = id
 	data.TenantId = tenantID
 	data.CreatedBy = userID
-	_, err = dao.ConfigNamespaceLink.Ctx(ctx).Data(data).Insert()
+	_, err = dao.ConfigNamespaceLink.Ctx(ctx).TX(tx).Data(data).Insert()
 	if isUniqueViolation(err) {
 		return 0, configCenterError("该集群已关联同名共享命名空间")
 	}

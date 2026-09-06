@@ -36,4 +36,5 @@ type AdminUser struct {
 	DeletedAt               *gtime.Time `json:"deleted_at"               orm:"deleted_at"               description:""`
 	MustChangePassword      bool        `json:"must_change_password"     orm:"must_change_password"     description:"是否要求用户下次登录后先修改密码"`
 	LockedUntil             *gtime.Time `json:"locked_until"             orm:"locked_until"             description:"登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点"`
+	DeleteBatchId           int64       `json:"delete_batch_id"          orm:"delete_batch_id"          description:"当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"`
 }

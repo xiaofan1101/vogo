@@ -547,6 +547,7 @@ type tenantOrphanRelation struct {
 }
 
 var tenantSoftDeleteTables = map[string]bool{
+	"admin_user_role": true, "admin_user_data_scope": true, "admin_role_menu": true, "admin_role_dept": true,
 	"admin_dept": true, "admin_menu": true, "admin_notice": true, "admin_notice_recipient": true,
 	"admin_post": true, "admin_role": true, "admin_user": true,
 	"agent_certificate_authority": true, "agent_configuration": true,
@@ -561,7 +562,7 @@ var tenantSoftDeleteTables = map[string]bool{
 	"monitor_alert_incident": true, "monitor_alert_rule": true, "sms_template": true,
 	"sms_variable": true, "sys_attachment": true, "sys_config": true, "sys_cron": true,
 	"sys_dict_data": true, "sys_dict_type": true, "sys_export_task": true,
-	"tenant_member": true, "tenant_member_group": true,
+	"tenant_member": true, "tenant_member_group": true, "tenant_member_group_menu": true,
 	"tenant_member_level": true, "tenant_member_menu": true, "tenant_member_notice": true,
 	"tenant_member_notice_recipient": true,
 }
@@ -662,6 +663,10 @@ func tenantOrphanRelations() []tenantOrphanRelation {
 			})
 		}
 	}
+	relations = append(relations, tenantOrphanRelation{
+		ChildTable: "sys_dict_data", ChildColumn: "dict_type", ParentTable: "sys_dict_type", ParentColumn: "type", TextReference: true,
+		ChildSoftDelete: true, ParentMustBeActive: true,
+	})
 	relations = append(relations, tenantOrphanRelation{
 		ChildTable: "cms_block", ChildColumn: "page_slug", ParentTable: "cms_page", ParentColumn: "slug", TextReference: true,
 		ChildSoftDelete:    tenantSoftDeleteTables["cms_block"],

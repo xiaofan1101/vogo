@@ -21,14 +21,13 @@ func TestRoleEditValidatesAndReplacesStrongRelationsInOneTransaction(t *testing.
 	}
 }
 
-func TestRoleAndMenuDeleteCleanRelationshipsInTransaction(t *testing.T) {
+func TestRoleAndMenuDeletePreserveRelationshipsInTransaction(t *testing.T) {
 	roleSource := readServiceSource(t, "role.go")
 	roleDelete := serviceMethodBody(t, roleSource, "Delete")
 	for _, expected := range []string{
 		"Tenant().WithTenantContext",
-		"dao.AdminRoleMenu.Ctx(ctx).TX(tx)",
-		"dao.AdminRoleDept.Ctx(ctx).TX(tx)",
-		"dao.AdminUserRole.Ctx(ctx).TX(tx)",
+		"softDeletePermissionRelationsTx",
+		"DeleteBatchId: batchID",
 	} {
 		if !strings.Contains(roleDelete, expected) {
 			t.Fatalf("Role.Delete relationship cleanup missing %s", expected)
@@ -40,7 +39,8 @@ func TestRoleAndMenuDeleteCleanRelationshipsInTransaction(t *testing.T) {
 	for _, expected := range []string{
 		"Tenant().WithTenantContext",
 		"LockUpdate",
-		"dao.AdminRoleMenu.Ctx(ctx).TX(tx)",
+		"softDeletePermissionRelationsTx",
+		"DeleteBatchId: batchID",
 	} {
 		if !strings.Contains(menuDelete, expected) {
 			t.Fatalf("Menu.Delete relationship cleanup missing %s", expected)

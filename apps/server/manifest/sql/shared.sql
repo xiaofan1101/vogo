@@ -30,6 +30,7 @@ CREATE TABLE shared.admin_dept (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_dept_pkey PRIMARY KEY (id)
 );
 -- shared.admin_menu
@@ -58,6 +59,7 @@ CREATE TABLE shared.admin_menu (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_menu_pkey PRIMARY KEY (id)
 );
 -- shared.admin_notice
@@ -79,8 +81,10 @@ CREATE TABLE shared.admin_notice (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT admin_notice_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_notice_pkey PRIMARY KEY (id),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.admin_notice.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.admin_notice_recipient
 CREATE TABLE shared.admin_notice_recipient (
     id bigint NOT NULL,
@@ -93,8 +97,12 @@ CREATE TABLE shared.admin_notice_recipient (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    CONSTRAINT admin_notice_recipient_pkey PRIMARY KEY (id)
+    CONSTRAINT admin_notice_recipient_pkey PRIMARY KEY (id),
+    deleted_by bigint,
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.admin_notice_recipient.delete_batch_id IS '所属主记录删除批次；独立删除为空';
+COMMENT ON COLUMN shared.admin_notice_recipient.deleted_by IS '删除人';
 -- shared.admin_post
 CREATE TABLE shared.admin_post (
     id bigint NOT NULL,
@@ -132,6 +140,7 @@ CREATE TABLE shared.admin_role (
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
     is_builtin boolean DEFAULT false NOT NULL,
+    delete_batch_id bigint,
     CONSTRAINT admin_role_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_role_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from),
     CONSTRAINT chk_admin_role_builtin_scope CHECK (
@@ -151,6 +160,9 @@ CREATE TABLE shared.admin_role_menu (
     role_id bigint NOT NULL,
     menu_id bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
+    deleted_by bigint,
+    deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_role_menu_pkey PRIMARY KEY (id)
 );
 -- shared.admin_role_dept
@@ -161,6 +173,9 @@ CREATE TABLE shared.admin_role_dept (
     dept_id bigint NOT NULL,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now(),
+    deleted_by bigint,
+    deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_role_dept_pkey PRIMARY KEY (id)
 );
 -- shared.admin_user
@@ -190,6 +205,7 @@ CREATE TABLE shared.admin_user (
     deleted_at timestamp with time zone,
     must_change_password boolean DEFAULT false NOT NULL,
     locked_until timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
 );
@@ -211,6 +227,9 @@ CREATE TABLE shared.admin_user_role (
     user_id bigint NOT NULL,
     role_id bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
+    deleted_by bigint,
+    deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_user_role_pkey PRIMARY KEY (id)
 );
 -- shared.admin_user_data_scope
@@ -221,6 +240,9 @@ CREATE TABLE shared.admin_user_data_scope (
     dept_id bigint NOT NULL,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now(),
+    deleted_by bigint,
+    deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT admin_user_data_scope_pkey PRIMARY KEY (id)
 );
 -- shared.cms_article
@@ -272,10 +294,13 @@ CREATE TABLE shared.cms_block (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    delete_parent_id bigint,
     CONSTRAINT cms_block_pkey PRIMARY KEY (id),
     CONSTRAINT chk_cms_block_status CHECK (status IN (1, 2)),
     CONSTRAINT chk_cms_block_extra CHECK (jsonb_typeof(extra) = 'object')
 );
+COMMENT ON COLUMN shared.cms_block.delete_parent_id IS '软删除时的原父记录 ID，防止同名父记录重建后关联错位';
+CREATE INDEX idx_cms_block_deleted_parent ON shared.cms_block (tenant_id,delete_parent_id) WHERE deleted_at IS NOT NULL;
 -- shared.cms_category
 CREATE TABLE shared.cms_category (
     id bigint NOT NULL,
@@ -390,9 +415,11 @@ CREATE TABLE shared.sys_attachment_delete_queue (
     retry_count integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     processed_at timestamp with time zone,
+    purge_requested boolean DEFAULT false NOT NULL,
     CONSTRAINT sys_attachment_delete_queue_pkey PRIMARY KEY (id),
     CONSTRAINT chk_sys_attachment_delete_queue_locator CHECK (btrim(url) <> '')
 );
+COMMENT ON COLUMN shared.sys_attachment_delete_queue.purge_requested IS '已请求永久删除；对象清理成功后才移除元数据，与恢复互斥';
 -- shared.sys_export_task
 CREATE TABLE shared.sys_export_task (
     id bigint NOT NULL,
@@ -701,8 +728,11 @@ CREATE TABLE shared.sys_dict_data (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
+    delete_parent_id bigint,
     CONSTRAINT sys_dict_data_pkey PRIMARY KEY (id)
 );
+COMMENT ON COLUMN shared.sys_dict_data.delete_parent_id IS '软删除时的原父记录 ID，防止同名父记录重建后关联错位';
+CREATE INDEX idx_sys_dict_data_deleted_parent ON shared.sys_dict_data (tenant_id,delete_parent_id) WHERE deleted_at IS NOT NULL;
 -- shared.sys_dict_type
 CREATE TABLE shared.sys_dict_type (
     id bigint NOT NULL,
@@ -976,6 +1006,7 @@ CREATE TABLE shared.tenant_member_menu (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT tenant_member_menu_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_menu_type CHECK (menu_type IN ('menu', 'link')),
     CONSTRAINT chk_tenant_member_menu_status CHECK (status IN (1, 2))
@@ -987,6 +1018,9 @@ CREATE TABLE shared.tenant_member_group_menu (
     group_id bigint NOT NULL,
     menu_id bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_by bigint,
+    deleted_at timestamp with time zone,
+    delete_batch_id bigint,
     CONSTRAINT tenant_member_group_menu_pkey PRIMARY KEY (id)
 );
 -- shared.tenant_member_balance_log
@@ -1037,8 +1071,10 @@ CREATE TABLE shared.tenant_member_notice (
     CONSTRAINT tenant_member_notice_pkey PRIMARY KEY (id),
     CONSTRAINT chk_tenant_member_notice_target CHECK (target_type IN ('all', 'groups', 'members')),
     CONSTRAINT chk_tenant_member_notice_status CHECK (status IN (0, 1, 2)),
-    CONSTRAINT chk_tenant_member_notice_targets CHECK (jsonb_typeof(target_ids) = 'array')
+    CONSTRAINT chk_tenant_member_notice_targets CHECK (jsonb_typeof(target_ids) = 'array'),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.tenant_member_notice.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.tenant_member_notice_recipient
 CREATE TABLE shared.tenant_member_notice_recipient (
     id bigint NOT NULL,
@@ -1051,8 +1087,10 @@ CREATE TABLE shared.tenant_member_notice_recipient (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT tenant_member_notice_recipient_pkey PRIMARY KEY (id)
+    CONSTRAINT tenant_member_notice_recipient_pkey PRIMARY KEY (id),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.tenant_member_notice_recipient.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.sms_template
 CREATE TABLE shared.sms_template (
     id bigint NOT NULL,
@@ -1130,8 +1168,10 @@ CREATE TABLE shared.agent_runtime_environment (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     CONSTRAINT agent_runtime_environment_pkey PRIMARY KEY (id),
-    CONSTRAINT chk_agent_runtime_environment_status CHECK (status IN ('disabled', 'enabled'))
+    CONSTRAINT chk_agent_runtime_environment_status CHECK (status IN ('disabled', 'enabled')),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.agent_runtime_environment.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.agent_configuration
 CREATE TABLE shared.agent_configuration (
     id bigint NOT NULL,
@@ -1157,8 +1197,10 @@ CREATE TABLE shared.agent_configuration (
     CONSTRAINT chk_agent_configuration_block CHECK (block_strategy IN ('serial', 'discard_later', 'cover_early')),
     CONSTRAINT chk_agent_configuration_limits CHECK (max_concurrency > 0 AND revision > 0),
     CONSTRAINT chk_agent_configuration_json CHECK (jsonb_typeof(settings) = 'object'),
-    CONSTRAINT chk_agent_configuration_status CHECK (status IN ('disabled', 'enabled'))
+    CONSTRAINT chk_agent_configuration_status CHECK (status IN ('disabled', 'enabled')),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.agent_configuration.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.agent_enrollment_ticket
 CREATE TABLE shared.agent_enrollment_ticket (
     id bigint NOT NULL,
@@ -1350,8 +1392,10 @@ CREATE TABLE shared.job_definition (
     CONSTRAINT chk_job_definition_block CHECK (block_strategy IN ('inherit', 'serial', 'discard_later', 'cover_early')),
     CONSTRAINT chk_job_definition_limits CHECK (timeout_seconds >= 0 AND retry_count >= 0 AND retry_interval_seconds >= 0 AND shard_count > 0 AND max_concurrency > 0),
     CONSTRAINT chk_job_definition_json CHECK (jsonb_typeof(handler_params) = 'object' AND jsonb_typeof(agent_selector) = 'object'),
-    CONSTRAINT chk_job_definition_status CHECK (status IN ('disabled', 'enabled'))
+    CONSTRAINT chk_job_definition_status CHECK (status IN ('disabled', 'enabled')),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.job_definition.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.job_dependency
 CREATE TABLE shared.job_dependency (
     id bigint NOT NULL,
@@ -1370,8 +1414,10 @@ CREATE TABLE shared.job_dependency (
     CONSTRAINT job_dependency_pkey PRIMARY KEY (id),
     CONSTRAINT chk_job_dependency_cycle CHECK (parent_job_id <> child_job_id),
     CONSTRAINT chk_job_dependency_condition CHECK (condition IN ('success', 'failure', 'completed')),
-    CONSTRAINT chk_job_dependency_status CHECK (status IN ('disabled', 'enabled'))
+    CONSTRAINT chk_job_dependency_status CHECK (status IN ('disabled', 'enabled')),
+    delete_batch_id bigint
 );
+COMMENT ON COLUMN shared.job_dependency.delete_batch_id IS '所属主记录删除批次；独立删除为空';
 -- shared.job_execution
 CREATE TABLE shared.job_execution (
     id bigint NOT NULL,
@@ -1653,12 +1699,12 @@ CREATE UNIQUE INDEX uk_admin_role_code ON shared.admin_role USING btree (tenant_
 -- shared.admin_role_menu indexes
 CREATE INDEX idx_admin_role_menu_role_id ON shared.admin_role_menu USING btree (role_id);
 CREATE INDEX idx_admin_role_menu_tenant_id ON shared.admin_role_menu USING btree (tenant_id);
-CREATE UNIQUE INDEX uk_admin_role_menu ON shared.admin_role_menu USING btree (tenant_id, role_id, menu_id);
+CREATE UNIQUE INDEX uk_admin_role_menu ON shared.admin_role_menu USING btree (tenant_id, role_id, menu_id) WHERE (deleted_at IS NULL);
 -- shared.admin_role_dept indexes
 CREATE INDEX idx_admin_role_dept_dept_id ON shared.admin_role_dept USING btree (dept_id);
 CREATE INDEX idx_admin_role_dept_role_id ON shared.admin_role_dept USING btree (role_id);
 CREATE INDEX idx_admin_role_dept_tenant_id ON shared.admin_role_dept USING btree (tenant_id);
-CREATE UNIQUE INDEX uk_admin_role_dept ON shared.admin_role_dept USING btree (tenant_id, role_id, dept_id);
+CREATE UNIQUE INDEX uk_admin_role_dept ON shared.admin_role_dept USING btree (tenant_id, role_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.admin_user indexes
 CREATE INDEX idx_admin_user_dept_id ON shared.admin_user USING btree (dept_id);
 CREATE INDEX idx_admin_user_status ON shared.admin_user USING btree (status);
@@ -1670,12 +1716,12 @@ CREATE UNIQUE INDEX uk_admin_user_username ON shared.admin_user USING btree (ten
 CREATE INDEX idx_admin_user_role_role_id ON shared.admin_user_role USING btree (role_id);
 CREATE INDEX idx_admin_user_role_tenant_id ON shared.admin_user_role USING btree (tenant_id);
 CREATE INDEX idx_admin_user_role_user_id ON shared.admin_user_role USING btree (user_id);
-CREATE UNIQUE INDEX uk_admin_user_role ON shared.admin_user_role USING btree (tenant_id, user_id, role_id);
+CREATE UNIQUE INDEX uk_admin_user_role ON shared.admin_user_role USING btree (tenant_id, user_id, role_id) WHERE (deleted_at IS NULL);
 -- shared.admin_user_data_scope indexes
 CREATE INDEX idx_admin_user_data_scope_dept_id ON shared.admin_user_data_scope USING btree (dept_id);
 CREATE INDEX idx_admin_user_data_scope_tenant_id ON shared.admin_user_data_scope USING btree (tenant_id);
 CREATE INDEX idx_admin_user_data_scope_user_id ON shared.admin_user_data_scope USING btree (user_id);
-CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USING btree (tenant_id, user_id, dept_id);
+CREATE UNIQUE INDEX uk_admin_user_data_scope ON shared.admin_user_data_scope USING btree (tenant_id, user_id, dept_id) WHERE (deleted_at IS NULL);
 -- shared.cms_article indexes
 CREATE INDEX idx_cms_article_status ON shared.cms_article USING btree (status);
 CREATE INDEX idx_cms_article_tenant ON shared.cms_article USING btree (tenant_id);
@@ -1788,7 +1834,7 @@ CREATE INDEX idx_tenant_member_group_status ON shared.tenant_member_group USING 
 -- shared.tenant_member_menu indexes
 CREATE INDEX idx_tenant_member_menu_tree ON shared.tenant_member_menu USING btree (tenant_id, pid, sort) WHERE (deleted_at IS NULL);
 -- shared.tenant_member_group_menu indexes
-CREATE UNIQUE INDEX uk_tenant_member_group_menu ON shared.tenant_member_group_menu USING btree (tenant_id, group_id, menu_id);
+CREATE UNIQUE INDEX uk_tenant_member_group_menu ON shared.tenant_member_group_menu USING btree (tenant_id, group_id, menu_id) WHERE (deleted_at IS NULL);
 CREATE INDEX idx_tenant_member_group_menu_menu ON shared.tenant_member_group_menu USING btree (tenant_id, menu_id);
 -- shared.tenant_member_balance_log indexes
 CREATE UNIQUE INDEX uk_tenant_member_balance_biz_no ON shared.tenant_member_balance_log USING btree (tenant_id, biz_no);
@@ -2545,6 +2591,23 @@ VALUES
   (1, 'default', '超级管理员', 'superadmin', TRUE, 1, '["*"]', NULL, NULL, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2, 'default', '管理员', 'admin', TRUE, 1, '["system:user.email:editable"]', NULL, NULL, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3, 'default', '普通用户', 'user', FALSE, 4, '[]', NULL, NULL, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+COMMENT ON COLUMN shared.admin_user_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_user_role.deleted_at IS '软删除时间；NULL 表示有效关联';
+COMMENT ON COLUMN shared.admin_user_role.deleted_by IS '执行删除的后台用户 ID';
+COMMENT ON COLUMN shared.admin_user_data_scope.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_user_data_scope.deleted_at IS '软删除时间；NULL 表示有效关联';
+COMMENT ON COLUMN shared.admin_user_data_scope.deleted_by IS '执行删除的后台用户 ID';
+COMMENT ON COLUMN shared.admin_role_menu.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_role_menu.deleted_at IS '软删除时间；NULL 表示有效关联';
+COMMENT ON COLUMN shared.admin_role_menu.deleted_by IS '执行删除的后台用户 ID';
+COMMENT ON COLUMN shared.admin_role_dept.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_role_dept.deleted_at IS '软删除时间；NULL 表示有效关联';
+COMMENT ON COLUMN shared.admin_role_dept.deleted_by IS '执行删除的后台用户 ID';
+COMMENT ON COLUMN shared.admin_user.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_role.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_menu.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+COMMENT ON COLUMN shared.admin_dept.delete_batch_id IS '当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑';
+
 -- seed: shared.admin_role_menu
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 VALUES
@@ -2854,5 +2917,89 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA shared TO vogo_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA shared TO vogo_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vogo_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA shared GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app;
+
+-- 新增按钮权限，不自动给普通角色/租户管理员赋权。
+WITH resources(prefix, seed_code, label, base_id) AS (
+  VALUES ('agent-manager:ca','agent-manager:configuration:list','证书颁发机构',823020530119990),
+  ('agent-manager:certificate','agent-manager:configuration:list','节点证书',823714832369770),
+  ('agent-manager:configuration','agent-manager:configuration:list','Agent 配置',823639548850840),
+  ('agent-manager:enrollment','agent-manager:configuration:list','注册凭证',823461543645510),
+  ('agent-manager:environment','agent-manager:environment:list','运行环境',823766648581750),
+  ('agent-manager:node','agent-manager:node:list','Agent 节点',823063797477900),
+  ('cms:article','cms:article:list','文章',823446019734880),
+  ('cms:block','cms:block:list','页面区块',823421120919770),
+  ('cms:category','cms:category:list','内容分类',823029008393030),
+  ('cms:doc','cms:doc:list','文档',823514137649860),
+  ('cms:doc-category','cms:doc:list','文档分类',823103640653210),
+  ('cms:page','cms:page:list','页面',823035880180980),
+  ('config-center:access','config-center:access:list','配置接入密钥',823919809078240),
+  ('config-center:app','config-center:app:list','配置应用',823059313252810),
+  ('config-center:cluster','config-center:app:list','配置集群',823009808498730),
+  ('config-center:environment','config-center:app:list','配置环境',823085232218700),
+  ('config-center:item','config-center:item:list','配置项',823790175272820),
+  ('config-center:link','config-center:item:list','共享命名空间关联',823578520295540),
+  ('config-center:namespace','config-center:item:list','命名空间',823582427698090),
+  ('dev:gen','dev:gen:list','代码生成配置',823562357059550),
+  ('job-center:alert','job-center:alert:list','告警规则',823168729111610),
+  ('job-center:alert-event','job-center:alert:list','告警投递历史',823044029758810),
+  ('job-center:attempt','job-center:execution:list','执行尝试',823801535364270),
+  ('job-center:dependency','job-center:job:list','任务依赖',823419730020390),
+  ('job-center:execution','job-center:execution:list','执行历史',823604383333850),
+  ('job-center:job','job-center:job:list','任务定义',823403761873750),
+  ('job-center:log','job-center:execution:list','执行日志',823771895177980),
+  ('job-center:shard','job-center:execution:list','执行分片',823661879791130),
+  ('member:group','member:group:list','会员分组',0),
+  ('member:level','member:level:list','会员等级',823617640819500),
+  ('member:menu','member:menu:list','会员菜单',0),
+  ('member:notice','member:notice:list','会员通知',823217274488290),
+  ('member:tenant-member','member:tenant-member:list','会员',823387740185830),
+  ('monitor:alert-incident','monitor:alert:list','监控告警事件',823032198612850),
+  ('monitor:alert-rule','monitor:alert-rule:list','监控告警规则',823954532747080),
+  ('sms:template','sms:template:list','短信模板',823685073537330),
+  ('sms:variable','sms:variable:list','短信变量',823202286402800),
+  ('system:app-config','system:app-config:list','应用配置',823635354800550),
+  ('system:attachment','system:attachment:list','附件',823912401680960),
+  ('system:config','system:config:list','系统配置',823377777712910),
+  ('system:cron','system:cron:list','定时任务',823435326438540),
+  ('system:dept','system:dept:list','部门',0),
+  ('system:dict-data','system:dict-data:list','字典项',823664498762000),
+  ('system:dict-type','system:dict-type:list','字典类型',823574159808070),
+  ('system:export-task','system:export:list','导出任务',823581701823020),
+  ('system:menu','system:menu:list','后台菜单',0),
+  ('system:notice','system:notice:list','系统通知',823861069263680),
+  ('system:post','system:post:list','岗位',0),
+  ('system:role','system:role:list','角色',0),
+  ('system:user','system:user:list','用户',0),
+  ('tenant','tenant:list','租户',823247741383190),
+  ('tenant:contract','tenant:commerce:contract','合同',823989733288610),
+  ('tenant:invoice','tenant:commerce:invoice','发票',823112097235010),
+  ('tenant:order','tenant:commerce:list','订单',823444348268510),
+  ('tenant:package','tenant:package:list','租户套餐',823408327768430),
+  ('tenant:quota','tenant:list','租户配额',823722306006320),
+  ('tenant:subscription','tenant:commerce:list','订阅',823909347133620)
+), actions(action, title, ordinal) AS (
+  VALUES ('list', '查询已删除', 1), ('restore', '恢复', 2), ('purge', '永久删除', 3)
+)
+INSERT INTO shared.admin_menu
+  (id, tenant_id, pid, level, tree_path, name, title, type, auth_code, status, sort, created_at, updated_at)
+SELECT CASE WHEN resources.base_id = 0 THEN 820000000000000 + original.id * 10 ELSE resources.base_id END + actions.ordinal,
+       original.tenant_id, original.pid, original.level, original.tree_path,
+       replace(resources.prefix, ':', '_') || '_deleted_' || actions.action, actions.title || resources.label, 3,
+       resources.prefix || ':deleted:' || actions.action, 1, 90 + actions.ordinal, NOW(), NOW()
+FROM resources
+JOIN shared.admin_menu original ON original.auth_code = resources.seed_code
+CROSS JOIN actions
+WHERE original.tenant_id = 'default' AND original.deleted_at IS NULL AND original.status = 1
+  AND NOT EXISTS (
+    SELECT 1 FROM shared.admin_menu existing
+    WHERE existing.tenant_id = original.tenant_id
+      AND existing.auth_code = resources.prefix || ':deleted:' || actions.action
+      AND existing.deleted_at IS NULL
+  );
+
+COMMENT ON COLUMN shared.tenant_member_group_menu.deleted_by IS '执行删除的后台用户 ID';
+COMMENT ON COLUMN shared.tenant_member_group_menu.deleted_at IS '软删除时间；NULL 表示有效菜单授权';
+COMMENT ON COLUMN shared.tenant_member_group_menu.delete_batch_id IS '所属会员菜单删除批次；NULL 表示独立取消授权';
+COMMENT ON COLUMN shared.tenant_member_menu.delete_batch_id IS '当前会员菜单软删除批次，用于恢复同批次分组授权';
 
 COMMIT;

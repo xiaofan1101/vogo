@@ -48,4 +48,5 @@ type JobDefinition struct {
 	CreatedAt            *gtime.Time //
 	UpdatedAt            *gtime.Time //
 	DeletedAt            *gtime.Time //
+	DeleteBatchId        any         // 所属主记录删除批次；独立删除为空
 }

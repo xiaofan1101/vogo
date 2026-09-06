@@ -65,33 +65,48 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 
 // Edit 创建或更新字典类型
 func (s *sDictType) Edit(ctx context.Context, req *model.DictTypeEditInput) error {
-	if req.Id > 0 {
-		_, err := dao.SysDictType.Ctx(ctx).
-			Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", req.Id).
-			Data(do.SysDictType{
-				Name:      req.Name,
-				Type:      req.Type,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: userIdFromContext(ctx),
-			}).
-			Update()
-		return err
-	}
+	return Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if req.Id > 0 {
+			row, err := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenantIdFromContext(ctx), Id: req.Id}).Fields("id,type").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				return deletedDataInputError("字典类型不存在")
+			}
+			if row["type"].String() != req.Type {
+				if err := validateDeletedDataReferences(ctx, tx, "sys_dict_type", req.Id, false); err != nil {
+					return err
+				}
+			}
 
-	_, err := dao.SysDictType.Ctx(ctx).Data(do.SysDictType{
-		Id:        utility.GenID(),
-		TenantId:  tenantIdFromContext(ctx),
-		Name:      req.Name,
-		Type:      req.Type,
-		Status:    req.Status,
-		Sort:      req.Sort,
-		Remark:    req.Remark,
-		CreatedBy: userIdFromContext(ctx),
-	}).Insert()
-	return err
+			_, err = dao.SysDictType.Ctx(ctx).TX(tx).
+				Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).
+				Where("id", req.Id).
+				Data(do.SysDictType{
+					Name:      req.Name,
+					Type:      req.Type,
+					Status:    req.Status,
+					Sort:      req.Sort,
+					Remark:    req.Remark,
+					UpdatedBy: userIdFromContext(ctx),
+				}).
+				Update()
+			return err
+		}
+
+		_, err := dao.SysDictType.Ctx(ctx).TX(tx).Data(do.SysDictType{
+			Id:        utility.GenID(),
+			TenantId:  tenantIdFromContext(ctx),
+			Name:      req.Name,
+			Type:      req.Type,
+			Status:    req.Status,
+			Sort:      req.Sort,
+			Remark:    req.Remark,
+			CreatedBy: userIdFromContext(ctx),
+		}).Insert()
+		return err
+	})
 }
 
 // Delete 删除字典类型
@@ -100,22 +115,28 @@ func (s *sDictType) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := dao.SysDictType.Ctx(ctx).
-			Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Data(do.SysDictType{DeletedBy: userIdFromContext(ctx)}).
-			Update(); err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			root := dao.SysDictType.Ctx(ctx).TX(tx).Where(do.SysDictType{TenantId: tenantIdFromContext(ctx), Id: id})
+			row, err := root.Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				return deletedDataInputError("字典类型不存在")
+			}
+			if err := validateDeletedDataReferences(ctx, tx, "sys_dict_type", id, true); err != nil {
+				return err
+			}
+			if _, err := root.Data(do.SysDictType{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+				return err
+			}
+			if _, err := root.Delete(); err != nil {
+				return err
+			}
 		}
-		if _, err := dao.SysDictType.Ctx(ctx).
-			Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Delete(); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // SetStatus 修改字典类型状态

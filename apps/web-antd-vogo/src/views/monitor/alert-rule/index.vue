@@ -12,6 +12,7 @@ import {
   silenceAlertRuleApi,
   testAlertChannelApi,
 } from '#/api/monitor/operations';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -202,237 +203,253 @@ async function testChannel() {
 }
 
 onMounted(loadData);
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div v-access:code="'monitor:alert-rule:list'" class="p-4">
-    <a-card :title="$t('operations.alert.ruleTitle')">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <a-space wrap>
-          <a-input
-            v-model:value="search.name"
-            :placeholder="$t('operations.alert.name')"
-            allow-clear
-          />
-          <a-select
-            v-model:value="search.metric"
-            :placeholder="$t('operations.alert.metric')"
-            allow-clear
-            style="width: 190px"
-          >
-            <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
-              {{ metric }}
-            </a-select-option>
-          </a-select>
-          <a-select
-            v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
-            allow-clear
-            style="width: 120px"
-          >
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
-          </a-select>
-          <a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
-          </a-button>
-        </a-space>
-        <a-space>
-          <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
-            {{ $t('operations.alert.testChannel') }}
-          </a-button>
-          <a-button v-access:code="'monitor:alert-rule:manage'" type="primary" @click="addRule">
-            {{ $t('operations.common.add') }}
-          </a-button>
-        </a-space>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="monitor:alert-rule:manage"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="monitor:alert-rule:manage"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        :pagination="pagination"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        @change="
-          (page: any) => {
-            pagination.current = page.current || 1;
-            loadData();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'condition'">
-            {{ record.metric }} {{ record.comparator }} {{ record.threshold }}
-          </template>
-          <template v-else-if="column.dataIndex === 'channels'">
-            <a-tag v-for="channel in record.channels" :key="channel">{{ channel }}</a-tag>
-          </template>
-          <template v-else-if="column.dataIndex === 'receivers'">
-            <div v-for="receiver in record.receivers" :key="receiver">{{ receiver }}</div>
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              :checked="record.status === 1"
-              v-access:code="'monitor:alert-rule:manage'"
-              :request="(checked: boolean) => changeStatus(record, checked)"
+  <BusinessDataView
+    resource="monitor:alert-rule"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <div v-access:code="'monitor:alert-rule:list'" class="p-4">
+      <a-card :title="$t('operations.alert.ruleTitle')">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <a-space wrap>
+            <a-input
+              v-model:value="search.name"
+              :placeholder="$t('operations.alert.name')"
+              allow-clear
             />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space wrap>
-              <a-button
-                v-access:code="'monitor:alert-rule:manage'"
-                size="small"
-                type="link"
-                @click="editRule(record)"
-              >
-                {{ $t('operations.common.edit') }}
-              </a-button>
-              <a-dropdown v-access:code="'monitor:alert:silence'">
-                <a-button size="small" type="link">{{ $t('operations.alert.silence') }}</a-button>
-                <template #overlay>
-                  <a-menu>
-                    <a-menu-item @click="silence(record, 1)">
-                      {{ $t('operations.alert.oneHour') }}
-                    </a-menu-item>
-                    <a-menu-item @click="silence(record, 24)">
-                      {{ $t('operations.alert.oneDay') }}
-                    </a-menu-item>
-                    <a-menu-item @click="silence(record, 0)">
-                      {{ $t('operations.alert.clearSilence') }}
-                    </a-menu-item>
-                  </a-menu>
-                </template>
-              </a-dropdown>
-              <a-button
-                v-access:code="'monitor:alert-rule:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="removeRule(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
-
-    <a-modal
-      v-model:open="editOpen"
-      :confirm-loading="saving"
-      :title="form.id ? $t('operations.alert.editRule') : $t('operations.alert.addRule')"
-      :width="720"
-      @ok="saveRule"
-    >
-      <a-alert
-        v-if="form.id"
-        class="mb-4"
-        :message="$t('operations.alert.receiverReentryHint')"
-        show-icon
-        type="info"
-      />
-      <a-form :label-col="{ span: 7 }" :model="form">
-        <a-form-item :label="$t('operations.alert.name')" required>
-          <a-input v-model:value="form.name" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.metric')" required>
-          <a-select v-model:value="form.metric">
-            <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
-              {{ metric }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.condition')" required>
-          <a-space>
-            <a-select v-model:value="form.comparator" style="width: 90px">
-              <a-select-option
-                v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
-                :key="item"
-                :value="item"
-              >
-                {{ item }}
+            <a-select
+              v-model:value="search.metric"
+              :placeholder="$t('operations.alert.metric')"
+              allow-clear
+              style="width: 190px"
+            >
+              <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
+                {{ metric }}
               </a-select-option>
             </a-select>
-            <a-input-number v-model:value="form.threshold" style="width: 180px" />
+            <a-select
+              v-model:value="search.status"
+              :placeholder="$t('operations.common.status')"
+              allow-clear
+              style="width: 120px"
+            >
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('operations.common.disabled') }}</a-select-option>
+            </a-select>
+            <a-button
+              @click="
+                pagination.current = 1;
+                loadData();
+              "
+            >
+              {{ $t('operations.common.search') }}
+            </a-button>
           </a-space>
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.windowMinutes')">
-          <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.consecutiveHits')">
-          <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.cooldownSeconds')">
-          <a-input-number v-model:value="form.cooldownSeconds" :min="0" :max="604800" />
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.channels')" required>
-          <a-checkbox-group
-            v-model:value="form.channels"
-            :options="['inbox', 'email', 'webhook']"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.receivers')" required>
-          <a-textarea
-            v-model:value="form.receiverText"
-            :placeholder="$t('operations.alert.receiverHint')"
-            :rows="4"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.silencedUntil')">
-          <a-date-picker
-            v-model:value="form.silencedUntil"
-            :presets="datePickerPresets"
-            class="w-full"
-            show-time
-            value-format="YYYY-MM-DD HH:mm:ss"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.status')">
-          <a-select v-model:value="form.status">
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.common.remark')">
-          <a-textarea v-model:value="form.remark" :rows="2" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          <a-space>
+            <a-button v-access:code="'monitor:alert-rule:manage'" @click="testOpen = true">
+              {{ $t('operations.alert.testChannel') }}
+            </a-button>
+            <a-button v-access:code="'monitor:alert-rule:manage'" type="primary" @click="addRule">
+              {{ $t('operations.common.add') }}
+            </a-button>
+          </a-space>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="monitor:alert-rule:manage"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="monitor:alert-rule:manage"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="pagination"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          @change="
+            (page: any) => {
+              pagination.current = page.current || 1;
+              loadData();
+            }
+          "
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'condition'">
+              {{ record.metric }} {{ record.comparator }} {{ record.threshold }}
+            </template>
+            <template v-else-if="column.dataIndex === 'channels'">
+              <a-tag v-for="channel in record.channels" :key="channel">{{ channel }}</a-tag>
+            </template>
+            <template v-else-if="column.dataIndex === 'receivers'">
+              <div v-for="receiver in record.receivers" :key="receiver">{{ receiver }}</div>
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                :checked="record.status === 1"
+                v-access:code="'monitor:alert-rule:manage'"
+                :request="(checked: boolean) => changeStatus(record, checked)"
+              />
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-space wrap>
+                <a-button
+                  v-access:code="'monitor:alert-rule:manage'"
+                  size="small"
+                  type="link"
+                  @click="editRule(record)"
+                >
+                  {{ $t('operations.common.edit') }}
+                </a-button>
+                <a-dropdown v-access:code="'monitor:alert:silence'">
+                  <a-button size="small" type="link">{{ $t('operations.alert.silence') }}</a-button>
+                  <template #overlay>
+                    <a-menu>
+                      <a-menu-item @click="silence(record, 1)">
+                        {{ $t('operations.alert.oneHour') }}
+                      </a-menu-item>
+                      <a-menu-item @click="silence(record, 24)">
+                        {{ $t('operations.alert.oneDay') }}
+                      </a-menu-item>
+                      <a-menu-item @click="silence(record, 0)">
+                        {{ $t('operations.alert.clearSilence') }}
+                      </a-menu-item>
+                    </a-menu>
+                  </template>
+                </a-dropdown>
+                <a-button
+                  v-access:code="'monitor:alert-rule:manage'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="removeRule(record)"
+                >
+                  {{ $t('operations.common.delete') }}
+                </a-button>
+              </a-space>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
 
-    <a-modal v-model:open="testOpen" :title="$t('operations.alert.testChannel')" @ok="testChannel">
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('operations.alert.channel')">
-          <a-select v-model:value="testForm.channel">
-            <a-select-option value="inbox">inbox</a-select-option><a-select-option value="email">email</a-select-option><a-select-option value="webhook">webhook</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('operations.alert.receiver')">
-          <a-input
-            v-model:value="testForm.receiver"
-            :placeholder="$t('operations.alert.receiverSingleHint')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="editOpen"
+        :confirm-loading="saving"
+        :title="form.id ? $t('operations.alert.editRule') : $t('operations.alert.addRule')"
+        :width="720"
+        @ok="saveRule"
+      >
+        <a-alert
+          v-if="form.id"
+          class="mb-4"
+          :message="$t('operations.alert.receiverReentryHint')"
+          show-icon
+          type="info"
+        />
+        <a-form :label-col="{ span: 7 }" :model="form">
+          <a-form-item :label="$t('operations.alert.name')" required>
+            <a-input v-model:value="form.name" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.metric')" required>
+            <a-select v-model:value="form.metric">
+              <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
+                {{ metric }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.condition')" required>
+            <a-space>
+              <a-select v-model:value="form.comparator" style="width: 90px">
+                <a-select-option
+                  v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
+                  :key="item"
+                  :value="item"
+                >
+                  {{ item }}
+                </a-select-option>
+              </a-select>
+              <a-input-number v-model:value="form.threshold" style="width: 180px" />
+            </a-space>
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.windowMinutes')">
+            <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.consecutiveHits')">
+            <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.cooldownSeconds')">
+            <a-input-number v-model:value="form.cooldownSeconds" :min="0" :max="604800" />
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.channels')" required>
+            <a-checkbox-group
+              v-model:value="form.channels"
+              :options="['inbox', 'email', 'webhook']"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.receivers')" required>
+            <a-textarea
+              v-model:value="form.receiverText"
+              :placeholder="$t('operations.alert.receiverHint')"
+              :rows="4"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.silencedUntil')">
+            <a-date-picker
+              v-model:value="form.silencedUntil"
+              :presets="datePickerPresets"
+              class="w-full"
+              show-time
+              value-format="YYYY-MM-DD HH:mm:ss"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.status')">
+            <a-select v-model:value="form.status">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+                {{ $t('operations.common.disabled') }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.common.remark')">
+            <a-textarea v-model:value="form.remark" :rows="2" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="testOpen"
+        :title="$t('operations.alert.testChannel')"
+        @ok="testChannel"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('operations.alert.channel')">
+            <a-select v-model:value="testForm.channel">
+              <a-select-option value="inbox">inbox</a-select-option><a-select-option value="email">email</a-select-option><a-select-option value="webhook">webhook</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('operations.alert.receiver')">
+            <a-input
+              v-model:value="testForm.receiver"
+              :placeholder="$t('operations.alert.receiverSingleHint')"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

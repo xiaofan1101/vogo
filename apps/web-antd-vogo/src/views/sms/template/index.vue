@@ -12,6 +12,7 @@ import {
   setSmsTemplateStatusApi,
   type SmsApi,
 } from '#/api/sms';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -167,145 +168,153 @@ async function sendMessage() {
 }
 
 onMounted(loadData);
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div v-access:code="'sms:template:list'" class="p-4">
-    <a-card :title="$t('operations.sms.templateTitle')">
-      <div class="mb-4 flex flex-wrap justify-between gap-3">
-        <a-space>
-          <a-input
-            v-model:value="search.keyword"
-            :placeholder="$t('operations.common.keyword')"
-            allow-clear
-          /><a-select
-            v-model:value="search.status"
-            :placeholder="$t('operations.common.status')"
-            allow-clear
-            style="width: 120px"
-          >
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
+  <BusinessDataView resource="sms:template" @restored="loadData" @change="handleDataViewChange">
+    <div v-access:code="'sms:template:list'" class="p-4">
+      <a-card :title="$t('operations.sms.templateTitle')">
+        <div class="mb-4 flex flex-wrap justify-between gap-3">
+          <a-space>
+            <a-input
+              v-model:value="search.keyword"
+              :placeholder="$t('operations.common.keyword')"
+              allow-clear
+            /><a-select
+              v-model:value="search.status"
+              :placeholder="$t('operations.common.status')"
+              allow-clear
+              style="width: 120px"
+            >
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+                {{ $t('operations.common.disabled') }}
+              </a-select-option>
 </a-select><a-button
-            @click="
-              pagination.current = 1;
-              loadData();
-            "
-          >
-            {{ $t('operations.common.search') }}
-          </a-button>
+              @click="
+                pagination.current = 1;
+                loadData();
+              "
+            >
+              {{ $t('operations.common.search') }}
+            </a-button>
 </a-space><a-button v-access:code="'sms:template:manage'" type="primary" @click="edit()">
-          {{ $t('operations.common.add') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="sms:template:manage"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="sms:template:manage"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        :pagination="pagination"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        @change="
-          (page: any) => {
-            pagination.current = page.current || 1;
-            loadData();
-          }
-        "
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'sms:template:manage'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => toggle(record, checked)"
-            />
+            {{ $t('operations.common.add') }}
+          </a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="sms:template:manage"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="sms:template:manage"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="pagination"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          @change="
+            (page: any) => {
+              pagination.current = page.current || 1;
+              loadData();
+            }
+          "
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'sms:template:manage'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => toggle(record, checked)"
+              />
 </template><template v-else-if="column.key === 'action'">
-            <a-space>
-              <a-button
-                v-access:code="'sms:send'"
-                size="small"
-                type="link"
-                @click="prepareSend(record)"
-              >
-                {{ $t('operations.sms.previewSend') }}
+              <a-space>
+                <a-button
+                  v-access:code="'sms:send'"
+                  size="small"
+                  type="link"
+                  @click="prepareSend(record)"
+                >
+                  {{ $t('operations.sms.previewSend') }}
 </a-button><a-button
-                v-access:code="'sms:template:manage'"
-                size="small"
-                type="link"
-                @click="edit(record)"
-              >
-                {{ $t('operations.common.edit') }}
+                  v-access:code="'sms:template:manage'"
+                  size="small"
+                  type="link"
+                  @click="edit(record)"
+                >
+                  {{ $t('operations.common.edit') }}
 </a-button><a-button
-                v-access:code="'sms:template:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('operations.common.delete') }}
-              </a-button>
-            </a-space>
+                  v-access:code="'sms:template:manage'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="remove(record)"
+                >
+                  {{ $t('operations.common.delete') }}
+                </a-button>
+              </a-space>
+            </template>
           </template>
-        </template>
-      </a-table>
-    </a-card>
-    <a-modal
-      v-model:open="open"
-      :confirm-loading="saving"
-      :title="form.id ? $t('operations.sms.editTemplate') : $t('operations.sms.addTemplate')"
-      :width="700"
-      @ok="save"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('operations.common.code')" required>
-          <a-input v-model:value="form.code" />
+        </a-table>
+      </a-card>
+      <a-modal
+        v-model:open="open"
+        :confirm-loading="saving"
+        :title="form.id ? $t('operations.sms.editTemplate') : $t('operations.sms.addTemplate')"
+        :width="700"
+        @ok="save"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('operations.common.code')" required>
+            <a-input v-model:value="form.code" />
 </a-form-item><a-form-item :label="$t('operations.sms.templateName')" required>
-          <a-input v-model:value="form.name" />
+            <a-input v-model:value="form.name" />
 </a-form-item><a-form-item :label="$t('operations.sms.content')" required>
-          <a-textarea
-            v-model:value="form.content"
-            :placeholder="$t('operations.sms.placeholderHint')"
-            :rows="6"
-          />
+            <a-textarea
+              v-model:value="form.content"
+              :placeholder="$t('operations.sms.placeholderHint')"
+              :rows="6"
+            />
 </a-form-item><a-form-item :label="$t('operations.sms.providerTemplateId')">
-          <a-input v-model:value="form.providerTemplateId" />
+            <a-input v-model:value="form.providerTemplateId" />
 </a-form-item><a-form-item :label="$t('operations.sms.signature')">
-          <a-input v-model:value="form.signature" />
+            <a-input v-model:value="form.signature" />
 </a-form-item><a-form-item :label="$t('operations.common.status')">
-          <a-select v-model:value="form.status">
-            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-              {{ $t('operations.common.disabled') }}
-            </a-select-option>
-          </a-select>
+            <a-select v-model:value="form.status">
+              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+                {{ $t('operations.common.disabled') }}
+              </a-select-option>
+            </a-select>
 </a-form-item><a-form-item :label="$t('operations.common.remark')">
-          <a-textarea v-model:value="form.remark" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-    <a-modal v-model:open="sendOpen" :title="$t('operations.sms.previewSend')" @ok="sendMessage">
-      <a-form layout="vertical">
-        <a-form-item :label="$t('operations.sms.phone')" required>
-          <a-input v-model:value="sendForm.phone" />
+            <a-textarea v-model:value="form.remark" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+      <a-modal v-model:open="sendOpen" :title="$t('operations.sms.previewSend')" @ok="sendMessage">
+        <a-form layout="vertical">
+          <a-form-item :label="$t('operations.sms.phone')" required>
+            <a-input v-model:value="sendForm.phone" />
 </a-form-item><a-form-item :label="$t('operations.sms.variablesJson')">
-          <a-textarea v-model:value="sendForm.variablesText" :rows="6" />
+            <a-textarea v-model:value="sendForm.variablesText" :rows="6" />
 </a-form-item><a-button class="mb-3" @click="previewMessage">
-          {{ $t('operations.common.preview') }}
+            {{ $t('operations.common.preview') }}
 </a-button><a-alert v-if="preview" :message="preview" type="info" />
-      </a-form>
-    </a-modal>
-  </div>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

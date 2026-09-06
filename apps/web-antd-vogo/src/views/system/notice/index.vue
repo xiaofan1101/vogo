@@ -9,6 +9,7 @@ import {
   type NoticeApi,
   setNoticeStatusApi,
 } from '#/api/system/notice';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -134,104 +135,116 @@ function handleSuccess() {
 onMounted(() => {
   loadData();
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('system.texts.title')">
-          <a-input
-            v-model:value="searchForm.title"
-            allow-clear
-            :placeholder="$t('system.texts.enterATitle')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.type')">
-          <a-select
-            v-model:value="searchForm.type"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.notice') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
-          <a-select
-            v-model:value="searchForm.status"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('system.texts.noticesAndAnnouncements') }}</span>
-        <a-button type="primary" @click="handleAdd">
-          {{ $t('system.texts.addAnnouncement') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        delete-access-code="system:notice:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'type'">
-            <a-tag :color="typeMap[record.type]?.color ?? 'default'">
-              {{ typeMap[record.type]?.label ?? $t('system.texts.unknown') }}
-            </a-tag>
-          </template>
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
+  <BusinessDataView resource="system:notice" @restored="loadData" @change="handleDataViewChange">
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('system.texts.title')">
+            <a-input
+              v-model:value="searchForm.title"
+              allow-clear
+              :placeholder="$t('system.texts.enterATitle')"
             />
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              {{ $t('system.texts.edit') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('system.texts.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.type')">
+            <a-select
+              v-model:value="searchForm.type"
+              :style="{ width: '120px' }"
+              allow-clear
+              :placeholder="$t('system.texts.select')"
+            >
+              <a-select-option :value="1">{{ $t('system.texts.notice') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.status')">
+            <a-select
+              v-model:value="searchForm.status"
+              :style="{ width: '120px' }"
+              allow-clear
+              :placeholder="$t('system.texts.select')"
+            >
+              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+{{
+              $t('system.texts.search2')
+            }}
+</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
 
-    <NoticeEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-  </div>
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('system.texts.noticesAndAnnouncements') }}</span>
+          <a-button type="primary" @click="handleAdd">
+            {{ $t('system.texts.addAnnouncement') }}
+          </a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          delete-access-code="system:notice:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'type'">
+              <a-tag :color="typeMap[record.type]?.color ?? 'default'">
+                {{ typeMap[record.type]?.label ?? $t('system.texts.unknown') }}
+              </a-tag>
+            </template>
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button size="small" type="link" @click="handleEdit(record)">
+                {{ $t('system.texts.edit') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="handleDelete(record)">
+                {{ $t('system.texts.delete') }}
+              </a-button>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
+
+      <NoticeEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+    </div>
+  </BusinessDataView>
 </template>

@@ -11,6 +11,7 @@ import {
   syncTenantPackageApi,
   type TenantPackageApi,
 } from '#/api/tenant/package';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -163,153 +164,165 @@ function handleSuccess() {
 onMounted(() => {
   loadData();
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('tenant.package.name')">
-          <a-input
-            v-model:value="searchForm.name"
-            allow-clear
-            :placeholder="$t('tenant.package.validateName')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.package.code')">
-          <a-input
-            v-model:value="searchForm.code"
-            allow-clear
-            :placeholder="$t('tenant.package.validateCode')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
-          <a-select
-            v-model:value="searchForm.status"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('tenant.common.select')"
-          >
-            <a-select-option :value="1">{{ $t('tenant.package.active') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.search') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('tenant.package.title') }}</span>
-        <a-button v-access:code="'tenant:package:edit'" type="primary" @click="handleAdd">
-          {{ $t('tenant.package.new') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="tenant:package:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="tenant:package:status"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total: number) => $t('tenant.list.total', { total }),
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'maxUsers'">
-            {{ record.maxUsers === 0 ? $t('tenant.common.unlimited') : record.maxUsers }}
-          </template>
-          <template v-if="column.dataIndex === 'maxStorage'">
-            {{ formatStorage(record.maxStorage) }}
-          </template>
-          <template v-if="column.dataIndex === 'monthlyPriceCents'">
-            ¥{{ (record.monthlyPriceCents / 100).toFixed(2) }}
-          </template>
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'tenant:package:status'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
+  <BusinessDataView resource="tenant:package" @restored="loadData" @change="handleDataViewChange">
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('tenant.package.name')">
+            <a-input
+              v-model:value="searchForm.name"
+              allow-clear
+              :placeholder="$t('tenant.package.validateName')"
             />
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button
-              v-access:code="'tenant:package:edit'"
-              size="small"
-              type="link"
-              @click="handleEdit(record)"
+          </a-form-item>
+          <a-form-item :label="$t('tenant.package.code')">
+            <a-input
+              v-model:value="searchForm.code"
+              allow-clear
+              :placeholder="$t('tenant.package.validateCode')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.status')">
+            <a-select
+              v-model:value="searchForm.status"
+              :style="{ width: '120px' }"
+              allow-clear
+              :placeholder="$t('tenant.common.select')"
             >
-              {{ $t('tenant.common.edit') }}
-            </a-button>
-            <a-button
-              v-access:code="'tenant:package:sync-preview'"
-              size="small"
-              type="link"
-              @click="handleSyncPreview(record)"
-            >
-              {{ $t('tenant.package.sync') }}
-            </a-button>
-            <a-button
-              v-access:code="'tenant:package:delete'"
-              danger
-              size="small"
-              type="link"
-              @click="handleDelete(record)"
-            >
-              {{ $t('tenant.common.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+              <a-select-option :value="1">{{ $t('tenant.package.active') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+{{
+              $t('tenant.common.search')
+            }}
+</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
 
-    <PackageEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
-    <a-modal v-model:open="syncPreviewOpen" :title="$t('tenant.package.syncTitle')">
-      <a-descriptions :column="1" bordered size="small">
-        <a-descriptions-item :label="$t('tenant.common.package')">
-          {{ syncRecord?.name }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('tenant.package.version')">
-          {{ syncPreview?.packageVersion }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('tenant.package.tenantCount')">
-          {{ $t('tenant.package.tenantCountValue', { count: syncPreview?.tenantCount ?? 0 }) }}
-        </a-descriptions-item>
-        <a-descriptions-item :label="$t('tenant.package.menuCount')">
-          {{ $t('tenant.package.menuCountValue', { count: syncPreview?.menuCount ?? 0 }) }}
-        </a-descriptions-item>
-      </a-descriptions>
-      <a-checkbox v-model:checked="removeMissing" class="mt-4">
-        {{ $t('tenant.package.removeMissing') }}
-      </a-checkbox>
-      <template #footer>
-        <a-button @click="syncPreviewOpen = false">{{ $t('tenant.common.cancel') }}</a-button>
-        <a-button v-access:code="'tenant:package:sync'" type="primary" @click="handleSyncSubmit">
-          {{ $t('tenant.common.confirm') }}
-        </a-button>
-      </template>
-    </a-modal>
-  </div>
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('tenant.package.title') }}</span>
+          <a-button v-access:code="'tenant:package:edit'" type="primary" @click="handleAdd">
+            {{ $t('tenant.package.new') }}
+          </a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="tenant:package:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="tenant:package:status"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total: number) => $t('tenant.list.total', { total }),
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'maxUsers'">
+              {{ record.maxUsers === 0 ? $t('tenant.common.unlimited') : record.maxUsers }}
+            </template>
+            <template v-if="column.dataIndex === 'maxStorage'">
+              {{ formatStorage(record.maxStorage) }}
+            </template>
+            <template v-if="column.dataIndex === 'monthlyPriceCents'">
+              ¥{{ (record.monthlyPriceCents / 100).toFixed(2) }}
+            </template>
+            <template v-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'tenant:package:status'"
+                :checked="record.status === 1"
+                :request="(checked: boolean) => handleStatusChange(record, checked)"
+              />
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button
+                v-access:code="'tenant:package:edit'"
+                size="small"
+                type="link"
+                @click="handleEdit(record)"
+              >
+                {{ $t('tenant.common.edit') }}
+              </a-button>
+              <a-button
+                v-access:code="'tenant:package:sync-preview'"
+                size="small"
+                type="link"
+                @click="handleSyncPreview(record)"
+              >
+                {{ $t('tenant.package.sync') }}
+              </a-button>
+              <a-button
+                v-access:code="'tenant:package:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="handleDelete(record)"
+              >
+                {{ $t('tenant.common.delete') }}
+              </a-button>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
+
+      <PackageEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+      <a-modal v-model:open="syncPreviewOpen" :title="$t('tenant.package.syncTitle')">
+        <a-descriptions :column="1" bordered size="small">
+          <a-descriptions-item :label="$t('tenant.common.package')">
+            {{ syncRecord?.name }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('tenant.package.version')">
+            {{ syncPreview?.packageVersion }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('tenant.package.tenantCount')">
+            {{ $t('tenant.package.tenantCountValue', { count: syncPreview?.tenantCount ?? 0 }) }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('tenant.package.menuCount')">
+            {{ $t('tenant.package.menuCountValue', { count: syncPreview?.menuCount ?? 0 }) }}
+          </a-descriptions-item>
+        </a-descriptions>
+        <a-checkbox v-model:checked="removeMissing" class="mt-4">
+          {{ $t('tenant.package.removeMissing') }}
+        </a-checkbox>
+        <template #footer>
+          <a-button @click="syncPreviewOpen = false">{{ $t('tenant.common.cancel') }}</a-button>
+          <a-button v-access:code="'tenant:package:sync'" type="primary" @click="handleSyncSubmit">
+            {{ $t('tenant.common.confirm') }}
+          </a-button>
+        </template>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

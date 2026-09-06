@@ -65,41 +65,46 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 
 // Edit 创建或更新字典数据
 func (s *sDictData) Edit(ctx context.Context, req *model.DictDataEditInput) error {
-	if req.Id > 0 {
-		_, err := dao.SysDictData.Ctx(ctx).
-			Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", req.Id).
-			Data(do.SysDictData{
-				DictType:  req.DictType,
-				Label:     req.Label,
-				Value:     req.Value,
-				CssClass:  req.CssClass,
-				ListClass: req.ListClass,
-				IsDefault: req.IsDefault,
-				Status:    req.Status,
-				Sort:      req.Sort,
-				Remark:    req.Remark,
-				UpdatedBy: userIdFromContext(ctx),
-			}).
-			Update()
-		return err
-	}
+	return Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if err := lockDictionaryTypeTx(ctx, tx, req.DictType); err != nil {
+			return err
+		}
+		if req.Id > 0 {
+			_, err := dao.SysDictData.Ctx(ctx).TX(tx).
+				Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
+				Where("id", req.Id).
+				Data(do.SysDictData{
+					DictType:  req.DictType,
+					Label:     req.Label,
+					Value:     req.Value,
+					CssClass:  req.CssClass,
+					ListClass: req.ListClass,
+					IsDefault: req.IsDefault,
+					Status:    req.Status,
+					Sort:      req.Sort,
+					Remark:    req.Remark,
+					UpdatedBy: userIdFromContext(ctx),
+				}).
+				Update()
+			return err
+		}
 
-	_, err := dao.SysDictData.Ctx(ctx).Data(do.SysDictData{
-		Id:        utility.GenID(),
-		TenantId:  tenantIdFromContext(ctx),
-		DictType:  req.DictType,
-		Label:     req.Label,
-		Value:     req.Value,
-		CssClass:  req.CssClass,
-		ListClass: req.ListClass,
-		IsDefault: req.IsDefault,
-		Status:    req.Status,
-		Sort:      req.Sort,
-		Remark:    req.Remark,
-		CreatedBy: userIdFromContext(ctx),
-	}).Insert()
-	return err
+		_, err := dao.SysDictData.Ctx(ctx).TX(tx).Data(do.SysDictData{
+			Id:        utility.GenID(),
+			TenantId:  tenantIdFromContext(ctx),
+			DictType:  req.DictType,
+			Label:     req.Label,
+			Value:     req.Value,
+			CssClass:  req.CssClass,
+			ListClass: req.ListClass,
+			IsDefault: req.IsDefault,
+			Status:    req.Status,
+			Sort:      req.Sort,
+			Remark:    req.Remark,
+			CreatedBy: userIdFromContext(ctx),
+		}).Insert()
+		return err
+	})
 }
 
 // Delete 删除字典数据
@@ -108,22 +113,14 @@ func (s *sDictData) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := dao.SysDictData.Ctx(ctx).
-			Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Data(do.SysDictData{DeletedBy: userIdFromContext(ctx)}).
-			Update(); err != nil {
-			return err
+	return Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := softDeleteNaturalChildTx(ctx, tx, "sys_dict_data", id); err != nil {
+				return err
+			}
 		}
-		if _, err := dao.SysDictData.Ctx(ctx).
-			Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Delete(); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // SetStatus 修改字典数据状态

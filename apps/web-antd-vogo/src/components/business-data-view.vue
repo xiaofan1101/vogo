@@ -1,0 +1,363 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+
+import { useAccess } from '@vben/access';
+
+import { message, Modal } from 'ant-design-vue';
+import dayjs from 'dayjs';
+
+import {
+  type DeletedDataApi,
+  getDeletedDataListApi,
+  previewDeletedDataApi,
+  purgeDeletedDataApi,
+  restoreDeletedDataApi,
+} from '#/api/system/deleted-data';
+import { $t } from '#/locales';
+
+import { deletedResourceFields } from './deleted-data-resources';
+
+defineOptions({ name: 'BusinessDataView' });
+
+const props = defineProps<{
+  fields?: { key: string; title: string }[];
+  resource: string;
+  resources?: string[];
+  targetTenantId?: string;
+}>();
+const emit = defineEmits<{ change: []; restored: [] }>();
+const { hasAccessByCodes } = useAccess();
+const availableResources = computed(() =>
+  (props.resources ?? [props.resource]).filter((key) => hasAccessByCodes([`${key}:deleted:list`])),
+);
+const selectedResource = ref(props.resource);
+const resource = computed(() =>
+  availableResources.value.includes(selectedResource.value)
+    ? selectedResource.value
+    : (availableResources.value[0] ?? props.resource),
+);
+const resourceFields = computed(() =>
+  props.fields && resource.value === props.resource
+    ? props.fields
+    : deletedResourceFields(resource.value),
+);
+const canView = computed(() => availableResources.value.length > 0);
+const canRestore = computed(
+  () => canView.value && hasAccessByCodes([`${resource.value}:deleted:restore`]),
+);
+const canPurge = computed(
+  () => canView.value && hasAccessByCodes([`${resource.value}:deleted:purge`]),
+);
+const deleted = ref(false);
+const keyword = ref('');
+const loading = ref(false);
+const busy = ref(false);
+const rows = ref<DeletedDataApi.Item[]>([]);
+const selected = ref<string[]>([]);
+const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
+let requestVersion = 0;
+
+const columns = computed(() => [
+  ...resourceFields.value.map((field) => ({
+    dataIndex: ['values', field.key],
+    key: field.key,
+    title: field.title,
+    ellipsis: true,
+  })),
+  { key: 'deletedBy', dataIndex: 'deletedBy', title: $t('deleted-data.deletedBy'), width: 160 },
+  { key: 'deletedAt', title: $t('deleted-data.deletedAt'), width: 190 },
+  { key: 'action', title: $t('deleted-data.actions'), width: 280 },
+]);
+
+const rowSelection = computed(() =>
+  canRestore.value || canPurge.value
+    ? {
+        selectedRowKeys: selected.value,
+        onChange: (keys: (number | string)[]) => {
+          selected.value = keys.map(String);
+        },
+      }
+    : undefined,
+);
+const selectedPurgeBlocked = computed(() =>
+  rows.value.some((row) => selected.value.includes(row.id) && row.purgeBlockedReason),
+);
+function reasonText(reason: string | undefined) {
+  return reason ? $t(`deleted-data.${reason}`) : '';
+}
+const selectedRestoreBlocked = computed(() =>
+  rows.value.some((row) => selected.value.includes(row.id) && row.restoreBlockedReason),
+);
+onBeforeUnmount(() => {
+  requestVersion++;
+});
+
+async function loadData() {
+  if (!deleted.value || !canView.value) return;
+  const version = ++requestVersion;
+  loading.value = true;
+  try {
+    const result = await getDeletedDataListApi({
+      resource: resource.value,
+      targetTenantId: props.targetTenantId,
+      keyword: keyword.value,
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+    });
+    if (version === requestVersion && deleted.value && canView.value) {
+      rows.value = result.items;
+      pagination.total = result.total;
+    }
+  } finally {
+    if (version === requestVersion) loading.value = false;
+  }
+}
+
+function search() {
+  pagination.current = 1;
+  selected.value = [];
+  void loadData();
+}
+
+function changePage(page: { current: number; pageSize: number }) {
+  pagination.current = page.current;
+  pagination.pageSize = Math.min(page.pageSize, 100);
+  selected.value = [];
+  void loadData();
+}
+
+function restoreNotice() {
+  if (resource.value.startsWith('agent-manager:')) return $t('deleted-data.restoreAgentNotice');
+  if (resource.value === 'job-center:job') return $t('deleted-data.restoreJobNotice');
+  if (resource.value === 'config-center:item') return $t('deleted-data.restoreDraftNotice');
+  if (
+    [
+      'config-center:app',
+      'config-center:cluster',
+      'config-center:environment',
+      'config-center:link',
+      'config-center:namespace',
+      'job-center:alert',
+      'monitor:alert-rule',
+      'system:cron',
+      'tenant:package',
+    ].includes(resource.value)
+  ) {
+    return $t('deleted-data.restoreDisabledNotice');
+  }
+  return '';
+}
+
+async function mutate(action: DeletedDataApi.Action, ids: string[]) {
+  if (
+    busy.value ||
+    ids.length === 0 ||
+    (action === 'restore' ? !canRestore.value : !canPurge.value) ||
+    rows.value.some(
+      (row) =>
+        ids.includes(row.id) &&
+        (action === 'restore' ? row.restoreBlockedReason : row.purgeBlockedReason),
+    )
+  )
+    return;
+  busy.value = true;
+  try {
+    const data = { resource: resource.value, targetTenantId: props.targetTenantId, ids };
+    const impact = await previewDeletedDataApi({ ...data, action });
+    if (
+      data.resource !== resource.value ||
+      data.targetTenantId !== props.targetTenantId ||
+      !canView.value ||
+      (action === 'restore' ? !canRestore.value : !canPurge.value)
+    ) {
+      busy.value = false;
+      return;
+    }
+    Modal.confirm({
+      title: $t(action === 'purge' ? 'deleted-data.purgeConfirm' : 'deleted-data.restoreConfirm'),
+      content:
+        $t(
+          impact.deferred
+            ? 'deleted-data.deferredPurgeImpact'
+            : action === 'purge'
+              ? 'deleted-data.purgeImpact'
+              : 'deleted-data.restoreImpact',
+          {
+            records: impact.records,
+            related: impact.relatedCount,
+          },
+        ) + (action === 'restore' ? ` ${restoreNotice()}` : ''),
+      okText: $t(action === 'purge' ? 'deleted-data.purge' : 'deleted-data.restore'),
+      okButtonProps: { danger: action === 'purge' },
+      onCancel() {
+        busy.value = false;
+      },
+      async onOk() {
+        if (
+          data.resource !== resource.value ||
+          data.targetTenantId !== props.targetTenantId ||
+          !canView.value ||
+          (action === 'restore' ? !canRestore.value : !canPurge.value)
+        ) {
+          busy.value = false;
+          return;
+        }
+        busy.value = true;
+        try {
+          await (action === 'restore' ? restoreDeletedDataApi(data) : purgeDeletedDataApi(data));
+          selected.value = [];
+          message.success($t('deleted-data.success'));
+          await loadData();
+          if (rows.value.length === 0 && pagination.current > 1) {
+            pagination.current--;
+            await loadData();
+          }
+          if (action === 'restore') emit('restored');
+        } finally {
+          busy.value = false;
+        }
+      },
+    });
+  } catch (error) {
+    busy.value = false;
+    throw error;
+  }
+}
+
+watch([deleted, canView, resource, () => props.targetTenantId], () => {
+  requestVersion++;
+  rows.value = [];
+  selected.value = [];
+  pagination.current = 1;
+  pagination.total = 0;
+  loading.value = false;
+  emit('change');
+  if (!canView.value) deleted.value = false;
+  else if (deleted.value) void loadData();
+});
+</script>
+
+<template>
+  <div>
+    <div v-if="canView" class="px-4 pt-4">
+      <a-radio-group v-model:value="deleted" button-style="solid" :disabled="busy">
+        <a-radio-button :value="false">{{ $t('deleted-data.normal') }}</a-radio-button>
+        <a-radio-button :value="true">{{ $t('deleted-data.deleted') }}</a-radio-button>
+      </a-radio-group>
+    </div>
+    <div v-if="deleted && canView" class="p-4">
+      <a-card>
+        <div class="mb-4 flex flex-wrap items-center gap-3">
+          <a-select
+            v-if="availableResources.length > 1"
+            v-model:value="selectedResource"
+            :disabled="busy"
+            :aria-label="$t('deleted-data.resource')"
+            style="min-width: 200px"
+            :options="
+              availableResources.map((key) => ({
+                value: key,
+                label: $t(`deleted-data.resources.${key}`),
+              }))
+            "
+          />
+          <a-input-search
+            v-model:value="keyword"
+            :aria-label="$t('deleted-data.search')"
+            :placeholder="$t('deleted-data.search')"
+            :maxlength="200"
+            style="max-width: 320px"
+            allow-clear
+            @search="search"
+          />
+          <a-button :loading="loading" @click="loadData">{{ $t('deleted-data.refresh') }}</a-button>
+          <template v-if="selected.length">
+            <a-button
+              v-if="canRestore"
+              :disabled="busy || selectedRestoreBlocked"
+              @click="mutate('restore', selected)"
+              >
+{{ $t('deleted-data.restoreSelected') }}
+</a-button>
+            <a-button
+              v-if="canPurge"
+              danger
+              :disabled="busy || selectedPurgeBlocked"
+              @click="mutate('purge', selected)"
+              >
+{{ $t('deleted-data.purgeSelected') }}
+</a-button>
+            <a-button type="link" @click="selected = []">
+{{
+              $t('deleted-data.clearSelection')
+            }}
+</a-button>
+          </template>
+        </div>
+        <a-table
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="{
+            ...pagination,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50', '100'],
+          }"
+          :row-selection="rowSelection"
+          row-key="id"
+          :scroll="{ x: 'max-content' }"
+          @change="changePage"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'deletedAt'">
+{{
+              record.deletedAt ? dayjs(record.deletedAt).format('YYYY-MM-DD HH:mm:ss') : '—'
+            }}
+</template>
+            <template v-else-if="column.key === 'action'">
+              <a-space>
+                <a-button
+                  v-if="canRestore"
+                  type="link"
+                  size="small"
+                  :disabled="busy || Boolean(record.restoreBlockedReason)"
+                  :title="reasonText(record.restoreBlockedReason)"
+                  @click="mutate('restore', [record.id])"
+                  >
+{{ $t('deleted-data.restore') }}
+</a-button>
+                <a-button
+                  v-if="canPurge"
+                  type="link"
+                  size="small"
+                  danger
+                  :disabled="busy || Boolean(record.purgeBlockedReason)"
+                  :title="reasonText(record.purgeBlockedReason)"
+                  @click="mutate('purge', [record.id])"
+                  >
+{{ $t('deleted-data.purge') }}
+</a-button>
+              </a-space>
+              <div
+                v-if="record.restoreBlockedReason || record.purgeBlockedReason"
+                class="text-xs text-muted-foreground"
+                style="max-width: 320px; white-space: normal"
+              >
+                {{
+                  [
+                    ...new Set(
+                      [record.restoreBlockedReason, record.purgeBlockedReason].filter(Boolean),
+                    ),
+                  ]
+                    .map(reasonText)
+                    .join('；')
+                }}
+              </div>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
+    </div>
+    <slot v-else></slot>
+  </div>
+</template>

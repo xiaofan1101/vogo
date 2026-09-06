@@ -24,6 +24,7 @@ import {
 import { signAttachmentUrlApi } from '#/api/system/attachment';
 import { getTenantPackageListApi, type TenantPackageApi } from '#/api/tenant/package';
 import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
+import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantCommerce' });
@@ -463,495 +464,519 @@ onMounted(async () => {
   await loadOptions();
   await loadData();
 });
+
+function handleDataViewChange() {
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('tenant.common.tenant')">
-          <a-select
-            v-model:value="filters.tenantId"
-            :style="{ width: '180px' }"
-            allow-clear
-            :placeholder="$t('tenant.commerce.selectTenant')"
-          >
-            <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
-              {{ tenant.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.orderNo')">
-          <a-input
-            v-model:value="filters.orderNo"
-            allow-clear
-            :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
-          <a-select
-            v-model:value="filters.status"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('tenant.commerce.orderStatus')"
-          >
-            <a-select-option :value="1">{{ $t('tenant.commerce.paymentPending') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('tenant.commerce.paid') }}</a-select-option>
-            <a-select-option :value="3">{{ $t('tenant.commerce.close') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('tenant.commerce.title') }}</span>
-        <div>
-          <a-button
-            v-access:code="'tenant:commerce:pay'"
-            class="mr-2"
-            :loading="reconciling"
-            @click="handleReconcile"
-          >
-            {{ $t('tenant.commerce.reconcile') }}
-          </a-button>
-          <a-button
-            v-access:code="'tenant:commerce:order'"
-            type="primary"
-            @click="orderOpen = true"
-          >
-            {{ $t('tenant.commerce.createOrder') }}
-          </a-button>
-        </div>
-      </div>
-      <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
-        <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
-          <a-table
-            :columns="orderColumns"
-            :data-source="orders"
-            :loading="loading"
-            :pagination="{
-              current: pagination.current,
-              pageSize: pagination.pageSize,
-              total: pagination.total,
-              showSizeChanger: true,
-            }"
-            :scroll="{ x: 1200 }"
-            row-key="id"
-            @change="
-              (p: any) => {
-                pagination.current = p.current || 1;
-                pagination.pageSize = p.pageSize || 10;
-                loadData();
-              }
-            "
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'amountCents'">
-                {{ money(record.amountCents) }}
-              </template>
-              <template v-if="column.dataIndex === 'fileUrl'">
-                <a-button
-                  v-if="record.fileUrl || hasAttachmentId(record.attachmentId)"
-                  size="small"
-                  type="link"
-                  @click="handleInvoiceFile(record)"
-                >
-                  {{ $t('tenant.commerce.view') }}
-                </a-button>
-                <span v-else>-</span>
-              </template>
-              <template v-if="column.dataIndex === 'status'">
-                <a-tag :color="orderStatusMap[record.status as number]?.color">
-                  {{ orderStatusMap[record.status as number]?.text }}
-                </a-tag>
-              </template>
-              <template v-if="column.key === 'action'">
-                <a-button
-                  v-access:code="'tenant:commerce:pay'"
-                  v-if="record.status === 1"
-                  size="small"
-                  type="link"
-                  @click="openPay(record)"
-                >
-                  {{ $t('tenant.commerce.confirmPayment') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:invoice'"
-                  v-if="record.status === 2"
-                  size="small"
-                  type="link"
-                  @click="openInvoice(record)"
-                >
-                  {{ $t('tenant.commerce.applyInvoice') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:contract'"
-                  size="small"
-                  type="link"
-                  @click="openContract(record)"
-                >
-                  {{ $t('tenant.commerce.contract') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:pay'"
-                  v-if="record.status === 2"
-                  size="small"
-                  type="link"
-                  @click="openRefund(record)"
-                >
-                  {{ $t('tenant.commerce.refunds') }}
-                </a-button>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-        <a-tab-pane key="subscriptions" :tab="$t('tenant.commerce.subscriptions')">
-          <a-table
-            :scroll="{ x: 'max-content' }"
-            :columns="subscriptionColumns"
-            :data-source="subscriptions"
-            :loading="loading"
-            :pagination="false"
-            row-key="id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'status'">
-                <a-tag color="green">{{ record.status }}</a-tag>
-              </template>
-              <template v-if="column.dataIndex === 'autoRenew'">
-                {{ record.autoRenew ? $t('tenant.commerce.yes') : $t('tenant.commerce.no') }}
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-        <a-tab-pane key="payments" :tab="$t('tenant.commerce.payments')">
-          <a-table
-            :scroll="{ x: 'max-content' }"
-            :columns="paymentColumns"
-            :data-source="payments"
-            :loading="loading"
-            :pagination="false"
-            row-key="id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'amountCents'">
-                {{ money(record.amountCents) }}
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-        <a-tab-pane key="refunds" :tab="$t('tenant.commerce.refunds')">
-          <a-table
-            :scroll="{ x: 'max-content' }"
-            :columns="refundColumns"
-            :data-source="refunds"
-            :loading="loading"
-            :pagination="false"
-            row-key="id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'amountCents'">
-                {{ money(record.amountCents) }}
-              </template>
-              <template v-if="column.key === 'action'">
-                <a-button
-                  v-access:code="'tenant:commerce:pay'"
-                  v-if="record.status === 'pending'"
-                  size="small"
-                  type="link"
-                  @click="retryRefund(record)"
-                >
-                  {{ $t('tenant.commerce.retryRefund') }}
-                </a-button>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-        <a-tab-pane key="invoices" :tab="$t('tenant.commerce.fileInvoice')">
-          <a-table
-            :columns="invoiceColumns"
-            :data-source="invoices"
-            :loading="loading"
-            :pagination="false"
-            :scroll="{ x: 1200 }"
-            row-key="id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'amountCents'">
-                {{ money(record.amountCents) }}
-              </template>
-              <template v-if="column.dataIndex === 'status'">
-                <a-tag :color="invoiceStatusMap[record.status as string]?.color">
-                  {{ invoiceStatusMap[record.status as string]?.text || record.status }}
-                </a-tag>
-              </template>
-              <template v-if="column.key === 'action'">
-                <a-button
-                  v-access:code="'tenant:commerce:invoice'"
-                  v-if="record.status === 'applied'"
-                  size="small"
-                  type="link"
-                  @click="openInvoiceStatus(record, 'issued')"
-                >
-                  {{ $t('tenant.commerce.issue') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:invoice'"
-                  v-if="record.status === 'applied'"
-                  size="small"
-                  type="link"
-                  @click="openInvoiceStatus(record, 'rejected')"
-                >
-                  {{ $t('tenant.commerce.reject') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:invoice'"
-                  v-if="record.status === 'issued'"
-                  size="small"
-                  type="link"
-                  @click="openInvoiceStatus(record, 'voided')"
-                >
-                  {{ $t('tenant.commerce.void') }}
-                </a-button>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-        <a-tab-pane key="contracts" :tab="$t('tenant.commerce.contracts')">
-          <a-table
-            :columns="contractColumns"
-            :data-source="contracts"
-            :loading="loading"
-            :pagination="false"
-            :scroll="{ x: 1200 }"
-            row-key="id"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'attachmentUrl'">
-                <a v-if="record.attachmentUrl" :href="record.attachmentUrl" target="_blank">
-                  {{ $t('tenant.commerce.view') }}
-                </a>
-                <span v-else>-</span>
-              </template>
-              <template v-if="column.dataIndex === 'status'">
-                <a-tag :color="contractStatusMap[record.status as string]?.color">
-                  {{ contractStatusMap[record.status as string]?.text || record.status }}
-                </a-tag>
-              </template>
-              <template v-if="column.key === 'action'">
-                <a-button
-                  v-access:code="'tenant:commerce:contract'"
-                  v-if="record.status === 'draft' || record.status === 'rejected'"
-                  size="small"
-                  type="link"
-                  @click="updateContractStatus(record, 'reviewing')"
-                >
-                  {{ $t('tenant.commerce.review') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:contract'"
-                  v-if="record.status === 'reviewing'"
-                  size="small"
-                  type="link"
-                  @click="updateContractStatus(record, 'approved')"
-                >
-                  {{ $t('tenant.commerce.approve') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:contract'"
-                  v-if="record.status === 'reviewing'"
-                  size="small"
-                  type="link"
-                  @click="updateContractStatus(record, 'rejected')"
-                >
-                  {{ $t('tenant.commerce.reject') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:contract'"
-                  v-if="record.status === 'approved'"
-                  size="small"
-                  type="link"
-                  @click="updateContractStatus(record, 'signed')"
-                >
-                  {{ $t('tenant.commerce.markSigned') }}
-                </a-button>
-                <a-button
-                  v-access:code="'tenant:commerce:contract'"
-                  v-if="record.status === 'approved' || record.status === 'signed'"
-                  size="small"
-                  type="link"
-                  @click="updateContractStatus(record, 'archived')"
-                >
-                  {{ $t('tenant.commerce.archive') }}
-                </a-button>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-      </a-tabs>
-    </a-card>
-
-    <a-modal
-      v-model:open="orderOpen"
-      :title="$t('tenant.commerce.createOrder')"
-      @ok="handleCreateOrder"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.common.tenant')" required>
-          <a-select
-            v-model:value="orderForm.tenantId"
-            :placeholder="$t('tenant.commerce.selectTenant')"
-          >
-            <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
-              {{ tenant.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.package')" required>
-          <a-select
-            v-model:value="orderForm.packageId"
-            :placeholder="$t('tenant.commerce.selectPackage')"
-          >
-            <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
-              {{ pkg.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.month')" required>
-          <a-input-number v-model:value="orderForm.months" :min="1" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.monthlyAmount')">
-          <a-input-number v-model:value="orderForm.unitAmountCents" :min="0" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.orderSubject')">
-          <a-input v-model:value="orderForm.subject" allow-clear />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-
-    <a-modal v-model:open="payOpen" :title="$t('tenant.commerce.confirmPayment')" @ok="handlePay">
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.commerce.orderNo')">
-          <a-input v-model:value="payForm.orderNo" disabled />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.paymentChannel')" required>
-          <a-select
-            v-model:value="payForm.provider"
-            :placeholder="$t('tenant.commerce.selectPaymentChannel')"
-          >
-            <a-select-option
-              v-for="channel in manualPaymentChannels"
-              :key="channel.code"
-              :value="channel.code"
+  <BusinessDataView
+    resource="tenant:subscription"
+    :resources="['tenant:subscription', 'tenant:order', 'tenant:contract', 'tenant:invoice']"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('tenant.common.tenant')">
+            <a-select
+              v-model:value="filters.tenantId"
+              :style="{ width: '180px' }"
+              allow-clear
+              :placeholder="$t('tenant.commerce.selectTenant')"
             >
-              {{ channel.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.channelTransactionNo')">
-          <a-input v-model:value="payForm.providerTradeNo" allow-clear />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+              <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
+                {{ tenant.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.orderNo')">
+            <a-input
+              v-model:value="filters.orderNo"
+              allow-clear
+              :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.status')">
+            <a-select
+              v-model:value="filters.status"
+              :style="{ width: '120px' }"
+              allow-clear
+              :placeholder="$t('tenant.commerce.orderStatus')"
+            >
+              <a-select-option :value="1">
+{{
+                $t('tenant.commerce.paymentPending')
+              }}
+</a-select-option>
+              <a-select-option :value="2">{{ $t('tenant.commerce.paid') }}</a-select-option>
+              <a-select-option :value="3">{{ $t('tenant.commerce.close') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+{{
+              $t('tenant.common.query')
+            }}
+</a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
 
-    <a-modal
-      v-model:open="invoiceOpen"
-      :title="$t('tenant.commerce.applyInvoice')"
-      @ok="handleInvoiceApply"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.commerce.invoiceTitle')" required>
-          <a-input v-model:value="invoiceForm.title" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.taxNo')">
-          <a-input v-model:value="invoiceForm.taxNo" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="invoiceForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('tenant.commerce.title') }}</span>
+          <div>
+            <a-button
+              v-access:code="'tenant:commerce:pay'"
+              class="mr-2"
+              :loading="reconciling"
+              @click="handleReconcile"
+            >
+              {{ $t('tenant.commerce.reconcile') }}
+            </a-button>
+            <a-button
+              v-access:code="'tenant:commerce:order'"
+              type="primary"
+              @click="orderOpen = true"
+            >
+              {{ $t('tenant.commerce.createOrder') }}
+            </a-button>
+          </div>
+        </div>
+        <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
+          <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
+            <a-table
+              :columns="orderColumns"
+              :data-source="orders"
+              :loading="loading"
+              :pagination="{
+                current: pagination.current,
+                pageSize: pagination.pageSize,
+                total: pagination.total,
+                showSizeChanger: true,
+              }"
+              :scroll="{ x: 1200 }"
+              row-key="id"
+              @change="
+                (p: any) => {
+                  pagination.current = p.current || 1;
+                  pagination.pageSize = p.pageSize || 10;
+                  loadData();
+                }
+              "
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'amountCents'">
+                  {{ money(record.amountCents) }}
+                </template>
+                <template v-if="column.dataIndex === 'fileUrl'">
+                  <a-button
+                    v-if="record.fileUrl || hasAttachmentId(record.attachmentId)"
+                    size="small"
+                    type="link"
+                    @click="handleInvoiceFile(record)"
+                  >
+                    {{ $t('tenant.commerce.view') }}
+                  </a-button>
+                  <span v-else>-</span>
+                </template>
+                <template v-if="column.dataIndex === 'status'">
+                  <a-tag :color="orderStatusMap[record.status as number]?.color">
+                    {{ orderStatusMap[record.status as number]?.text }}
+                  </a-tag>
+                </template>
+                <template v-if="column.key === 'action'">
+                  <a-button
+                    v-access:code="'tenant:commerce:pay'"
+                    v-if="record.status === 1"
+                    size="small"
+                    type="link"
+                    @click="openPay(record)"
+                  >
+                    {{ $t('tenant.commerce.confirmPayment') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:invoice'"
+                    v-if="record.status === 2"
+                    size="small"
+                    type="link"
+                    @click="openInvoice(record)"
+                  >
+                    {{ $t('tenant.commerce.applyInvoice') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:contract'"
+                    size="small"
+                    type="link"
+                    @click="openContract(record)"
+                  >
+                    {{ $t('tenant.commerce.contract') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:pay'"
+                    v-if="record.status === 2"
+                    size="small"
+                    type="link"
+                    @click="openRefund(record)"
+                  >
+                    {{ $t('tenant.commerce.refunds') }}
+                  </a-button>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+          <a-tab-pane key="subscriptions" :tab="$t('tenant.commerce.subscriptions')">
+            <a-table
+              :scroll="{ x: 'max-content' }"
+              :columns="subscriptionColumns"
+              :data-source="subscriptions"
+              :loading="loading"
+              :pagination="false"
+              row-key="id"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'status'">
+                  <a-tag color="green">{{ record.status }}</a-tag>
+                </template>
+                <template v-if="column.dataIndex === 'autoRenew'">
+                  {{ record.autoRenew ? $t('tenant.commerce.yes') : $t('tenant.commerce.no') }}
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+          <a-tab-pane key="payments" :tab="$t('tenant.commerce.payments')">
+            <a-table
+              :scroll="{ x: 'max-content' }"
+              :columns="paymentColumns"
+              :data-source="payments"
+              :loading="loading"
+              :pagination="false"
+              row-key="id"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'amountCents'">
+                  {{ money(record.amountCents) }}
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+          <a-tab-pane key="refunds" :tab="$t('tenant.commerce.refunds')">
+            <a-table
+              :scroll="{ x: 'max-content' }"
+              :columns="refundColumns"
+              :data-source="refunds"
+              :loading="loading"
+              :pagination="false"
+              row-key="id"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'amountCents'">
+                  {{ money(record.amountCents) }}
+                </template>
+                <template v-if="column.key === 'action'">
+                  <a-button
+                    v-access:code="'tenant:commerce:pay'"
+                    v-if="record.status === 'pending'"
+                    size="small"
+                    type="link"
+                    @click="retryRefund(record)"
+                  >
+                    {{ $t('tenant.commerce.retryRefund') }}
+                  </a-button>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+          <a-tab-pane key="invoices" :tab="$t('tenant.commerce.fileInvoice')">
+            <a-table
+              :columns="invoiceColumns"
+              :data-source="invoices"
+              :loading="loading"
+              :pagination="false"
+              :scroll="{ x: 1200 }"
+              row-key="id"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'amountCents'">
+                  {{ money(record.amountCents) }}
+                </template>
+                <template v-if="column.dataIndex === 'status'">
+                  <a-tag :color="invoiceStatusMap[record.status as string]?.color">
+                    {{ invoiceStatusMap[record.status as string]?.text || record.status }}
+                  </a-tag>
+                </template>
+                <template v-if="column.key === 'action'">
+                  <a-button
+                    v-access:code="'tenant:commerce:invoice'"
+                    v-if="record.status === 'applied'"
+                    size="small"
+                    type="link"
+                    @click="openInvoiceStatus(record, 'issued')"
+                  >
+                    {{ $t('tenant.commerce.issue') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:invoice'"
+                    v-if="record.status === 'applied'"
+                    size="small"
+                    type="link"
+                    @click="openInvoiceStatus(record, 'rejected')"
+                  >
+                    {{ $t('tenant.commerce.reject') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:invoice'"
+                    v-if="record.status === 'issued'"
+                    size="small"
+                    type="link"
+                    @click="openInvoiceStatus(record, 'voided')"
+                  >
+                    {{ $t('tenant.commerce.void') }}
+                  </a-button>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+          <a-tab-pane key="contracts" :tab="$t('tenant.commerce.contracts')">
+            <a-table
+              :columns="contractColumns"
+              :data-source="contracts"
+              :loading="loading"
+              :pagination="false"
+              :scroll="{ x: 1200 }"
+              row-key="id"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'attachmentUrl'">
+                  <a v-if="record.attachmentUrl" :href="record.attachmentUrl" target="_blank">
+                    {{ $t('tenant.commerce.view') }}
+                  </a>
+                  <span v-else>-</span>
+                </template>
+                <template v-if="column.dataIndex === 'status'">
+                  <a-tag :color="contractStatusMap[record.status as string]?.color">
+                    {{ contractStatusMap[record.status as string]?.text || record.status }}
+                  </a-tag>
+                </template>
+                <template v-if="column.key === 'action'">
+                  <a-button
+                    v-access:code="'tenant:commerce:contract'"
+                    v-if="record.status === 'draft' || record.status === 'rejected'"
+                    size="small"
+                    type="link"
+                    @click="updateContractStatus(record, 'reviewing')"
+                  >
+                    {{ $t('tenant.commerce.review') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:contract'"
+                    v-if="record.status === 'reviewing'"
+                    size="small"
+                    type="link"
+                    @click="updateContractStatus(record, 'approved')"
+                  >
+                    {{ $t('tenant.commerce.approve') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:contract'"
+                    v-if="record.status === 'reviewing'"
+                    size="small"
+                    type="link"
+                    @click="updateContractStatus(record, 'rejected')"
+                  >
+                    {{ $t('tenant.commerce.reject') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:contract'"
+                    v-if="record.status === 'approved'"
+                    size="small"
+                    type="link"
+                    @click="updateContractStatus(record, 'signed')"
+                  >
+                    {{ $t('tenant.commerce.markSigned') }}
+                  </a-button>
+                  <a-button
+                    v-access:code="'tenant:commerce:contract'"
+                    v-if="record.status === 'approved' || record.status === 'signed'"
+                    size="small"
+                    type="link"
+                    @click="updateContractStatus(record, 'archived')"
+                  >
+                    {{ $t('tenant.commerce.archive') }}
+                  </a-button>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+        </a-tabs>
+      </a-card>
 
-    <a-modal
-      v-model:open="refundOpen"
-      :title="$t('tenant.commerce.createRefund')"
-      @ok="handleRefund"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>
-          <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.refundReason')">
-          <a-textarea v-model:value="refundForm.reason" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <a-modal
+        v-model:open="orderOpen"
+        :title="$t('tenant.commerce.createOrder')"
+        @ok="handleCreateOrder"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('tenant.common.tenant')" required>
+            <a-select
+              v-model:value="orderForm.tenantId"
+              :placeholder="$t('tenant.commerce.selectTenant')"
+            >
+              <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
+                {{ tenant.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.package')" required>
+            <a-select
+              v-model:value="orderForm.packageId"
+              :placeholder="$t('tenant.commerce.selectPackage')"
+            >
+              <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
+                {{ pkg.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.month')" required>
+            <a-input-number v-model:value="orderForm.months" :min="1" style="width: 100%" />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.monthlyAmount')">
+            <a-input-number
+              v-model:value="orderForm.unitAmountCents"
+              :min="0"
+              style="width: 100%"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.orderSubject')">
+            <a-input v-model:value="orderForm.subject" allow-clear />
+          </a-form-item>
+        </a-form>
+      </a-modal>
 
-    <a-modal
-      v-model:open="invoiceStatusOpen"
-      :title="$t('tenant.commerce.invoiceStatusTransition')"
-      @ok="handleInvoiceStatus"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.commerce.targetStatus')">
-          <a-tag :color="invoiceStatusMap[invoiceStatusForm.status]?.color">
-            {{ invoiceStatusMap[invoiceStatusForm.status]?.text }}
-          </a-tag>
-        </a-form-item>
-        <a-form-item
-          v-if="invoiceStatusForm.status === 'issued'"
-          :label="$t('tenant.commerce.invoiceNo')"
-          required
-        >
-          <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
-        </a-form-item>
-        <a-form-item
-          v-if="invoiceStatusForm.status === 'issued'"
-          :label="$t('tenant.commerce.attachmentId')"
-        >
-          <a-input
-            v-model:value="invoiceStatusForm.attachmentId"
-            allow-clear
-            :placeholder="$t('tenant.commerce.attachmentIdPlaceholder')"
-            style="width: 100%"
-          />
-        </a-form-item>
-        <a-form-item
-          v-if="invoiceStatusForm.status === 'issued'"
-          :label="$t('tenant.commerce.electronicFileUrl')"
-        >
-          <a-input v-model:value="invoiceStatusForm.fileUrl" allow-clear />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="invoiceStatusForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <a-modal v-model:open="payOpen" :title="$t('tenant.commerce.confirmPayment')" @ok="handlePay">
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('tenant.commerce.orderNo')">
+            <a-input v-model:value="payForm.orderNo" disabled />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.paymentChannel')" required>
+            <a-select
+              v-model:value="payForm.provider"
+              :placeholder="$t('tenant.commerce.selectPaymentChannel')"
+            >
+              <a-select-option
+                v-for="channel in manualPaymentChannels"
+                :key="channel.code"
+                :value="channel.code"
+              >
+                {{ channel.name }}
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.channelTransactionNo')">
+            <a-input v-model:value="payForm.providerTradeNo" allow-clear />
+          </a-form-item>
+        </a-form>
+      </a-modal>
 
-    <a-modal
-      v-model:open="contractOpen"
-      :title="$t('tenant.commerce.contractSave')"
-      @ok="handleContractSave"
-    >
-      <a-form :label-col="{ span: 6 }">
-        <a-form-item :label="$t('tenant.commerce.contractName')" required>
-          <a-input v-model:value="contractForm.name" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.attachmentUrl')">
-          <a-input v-model:value="contractForm.attachmentUrl" />
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
-          <a-tag color="default">{{ $t('tenant.commerce.draft') }}</a-tag>
-        </a-form-item>
-        <a-form-item :label="$t('tenant.common.remark')">
-          <a-textarea v-model:value="contractForm.remark" :rows="3" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="invoiceOpen"
+        :title="$t('tenant.commerce.applyInvoice')"
+        @ok="handleInvoiceApply"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('tenant.commerce.invoiceTitle')" required>
+            <a-input v-model:value="invoiceForm.title" />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.taxNo')">
+            <a-input v-model:value="invoiceForm.taxNo" />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.remark')">
+            <a-textarea v-model:value="invoiceForm.remark" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="refundOpen"
+        :title="$t('tenant.commerce.createRefund')"
+        @ok="handleRefund"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('tenant.commerce.refundAmountCents')" required>
+            <a-input-number v-model:value="refundForm.amountCents" :min="1" style="width: 100%" />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.refundReason')">
+            <a-textarea v-model:value="refundForm.reason" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="invoiceStatusOpen"
+        :title="$t('tenant.commerce.invoiceStatusTransition')"
+        @ok="handleInvoiceStatus"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('tenant.commerce.targetStatus')">
+            <a-tag :color="invoiceStatusMap[invoiceStatusForm.status]?.color">
+              {{ invoiceStatusMap[invoiceStatusForm.status]?.text }}
+            </a-tag>
+          </a-form-item>
+          <a-form-item
+            v-if="invoiceStatusForm.status === 'issued'"
+            :label="$t('tenant.commerce.invoiceNo')"
+            required
+          >
+            <a-input v-model:value="invoiceStatusForm.invoiceNo" allow-clear />
+          </a-form-item>
+          <a-form-item
+            v-if="invoiceStatusForm.status === 'issued'"
+            :label="$t('tenant.commerce.attachmentId')"
+          >
+            <a-input
+              v-model:value="invoiceStatusForm.attachmentId"
+              allow-clear
+              :placeholder="$t('tenant.commerce.attachmentIdPlaceholder')"
+              style="width: 100%"
+            />
+          </a-form-item>
+          <a-form-item
+            v-if="invoiceStatusForm.status === 'issued'"
+            :label="$t('tenant.commerce.electronicFileUrl')"
+          >
+            <a-input v-model:value="invoiceStatusForm.fileUrl" allow-clear />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.remark')">
+            <a-textarea v-model:value="invoiceStatusForm.remark" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        v-model:open="contractOpen"
+        :title="$t('tenant.commerce.contractSave')"
+        @ok="handleContractSave"
+      >
+        <a-form :label-col="{ span: 6 }">
+          <a-form-item :label="$t('tenant.commerce.contractName')" required>
+            <a-input v-model:value="contractForm.name" />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.commerce.attachmentUrl')">
+            <a-input v-model:value="contractForm.attachmentUrl" />
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.status')">
+            <a-tag color="default">{{ $t('tenant.commerce.draft') }}</a-tag>
+          </a-form-item>
+          <a-form-item :label="$t('tenant.common.remark')">
+            <a-textarea v-model:value="contractForm.remark" :rows="3" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

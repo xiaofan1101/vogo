@@ -21,6 +21,7 @@ import {
   getNamespaceLinksApi,
   setConfigAccessKeyStatusApi,
 } from '#/api/config-center';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -242,226 +243,238 @@ onMounted(async () => {
   await loadApps();
   await loadKeys();
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+}
 </script>
 
 <template>
-  <div class="access-page p-4">
-    <header class="access-toolbar">
-      <div class="filters">
-        <a-select
-          v-model:value="filters.appId"
-          allow-clear
-          class="app-select"
-          :placeholder="$t('config-center.common.allApplications')"
-          :options="apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))"
-        />
-        <a-select
-          v-model:value="filters.environmentId"
-          allow-clear
-          class="environment-select"
-          :placeholder="$t('config-center.common.allEnvironments')"
-          :options="environments.map((item) => ({ label: item.code, value: item.id }))"
-        />
-        <a-input-search
-          v-if="activeTab === 'instances'"
-          v-model:value="instanceFilters.keyword"
-          class="instance-search"
-          :placeholder="$t('config-center.access.searchPlaceholder')"
-          @search="
-            () => {
-              instanceFilters.page = 1;
-              loadInstances();
-            }
-          "
-        />
-      </div>
-      <div class="actions">
-        <a-button v-if="activeTab === 'keys'" type="primary" @click="openCreate">
-          <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.access.createToken') }}
-        </a-button>
-        <a-button
-          :loading="loading"
-          :title="$t('config-center.common.refresh')"
-          @click="refreshActive"
-        >
-          <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-        </a-button>
-      </div>
-    </header>
-
-    <section class="access-content">
-      <a-tabs v-model:active-key="activeTab" class="access-tabs">
-        <a-tab-pane key="keys" :tab="$t('config-center.access.tokens')">
-          <TableBatchActions
-            allow-delete
-            allow-status
-            delete-access-code="config-center:access:manage"
-            :loading-action="batchLoadingAction"
-            :selected-count="batchSelectedRowKeys.length"
-            status-access-code="config-center:access:manage"
-            @clear="clearBatchSelection"
-            @delete="handleBatchDelete"
-            @disable="handleBatchStatus(false)"
-            @enable="handleBatchStatus(true)"
-          />
-          <a-table
-            :columns="keyColumns"
-            :data-source="accessKeys"
-            :loading="loading"
-            :pagination="false"
-            :row-selection="batchRowSelection"
-            row-key="id"
-            size="small"
-            :scroll="{ x: 'max-content' }"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'appName'">
-                <div class="cell-main">{{ record.appName }}</div>
-                <div class="cell-sub">{{ record.appCode }}</div>
-              </template>
-              <template v-else-if="column.dataIndex === 'keyId'">
-                <span class="font-mono">{{ record.keyId }}</span>
-              </template>
-              <template v-else-if="column.dataIndex === 'namespaceScopes'">
-                <a-tag v-if="record.namespaceScopes.length === 0" color="blue">
-                  {{ $t('config-center.access.allNamespaces') }}
-                </a-tag>
-                <a-tag v-for="scope in record.namespaceScopes" v-else :key="scope">
-                  {{ scope }}
-                </a-tag>
-              </template>
-              <template v-else-if="column.dataIndex === 'expiresAt'">
-                <span
-                  :class="{
-                    'text-red-500': record.expiresAt && dayjs(record.expiresAt).isBefore(dayjs()),
-                  }"
-                  >{{ record.expiresAt || $t('config-center.access.neverExpires') }}</span>
-              </template>
-              <template v-else-if="column.dataIndex === 'lastUsedAt'">
-                {{ record.lastUsedAt || $t('config-center.access.neverUsed') }}
-              </template>
-              <template v-else-if="column.dataIndex === 'status'">
-                <TableStatusSwitch
-                  :checked="record.status === 1"
-                  :request="(checked: boolean) => changeStatus(record, checked)"
-                />
-              </template>
-              <template v-else-if="column.key === 'action'">
-                <a-button danger size="small" type="link" @click="removeKey(record)">
-                  {{ $t('config-center.common.delete') }}
-                </a-button>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-        <a-tab-pane key="instances" :tab="$t('config-center.access.clientInstances')">
-          <a-table
-            :columns="instanceColumns"
-            :data-source="instances"
-            :loading="loading"
-            :pagination="{
-              current: instanceFilters.page,
-              pageSize: instanceFilters.pageSize,
-              showSizeChanger: true,
-              showTotal: (value: number) =>
-                $t('config-center.access.instanceTotal', { total: value }),
-              total: instanceTotal,
-            }"
-            row-key="id"
-            size="small"
-            :scroll="{ x: 1200 }"
-            @change="instanceTableChange"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.dataIndex === 'appCode'">
-                <span class="font-mono">{{ record.appCode }}</span>
-              </template>
-              <template v-else-if="column.dataIndex === 'dataCenter'">
-                {{ record.dataCenter || $t('config-center.common.default') }}
-              </template>
-              <template v-else-if="column.dataIndex === 'clientIp'">
-                <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" /><span
-                  class="font-mono ml-2"
-                  >{{ record.clientIp || '-' }}</span>
-              </template>
-              <template v-else-if="column.dataIndex === 'labels'">
-                <a-tag v-for="(value, key) in record.labels" :key="key">
-                  {{ key }}={{ value }}
-</a-tag><span v-if="Object.keys(record.labels).length === 0">-</span>
-              </template>
-              <template v-else-if="column.dataIndex === 'releaseKey'">
-                <span class="font-mono">{{ record.releaseKey }}</span>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-      </a-tabs>
-    </section>
-
-    <a-modal
-      v-model:open="createOpen"
-      :confirm-loading="saving"
-      :title="$t('config-center.access.createAccessToken')"
-      @ok="createKey"
-    >
-      <a-form layout="vertical">
-        <a-form-item :label="$t('config-center.access.applicationEnvironment')">
-          <a-input
-            :value="`${selectedApp?.name || ''} / ${environments.find((item) => item.id === filters.environmentId)?.code || ''}`"
-            disabled
-          />
-        </a-form-item>
-        <a-form-item :label="$t('config-center.access.tokenName')" required>
-          <a-input
-            v-model:value="keyForm.name"
-            :placeholder="$t('config-center.access.tokenNamePlaceholder')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('config-center.access.namespaceScope')">
+  <BusinessDataView
+    resource="config-center:access"
+    @restored="refreshActive"
+    @change="handleDataViewChange"
+  >
+    <div class="access-page p-4">
+      <header class="access-toolbar">
+        <div class="filters">
           <a-select
-            v-model:value="keyForm.namespaceScopes"
-            mode="multiple"
-            :placeholder="$t('config-center.access.namespaceScopePlaceholder')"
-            :options="namespaceOptions"
+            v-model:value="filters.appId"
+            allow-clear
+            class="app-select"
+            :placeholder="$t('config-center.common.allApplications')"
+            :options="
+              apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
+            "
           />
-        </a-form-item>
-        <a-form-item :label="$t('config-center.access.expiresAt')">
-          <a-date-picker
-            v-model:value="keyForm.expiresAt"
-            :presets="datePickerPresets"
-            class="w-full"
-            show-time
-            :placeholder="$t('config-center.access.expiresAtPlaceholder')"
+          <a-select
+            v-model:value="filters.environmentId"
+            allow-clear
+            class="environment-select"
+            :placeholder="$t('config-center.common.allEnvironments')"
+            :options="environments.map((item) => ({ label: item.code, value: item.id }))"
           />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+          <a-input-search
+            v-if="activeTab === 'instances'"
+            v-model:value="instanceFilters.keyword"
+            class="instance-search"
+            :placeholder="$t('config-center.access.searchPlaceholder')"
+            @search="
+              () => {
+                instanceFilters.page = 1;
+                loadInstances();
+              }
+            "
+          />
+        </div>
+        <div class="actions">
+          <a-button v-if="activeTab === 'keys'" type="primary" @click="openCreate">
+            <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.access.createToken') }}
+          </a-button>
+          <a-button
+            :loading="loading"
+            :title="$t('config-center.common.refresh')"
+            @click="refreshActive"
+          >
+            <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
+          </a-button>
+        </div>
+      </header>
 
-    <a-modal
-      :closable="false"
-      :footer="null"
-      :mask-closable="false"
-      :open="tokenOpen"
-      :title="$t('config-center.access.tokenCreated')"
-    >
-      <a-alert
-        class="mb-4"
-        :message="$t('config-center.access.tokenOnce')"
-        show-icon
-        type="warning"
-      />
-      <div class="token-box">
-        <code>{{ createdToken }}</code><a-button :title="$t('config-center.access.copyToken')" type="text" @click="copyToken">
-          <template #icon><IconifyIcon icon="lucide:copy" /></template>
-        </a-button>
-      </div>
-      <div class="mt-5 flex justify-end">
-        <a-button type="primary" @click="closeToken">
-          {{ $t('config-center.access.savedToken') }}
-        </a-button>
-      </div>
-    </a-modal>
-  </div>
+      <section class="access-content">
+        <a-tabs v-model:active-key="activeTab" class="access-tabs">
+          <a-tab-pane key="keys" :tab="$t('config-center.access.tokens')">
+            <TableBatchActions
+              allow-delete
+              allow-status
+              delete-access-code="config-center:access:manage"
+              :loading-action="batchLoadingAction"
+              :selected-count="batchSelectedRowKeys.length"
+              status-access-code="config-center:access:manage"
+              @clear="clearBatchSelection"
+              @delete="handleBatchDelete"
+              @disable="handleBatchStatus(false)"
+              @enable="handleBatchStatus(true)"
+            />
+            <a-table
+              :columns="keyColumns"
+              :data-source="accessKeys"
+              :loading="loading"
+              :pagination="false"
+              :row-selection="batchRowSelection"
+              row-key="id"
+              size="small"
+              :scroll="{ x: 'max-content' }"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'appName'">
+                  <div class="cell-main">{{ record.appName }}</div>
+                  <div class="cell-sub">{{ record.appCode }}</div>
+                </template>
+                <template v-else-if="column.dataIndex === 'keyId'">
+                  <span class="font-mono">{{ record.keyId }}</span>
+                </template>
+                <template v-else-if="column.dataIndex === 'namespaceScopes'">
+                  <a-tag v-if="record.namespaceScopes.length === 0" color="blue">
+                    {{ $t('config-center.access.allNamespaces') }}
+                  </a-tag>
+                  <a-tag v-for="scope in record.namespaceScopes" v-else :key="scope">
+                    {{ scope }}
+                  </a-tag>
+                </template>
+                <template v-else-if="column.dataIndex === 'expiresAt'">
+                  <span
+                    :class="{
+                      'text-red-500': record.expiresAt && dayjs(record.expiresAt).isBefore(dayjs()),
+                    }"
+                    >{{ record.expiresAt || $t('config-center.access.neverExpires') }}</span>
+                </template>
+                <template v-else-if="column.dataIndex === 'lastUsedAt'">
+                  {{ record.lastUsedAt || $t('config-center.access.neverUsed') }}
+                </template>
+                <template v-else-if="column.dataIndex === 'status'">
+                  <TableStatusSwitch
+                    :checked="record.status === 1"
+                    :request="(checked: boolean) => changeStatus(record, checked)"
+                  />
+                </template>
+                <template v-else-if="column.key === 'action'">
+                  <a-button danger size="small" type="link" @click="removeKey(record)">
+                    {{ $t('config-center.common.delete') }}
+                  </a-button>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+          <a-tab-pane key="instances" :tab="$t('config-center.access.clientInstances')">
+            <a-table
+              :columns="instanceColumns"
+              :data-source="instances"
+              :loading="loading"
+              :pagination="{
+                current: instanceFilters.page,
+                pageSize: instanceFilters.pageSize,
+                showSizeChanger: true,
+                showTotal: (value: number) =>
+                  $t('config-center.access.instanceTotal', { total: value }),
+                total: instanceTotal,
+              }"
+              row-key="id"
+              size="small"
+              :scroll="{ x: 1200 }"
+              @change="instanceTableChange"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.dataIndex === 'appCode'">
+                  <span class="font-mono">{{ record.appCode }}</span>
+                </template>
+                <template v-else-if="column.dataIndex === 'dataCenter'">
+                  {{ record.dataCenter || $t('config-center.common.default') }}
+                </template>
+                <template v-else-if="column.dataIndex === 'clientIp'">
+                  <a-badge :status="isOnline(record.lastSeenAt) ? 'success' : 'default'" /><span
+                    class="font-mono ml-2"
+                    >{{ record.clientIp || '-' }}</span>
+                </template>
+                <template v-else-if="column.dataIndex === 'labels'">
+                  <a-tag v-for="(value, key) in record.labels" :key="key">
+                    {{ key }}={{ value }}
+</a-tag><span v-if="Object.keys(record.labels).length === 0">-</span>
+                </template>
+                <template v-else-if="column.dataIndex === 'releaseKey'">
+                  <span class="font-mono">{{ record.releaseKey }}</span>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+        </a-tabs>
+      </section>
+
+      <a-modal
+        v-model:open="createOpen"
+        :confirm-loading="saving"
+        :title="$t('config-center.access.createAccessToken')"
+        @ok="createKey"
+      >
+        <a-form layout="vertical">
+          <a-form-item :label="$t('config-center.access.applicationEnvironment')">
+            <a-input
+              :value="`${selectedApp?.name || ''} / ${environments.find((item) => item.id === filters.environmentId)?.code || ''}`"
+              disabled
+            />
+          </a-form-item>
+          <a-form-item :label="$t('config-center.access.tokenName')" required>
+            <a-input
+              v-model:value="keyForm.name"
+              :placeholder="$t('config-center.access.tokenNamePlaceholder')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('config-center.access.namespaceScope')">
+            <a-select
+              v-model:value="keyForm.namespaceScopes"
+              mode="multiple"
+              :placeholder="$t('config-center.access.namespaceScopePlaceholder')"
+              :options="namespaceOptions"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('config-center.access.expiresAt')">
+            <a-date-picker
+              v-model:value="keyForm.expiresAt"
+              :presets="datePickerPresets"
+              class="w-full"
+              show-time
+              :placeholder="$t('config-center.access.expiresAtPlaceholder')"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+
+      <a-modal
+        :closable="false"
+        :footer="null"
+        :mask-closable="false"
+        :open="tokenOpen"
+        :title="$t('config-center.access.tokenCreated')"
+      >
+        <a-alert
+          class="mb-4"
+          :message="$t('config-center.access.tokenOnce')"
+          show-icon
+          type="warning"
+        />
+        <div class="token-box">
+          <code>{{ createdToken }}</code><a-button :title="$t('config-center.access.copyToken')" type="text" @click="copyToken">
+            <template #icon><IconifyIcon icon="lucide:copy" /></template>
+          </a-button>
+        </div>
+        <div class="mt-5 flex justify-end">
+          <a-button type="primary" @click="closeToken">
+            {{ $t('config-center.access.savedToken') }}
+          </a-button>
+        </div>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>
 
 <style scoped>

@@ -195,19 +195,39 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 		encryptedReceivers = append(encryptedReceivers, encrypted)
 	}
 	data := do.JobAlertRule{TenantId: tenantId, JobId: input.JobId, Name: strings.TrimSpace(input.Name), EventTypes: gjson.New(eventTypes), Channel: channel, Receivers: gjson.New(encryptedReceivers), CooldownSeconds: input.CooldownSeconds, Status: normalizeStatus(input.Enabled), UpdatedBy: userId}
-	if !creating {
-		result, err := dao.JobAlertRule.Ctx(ctx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
-		if err != nil {
-			return 0, err
+	return input.Id, s.transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if input.JobId > 0 {
+			query, err := applyJobDataScope(ctx, dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenantId, Id: input.JobId}), "")
+			if err != nil {
+				return err
+			}
+			row, err := query.Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				return permissionError("任务不存在、已删除或无权访问")
+			}
+		} else if err := requireAllDataScope(ctx); err != nil {
+			return err
 		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
-			return 0, businessError("告警规则不存在")
+		if !creating {
+			if _, err := ensureAlertRuleAccess(ctx, input.Id); err != nil {
+				return err
+			}
+			result, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Where(do.JobAlertRule{Id: input.Id, TenantId: tenantId}).Data(data).Update()
+			if err != nil {
+				return err
+			}
+			if affected, _ := result.RowsAffected(); affected == 0 {
+				return businessError("告警规则不存在")
+			}
+			return nil
 		}
-		return input.Id, nil
-	}
-	data.Id, data.CreatedBy = input.Id, userId
-	_, err = dao.JobAlertRule.Ctx(ctx).Data(data).Insert()
-	return input.Id, err
+		data.Id, data.CreatedBy = input.Id, userId
+		_, err := dao.JobAlertRule.Ctx(ctx).TX(tx).Data(data).Insert()
+		return err
+	})
 }
 
 func (s *Service) AlertRuleDelete(ctx context.Context, ids []int64) error {

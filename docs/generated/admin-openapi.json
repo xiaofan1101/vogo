@@ -12504,6 +12504,187 @@
         },
         "type": "object"
       },
+      "admin.system.DeletedDataItem": {
+        "properties": {
+          "deletedAt": {
+            "type": "string"
+          },
+          "deletedBy": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "purgeBlockedReason": {
+            "description": "不能永久删除的业务原因码",
+            "type": "string"
+          },
+          "restoreBlockedReason": {
+            "description": "legacyRelations 表示历史记录缺少关联删除批次",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.DeletedDataListReq": {
+        "properties": {
+          "keyword": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 10,
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "targetTenantId": {
+            "description": "仅平台运行环境页可指定目标租户",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource"
+        ],
+        "type": "object"
+      },
+      "admin.system.DeletedDataListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.DeletedDataItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.DeletedDataPreviewReq": {
+        "properties": {
+          "action": {
+            "enum": [
+              "restore",
+              "purge"
+            ],
+            "type": "string"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "targetTenantId": {
+            "description": "仅平台运行环境页可指定目标租户",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "ids",
+          "resource"
+        ],
+        "type": "object"
+      },
+      "admin.system.DeletedDataPreviewRes": {
+        "properties": {
+          "deferred": {
+            "description": "附件对象由持久化队列清理，成功后移除记录",
+            "type": "boolean"
+          },
+          "records": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "relatedCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.DeletedDataPurgeReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "targetTenantId": {
+            "description": "仅平台运行环境页可指定目标租户",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "resource"
+        ],
+        "type": "object"
+      },
+      "admin.system.DeletedDataPurgeRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.DeletedDataRestoreReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "targetTenantId": {
+            "description": "仅平台运行环境页可指定目标租户",
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "resource"
+        ],
+        "type": "object"
+      },
+      "admin.system.DeletedDataRestoreRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.system.DeptDeleteReq": {
         "properties": {
           "ids": {
@@ -27611,6 +27792,412 @@
         "x-permission": "dashboard:stats:view",
         "x-request-type": "DashboardStatsReq",
         "x-response-type": "DashboardStatsRes"
+      }
+    },
+    "/api/v1/admin/deleted-data/list": {
+      "get": {
+        "operationId": "DeletedDataList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "resource",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetTenantId",
+            "required": false,
+            "schema": {
+              "description": "仅平台运行环境页可指定目标租户",
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DeletedDataListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询指定业务的已删除数据",
+        "tags": [
+          "已删除数据"
+        ],
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:block:deleted:list,cms:category:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,cms:page:deleted:list,config-center:access:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-request-type": "DeletedDataListReq",
+        "x-response-type": "DeletedDataListRes"
+      }
+    },
+    "/api/v1/admin/deleted-data/preview": {
+      "post": {
+        "operationId": "DeletedDataPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.DeletedDataPreviewReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DeletedDataPreviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "校验恢复或永久删除及关联影响",
+        "tags": [
+          "已删除数据"
+        ],
+        "x-permission": "agent-manager:ca:deleted:list,agent-manager:certificate:deleted:list,agent-manager:configuration:deleted:list,agent-manager:enrollment:deleted:list,agent-manager:environment:deleted:list,agent-manager:node:deleted:list,cms:article:deleted:list,cms:block:deleted:list,cms:category:deleted:list,cms:doc:deleted:list,cms:doc-category:deleted:list,cms:page:deleted:list,config-center:access:deleted:list,config-center:app:deleted:list,config-center:cluster:deleted:list,config-center:environment:deleted:list,config-center:item:deleted:list,config-center:link:deleted:list,config-center:namespace:deleted:list,dev:gen:deleted:list,job-center:alert:deleted:list,job-center:alert-event:deleted:list,job-center:attempt:deleted:list,job-center:dependency:deleted:list,job-center:execution:deleted:list,job-center:job:deleted:list,job-center:log:deleted:list,job-center:shard:deleted:list,member:group:deleted:list,member:level:deleted:list,member:menu:deleted:list,member:notice:deleted:list,member:tenant-member:deleted:list,monitor:alert-incident:deleted:list,monitor:alert-rule:deleted:list,sms:template:deleted:list,sms:variable:deleted:list,system:app-config:deleted:list,system:attachment:deleted:list,system:config:deleted:list,system:cron:deleted:list,system:dept:deleted:list,system:dict-data:deleted:list,system:dict-type:deleted:list,system:export-task:deleted:list,system:menu:deleted:list,system:notice:deleted:list,system:post:deleted:list,system:role:deleted:list,system:user:deleted:list,tenant:deleted:list,tenant:contract:deleted:list,tenant:invoice:deleted:list,tenant:order:deleted:list,tenant:package:deleted:list,tenant:quota:deleted:list,tenant:subscription:deleted:list",
+        "x-request-type": "DeletedDataPreviewReq",
+        "x-response-type": "DeletedDataPreviewRes"
+      }
+    },
+    "/api/v1/admin/deleted-data/purge": {
+      "post": {
+        "operationId": "DeletedDataPurge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.DeletedDataPurgeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DeletedDataPurgeRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "永久删除已删除数据及允许清理的关联",
+        "tags": [
+          "已删除数据"
+        ],
+        "x-permission": "agent-manager:ca:deleted:purge,agent-manager:certificate:deleted:purge,agent-manager:configuration:deleted:purge,agent-manager:enrollment:deleted:purge,agent-manager:environment:deleted:purge,agent-manager:node:deleted:purge,cms:article:deleted:purge,cms:block:deleted:purge,cms:category:deleted:purge,cms:doc:deleted:purge,cms:doc-category:deleted:purge,cms:page:deleted:purge,config-center:access:deleted:purge,config-center:app:deleted:purge,config-center:cluster:deleted:purge,config-center:environment:deleted:purge,config-center:item:deleted:purge,config-center:link:deleted:purge,config-center:namespace:deleted:purge,dev:gen:deleted:purge,job-center:alert:deleted:purge,job-center:alert-event:deleted:purge,job-center:attempt:deleted:purge,job-center:dependency:deleted:purge,job-center:execution:deleted:purge,job-center:job:deleted:purge,job-center:log:deleted:purge,job-center:shard:deleted:purge,member:group:deleted:purge,member:level:deleted:purge,member:menu:deleted:purge,member:notice:deleted:purge,member:tenant-member:deleted:purge,monitor:alert-incident:deleted:purge,monitor:alert-rule:deleted:purge,sms:template:deleted:purge,sms:variable:deleted:purge,system:app-config:deleted:purge,system:attachment:deleted:purge,system:config:deleted:purge,system:cron:deleted:purge,system:dept:deleted:purge,system:dict-data:deleted:purge,system:dict-type:deleted:purge,system:export-task:deleted:purge,system:menu:deleted:purge,system:notice:deleted:purge,system:post:deleted:purge,system:role:deleted:purge,system:user:deleted:purge,tenant:deleted:purge,tenant:contract:deleted:purge,tenant:invoice:deleted:purge,tenant:order:deleted:purge,tenant:package:deleted:purge,tenant:quota:deleted:purge,tenant:subscription:deleted:purge",
+        "x-request-type": "DeletedDataPurgeReq",
+        "x-response-type": "DeletedDataPurgeRes"
+      }
+    },
+    "/api/v1/admin/deleted-data/restore": {
+      "post": {
+        "operationId": "DeletedDataRestore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.DeletedDataRestoreReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.DeletedDataRestoreRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "恢复已删除数据及同批次关联",
+        "tags": [
+          "已删除数据"
+        ],
+        "x-permission": "agent-manager:ca:deleted:restore,agent-manager:certificate:deleted:restore,agent-manager:configuration:deleted:restore,agent-manager:enrollment:deleted:restore,agent-manager:environment:deleted:restore,agent-manager:node:deleted:restore,cms:article:deleted:restore,cms:block:deleted:restore,cms:category:deleted:restore,cms:doc:deleted:restore,cms:doc-category:deleted:restore,cms:page:deleted:restore,config-center:access:deleted:restore,config-center:app:deleted:restore,config-center:cluster:deleted:restore,config-center:environment:deleted:restore,config-center:item:deleted:restore,config-center:link:deleted:restore,config-center:namespace:deleted:restore,dev:gen:deleted:restore,job-center:alert:deleted:restore,job-center:alert-event:deleted:restore,job-center:attempt:deleted:restore,job-center:dependency:deleted:restore,job-center:execution:deleted:restore,job-center:job:deleted:restore,job-center:log:deleted:restore,job-center:shard:deleted:restore,member:group:deleted:restore,member:level:deleted:restore,member:menu:deleted:restore,member:notice:deleted:restore,member:tenant-member:deleted:restore,monitor:alert-incident:deleted:restore,monitor:alert-rule:deleted:restore,sms:template:deleted:restore,sms:variable:deleted:restore,system:app-config:deleted:restore,system:attachment:deleted:restore,system:config:deleted:restore,system:cron:deleted:restore,system:dept:deleted:restore,system:dict-data:deleted:restore,system:dict-type:deleted:restore,system:export-task:deleted:restore,system:menu:deleted:restore,system:notice:deleted:restore,system:post:deleted:restore,system:role:deleted:restore,system:user:deleted:restore,tenant:deleted:restore,tenant:contract:deleted:restore,tenant:invoice:deleted:restore,tenant:order:deleted:restore,tenant:package:deleted:restore,tenant:quota:deleted:restore,tenant:subscription:deleted:restore",
+        "x-request-type": "DeletedDataRestoreReq",
+        "x-response-type": "DeletedDataRestoreRes"
       }
     },
     "/api/v1/admin/dept/delete": {

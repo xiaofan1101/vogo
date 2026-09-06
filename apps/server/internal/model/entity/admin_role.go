@@ -29,4 +29,5 @@ type AdminRole struct {
 	UpdatedAt        *gtime.Time `json:"updated_at"        orm:"updated_at"        description:""`
 	DeletedAt        *gtime.Time `json:"deleted_at"        orm:"deleted_at"        description:""`
 	IsBuiltin        bool        `json:"is_builtin"        orm:"is_builtin"        description:"是否系统内置角色"`
+	DeleteBatchId    int64       `json:"delete_batch_id"   orm:"delete_batch_id"   description:"当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"`
 }

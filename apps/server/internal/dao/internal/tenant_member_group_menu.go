@@ -21,20 +21,26 @@ type TenantMemberGroupMenuDao struct {
 
 // TenantMemberGroupMenuColumns defines and stores column names for the table tenant_member_group_menu.
 type TenantMemberGroupMenuColumns struct {
-	Id        string //
-	TenantId  string //
-	GroupId   string //
-	MenuId    string //
-	CreatedAt string //
+	Id            string //
+	TenantId      string //
+	GroupId       string //
+	MenuId        string //
+	CreatedAt     string //
+	DeletedBy     string // 执行删除的后台用户 ID
+	DeletedAt     string // 软删除时间；NULL 表示有效菜单授权
+	DeleteBatchId string // 所属会员菜单删除批次；NULL 表示独立取消授权
 }
 
 // tenantMemberGroupMenuColumns holds the columns for the table tenant_member_group_menu.
 var tenantMemberGroupMenuColumns = TenantMemberGroupMenuColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	GroupId:   "group_id",
-	MenuId:    "menu_id",
-	CreatedAt: "created_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	GroupId:       "group_id",
+	MenuId:        "menu_id",
+	CreatedAt:     "created_at",
+	DeletedBy:     "deleted_by",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewTenantMemberGroupMenuDao creates and returns a new DAO object for table data access.

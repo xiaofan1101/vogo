@@ -21,36 +21,38 @@ type JobDependencyDao struct {
 
 // JobDependencyColumns defines and stores column names for the table job_dependency.
 type JobDependencyColumns struct {
-	Id          string //
-	TenantId    string //
-	ParentJobId string //
-	ChildJobId  string //
-	Condition   string //
-	Sort        string //
-	Status      string //
-	CreatedBy   string //
-	UpdatedBy   string //
-	DeletedBy   string //
-	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
+	Id            string //
+	TenantId      string //
+	ParentJobId   string //
+	ChildJobId    string //
+	Condition     string //
+	Sort          string //
+	Status        string //
+	CreatedBy     string //
+	UpdatedBy     string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 所属主记录删除批次；独立删除为空
 }
 
 // jobDependencyColumns holds the columns for the table job_dependency.
 var jobDependencyColumns = JobDependencyColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	ParentJobId: "parent_job_id",
-	ChildJobId:  "child_job_id",
-	Condition:   "condition",
-	Sort:        "sort",
-	Status:      "status",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
-	DeletedBy:   "deleted_by",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	ParentJobId:   "parent_job_id",
+	ChildJobId:    "child_job_id",
+	Condition:     "condition",
+	Sort:          "sort",
+	Status:        "status",
+	CreatedBy:     "created_by",
+	UpdatedBy:     "updated_by",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewJobDependencyDao creates and returns a new DAO object for table data access.

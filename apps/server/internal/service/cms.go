@@ -951,14 +951,7 @@ func softDeleteCmsArticleTx(ctx context.Context, tx gdb.TX, tenantId string, use
 }
 
 func softDeleteCmsBlockTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id int64) error {
-	if _, err := dao.CmsBlock.Ctx(ctx).TX(tx).
-		Where(do.CmsBlock{Id: id, TenantId: tenantId}).
-		Data(do.CmsBlock{DeletedBy: userId}).
-		Update(); err != nil {
-		return err
-	}
-	_, err := dao.CmsBlock.Ctx(ctx).TX(tx).Where(do.CmsBlock{Id: id, TenantId: tenantId}).Delete()
-	return err
+	return softDeleteNaturalChildTx(ctx, tx, "cms_block", id)
 }
 
 func normalizeCmsBlockItems(items []model.CmsBlockItem) {

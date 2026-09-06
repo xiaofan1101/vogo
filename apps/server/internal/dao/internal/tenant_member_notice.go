@@ -21,42 +21,44 @@ type TenantMemberNoticeDao struct {
 
 // TenantMemberNoticeColumns defines and stores column names for the table tenant_member_notice.
 type TenantMemberNoticeColumns struct {
-	Id          string //
-	TenantId    string //
-	Title       string //
-	Content     string //
-	TargetType  string //
-	TargetIds   string //
-	Status      string //
-	PublishedAt string //
-	Sort        string //
-	Remark      string //
-	CreatedBy   string //
-	UpdatedBy   string //
-	DeletedBy   string //
-	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
+	Id            string //
+	TenantId      string //
+	Title         string //
+	Content       string //
+	TargetType    string //
+	TargetIds     string //
+	Status        string //
+	PublishedAt   string //
+	Sort          string //
+	Remark        string //
+	CreatedBy     string //
+	UpdatedBy     string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 所属主记录删除批次；独立删除为空
 }
 
 // tenantMemberNoticeColumns holds the columns for the table tenant_member_notice.
 var tenantMemberNoticeColumns = TenantMemberNoticeColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	Title:       "title",
-	Content:     "content",
-	TargetType:  "target_type",
-	TargetIds:   "target_ids",
-	Status:      "status",
-	PublishedAt: "published_at",
-	Sort:        "sort",
-	Remark:      "remark",
-	CreatedBy:   "created_by",
-	UpdatedBy:   "updated_by",
-	DeletedBy:   "deleted_by",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	Title:         "title",
+	Content:       "content",
+	TargetType:    "target_type",
+	TargetIds:     "target_ids",
+	Status:        "status",
+	PublishedAt:   "published_at",
+	Sort:          "sort",
+	Remark:        "remark",
+	CreatedBy:     "created_by",
+	UpdatedBy:     "updated_by",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewTenantMemberNoticeDao creates and returns a new DAO object for table data access.

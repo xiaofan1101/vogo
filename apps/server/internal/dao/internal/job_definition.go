@@ -56,6 +56,7 @@ type JobDefinitionColumns struct {
 	CreatedAt            string //
 	UpdatedAt            string //
 	DeletedAt            string //
+	DeleteBatchId        string // 所属主记录删除批次；独立删除为空
 }
 
 // jobDefinitionColumns holds the columns for the table job_definition.
@@ -95,6 +96,7 @@ var jobDefinitionColumns = JobDefinitionColumns{
 	CreatedAt:            "created_at",
 	UpdatedAt:            "updated_at",
 	DeletedAt:            "deleted_at",
+	DeleteBatchId:        "delete_batch_id",
 }
 
 // NewJobDefinitionDao creates and returns a new DAO object for table data access.

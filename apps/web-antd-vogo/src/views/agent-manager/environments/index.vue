@@ -17,6 +17,7 @@ import {
   setPlatformRuntimeEnvironmentStatusApi,
   setRuntimeEnvironmentStatusApi,
 } from '#/api/agent-manager';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -211,192 +212,211 @@ onMounted(async () => {
   await loadPlatformTenants();
   await loadData();
 });
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div v-access:code="'agent-manager:environment:list'" class="p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('agent-manager.environments.title') }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{ $t('agent-manager.environments.description') }}
-        </p>
+  <BusinessDataView
+    :target-tenant-id="isPlatformTenant ? selectedTenantId : undefined"
+    resource="agent-manager:environment"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <div v-access:code="'agent-manager:environment:list'" class="p-4">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-semibold">{{ $t('agent-manager.environments.title') }}</h1>
+          <p class="mt-1 text-sm text-muted-foreground">
+            {{ $t('agent-manager.environments.description') }}
+          </p>
+        </div>
+        <a-button
+          v-access:code="'agent-manager:environment:manage'"
+          :disabled="isPlatformTenant && !selectedTenantId"
+          type="primary"
+          @click="openEditor()"
+        >
+          {{ $t('agent-manager.environments.add') }}
+        </a-button>
       </div>
-      <a-button
-        v-access:code="'agent-manager:environment:manage'"
-        :disabled="isPlatformTenant && !selectedTenantId"
-        type="primary"
-        @click="openEditor()"
-      >
-        {{ $t('agent-manager.environments.add') }}
-      </a-button>
-    </div>
 
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item v-if="isPlatformTenant" :label="$t('agent-manager.common.tenant')">
-          <a-select
-            v-model:value="selectedTenantId"
-            :options="
-              tenantOptions.map((item) => ({ label: `${item.name} (${item.id})`, value: item.id }))
-            "
-            :placeholder="$t('agent-manager.environments.selectTenant')"
-            show-search
-            style="width: 260px"
-            @change="changeTenant"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.common.keyword')">
-          <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.common.status')">
-          <a-select
-            v-model:value="filters.status"
-            :options="[
-              { label: $t('agent-manager.status.enabled'), value: 'enabled' },
-              { label: $t('agent-manager.status.disabled'), value: 'disabled' },
-            ]"
-            allow-clear
-            style="width: 140px"
-          />
-        </a-form-item>
-        <a-form-item>
-          <a-space>
-            <a-button type="primary" @click="search">
-              {{ $t('agent-manager.common.search') }}
-            </a-button>
-            <a-button @click="reset">{{ $t('agent-manager.common.reset') }}</a-button>
-          </a-space>
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-    <a-card>
-      <TableBatchActions
-        allow-status
-        :allow-delete="batchSelectedRows.every((record) => !record.isDefault)"
-        delete-access-code="agent-manager:environment:manage"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="agent-manager:environment:manage"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-table
-        :columns="columns"
-        :data-source="items"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          showSizeChanger: true,
-          total: pagination.total,
-        }"
-        :scroll="{ x: 'max-content' }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        @change="tableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'name'">
-            <div class="font-medium">
-              {{ record.name }}
-              <a-tag v-if="record.isDefault" color="blue">
-                {{ $t('agent-manager.environments.default') }}
-              </a-tag>
-            </div>
-            <div class="truncate text-xs text-muted-foreground">
-              {{ record.description || '-' }}
-            </div>
-          </template>
-          <template v-else-if="column.dataIndex === 'code'">
-            <span class="font-mono text-xs">{{ record.code }}</span>
-          </template>
-          <template v-else-if="column.dataIndex === 'nodes'">
-            {{ record.onlineCount }} / {{ record.nodeCount }}
-          </template>
-          <template v-else-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'agent-manager:environment:manage'"
-              :checked="record.status === 'enabled'"
-              :request="(checked: boolean) => changeStatus(record, checked)"
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item v-if="isPlatformTenant" :label="$t('agent-manager.common.tenant')">
+            <a-select
+              v-model:value="selectedTenantId"
+              :options="
+                tenantOptions.map((item) => ({
+                  label: `${item.name} (${item.id})`,
+                  value: item.id,
+                }))
+              "
+              :placeholder="$t('agent-manager.environments.selectTenant')"
+              show-search
+              style="width: 260px"
+              @change="changeTenant"
             />
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space :size="2">
-              <a-button
-                v-access:code="'agent-manager:environment:manage'"
-                size="small"
-                type="link"
-                @click="openEditor(record)"
-              >
-                {{ $t('agent-manager.common.edit') }}
+          </a-form-item>
+          <a-form-item :label="$t('agent-manager.common.keyword')">
+            <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
+          </a-form-item>
+          <a-form-item :label="$t('agent-manager.common.status')">
+            <a-select
+              v-model:value="filters.status"
+              :options="[
+                { label: $t('agent-manager.status.enabled'), value: 'enabled' },
+                { label: $t('agent-manager.status.disabled'), value: 'disabled' },
+              ]"
+              allow-clear
+              style="width: 140px"
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-space>
+              <a-button type="primary" @click="search">
+                {{ $t('agent-manager.common.search') }}
               </a-button>
-              <a-button
-                v-if="!record.isDefault"
-                v-access:code="'agent-manager:environment:manage'"
-                danger
-                size="small"
-                type="link"
-                @click="remove(record)"
-              >
-                {{ $t('agent-manager.common.delete') }}
-              </a-button>
+              <a-button @click="reset">{{ $t('agent-manager.common.reset') }}</a-button>
             </a-space>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+          </a-form-item>
+        </a-form>
+      </a-card>
 
-    <a-modal
-      v-model:open="editorOpen"
-      :confirm-loading="saving"
-      :title="
-        editing ? $t('agent-manager.environments.edit') : $t('agent-manager.environments.add')
-      "
-      @ok="save"
-    >
-      <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState">
-        <a-form-item
-          v-if="isPlatformTenant"
-          :label="$t('agent-manager.common.tenant')"
-          name="tenantId"
-          :rules="[{ required: true, message: $t('agent-manager.environments.selectTenant') }]"
+      <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
+      <a-card>
+        <TableBatchActions
+          allow-status
+          :allow-delete="batchSelectedRows.every((record) => !record.isDefault)"
+          delete-access-code="agent-manager:environment:manage"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="agent-manager:environment:manage"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-table
+          :columns="columns"
+          :data-source="items"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            showSizeChanger: true,
+            total: pagination.total,
+          }"
+          :scroll="{ x: 'max-content' }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          @change="tableChange"
         >
-          <a-select
-            v-model:value="formState.tenantId"
-            :disabled="Boolean(editing)"
-            :options="
-              tenantOptions.map((item) => ({ label: `${item.name} (${item.id})`, value: item.id }))
-            "
-            :placeholder="$t('agent-manager.environments.selectTenant')"
-            show-search
-          />
-        </a-form-item>
-        <a-form-item
-          :label="$t('agent-manager.environments.code')"
-          name="code"
-          :rules="[{ required: true, pattern: /^[a-z0-9][a-z0-9_-]{0,63}$/ }]"
-        >
-          <a-input v-model:value="formState.code" :disabled="Boolean(editing)" />
-        </a-form-item>
-        <a-form-item
-          :label="$t('agent-manager.environments.name')"
-          name="name"
-          :rules="[{ required: true }]"
-        >
-          <a-input v-model:value="formState.name" :maxlength="128" />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.environments.descriptionField')">
-          <a-textarea v-model:value="formState.description" :maxlength="2000" :rows="3" />
-        </a-form-item>
-        <a-form-item :label="$t('agent-manager.common.status')">
-          <a-switch v-model:checked="formState.enabled" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'name'">
+              <div class="font-medium">
+                {{ record.name }}
+                <a-tag v-if="record.isDefault" color="blue">
+                  {{ $t('agent-manager.environments.default') }}
+                </a-tag>
+              </div>
+              <div class="truncate text-xs text-muted-foreground">
+                {{ record.description || '-' }}
+              </div>
+            </template>
+            <template v-else-if="column.dataIndex === 'code'">
+              <span class="font-mono text-xs">{{ record.code }}</span>
+            </template>
+            <template v-else-if="column.dataIndex === 'nodes'">
+              {{ record.onlineCount }} / {{ record.nodeCount }}
+            </template>
+            <template v-else-if="column.dataIndex === 'status'">
+              <TableStatusSwitch
+                v-access:code="'agent-manager:environment:manage'"
+                :checked="record.status === 'enabled'"
+                :request="(checked: boolean) => changeStatus(record, checked)"
+              />
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a-space :size="2">
+                <a-button
+                  v-access:code="'agent-manager:environment:manage'"
+                  size="small"
+                  type="link"
+                  @click="openEditor(record)"
+                >
+                  {{ $t('agent-manager.common.edit') }}
+                </a-button>
+                <a-button
+                  v-if="!record.isDefault"
+                  v-access:code="'agent-manager:environment:manage'"
+                  danger
+                  size="small"
+                  type="link"
+                  @click="remove(record)"
+                >
+                  {{ $t('agent-manager.common.delete') }}
+                </a-button>
+              </a-space>
+            </template>
+          </template>
+        </a-table>
+      </a-card>
+
+      <a-modal
+        v-model:open="editorOpen"
+        :confirm-loading="saving"
+        :title="
+          editing ? $t('agent-manager.environments.edit') : $t('agent-manager.environments.add')
+        "
+        @ok="save"
+      >
+        <a-form ref="formRef" :label-col="{ span: 6 }" :model="formState">
+          <a-form-item
+            v-if="isPlatformTenant"
+            :label="$t('agent-manager.common.tenant')"
+            name="tenantId"
+            :rules="[{ required: true, message: $t('agent-manager.environments.selectTenant') }]"
+          >
+            <a-select
+              v-model:value="formState.tenantId"
+              :disabled="Boolean(editing)"
+              :options="
+                tenantOptions.map((item) => ({
+                  label: `${item.name} (${item.id})`,
+                  value: item.id,
+                }))
+              "
+              :placeholder="$t('agent-manager.environments.selectTenant')"
+              show-search
+            />
+          </a-form-item>
+          <a-form-item
+            :label="$t('agent-manager.environments.code')"
+            name="code"
+            :rules="[{ required: true, pattern: /^[a-z0-9][a-z0-9_-]{0,63}$/ }]"
+          >
+            <a-input v-model:value="formState.code" :disabled="Boolean(editing)" />
+          </a-form-item>
+          <a-form-item
+            :label="$t('agent-manager.environments.name')"
+            name="name"
+            :rules="[{ required: true }]"
+          >
+            <a-input v-model:value="formState.name" :maxlength="128" />
+          </a-form-item>
+          <a-form-item :label="$t('agent-manager.environments.descriptionField')">
+            <a-textarea v-model:value="formState.description" :maxlength="2000" :rows="3" />
+          </a-form-item>
+          <a-form-item :label="$t('agent-manager.common.status')">
+            <a-switch v-model:checked="formState.enabled" />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

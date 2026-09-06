@@ -21,30 +21,32 @@ type TenantMemberNoticeRecipientDao struct {
 
 // TenantMemberNoticeRecipientColumns defines and stores column names for the table tenant_member_notice_recipient.
 type TenantMemberNoticeRecipientColumns struct {
-	Id        string //
-	TenantId  string //
-	NoticeId  string //
-	MemberId  string //
-	IsRead    string //
-	ReadAt    string //
-	CreatedAt string //
-	DeletedBy string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id            string //
+	TenantId      string //
+	NoticeId      string //
+	MemberId      string //
+	IsRead        string //
+	ReadAt        string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 所属主记录删除批次；独立删除为空
 }
 
 // tenantMemberNoticeRecipientColumns holds the columns for the table tenant_member_notice_recipient.
 var tenantMemberNoticeRecipientColumns = TenantMemberNoticeRecipientColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	NoticeId:  "notice_id",
-	MemberId:  "member_id",
-	IsRead:    "is_read",
-	ReadAt:    "read_at",
-	CreatedAt: "created_at",
-	DeletedBy: "deleted_by",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	NoticeId:      "notice_id",
+	MemberId:      "member_id",
+	IsRead:        "is_read",
+	ReadAt:        "read_at",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewTenantMemberNoticeRecipientDao creates and returns a new DAO object for table data access.

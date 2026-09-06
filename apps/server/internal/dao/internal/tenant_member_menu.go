@@ -21,44 +21,46 @@ type TenantMemberMenuDao struct {
 
 // TenantMemberMenuColumns defines and stores column names for the table tenant_member_menu.
 type TenantMemberMenuColumns struct {
-	Id        string //
-	TenantId  string //
-	Pid       string //
-	Name      string //
-	Path      string //
-	Icon      string //
-	MenuType  string //
-	External  string //
-	Status    string //
-	Sort      string //
-	Remark    string //
-	CreatedBy string //
-	UpdatedBy string //
-	DeletedBy string //
-	CreatedAt string //
-	UpdatedAt string //
-	DeletedAt string //
+	Id            string //
+	TenantId      string //
+	Pid           string //
+	Name          string //
+	Path          string //
+	Icon          string //
+	MenuType      string //
+	External      string //
+	Status        string //
+	Sort          string //
+	Remark        string //
+	CreatedBy     string //
+	UpdatedBy     string //
+	DeletedBy     string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeleteBatchId string // 当前会员菜单软删除批次，用于恢复同批次分组授权
 }
 
 // tenantMemberMenuColumns holds the columns for the table tenant_member_menu.
 var tenantMemberMenuColumns = TenantMemberMenuColumns{
-	Id:        "id",
-	TenantId:  "tenant_id",
-	Pid:       "pid",
-	Name:      "name",
-	Path:      "path",
-	Icon:      "icon",
-	MenuType:  "menu_type",
-	External:  "external",
-	Status:    "status",
-	Sort:      "sort",
-	Remark:    "remark",
-	CreatedBy: "created_by",
-	UpdatedBy: "updated_by",
-	DeletedBy: "deleted_by",
-	CreatedAt: "created_at",
-	UpdatedAt: "updated_at",
-	DeletedAt: "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	Pid:           "pid",
+	Name:          "name",
+	Path:          "path",
+	Icon:          "icon",
+	MenuType:      "menu_type",
+	External:      "external",
+	Status:        "status",
+	Sort:          "sort",
+	Remark:        "remark",
+	CreatedBy:     "created_by",
+	UpdatedBy:     "updated_by",
+	DeletedBy:     "deleted_by",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewTenantMemberMenuDao creates and returns a new DAO object for table data access.

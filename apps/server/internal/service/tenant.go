@@ -741,6 +741,20 @@ func buildTenantSeedMenuAllowSet(rows []tenantMenuSeedRow, packageMenuIds []int6
 			menuId = row.Pid
 		}
 	}
+	// The feature is available only for business resources already included in
+	// the package. Availability does not grant it to the tenant administrator.
+	for _, row := range rows {
+		if !isDeletedDataPermission(row.AuthCode) {
+			continue
+		}
+		resource, _, _ := strings.Cut(row.AuthCode, ":deleted:")
+		for _, ordinary := range rows {
+			if ordinary.AuthCode == deletedDataSeedCode(resource) && allowed[ordinary.Id] {
+				allowed[row.Id] = true
+				break
+			}
+		}
+	}
 	return allowed
 }
 
@@ -794,10 +808,12 @@ func (s *sTenant) initTenantAccess(ctx context.Context, tx gdb.TX, tenantId stri
 			return fmt.Errorf("初始化租户菜单失败: %w", err)
 		}
 
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
-			Id: utility.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: newId,
-		}).Insert(); err != nil {
-			return fmt.Errorf("绑定租户菜单权限失败: %w", err)
+		if !isDeletedDataPermission(row.AuthCode) {
+			if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Data(do.AdminRoleMenu{
+				Id: utility.GenID(), TenantId: tenantId, RoleId: roleId, MenuId: newId,
+			}).Insert(); err != nil {
+				return fmt.Errorf("绑定租户菜单权限失败: %w", err)
+			}
 		}
 
 		idMap[row.Id] = newId

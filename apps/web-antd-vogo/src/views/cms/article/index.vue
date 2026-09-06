@@ -10,6 +10,7 @@ import {
   getCmsArticleListApi,
   setCmsArticleStatusApi,
 } from '#/api/cms/cms';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -131,119 +132,127 @@ function handleTableChange(pag: any) {
 }
 
 onMounted(loadData);
+
+function handleDataViewChange() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('cms.common.keyword')">
-          <a-input
-            v-model:value="searchForm.keyword"
-            allow-clear
-            :placeholder="$t('cms.article.titleOrSummary')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('cms.common.status')">
-          <a-select v-model:value="searchForm.status" allow-clear style="width: 120px">
-            <a-select-option :value="0">{{ $t('cms.status.draft') }}</a-select-option>
-            <a-select-option :value="1">{{ $t('cms.status.published') }}</a-select-option>
-            <a-select-option :value="2">{{ $t('cms.status.offline') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
-        </a-form-item>
-      </a-form>
-    </a-card>
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('cms.article.title') }}</span>
-        <a-button type="primary" @click="handleAdd">{{ $t('cms.article.add') }}</a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        delete-access-code="cms:article:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-      />
-      <a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="dataSource"
-        :loading="loading"
-        :pagination="{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-        }"
-        :row-selection="batchRowSelection"
-        row-key="id"
-        size="middle"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <a-tag
-              :color="record.status === 1 ? 'green' : record.status === 2 ? 'orange' : 'default'"
-            >
-              {{
-                record.status === 1
-                  ? $t('cms.status.published')
-                  : record.status === 2
-                    ? $t('cms.status.offline')
-                    : $t('cms.status.draft')
-              }}
-            </a-tag>
+  <BusinessDataView resource="cms:article" @restored="loadData" @change="handleDataViewChange">
+    <div class="p-4">
+      <a-card class="mb-4">
+        <a-form layout="inline">
+          <a-form-item :label="$t('cms.common.keyword')">
+            <a-input
+              v-model:value="searchForm.keyword"
+              allow-clear
+              :placeholder="$t('cms.article.titleOrSummary')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('cms.common.status')">
+            <a-select v-model:value="searchForm.status" allow-clear style="width: 120px">
+              <a-select-option :value="0">{{ $t('cms.status.draft') }}</a-select-option>
+              <a-select-option :value="1">{{ $t('cms.status.published') }}</a-select-option>
+              <a-select-option :value="2">{{ $t('cms.status.offline') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </a-card>
+      <a-card>
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-lg font-medium">{{ $t('cms.article.title') }}</span>
+          <a-button type="primary" @click="handleAdd">{{ $t('cms.article.add') }}</a-button>
+        </div>
+        <TableBatchActions
+          allow-delete
+          delete-access-code="cms:article:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+        />
+        <a-table
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="dataSource"
+          :loading="loading"
+          :pagination="{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+          }"
+          :row-selection="batchRowSelection"
+          row-key="id"
+          size="middle"
+          @change="handleTableChange"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.dataIndex === 'status'">
+              <a-tag
+                :color="record.status === 1 ? 'green' : record.status === 2 ? 'orange' : 'default'"
+              >
+                {{
+                  record.status === 1
+                    ? $t('cms.status.published')
+                    : record.status === 2
+                      ? $t('cms.status.offline')
+                      : $t('cms.status.draft')
+                }}
+              </a-tag>
+            </template>
+            <template v-if="column.key === 'action'">
+              <a-button size="small" type="link" @click="handleEdit(record)">
+                {{ $t('common.edit') }}
+              </a-button>
+              <a-button size="small" type="link" @click="handlePublish(record)">
+                {{ record.status === 1 ? $t('cms.article.offline') : $t('cms.article.publish') }}
+              </a-button>
+              <a-button danger size="small" type="link" @click="handleDelete(record)">
+                {{ $t('common.delete') }}
+              </a-button>
+            </template>
           </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
-              {{ $t('common.edit') }}
-            </a-button>
-            <a-button size="small" type="link" @click="handlePublish(record)">
-              {{ record.status === 1 ? $t('cms.article.offline') : $t('cms.article.publish') }}
-            </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
-              {{ $t('common.delete') }}
-            </a-button>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+        </a-table>
+      </a-card>
 
-    <a-modal
-      v-model:open="editOpen"
-      :confirm-loading="saving"
-      :title="$t('cms.article.article')"
-      width="760px"
-      @ok="handleSave"
-    >
-      <a-form :model="form" layout="vertical">
-        <a-form-item :label="$t('cms.common.title')" required>
-          <a-input v-model:value="form.title" />
-        </a-form-item>
-        <a-form-item label="Slug">
-          <a-input v-model:value="form.slug" :placeholder="$t('cms.article.slugHint')" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.article.summary')">
-          <a-textarea v-model:value="form.summary" :rows="2" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.article.body')">
-          <a-textarea v-model:value="form.content" :rows="8" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.article.cover')">
-          <a-input v-model:value="form.cover" />
-        </a-form-item>
-        <a-form-item :label="$t('cms.common.status')">
-          <a-radio-group v-model:value="form.status">
-            <a-radio :value="0">{{ $t('cms.status.draft') }}</a-radio>
-            <a-radio :value="1">{{ $t('cms.article.publish') }}</a-radio>
-            <a-radio :value="2">{{ $t('cms.article.offline') }}</a-radio>
-          </a-radio-group>
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="editOpen"
+        :confirm-loading="saving"
+        :title="$t('cms.article.article')"
+        width="760px"
+        @ok="handleSave"
+      >
+        <a-form :model="form" layout="vertical">
+          <a-form-item :label="$t('cms.common.title')" required>
+            <a-input v-model:value="form.title" />
+          </a-form-item>
+          <a-form-item label="Slug">
+            <a-input v-model:value="form.slug" :placeholder="$t('cms.article.slugHint')" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.article.summary')">
+            <a-textarea v-model:value="form.summary" :rows="2" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.article.body')">
+            <a-textarea v-model:value="form.content" :rows="8" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.article.cover')">
+            <a-input v-model:value="form.cover" />
+          </a-form-item>
+          <a-form-item :label="$t('cms.common.status')">
+            <a-radio-group v-model:value="form.status">
+              <a-radio :value="0">{{ $t('cms.status.draft') }}</a-radio>
+              <a-radio :value="1">{{ $t('cms.article.publish') }}</a-radio>
+              <a-radio :value="2">{{ $t('cms.article.offline') }}</a-radio>
+            </a-radio-group>
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

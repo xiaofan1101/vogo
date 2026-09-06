@@ -21,30 +21,34 @@ type AdminNoticeRecipientDao struct {
 
 // AdminNoticeRecipientColumns defines and stores column names for the table admin_notice_recipient.
 type AdminNoticeRecipientColumns struct {
-	Id          string //
-	TenantId    string //
-	NoticeId    string //
-	UserId      string //
-	IsRead      string //
-	ReadAt      string //
-	DismissedAt string //
-	CreatedAt   string //
-	UpdatedAt   string //
-	DeletedAt   string //
+	Id            string //
+	TenantId      string //
+	NoticeId      string //
+	UserId        string //
+	IsRead        string //
+	ReadAt        string //
+	DismissedAt   string //
+	CreatedAt     string //
+	UpdatedAt     string //
+	DeletedAt     string //
+	DeletedBy     string // 删除人
+	DeleteBatchId string // 所属主记录删除批次；独立删除为空
 }
 
 // adminNoticeRecipientColumns holds the columns for the table admin_notice_recipient.
 var adminNoticeRecipientColumns = AdminNoticeRecipientColumns{
-	Id:          "id",
-	TenantId:    "tenant_id",
-	NoticeId:    "notice_id",
-	UserId:      "user_id",
-	IsRead:      "is_read",
-	ReadAt:      "read_at",
-	DismissedAt: "dismissed_at",
-	CreatedAt:   "created_at",
-	UpdatedAt:   "updated_at",
-	DeletedAt:   "deleted_at",
+	Id:            "id",
+	TenantId:      "tenant_id",
+	NoticeId:      "notice_id",
+	UserId:        "user_id",
+	IsRead:        "is_read",
+	ReadAt:        "read_at",
+	DismissedAt:   "dismissed_at",
+	CreatedAt:     "created_at",
+	UpdatedAt:     "updated_at",
+	DeletedAt:     "deleted_at",
+	DeletedBy:     "deleted_by",
+	DeleteBatchId: "delete_batch_id",
 }
 
 // NewAdminNoticeRecipientDao creates and returns a new DAO object for table data access.

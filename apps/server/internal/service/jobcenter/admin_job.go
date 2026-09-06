@@ -2,6 +2,7 @@ package jobcenter
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -261,6 +262,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		return 0, err
 	}
 	tenantId, userId := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	creating := input.Id == 0
 	resolvedDeptId, err := resolveJobDeptWriteAccess(ctx, tenantId, input.DeptId)
 	if err != nil {
 		return 0, err
@@ -291,6 +293,28 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 		return 0, err
 	}
 	return input.Id, s.transaction(ctx, func(txCtx context.Context, tx gdb.TX) error {
+		lockIDs := make([]int64, 0, len(input.Dependencies)+1)
+		if !creating {
+			lockIDs = append(lockIDs, input.Id)
+		}
+		for _, dependency := range input.Dependencies {
+			lockIDs = append(lockIDs, dependency.JobId)
+		}
+		lockIDs = uniquePositiveIDs(lockIDs)
+		sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
+		for _, id := range lockIDs {
+			query, err := applyJobDataScope(txCtx, dao.JobDefinition.Ctx(txCtx).TX(tx).Where(do.JobDefinition{TenantId: tenantId, Id: id}), "")
+			if err != nil {
+				return err
+			}
+			row, err := query.Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				return permissionError("任务或依赖任务不存在、已删除或无权访问")
+			}
+		}
 		configuration, err := loadTaskConfigurationTx(txCtx, tx, tenantId, input.EnvironmentId, true)
 		if err != nil {
 			return err
@@ -305,13 +329,6 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			}
 		}
 		for _, dependency := range input.Dependencies {
-			count, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: dependency.JobId, TenantId: tenantId}).Count()
-			if err != nil || count == 0 {
-				if err != nil {
-					return err
-				}
-				return businessError("依赖任务不存在")
-			}
 			createsCycle, err := tx.Ctx(txCtx).GetValue(`WITH RECURSIVE descendants(id) AS (
 				SELECT child_job_id FROM job_dependency WHERE tenant_id=$1 AND parent_job_id=$2 AND status='enabled' AND deleted_at IS NULL
 				UNION SELECT d.child_job_id FROM job_dependency d JOIN descendants x ON d.parent_job_id=x.id WHERE d.tenant_id=$1 AND d.status='enabled' AND d.deleted_at IS NULL
@@ -340,11 +357,7 @@ func (s *Service) JobSave(ctx context.Context, input jobmodel.JobSaveInput) (int
 			ShardCount: input.ShardCount, MaxConcurrency: input.MaxConcurrency, ApiTriggerEnabled: input.ApiTriggerEnabled,
 			Status: normalizeStatus(input.Enabled), UpdatedBy: userId,
 		}
-		exists, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: input.Id, TenantId: tenantId}).Count()
-		if err != nil {
-			return err
-		}
-		if exists > 0 {
+		if !creating {
 			if _, err = tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: input.Id, TenantId: tenantId}).Data(data).Update(); err != nil {
 				return err
 			}
@@ -409,24 +422,23 @@ func (s *Service) JobDelete(ctx context.Context, ids []int64) error {
 			if active > 0 {
 				return businessError("任务仍有未结束执行，不能删除")
 			}
+			if err = coreService.RestrictDeletedDataChildrenTx(txCtx, tx, "job_definition", id); err != nil {
+				return err
+			}
+			batch := utility.GenID()
 			jobModel := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId})
-			if _, err = jobModel.Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+			if _, err = jobModel.Data(do.JobDefinition{Status: jobmodel.StatusDisabled, DeletedBy: userId, UpdatedBy: userId, DeleteBatchId: batch}).Update(); err != nil {
 				return err
 			}
 			if _, err = jobModel.Delete(); err != nil {
 				return err
 			}
-			dependencyModel := tx.Model(dao.JobDependency.Table()).Ctx(txCtx).Where("tenant_id=? AND (parent_job_id=? OR child_job_id=?)", tenantId, id, id)
-			if _, err = dependencyModel.Data(do.JobDependency{DeletedBy: userId, UpdatedBy: userId}).Update(); err != nil {
+			if err = coreService.SoftDeleteOwnedRelationsTx(txCtx, tx, "job_definition", id, userId, batch); err != nil {
 				return err
 			}
-			if _, err = dependencyModel.Delete(); err != nil {
-				return err
-			}
+
 			if row.TokenId != "" {
-				if _, err = dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
-					Where(do.JobTriggerIdentityLocator{TokenId: row.TokenId, TenantId: tenantId}).
-					Data(do.JobTriggerIdentityLocator{Status: "revoked"}).Update(); err != nil {
+				if err = revokeDeletedJobTriggerTx(txCtx, tx, tenantId, id, row.TokenId); err != nil {
 					return err
 				}
 			}

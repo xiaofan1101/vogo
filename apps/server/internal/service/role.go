@@ -340,18 +340,13 @@ func (s *sRole) Delete(ctx context.Context, ids []int64) error {
 			if err = validateRoleDelete(current); err != nil {
 				return err
 			}
-			if _, err = dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
-				return err
-			}
-			if _, err = dao.AdminRoleDept.Ctx(ctx).TX(tx).Where(do.AdminRoleDept{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
-				return err
-			}
-			if _, err = dao.AdminUserRole.Ctx(ctx).TX(tx).Where(do.AdminUserRole{RoleId: id, TenantId: tenantId}).Delete(); err != nil {
+			batchID := utility.GenID()
+			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_role", id, userId, batchID); err != nil {
 				return err
 			}
 			if _, err = dao.AdminRole.Ctx(ctx).TX(tx).
 				Where(do.AdminRole{Id: id, TenantId: tenantId}).
-				Data(do.AdminRole{DeletedBy: userId}).
+				Data(do.AdminRole{DeletedBy: userId, DeleteBatchId: batchID}).
 				Update(); err != nil {
 				return err
 			}

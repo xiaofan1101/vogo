@@ -46,4 +46,5 @@ type JobDefinition struct {
 	CreatedAt            *gtime.Time `json:"created_at"             orm:"created_at"             description:""`
 	UpdatedAt            *gtime.Time `json:"updated_at"             orm:"updated_at"             description:""`
 	DeletedAt            *gtime.Time `json:"deleted_at"             orm:"deleted_at"             description:""`
+	DeleteBatchId        int64       `json:"delete_batch_id"        orm:"delete_batch_id"        description:"所属主记录删除批次；独立删除为空"`
 }

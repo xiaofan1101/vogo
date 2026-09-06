@@ -79,7 +79,7 @@ func (s *sRole) currentDataScope(ctx context.Context, tx gdb.TX) (dataScopeConte
 	}
 	if err := bindDataScopeTransaction(dao.AdminRole.Ctx(ctx), tx).
 		As("r").
-		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
+		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id AND ur.deleted_at IS NULL").
 		Fields("r.id AS role_id, r.data_scope").
 		Where("ur.user_id", userId).
 		Where("ur.tenant_id", tenantId).

@@ -407,16 +407,16 @@ func (s *sMenu) Delete(ctx context.Context, ids []int64) error {
 			return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "请先删除下级菜单")
 		}
 
-		if _, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).
-			Where(do.AdminRoleMenu{TenantId: tenantId}).
-			WhereIn("menu_id", menuIds).
-			Delete(); err != nil {
-			return err
+		batchID := utility.GenID()
+		for _, id := range menuIds {
+			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_menu", id, userId, batchID); err != nil {
+				return err
+			}
 		}
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			Where(do.AdminMenu{TenantId: tenantId}).
 			WhereIn("id", menuIds).
-			Data(do.AdminMenu{DeletedBy: userId}).
+			Data(do.AdminMenu{DeletedBy: userId, DeleteBatchId: batchID}).
 			Update(); err != nil {
 			return err
 		}
@@ -505,11 +505,12 @@ func (s *sMenu) GetAccessCodes(ctx context.Context, userId int64) ([]string, err
 	// 获取角色关联的菜单中 type=3 的 auth_code
 	codeVals, err := dao.AdminMenu.Ctx(ctx).
 		As("m").
-		InnerJoin("admin_role_menu rm", "rm.menu_id = m.id").
+		InnerJoin("admin_role_menu rm", "rm.menu_id = m.id AND rm.deleted_at IS NULL").
 		Fields("DISTINCT m.auth_code").
 		Where("rm.tenant_id", tenantId).
 		Where("m.tenant_id", tenantId).
-		Where(do.AdminMenu{Type: 3, Status: 1}).
+		Where("m.type", 3).
+		Where("m.status", 1).
 		Where("m.auth_code <> ''").
 		WhereIn("rm.role_id", roleIds).
 		Array()
@@ -549,11 +550,12 @@ func (s *sMenu) HasAnyAccessCode(ctx context.Context, userId int64, requiredCode
 		}
 		codeVals, err := dao.AdminMenu.Ctx(ctx).TX(tx).
 			As("m").
-			InnerJoin("admin_role_menu rm", "rm.menu_id = m.id").
+			InnerJoin("admin_role_menu rm", "rm.menu_id = m.id AND rm.deleted_at IS NULL").
 			Fields("DISTINCT m.auth_code").
 			Where("rm.tenant_id", tenantId).
 			Where("m.tenant_id", tenantId).
-			Where(do.AdminMenu{Type: 3, Status: 1}).
+			Where("m.type", 3).
+			Where("m.status", 1).
 			Where("m.auth_code <> ''").
 			WhereIn("rm.role_id", roleIds).
 			Array()
@@ -586,7 +588,7 @@ func roleIdsForUserTx(ctx context.Context, tx gdb.TX, tenantId string, userId in
 func roleIdsForUserModel(roleModel *gdb.Model, tenantId string, userId int64) ([]int64, error) {
 	roleVals, err := roleModel.
 		As("r").
-		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").
+		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id AND ur.deleted_at IS NULL").
 		Fields("r.id").
 		Where("ur.user_id", userId).
 		Where("ur.tenant_id", tenantId).

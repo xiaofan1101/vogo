@@ -97,19 +97,28 @@ func (s *sPost) Delete(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)}).Where("id", id)
-		if _, err := model.Data(do.AdminPost{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
-			return err
+	tenantID := tenantIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			row, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Fields("id").LockUpdate().One()
+			if err != nil {
+				return err
+			}
+			if row.IsEmpty() {
+				continue
+			}
+			if err := validateDeletedDataReferences(ctx, tx, "admin_post", id, true); err != nil {
+				return err
+			}
+			if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Data(do.AdminPost{DeletedBy: userIdFromContext(ctx)}).Update(); err != nil {
+				return err
+			}
+			if _, err := dao.AdminPost.Ctx(ctx).TX(tx).Where(do.AdminPost{Id: id, TenantId: tenantID}).Delete(); err != nil {
+				return err
+			}
 		}
-		if _, err := dao.AdminPost.Ctx(ctx).
-			Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)}).
-			Where("id", id).
-			Delete(); err != nil {
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // SetStatus 修改岗位状态

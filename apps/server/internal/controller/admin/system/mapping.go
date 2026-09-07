@@ -130,13 +130,13 @@ func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
 func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
 	items := make([]v1.RoleItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.RoleItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Name: item.Name, Code: item.Code, IsBuiltin: item.IsBuiltin, DataScope: item.DataScope, DeptIds: item.DeptIds, FieldPermissions: item.FieldPermissions, APIPermissions: item.APIPermissions, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.RoleListRes{Items: items, Total: output.Total}
 }
 
 func mapRoleEditInput(req *v1.RoleEditReq) *model.RoleEditInput {
-	return &model.RoleEditInput{Id: req.Id, Name: req.Name, Code: req.Code, DataScope: req.DataScope, DeptIds: req.DeptIds, FieldPermissions: req.FieldPermissions, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark, MenuIds: req.MenuIds}
+	return &model.RoleEditInput{Id: req.Id, Name: req.Name, Code: req.Code, DataScope: req.DataScope, DeptIds: req.DeptIds, FieldPermissions: req.FieldPermissions, APIPermissions: req.APIPermissions, Version: req.Version, CatalogVersion: req.CatalogVersion, ValidFrom: req.ValidFrom, ValidUntil: req.ValidUntil, Status: req.Status, Sort: req.Sort, Remark: req.Remark, MenuIds: req.MenuIds}
 }
 
 func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {

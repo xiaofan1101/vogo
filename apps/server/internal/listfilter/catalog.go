@@ -13,6 +13,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 )
 
 // Catalog is shared with the frontend so every displayed additional field has a
@@ -46,6 +47,21 @@ func Prepare(ctx context.Context, tx gdb.TX, tenantID, resource, raw string, can
 	schema, err := SchemaFor(ctx, tx, tenantID, resource)
 	if err != nil {
 		return nil, err
+	}
+	if policy, contextResource, ok := fieldpolicy.Current(ctx); ok {
+		owner := fieldpolicy.Catalog.FilterOwners[resource]
+		if resource == "cmsArticle" && contextResource == "cms:doc" {
+			owner = "cms:doc"
+		}
+		if resource == "cmsCategory" && contextResource == "cms:doc-category" {
+			owner = "cms:doc-category"
+		}
+		previous := canView
+		canView = func(field string) bool { return policy.CanView(owner, field) && (previous == nil || previous(field)) }
+		for key, rule := range schema {
+			rule.Permissions = append(rule.Permissions, key)
+			schema[key] = rule
+		}
 	}
 	return Compile(raw, schema, canView)
 }

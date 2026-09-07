@@ -157,6 +157,8 @@ export namespace ConfigCenterApi {
   }
 
   export interface AccessKey extends AuditInfo {
+    apiRoleId: string;
+    apiRoleName: string;
     appCode: string;
     appId: string;
     appName: string;
@@ -405,4 +407,8 @@ export function getConfigInstancesApi(params: Record<string, any>) {
     `${base}/instances`,
     { params },
   );
+}
+
+export function bindConfigAccessKeyRoleApi(id: string, apiRoleId: string) {
+  return requestClient.post(`${base}/access-keys/bind-role`, { id, apiRoleId });
 }

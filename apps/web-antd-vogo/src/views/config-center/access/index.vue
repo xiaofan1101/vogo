@@ -1,38 +1,37 @@
 <script lang="ts" setup>
-import type { Dayjs } from 'dayjs';
-
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
+import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
 import {
+  bindConfigAccessKeyRoleApi,
   type ConfigCenterApi,
-  createConfigAccessKeyApi,
   deleteConfigAccessKeyApi,
   getConfigAccessKeysApi,
   getConfigAppsApi,
-  getConfigClustersApi,
   getConfigEnvironmentsApi,
   getConfigInstancesApi,
-  getConfigNamespacesApi,
-  getNamespaceLinksApi,
   setConfigAccessKeyStatusApi,
 } from '#/api/config-center';
+import APIRoleSelect from '#/components/api-role-select.vue';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
-import { createDatePickerPresets } from '#/utils/date-picker-presets';
 
 defineOptions({ name: 'ConfigCenterAccess' });
 
-const datePickerPresets = computed(() => createDatePickerPresets());
+const apiRouter = useRouter();
+const { hasAccessByCodes: canAccessAPI } = useAccess();
 const activeTab = ref('keys');
 const loading = ref(false);
 const saving = ref(false);
@@ -41,27 +40,30 @@ const environments = ref<ConfigCenterApi.Environment[]>([]);
 const accessKeys = ref<ConfigCenterApi.AccessKey[]>([]);
 const instances = ref<ConfigCenterApi.Instance[]>([]);
 const instanceTotal = ref(0);
-const namespaceOptionSources = ref<{ shared: boolean; value: string }[]>([]);
-const createOpen = ref(false);
-const tokenOpen = ref(false);
-const createdToken = ref('');
 const filters = reactive({
   appId: undefined as string | undefined,
   environmentId: undefined as string | undefined,
 });
 const instanceFilters = reactive({ keyword: '', page: 1, pageSize: 20 });
-const keyForm = reactive({
-  appId: '',
-  environmentId: '',
-  expiresAt: undefined as Dayjs | undefined,
-  name: '',
-  namespaceScopes: [] as string[],
-});
+const bindRecord = ref<ConfigCenterApi.AccessKey>();
+const bindRoleId = ref('');
+async function bindRole() {
+  if (!bindRecord.value || !bindRoleId.value) return;
+  saving.value = true;
+  try {
+    await bindConfigAccessKeyRoleApi(bindRecord.value.id, bindRoleId.value);
+    bindRecord.value = undefined;
+    await loadKeys();
+  } finally {
+    saving.value = false;
+  }
+}
 
 const keyColumns = computed(() => [
   { dataIndex: 'name', title: $t('config-center.access.tokenName'), width: 180 },
   { dataIndex: 'appName', title: $t('config-center.common.application'), width: 170 },
   { dataIndex: 'environmentCode', title: $t('config-center.common.environment'), width: 85 },
+  { dataIndex: 'apiRoleId', title: $t('role-permissions.boundRole'), width: 200 },
   { dataIndex: 'keyId', title: 'Key ID', width: 150 },
   { dataIndex: 'namespaceScopes', title: $t('config-center.access.namespaceScope'), width: 260 },
   { dataIndex: 'expiresAt', title: $t('config-center.access.expiresAt'), width: 175 },
@@ -94,14 +96,6 @@ const {
   onSuccess: loadKeys,
   statusRequest: (ids, enabled) => setConfigAccessKeyStatusApi(ids, enabled ? 1 : 2),
 });
-
-const selectedApp = computed(() => apps.value.find((item) => item.id === filters.appId));
-const namespaceOptions = computed(() =>
-  namespaceOptionSources.value.map((item) => ({
-    label: item.shared ? $t('config-center.common.sharedName', { name: item.value }) : item.value,
-    value: item.value,
-  })),
-);
 
 async function loadApps() {
   apps.value = (await getConfigAppsApi({ page: 1, pageSize: 200 })).items;
@@ -149,65 +143,6 @@ watch(
 watch(() => filters.environmentId, refreshActive);
 watch(activeTab, refreshActive);
 
-async function openCreate() {
-  if (!filters.appId || !filters.environmentId) {
-    message.warning($t('config-center.access.selectApplicationEnvironment'));
-    return;
-  }
-  Object.assign(keyForm, {
-    appId: filters.appId,
-    environmentId: filters.environmentId,
-    expiresAt: undefined,
-    name: '',
-    namespaceScopes: [],
-  });
-  const clusters = (await getConfigClustersApi(filters.environmentId)).items;
-  const optionMap = new Map<string, boolean>();
-  await Promise.all(
-    clusters.map(async (cluster) => {
-      const [local, shared] = await Promise.all([
-        getConfigNamespacesApi(cluster.id),
-        getNamespaceLinksApi(cluster.id),
-      ]);
-      for (const namespace of local.items) optionMap.set(namespace.name, false);
-      for (const link of shared.items) optionMap.set(link.namespaceName, true);
-    }),
-  );
-  namespaceOptionSources.value = [...optionMap.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([value, shared]) => ({ shared, value }));
-  createOpen.value = true;
-}
-
-async function createKey() {
-  saving.value = true;
-  try {
-    const result = await createConfigAccessKeyApi({
-      appId: keyForm.appId,
-      environmentId: keyForm.environmentId,
-      expiresAt: keyForm.expiresAt?.format('YYYY-MM-DD HH:mm:ss') ?? '',
-      name: keyForm.name,
-      namespaceScopes: keyForm.namespaceScopes,
-    });
-    createdToken.value = result.token;
-    createOpen.value = false;
-    tokenOpen.value = true;
-    await loadKeys();
-  } finally {
-    saving.value = false;
-  }
-}
-
-async function copyToken() {
-  await navigator.clipboard.writeText(createdToken.value);
-  message.success($t('config-center.access.tokenCopied'));
-}
-
-function closeToken() {
-  createdToken.value = '';
-  tokenOpen.value = false;
-}
-
 async function changeStatus(record: ConfigCenterApi.AccessKey, checked: boolean) {
   await setConfigAccessKeyStatusApi([record.id], checked ? 1 : 2);
   message.success(
@@ -248,6 +183,8 @@ onMounted(async () => {
 function handleDataViewChange() {
   clearBatchSelection();
 }
+
+useFieldAccess('config-center:access');
 </script>
 
 <template>
@@ -258,6 +195,7 @@ function handleDataViewChange() {
     @change="handleDataViewChange"
   >
     <div class="access-page px-5 py-4">
+      <a-alert class="mb-4" type="info" show-icon :message="$t('api-management.legacyNotice')" />
       <ListPageToolbar class="mb-4">
         <template #search>
           <div class="filters">
@@ -306,8 +244,12 @@ function handleDataViewChange() {
             @enable="handleBatchStatus(true)"
           />
           <div class="actions">
-            <a-button v-if="activeTab === 'keys'" type="primary" @click="openCreate">
-              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.access.createToken') }}
+            <a-button
+              v-if="activeTab === 'keys' && canAccessAPI(['open-api:token:list'])"
+              type="primary"
+              @click="apiRouter.push('/api-management/tokens')"
+            >
+              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('api-management.openManagement') }}
             </a-button>
             <a-button
               :loading="loading"
@@ -338,6 +280,15 @@ function handleDataViewChange() {
                   <div class="cell-main">{{ record.appName }}</div>
                   <div class="cell-sub">{{ record.appCode }}</div>
                 </template>
+                <template v-else-if="column.dataIndex === 'apiRoleId'">
+                  <a-tag :color="record.apiRoleId !== '0' ? 'blue' : 'orange'">
+                    {{
+                      record.apiRoleId !== '0'
+                        ? record.apiRoleName || record.apiRoleId
+                        : $t('role-permissions.legacyCredential')
+                    }}
+                  </a-tag>
+                </template>
                 <template v-else-if="column.dataIndex === 'keyId'">
                   <span class="font-mono">{{ record.keyId }}</span>
                 </template>
@@ -366,6 +317,17 @@ function handleDataViewChange() {
                   />
                 </template>
                 <template v-else-if="column.key === 'action'">
+                  <a-button
+                    v-access:code="'system:role:edit'"
+                    type="link"
+                    size="small"
+                    @click="
+                      bindRecord = record;
+                      bindRoleId = record.apiRoleId === '0' ? '' : record.apiRoleId;
+                    "
+                  >
+                    {{ $t('role-permissions.bindRole') }}
+                  </a-button>
                   <a-button danger size="small" type="link" @click="removeKey(record)">
                     {{ $t('config-center.common.delete') }}
                   </a-button>
@@ -418,67 +380,13 @@ function handleDataViewChange() {
       </section>
 
       <a-modal
-        v-model:open="createOpen"
+        :open="!!bindRecord"
+        :title="$t('role-permissions.bindRole')"
         :confirm-loading="saving"
-        :title="$t('config-center.access.createAccessToken')"
-        @ok="createKey"
+        @ok="bindRole"
+        @cancel="bindRecord = undefined"
       >
-        <a-form layout="vertical">
-          <a-form-item :label="$t('config-center.access.applicationEnvironment')">
-            <a-input
-              :value="`${selectedApp?.name || ''} / ${environments.find((item) => item.id === filters.environmentId)?.code || ''}`"
-              disabled
-            />
-          </a-form-item>
-          <a-form-item :label="$t('config-center.access.tokenName')" required>
-            <a-input
-              v-model:value="keyForm.name"
-              :placeholder="$t('config-center.access.tokenNamePlaceholder')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('config-center.access.namespaceScope')">
-            <a-select
-              v-model:value="keyForm.namespaceScopes"
-              mode="multiple"
-              :placeholder="$t('config-center.access.namespaceScopePlaceholder')"
-              :options="namespaceOptions"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('config-center.access.expiresAt')">
-            <a-date-picker
-              v-model:value="keyForm.expiresAt"
-              :presets="datePickerPresets"
-              class="w-full"
-              show-time
-              :placeholder="$t('config-center.access.expiresAtPlaceholder')"
-            />
-          </a-form-item>
-        </a-form>
-      </a-modal>
-
-      <a-modal
-        :closable="false"
-        :footer="null"
-        :mask-closable="false"
-        :open="tokenOpen"
-        :title="$t('config-center.access.tokenCreated')"
-      >
-        <a-alert
-          class="mb-4"
-          :message="$t('config-center.access.tokenOnce')"
-          show-icon
-          type="warning"
-        />
-        <div class="token-box">
-          <code>{{ createdToken }}</code><a-button :title="$t('config-center.access.copyToken')" type="text" @click="copyToken">
-            <template #icon><IconifyIcon icon="lucide:copy" /></template>
-          </a-button>
-        </div>
-        <div class="mt-5 flex justify-end">
-          <a-button type="primary" @click="closeToken">
-            {{ $t('config-center.access.savedToken') }}
-          </a-button>
-        </div>
+        <APIRoleSelect v-if="bindRecord" v-model:value="bindRoleId" service="config" />
       </a-modal>
     </div>
   </BusinessDataView>

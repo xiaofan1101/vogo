@@ -16,6 +16,7 @@ import {
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { getInclusiveFilterRange } from '#/utils/list-filters';
 
@@ -142,6 +143,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('job-center:execution');
 </script>
 
 <template>
@@ -160,7 +163,7 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline">
-        <a-form-item :label="$t('task-center.executions.job')">
+        <a-form-item :label="$t('task-center.executions.job')" data-field="jobId" data-field-query>
           <a-select
             v-model:value="filters.jobId"
             :options="
@@ -171,7 +174,7 @@ function handleDataViewChange() {
             style="width: 240px"
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.common.status')">
+        <a-form-item :label="$t('task-center.common.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="filters.status"
             :options="
@@ -191,7 +194,11 @@ function handleDataViewChange() {
             style="width: 150px"
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.executions.triggerType')">
+        <a-form-item
+          :label="$t('task-center.executions.triggerType')"
+          data-field="triggerType"
+          data-field-query
+        >
           <a-select
             v-model:value="filters.triggerType"
             :options="

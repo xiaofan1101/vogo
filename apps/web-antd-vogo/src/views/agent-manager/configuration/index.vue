@@ -27,6 +27,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -690,6 +691,8 @@ function handleDataViewChange() {
   void loadConfigurations();
   void loadAuthorities();
 }
+
+useFieldAccess('agent-manager:configuration');
 </script>
 
 <template>
@@ -866,6 +869,7 @@ function handleDataViewChange() {
 
             <a-table
               :columns="authorityColumns"
+              data-field-resource="agent-manager:ca"
               :data-source="authorities"
               :loading="loading"
               :pagination="authorityPagination"
@@ -1144,6 +1148,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.common.environment')"
             name="environmentId"
             :rules="[{ required: true }]"
+            data-field-resource="agent-manager:configuration"
           >
             <a-select
               v-model:value="configurationForm.environmentId"
@@ -1158,6 +1163,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.configuration.certificateAuthority')"
             name="certificateAuthorityId"
             :rules="[{ required: true }]"
+            data-field-resource="agent-manager:configuration"
           >
             <a-select
               v-model:value="configurationForm.certificateAuthorityId"
@@ -1172,6 +1178,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.configuration.certificateValidity')"
             name="certificateValidityDays"
             :rules="[{ required: true }]"
+            data-field-resource="agent-manager:configuration"
           >
             <a-input-number
               v-model:value="configurationForm.certificateValidityDays"
@@ -1187,7 +1194,11 @@ function handleDataViewChange() {
             @test="testSecret"
             @update:model-value="configurationSecretsChanged"
           />
-          <a-form-item :label="$t('agent-manager.common.status')">
+          <a-form-item
+            :label="$t('agent-manager.common.status')"
+            data-field="enabled"
+            data-field-resource="agent-manager:configuration"
+          >
             <a-switch v-model:checked="configurationForm.enabled" />
           </a-form-item>
         </a-form>
@@ -1205,6 +1216,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.common.environment')"
             name="environmentId"
             :rules="[{ required: true }]"
+            data-field-resource="agent-manager:ca"
           >
             <a-select
               v-model:value="authorityForm.environmentId"
@@ -1216,6 +1228,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.ca.name')"
             name="name"
             :rules="[{ required: true }]"
+            data-field-resource="agent-manager:ca"
           >
             <a-input v-model:value="authorityForm.name" :maxlength="128" />
           </a-form-item>
@@ -1223,6 +1236,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.ca.certificatePem')"
             name="certificatePem"
             :rules="[{ required: true }]"
+            data-field-resource="agent-manager:ca"
           >
             <a-textarea v-model:value="authorityForm.certificatePem" :rows="8" class="font-mono" />
           </a-form-item>
@@ -1230,6 +1244,7 @@ function handleDataViewChange() {
             :label="$t('agent-manager.ca.privateKeyPem')"
             name="privateKeyPem"
             :rules="editingAuthority ? [] : [{ required: true }]"
+            data-field-resource="agent-manager:ca"
           >
             <a-textarea
               v-model:value="authorityForm.privateKeyPem"
@@ -1242,7 +1257,11 @@ function handleDataViewChange() {
               class="font-mono"
             />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.common.status')">
+          <a-form-item
+            :label="$t('agent-manager.common.status')"
+            data-field="enabled"
+            data-field-resource="agent-manager:ca"
+          >
             <a-switch v-model:checked="authorityForm.enabled" />
           </a-form-item>
         </a-form>

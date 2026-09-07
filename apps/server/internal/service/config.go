@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -75,10 +76,10 @@ func (s *sConfig) List(ctx context.Context, req *model.ConfigListInput) (*model.
 	buildModel := func() *gdb.Model {
 		model := dao.SysConfig.Ctx(ctx).Where(do.SysConfig{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
-			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.Key != "" {
-			model = model.Where("key ILIKE ?", "%"+req.Key+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "key ILIKE ?"), "%"+req.Key+"%")
 		}
 		if req.GroupName != "" {
 			model = model.Where("group_name", req.GroupName)

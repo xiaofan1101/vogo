@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -42,7 +43,7 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	baseModel := func() *gdb.Model {
 		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: tenantIdFromContext(ctx)})
 		if req.Title != "" {
-			model = model.Where("title ILIKE ?", "%"+req.Title+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "title ILIKE ?"), "%"+req.Title+"%")
 		}
 		if req.Type > 0 {
 			model = model.Where("type", req.Type)

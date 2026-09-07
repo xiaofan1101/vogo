@@ -1,0 +1,132 @@
+package configcenter
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"os"
+	"testing"
+	"vogo/internal/bizctx"
+	"vogo/internal/consts"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	coreservice "vogo/internal/service"
+	"vogo/internal/testutil/pgtest"
+	"vogo/utility"
+)
+
+func TestManagedAPIConfigTokenAndPublicReadRecheckPublicationPostgres(t *testing.T) {
+	if os.Getenv(pgtest.RunDBTestsEnv) != "1" {
+		t.Skip("requires PostgreSQL integration database")
+	}
+	restore, err := pgtest.ConfigureGoFrameDefaultFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := restore(); err != nil {
+			t.Error(err)
+		}
+	})
+	actor := utility.GenID()
+	ctx := bizctx.WithValues(context.Background(), bizctx.Values{TenantID: consts.DefaultTenantId, UserID: actor})
+	rollback := errors.New("rollback managed config fixtures")
+	err = coreservice.Tenant().WithTenantContext(ctx, consts.DefaultTenantId, func(ctx context.Context, tx gdb.TX) error {
+		role, app, environment, cluster, namespace, release := utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID(), utility.GenID()
+		code := fmt.Sprintf("managed-%d", app)
+		super, err := dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: consts.DefaultTenantId, Code: consts.RoleCodePlatformSuperAdmin}).Fields("id").Value()
+		if err != nil {
+			return err
+		}
+		for _, fixture := range []struct {
+			table string
+			data  any
+		}{
+			{dao.AdminUser.Table(), do.AdminUser{Id: actor, TenantId: consts.DefaultTenantId, Username: code, Password: "unusable", Status: 1}},
+			{dao.AdminUserRole.Table(), do.AdminUserRole{Id: utility.GenID(), TenantId: consts.DefaultTenantId, UserId: actor, RoleId: super.Int64()}},
+			{dao.AdminRole.Table(), do.AdminRole{Id: role, TenantId: consts.DefaultTenantId, Name: "Managed config", Code: code, Status: 1, ApiPermissions: gjson.New([]string{coreservice.OpenAPIConfigRead})}},
+			{dao.ConfigApp.Table(), do.ConfigApp{Id: app, TenantId: consts.DefaultTenantId, AppId: code, Name: code, Status: 1}},
+			{dao.ConfigEnvironment.Table(), do.ConfigEnvironment{Id: environment, TenantId: consts.DefaultTenantId, AppId: app, Code: "TEST", Name: "test", Status: 1}},
+			{dao.ConfigCluster.Table(), do.ConfigCluster{Id: cluster, TenantId: consts.DefaultTenantId, EnvironmentId: environment, Code: "default", Name: "test", Status: 1}},
+			{dao.ConfigNamespace.Table(), do.ConfigNamespace{Id: namespace, TenantId: consts.DefaultTenantId, AppId: app, ClusterId: cluster, Name: "application", Format: "properties", CurrentReleaseId: release, Status: 1}},
+			{dao.ConfigRelease.Table(), do.ConfigRelease{Id: release, TenantId: consts.DefaultTenantId, NamespaceId: namespace, ReleaseKey: code, Version: 1, Title: "test", Checksum: "test", Status: "published", Snapshot: gjson.New(configCenterSnapshot{"key": {Value: "value", ValueType: "string"}})}},
+		} {
+			if _, err := tx.Model(fixture.table).Ctx(ctx).Data(fixture.data).Insert(); err != nil {
+				return err
+			}
+		}
+		group, err := coreservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Code: code, Name: code, Status: 1})
+		if err != nil {
+			return err
+		}
+		existing, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Code: coreservice.OpenAPIConfigRead}).Fields("id").Value()
+		if err != nil {
+			return err
+		}
+		registration, err := coreservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: existing.Int64(), Code: coreservice.OpenAPIConfigRead, Name: "Read test", GroupId: group, Status: 1, AuthMode: "token"})
+		if err != nil {
+			return err
+		}
+		scope := model.OpenAPIScope{ConfigAppId: app, ConfigEnvironmentId: environment, NamespaceScopes: []string{"application"}}
+		_, token, err := coreservice.OpenAPIManagement().SaveToken(ctx, model.OpenAPITokenInput{Name: "Read test", RoleId: role, Status: 1, OpenAPIScope: scope})
+		if err != nil {
+			return err
+		}
+		access, err := coreservice.AuthorizeManagedOpenAPI(ctx, coreservice.OpenAPIConfigRead, token, "")
+		if err != nil {
+			return err
+		}
+		identity, err := ConfigCenter().ManagedClient(coreservice.WithOpenAPIAccess(ctx, access))
+		if err != nil {
+			return err
+		}
+		input := model.ConfigCenterClientConfigInput{AppCode: code, Namespace: "application"}
+		result, err := ConfigCenter().ClientConfig(ctx, identity, input)
+		if err != nil {
+			return err
+		}
+		if result.Configurations["key"] != "value" {
+			return errors.New("managed token could not read its published scope")
+		}
+		if _, err := coreservice.OpenAPIManagement().SaveAPI(ctx, model.OpenAPIRegistrationInput{Id: registration, Code: coreservice.OpenAPIConfigRead, Name: "Public test", GroupId: group, Status: 1, AuthMode: "public", OpenAPIScope: scope}); err != nil {
+			return err
+		}
+		if _, err := ConfigCenter().ClientConfig(ctx, identity, input); err == nil {
+			return errors.New("old private identity survived publication policy change")
+		}
+		key, err := dao.OpenApiRegistration.Ctx(ctx).TX(tx).Where(do.OpenApiRegistration{TenantId: consts.DefaultTenantId, Id: registration}).Fields("public_key").Value()
+		if err != nil {
+			return err
+		}
+		publicAccess, err := coreservice.AuthorizeManagedOpenAPI(ctx, coreservice.OpenAPIConfigRead, "", key.String())
+		if err != nil {
+			return err
+		}
+		publicClient, err := ConfigCenter().ManagedClient(coreservice.WithOpenAPIAccess(ctx, publicAccess))
+		if err != nil {
+			return err
+		}
+		result, err = ConfigCenter().ClientConfig(ctx, publicClient, input)
+		if err != nil || result == nil || result.Configurations["key"] != "value" {
+			return fmt.Errorf("public config read failed: %w", err)
+		}
+		input.AppCode = "outside-public-scope"
+		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {
+			return errors.New("public client could choose another application")
+		}
+		input.AppCode = code
+		if _, err := coreservice.OpenAPIManagement().SaveGroup(ctx, model.OpenAPIGroupInput{Id: group, Code: code, Name: code, Status: 2}); err != nil {
+			return err
+		}
+		if _, err := ConfigCenter().ClientConfig(ctx, publicClient, input); err == nil {
+			return errors.New("public config read ignored group revocation")
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatal(err)
+	}
+}

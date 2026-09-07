@@ -1,6 +1,9 @@
 package jobcenter
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"vogo/internal/model"
+)
 
 type AgentIdentity struct {
 	TenantId             string
@@ -13,9 +16,11 @@ type AgentIdentity struct {
 }
 
 type TriggerIdentity struct {
-	TenantId string
-	JobId    int64
-	Status   string
+	ManagedAccess *model.OpenAPIAccess
+	TokenId       string
+	TenantId      string
+	JobId         int64
+	Status        string
 }
 
 type AgentRegisterInput struct {

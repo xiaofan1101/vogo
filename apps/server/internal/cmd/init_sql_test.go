@@ -471,7 +471,7 @@ func assertNoDuplicateSeedKey(t *gtest.T, block initInsertBlock, keyColumns []st
 	}
 }
 
-func TestOnlyCurrentInitSQLIsKeptForDevelopment(t *testing.T) {
+func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 	gtest.C(t, func(t *gtest.T) {
 		var sqlFiles []string
 		err := filepath.WalkDir("../..", func(path string, d os.DirEntry, err error) error {
@@ -486,6 +486,8 @@ func TestOnlyCurrentInitSQLIsKeptForDevelopment(t *testing.T) {
 		})
 		t.AssertNil(err)
 		t.Assert(sqlFiles, []string{
+			"../../manifest/sql/migrations/20260907_role_api_permissions.sql",
+			"../../manifest/sql/migrations/20260908_open_api_management.sql",
 			"../../manifest/sql/public.sql",
 			"../../manifest/sql/shared.sql",
 		})

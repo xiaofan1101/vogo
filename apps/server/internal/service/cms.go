@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -74,7 +75,7 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 			Where("cat.tenant_id", tenantId)
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-			model = model.Where("(cat.name ILIKE ? OR cat.slug ILIKE ?)", keyword, keyword)
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(cat.name ILIKE ? OR cat.slug ILIKE ?)"), keyword, keyword)
 		}
 		if req.Type != "" {
 			model = model.Where("cat.type", req.Type)
@@ -373,7 +374,7 @@ func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*mode
 			WhereNull("p.deleted_at")
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-			pageModel = pageModel.Where("(p.title ILIKE ? OR p.slug ILIKE ?)", keyword, keyword)
+			pageModel = pageModel.Where(fieldpolicy.KeywordSQL(ctx, "(p.title ILIKE ? OR p.slug ILIKE ?)"), keyword, keyword)
 		}
 		if req.Status >= 0 {
 			pageModel = pageModel.Where("p.status", req.Status)
@@ -589,7 +590,7 @@ func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*mo
 		}
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-			model = model.Where("(b.title ILIKE ? OR b.code ILIKE ?)", keyword, keyword)
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(b.title ILIKE ? OR b.code ILIKE ?)"), keyword, keyword)
 		}
 		if req.Status >= 0 {
 			model = model.Where("b.status", req.Status)
@@ -845,7 +846,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 		model := buildCmsArticleModel(ctx, tx, tenantId, !publicOnly)
 		if keyword != "" {
 			keyword := "%" + strings.TrimSpace(keyword) + "%"
-			model = model.Where("(a.title ILIKE ? OR a.summary ILIKE ?)", keyword, keyword)
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ?)"), keyword, keyword)
 		}
 		if articleType != "" {
 			model = model.Where("a.type", articleType)

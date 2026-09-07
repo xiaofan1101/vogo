@@ -14,6 +14,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -189,6 +190,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('system:cron');
 </script>
 
 <template>
@@ -200,21 +203,21 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
-        <a-form-item :label="$t('system.texts.taskName')">
+        <a-form-item :label="$t('system.texts.taskName')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
             allow-clear
             :placeholder="$t('system.texts.enterATaskName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.taskGroup')">
+        <a-form-item :label="$t('system.texts.taskGroup')" data-field="groupName" data-field-query>
           <a-input
             v-model:value="searchForm.groupName"
             allow-clear
             :placeholder="$t('system.texts.enterATaskGroup')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
+        <a-form-item :label="$t('system.texts.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"

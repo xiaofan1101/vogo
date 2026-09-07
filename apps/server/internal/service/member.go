@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -329,6 +330,10 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		return nil, err
 	}
 
+	ctx, policyErr := prepareExportReadContext(ctx, "member:tenant-member", req)
+	if policyErr != nil {
+		return nil, policyErr
+	}
 	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
 	if err != nil {
 		return nil, err
@@ -354,7 +359,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 					args = append(args, keyword)
 				}
 			}
-			model = model.Where("("+strings.Join(clauses, " OR ")+")", args...)
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "("+strings.Join(clauses, " OR ")+")"), args...)
 		}
 		if req.Status >= 0 {
 			model = model.Where("m.status", req.Status)
@@ -434,7 +439,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 }
 
 func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*CSVDownload, int64, error) {
-	return prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
+	return prepareFieldCSVDownload(ctx, "member:tenant-member", func(writer *csvDownloadWriter) error {
 		if err := writer.Write([]string{
 			"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id",
 			"level_name", "points", "status", "register_at", "register_ip", "remark", "created_at",
@@ -598,6 +603,10 @@ func (s *sMember) Edit(ctx context.Context, req *model.MemberEditInput) error {
 
 	invalidateSessions := false
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ValidateFieldServiceInput(ctx, "member:tenant-member", req); err != nil {
+			return err
+		}
+
 		if err := validateMemberAvatarAttachment(ctx, tx, tenantId, req.AvatarAttachmentId); err != nil {
 			return err
 		}
@@ -903,7 +912,7 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 		model := dao.TenantMemberLevel.Ctx(ctx).Where(do.TenantMemberLevel{TenantId: tenantId})
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-			model = model.Where("(name ILIKE ? OR code ILIKE ?)", keyword, keyword)
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "(name ILIKE ? OR code ILIKE ?)"), keyword, keyword)
 		}
 		if req.Status >= 0 {
 			model = model.Where("status", req.Status)
@@ -1114,13 +1123,13 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		}
 		model = createdRange.apply(model, "l.created_at")
 		if req.Username != "" {
-			model = model.Where("m.username ILIKE ?", "%"+strings.TrimSpace(req.Username)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), "%"+strings.TrimSpace(req.Username)+"%")
 		}
 		if req.ChangeType != "" {
 			model = model.Where("l.change_type", strings.TrimSpace(req.ChangeType))
 		}
 		if req.Reason != "" {
-			model = model.Where("l.reason ILIKE ?", "%"+strings.TrimSpace(req.Reason)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.reason ILIKE ?"), "%"+strings.TrimSpace(req.Reason)+"%")
 		}
 		return model
 	}
@@ -1157,14 +1166,14 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
 		if req.Keyword != "" {
-			model = model.Where("username ILIKE ?", "%"+strings.TrimSpace(req.Keyword)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "username ILIKE ?"), "%"+strings.TrimSpace(req.Keyword)+"%")
 		}
 		if req.Success != "" {
 			model = model.Where("success", req.Success == "true" || req.Success == "1")
 		}
 		model = createdRange.apply(model, "created_at")
 		if req.Ip != "" {
-			model = model.Where("ip ILIKE ?", "%"+strings.TrimSpace(req.Ip)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "ip ILIKE ?"), "%"+strings.TrimSpace(req.Ip)+"%")
 		}
 		return model
 	}

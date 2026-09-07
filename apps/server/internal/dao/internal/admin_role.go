@@ -27,6 +27,7 @@ type AdminRoleColumns struct {
 	Code             string // 角色编码
 	DataScope        string // 数据范围(1全部 2本部门 3部门及下级 4仅本人)
 	FieldPermissions string // 字段权限码数组
+	ApiPermissions   string // 显式开放 API 许可；不含后台菜单权限，不支持通配
 	ValidFrom        string // 角色生效时间
 	ValidUntil       string // 角色失效时间
 	Status           string //
@@ -50,6 +51,7 @@ var adminRoleColumns = AdminRoleColumns{
 	Code:             "code",
 	DataScope:        "data_scope",
 	FieldPermissions: "field_permissions",
+	ApiPermissions:   "api_permissions",
 	ValidFrom:        "valid_from",
 	ValidUntil:       "valid_until",
 	Status:           "status",

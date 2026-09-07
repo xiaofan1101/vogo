@@ -16,10 +16,11 @@ const (
 
 // 业务错误 30xxx
 const (
-	CodeUserExists    = 30001 // 用户已存在
-	CodeUserNotFound  = 30002 // 用户不存在
-	CodePasswordWrong = 30003 // 密码错误
-	CodeQuotaExceeded = 30004 // 配额超限
+	CodeUserExists         = 30001 // 用户已存在
+	CodeUserNotFound       = 30002 // 用户不存在
+	CodePasswordWrong      = 30003 // 密码错误
+	CodeQuotaExceeded      = 30004 // 配额超限
+	CodePermissionConflict = 30005 // 权限目录或角色版本冲突
 )
 
 // 系统错误 50xxx

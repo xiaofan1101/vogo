@@ -6,6 +6,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import { type ConfigApi, editConfigApi, getConfigListApi } from '#/api/system/config';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'ConfigManagement' });
@@ -546,6 +547,8 @@ onBeforeRouteLeave((_to, _from, next) => {
     title: $t('system.texts.thereAreUnsavedChanges'),
   });
 });
+
+useFieldAccess('system:config');
 </script>
 
 <template>

@@ -15,6 +15,7 @@ import { useAccessStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
+import { fieldAwarePayload } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
@@ -141,6 +142,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
 
       config.headers.Authorization = formatToken(accessStore.accessToken);
       config.headers['Accept-Language'] = preferences.app.locale;
+      config.data = fieldAwarePayload(config.method || 'GET', config.url || '', config.data);
       return config;
     },
   });

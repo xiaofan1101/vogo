@@ -8,6 +8,8 @@ type JobDependencyInput struct {
 }
 
 type JobItem struct {
+	APIRoleId   int64  `json:"apiRoleId,string"`
+	APIRoleName string `json:"apiRoleName"`
 	AuditInfo
 	Id                int64  `json:"id,string"`
 	EnvironmentId     int64  `json:"environmentId,string"`
@@ -147,8 +149,9 @@ type JobTriggerRes struct {
 }
 
 type JobAPICredentialReq struct {
-	g.Meta `path:"/jobs/api-credential" method:"post" tags:"任务中心" summary:"签发或轮换 API 触发凭证"`
-	Id     int64 `json:"id,string" v:"required#任务 ID 不能为空"`
+	APIRoleId int64 `json:"apiRoleId" v:"required|min:1"`
+	g.Meta    `path:"/jobs/api-credential" method:"post" tags:"任务中心" summary:"签发或轮换 API 触发凭证"`
+	Id        int64 `json:"id,string" v:"required#任务 ID 不能为空"`
 }
 
 type JobAPICredentialRes struct {

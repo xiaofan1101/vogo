@@ -3,6 +3,7 @@ package configcenter
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/frame/g"
@@ -80,7 +81,7 @@ func (s *Service) AppList(ctx context.Context, in model.ConfigCenterAppListInput
 	buildModel := func() *gdb.Model {
 		query := dao.ConfigApp.Ctx(ctx).Where(do.ConfigApp{TenantId: tenantID})
 		if keyword := strings.TrimSpace(in.Keyword); keyword != "" {
-			query = query.Where("app_id ILIKE ? OR name ILIKE ? OR owner ILIKE ?", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "app_id ILIKE ? OR name ILIKE ? OR owner ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
 		}
 		if in.Status != nil {
 			query = query.Where(do.ConfigApp{Status: *in.Status})

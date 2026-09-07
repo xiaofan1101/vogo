@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -182,6 +183,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		return nil, err
 	}
 
+	ctx, policyErr := prepareExportReadContext(ctx, "system:user", req)
+	if policyErr != nil {
+		return nil, policyErr
+	}
 	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
 	if err != nil {
 		return nil, err
@@ -200,10 +205,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted_at IS NULL").
 			Where("u.tenant_id", tenantId)
 		if req.Username != "" {
-			model = model.Where("u.username ILIKE ?", "%"+req.Username+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.username ILIKE ?"), "%"+req.Username+"%")
 		}
 		if req.RealName != "" {
-			model = model.Where("u.real_name ILIKE ?", "%"+req.RealName+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.real_name ILIKE ?"), "%"+req.RealName+"%")
 		}
 		if req.DeptId > 0 {
 			model = model.Where("u.dept_id", req.DeptId)
@@ -213,10 +218,10 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		}
 		model = createdRange.apply(model, "u.created_at")
 		if req.Phone != "" {
-			model = model.Where("u.phone ILIKE ?", "%"+strings.TrimSpace(req.Phone)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.phone ILIKE ?"), "%"+strings.TrimSpace(req.Phone)+"%")
 		}
 		if req.Email != "" {
-			model = model.Where("u.email ILIKE ?", "%"+strings.TrimSpace(req.Email)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.email ILIKE ?"), "%"+strings.TrimSpace(req.Email)+"%")
 		}
 		if req.RoleId > 0 {
 			roles := dao.AdminUserRole.Ctx(ctx).TX(tx).As("ur").Fields("ur.user_id").
@@ -352,7 +357,7 @@ func formatOptionalGTime(value *gtime.Time) string {
 }
 
 func (s *sUser) ExportCSV(ctx context.Context, input model.UserCSVExportInput) (*CSVDownload, int64, error) {
-	return prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
+	return prepareFieldCSVDownload(ctx, "system:user", func(writer *csvDownloadWriter) error {
 		if err := writer.Write([]string{
 			"username", "password", "real_name", "email", "phone", "gender", "dept_id",
 			"post_ids", "role_ids", "valid_from", "valid_until", "status", "sort", "remark", "created_at",
@@ -519,6 +524,10 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 		invalidateSessions   bool
 	)
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ValidateFieldServiceInput(ctx, "system:user", req); err != nil {
+			return err
+		}
+
 		if req.DeptId > 0 {
 			if err := ensureTenantDeptIdsAssignableTx(ctx, tx, tenantId, []int64{req.DeptId}); err != nil {
 				return err

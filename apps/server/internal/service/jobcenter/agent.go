@@ -22,6 +22,7 @@ import (
 	"vogo/internal/model/entity"
 	jobmodel "vogo/internal/model/jobcenter"
 	"vogo/internal/security/jobpayload"
+	coreService "vogo/internal/service"
 	"vogo/utility"
 )
 
@@ -129,7 +130,10 @@ func (s *Service) AuthenticateTrigger(ctx context.Context, bearer string) (jobmo
 			!VerifyCredential(bearer, job.ApiTokenHash) {
 			return credentialError("任务触发凭证无效")
 		}
-		identity = jobmodel.TriggerIdentity{TenantId: locator.TenantId, JobId: job.Id, Status: job.Status}
+		if err := coreService.CheckOpenAPIRoleTx(txCtx, tx, locator.TenantId, job.ApiRoleId, coreService.OpenAPIJobTrigger); err != nil {
+			return err
+		}
+		identity = jobmodel.TriggerIdentity{TenantId: locator.TenantId, JobId: job.Id, Status: job.Status, TokenId: tokenID}
 		return nil
 	})
 	return identity, err
@@ -581,6 +585,27 @@ func (s *Service) TriggerAPI(ctx context.Context, identity jobmodel.TriggerIdent
 	}
 	var output *jobmodel.JobTriggerOutput
 	err := s.withTenant(ctx, identity.TenantId, func(txCtx context.Context, tx gdb.TX) error {
+		var job entity.JobDefinition
+		if err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Fields("id,api_role_id,api_trigger_enabled,api_token_id,status").Where(do.JobDefinition{Id: identity.JobId, TenantId: identity.TenantId}).LockUpdate().Scan(&job); err != nil {
+			return err
+		}
+
+		if identity.ManagedAccess != nil {
+			access, err := coreService.RefreshManagedOpenAPIAccessTx(txCtx, tx, *identity.ManagedAccess, coreService.OpenAPIJobTrigger)
+			if err != nil {
+				return err
+			}
+			if access.JobId != job.Id || job.Status != jobmodel.StatusEnabled {
+				return credentialError("任务已停用或授权范围已变化")
+			}
+		} else {
+			if job.Id == 0 || identity.TokenId == "" || job.ApiTokenId != identity.TokenId || !job.ApiTriggerEnabled || job.Status != jobmodel.StatusEnabled {
+				return credentialError("任务触发凭证已撤销或失效")
+			}
+			if err := coreService.CheckOpenAPIRoleTx(txCtx, tx, identity.TenantId, job.ApiRoleId, coreService.OpenAPIJobTrigger); err != nil {
+				return err
+			}
+		}
 		var triggerErr error
 		output, triggerErr = s.triggerJobTx(txCtx, tx, identity.TenantId, identity.JobId, "api", strings.TrimSpace(requestID), params, 0, 0, nil, true)
 		return triggerErr
@@ -1269,4 +1294,12 @@ func jsonStringArray(value *gjson.Json) []string {
 		}
 	}
 	return result
+}
+
+func (s *Service) ManagedTrigger(ctx context.Context) (jobmodel.TriggerIdentity, error) {
+	access, err := coreService.CurrentOpenAPIAccess(ctx)
+	if err != nil {
+		return jobmodel.TriggerIdentity{}, err
+	}
+	return jobmodel.TriggerIdentity{TenantId: access.TenantId, JobId: access.JobId, Status: jobmodel.StatusEnabled, TokenId: access.Key, ManagedAccess: &access}, nil
 }

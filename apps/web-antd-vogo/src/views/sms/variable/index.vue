@@ -14,6 +14,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -154,6 +155,8 @@ function handleListReset() {
   Object.assign(search, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('sms:variable');
 </script>
 
 <template>
@@ -264,7 +267,7 @@ function handleListReset() {
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
-</a-form-item><a-form-item :label="$t('operations.common.remark')">
+</a-form-item><a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" />
           </a-form-item>
         </a-form>

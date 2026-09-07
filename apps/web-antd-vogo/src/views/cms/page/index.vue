@@ -14,6 +14,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -168,6 +169,8 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('cms:page');
 </script>
 
 <template>
@@ -179,14 +182,14 @@ function handleListReset() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
-        <a-form-item :label="$t('cms.common.keyword')">
+        <a-form-item :label="$t('cms.common.keyword')" data-field="keyword" data-field-query>
           <a-input
             v-model:value="searchForm.keyword"
             allow-clear
             :placeholder="$t('cms.page.titleOrSlug')"
           />
         </a-form-item>
-        <a-form-item :label="$t('cms.common.status')">
+        <a-form-item :label="$t('cms.common.status')" data-field="status" data-field-query>
           <a-select v-model:value="searchForm.status" style="width: 120px">
             <a-select-option :value="-1">{{ $t('cms.common.all') }}</a-select-option>
             <a-select-option :value="1">{{ $t('cms.status.active') }}</a-select-option>
@@ -263,33 +266,33 @@ function handleListReset() {
         @ok="handleSave"
       >
         <a-form :model="form" layout="vertical">
-          <a-form-item :label="$t('cms.common.title')" required>
+          <a-form-item :label="$t('cms.common.title')" required data-field="title">
             <a-input v-model:value="form.title" />
           </a-form-item>
-          <a-form-item :label="$t('cms.page.slug')">
+          <a-form-item :label="$t('cms.page.slug')" data-field="slug">
             <a-input v-model:value="form.slug" :placeholder="$t('cms.page.slugHint')" />
           </a-form-item>
           <div class="grid grid-cols-2 gap-4">
-            <a-form-item :label="$t('cms.common.status')">
+            <a-form-item :label="$t('cms.common.status')" data-field="status">
               <a-select v-model:value="form.status">
                 <a-select-option :value="1">{{ $t('cms.status.active') }}</a-select-option>
                 <a-select-option :value="2">{{ $t('common.disabled') }}</a-select-option>
               </a-select>
             </a-form-item>
-            <a-form-item :label="$t('cms.common.sort')">
+            <a-form-item :label="$t('cms.common.sort')" data-field="sort">
               <a-input-number v-model:value="form.sort" class="w-full" />
             </a-form-item>
           </div>
-          <a-form-item :label="$t('cms.page.seoTitle')">
+          <a-form-item :label="$t('cms.page.seoTitle')" data-field="seoTitle">
             <a-input v-model:value="form.seoTitle" />
           </a-form-item>
-          <a-form-item :label="$t('cms.page.seoKeywords')">
+          <a-form-item :label="$t('cms.page.seoKeywords')" data-field="seoKeywords">
             <a-input v-model:value="form.seoKeywords" />
           </a-form-item>
-          <a-form-item :label="$t('cms.page.seoDescription')">
+          <a-form-item :label="$t('cms.page.seoDescription')" data-field="seoDescription">
             <a-textarea v-model:value="form.seoDescription" :rows="3" />
           </a-form-item>
-          <a-form-item :label="$t('cms.page.remark')">
+          <a-form-item :label="$t('cms.page.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" :rows="2" />
           </a-form-item>
         </a-form>

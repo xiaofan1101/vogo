@@ -34,8 +34,8 @@ describe('role validity', () => {
     const userListSource = readSource('../system/user/index.vue');
 
     expect(apiSource).toContain('isBuiltin: boolean');
-    expect(roleEditSource).toContain(':disabled="record?.isBuiltin"');
-    expect(roleEditSource).toContain("record?.code === 'superadmin'");
+    expect(roleEditSource).toContain(':disabled="workspace.role.isBuiltin"');
+    expect(roleEditSource).toContain("workspace.value?.role.code === 'superadmin'");
     expect(roleListSource).toContain("$t('system.texts.builtInRole')");
     expect(roleListSource).toContain(':disabled="record.code === \'superadmin\'"');
     expect(roleListSource).toContain('v-if="!record.isBuiltin"');

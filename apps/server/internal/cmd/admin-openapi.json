@@ -2933,8 +2933,35 @@
         },
         "type": "object"
       },
+      "admin.configcenter.AccessKeyBindRoleReq": {
+        "properties": {
+          "apiRoleId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apiRoleId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.configcenter.AccessKeyBindRoleRes": {
+        "$ref": "#/components/schemas/admin.configcenter.EmptyRes"
+      },
       "admin.configcenter.AccessKeyCreateReq": {
         "properties": {
+          "apiRoleId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "appId": {
             "format": "int64",
             "type": "integer"
@@ -2957,6 +2984,7 @@
           }
         },
         "required": [
+          "apiRoleId",
           "appId",
           "environmentId",
           "name"
@@ -2994,6 +3022,12 @@
       },
       "admin.configcenter.AccessKeyItem": {
         "properties": {
+          "apiRoleId": {
+            "type": "string"
+          },
+          "apiRoleName": {
+            "type": "string"
+          },
           "appCode": {
             "type": "string"
           },
@@ -7333,11 +7367,17 @@
       },
       "admin.jobcenter.JobAPICredentialReq": {
         "properties": {
+          "apiRoleId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "id": {
             "type": "string"
           }
         },
         "required": [
+          "apiRoleId",
           "id"
         ],
         "type": "object"
@@ -7503,6 +7543,12 @@
       },
       "admin.jobcenter.JobItem": {
         "properties": {
+          "apiRoleId": {
+            "type": "string"
+          },
+          "apiRoleName": {
+            "type": "string"
+          },
           "apiTriggerEnabled": {
             "type": "boolean"
           },
@@ -12395,6 +12441,38 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.APIRoleOption": {
+        "properties": {
+          "apiPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.APIRoleOptionsReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.APIRoleOptionsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.APIRoleOption"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.AppConfigDeleteReq": {
         "properties": {
           "ids": {
@@ -13711,6 +13789,50 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.FieldAccessReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.FieldAccessRes": {
+        "properties": {
+          "modes": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "routes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/admin.system.FieldAccessRoute"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.FieldAccessRoute": {
+        "properties": {
+          "inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "queries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "resource": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.FieldPermissionCatalogReq": {
         "properties": {},
         "type": "object"
@@ -13728,17 +13850,38 @@
       },
       "admin.system.FieldPermissionField": {
         "properties": {
+          "allowedModes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "code": {
             "type": "string"
           },
           "defaultMode": {
             "type": "string"
           },
+          "fixedReason": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
           "name": {
+            "type": "string"
+          },
+          "nameEn": {
             "type": "string"
           },
           "sensitive": {
             "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -13754,8 +13897,20 @@
             },
             "type": "array"
           },
+          "module": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -14453,6 +14608,652 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.OpenAPIDeleteReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPIDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupDeleteReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupItem": {
+        "properties": {
+          "apiCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.OpenAPIGroupItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupSaveReq": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "sort": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPIGroupSaveRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.OpenAPIListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.OpenAPIRegistrationItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIOption": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIOptionsReq": {
+        "properties": {
+          "keyword": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "role",
+              "app",
+              "environment",
+              "namespace",
+              "job"
+            ],
+            "type": "string"
+          },
+          "parentId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPIOptionsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.OpenAPIOption"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIPermission": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "credential": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "serviceNameEn": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIRegistrationItem": {
+        "properties": {
+          "authMode": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "configAppId": {
+            "type": "string"
+          },
+          "configEnvironmentId": {
+            "type": "string"
+          },
+          "credential": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "groupStatus": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "namespaceScopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "boolean"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "serviceNameEn": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPISaveReq": {
+        "properties": {
+          "authMode": {
+            "enum": [
+              "token",
+              "public"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "configAppId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "configEnvironmentId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groupId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "jobId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "namespaceScopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "authMode",
+          "code",
+          "groupId",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPISaveRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIScope": {
+        "properties": {
+          "configAppId": {
+            "type": "string"
+          },
+          "configEnvironmentId": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "namespaceScopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPIScopeInput": {
+        "properties": {
+          "configAppId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "configEnvironmentId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "jobId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "namespaceScopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenDeleteReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenDeleteRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenItem": {
+        "properties": {
+          "configAppId": {
+            "type": "string"
+          },
+          "configEnvironmentId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespaceScopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tokenKey": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenListReq": {
+        "properties": {
+          "keyword": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.OpenAPITokenItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenRotateReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenRotateRes": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenSaveReq": {
+        "properties": {
+          "configAppId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "configEnvironmentId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expiresAt": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "jobId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "namespaceScopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "remark": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "roleId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "roleId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.OpenAPITokenSaveRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.PostDeleteReq": {
         "properties": {
           "ids": {
@@ -14849,6 +15650,16 @@
       },
       "admin.system.RoleEditReq": {
         "properties": {
+          "apiPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "catalogVersion": {
+            "maxLength": 64,
+            "type": "string"
+          },
           "code": {
             "type": "string"
           },
@@ -14906,6 +15717,10 @@
             "format": "date-time",
             "nullable": true,
             "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "type": "string"
           }
         },
         "required": [
@@ -14920,6 +15735,12 @@
       },
       "admin.system.RoleItem": {
         "properties": {
+          "apiPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "code": {
             "type": "string"
           },
@@ -15081,6 +15902,216 @@
         },
         "type": "object"
       },
+      "admin.system.RolePermissionDept": {
+        "properties": {
+          "assignable": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.RolePermissionMenu": {
+        "properties": {
+          "assignable": {
+            "type": "boolean"
+          },
+          "authCode": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.RolePermissionSaveReq": {
+        "properties": {
+          "apiPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "catalogVersion": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "dataScope": {
+            "default": 3,
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "fieldPermissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "menuIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "sort": {
+            "default": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "default": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "validUntil": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "admin.system.RolePermissionSaveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.RoleScopePreviewReq": {
+        "properties": {
+          "dataScope": {
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "userId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataScope"
+        ],
+        "type": "object"
+      },
+      "admin.system.RoleScopePreviewRes": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "currentDeptIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "currentScope": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptId": {
+            "type": "string"
+          },
+          "proposedDeptIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "proposedScope": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "selfIncluded": {
+            "type": "boolean"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.RoleStatusReq": {
         "properties": {
           "ids": {
@@ -15107,6 +16138,63 @@
       },
       "admin.system.RoleStatusRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.RoleWorkspaceReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.RoleWorkspaceRes": {
+        "properties": {
+          "apis": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.OpenAPIPermission"
+            },
+            "type": "array"
+          },
+          "canGrantAllData": {
+            "type": "boolean"
+          },
+          "catalogVersion": {
+            "type": "string"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.RolePermissionDept"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.FieldPermissionResource"
+            },
+            "type": "array"
+          },
+          "menuIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "menus": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.RolePermissionMenu"
+            },
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/components/schemas/admin.system.RoleItem"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "admin.system.UserCSVImportReq": {
@@ -20517,6 +21605,87 @@
         "x-response-type": "GetAccessCodesRes"
       }
     },
+    "/api/v1/admin/auth/field-access": {
+      "get": {
+        "operationId": "FieldAccess",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.FieldAccessRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "当前账号实际生效的字段模式和表单绑定，无业务字段值",
+        "tags": [
+          "登录鉴权"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "FieldAccessReq",
+        "x-response-type": "FieldAccessRes"
+      }
+    },
     "/api/v1/admin/auth/login": {
       "post": {
         "operationId": "Login",
@@ -23469,6 +24638,97 @@
         "x-permission": "config-center:access:list",
         "x-request-type": "AccessKeyListReq",
         "x-response-type": "AccessKeyListRes"
+      }
+    },
+    "/api/v1/admin/config-center/access-keys/bind-role": {
+      "post": {
+        "operationId": "AccessKeyBindRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.configcenter.AccessKeyBindRoleReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.configcenter.AccessKeyBindRoleRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "绑定接入令牌的角色，绑定后不允许退回旧接入方式",
+        "tags": [
+          "配置中心"
+        ],
+        "x-permission": "config-center:access:manage",
+        "x-request-type": "AccessKeyBindRoleReq",
+        "x-response-type": "AccessKeyBindRoleRes"
       }
     },
     "/api/v1/admin/config-center/access-keys/create": {
@@ -40042,6 +41302,1035 @@
         "x-response-type": "OnlineListRes"
       }
     },
+    "/api/v1/admin/open-api/apis": {
+      "get": {
+        "operationId": "OpenAPIList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPIListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "本租户接口注册及可注册代码目录",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:api:list",
+        "x-request-type": "OpenAPIListReq",
+        "x-response-type": "OpenAPIListRes"
+      }
+    },
+    "/api/v1/admin/open-api/apis/delete": {
+      "post": {
+        "operationId": "OpenAPIDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPIDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPIDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "注销接口并撤销公开地址",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:api:manage",
+        "x-request-type": "OpenAPIDeleteReq",
+        "x-response-type": "OpenAPIDeleteRes"
+      }
+    },
+    "/api/v1/admin/open-api/apis/save": {
+      "post": {
+        "operationId": "OpenAPISave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPISaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPISaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "注册、分组或调整开放接口发布状态",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:api:manage",
+        "x-request-type": "OpenAPISaveReq",
+        "x-response-type": "OpenAPISaveRes"
+      }
+    },
+    "/api/v1/admin/open-api/groups": {
+      "get": {
+        "operationId": "OpenAPIGroupList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPIGroupListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "本租户 API 分组",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:group:list,open-api:api:list",
+        "x-request-type": "OpenAPIGroupListReq",
+        "x-response-type": "OpenAPIGroupListRes"
+      }
+    },
+    "/api/v1/admin/open-api/groups/delete": {
+      "post": {
+        "operationId": "OpenAPIGroupDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPIGroupDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPIGroupDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "删除没有注册接口的分组",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:group:manage",
+        "x-request-type": "OpenAPIGroupDeleteReq",
+        "x-response-type": "OpenAPIGroupDeleteRes"
+      }
+    },
+    "/api/v1/admin/open-api/groups/save": {
+      "post": {
+        "operationId": "OpenAPIGroupSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPIGroupSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPIGroupSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "新增或修改 API 分组",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:group:manage",
+        "x-request-type": "OpenAPIGroupSaveReq",
+        "x-response-type": "OpenAPIGroupSaveRes"
+      }
+    },
+    "/api/v1/admin/open-api/options": {
+      "get": {
+        "operationId": "OpenAPIOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "role",
+                "app",
+                "environment",
+                "namespace",
+                "job"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parentId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPIOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "搜索本租户可绑定的角色和业务范围，每次最多 100 项",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:api:manage,open-api:token:manage",
+        "x-request-type": "OpenAPIOptionsReq",
+        "x-response-type": "OpenAPIOptionsRes"
+      }
+    },
+    "/api/v1/admin/open-api/tokens": {
+      "get": {
+        "operationId": "OpenAPITokenList",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPITokenListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "分页查询 API Token；不返回摘要或明文",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:token:list",
+        "x-request-type": "OpenAPITokenListReq",
+        "x-response-type": "OpenAPITokenListRes"
+      }
+    },
+    "/api/v1/admin/open-api/tokens/delete": {
+      "post": {
+        "operationId": "OpenAPITokenDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPITokenDeleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPITokenDeleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "撤销并删除 API Token",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:token:manage",
+        "x-request-type": "OpenAPITokenDeleteReq",
+        "x-response-type": "OpenAPITokenDeleteRes"
+      }
+    },
+    "/api/v1/admin/open-api/tokens/rotate": {
+      "post": {
+        "operationId": "OpenAPITokenRotate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPITokenRotateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPITokenRotateRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "轮换 Token；旧凭证立即失效，新凭证仅返回一次",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:token:manage",
+        "x-request-type": "OpenAPITokenRotateReq",
+        "x-response-type": "OpenAPITokenRotateRes"
+      }
+    },
+    "/api/v1/admin/open-api/tokens/save": {
+      "post": {
+        "operationId": "OpenAPITokenSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.OpenAPITokenSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.OpenAPITokenSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "创建或修改统一 Token；创建时明文仅返回一次",
+        "tags": [
+          "API 管理"
+        ],
+        "x-permission": "open-api:token:manage",
+        "x-request-type": "OpenAPITokenSaveReq",
+        "x-response-type": "OpenAPITokenSaveRes"
+      }
+    },
     "/api/v1/admin/oper-log/clean": {
       "post": {
         "operationId": "OperLogClean",
@@ -46850,6 +49139,87 @@
         "x-response-type": "QueueRetryRes"
       }
     },
+    "/api/v1/admin/role/api-role-options": {
+      "get": {
+        "operationId": "APIRoleOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.APIRoleOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "接入凭证可绑定的本租户有效角色",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "system:role:edit",
+        "x-request-type": "APIRoleOptionsReq",
+        "x-response-type": "APIRoleOptionsRes"
+      }
+    },
     "/api/v1/admin/role/delete": {
       "post": {
         "operationId": "RoleDelete",
@@ -47381,6 +49751,188 @@
         "x-response-type": "RoleMenuIdsRes"
       }
     },
+    "/api/v1/admin/role/permissions": {
+      "post": {
+        "operationId": "RolePermissionSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.RolePermissionSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.RolePermissionSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "原子保存角色资料及四类权限，版本冲突返回 409",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "create=system:role:add; update=system:role:edit",
+        "x-request-type": "RolePermissionSaveReq",
+        "x-response-type": "RolePermissionSaveRes"
+      }
+    },
+    "/api/v1/admin/role/scope-preview": {
+      "post": {
+        "operationId": "RoleScopePreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.RoleScopePreviewReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.RoleScopePreviewRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "预览角色数据范围与当前账号真实有效范围，不返回范围外记录",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "system:role:list,system:role:edit,system:role:add",
+        "x-request-type": "RoleScopePreviewReq",
+        "x-response-type": "RoleScopePreviewRes"
+      }
+    },
     "/api/v1/admin/role/status": {
       "post": {
         "operationId": "RoleStatus",
@@ -47470,6 +50022,99 @@
         "x-permission": "system:role:edit",
         "x-request-type": "RoleStatusReq",
         "x-response-type": "RoleStatusRes"
+      }
+    },
+    "/api/v1/admin/role/workspace": {
+      "get": {
+        "operationId": "RoleWorkspace",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.RoleWorkspaceRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "读取角色权限工作区和真实授权目录",
+        "tags": [
+          "角色管理"
+        ],
+        "x-permission": "system:role:list,system:role:edit,system:role:add",
+        "x-request-type": "RoleWorkspaceReq",
+        "x-response-type": "RoleWorkspaceRes"
       }
     },
     "/api/v1/admin/sms/log/list": {

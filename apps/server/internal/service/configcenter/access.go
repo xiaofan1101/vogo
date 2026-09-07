@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -14,6 +15,7 @@ import (
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
+	coreservice "vogo/internal/service"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -34,6 +36,7 @@ func (s *Service) AccessKeyList(ctx context.Context, appID, environmentID int64)
 	query := dao.ConfigAccessKey.Ctx(ctx).As("k").
 		InnerJoin("config_app a", "a.id=k.app_id AND a.tenant_id=k.tenant_id AND a.deleted_at IS NULL").
 		InnerJoin("config_environment e", "e.id=k.environment_id AND e.app_id=k.app_id AND e.tenant_id=k.tenant_id AND e.deleted_at IS NULL").
+		LeftJoin("admin_role ar", "ar.id=k.api_role_id AND ar.tenant_id=k.tenant_id AND ar.deleted_at IS NULL").
 		Where("k.tenant_id", tenantID)
 	if appID > 0 {
 		query = query.Where("k.app_id", appID)
@@ -42,7 +45,7 @@ func (s *Service) AccessKeyList(ctx context.Context, appID, environmentID int64)
 		query = query.Where("k.environment_id", environmentID)
 	}
 	rows := make([]configCenterAccessKeyRow, 0)
-	err := query.Fields("k.id,k.app_id,a.app_id AS app_code,a.name AS app_name,k.environment_id,e.code AS environment_code,k.key_id,k.name,k.namespace_scopes,k.status,k.expires_at,k.last_used_at,k.created_by,k.updated_by,k.created_at,k.updated_at").
+	err := query.Fields("k.id,k.api_role_id,COALESCE(ar.name,'') AS api_role_name,k.app_id,a.app_id AS app_code,a.name AS app_name,k.environment_id,e.code AS environment_code,k.key_id,k.name,k.namespace_scopes,k.status,k.expires_at,k.last_used_at,k.created_by,k.updated_by,k.created_at,k.updated_at").
 		Order("k.created_at DESC,k.id DESC").Scan(&rows)
 	if err != nil {
 		return nil, err
@@ -102,10 +105,13 @@ func (s *Service) AccessKeyCreate(ctx context.Context, in model.ConfigCenterAcce
 		if scopeErr != nil {
 			return scopeErr
 		}
+		if err := coreservice.EnsureOpenAPIRoleBindingTx(ctx, tx, tenantID, in.APIRoleId); err != nil {
+			return err
+		}
 		id := utility.GenID()
 		if _, insertErr := tx.Model(dao.ConfigAccessKey.Table()).Data(do.ConfigAccessKey{
 			Id: id, TenantId: tenantID, AppId: in.AppId, EnvironmentId: in.EnvironmentId,
-			KeyId: keyID, Name: name, SecretHash: hash, NamespaceScopes: gjson.New(scopes),
+			KeyId: keyID, Name: name, SecretHash: hash, ApiRoleId: in.APIRoleId, NamespaceScopes: gjson.New(scopes),
 			Status: 1, ExpiresAt: expiresAt, CreatedBy: userID, UpdatedBy: userID,
 		}).Insert(); insertErr != nil {
 			return insertErr
@@ -120,7 +126,7 @@ func (s *Service) AccessKeyCreate(ctx context.Context, in model.ConfigCenterAcce
 			AuditInfo: model.AuditInfo{CreatedBy: userID, UpdatedBy: userID, CreatedAt: gtime.Now().String(), UpdatedAt: gtime.Now().String()},
 			Id:        id, AppId: in.AppId, AppCode: app.AppCode, AppName: app.AppName,
 			EnvironmentId: in.EnvironmentId, EnvironmentCode: app.EnvironmentCode,
-			KeyId: keyID, Name: name, NamespaceScopes: scopes, Status: 1,
+			KeyId: keyID, Name: name, NamespaceScopes: scopes, Status: 1, APIRoleId: in.APIRoleId,
 			ExpiresAt: in.ExpiresAt,
 		}
 		return nil
@@ -206,7 +212,7 @@ func (s *Service) InstanceList(ctx context.Context, in model.ConfigCenterInstanc
 			query = query.Where("i.environment_id", in.EnvironmentId)
 		}
 		if keyword := strings.TrimSpace(in.Keyword); keyword != "" {
-			query = query.Where("i.client_ip ILIKE ? OR i.key_id ILIKE ? OR i.namespace_name ILIKE ?", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "i.client_ip ILIKE ? OR i.key_id ILIKE ? OR i.namespace_name ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
 		}
 		return query
 	}

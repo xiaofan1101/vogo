@@ -13,6 +13,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -197,6 +198,7 @@ function handleDelete(record: AppConfigApi.Item) {
 onMounted(() => {
   loadData();
 });
+useFieldAccess('system:app-config');
 </script>
 
 <template>
@@ -285,13 +287,13 @@ onMounted(() => {
         @ok="handleSave"
       >
         <a-form :label-col="{ span: 5 }" :model="editForm">
-          <a-form-item :label="$t('system.texts.configurationKey')" required>
+          <a-form-item :label="$t('system.texts.configurationKey')" required data-field="configKey">
             <a-input
               v-model:value="editForm.configKey"
               :placeholder="$t('system.texts.enterAConfigurationKey')"
             />
           </a-form-item>
-          <a-form-item :label="$t('system.texts.valueType')">
+          <a-form-item :label="$t('system.texts.valueType')" data-field="valueType">
             <a-select
               v-model:value="editForm.valueType"
               :options="valueTypeOptions"
@@ -302,6 +304,7 @@ onMounted(() => {
             :help="jsonError || undefined"
             :label="$t('system.texts.configurationValue')"
             :validate-status="jsonError ? 'error' : undefined"
+            data-field="configValue"
           >
             <div v-if="editForm.valueType === 'json'" class="mb-2 flex justify-end">
               <a-button size="small" @click="handleFormatJson">
@@ -316,16 +319,16 @@ onMounted(() => {
               @update:value="clearJsonError"
             />
           </a-form-item>
-          <a-form-item :label="$t('system.texts.sortOrder')">
+          <a-form-item :label="$t('system.texts.sortOrder')" data-field="sort">
             <a-input-number v-model:value="editForm.sort" :min="0" class="w-full" />
           </a-form-item>
-          <a-form-item :label="$t('system.texts.status')">
+          <a-form-item :label="$t('system.texts.status')" data-field="status">
             <a-select v-model:value="editForm.status">
               <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
               <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('system.texts.remarks')">
+          <a-form-item :label="$t('system.texts.remarks')" data-field="remark">
             <a-textarea
               v-model:value="editForm.remark"
               :rows="3"

@@ -16,6 +16,7 @@ import ListMoreFilters from '#/components/list-more-filters.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -189,6 +190,7 @@ function reset() {
   filters.environmentId = undefined;
   search();
 }
+useFieldAccess('agent-manager:configuration');
 </script>
 
 <template>
@@ -309,7 +311,7 @@ function reset() {
         <a-form-item :label="$t('task-center.configuration.environment')">
           <a-input :value="editing?.environmentName" disabled />
         </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.route')">
+        <a-form-item :label="$t('task-center.configuration.route')" data-field="routeStrategy">
           <a-select
             v-model:value="form.routeStrategy"
             :options="
@@ -328,7 +330,7 @@ function reset() {
             "
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.block')">
+        <a-form-item :label="$t('task-center.configuration.block')" data-field="blockStrategy">
           <a-select
             v-model:value="form.blockStrategy"
             :options="
@@ -339,10 +341,13 @@ function reset() {
             "
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.concurrency')">
+        <a-form-item
+          :label="$t('task-center.configuration.concurrency')"
+          data-field="maxConcurrency"
+        >
           <a-input-number v-model:value="form.maxConcurrency" :max="100000" :min="1" />
         </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.trusted')">
+        <a-form-item :label="$t('task-center.configuration.trusted')" data-field="trustedExecution">
           <a-switch
             v-model:checked="form.trustedExecution"
             :disabled="trustedExecutionPermissionMissing && !form.trustedExecution"
@@ -354,7 +359,7 @@ function reset() {
             {{ $t('task-center.configuration.trustedPermissionRequired') }}
           </div>
         </a-form-item>
-        <a-form-item :label="$t('task-center.configuration.settings')">
+        <a-form-item :label="$t('task-center.configuration.settings')" data-field="settings">
           <a-textarea v-model:value="settingsText" :rows="10" class="font-mono" />
           <div class="text-xs text-muted-foreground">
             {{ $t('task-center.configuration.settingsHint') }}

@@ -1,13 +1,14 @@
 package service
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 
+	"context"
 	"vogo/internal/consts"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 )
 
@@ -17,24 +18,17 @@ const (
 	fieldPermissionEditable = "editable"
 )
 
-var fieldPermissionCatalog = []model.FieldPermissionResource{
-	{Code: "system:user", Name: "后台用户", Fields: []model.FieldPermissionField{
-		{Code: "email", Name: "邮箱", Sensitive: true, DefaultMode: fieldPermissionHidden},
-		{Code: "phone", Name: "手机号", Sensitive: true, DefaultMode: fieldPermissionHidden},
-		{Code: "realName", Name: "真实姓名", DefaultMode: fieldPermissionEditable},
-		{Code: "validFrom", Name: "生效时间", DefaultMode: fieldPermissionEditable},
-		{Code: "validUntil", Name: "失效时间", DefaultMode: fieldPermissionEditable},
-	}},
-	{Code: "member:tenant-member", Name: "会员", Fields: []model.FieldPermissionField{
-		{Code: "phone", Name: "手机号", Sensitive: true, DefaultMode: fieldPermissionEditable},
-		{Code: "email", Name: "邮箱", Sensitive: true, DefaultMode: fieldPermissionEditable},
-		{Code: "realName", Name: "真实姓名", DefaultMode: fieldPermissionEditable},
-		{Code: "birthday", Name: "出生日期", Sensitive: true, DefaultMode: fieldPermissionEditable},
-		{Code: "balance", Name: "资金余额", Sensitive: true, DefaultMode: fieldPermissionEditable},
-		{Code: "points", Name: "积分", DefaultMode: fieldPermissionEditable},
-		{Code: "remark", Name: "备注", DefaultMode: fieldPermissionEditable},
-	}},
-}
+var fieldPermissionCatalog = func() []model.FieldPermissionResource {
+	result := []model.FieldPermissionResource{}
+	for _, resource := range fieldpolicy.Catalog.Resources {
+		item := model.FieldPermissionResource{Code: resource.Code, Name: resource.Name, NameEn: resource.NameEn, Module: resource.Module, Permissions: resource.Permissions, Fields: []model.FieldPermissionField{}}
+		for _, field := range resource.Fields {
+			item.Fields = append(item.Fields, model.FieldPermissionField{Code: field.Code, Name: field.Name, NameEn: field.NameEn, Group: field.Group, Sensitive: field.Sensitive, DefaultMode: field.DefaultMode, AllowedModes: field.AllowedModes, Sources: field.Sources, FixedReason: field.FixedReason})
+		}
+		result = append(result, item)
+	}
+	return result
+}()
 
 func (s *sRole) FieldPermissionCatalog() *model.FieldPermissionCatalogOutput {
 	resources := make([]model.FieldPermissionResource, len(fieldPermissionCatalog))
@@ -46,36 +40,9 @@ func (s *sRole) FieldPermissionCatalog() *model.FieldPermissionCatalogOutput {
 }
 
 func defaultFieldPermissionMode(resource, field string) string {
-	for _, item := range fieldPermissionCatalog {
-		if item.Code != resource {
-			continue
-		}
-		for _, candidate := range item.Fields {
-			if candidate.Code == field {
-				return candidate.DefaultMode
-			}
-		}
-	}
-	return fieldPermissionEditable
+	return fieldpolicy.DefaultMode(resource, field)
 }
-
-func validateFieldPermissionCodes(values []string) error {
-	allowed := map[string]struct{}{"*": {}}
-	for _, resource := range fieldPermissionCatalog {
-		for _, field := range resource.Fields {
-			for _, mode := range []string{fieldPermissionHidden, fieldPermissionReadonly, fieldPermissionEditable} {
-				allowed[resource.Code+"."+field.Code+":"+mode] = struct{}{}
-			}
-		}
-	}
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if _, ok := allowed[value]; !ok {
-			return fieldPermissionInputError(fmt.Sprintf("字段权限码 %s 无效", value))
-		}
-	}
-	return nil
-}
+func validateFieldPermissionCodes(values []string) error { return fieldpolicy.Validate(values) }
 
 func hasFieldPermissionWildcard(values []string) bool {
 	for _, value := range values {
@@ -92,11 +59,15 @@ func mergeFieldPermissionSets(roleValues [][]string) fieldPermissionSet {
 	}
 
 	merged := make(fieldPermissionSet)
+	sets := make([]fieldPermissionSet, len(roleValues))
+	for i, values := range roleValues {
+		sets[i] = newFieldPermissionSet(values)
+	}
 	for _, resource := range fieldPermissionCatalog {
 		for _, field := range resource.Fields {
 			mode := fieldPermissionEditable
-			for _, values := range roleValues {
-				candidate := newFieldPermissionSet(values).Mode(resource.Code, field.Code)
+			for _, values := range sets {
+				candidate := values.Mode(resource.Code, field.Code)
 				if candidate == fieldPermissionHidden {
 					mode = fieldPermissionHidden
 					break
@@ -120,4 +91,10 @@ func ensureFieldWritable(permissions fieldPermissionSet, resource, field string,
 
 func fieldPermissionInputError(message string) error {
 	return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), message)
+}
+
+// CurrentFieldPolicy resolves effective roles again for every request/background
+// export. It never trusts client supplied field modes or stale frontend state.
+func (s *sRole) CurrentFieldPolicy(ctx context.Context) (fieldpolicy.Policy, error) {
+	return currentFieldPolicyInTenant(ctx)
 }

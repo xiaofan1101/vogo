@@ -17,6 +17,7 @@ type AdminRole struct {
 	Code             string      `json:"code"              orm:"code"              description:"角色编码"`
 	DataScope        int         `json:"data_scope"        orm:"data_scope"        description:"数据范围(1全部 2本部门 3部门及下级 4仅本人)"`
 	FieldPermissions *gjson.Json `json:"field_permissions" orm:"field_permissions" description:"字段权限码数组"`
+	ApiPermissions   *gjson.Json `json:"api_permissions"   orm:"api_permissions"   description:"显式开放 API 许可；不含后台菜单权限，不支持通配"`
 	ValidFrom        *gtime.Time `json:"valid_from"        orm:"valid_from"        description:"角色生效时间"`
 	ValidUntil       *gtime.Time `json:"valid_until"       orm:"valid_until"       description:"角色失效时间"`
 	Status           int         `json:"status"            orm:"status"            description:""`

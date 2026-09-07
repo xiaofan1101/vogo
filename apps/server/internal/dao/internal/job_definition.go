@@ -47,6 +47,7 @@ type JobDefinitionColumns struct {
 	ApiTriggerEnabled    string //
 	ApiTokenId           string //
 	ApiTokenHash         string // API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证
+	ApiRoleId            string // 同租户 API 权限角色引用；失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容
 	Status               string //
 	Version              string //
 	LastTriggeredAt      string //
@@ -87,6 +88,7 @@ var jobDefinitionColumns = JobDefinitionColumns{
 	ApiTriggerEnabled:    "api_trigger_enabled",
 	ApiTokenId:           "api_token_id",
 	ApiTokenHash:         "api_token_hash",
+	ApiRoleId:            "api_role_id",
 	Status:               "status",
 	Version:              "version",
 	LastTriggeredAt:      "last_triggered_at",

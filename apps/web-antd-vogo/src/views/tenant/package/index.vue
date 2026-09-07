@@ -14,6 +14,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -170,6 +171,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('tenant:package');
 </script>
 
 <template>
@@ -181,21 +184,21 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline">
-        <a-form-item :label="$t('tenant.package.name')">
+        <a-form-item :label="$t('tenant.package.name')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
             allow-clear
             :placeholder="$t('tenant.package.validateName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('tenant.package.code')">
+        <a-form-item :label="$t('tenant.package.code')" data-field="code" data-field-query>
           <a-input
             v-model:value="searchForm.code"
             allow-clear
             :placeholder="$t('tenant.package.validateCode')"
           />
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
+        <a-form-item :label="$t('tenant.common.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"

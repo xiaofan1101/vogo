@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -35,10 +36,10 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	baseModel := func() *gdb.Model {
 		model := dao.SysDictType.Ctx(ctx).Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
-			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.Type != "" {
-			model = model.Where("type ILIKE ?", "%"+req.Type+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "type ILIKE ?"), "%"+req.Type+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)

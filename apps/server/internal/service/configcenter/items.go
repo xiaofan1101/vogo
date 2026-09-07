@@ -7,6 +7,7 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -246,16 +247,25 @@ func (s *Service) ItemImport(ctx context.Context, namespaceID int64, strategy st
 		if err := lockConfigParentTx(ctx, tx, dao.ConfigNamespace.Ctx(ctx), namespaceID); err != nil {
 			return err
 		}
+		ctx, err = configFieldContext(ctx)
+		if err != nil {
+			return err
+		}
+		if !fieldpolicy.CanView(ctx, "config-center:item", "key") {
+			return fieldpolicy.Denied()
+		}
 		for _, item := range items {
 			key := strings.TrimSpace(item.Key)
-			var existing struct {
-				Id int64 `json:"id"`
-			}
-			if err := tx.Model(dao.ConfigItem.Table()).Fields("id").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
+			var existing configCenterSyncItem
+			if err := tx.Model(dao.ConfigItem.Table()).Fields("id,key,value,value_type,is_secret,status,sort,remark").Where(do.ConfigItem{TenantId: tenantID, NamespaceId: namespaceID, Key: key}).LockUpdate().Scan(&existing); err != nil && !isConfigCenterNoRows(err) {
 				return err
 			}
 			if existing.Id > 0 && strategy == "ignore" {
 				continue
+			}
+			next := configCenterSyncItem{Key: key, Value: item.Value, ValueType: item.ValueType, IsSecret: item.IsSecret, Status: 1, Sort: existing.Sort, Remark: strings.TrimSpace(item.Remark)}
+			if err := validateConfigItemFieldChange(ctx, next, existing); err != nil {
+				return err
 			}
 			value := item.Value
 			if item.IsSecret {
@@ -321,7 +331,7 @@ func (s *Service) Search(ctx context.Context, in model.ConfigCenterSearchInput) 
 			InnerJoin("config_app a", "a.id=n.app_id AND a.tenant_id=i.tenant_id AND a.deleted_at IS NULL").
 			Where("i.tenant_id", tenantID)
 		if keyword != "" {
-			query = query.Where("i.key ILIKE ? OR (i.is_secret=FALSE AND i.value ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "i.key ILIKE ? OR (i.is_secret=FALSE AND i.value ILIKE ?)"), "%"+keyword+"%", "%"+keyword+"%")
 		}
 		if in.AppId > 0 {
 			query = query.Where("a.id", in.AppId)

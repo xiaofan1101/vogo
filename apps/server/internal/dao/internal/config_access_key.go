@@ -29,6 +29,7 @@ type ConfigAccessKeyColumns struct {
 	Name            string //
 	SecretHash      string //
 	NamespaceScopes string //
+	ApiRoleId       string // 同租户权限引用；角色失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容
 	Status          string //
 	ExpiresAt       string //
 	LastUsedAt      string //
@@ -50,6 +51,7 @@ var configAccessKeyColumns = ConfigAccessKeyColumns{
 	Name:            "name",
 	SecretHash:      "secret_hash",
 	NamespaceScopes: "namespace_scopes",
+	ApiRoleId:       "api_role_id",
 	Status:          "status",
 	ExpiresAt:       "expires_at",
 	LastUsedAt:      "last_used_at",

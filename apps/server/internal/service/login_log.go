@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -101,6 +102,11 @@ func parseLoginUserAgent(userAgent string) (browser, osName string) {
 
 // List 获取登录日志分页列表
 func (s *sLoginLog) List(ctx context.Context, req *model.LoginLogListInput) (*model.LoginLogListOutput, error) {
+	ctx, policyErr := prepareExportReadContext(ctx, "monitor:login-log", req)
+	if policyErr != nil {
+		return nil, policyErr
+	}
+
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.LoginLogListOutput
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -120,10 +126,10 @@ func (s *sLoginLog) listTx(ctx context.Context, tx gdb.TX, tenantId string, req 
 	buildModel := func() *gdb.Model {
 		model := dao.SysLoginLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
 		if req.Username != "" {
-			model = model.Where("l.username ILIKE ?", "%"+req.Username+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), "%"+req.Username+"%")
 		}
 		if req.Ip != "" {
-			model = model.Where("l.ip ILIKE ?", "%"+req.Ip+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.ip ILIKE ?"), "%"+req.Ip+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)

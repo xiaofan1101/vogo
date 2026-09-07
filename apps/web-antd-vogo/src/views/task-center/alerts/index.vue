@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 
 import { getJobOptionsApi, type JobCenterApi } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 import AlertEventsPanel from './events-panel.vue';
@@ -27,6 +28,8 @@ async function loadJobs() {
 }
 
 onMounted(loadJobs);
+
+useFieldAccess('job-center:alert');
 </script>
 
 <template>

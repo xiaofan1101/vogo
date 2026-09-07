@@ -14,6 +14,7 @@ import {
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -180,6 +181,7 @@ function remove(record: JobCenterApi.AlertRule) {
     },
   });
 }
+useFieldAccess('job-center:alert');
 </script>
 
 <template>
@@ -298,7 +300,7 @@ function remove(record: JobCenterApi.AlertRule) {
         >
           <a-input v-model:value="formState.name" />
         </a-form-item>
-        <a-form-item :label="$t('task-center.executions.job')">
+        <a-form-item :label="$t('task-center.executions.job')" data-field="jobId">
           <a-select
             v-model:value="formState.jobId"
             :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
@@ -346,10 +348,10 @@ function remove(record: JobCenterApi.AlertRule) {
             :placeholder="receiverPlaceholder"
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.alertRules.cooldown')">
+        <a-form-item :label="$t('task-center.alertRules.cooldown')" data-field="cooldownSeconds">
           <a-input-number v-model:value="formState.cooldownSeconds" :min="0" class="w-full" />
         </a-form-item>
-        <a-form-item :label="$t('task-center.common.status')">
+        <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
           <a-switch v-model:checked="formState.enabled" />
         </a-form-item>
       </a-form>

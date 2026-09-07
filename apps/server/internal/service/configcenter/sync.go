@@ -10,6 +10,7 @@ import (
 	"github.com/gogf/gf/v2/frame/g"
 
 	"vogo/internal/dao"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -130,6 +131,10 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 		return nil, configCenterError("租户上下文不能为空")
 	}
 	err = g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		ctx, err = configFieldContext(ctx)
+		if err != nil {
+			return err
+		}
 		source, loadErr := loadConfigCenterNamespaceSyncScope(tx.Model(dao.ConfigNamespace.Table()), tenantID, in.SourceNamespaceId)
 		if loadErr != nil {
 			return loadErr
@@ -153,11 +158,11 @@ func (s *Service) ItemSync(ctx context.Context, in model.ConfigCenterItemSyncInp
 			if targetErr = validateConfigCenterSyncTarget(source, target); targetErr != nil {
 				return targetErr
 			}
-			targetNamespaceID, targetErr := ensureConfigCenterSyncNamespace(tx, tenantID, userID, source, target)
+			targetNamespaceID, targetErr := ensureConfigCenterSyncNamespace(ctx, tx, tenantID, userID, source, target)
 			if targetErr != nil {
 				return targetErr
 			}
-			changed, targetErr := syncConfigCenterItemsToNamespace(tx, tenantID, userID, targetNamespaceID, sourceItems, in.Strategy)
+			changed, targetErr := syncConfigCenterItemsToNamespace(ctx, tx, tenantID, userID, targetNamespaceID, sourceItems, in.Strategy)
 			if targetErr != nil {
 				return targetErr
 			}
@@ -219,7 +224,7 @@ func loadConfigCenterSyncItems(tx gdb.TX, tenantID string, namespaceID int64, it
 	return items, err
 }
 
-func ensureConfigCenterSyncNamespace(tx gdb.TX, tenantID string, userID int64, source, target configCenterNamespaceSyncScope) (int64, error) {
+func ensureConfigCenterSyncNamespace(ctx context.Context, tx gdb.TX, tenantID string, userID int64, source, target configCenterNamespaceSyncScope) (int64, error) {
 	var namespace entity.ConfigNamespace
 	if err := tx.Model(dao.ConfigNamespace.Table()).
 		Where(do.ConfigNamespace{TenantId: tenantID, ClusterId: target.ClusterId, Name: source.NamespaceName}).
@@ -233,6 +238,11 @@ func ensureConfigCenterSyncNamespace(tx gdb.TX, tenantID string, userID int64, s
 		return namespace.Id, nil
 	}
 
+	for _, field := range []string{"name", "format", "remark"} {
+		if !fieldpolicy.CanEdit(ctx, "config-center:namespace", field) {
+			return 0, fieldpolicy.Denied()
+		}
+	}
 	namespaceID := utility.GenID()
 	_, err := tx.Model(dao.ConfigNamespace.Table()).Data(do.ConfigNamespace{
 		Id: namespaceID, TenantId: tenantID, AppId: source.AppId, ClusterId: target.ClusterId,
@@ -246,7 +256,7 @@ func ensureConfigCenterSyncNamespace(tx gdb.TX, tenantID string, userID int64, s
 	return namespaceID, err
 }
 
-func syncConfigCenterItemsToNamespace(tx gdb.TX, tenantID string, userID, namespaceID int64, sourceItems []configCenterSyncItem, strategy string) (int, error) {
+func syncConfigCenterItemsToNamespace(ctx context.Context, tx gdb.TX, tenantID string, userID, namespaceID int64, sourceItems []configCenterSyncItem, strategy string) (int, error) {
 	existingItems, err := loadConfigCenterSyncItems(tx, tenantID, namespaceID, nil)
 	if err != nil {
 		return 0, err
@@ -261,6 +271,9 @@ func syncConfigCenterItemsToNamespace(tx gdb.TX, tenantID string, userID, namesp
 		target, exists := existingByKey[source.Key]
 		if exists && strategy == "ignore" {
 			continue
+		}
+		if err := validateConfigItemFieldChange(ctx, source, target); err != nil {
+			return 0, err
 		}
 		data := do.ConfigItem{
 			Key: source.Key, Value: source.Value, ValueType: source.ValueType, IsSecret: source.IsSecret,

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -399,7 +400,7 @@ func (s *sCms) PublicDocumentSearch(ctx context.Context, input *model.CmsDocumen
 				Where("c.status", consts.StatusEnabled)
 			if keyword != "" {
 				like := "%" + keyword + "%"
-				query = query.Where("(a.title ILIKE ? OR a.summary ILIKE ? OR a.content ILIKE ?)", like, like, like)
+				query = query.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ? OR a.content ILIKE ?)"), like, like, like)
 			}
 			return query
 		}
@@ -467,7 +468,7 @@ func (s *sCms) documentCategoryModel(ctx context.Context, tx gdb.TX, tenantID, k
 	}
 	if keyword != "" {
 		like := "%" + keyword + "%"
-		query = query.Where("(cat.name ILIKE ? OR cat.slug ILIKE ?)", like, like)
+		query = query.Where(fieldpolicy.KeywordSQL(ctx, "(cat.name ILIKE ? OR cat.slug ILIKE ?)"), like, like)
 	}
 	return query
 }
@@ -501,7 +502,7 @@ func (s *sCms) documentArticlesTx(ctx context.Context, tx gdb.TX, tenantID, keyw
 	}
 	if keyword != "" {
 		like := "%" + strings.TrimSpace(keyword) + "%"
-		query = query.Where("(a.title ILIKE ? OR a.summary ILIKE ?)", like, like)
+		query = query.Where(fieldpolicy.KeywordSQL(ctx, "(a.title ILIKE ? OR a.summary ILIKE ?)"), like, like)
 	}
 	items := []model.CmsArticleItem{}
 	err := query.Fields(cmsDocumentFields(includeContent)).

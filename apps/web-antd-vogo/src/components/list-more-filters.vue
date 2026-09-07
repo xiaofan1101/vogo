@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { IconifyIcon } from '@vben/icons';
 
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import {
   getFilterCalendarRange,
@@ -20,14 +21,24 @@ const props = defineProps<{ fields: ListFilterField[] }>();
 const emit = defineEmits<{ search: [] }>();
 const values = defineModel<ListFilterValues>({ required: true });
 const open = ref(false);
+const fieldAccess = useFieldAccess();
 const fieldKeyword = ref('');
 watch(open, (visible) => {
   if (visible) fieldKeyword.value = '';
 });
 const visibleFields = computed(() =>
-  props.fields.filter((field) =>
-    field.label.toLocaleLowerCase().includes(fieldKeyword.value.trim().toLocaleLowerCase()),
+  props.fields.filter(
+    (field) =>
+      fieldAccess.canView(field.key) &&
+      (!field.toKey || fieldAccess.canView(field.toKey)) &&
+      field.label.toLocaleLowerCase().includes(fieldKeyword.value.trim().toLocaleLowerCase()),
   ),
+);
+watch(
+  () => props.fields.filter((field) => !fieldAccess.canView(field.key)).map((field) => field.key),
+  (hidden) => {
+    for (const key of hidden) delete values.value[key];
+  },
 );
 const count = computed(() => {
   const params = Object.fromEntries(

@@ -52,6 +52,7 @@ var (
 			s.Use(middleware.CORS)
 			s.Use(middleware.Telemetry)
 			s.Use(middleware.ResponseHandler)
+			s.Use(middleware.OpenAPIGuard)
 			bindAPIReference(s)
 
 			// API v1 路由。官网公开接口直接挂在 /api/v1，后台接口挂在 /api/v1/admin。
@@ -105,10 +106,25 @@ var (
 						group.Middleware(middleware.MaintenanceGuard)
 						group.Middleware(middleware.AccountGuard)
 						group.Middleware(middleware.Permission)
+						group.Middleware(middleware.FieldPermission)
 						group.Middleware(middleware.OperLog)
 
+						group.Group("/open-api", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.OpenAPI.List)
+							group.Bind(admin.OpenAPI.Groups)
+							group.Bind(admin.OpenAPI.Options)
+							group.Bind(admin.OpenAPI.SaveGroup)
+							group.Bind(admin.OpenAPI.Save)
+							group.Bind(admin.OpenAPI.DeleteGroup)
+							group.Bind(admin.OpenAPI.Delete)
+							group.Bind(admin.OpenAPI.Tokens)
+							group.Bind(admin.OpenAPI.SaveToken)
+							group.Bind(admin.OpenAPI.RotateToken)
+							group.Bind(admin.OpenAPI.DeleteToken)
+						})
 						group.Group("/auth", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Auth.GetAccessCodes)
+							group.Bind(admin.Role.FieldAccess)
 						})
 						group.Group("/agent-manager", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.AgentManager.RuntimeEnvironmentList)
@@ -188,6 +204,10 @@ var (
 							group.Bind(admin.Role.SetStatus)
 							group.Bind(admin.Role.GetMenuIds)
 							group.Bind(admin.Role.FieldPermissionCatalog)
+							group.Bind(admin.Role.Workspace)
+							group.Bind(admin.Role.ScopePreview)
+							group.Bind(admin.Role.APIRoleOptions)
+							group.Bind(admin.Role.SavePermissions)
 						})
 						// 字典管理
 						group.Group("/dict-type", func(group *ghttp.RouterGroup) {
@@ -254,6 +274,7 @@ var (
 							group.Bind(admin.ConfigCenter.StopGray)
 							group.Bind(admin.ConfigCenter.AccessKeyList)
 							group.Bind(admin.ConfigCenter.AccessKeyCreate)
+							group.Bind(admin.ConfigCenter.AccessKeyBindRole)
 							group.Bind(admin.ConfigCenter.AccessKeyStatus)
 							group.Bind(admin.ConfigCenter.AccessKeyDelete)
 							group.Bind(admin.ConfigCenter.InstanceList)

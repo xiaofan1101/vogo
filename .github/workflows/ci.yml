@@ -36,6 +36,9 @@ jobs:
       - name: Typecheck vogo web
         run: pnpm -F @vben/web-antd-vogo run typecheck
 
+      - name: Test vogo permission workspace
+        run: pnpm exec vitest run --dom apps/web-antd-vogo/src/views/__tests__/permission-draft.test.ts apps/web-antd-vogo/src/views/__tests__/field-permission-matrix.test.ts apps/web-antd-vogo/src/views/__tests__/api-permissions.test.ts apps/web-antd-vogo/src/composables/__tests__/field-access.test.ts
+
   backend:
     name: Backend Tests
     runs-on: ubuntu-latest
@@ -75,7 +78,10 @@ jobs:
         env:
           VOGO_PG_INTEGRATION_DSN: postgres://postgres:postgres@127.0.0.1:5432/vogo_ci?sslmode=disable
           VOGO_PG_INTEGRATION_RESET: "1"
-        run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter -count=1
+        run: VOGO_RUN_DB_TESTS=1 go test -p=1 ./internal/integration ./internal/service ./internal/service/agentmanager ./internal/service/jobcenter ./internal/service/configcenter -count=1
+
+      - name: Check field permission contract
+        run: python3 apps/server/hack/field_catalog.py --check
 
   agent:
     name: Agent Tests

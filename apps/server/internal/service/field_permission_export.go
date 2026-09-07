@@ -1,0 +1,131 @@
+package service
+
+import (
+	"context"
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/util/gconv"
+	"strings"
+	"vogo/internal/bizctx"
+	"vogo/internal/fieldpolicy"
+)
+
+var exportFieldResources = map[string]string{"user": "system:user", "member": "member:tenant-member", "oper_log": "monitor:oper-log", "login_log": "monitor:login-log"}
+var exportFieldColumns = map[string][]string{
+	"user":      {"username", "password", "real_name", "email", "phone", "gender", "dept_id", "post_ids", "role_ids", "valid_from", "valid_until", "status", "sort", "remark", "created_at"},
+	"member":    {"user_id", "username", "password", "phone", "email", "nickname", "real_name", "birthday", "gender", "level_id", "level_name", "points", "status", "register_at", "register_ip", "remark", "created_at"},
+	"oper_log":  {"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"},
+	"login_log": {"id", "username", "ip", "location", "browser", "os", "status", "message", "login_time"},
+}
+
+func fieldColumnRef(resource, column string) string {
+	info, _ := fieldpolicy.ResourceFor(resource)
+	for _, field := range info.Fields {
+		if field.Column == column {
+			return resource + "." + field.Code
+		}
+	}
+	parts := strings.Split(column, "_")
+	for i := 1; i < len(parts); i++ {
+		parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+	}
+	key := strings.Join(parts, "")
+	if resource == "monitor:oper-log" && key == "durationMs" {
+		key = "duration"
+	}
+	if resource == "monitor:login-log" && key == "message" {
+		key = "msg"
+	}
+	return resource + "." + key
+}
+func checkExportFieldRefs(ctx context.Context, refs []string) error {
+	p, err := Role().CurrentFieldPolicy(ctx)
+	if err != nil {
+		return err
+	}
+	for _, ref := range refs {
+		if !p.Visible(ref) {
+			return fieldpolicy.Denied()
+		}
+	}
+	return nil
+}
+func prepareFieldCSVDownload(ctx context.Context, resource string, build func(*csvDownloadWriter) error) (*CSVDownload, int64, error) {
+	policy, err := Role().CurrentFieldPolicy(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	refs := []string{}
+	indices := []int{}
+	header := true
+	file, size, err := prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
+		writer.selectRow = func(row []string) ([]string, error) {
+			if header {
+				for index, column := range row {
+					ref := fieldColumnRef(resource, column)
+					if policy.Visible(ref) {
+						indices = append(indices, index)
+						refs = append(refs, ref)
+					}
+				}
+				header = false
+			}
+			selected := make([]string, 0, len(indices))
+			for _, index := range indices {
+				if index >= len(row) {
+					return nil, fieldpolicy.Denied()
+				}
+				selected = append(selected, row[index])
+			}
+			return selected, nil
+		}
+		writer.validateFields = func() error { return checkExportFieldRefs(ctx, refs) }
+		if err := build(writer); err != nil {
+			return err
+		}
+		return checkExportFieldRefs(ctx, refs)
+	})
+	if err == nil {
+		file.fieldRefs = refs
+	}
+	return file, size, err
+}
+
+func prepareExportReadContext(ctx context.Context, resource string, params any) (context.Context, error) {
+	policy, err := Role().CurrentFieldPolicy(ctx)
+	if err != nil {
+		return ctx, err
+	}
+	result := fieldpolicy.With(ctx, policy, resource)
+	var route fieldpolicy.Route
+	for key, candidate := range fieldpolicy.Catalog.Routes {
+		if candidate.Resource == resource && strings.HasPrefix(key, "GET ") && strings.HasSuffix(key, "/list") {
+			route = candidate
+			break
+		}
+	}
+	values := map[string]any{}
+	for key, v := range gconv.Map(params) {
+		values[strings.ToLower(key[:1])+key[1:]] = v
+	}
+	// Struct zero values represent omitted optional filters. HTTP presence checking
+	// happens earlier; export DTOs retain the existing sentinel semantics.
+	for key, v := range values {
+		if gconv.String(v) == "0" || gconv.String(v) == "-1" {
+			delete(values, key)
+		}
+	}
+	return result, fieldpolicy.ValidateQueries(policy, route, values)
+}
+
+func currentFieldPolicyInTenant(ctx context.Context) (fieldpolicy.Policy, error) {
+	var result fieldpolicy.Policy
+	err := Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		rules, err := Role().CurrentFieldPermissions(ctx)
+		if err != nil {
+			return err
+		}
+		result = rules.policy()
+		return nil
+	})
+	return result, err
+}

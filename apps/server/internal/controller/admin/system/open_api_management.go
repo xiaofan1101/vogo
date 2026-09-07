@@ -1,0 +1,116 @@
+package system
+
+import (
+	"context"
+	"github.com/gogf/gf/v2/util/gconv"
+	api "vogo/api/admin/system"
+	"vogo/internal/model"
+	"vogo/internal/service"
+)
+
+var OpenAPI = cOpenAPI{}
+
+type cOpenAPI struct{}
+
+func (c *cOpenAPI) List(ctx context.Context, req *api.OpenAPIListReq) (*api.OpenAPIListRes, error) {
+	items, err := service.OpenAPIManagement().APIs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res := &api.OpenAPIListRes{}
+	if err := gconv.Scan(items, &res.Items); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+func (c *cOpenAPI) Groups(ctx context.Context, req *api.OpenAPIGroupListReq) (*api.OpenAPIGroupListRes, error) {
+	items, err := service.OpenAPIManagement().Groups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res := &api.OpenAPIGroupListRes{}
+	if err := gconv.Scan(items, &res.Items); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+func (c *cOpenAPI) Options(ctx context.Context, req *api.OpenAPIOptionsReq) (*api.OpenAPIOptionsRes, error) {
+	items, err := service.OpenAPIManagement().Options(ctx, req.Kind, req.Keyword, req.ParentId)
+	if err != nil {
+		return nil, err
+	}
+	res := &api.OpenAPIOptionsRes{}
+	if err := gconv.Scan(items, &res.Items); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+func (c *cOpenAPI) SaveGroup(ctx context.Context, req *api.OpenAPIGroupSaveReq) (*api.OpenAPIGroupSaveRes, error) {
+	var in model.OpenAPIGroupInput
+	if err := gconv.Scan(req, &in); err != nil {
+		return nil, err
+	}
+	id, err := service.OpenAPIManagement().SaveGroup(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return &api.OpenAPIGroupSaveRes{Id: id}, nil
+}
+func (c *cOpenAPI) Save(ctx context.Context, req *api.OpenAPISaveReq) (*api.OpenAPISaveRes, error) {
+	var in model.OpenAPIRegistrationInput
+	if err := gconv.Scan(req, &in); err != nil {
+		return nil, err
+	}
+	id, err := service.OpenAPIManagement().SaveAPI(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return &api.OpenAPISaveRes{Id: id}, nil
+}
+func (c *cOpenAPI) DeleteGroup(ctx context.Context, req *api.OpenAPIGroupDeleteReq) (*api.OpenAPIGroupDeleteRes, error) {
+	if err := service.OpenAPIManagement().DeleteGroup(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return &api.OpenAPIGroupDeleteRes{}, nil
+}
+func (c *cOpenAPI) Delete(ctx context.Context, req *api.OpenAPIDeleteReq) (*api.OpenAPIDeleteRes, error) {
+	if err := service.OpenAPIManagement().DeleteAPI(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return &api.OpenAPIDeleteRes{}, nil
+}
+func (c *cOpenAPI) DeleteToken(ctx context.Context, req *api.OpenAPITokenDeleteReq) (*api.OpenAPITokenDeleteRes, error) {
+	if err := service.OpenAPIManagement().DeleteToken(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return &api.OpenAPITokenDeleteRes{}, nil
+}
+func (c *cOpenAPI) Tokens(ctx context.Context, req *api.OpenAPITokenListReq) (*api.OpenAPITokenListRes, error) {
+	items, total, err := service.OpenAPIManagement().Tokens(ctx, req.Page, req.PageSize, req.Keyword)
+	if err != nil {
+		return nil, err
+	}
+	res := &api.OpenAPITokenListRes{Total: total}
+	if err := gconv.Scan(items, &res.Items); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+func (c *cOpenAPI) SaveToken(ctx context.Context, req *api.OpenAPITokenSaveReq) (*api.OpenAPITokenSaveRes, error) {
+	var in model.OpenAPITokenInput
+	if err := gconv.Scan(req, &in); err != nil {
+		return nil, err
+	}
+	id, token, err := service.OpenAPIManagement().SaveToken(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return &api.OpenAPITokenSaveRes{Id: id, Token: token}, nil
+}
+func (c *cOpenAPI) RotateToken(ctx context.Context, req *api.OpenAPITokenRotateReq) (*api.OpenAPITokenRotateRes, error) {
+	token, err := service.OpenAPIManagement().RotateToken(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &api.OpenAPITokenRotateRes{Token: token}, nil
+}

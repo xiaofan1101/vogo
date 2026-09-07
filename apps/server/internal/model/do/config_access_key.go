@@ -21,6 +21,7 @@ type ConfigAccessKey struct {
 	Name            any         //
 	SecretHash      any         //
 	NamespaceScopes *gjson.Json //
+	ApiRoleId       any         // 同租户权限引用；角色失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容
 	Status          any         //
 	ExpiresAt       *gtime.Time //
 	LastUsedAt      *gtime.Time //

@@ -20,6 +20,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -218,6 +219,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('agent-manager:environment');
 </script>
 
 <template>
@@ -250,10 +253,18 @@ function handleDataViewChange() {
               @change="changeTenant"
             />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.common.keyword')">
+          <a-form-item
+            :label="$t('agent-manager.common.keyword')"
+            data-field="keyword"
+            data-field-query
+          >
             <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.common.status')">
+          <a-form-item
+            :label="$t('agent-manager.common.status')"
+            data-field="status"
+            data-field-query
+          >
             <a-select
               v-model:value="filters.status"
               :options="[
@@ -413,10 +424,13 @@ function handleDataViewChange() {
           >
             <a-input v-model:value="formState.name" :maxlength="128" />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.environments.descriptionField')">
+          <a-form-item
+            :label="$t('agent-manager.environments.descriptionField')"
+            data-field="description"
+          >
             <a-textarea v-model:value="formState.description" :maxlength="2000" :rows="3" />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.common.status')">
+          <a-form-item :label="$t('agent-manager.common.status')" data-field="enabled">
             <a-switch v-model:checked="formState.enabled" />
           </a-form-item>
         </a-form>

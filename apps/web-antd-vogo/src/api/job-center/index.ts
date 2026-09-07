@@ -112,6 +112,8 @@ export namespace JobCenterApi {
   }
 
   export interface Job extends AuditInfo {
+    apiRoleId: string;
+    apiRoleName: string;
     apiTriggerEnabled: boolean;
     blockStrategy: BlockStrategy;
     code: string;
@@ -410,8 +412,11 @@ export async function triggerJobApi(
   });
 }
 
-export async function generateJobApiCredentialApi(id: string) {
-  return requestClient.post<JobCenterApi.ApiCredentialResult>(endpoints.jobApiCredential, { id });
+export async function generateJobApiCredentialApi(id: string, apiRoleId: string) {
+  return requestClient.post<JobCenterApi.ApiCredentialResult>(endpoints.jobApiCredential, {
+    id,
+    apiRoleId,
+  });
 }
 
 export async function getExecutionsApi(params: JobCenterApi.ExecutionListParams) {

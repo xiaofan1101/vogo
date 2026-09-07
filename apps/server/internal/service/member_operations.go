@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -58,7 +59,7 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 		query := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId})
 		if input.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(input.Keyword) + "%"
-			query = query.Where("name ILIKE ? OR code ILIKE ?", keyword, keyword)
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), keyword, keyword)
 		}
 		if input.Status >= 0 {
 			query = query.Where(do.TenantMemberGroup{Status: input.Status})
@@ -499,7 +500,7 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 		}
 		query = createdRange.apply(query, "b.created_at")
 		if input.Username != "" {
-			query = query.Where("m.username ILIKE ?", "%"+strings.TrimSpace(input.Username)+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "m.username ILIKE ?"), "%"+strings.TrimSpace(input.Username)+"%")
 		}
 		if input.BizNo != "" {
 			query = query.Where("b.biz_no", strings.TrimSpace(input.BizNo))
@@ -571,7 +572,7 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId)
 		if input.Keyword != "" {
-			query = query.Where("n.title ILIKE ?", "%"+strings.TrimSpace(input.Keyword)+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "n.title ILIKE ?"), "%"+strings.TrimSpace(input.Keyword)+"%")
 		}
 		if input.Status >= 0 {
 			query = query.Where("n.status", input.Status)

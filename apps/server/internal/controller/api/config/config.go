@@ -13,6 +13,7 @@ import (
 	configv1 "vogo/api/api/config/v1"
 	"vogo/internal/consts"
 	"vogo/internal/model"
+	coreservice "vogo/internal/service"
 	configService "vogo/internal/service/configcenter"
 )
 
@@ -22,7 +23,7 @@ type cConfig struct{}
 
 func (c *cConfig) Get(ctx context.Context, req *configv1.ConfigReq) (*configv1.ConfigRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	identity, err := configService.ConfigCenter().AuthenticateClient(ctx, bearerToken(r))
+	identity, err := configService.ConfigCenter().ManagedClient(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +52,7 @@ func (c *cConfig) Get(ctx context.Context, req *configv1.ConfigReq) (*configv1.C
 
 func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv1.RawConfigRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	identity, err := configService.ConfigCenter().AuthenticateClient(ctx, bearerToken(r))
+	identity, err := configService.ConfigCenter().ManagedClient(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv
 		return nil, err
 	}
 	data, err := configService.ConfigCenter().ClientConfig(ctx, identity, model.ConfigCenterClientConfigInput{
-		AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
+		PermissionCode: coreservice.OpenAPIConfigRaw, AppCode: req.AppId, Cluster: req.Cluster, Namespace: req.Namespace,
 		DataCenter: req.DataCenter, ClientIp: r.GetClientIp(), Labels: labels, ReleaseKey: req.ReleaseKey,
 	})
 	if err != nil {
@@ -82,7 +83,7 @@ func (c *cConfig) Raw(ctx context.Context, req *configv1.RawConfigReq) (*configv
 
 func (c *cConfig) Notifications(ctx context.Context, req *configv1.NotificationsReq) (*configv1.NotificationsRes, error) {
 	r := ghttp.RequestFromCtx(ctx)
-	identity, err := configService.ConfigCenter().AuthenticateClient(ctx, bearerToken(r))
+	identity, err := configService.ConfigCenter().ManagedClient(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +107,7 @@ func (c *cConfig) Notifications(ctx context.Context, req *configv1.Notifications
 	for _, item := range changed {
 		response = append(response, configv1.ClientNotification{NamespaceName: item.NamespaceName, NotificationId: item.NotificationId})
 	}
-	r.Response.Header().Set("Cache-Control", "no-cache")
+	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Response.WriteJson(response)
 	return nil, nil
 }
@@ -141,7 +142,7 @@ func parseClientNotifications(value string) ([]configv1.ClientNotification, erro
 }
 
 func setClientCacheHeaders(r *ghttp.Request, releaseKey string) {
-	r.Response.Header().Set("Cache-Control", "no-cache")
+	r.Response.Header().Set("Cache-Control", "no-store")
 	r.Response.Header().Set("ETag", `"`+releaseKey+`"`)
 }
 

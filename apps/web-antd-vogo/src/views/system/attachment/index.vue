@@ -12,6 +12,7 @@ import {
 } from '#/api/system/attachment';
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
@@ -136,6 +137,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('system:attachment');
 </script>
 
 <template>
@@ -147,21 +150,21 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline">
-        <a-form-item :label="$t('system.texts.fileName')">
+        <a-form-item :label="$t('system.texts.fileName')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
             allow-clear
             :placeholder="$t('system.texts.enterAFileName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.fileType')">
+        <a-form-item :label="$t('system.texts.fileType')" data-field="ext" data-field-query>
           <a-input
             v-model:value="searchForm.ext"
             allow-clear
             :placeholder="$t('system.texts.enterAFileType')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.storageMethod')">
+        <a-form-item :label="$t('system.texts.storageMethod')" data-field="driver" data-field-query>
           <a-input
             v-model:value="searchForm.driver"
             allow-clear

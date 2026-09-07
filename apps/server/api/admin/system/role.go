@@ -35,6 +35,7 @@ type RoleItem struct {
 	DataScope        int         `json:"dataScope"`
 	DeptIds          []string    `json:"deptIds"`
 	FieldPermissions []string    `json:"fieldPermissions"`
+	APIPermissions   []string    `json:"apiPermissions"`
 	ValidFrom        *gtime.Time `json:"validFrom"`
 	ValidUntil       *gtime.Time `json:"validUntil"`
 	Status           int         `json:"status"`
@@ -44,6 +45,8 @@ type RoleItem struct {
 
 // RoleEditReq 角色编辑请求（创建/更新）
 type RoleEditReq struct {
+	Version          string `json:"version" v:"max-length:64"`
+	CatalogVersion   string `json:"catalogVersion" v:"max-length:64"`
 	g.Meta           `path:"/edit" method:"post" tags:"角色管理" summary:"创建或更新角色"`
 	Id               int64       `json:"id"`
 	Name             string      `json:"name" v:"required#角色名称不能为空"`
@@ -51,6 +54,7 @@ type RoleEditReq struct {
 	DataScope        int         `json:"dataScope" d:"3"`
 	DeptIds          []int64     `json:"deptIds"`
 	FieldPermissions []string    `json:"fieldPermissions"`
+	APIPermissions   []string    `json:"apiPermissions"`
 	ValidFrom        *gtime.Time `json:"validFrom"`
 	ValidUntil       *gtime.Time `json:"validUntil"`
 	Status           int         `json:"status" d:"1"`

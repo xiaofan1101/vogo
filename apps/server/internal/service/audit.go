@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -91,7 +92,7 @@ func (s *sAudit) List(ctx context.Context, req *model.PlatformAuditListInput) (*
 			model = model.Where("action", req.Action)
 		}
 		if req.TargetId != "" {
-			model = model.Where("target_id ILIKE ?", "%"+req.TargetId+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "target_id ILIKE ?"), "%"+req.TargetId+"%")
 		}
 		if req.TraceId != "" {
 			model = model.Where("trace_id", req.TraceId)

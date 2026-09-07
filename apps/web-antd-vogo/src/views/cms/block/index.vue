@@ -15,6 +15,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -192,6 +193,8 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('cms:block');
 </script>
 
 <template>
@@ -203,14 +206,14 @@ function handleListReset() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
-        <a-form-item :label="$t('cms.block.page')">
+        <a-form-item :label="$t('cms.block.page')" data-field="pageSlug" data-field-query>
           <a-select v-model:value="searchForm.pageSlug" allow-clear style="width: 180px">
             <a-select-option v-for="page in pages" :key="page.id" :value="page.slug">
               {{ page.title }} ({{ page.slug }})
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('cms.common.keyword')">
+        <a-form-item :label="$t('cms.common.keyword')" data-field="keyword" data-field-query>
           <a-input
             v-model:value="searchForm.keyword"
             allow-clear
@@ -287,29 +290,29 @@ function handleListReset() {
         @ok="handleSave"
       >
         <a-form :model="form" layout="vertical">
-          <a-form-item :label="$t('cms.block.page')">
+          <a-form-item :label="$t('cms.block.page')" data-field="pageSlug">
             <a-select v-model:value="form.pageSlug">
               <a-select-option v-for="page in pages" :key="page.id" :value="page.slug">
                 {{ page.title }} ({{ page.slug }})
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('cms.block.code')" required>
+          <a-form-item :label="$t('cms.block.code')" required data-field="code">
             <a-input v-model:value="form.code" />
           </a-form-item>
-          <a-form-item :label="$t('cms.common.title')" required>
+          <a-form-item :label="$t('cms.common.title')" required data-field="title">
             <a-input v-model:value="form.title" />
           </a-form-item>
-          <a-form-item :label="$t('cms.block.subtitle')">
+          <a-form-item :label="$t('cms.block.subtitle')" data-field="subtitle">
             <a-input v-model:value="form.subtitle" />
           </a-form-item>
-          <a-form-item :label="$t('cms.block.content')">
+          <a-form-item :label="$t('cms.block.content')" data-field="content">
             <a-textarea v-model:value="form.content" :rows="4" />
           </a-form-item>
-          <a-form-item :label="$t('cms.block.image')">
+          <a-form-item :label="$t('cms.block.image')" data-field="image">
             <a-input v-model:value="form.image" />
           </a-form-item>
-          <a-form-item :label="$t('cms.block.link')">
+          <a-form-item :label="$t('cms.block.link')" data-field="linkUrl">
             <a-input v-model:value="form.linkUrl" />
           </a-form-item>
         </a-form>

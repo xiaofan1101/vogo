@@ -30,6 +30,7 @@ var csvExportSlots = make(chan struct{}, maxConcurrentCSVExports)
 
 // CSVDownload 表示已完整暂存、关闭后自动删除私有临时文件的 CSV 导出。
 type CSVDownload struct {
+	fieldRefs []string
 	file      *os.File
 	path      string
 	release   func()
@@ -101,8 +102,10 @@ func (w *boundedCSVExportWriter) Write(content []byte) (int, error) {
 }
 
 type csvDownloadWriter struct {
-	output io.Writer
-	writer *csv.Writer
+	selectRow      func([]string) ([]string, error)
+	validateFields func() error
+	output         io.Writer
+	writer         *csv.Writer
 }
 
 func newCSVDownloadWriter(output io.Writer) (*csvDownloadWriter, error) {
@@ -116,6 +119,13 @@ func newCSVDownloadWriter(output io.Writer) (*csvDownloadWriter, error) {
 }
 
 func (w *csvDownloadWriter) Write(row []string) error {
+	if w.selectRow != nil {
+		var err error
+		row, err = w.selectRow(row)
+		if err != nil {
+			return err
+		}
+	}
 	safeRow := make([]string, len(row))
 	for index, value := range row {
 		safeRow[index] = neutralizeCSVFormula(value)
@@ -124,6 +134,12 @@ func (w *csvDownloadWriter) Write(row []string) error {
 }
 
 func (w *csvDownloadWriter) Flush() error {
+	if w.validateFields != nil {
+		if err := w.validateFields(); err != nil {
+			return err
+		}
+	}
+
 	w.writer.Flush()
 	if err := w.writer.Error(); err != nil {
 		return err

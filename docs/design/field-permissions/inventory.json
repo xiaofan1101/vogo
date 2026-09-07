@@ -1,0 +1,8025 @@
+{
+  "status": "design_inventory_not_runtime_policy",
+  "sourceCommit": "a9d294517",
+  "tableCount": 92,
+  "columnCount": 1401,
+  "tables": [
+    {
+      "table": "public.cron_distributed_lock",
+      "module": "系统监控",
+      "name": "定时任务跨实例锁",
+      "classification": "系统内部",
+      "note": "跨实例锁，由锁协议维护。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 45,
+      "fields": [
+        {
+          "column": "lock_key",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "owner",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "expires_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.server_node_lease",
+      "module": "系统监控",
+      "name": "Server 分布式 Snowflake 节点租约表",
+      "classification": "系统内部",
+      "note": "节点租约与 ID 分配基础设施。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 53,
+      "fields": [
+        {
+          "column": "node_id",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "instance_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "hostname",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "pod_name",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "pod_uid",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "lease_until",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "last_renew_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.platform_audit_log",
+      "module": "公共与开发工具",
+      "name": "平台审计",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 69,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "module",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "action",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "target_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "actor_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "actor_name",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "trace_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "before_data",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "after_data",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.monitor_host_sample",
+      "module": "系统监控",
+      "name": "主机监控",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 83,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "instance_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "sampled_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "available",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "cpu_percent",
+          "type": "numeric(7,3)",
+          "comment": ""
+        },
+        {
+          "column": "memory_total",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "memory_used",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "memory_percent",
+          "type": "numeric(7,3)",
+          "comment": ""
+        },
+        {
+          "column": "disk_total",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "disk_used",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "disk_percent",
+          "type": "numeric(7,3)",
+          "comment": ""
+        },
+        {
+          "column": "network_received_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "network_sent_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "process_cpu_percent",
+          "type": "numeric(7,3)",
+          "comment": ""
+        },
+        {
+          "column": "process_memory_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "goroutine_num",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "database_available",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "redis_available",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "message",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant",
+      "module": "租户与交易",
+      "name": "租户",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 108,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "schema_mode",
+          "type": "character varying(20)",
+          "comment": ""
+        },
+        {
+          "column": "schema_name",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "db_host",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": "状态: 1启用 2停用 3已过期 4宽限期"
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "package_id",
+          "type": "character varying(32)",
+          "comment": "关联套餐ID"
+        },
+        {
+          "column": "contact_name",
+          "type": "character varying(50)",
+          "comment": "联系人姓名"
+        },
+        {
+          "column": "contact_phone",
+          "type": "character varying(20)",
+          "comment": "联系人电话"
+        },
+        {
+          "column": "contact_email",
+          "type": "character varying(100)",
+          "comment": "联系人邮箱"
+        },
+        {
+          "column": "domain",
+          "type": "character varying(200)",
+          "comment": "独立域名"
+        },
+        {
+          "column": "logo",
+          "type": "character varying(500)",
+          "comment": "租户Logo URL"
+        },
+        {
+          "column": "theme",
+          "type": "jsonb",
+          "comment": "主题定制JSON"
+        },
+        {
+          "column": "expire_at",
+          "type": "timestamp with time zone",
+          "comment": "到期时间"
+        },
+        {
+          "column": "grace_days",
+          "type": "integer",
+          "comment": "宽限天数"
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": "排序"
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "archive_status",
+          "type": "character varying(16)",
+          "comment": "归档状态: active/archived/purging/purged"
+        },
+        {
+          "column": "archived_at",
+          "type": "timestamp with time zone",
+          "comment": "归档完成时间"
+        },
+        {
+          "column": "purge_after",
+          "type": "timestamp with time zone",
+          "comment": "允许清理租户 schema 的最早时间"
+        },
+        {
+          "column": "system_name",
+          "type": "character varying(100)",
+          "comment": "租户前台显示系统名称"
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_backup_record",
+      "module": "租户与交易",
+      "name": "备份记录",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 144,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "type",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": "状态: queued/running/success/failed/restored"
+        },
+        {
+          "column": "path",
+          "type": "character varying(1024)",
+          "comment": ""
+        },
+        {
+          "column": "size",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "driver",
+          "type": "character varying(16)",
+          "comment": "备份文件存储驱动: local/s3/minio/oss"
+        },
+        {
+          "column": "object_key",
+          "type": "character varying(1024)",
+          "comment": "对象存储 Key，本地存储时为本地路径"
+        },
+        {
+          "column": "url",
+          "type": "character varying(1024)",
+          "comment": "对象存储公开访问地址，可为空"
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_contract",
+      "module": "租户与交易",
+      "name": "合同",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 163,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "order_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "attachment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "attachment_url",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": "状态: draft草稿 reviewing审核中 approved已通过 rejected已驳回 signed已签署 archived已归档"
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "reviewed_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "reviewed_at",
+          "type": "timestamp with time zone",
+          "comment": "审核时间"
+        },
+        {
+          "column": "archived_at",
+          "type": "timestamp with time zone",
+          "comment": "归档时间"
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_invoice",
+      "module": "租户与交易",
+      "name": "发票",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 186,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "order_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "tax_no",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "amount_cents",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": "状态: applied已申请 issued已开具 rejected已驳回 voided已作废"
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "invoice_no",
+          "type": "character varying(64)",
+          "comment": "发票号码"
+        },
+        {
+          "column": "issued_at",
+          "type": "timestamp with time zone",
+          "comment": "开具时间"
+        },
+        {
+          "column": "attachment_id",
+          "type": "bigint",
+          "comment": "电子发票附件ID"
+        },
+        {
+          "column": "file_url",
+          "type": "character varying(512)",
+          "comment": "电子发票文件地址"
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_order",
+      "module": "租户与交易",
+      "name": "订单",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 212,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "order_no",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "package_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "subject",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "amount_cents",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "currency",
+          "type": "character varying(8)",
+          "comment": ""
+        },
+        {
+          "column": "months",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": "状态: 1待支付 2已支付 3已关闭"
+        },
+        {
+          "column": "pay_method",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "paid_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_package",
+      "module": "租户与交易",
+      "name": "套餐",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 239,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(50)",
+          "comment": ""
+        },
+        {
+          "column": "max_users",
+          "type": "integer",
+          "comment": "最大用户数，0=不限"
+        },
+        {
+          "column": "max_storage",
+          "type": "bigint",
+          "comment": "最大存储空间(MB)，0=不限"
+        },
+        {
+          "column": "menu_ids",
+          "type": "jsonb",
+          "comment": "可用菜单ID列表"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "version",
+          "type": "integer",
+          "comment": "套餐版本号，菜单或配额变更时递增"
+        },
+        {
+          "column": "monthly_price_cents",
+          "type": "bigint",
+          "comment": "套餐单月价格，单位分，0=免费或线下定价"
+        }
+      ]
+    },
+    {
+      "table": "public.config_access_key_locator",
+      "module": "配置中心",
+      "name": "配置中心接入密钥租户定位索引，不保存密钥或配置内容",
+      "classification": "系统内部",
+      "note": "接入密钥租户定位索引，不独立授权或返回。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 260,
+      "fields": [
+        {
+          "column": "key_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.agent_identity_locator",
+      "module": "Agent 中心",
+      "name": "通用 Agent Bearer token 租户与运行环境定位索引，仅保存公开 token_id 与路由字段，不保存密钥",
+      "classification": "系统内部",
+      "note": "Agent 身份租户定位索引，不独立授权或返回。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 271,
+      "fields": [
+        {
+          "column": "token_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "node_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "agent_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.job_trigger_identity_locator",
+      "module": "任务中心",
+      "name": "任务 API 触发 token 租户定位索引，仅保存公开 token_id 与路由字段，不保存密钥",
+      "classification": "系统内部",
+      "note": "任务触发身份定位索引，不独立授权或返回。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 285,
+      "fields": [
+        {
+          "column": "token_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "job_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_package_sync_record",
+      "module": "租户与交易",
+      "name": "套餐同步记录",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 296,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "package_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "package_version",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "tenant_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "add_only",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "operator_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_payment",
+      "module": "租户与交易",
+      "name": "支付流水",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 309,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "order_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "provider",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "provider_trade_no",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "callback_id",
+          "type": "character varying(192)",
+          "comment": ""
+        },
+        {
+          "column": "amount_cents",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "raw_payload",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "paid_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_payment_reconcile",
+      "module": "租户与交易",
+      "name": "支付对账",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 328,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "payment_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "order_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "provider",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "provider_trade_no",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "diff_cents",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "checked_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_quota",
+      "module": "租户与交易",
+      "name": "配额",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 343,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "quota_key",
+          "type": "character varying(50)",
+          "comment": "配额项: max_users/max_storage"
+        },
+        {
+          "column": "quota_value",
+          "type": "bigint",
+          "comment": "覆盖值，0=不限制"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_refund",
+      "module": "租户与交易",
+      "name": "退款",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 360,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "order_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "amount_cents",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "reason",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "refunded_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_renewal_record",
+      "module": "租户与交易",
+      "name": "续费记录",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 375,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "months",
+          "type": "integer",
+          "comment": "续费月数"
+        },
+        {
+          "column": "old_expire_at",
+          "type": "timestamp with time zone",
+          "comment": "续费前到期时间"
+        },
+        {
+          "column": "new_expire_at",
+          "type": "timestamp with time zone",
+          "comment": "续费后到期时间"
+        },
+        {
+          "column": "operator_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_schema_version",
+      "module": "租户与交易",
+      "name": "独立租户 schema 迁移版本表",
+      "classification": "系统内部",
+      "note": "租户结构迁移记录，由迁移工具维护。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 387,
+      "fields": [
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": "租户ID"
+        },
+        {
+          "column": "schema_name",
+          "type": "character varying(64)",
+          "comment": "租户 schema 名称"
+        },
+        {
+          "column": "version",
+          "type": "character varying(32)",
+          "comment": "已应用的最新租户 schema 迁移版本"
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": "迁移状态: success/failed"
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": "最近一次迁移失败原因"
+        },
+        {
+          "column": "applied_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "public.tenant_subscription",
+      "module": "租户与交易",
+      "name": "订阅",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/public.sql",
+      "line": 399,
+      "fields": [
+        {
+          "column": "id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "package_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "start_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "expire_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "auto_renew",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_dept",
+      "module": "系统管理",
+      "name": "部门",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 14,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "pid",
+          "type": "bigint",
+          "comment": "父级ID"
+        },
+        {
+          "column": "level",
+          "type": "smallint",
+          "comment": "层级深度"
+        },
+        {
+          "column": "tree_path",
+          "type": "character varying(255)",
+          "comment": "关系路径"
+        },
+        {
+          "column": "name",
+          "type": "character varying(64)",
+          "comment": "部门名称"
+        },
+        {
+          "column": "leader",
+          "type": "character varying(64)",
+          "comment": "负责人"
+        },
+        {
+          "column": "phone",
+          "type": "character varying(20)",
+          "comment": "联系电话"
+        },
+        {
+          "column": "email",
+          "type": "character varying(128)",
+          "comment": "邮箱"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_menu",
+      "module": "系统管理",
+      "name": "菜单",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 37,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "pid",
+          "type": "bigint",
+          "comment": "父级ID"
+        },
+        {
+          "column": "level",
+          "type": "smallint",
+          "comment": "层级深度"
+        },
+        {
+          "column": "tree_path",
+          "type": "character varying(255)",
+          "comment": "关系路径"
+        },
+        {
+          "column": "name",
+          "type": "character varying(64)",
+          "comment": "菜单名称(路由名)"
+        },
+        {
+          "column": "title",
+          "type": "character varying(64)",
+          "comment": "菜单标题(显示名)"
+        },
+        {
+          "column": "path",
+          "type": "character varying(255)",
+          "comment": "路由路径"
+        },
+        {
+          "column": "component",
+          "type": "character varying(255)",
+          "comment": "组件路径"
+        },
+        {
+          "column": "icon",
+          "type": "character varying(128)",
+          "comment": "图标"
+        },
+        {
+          "column": "type",
+          "type": "smallint",
+          "comment": "类型(1目录 2菜单 3按钮)"
+        },
+        {
+          "column": "auth_code",
+          "type": "character varying(128)",
+          "comment": "权限码"
+        },
+        {
+          "column": "redirect",
+          "type": "character varying(255)",
+          "comment": "重定向地址"
+        },
+        {
+          "column": "hide_in_menu",
+          "type": "boolean",
+          "comment": "是否隐藏菜单"
+        },
+        {
+          "column": "affix_tab",
+          "type": "boolean",
+          "comment": "是否固定标签页"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_notice",
+      "module": "系统管理",
+      "name": "系统通知",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 66,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "content",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "type",
+          "type": "smallint",
+          "comment": "类型(1通知 2公告)"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "target_type",
+          "type": "character varying(16)",
+          "comment": "接收范围(all全部 users指定用户)"
+        },
+        {
+          "column": "target_ids",
+          "type": "jsonb",
+          "comment": "指定接收用户ID数组"
+        },
+        {
+          "column": "published_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_notice_recipient",
+      "module": "系统管理",
+      "name": "用户通知收件箱",
+      "classification": "从属记录",
+      "note": "归属「通知收件箱」，后台查询字段受控；已读等状态保留本人操作和既有业务权限。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 89,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "notice_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "user_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "is_read",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "read_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "dismissed_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": "删除人"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_post",
+      "module": "系统管理",
+      "name": "岗位",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 107,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(64)",
+          "comment": "岗位名称"
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": "岗位编码"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_role",
+      "module": "系统管理",
+      "name": "角色",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 124,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(64)",
+          "comment": "角色名称"
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": "角色编码"
+        },
+        {
+          "column": "data_scope",
+          "type": "smallint",
+          "comment": "数据范围(1全部 2本部门 3部门及下级 4仅本人)"
+        },
+        {
+          "column": "field_permissions",
+          "type": "jsonb",
+          "comment": "字段权限码数组"
+        },
+        {
+          "column": "valid_from",
+          "type": "timestamp with time zone",
+          "comment": "角色生效时间"
+        },
+        {
+          "column": "valid_until",
+          "type": "timestamp with time zone",
+          "comment": "角色失效时间"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "is_builtin",
+          "type": "boolean",
+          "comment": "是否系统内置角色"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_role_menu",
+      "module": "系统管理",
+      "name": "角色菜单关联表",
+      "classification": "关联关系",
+      "note": "归属「角色 → 菜单授权」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 157,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "role_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "menu_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": "执行删除的后台用户 ID"
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": "软删除时间；NULL 表示有效关联"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_role_dept",
+      "module": "系统管理",
+      "name": "角色可见部门数据权限表",
+      "classification": "关联关系",
+      "note": "归属「角色 → 可见部门」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 169,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "role_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "dept_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": "执行删除的后台用户 ID"
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": "软删除时间；NULL 表示有效关联"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_user",
+      "module": "系统管理",
+      "name": "后台用户",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 182,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "username",
+          "type": "character varying(64)",
+          "comment": "用户名"
+        },
+        {
+          "column": "password",
+          "type": "character varying(128)",
+          "comment": "密码"
+        },
+        {
+          "column": "real_name",
+          "type": "character varying(64)",
+          "comment": "真实姓名"
+        },
+        {
+          "column": "avatar",
+          "type": "character varying(255)",
+          "comment": "头像"
+        },
+        {
+          "column": "email",
+          "type": "character varying(128)",
+          "comment": "邮箱"
+        },
+        {
+          "column": "phone",
+          "type": "character varying(20)",
+          "comment": "手机号"
+        },
+        {
+          "column": "notification_preferences",
+          "type": "jsonb",
+          "comment": "站内消息推送偏好"
+        },
+        {
+          "column": "gender",
+          "type": "smallint",
+          "comment": "性别(0未知 1男 2女)"
+        },
+        {
+          "column": "dept_id",
+          "type": "bigint",
+          "comment": "部门ID"
+        },
+        {
+          "column": "post_ids",
+          "type": "character varying(255)",
+          "comment": "岗位ID列表(逗号分隔)"
+        },
+        {
+          "column": "valid_from",
+          "type": "timestamp with time zone",
+          "comment": "账号生效时间"
+        },
+        {
+          "column": "valid_until",
+          "type": "timestamp with time zone",
+          "comment": "账号失效时间"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "must_change_password",
+          "type": "boolean",
+          "comment": "是否要求用户下次登录后先修改密码"
+        },
+        {
+          "column": "locked_until",
+          "type": "timestamp with time zone",
+          "comment": "登录锁定截止时间；为空或早于当前时间表示未锁定，手动解除时间同时作为失败计数重置点"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.auth_session_version",
+      "module": "公共与开发工具",
+      "name": "后台用户与会员的数据库权威会话版本；安全状态变更时在同一事务内递增",
+      "classification": "系统内部",
+      "note": "认证会话撤销版本，只允许认证安全流程维护。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 213,
+      "fields": [
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "principal_type",
+          "type": "character varying(16)",
+          "comment": "主体类型：admin 后台用户，member 前台会员"
+        },
+        {
+          "column": "principal_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "version",
+          "type": "bigint",
+          "comment": "单调递增会话版本，JWT 必须与数据库当前值一致"
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_user_role",
+      "module": "系统管理",
+      "name": "用户角色关联表",
+      "classification": "关联关系",
+      "note": "归属「后台用户 → 角色绑定」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 224,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "user_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "role_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": "执行删除的后台用户 ID"
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": "软删除时间；NULL 表示有效关联"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.admin_user_data_scope",
+      "module": "系统管理",
+      "name": "用户可见部门数据权限表",
+      "classification": "关联关系",
+      "note": "归属「后台用户 → 额外可见部门」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 236,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "user_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "dept_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": "执行删除的后台用户 ID"
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": "软删除时间；NULL 表示有效关联"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前软删除所属批次；仅恢复同一主记录删除带走的关联，NULL 表示旧数据或独立解绑"
+        }
+      ]
+    },
+    {
+      "table": "shared.cms_article",
+      "module": "内容管理",
+      "name": "文章与文档",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 249,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "category_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "slug",
+          "type": "character varying(220)",
+          "comment": ""
+        },
+        {
+          "column": "summary",
+          "type": "character varying(500)",
+          "comment": ""
+        },
+        {
+          "column": "content",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "cover",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "seo_title",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "seo_keywords",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "seo_description",
+          "type": "character varying(500)",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "published_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.cms_block",
+      "module": "内容管理",
+      "name": "页面区块",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 277,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "page_slug",
+          "type": "character varying(120)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(120)",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(160)",
+          "comment": ""
+        },
+        {
+          "column": "subtitle",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "content",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "image",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "link_url",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "extra",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_parent_id",
+          "type": "bigint",
+          "comment": "软删除时的原父记录 ID，防止同名父记录重建后关联错位"
+        }
+      ]
+    },
+    {
+      "table": "shared.cms_category",
+      "module": "内容管理",
+      "name": "内容与文档分类",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 305,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "pid",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "slug",
+          "type": "character varying(120)",
+          "comment": ""
+        },
+        {
+          "column": "type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.cms_page",
+      "module": "内容管理",
+      "name": "内容页面",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 326,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(160)",
+          "comment": ""
+        },
+        {
+          "column": "slug",
+          "type": "character varying(120)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "seo_title",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "seo_keywords",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "seo_description",
+          "type": "character varying(500)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.gen_codes",
+      "module": "公共与开发工具",
+      "name": "代码生成配置",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 347,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "gen_type",
+          "type": "integer",
+          "comment": "生成类型: 10=增删改查列表 11=关系树列表"
+        },
+        {
+          "column": "gen_template",
+          "type": "integer",
+          "comment": "生成模板: 0=default"
+        },
+        {
+          "column": "var_name",
+          "type": "character varying(255)",
+          "comment": "实体命名(PascalCase)"
+        },
+        {
+          "column": "options",
+          "type": "jsonb",
+          "comment": "配置选项JSON"
+        },
+        {
+          "column": "db_name",
+          "type": "character varying(128)",
+          "comment": "数据库配置名称"
+        },
+        {
+          "column": "table_name",
+          "type": "character varying(255)",
+          "comment": "数据库表名"
+        },
+        {
+          "column": "table_comment",
+          "type": "character varying(255)",
+          "comment": "表注释"
+        },
+        {
+          "column": "module_name",
+          "type": "character varying(64)",
+          "comment": "模块名称"
+        },
+        {
+          "column": "business_name",
+          "type": "character varying(64)",
+          "comment": "业务名称"
+        },
+        {
+          "column": "schema_name",
+          "type": "character varying(64)",
+          "comment": "Schema名称"
+        },
+        {
+          "column": "master_columns",
+          "type": "jsonb",
+          "comment": "主表字段配置JSON数组"
+        },
+        {
+          "column": "gen_status",
+          "type": "smallint",
+          "comment": "生成状态: 0=未生成 1=已生成"
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_attachment",
+      "module": "公共与开发工具",
+      "name": "附件",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 386,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "url",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "size",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "ext",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "mime_type",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "driver",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "path",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_attachment_delete_queue",
+      "module": "公共与开发工具",
+      "name": "附件对象上传补偿与延迟删除队列表",
+      "classification": "系统内部",
+      "note": "附件补偿与删除队列，只通过运维动作处理。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 406,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "attachment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "driver",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "path",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "url",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "retry_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "processed_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "purge_requested",
+          "type": "boolean",
+          "comment": "已请求永久删除；对象清理成功后才移除元数据，与恢复互斥"
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_export_task",
+      "module": "公共与开发工具",
+      "name": "导出任务",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 424,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "export_type",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "query",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "progress",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "row_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "file_name",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "attachment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "expires_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "started_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "finished_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_config",
+      "module": "系统管理",
+      "name": "系统配置",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 452,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "group_name",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "key",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "value",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.app_config",
+      "module": "系统管理",
+      "name": "应用配置",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 472,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "config_key",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "config_value",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "value_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_app",
+      "module": "配置中心",
+      "name": "配置应用",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 489,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "owner",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "description",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_environment",
+      "module": "配置中心",
+      "name": "配置环境",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 506,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "require_approval",
+          "type": "boolean",
+          "comment": "发布是否必须由另一名管理员审批"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_cluster",
+      "module": "配置中心",
+      "name": "配置集群",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 524,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "data_center",
+          "type": "character varying(64)",
+          "comment": "数据中心标识，空值表示默认数据中心"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_namespace",
+      "module": "配置中心",
+      "name": "命名空间",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 542,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "cluster_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "format",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "is_public",
+          "type": "boolean",
+          "comment": "是否允许同租户其他应用关联"
+        },
+        {
+          "column": "current_release_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "current_gray_release_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "draft_version",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_namespace_link",
+      "module": "配置中心",
+      "name": "共享配置关联",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 564,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "target_cluster_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "source_namespace_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "namespace_name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_item",
+      "module": "配置中心",
+      "name": "配置项",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 580,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "namespace_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "key",
+          "type": "character varying(256)",
+          "comment": ""
+        },
+        {
+          "column": "value",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "value_type",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "is_secret",
+          "type": "boolean",
+          "comment": "配置值是否加密存储并在管理端遮蔽"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_release",
+      "module": "配置中心",
+      "name": "配置发布",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 600,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "namespace_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "release_key",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "version",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "source_draft_version",
+          "type": "bigint",
+          "comment": "创建发布时的草稿版本，用于避免回滚覆盖后续编辑"
+        },
+        {
+          "column": "title",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "comment",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "release_type",
+          "type": "character varying(16)",
+          "comment": "发布类型: normal/gray/rollback"
+        },
+        {
+          "column": "snapshot",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "checksum",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "gray_rule",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": "状态: pending/published/rejected/stopped"
+        },
+        {
+          "column": "base_release_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "requested_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "reviewed_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "review_comment",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "requested_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "reviewed_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "published_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_release_message",
+      "module": "配置中心",
+      "name": "客户端长轮询发布通知消息",
+      "classification": "系统内部",
+      "note": "客户端长轮询通知消息，由发布流程维护。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 626,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "cluster_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "namespace_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "namespace_name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "release_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_access_key",
+      "module": "配置中心",
+      "name": "接入密钥元数据",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 639,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "key_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "secret_hash",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "namespace_scopes",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "expires_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "last_used_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.config_instance",
+      "module": "配置中心",
+      "name": "配置客户端",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 660,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "app_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "cluster_name",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "data_center",
+          "type": "character varying(64)",
+          "comment": "客户端请求的数据中心标识"
+        },
+        {
+          "column": "namespace_name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "key_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "client_ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "labels",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "release_key",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "last_seen_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_cron",
+      "module": "系统监控",
+      "name": "定时任务",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 678,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "group_name",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "invoke_target",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "cron_expression",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "misfire_policy",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "concurrent",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_cron_log",
+      "module": "系统监控",
+      "name": "定时任务日志",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 699,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "task_name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "invoke_target",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "duration",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "started_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "finished_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "retry_of",
+          "type": "bigint",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_dict_data",
+      "module": "系统管理",
+      "name": "字典数据",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 713,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "dict_type",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "label",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "value",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "css_class",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "list_class",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "is_default",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_parent_id",
+          "type": "bigint",
+          "comment": "软删除时的原父记录 ID，防止同名父记录重建后关联错位"
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_dict_type",
+      "module": "系统管理",
+      "name": "字典类型",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 737,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(64)",
+          "comment": "字典名称"
+        },
+        {
+          "column": "type",
+          "type": "character varying(64)",
+          "comment": "字典类型编码"
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_log",
+      "module": "系统监控",
+      "name": "操作日志",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 754,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "method",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "url",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "user_agent",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "request_body",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "response_body",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "duration",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "user_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "username",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sys_login_log",
+      "module": "系统监控",
+      "name": "登录日志",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 772,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "username",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "location",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "browser",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "os",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "msg",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "login_time",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.monitor_request_bucket",
+      "module": "系统监控",
+      "name": "请求统计",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 787,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "bucket_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "method",
+          "type": "character varying(12)",
+          "comment": ""
+        },
+        {
+          "column": "route",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "status_class",
+          "type": "character varying(8)",
+          "comment": ""
+        },
+        {
+          "column": "request_count",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "error_count",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "slow_count",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "duration_sum_ms",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "duration_max_ms",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "duration_buckets",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.monitor_alert_rule",
+      "module": "系统监控",
+      "name": "监控告警规则",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 808,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "metric",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "comparator",
+          "type": "character varying(8)",
+          "comment": ""
+        },
+        {
+          "column": "threshold",
+          "type": "numeric(20,4)",
+          "comment": ""
+        },
+        {
+          "column": "window_minutes",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "consecutive_hits",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "cooldown_seconds",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "channels",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "receivers",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "silenced_until",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.monitor_alert_incident",
+      "module": "系统监控",
+      "name": "告警事件",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 841,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "rule_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "dedupe_key",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "metric",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(24)",
+          "comment": ""
+        },
+        {
+          "column": "current_value",
+          "type": "numeric(20,4)",
+          "comment": ""
+        },
+        {
+          "column": "threshold_value",
+          "type": "numeric(20,4)",
+          "comment": ""
+        },
+        {
+          "column": "started_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "last_seen_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "acknowledged_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "acknowledged_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "resolved_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "resolved_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "occurrence_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "summary",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "detail",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.monitor_alert_delivery",
+      "module": "系统监控",
+      "name": "告警投递记录",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 868,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "incident_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "channel",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "receiver_ciphertext",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "receiver_masked",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "retry_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "scheduled_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "sent_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member",
+      "module": "会员管理",
+      "name": "会员",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 888,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "user_id",
+          "type": "character varying(10)",
+          "comment": "租户内唯一且不可复用的业务用户ID"
+        },
+        {
+          "column": "username",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "phone",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "email",
+          "type": "character varying(160)",
+          "comment": ""
+        },
+        {
+          "column": "password",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "nickname",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "real_name",
+          "type": "character varying(100)",
+          "comment": "会员真实姓名"
+        },
+        {
+          "column": "gender",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "birthday",
+          "type": "date",
+          "comment": "会员出生日期"
+        },
+        {
+          "column": "level_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "group_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "points",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "balance",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "register_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "register_ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "last_login_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "avatar_attachment_id",
+          "type": "bigint",
+          "comment": "会员头像附件ID"
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_level",
+      "module": "会员管理",
+      "name": "会员等级",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 925,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "points_min",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "discount",
+          "type": "numeric(5,2)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_login_log",
+      "module": "会员管理",
+      "name": "会员登录日志",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 946,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "member_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "username",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "user_agent",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "success",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "message",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_points_log",
+      "module": "会员管理",
+      "name": "积分流水",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 959,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "member_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "change_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "points",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "balance",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "reason",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_group",
+      "module": "会员管理",
+      "name": "会员分组",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 973,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_menu",
+      "module": "会员管理",
+      "name": "会员菜单",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 991,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "pid",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(100)",
+          "comment": ""
+        },
+        {
+          "column": "path",
+          "type": "character varying(512)",
+          "comment": ""
+        },
+        {
+          "column": "icon",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "menu_type",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "external",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "当前会员菜单软删除批次，用于恢复同批次分组授权"
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_group_menu",
+      "module": "会员管理",
+      "name": "租户会员分组菜单关系表",
+      "classification": "关联关系",
+      "note": "归属「会员分组 → 菜单授权」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1015,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "group_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "menu_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": "执行删除的后台用户 ID"
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": "软删除时间；NULL 表示有效菜单授权"
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属会员菜单删除批次；NULL 表示独立取消授权"
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_balance_log",
+      "module": "会员管理",
+      "name": "余额流水",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1027,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "member_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "change_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "amount",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "before_balance",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "after_balance",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "biz_no",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "reason",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_checkin",
+      "module": "会员管理",
+      "name": "会员签到",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1043,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "member_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "checkin_date",
+          "type": "date",
+          "comment": ""
+        },
+        {
+          "column": "reward_points",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_notice",
+      "module": "会员管理",
+      "name": "会员通知",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1054,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "title",
+          "type": "character varying(200)",
+          "comment": ""
+        },
+        {
+          "column": "content",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "target_type",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "target_ids",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "published_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.tenant_member_notice_recipient",
+      "module": "会员管理",
+      "name": "租户会员通知收件人表",
+      "classification": "从属记录",
+      "note": "归属「会员通知收件记录」，后台查询字段受控；已读等状态保留本人操作和既有业务权限。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1079,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "notice_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "member_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "is_read",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "read_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.sms_template",
+      "module": "短信中心",
+      "name": "短信模板",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1095,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "content",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "provider_template_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "signature",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sms_variable",
+      "module": "短信中心",
+      "name": "短信变量",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1115,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "example",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "smallint",
+          "comment": ""
+        },
+        {
+          "column": "remark",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.sms_send_log",
+      "module": "短信中心",
+      "name": "短信发送日志",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1133,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "request_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "template_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "template_code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "phone_masked",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "phone_hash",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "template_snapshot",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "variables",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "provider",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "provider_message_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "error",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "sent_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_runtime_environment",
+      "module": "Agent 中心",
+      "name": "运行环境",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1156,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "description",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "is_default",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_configuration",
+      "module": "Agent 中心",
+      "name": "Agent 配置",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1176,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "agent_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "route_strategy",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "block_strategy",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "max_concurrency",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "trusted_execution",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "settings",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "revision",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_enrollment_ticket",
+      "module": "Agent 中心",
+      "name": "接入票据",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1205,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "configuration_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "token_hash",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "expires_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "used_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "used_machine_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "used_agent_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_node",
+      "module": "Agent 中心",
+      "name": "Agent 节点",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1233,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "machine_id",
+          "type": "character varying(128)",
+          "comment": "宿主机器稳定标识，同一机器上的不同 Agent 实例共享"
+        },
+        {
+          "column": "agent_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "agent_id",
+          "type": "character varying(128)",
+          "comment": "具体 Agent 实例标识，同一机器可运行多个不同类型或同类型实例"
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "token_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "secret_hash",
+          "type": "character varying(64)",
+          "comment": "完整 Bearer token 的 SHA-256 哈希，不保存明文凭证"
+        },
+        {
+          "column": "hostname",
+          "type": "character varying(255)",
+          "comment": ""
+        },
+        {
+          "column": "ip",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "version",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "os",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "arch",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "labels",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "capabilities",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "total_slots",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "available_slots",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "config_revision",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "registered_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "last_seen_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "credential_expires_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "certificate_fingerprint",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_certificate_authority",
+      "module": "Agent 中心",
+      "name": "证书颁发机构",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1274,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "certificate_pem",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "private_key_ciphertext",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "fingerprint",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "serial_number",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "not_before",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "not_after",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_node_certificate",
+      "module": "Agent 中心",
+      "name": "节点证书",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1298,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "node_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "certificate_authority_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "certificate_pem",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "fingerprint",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "serial_number",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "not_before",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "not_after",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "revoked_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.agent_diagnostic_sample",
+      "module": "Agent 中心",
+      "name": "Agent 诊断",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1322,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "node_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "agent_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "collected_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "cpu_percent",
+          "type": "numeric(7,3)",
+          "comment": ""
+        },
+        {
+          "column": "memory_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "heap_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "disk_free_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "goroutines",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "gc_pause_ns",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "open_fds",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "running_tasks",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "queue_depth",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "spool_bytes",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "outbox_items",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "dead_letter_items",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "reconnect_count",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "websocket_rtt_ms",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "handler_metrics",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.job_definition",
+      "module": "任务中心",
+      "name": "任务定义",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1350,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "dept_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "description",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "schedule_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "cron_expression",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "timezone",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "interval_seconds",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "next_trigger_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "misfire_policy",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "handler_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "handler_params",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "agent_selector",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "route_strategy",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "block_strategy",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "timeout_seconds",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "retry_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "retry_interval_seconds",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "shard_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "max_concurrency",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "api_trigger_enabled",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "api_token_id",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "api_token_hash",
+          "type": "character varying(64)",
+          "comment": "API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证"
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "version",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "last_triggered_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.job_dependency",
+      "module": "任务中心",
+      "name": "任务依赖",
+      "classification": "关联关系",
+      "note": "归属「任务 → 依赖关系」，使用专用关联授权及关系校验，不提供独立关联表 CRUD。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1400,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "parent_job_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "child_job_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "condition",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "sort",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "delete_batch_id",
+          "type": "bigint",
+          "comment": "所属主记录删除批次；独立删除为空"
+        }
+      ]
+    },
+    {
+      "table": "shared.job_execution",
+      "module": "任务中心",
+      "name": "执行记录",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1422,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "job_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "runtime_environment_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "parent_execution_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "job_code",
+          "type": "character varying(64)",
+          "comment": ""
+        },
+        {
+          "column": "job_name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "trigger_type",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "trigger_key",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "definition_snapshot",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "trigger_params",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "result",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "error_message",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "progress",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "total_shards",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "success_shards",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "failed_shards",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "scheduled_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "triggered_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "started_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "finished_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "timeout_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "requested_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "trace_id",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.job_execution_shard",
+      "module": "任务中心",
+      "name": "执行分片",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1462,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "execution_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "shard_index",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "shard_total",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "shard_param",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "preferred_agent_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "assigned_agent_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "current_attempt",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "result",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "error_message",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "started_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "finished_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.job_execution_attempt",
+      "module": "任务中心",
+      "name": "执行尝试",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1488,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "execution_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "shard_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "attempt_no",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "agent_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "retry_of",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "available_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "lease_token",
+          "type": "bigint",
+          "comment": "数据库单调递增 fencing token；Agent 协议以 opaque string 传输"
+        },
+        {
+          "column": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "dispatched_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "acknowledged_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "started_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "last_heartbeat_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "finished_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "exit_code",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "retryable",
+          "type": "boolean",
+          "comment": ""
+        },
+        {
+          "column": "result",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "error_message",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.job_log_chunk",
+      "module": "任务中心",
+      "name": "执行日志",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1521,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "execution_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "shard_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "attempt_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "seq",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "stream",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "level",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "content",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "logged_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.job_alert_rule",
+      "module": "任务中心",
+      "name": "任务告警规则",
+      "classification": "业务资源",
+      "note": "对列表、详情、表单及现有业务动作逐字段登记；系统生成字段只读，凭证不进入普通字段授权。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1544,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "job_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "name",
+          "type": "character varying(128)",
+          "comment": ""
+        },
+        {
+          "column": "event_types",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "channel",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "receivers",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "cooldown_seconds",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    },
+    {
+      "table": "shared.job_alert_event",
+      "module": "任务中心",
+      "name": "任务告警事件",
+      "classification": "只读业务记录",
+      "note": "覆盖读取、搜索、排序、导出、详情及历史快照；变更仅经现有业务动作，不能开启任意编辑。",
+      "source": "apps/server/manifest/sql/shared.sql",
+      "line": 1567,
+      "fields": [
+        {
+          "column": "id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "tenant_id",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "rule_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "job_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "execution_id",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "event_type",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "channel",
+          "type": "character varying(32)",
+          "comment": ""
+        },
+        {
+          "column": "receiver",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "dedupe_key",
+          "type": "character varying(192)",
+          "comment": ""
+        },
+        {
+          "column": "status",
+          "type": "character varying(16)",
+          "comment": ""
+        },
+        {
+          "column": "payload",
+          "type": "jsonb",
+          "comment": ""
+        },
+        {
+          "column": "retry_count",
+          "type": "integer",
+          "comment": ""
+        },
+        {
+          "column": "scheduled_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "sent_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "error_message",
+          "type": "text",
+          "comment": ""
+        },
+        {
+          "column": "created_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "updated_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "deleted_by",
+          "type": "bigint",
+          "comment": ""
+        },
+        {
+          "column": "created_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "updated_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        },
+        {
+          "column": "deleted_at",
+          "type": "timestamp with time zone",
+          "comment": ""
+        }
+      ]
+    }
+  ]
+}

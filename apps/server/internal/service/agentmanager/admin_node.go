@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -30,7 +31,7 @@ func (s *Service) NodeList(ctx context.Context, input agentmodel.NodeListInput) 
 		LeftJoin(dao.AgentRuntimeEnvironment.Table()+" e", "e.tenant_id=n.tenant_id AND e.id=n.runtime_environment_id AND e.deleted_at IS NULL").
 		Where("n.tenant_id", tenantID).Where("n.deleted_at IS NULL")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where("n.machine_id ILIKE ? OR n.agent_id ILIKE ? OR n.name ILIKE ? OR n.hostname ILIKE ?",
+		model = model.Where(fieldpolicy.KeywordSQL(ctx, "n.machine_id ILIKE ? OR n.agent_id ILIKE ? OR n.name ILIKE ? OR n.hostname ILIKE ?"),
 			"%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%")
 	}
 	if input.RuntimeEnvironmentId > 0 {
@@ -97,6 +98,10 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 	tenantID := tenantIDFromContext(ctx)
 	identities := make([]agentmodel.Identity, 0, len(ids))
 	err = s.withNewTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
+		policy, err := coreService.Role().CurrentFieldPolicy(txCtx)
+		if err != nil {
+			return err
+		}
 		for _, id := range ids {
 			var node entity.AgentNode
 			if err := normalizeOptionalScan(tx.Model(dao.AgentNode.Table()).Ctx(txCtx).
@@ -116,6 +121,9 @@ func (s *Service) NodeStatus(ctx context.Context, input agentmodel.NodeStatusInp
 				}
 				status, locatorStatus = "offline", "active"
 			} else if err := ensureNoActiveNodeAttempts(txCtx, tx, tenantID, node.Id); err != nil {
+				return err
+			}
+			if err := fieldpolicy.ValidateChanged(policy, "agent-manager:node.status", status, node.Status); err != nil {
 				return err
 			}
 			if _, err := tx.Model(dao.AgentNode.Table()).Ctx(txCtx).Where(do.AgentNode{Id: node.Id, TenantId: tenantID}).

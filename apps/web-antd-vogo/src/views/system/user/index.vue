@@ -27,6 +27,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -400,6 +401,8 @@ async function loadSearchOptions() {
   await Promise.allSettled(requests);
 }
 onMounted(loadSearchOptions);
+
+useFieldAccess('system:user');
 </script>
 
 <template>
@@ -415,21 +418,26 @@ onMounted(loadSearchOptions);
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
-        <a-form-item :label="$t('system.texts.username')">
+        <a-form-item :label="$t('system.texts.username')" data-field="username" data-field-query>
           <a-input
             v-model:value="searchForm.username"
             allow-clear
             :placeholder="$t('system.texts.enterAUsername')"
           />
         </a-form-item>
-        <a-form-item v-if="searchableFields.includes('realName')" :label="$t('system.texts.name')">
+        <a-form-item
+          v-if="searchableFields.includes('realName')"
+          :label="$t('system.texts.name')"
+          data-field="realName"
+          data-field-query
+        >
           <a-input
             v-model:value="searchForm.realName"
             allow-clear
             :placeholder="$t('system.texts.enterAName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
+        <a-form-item :label="$t('system.texts.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"

@@ -110,10 +110,14 @@ func TestMonitorClosesTenantTransactionBeforeSystemAndRedisIO(t *testing.T) {
 }
 
 func TestCSVExportsStageBoundedPagesBeforePublishingResponse(t *testing.T) {
+	wrapper := serviceFunctionBody(t, readServiceSource(t, "field_permission_export.go"), "prepareFieldCSVDownload")
+	if !strings.Contains(wrapper, "prepareCSVDownload") || !strings.Contains(wrapper, "checkExportFieldRefs") {
+		t.Fatal("field export must preserve private staging and current authorization")
+	}
 	for _, file := range []string{"user.go", "member.go"} {
 		source := readServiceSource(t, file)
 		body := serviceMethodBody(t, source, "ExportCSV")
-		for _, expected := range []string{"prepareCSVDownload", ".Flush()"} {
+		for _, expected := range []string{"prepareFieldCSVDownload", ".Flush()"} {
 			if !strings.Contains(body, expected) {
 				t.Fatalf("%s ExportCSV must stage each bounded page before publishing the response, missing %s", file, expected)
 			}

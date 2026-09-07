@@ -15,6 +15,7 @@ import {
   type SystemOperationsApi,
 } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 import { exportTaskActions } from '../operation-actions';
@@ -111,6 +112,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('system:export-task');
 </script>
 
 <template>

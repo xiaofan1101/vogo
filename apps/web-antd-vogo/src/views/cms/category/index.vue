@@ -14,6 +14,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -177,6 +178,8 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('cms:category');
 </script>
 
 <template>
@@ -188,7 +191,7 @@ function handleListReset() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
-        <a-form-item :label="$t('cms.common.keyword')">
+        <a-form-item :label="$t('cms.common.keyword')" data-field="keyword" data-field-query>
           <a-input
             v-model:value="searchForm.keyword"
             allow-clear
@@ -264,16 +267,16 @@ function handleListReset() {
         @ok="handleSave"
       >
         <a-form :model="form" layout="vertical">
-          <a-form-item :label="$t('cms.category.name')" required>
+          <a-form-item :label="$t('cms.category.name')" required data-field="name">
             <a-input v-model:value="form.name" />
           </a-form-item>
-          <a-form-item label="Slug">
+          <a-form-item label="Slug" data-field="slug">
             <a-input v-model:value="form.slug" :placeholder="$t('cms.category.slugHint')" />
           </a-form-item>
-          <a-form-item :label="$t('cms.common.type')">
+          <a-form-item :label="$t('cms.common.type')" data-field="type">
             <a-input v-model:value="form.type" />
           </a-form-item>
-          <a-form-item :label="$t('cms.common.sort')">
+          <a-form-item :label="$t('cms.common.sort')" data-field="sort">
             <a-input-number v-model:value="form.sort" class="w-full" />
           </a-form-item>
         </a-form>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -72,10 +73,10 @@ func (s *sTenantPackage) List(ctx context.Context, req *model.TenantPackageListI
 			As("tp").
 			LeftJoin("(SELECT package_id,COUNT(*) AS cnt FROM public.tenant WHERE deleted_at IS NULL GROUP BY package_id) tc", "tc.package_id=tp.id")
 		if req.Name != "" {
-			model = model.Where("tp.name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "tp.name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.Code != "" {
-			model = model.Where("tp.code ILIKE ?", "%"+req.Code+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "tp.code ILIKE ?"), "%"+req.Code+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("tp.status", req.Status)

@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/consts"
+	"vogo/internal/fieldpolicy"
 )
 
 type passwordPolicy struct {
@@ -138,12 +139,16 @@ func validateAccountValidityWindow(validFrom, validUntil *gtime.Time) error {
 type fieldPermissionSet map[string]struct{}
 
 func newFieldPermissionSet(values []string) fieldPermissionSet {
-	set := make(fieldPermissionSet, len(values))
+	trimmed := make([]string, 0, len(values))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
 		if value != "" {
-			set[value] = struct{}{}
+			trimmed = append(trimmed, value)
 		}
+	}
+	set := make(fieldPermissionSet, len(trimmed))
+	for _, value := range fieldpolicy.NormalizeCodes(trimmed) {
+		set[value] = struct{}{}
 	}
 	return set
 }
@@ -174,11 +179,37 @@ func (s fieldPermissionSet) Mode(resource, field string) string {
 }
 
 func (s fieldPermissionSet) CanView(resource, field string) bool {
-	return s.Mode(resource, field) != fieldPermissionHidden
+	return s.policyFor(resource, field).CanView(resource, field)
 }
 
 func (s fieldPermissionSet) CanEdit(resource, field string) bool {
-	return s.Mode(resource, field) == fieldPermissionEditable
+	return s.policyFor(resource, field).CanEdit(resource, field)
+}
+
+// Row serialization must not rebuild the entire catalog for every cell.
+func (s fieldPermissionSet) policyFor(resource, field string) fieldpolicy.Policy {
+	if s.Allows("*") {
+		return fieldpolicy.Policy{"*": "editable"}
+	}
+	p := fieldpolicy.Policy{}
+	var include func(string)
+	include = func(ref string) {
+		if _, seen := p[ref]; seen {
+			return
+		}
+		i := strings.IndexByte(ref, '.')
+		if i < 0 {
+			return
+		}
+		p[ref] = s.Mode(ref[:i], ref[i+1:])
+		if item, ok := fieldpolicy.FieldFor(ref); ok {
+			for _, source := range item.Sources {
+				include(source)
+			}
+		}
+	}
+	include(resource + "." + field)
+	return p
 }
 
 func requestedIDsAllowed(requested, allowed []int64) bool {
@@ -209,4 +240,24 @@ func validateOptionalPhone(phone string) error {
 		}
 	}
 	return nil
+}
+
+func (s fieldPermissionSet) policy() fieldpolicy.Policy {
+	p := fieldpolicy.Policy{}
+	for code := range s {
+		if code == "*" {
+			p["*"] = "editable"
+			continue
+		}
+		i := strings.LastIndexByte(code, ':')
+		if i < 0 {
+			continue
+		}
+		ref, mode := code[:i], code[i+1:]
+		if p[ref] == "hidden" || p[ref] == "readonly" && mode == "editable" {
+			continue
+		}
+		p[ref] = mode
+	}
+	return p
 }

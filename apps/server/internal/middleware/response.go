@@ -12,6 +12,7 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/consts"
+	"vogo/internal/fieldpolicy"
 	"vogo/internal/security/safelog"
 )
 
@@ -70,6 +71,24 @@ func ResponseHandler(r *ghttp.Request) {
 		code = statusCode
 		msg = statusMsg
 		data = nil
+	}
+
+	if policy, _, ok := fieldpolicy.Current(r.GetCtx()); ok && code == 0 {
+		key := r.Method + " " + normalizePermissionPath(r.URL.Path)
+		route, registered := fieldpolicy.Catalog.Routes[key]
+		if key == "GET /admin/deleted-data/list" {
+			route = fieldpolicy.DeletedRoute(r.Get("resource").String())
+			registered = true
+		}
+		if registered {
+			filtered, err := fieldpolicy.Redact(policy, route, data)
+			if err != nil {
+				r.SetError(err)
+				r.Response.WriteStatus(http.StatusInternalServerError)
+				return
+			}
+			data = filtered
+		}
 	}
 
 	// 获取 traceId
@@ -155,6 +174,9 @@ func isSafeClientErrorCode(code int) bool {
 }
 
 func clientErrorHTTPStatus(code int) int {
+	if code == consts.CodePermissionConflict {
+		return http.StatusConflict
+	}
 	if code == consts.CodeNotLoggedIn || code == consts.CodeTokenExpired || code == consts.CodeInvalidToken || code == gcode.CodeNotAuthorized.Code() {
 		return http.StatusUnauthorized
 	}

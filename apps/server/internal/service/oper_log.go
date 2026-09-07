@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -22,6 +23,11 @@ func OperLog() *sOperLog {
 
 // List 获取操作日志分页列表
 func (s *sOperLog) List(ctx context.Context, req *model.OperLogListInput) (*model.OperLogListOutput, error) {
+	ctx, policyErr := prepareExportReadContext(ctx, "monitor:oper-log", req)
+	if policyErr != nil {
+		return nil, policyErr
+	}
+
 	tenantId := bizctx.TenantID(ctx)
 	var output *model.OperLogListOutput
 	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -41,10 +47,10 @@ func (s *sOperLog) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *
 	buildModel := func() *gdb.Model {
 		model := dao.SysLog.Ctx(ctx).TX(tx).As("l").Where("l.tenant_id", tenantId)
 		if req.Title != "" {
-			model = model.Where("l.title ILIKE ?", "%"+req.Title+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.title ILIKE ?"), "%"+req.Title+"%")
 		}
 		if req.Username != "" {
-			model = model.Where("l.username ILIKE ?", "%"+req.Username+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "l.username ILIKE ?"), "%"+req.Username+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("l.status", req.Status)

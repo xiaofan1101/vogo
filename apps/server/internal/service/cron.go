@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -76,7 +77,7 @@ func (s *sCron) LogList(ctx context.Context, req *model.CronLogListInput) (*mode
 				model = model.Where(do.SysCronLog{TaskName: taskName})
 			}
 		} else if taskName != "" {
-			model = model.Where("task_name ILIKE ?", "%"+taskName+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "task_name ILIKE ?"), "%"+taskName+"%")
 		}
 		return model
 	}
@@ -170,7 +171,7 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	baseModel := func() *gdb.Model {
 		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
-			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.GroupName != "" {
 			model = model.Where("group_name", req.GroupName)
@@ -180,7 +181,7 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 		}
 		model = createdRange.apply(model, "created_at")
 		if req.InvokeTarget != "" {
-			model = model.Where("invoke_target ILIKE ?", "%"+strings.TrimSpace(req.InvokeTarget)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "invoke_target ILIKE ?"), "%"+strings.TrimSpace(req.InvokeTarget)+"%")
 		}
 		return model
 	}

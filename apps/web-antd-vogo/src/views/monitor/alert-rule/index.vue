@@ -15,6 +15,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -132,13 +133,13 @@ function addRule() {
 function editRule(record: MonitorOperationsApi.AlertRuleItem) {
   resetForm();
   Object.assign(form, {
-    channels: [...record.channels],
+    channels: [...(record.channels || [])],
     comparator: record.comparator,
     consecutiveHits: record.consecutiveHits,
     cooldownSeconds: record.cooldownSeconds,
     id: record.id,
     metric: record.metric,
-    name: record.name,
+    name: record.name || '',
     remark: record.remark,
     silencedUntil: record.silencedUntil,
     sort: record.sort,
@@ -154,7 +155,11 @@ async function saveRule() {
     .split(/[\n,]/)
     .map((value) => value.trim())
     .filter(Boolean);
-  if (!form.name.trim() || form.channels.length === 0 || receivers.length === 0) {
+  if (
+    (fieldAccess.canEdit('name') && !form.name.trim()) ||
+    (fieldAccess.canEdit('channels') && form.channels.length === 0) ||
+    (fieldAccess.canEdit('receivers') && receivers.length === 0)
+  ) {
     message.warning($t('operations.alert.completeRequired'));
     return;
   }
@@ -209,6 +214,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+const fieldAccess = useFieldAccess('monitor:alert-rule');
 </script>
 
 <template>
@@ -368,10 +375,10 @@ function handleDataViewChange() {
           type="info"
         />
         <a-form :label-col="{ span: 7 }" :model="form">
-          <a-form-item :label="$t('operations.alert.name')" required>
+          <a-form-item :label="$t('operations.alert.name')" required data-field="name">
             <a-input v-model:value="form.name" />
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.metric')" required>
+          <a-form-item :label="$t('operations.alert.metric')" required data-field="metric">
             <a-select v-model:value="form.metric">
               <a-select-option v-for="metric in metrics" :key="metric" :value="metric">
                 {{ metric }}
@@ -380,7 +387,12 @@ function handleDataViewChange() {
           </a-form-item>
           <a-form-item :label="$t('operations.alert.condition')" required>
             <a-space>
-              <a-select v-model:value="form.comparator" style="width: 90px">
+              <a-select
+                v-if="fieldAccess.canView('comparator')"
+                :disabled="!fieldAccess.canEdit('comparator')"
+                v-model:value="form.comparator"
+                style="width: 90px"
+              >
                 <a-select-option
                   v-for="item in ['>', '>=', '<', '<=', '=', '!=']"
                   :key="item"
@@ -389,32 +401,37 @@ function handleDataViewChange() {
                   {{ item }}
                 </a-select-option>
               </a-select>
-              <a-input-number v-model:value="form.threshold" style="width: 180px" />
+              <a-input-number
+                v-if="fieldAccess.canView('threshold')"
+                :disabled="!fieldAccess.canEdit('threshold')"
+                v-model:value="form.threshold"
+                style="width: 180px"
+              />
             </a-space>
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.windowMinutes')">
+          <a-form-item :label="$t('operations.alert.windowMinutes')" data-field="windowMinutes">
             <a-input-number v-model:value="form.windowMinutes" :min="1" :max="1440" />
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.consecutiveHits')">
+          <a-form-item :label="$t('operations.alert.consecutiveHits')" data-field="consecutiveHits">
             <a-input-number v-model:value="form.consecutiveHits" :min="1" :max="60" />
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.cooldownSeconds')">
+          <a-form-item :label="$t('operations.alert.cooldownSeconds')" data-field="cooldownSeconds">
             <a-input-number v-model:value="form.cooldownSeconds" :min="0" :max="604800" />
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.channels')" required>
+          <a-form-item :label="$t('operations.alert.channels')" required data-field="channels">
             <a-checkbox-group
               v-model:value="form.channels"
               :options="['inbox', 'email', 'webhook']"
             />
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.receivers')" required>
+          <a-form-item :label="$t('operations.alert.receivers')" required data-field="receivers">
             <a-textarea
               v-model:value="form.receiverText"
               :placeholder="$t('operations.alert.receiverHint')"
               :rows="4"
             />
           </a-form-item>
-          <a-form-item :label="$t('operations.alert.silencedUntil')">
+          <a-form-item :label="$t('operations.alert.silencedUntil')" data-field="silencedUntil">
             <a-date-picker
               v-model:value="form.silencedUntil"
               :presets="datePickerPresets"
@@ -423,14 +440,14 @@ function handleDataViewChange() {
               value-format="YYYY-MM-DD HH:mm:ss"
             />
           </a-form-item>
-          <a-form-item :label="$t('operations.common.status')">
+          <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status">
               <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')">
+          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" :rows="2" />
           </a-form-item>
         </a-form>

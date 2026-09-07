@@ -110,7 +110,9 @@ describe('config menu separation', () => {
     expect(configCenterReleasePage).toContain('ConfigCenterRelease');
     expect(configCenterReleasePage).toContain("'config-center.releases.approveAndPublish'");
     expect(configCenterAccessPage).toContain('ConfigCenterAccess');
-    expect(configCenterAccessPage).toContain("'config-center.access.tokenOnce'");
+    expect(configCenterAccessPage).toContain("'api-management.legacyNotice'");
+    expect(configCenterAccessPage).toContain('/api-management/tokens');
+    expect(configCenterAccessPage).not.toContain('createConfigAccessKeyApi');
     expect(clientApi).toContain('/configs/{appId}/{cluster}/{namespace}');
     expect(clientApi).toContain('/configfiles/{format}/{appId}/{cluster}/{namespace}');
     expect(clientApi).toContain('/notifications/v2');

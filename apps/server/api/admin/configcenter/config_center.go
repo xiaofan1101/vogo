@@ -481,6 +481,8 @@ type StopGrayReq struct {
 type StopGrayRes = EmptyRes
 
 type AccessKeyItem struct {
+	APIRoleName string `json:"apiRoleName"`
+	APIRoleId   int64  `json:"apiRoleId,string"`
 	AuditInfo
 	Id              int64    `json:"id,string"`
 	AppId           int64    `json:"appId,string"`
@@ -507,6 +509,7 @@ type AccessKeyListRes struct {
 }
 
 type AccessKeyCreateReq struct {
+	APIRoleId       int64 `json:"apiRoleId" v:"required|min:1"`
 	g.Meta          `path:"/access-keys/create" method:"post" tags:"配置中心" summary:"创建接入令牌"`
 	AppId           int64    `json:"appId" v:"required#应用 ID 不能为空"`
 	EnvironmentId   int64    `json:"environmentId" v:"required#环境 ID 不能为空"`
@@ -563,3 +566,10 @@ type InstanceListRes struct {
 	Items []InstanceItem `json:"items"`
 	Total int            `json:"total"`
 }
+
+type AccessKeyBindRoleReq struct {
+	g.Meta    `path:"/access-keys/bind-role" method:"post" tags:"配置中心" summary:"绑定接入令牌的角色，绑定后不允许退回旧接入方式"`
+	Id        int64 `json:"id" v:"required|min:1"`
+	APIRoleId int64 `json:"apiRoleId" v:"required|min:1"`
+}
+type AccessKeyBindRoleRes = EmptyRes

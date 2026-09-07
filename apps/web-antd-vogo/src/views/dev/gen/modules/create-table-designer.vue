@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import { createGenTableApi, type GenApi, getGenSchemaListApi } from '#/api/dev/gen';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'CreateTableDesigner' });
@@ -270,6 +271,7 @@ defineExpose({
 onMounted(() => {
   loadSchemas();
 });
+useFieldAccess('dev:gen');
 </script>
 
 <template>
@@ -285,7 +287,7 @@ onMounted(() => {
 
     <a-form layout="vertical">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <a-form-item label="Schema" required>
+        <a-form-item label="Schema" required data-field="schemaName">
           <a-auto-complete
             v-model:value="formState.schemaName"
             :options="schemaSelectOptions"
@@ -294,13 +296,13 @@ onMounted(() => {
             "
           />
         </a-form-item>
-        <a-form-item :label="$t('dev.texts.tableName')" required>
+        <a-form-item :label="$t('dev.texts.tableName')" required data-field="tableName">
           <a-input
             v-model:value="formState.tableName"
             :placeholder="$t('dev.texts.forExampleCmsArticle')"
           />
         </a-form-item>
-        <a-form-item :label="$t('dev.texts.tableDescription')">
+        <a-form-item :label="$t('dev.texts.tableDescription')" data-field="tableComment">
           <a-input
             v-model:value="formState.tableComment"
             :placeholder="$t('dev.texts.forExampleArticle')"

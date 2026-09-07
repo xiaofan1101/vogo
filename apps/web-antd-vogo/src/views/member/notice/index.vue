@@ -18,6 +18,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -229,6 +230,8 @@ function handleListReset() {
   Object.assign(search, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('member:notice');
 </script>
 
 <template>
@@ -371,10 +374,14 @@ function handleListReset() {
         @ok="save"
       >
         <a-form :label-col="{ span: 5 }" :model="form">
-          <a-form-item :label="$t('operations.member.noticeTitleField')" required>
+          <a-form-item
+            :label="$t('operations.member.noticeTitleField')"
+            required
+            data-field="title"
+          >
             <a-input v-model:value="form.title" />
           </a-form-item>
-          <a-form-item :label="$t('operations.member.targetType')" required>
+          <a-form-item :label="$t('operations.member.targetType')" required data-field="targetType">
             <a-radio-group v-model:value="form.targetType" @change="form.targetIds = []">
               <a-radio value="all">{{ $t('operations.member.targetAll') }}</a-radio><a-radio value="groups">{{ $t('operations.member.targetGroups') }}</a-radio><a-radio value="members">
                 {{ $t('operations.member.targetMembers') }}
@@ -385,6 +392,7 @@ function handleListReset() {
             v-if="form.targetType !== 'all'"
             :label="$t('operations.member.targets')"
             required
+            data-field="targetIds"
           >
             <a-select
               v-model:value="form.targetIds"
@@ -393,17 +401,21 @@ function handleListReset() {
               option-filter-prop="label"
             />
           </a-form-item>
-          <a-form-item :label="$t('operations.member.markdownContent')" required>
+          <a-form-item
+            :label="$t('operations.member.markdownContent')"
+            required
+            data-field="content"
+          >
             <a-textarea v-model:value="form.content" :rows="12" />
           </a-form-item>
-          <a-form-item :label="$t('operations.common.status')">
+          <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status">
               <a-select-option :value="2">{{ $t('operations.member.draft') }}</a-select-option><a-select-option :value="1">
                 {{ $t('operations.member.published') }}
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')">
+          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" />
           </a-form-item>
         </a-form>

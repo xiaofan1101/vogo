@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -72,10 +73,10 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 		query := dbmodel.Public(ctx, dao.Tenant).As("t").
 			LeftJoin("public."+dao.TenantPackage.Table()+" tp", "tp.id=t.package_id AND tp.deleted_at IS NULL")
 		if req.Name != "" {
-			query = query.Where("t.name ILIKE ?", "%"+req.Name+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.Id != "" {
-			query = query.Where("t.id ILIKE ?", "%"+req.Id+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.id ILIKE ?"), "%"+req.Id+"%")
 		}
 		if req.PackageId != "" {
 			query = query.Where("t.package_id", req.PackageId)
@@ -87,7 +88,7 @@ func (s *sTenant) List(ctx context.Context, req *model.TenantListInput) (*model.
 			query = query.Where("t.schema_mode", req.SchemaMode)
 		}
 		if req.ContactName != "" {
-			query = query.Where("t.contact_name ILIKE ?", "%"+req.ContactName+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "t.contact_name ILIKE ?"), "%"+req.ContactName+"%")
 		}
 		return query
 	}
@@ -984,42 +985,50 @@ func (s *sTenant) RenewRecords(ctx context.Context, req *model.TenantRenewRecord
 
 // QuotaEdit 更新租户配额覆盖
 func (s *sTenant) QuotaEdit(ctx context.Context, req *model.TenantQuotaEditInput) error {
-	userId := bizctx.UserID(ctx)
-
-	for _, q := range req.Quotas {
-		if q.Value == nil {
-			// 删除覆盖（软删除）
-			quotaModel := dbmodel.Public(ctx, dao.TenantQuota).
-				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key})
-			if _, err := quotaModel.Data(do.TenantQuota{DeletedBy: userId}).Update(); err != nil {
+	return s.WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		policy, err := Role().CurrentFieldPolicy(ctx)
+		if err != nil {
+			return err
+		}
+		var existing []entity.TenantQuota
+		if err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Where(do.TenantQuota{TenantId: req.TenantId}).Order("id ASC").LockUpdate().Scan(&existing); err != nil && !isNoRowsError(err) {
+			return err
+		}
+		previous := map[string]*int64{}
+		for i := range existing {
+			previous[existing[i].QuotaKey] = &existing[i].QuotaValue
+		}
+		for _, quota := range req.Quotas {
+			if err := fieldpolicy.ValidateChanged(policy, "tenant:quota.quotaValue", quota.Value, previous[quota.Key]); err != nil {
 				return err
-			}
-			if _, err := quotaModel.Delete(); err != nil {
-				return err
-			}
-		} else {
-			// 尝试更新，如果不存在则插入
-			result, err := dbmodel.Public(ctx, dao.TenantQuota).
-				Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: q.Key}).
-				Data(do.TenantQuota{QuotaValue: *q.Value, UpdatedBy: userId}).
-				Update()
-			if err != nil {
-				return err
-			}
-			affected, _ := result.RowsAffected()
-			if affected == 0 {
-				id := fmt.Sprintf("%d", utility.GenID())
-				_, err = dbmodel.Public(ctx, dao.TenantQuota).Data(do.TenantQuota{
-					Id: id, TenantId: req.TenantId, QuotaKey: q.Key, QuotaValue: *q.Value, CreatedBy: userId,
-				}).Insert()
-				if err != nil {
-					return err
-				}
 			}
 		}
-	}
-	_ = Audit().RecordPlatform(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)
-	return nil
+		userID := bizctx.UserID(ctx)
+		for _, quota := range req.Quotas {
+			query := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Where(do.TenantQuota{TenantId: req.TenantId, QuotaKey: quota.Key})
+			if quota.Value == nil {
+				if _, err := query.Clone().Data(do.TenantQuota{DeletedBy: userID}).Update(); err != nil {
+					return err
+				}
+				if _, err := query.Delete(); err != nil {
+					return err
+				}
+			} else if previous[quota.Key] != nil {
+				if _, err := query.Data(do.TenantQuota{QuotaValue: *quota.Value, UpdatedBy: userID}).Update(); err != nil {
+					return err
+				}
+			} else {
+				if _, err := dbmodel.PublicTX(ctx, tx, dao.TenantQuota).Data(do.TenantQuota{
+					Id: fmt.Sprint(utility.GenID()), TenantId: req.TenantId, QuotaKey: quota.Key,
+					QuotaValue: *quota.Value, CreatedBy: userID,
+				}).Insert(); err != nil {
+					return err
+				}
+				previous[quota.Key] = quota.Value
+			}
+		}
+		return Audit().RecordPlatform(ctx, "tenant", "quota", req.TenantId, nil, req.Quotas)
+	})
 }
 
 // Stats 获取租户统计

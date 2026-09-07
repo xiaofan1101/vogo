@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -67,14 +68,14 @@ func runtimeEnvironmentList(ctx context.Context, source runtimeEnvironmentModelS
 		Where("e.tenant_id", tenantID).Where("e.deleted_at IS NULL").
 		Group("e.id,e.code,e.name,e.description,e.is_default,e.status,e.created_by,e.updated_by,e.created_at,e.updated_at")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where("e.code ILIKE ? OR e.name ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+		model = model.Where(fieldpolicy.KeywordSQL(ctx, "e.code ILIKE ? OR e.name ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%")
 	}
 	if status := strings.TrimSpace(input.Status); status != "" {
 		model = model.Where("e.status", status)
 	}
 	totalModel := source.Model(dao.AgentRuntimeEnvironment.Table()).Ctx(ctx).As("e").Where("e.tenant_id", tenantID).Where("e.deleted_at IS NULL")
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		totalModel = totalModel.Where("e.code ILIKE ? OR e.name ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+		totalModel = totalModel.Where(fieldpolicy.KeywordSQL(ctx, "e.code ILIKE ? OR e.name ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%")
 	}
 	if status := strings.TrimSpace(input.Status); status != "" {
 		totalModel = totalModel.Where("e.status", status)

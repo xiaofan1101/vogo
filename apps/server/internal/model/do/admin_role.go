@@ -19,6 +19,7 @@ type AdminRole struct {
 	Code             any         // 角色编码
 	DataScope        any         // 数据范围(1全部 2本部门 3部门及下级 4仅本人)
 	FieldPermissions *gjson.Json // 字段权限码数组
+	ApiPermissions   *gjson.Json // 显式开放 API 许可；不含后台菜单权限，不支持通配
 	ValidFrom        *gtime.Time // 角色生效时间
 	ValidUntil       *gtime.Time // 角色失效时间
 	Status           any         //

@@ -25,6 +25,7 @@ import { signAttachmentUrlApi } from '#/api/system/attachment';
 import { getTenantPackageListApi, type TenantPackageApi } from '#/api/tenant/package';
 import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TenantCommerce' });
@@ -469,6 +470,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('tenant:subscription');
 </script>
 
 <template>
@@ -481,7 +484,7 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline">
-        <a-form-item :label="$t('tenant.common.tenant')">
+        <a-form-item :label="$t('tenant.common.tenant')" data-field="tenantId" data-field-query>
           <a-select
             v-model:value="filters.tenantId"
             :style="{ width: '180px' }"
@@ -493,14 +496,14 @@ function handleDataViewChange() {
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('tenant.commerce.orderNo')">
+        <a-form-item :label="$t('tenant.commerce.orderNo')" data-field="orderNo" data-field-query>
           <a-input
             v-model:value="filters.orderNo"
             allow-clear
             :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
           />
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
+        <a-form-item :label="$t('tenant.common.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="filters.status"
             :style="{ width: '120px' }"
@@ -543,6 +546,7 @@ function handleDataViewChange() {
           <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
             <a-table
               :columns="orderColumns"
+              data-field-resource="tenant:order"
               :data-source="orders"
               :loading="loading"
               :pagination="{
@@ -625,6 +629,7 @@ function handleDataViewChange() {
             <a-table
               :scroll="{ x: 'max-content' }"
               :columns="subscriptionColumns"
+              data-field-resource="tenant:subscription"
               :data-source="subscriptions"
               :loading="loading"
               :pagination="false"
@@ -644,6 +649,7 @@ function handleDataViewChange() {
             <a-table
               :scroll="{ x: 'max-content' }"
               :columns="paymentColumns"
+              data-field-resource="tenant:payment"
               :data-source="payments"
               :loading="loading"
               :pagination="false"
@@ -660,6 +666,7 @@ function handleDataViewChange() {
             <a-table
               :scroll="{ x: 'max-content' }"
               :columns="refundColumns"
+              data-field-resource="tenant:refund"
               :data-source="refunds"
               :loading="loading"
               :pagination="false"
@@ -686,6 +693,7 @@ function handleDataViewChange() {
           <a-tab-pane key="invoices" :tab="$t('tenant.commerce.fileInvoice')">
             <a-table
               :columns="invoiceColumns"
+              data-field-resource="tenant:invoice"
               :data-source="invoices"
               :loading="loading"
               :pagination="false"
@@ -736,6 +744,7 @@ function handleDataViewChange() {
           <a-tab-pane key="contracts" :tab="$t('tenant.commerce.contracts')">
             <a-table
               :columns="contractColumns"
+              data-field-resource="tenant:contract"
               :data-source="contracts"
               :loading="loading"
               :pagination="false"

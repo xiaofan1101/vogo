@@ -18,6 +18,7 @@ import {
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -209,6 +210,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('agent-manager:node');
 </script>
 
 <template>
@@ -222,10 +225,18 @@ function handleDataViewChange() {
     <template #search>
       <div v-access:code="'agent-manager:node:list'" class="flex flex-wrap items-center gap-2">
         <a-form layout="inline">
-          <a-form-item :label="$t('agent-manager.common.keyword')">
+          <a-form-item
+            :label="$t('agent-manager.common.keyword')"
+            data-field="keyword"
+            data-field-query
+          >
             <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.common.environment')">
+          <a-form-item
+            :label="$t('agent-manager.common.environment')"
+            data-field="environmentId"
+            data-field-query
+          >
             <a-select
               v-model:value="filters.environmentId"
               :options="environmentOptions"
@@ -233,7 +244,11 @@ function handleDataViewChange() {
               style="width: 230px"
             />
           </a-form-item>
-          <a-form-item :label="$t('agent-manager.common.status')">
+          <a-form-item
+            :label="$t('agent-manager.common.status')"
+            data-field="status"
+            data-field-query
+          >
             <a-select
               v-model:value="filters.status"
               :options="

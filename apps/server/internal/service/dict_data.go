@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -39,14 +40,14 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 			model = model.Where("dict_type", req.DictType)
 		}
 		if req.Label != "" {
-			model = model.Where("label ILIKE ?", "%"+req.Label+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "label ILIKE ?"), "%"+req.Label+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
 		}
 		model = createdRange.apply(model, "created_at")
 		if req.Value != "" {
-			model = model.Where("value ILIKE ?", "%"+strings.TrimSpace(req.Value)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "value ILIKE ?"), "%"+strings.TrimSpace(req.Value)+"%")
 		}
 		return model
 	}

@@ -27,6 +27,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -492,6 +493,8 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('member:tenant-member');
 </script>
 
 <template>
@@ -503,14 +506,14 @@ function handleListReset() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
-        <a-form-item :label="$t('member.list.keyword')">
+        <a-form-item :label="$t('member.list.keyword')" data-field="keyword" data-field-query>
           <a-input
             v-model:value="searchForm.keyword"
             allow-clear
             :placeholder="$t('member.list.keywordPlaceholder')"
           />
         </a-form-item>
-        <a-form-item :label="$t('member.common.status')">
+        <a-form-item :label="$t('member.common.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             allow-clear
@@ -521,7 +524,11 @@ function handleListReset() {
             <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('operations.member.groupName')">
+        <a-form-item
+          :label="$t('operations.member.groupName')"
+          data-field="groupId"
+          data-field-query
+        >
           <a-select
             v-model:value="searchForm.groupId"
             allow-clear
@@ -707,7 +714,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.username')" required>
+              <a-form-item :label="$t('member.list.username')" required data-field="username">
                 <a-input
                   v-model:value="form.username"
                   :placeholder="$t('member.list.validateAccount')"
@@ -715,7 +722,11 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.password')" :required="!selectedMember">
+              <a-form-item
+                :label="$t('member.list.password')"
+                :required="!selectedMember"
+                data-field="password"
+              >
                 <a-input-password
                   v-model:value="form.password"
                   :placeholder="$t('member.list.passwordEditPlaceholder')"
@@ -723,7 +734,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.common.status')">
+              <a-form-item :label="$t('member.common.status')" data-field="status">
                 <a-radio-group v-model:value="form.status">
                   <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
                   <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>
@@ -735,7 +746,7 @@ function handleListReset() {
           <a-divider orientation="left" plain>{{ $t('member.list.basicProfile') }}</a-divider>
           <a-row :gutter="16">
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.nickname')">
+              <a-form-item :label="$t('member.list.nickname')" data-field="nickname">
                 <a-input
                   v-model:value="form.nickname"
                   allow-clear
@@ -744,7 +755,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.realName')">
+              <a-form-item :label="$t('member.list.realName')" data-field="realName">
                 <a-input
                   v-model:value="form.realName"
                   allow-clear
@@ -753,7 +764,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.gender')">
+              <a-form-item :label="$t('member.list.gender')" data-field="gender">
                 <a-radio-group v-model:value="form.gender">
                   <a-radio :value="0">{{ $t('member.gender.unknown') }}</a-radio>
                   <a-radio :value="1">{{ $t('member.gender.male') }}</a-radio>
@@ -762,7 +773,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.birthday')">
+              <a-form-item :label="$t('member.list.birthday')" data-field="birthday">
                 <a-date-picker
                   v-model:value="form.birthday"
                   :presets="datePickerPresets"
@@ -773,7 +784,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.phone')">
+              <a-form-item :label="$t('member.list.phone')" data-field="phone">
                 <a-input
                   v-model:value="form.phone"
                   allow-clear
@@ -782,7 +793,7 @@ function handleListReset() {
               </a-form-item>
             </a-col>
             <a-col :span="12" :xs="24" :sm="12">
-              <a-form-item :label="$t('member.list.email')">
+              <a-form-item :label="$t('member.list.email')" data-field="email">
                 <a-input
                   v-model:value="form.email"
                   allow-clear
@@ -825,7 +836,7 @@ function handleListReset() {
           </a-row>
 
           <a-divider orientation="left" plain>{{ $t('member.list.memberAttributes') }}</a-divider>
-          <a-form-item :label="$t('member.list.level')">
+          <a-form-item :label="$t('member.list.level')" data-field="levelId">
             <a-select
               v-model:value="form.levelId"
               allow-clear
@@ -841,7 +852,7 @@ function handleListReset() {
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.member.groupName')">
+          <a-form-item :label="$t('operations.member.groupName')" data-field="groupId">
             <a-select
               v-model:value="form.groupId"
               allow-clear
@@ -852,7 +863,7 @@ function handleListReset() {
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('member.list.remark')">
+          <a-form-item :label="$t('member.list.remark')" data-field="remark">
             <a-textarea
               v-model:value="form.remark"
               :maxlength="500"

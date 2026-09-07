@@ -19,6 +19,7 @@ import {
   previewGenCodeApi,
 } from '#/api/dev/gen';
 import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 import CreateTableDesigner from './modules/create-table-designer.vue';
@@ -562,6 +563,7 @@ async function handleExecute() {
 onMounted(() => {
   loadInitialData();
 });
+useFieldAccess('dev:gen');
 </script>
 
 <template>
@@ -635,10 +637,10 @@ onMounted(() => {
           <a-form :label-col="{ flex: '90px' }" label-align="left" layout="horizontal">
             <a-divider orientation="left">{{ $t('dev.texts.basicConfiguration') }}</a-divider>
             <div class="grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-4">
-              <a-form-item :label="$t('dev.texts.generationType')" required>
+              <a-form-item :label="$t('dev.texts.generationType')" required data-field="genType">
                 <a-select v-model:value="formData.genType" :options="selects.genTypes" />
               </a-form-item>
-              <a-form-item :label="$t('dev.texts.entityName')" required>
+              <a-form-item :label="$t('dev.texts.entityName')" required data-field="varName">
                 <a-input
                   v-model:value="formData.varName"
                   :placeholder="$t('dev.texts.forExampleCmsarticle')"
@@ -647,25 +649,25 @@ onMounted(() => {
               <a-form-item :label="$t('dev.texts.database')">
                 <a-input value="default" disabled />
               </a-form-item>
-              <a-form-item :label="$t('dev.texts.databaseTable2')">
+              <a-form-item :label="$t('dev.texts.databaseTable2')" data-field="tableName">
                 <a-input v-model:value="formData.tableName" disabled />
               </a-form-item>
-              <a-form-item label="Schema">
+              <a-form-item label="Schema" data-field="schemaName">
                 <a-input v-model:value="formData.schemaName" disabled />
               </a-form-item>
-              <a-form-item :label="$t('dev.texts.tableDescription')">
+              <a-form-item :label="$t('dev.texts.tableDescription')" data-field="tableComment">
                 <a-input
                   v-model:value="formData.tableComment"
                   :placeholder="$t('dev.texts.forExampleArticle')"
                 />
               </a-form-item>
-              <a-form-item :label="$t('dev.texts.moduleName')" required>
+              <a-form-item :label="$t('dev.texts.moduleName')" required data-field="moduleName">
                 <a-input
                   v-model:value="formData.moduleName"
                   :placeholder="$t('dev.texts.forExampleCms')"
                 />
               </a-form-item>
-              <a-form-item :label="$t('dev.texts.businessName')" required>
+              <a-form-item :label="$t('dev.texts.businessName')" required data-field="businessName">
                 <a-input
                   v-model:value="formData.businessName"
                   :placeholder="$t('dev.texts.forExampleArticle')"

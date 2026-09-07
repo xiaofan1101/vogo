@@ -304,10 +304,10 @@ async function submit() {
                 :options="environmentOptions"
               />
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.description')">
+            <a-form-item :label="$t('task-center.jobs.description')" data-field="description">
               <a-textarea v-model:value="formState.description" :rows="3" />
             </a-form-item>
-            <a-form-item :label="$t('task-center.common.status')">
+            <a-form-item :label="$t('task-center.common.status')" data-field="enabled">
               <a-switch
                 v-model:checked="formState.enabled"
                 :checked-children="$t('task-center.jobs.enabled')"
@@ -317,25 +317,27 @@ async function submit() {
           </a-tab-pane>
 
           <a-tab-pane key="schedule" :tab="$t('task-center.editor.schedule')">
-            <a-form-item :label="$t('task-center.jobs.scheduleType')">
+            <a-form-item :label="$t('task-center.jobs.scheduleType')" data-field="triggerType">
               <a-select v-model:value="formState.triggerType" :options="scheduleOptions" />
             </a-form-item>
             <a-form-item
               v-if="formState.triggerType === 'cron'"
               :label="$t('task-center.jobs.cronExpression')"
+              data-field="cronExpression"
             >
               <a-input v-model:value="formState.cronExpression" placeholder="0 */5 * * * *" />
             </a-form-item>
             <a-form-item
               v-if="['fixed_delay', 'fixed_interval'].includes(formState.triggerType)"
               :label="$t('task-center.jobs.intervalSeconds')"
+              data-field="intervalSeconds"
             >
               <a-input-number v-model:value="formState.intervalSeconds" :min="1" class="w-full" />
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.timezone')">
+            <a-form-item :label="$t('task-center.jobs.timezone')" data-field="timezone">
               <a-input v-model:value="formState.timezone" />
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.misfirePolicy')">
+            <a-form-item :label="$t('task-center.jobs.misfirePolicy')" data-field="misfirePolicy">
               <a-select
                 v-model:value="formState.misfirePolicy"
                 :options="[
@@ -345,13 +347,16 @@ async function submit() {
                 ]"
               />
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.apiTrigger')">
+            <a-form-item :label="$t('task-center.jobs.apiTrigger')" data-field="apiTriggerEnabled">
               <a-switch v-model:checked="formState.apiTriggerEnabled" />
+              <p class="mt-2 text-sm text-muted-foreground">
+                {{ $t('api-management.jobTriggerHint') }}
+              </p>
             </a-form-item>
           </a-tab-pane>
 
           <a-tab-pane key="execution" :tab="$t('task-center.editor.execution')">
-            <a-form-item :label="$t('task-center.jobs.handlerType')">
+            <a-form-item :label="$t('task-center.jobs.handlerType')" data-field="handlerType">
               <a-select v-model:value="formState.handlerType" :options="handlerOptions" />
             </a-form-item>
             <a-alert
@@ -368,16 +373,16 @@ async function submit() {
               show-icon
               type="warning"
             />
-            <a-form-item :label="$t('task-center.jobs.parameters')">
+            <a-form-item :label="$t('task-center.jobs.parameters')" data-field="handlerParams">
               <a-textarea v-model:value="handlerParamsText" :rows="4" placeholder="{}" />
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.agentSelector')">
+            <a-form-item :label="$t('task-center.jobs.agentSelector')" data-field="agentSelector">
               <a-textarea v-model:value="agentSelectorText" :rows="3" placeholder="{}" />
               <div class="text-xs text-muted-foreground">
                 {{ $t('task-center.jobs.agentSelectorHint') }}
               </div>
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.routeStrategy')">
+            <a-form-item :label="$t('task-center.jobs.routeStrategy')" data-field="routeStrategy">
               <a-select
                 v-model:value="formState.routeStrategy"
                 :options="
@@ -397,7 +402,7 @@ async function submit() {
                 "
               />
             </a-form-item>
-            <a-form-item :label="$t('task-center.jobs.blockStrategy')">
+            <a-form-item :label="$t('task-center.jobs.blockStrategy')" data-field="blockStrategy">
               <a-select
                 v-model:value="formState.blockStrategy"
                 :options="
@@ -410,7 +415,11 @@ async function submit() {
             </a-form-item>
             <a-row :gutter="16">
               <a-col :span="12">
-                <a-form-item :label="$t('task-center.jobs.shardCount')" :label-col="{ span: 12 }">
+                <a-form-item
+                  :label="$t('task-center.jobs.shardCount')"
+                  :label-col="{ span: 12 }"
+                  data-field="shardCount"
+                >
                   <a-input-number v-model:value="formState.shardCount" :min="1" />
                 </a-form-item>
               </a-col>
@@ -418,6 +427,7 @@ async function submit() {
                 <a-form-item
                   :label="$t('task-center.jobs.maxConcurrency')"
                   :label-col="{ span: 12 }"
+                  data-field="maxConcurrency"
                 >
                   <a-input-number v-model:value="formState.maxConcurrency" :min="1" />
                 </a-form-item>
@@ -431,17 +441,25 @@ async function submit() {
                 <a-form-item
                   :label="$t('task-center.jobs.timeoutSeconds')"
                   :label-col="{ span: 12 }"
+                  data-field="timeoutSeconds"
                 >
                   <a-input-number v-model:value="formState.timeoutSeconds" :min="1" />
                 </a-form-item>
               </a-col>
               <a-col :span="12">
-                <a-form-item :label="$t('task-center.jobs.retryCount')" :label-col="{ span: 12 }">
+                <a-form-item
+                  :label="$t('task-center.jobs.retryCount')"
+                  :label-col="{ span: 12 }"
+                  data-field="retryCount"
+                >
                   <a-input-number v-model:value="formState.retryCount" :min="0" />
                 </a-form-item>
               </a-col>
             </a-row>
-            <a-form-item :label="$t('task-center.jobs.retryInterval')">
+            <a-form-item
+              :label="$t('task-center.jobs.retryInterval')"
+              data-field="retryIntervalSeconds"
+            >
               <a-input-number
                 v-model:value="formState.retryIntervalSeconds"
                 :min="1"

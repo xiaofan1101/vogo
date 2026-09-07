@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'TableStatusSwitch' });
@@ -17,9 +18,15 @@ const props = withDefaults(
 );
 
 const loading = ref(false);
+const fieldAccess = useFieldAccess();
 
 async function handleChange(checked: boolean) {
-  if (loading.value || props.disabled || checked === props.checked) {
+  if (
+    loading.value ||
+    props.disabled ||
+    !fieldAccess.canEdit('status') ||
+    checked === props.checked
+  ) {
     return;
   }
 
@@ -38,7 +45,7 @@ async function handleChange(checked: boolean) {
   <a-switch
     :checked="checked"
     :checked-children="$t('operations.common.enabled')"
-    :disabled="disabled"
+    :disabled="disabled || !fieldAccess.canEdit('status')"
     :loading="loading"
     size="small"
     :un-checked-children="$t('operations.common.disabled')"

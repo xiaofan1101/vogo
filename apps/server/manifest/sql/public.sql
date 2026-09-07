@@ -897,3 +897,18 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO vogo_app;
 
 COMMIT;
+
+-- BEGIN OPEN API MANAGEMENT
+-- Global lookup only; no secrets or business payloads are stored here.
+CREATE TABLE public.open_api_access_locator (
+    key_id varchar(64) PRIMARY KEY,
+    kind varchar(16) NOT NULL CHECK (kind IN ('token','public')),
+    tenant_id varchar(64) NOT NULL,
+    record_id bigint NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tenant_id, kind, record_id)
+);
+COMMENT ON TABLE public.open_api_access_locator IS '开放接口定位；与对应租户 Token 或注册记录事务同步，孤儿拒绝访问';
+COMMENT ON COLUMN public.open_api_access_locator.record_id IS 'kind 指定的同租户主记录强引用；创建删除在同一事务，无外键';
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.open_api_access_locator TO vogo_app;
+-- END OPEN API MANAGEMENT

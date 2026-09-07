@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -31,7 +32,7 @@ func (s *Service) AlertRuleList(ctx context.Context, input jobmodel.AlertRuleLis
 		return nil, err
 	}
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where("r.name ILIKE ?", "%"+keyword+"%")
+		model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.name ILIKE ?"), "%"+keyword+"%")
 	}
 	if input.JobId > 0 {
 		model = model.Where("r.job_id", input.JobId)

@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -288,7 +289,7 @@ func (s *sAttachment) List(ctx context.Context, input *model.AttachmentListInput
 			LeftJoin("admin_user creator", "creator.id = a.created_by AND creator.tenant_id = a.tenant_id AND creator.deleted_at IS NULL").
 			Where("a.tenant_id", tenantId)
 		if input.Name != "" {
-			model = model.Where("a.name ILIKE ?", "%"+input.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "a.name ILIKE ?"), "%"+input.Name+"%")
 		}
 		if input.Ext != "" {
 			model = model.Where("a.ext", input.Ext)
@@ -676,6 +677,15 @@ func (s *sAttachment) loadAuthorizedAttachmentSignTargetTx(ctx context.Context, 
 	}
 	if err := checkCreatorAccess(ctx, tx, "sys_attachment", "a", id); err != nil {
 		return attachmentSignTarget{}, err
+	}
+	if tx != nil {
+		count, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{TenantId: tenantId, AttachmentId: id}).Count()
+		if err != nil {
+			return attachmentSignTarget{}, err
+		}
+		if count > 0 {
+			return attachmentSignTarget{}, fieldpolicy.Denied()
+		}
 	}
 	return s.loadAttachmentSignTargetTx(ctx, tx, tenantId, id)
 }

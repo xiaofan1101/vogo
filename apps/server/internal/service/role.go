@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
-	"github.com/gogf/gf/v2/encoding/gjson"
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/os/gtime"
@@ -117,14 +117,14 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 			As("r").
 			Where("r.tenant_id", tenantId)
 		if req.Name != "" {
-			model = model.Where("r.name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("r.status", req.Status)
 		}
 		model = createdRange.apply(model, "r.created_at")
 		if req.Code != "" {
-			model = model.Where("r.code ILIKE ?", "%"+strings.TrimSpace(req.Code)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "r.code ILIKE ?"), "%"+strings.TrimSpace(req.Code)+"%")
 		}
 		if req.DataScope > 0 {
 			model = model.Where("r.data_scope", req.DataScope)
@@ -141,7 +141,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 	offset := (req.Page - 1) * req.PageSize
 	var result []model.RoleItem
 	if err := buildModel().
-		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at").
+		Fields("r.id, r.name, r.code, r.is_builtin, r.data_scope, r.field_permissions, r.api_permissions, r.valid_from, r.valid_until, r.status, r.sort, r.remark, r.created_by, r.updated_by, r.created_at, r.updated_at").
 		Order("r.sort ASC, r.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&result); err != nil {
@@ -183,9 +183,13 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	if err := validateRoleValidityWindow(validFrom, validUntil); err != nil {
 		return err
 	}
+	if err := validateOpenAPIPermissions(req.APIPermissions); err != nil {
+		return err
+	}
 	if err := validateFieldPermissionCodes(req.FieldPermissions); err != nil {
 		return err
 	}
+	req.FieldPermissions = fieldpolicy.NormalizeCodes(req.FieldPermissions)
 
 	if err := ensureRoleDataScopeAssignable(ctx, req.DataScope, req.DeptIds); err != nil {
 		return err
@@ -200,6 +204,41 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 	}
 
 	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		var before *model.RolePermissionSnapshot
+		if req.Id > 0 {
+			var err error
+			before, err = loadRolePermissionSnapshotTx(ctx, tx, tenantId, req.Id, true)
+			if err != nil {
+				return err
+			}
+			if req.Version != "" && req.Version != before.Version {
+				return permissionConflict()
+			}
+		}
+		if req.APIPermissions != nil {
+			if err := validateNewManagedAPIGrants(ctx, tx, before, req.APIPermissions); err != nil {
+				return err
+			}
+		}
+		if req.MenuIds != nil {
+			var err error
+			req.MenuIds, err = normalizeRoleMenuIdsTx(ctx, tx, tenantId, req.MenuIds)
+			if err != nil {
+				return err
+			}
+		}
+		if req.CatalogVersion != "" || req.FieldPermissions != nil || req.APIPermissions != nil || req.MenuIds != nil {
+			catalog, err := rolePermissionCatalogTx(ctx, tx, tenantId)
+			if err != nil {
+				return err
+			}
+			if req.CatalogVersion != "" && catalog.CatalogVersion != req.CatalogVersion {
+				return permissionConflict()
+			}
+			if err := validateWorkspaceGrants(catalog, before, req); err != nil {
+				return err
+			}
+		}
 		if req.MenuIds != nil {
 			if err := ensureTenantMenuIdsAssignableTx(ctx, tx, tenantId, req.MenuIds); err != nil {
 				return err
@@ -217,6 +256,19 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 			if err != nil {
 				return err
 			}
+			if current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin {
+				ids, err := roleIdsForUserTx(ctx, tx, tenantId, userId)
+				if err != nil {
+					return err
+				}
+				codes, err := roleCodesForIdsTx(ctx, tx, tenantId, ids)
+				if err != nil {
+					return err
+				}
+				if !hasPlatformSuperRoleCode(tenantId, codes) {
+					return fieldPermissionInputError("只有平台超级管理员可以配置该角色")
+				}
+			}
 			if err = validateRoleUpdate(current, req.Code, req.DataScope, req.Status, req.ValidFrom, req.ValidUntil); err != nil {
 				return err
 			}
@@ -230,7 +282,8 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 					Name:             req.Name,
 					Code:             req.Code,
 					DataScope:        req.DataScope,
-					FieldPermissions: gjson.New(req.FieldPermissions),
+					FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
+					ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
 					Status:           req.Status,
 					Sort:             req.Sort,
 					Remark:           req.Remark,
@@ -260,7 +313,8 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				Name:             req.Name,
 				Code:             req.Code,
 				DataScope:        req.DataScope,
-				FieldPermissions: gjson.New(req.FieldPermissions),
+				FieldPermissions: optionalPermissionJSON(req.FieldPermissions),
+				ApiPermissions:   optionalPermissionJSON(req.APIPermissions),
 				ValidFrom:        req.ValidFrom,
 				ValidUntil:       req.ValidUntil,
 				Status:           req.Status,
@@ -294,11 +348,18 @@ func (s *sRole) Edit(ctx context.Context, req *model.RoleEditInput) error {
 				return err
 			}
 		}
+		if req.CatalogVersion != "" {
+			after, err := loadRolePermissionSnapshotTx(ctx, tx, tenantId, roleId, false)
+			if err != nil {
+				return err
+			}
+			return recordRolePermissionAuditTx(ctx, tx, before, after)
+		}
 		return nil
 	})
 }
 
-// CurrentFieldPermissions returns the sensitive user fields visible to the current operator.
+// CurrentFieldPermissions merges the current operator's effective role field rules.
 func (s *sRole) CurrentFieldPermissions(ctx context.Context) (fieldPermissionSet, error) {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
@@ -399,6 +460,19 @@ func (s *sRole) SetStatus(ctx context.Context, ids []int64, status int) error {
 			current, err := loadRoleProtectionStateTx(ctx, tx, tenantId, id)
 			if err != nil {
 				return err
+			}
+			if current.TenantId == consts.DefaultTenantId && current.Code == consts.RoleCodePlatformSuperAdmin {
+				ids, err := roleIdsForUserTx(ctx, tx, tenantId, userId)
+				if err != nil {
+					return err
+				}
+				codes, err := roleCodesForIdsTx(ctx, tx, tenantId, ids)
+				if err != nil {
+					return err
+				}
+				if !hasPlatformSuperRoleCode(tenantId, codes) {
+					return fieldPermissionInputError("只有平台超级管理员可以配置该角色")
+				}
 			}
 			if err = validateRoleUpdate(current, current.Code, current.DataScope, status, current.ValidFrom, current.ValidUntil); err != nil {
 				return err

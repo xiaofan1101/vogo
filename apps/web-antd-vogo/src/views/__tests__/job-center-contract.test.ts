@@ -102,7 +102,7 @@ describe('job center frontend contract', () => {
       'job-center:job:delete',
       'job-center:job:status',
       'job-center:job:trigger',
-      'job-center:job:credential',
+      'open-api:token:list',
     ]) {
       expect(jobs).toContain(`v-access:code="'${code}'"`);
     }
@@ -186,9 +186,12 @@ describe('job center frontend contract', () => {
   it('provides complete API trigger instructions and execution filters', () => {
     const jobs = source('src/views/task-center/jobs/index.vue');
     const executions = source('src/views/task-center/executions/index.vue');
-    expect(jobs).toContain('credentialCurl');
-    expect(jobs).toContain('/job/trigger');
-    expect(jobs).toContain('requestId');
+    expect(jobs).toContain('/api-management/tokens');
+    expect(jobs).not.toContain('getJobApiCredentialApi');
+    const apiManagement = source('src/views/api-management/index.vue');
+    expect(apiManagement).toContain("detail.code === 'openapi:job:trigger'");
+    expect(apiManagement).toContain('requestId');
+    expect(apiManagement).toContain('Authorization: Bearer');
     expect(executions).toContain('filters.triggerType');
     expect(executions).toContain('startedRange');
     expect(executions).toContain('startedFrom');

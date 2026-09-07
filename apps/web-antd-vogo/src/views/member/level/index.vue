@@ -14,6 +14,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -170,6 +171,8 @@ function handleListReset() {
   Object.assign(searchForm, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('member:level');
 </script>
 
 <template>
@@ -181,10 +184,10 @@ function handleListReset() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
-        <a-form-item :label="$t('listFilter.keyword')">
+        <a-form-item :label="$t('listFilter.keyword')" data-field="keyword" data-field-query>
           <a-input v-model:value="searchForm.keyword" allow-clear />
         </a-form-item>
-        <a-form-item :label="$t('listFilter.status')">
+        <a-form-item :label="$t('listFilter.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             allow-clear
@@ -266,16 +269,16 @@ function handleListReset() {
         @ok="handleSave"
       >
         <a-form :model="form" layout="vertical">
-          <a-form-item :label="$t('member.level.name')" required>
+          <a-form-item :label="$t('member.level.name')" required data-field="name">
             <a-input v-model:value="form.name" />
           </a-form-item>
-          <a-form-item :label="$t('member.level.code')" required>
+          <a-form-item :label="$t('member.level.code')" required data-field="code">
             <a-input v-model:value="form.code" />
           </a-form-item>
-          <a-form-item :label="$t('member.level.minPoints')">
+          <a-form-item :label="$t('member.level.minPoints')" data-field="pointsMin">
             <a-input-number v-model:value="form.pointsMin" class="w-full" :min="0" />
           </a-form-item>
-          <a-form-item :label="$t('member.level.discount')">
+          <a-form-item :label="$t('member.level.discount')" data-field="discount">
             <a-input-number
               v-model:value="form.discount"
               class="w-full"
@@ -284,7 +287,7 @@ function handleListReset() {
               :step="0.01"
             />
           </a-form-item>
-          <a-form-item :label="$t('member.common.status')">
+          <a-form-item :label="$t('member.common.status')" data-field="status">
             <a-radio-group v-model:value="form.status">
               <a-radio :value="1">{{ $t('member.common.enabled') }}</a-radio>
               <a-radio :value="2">{{ $t('member.common.disabled') }}</a-radio>

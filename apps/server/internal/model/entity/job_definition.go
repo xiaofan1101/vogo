@@ -37,6 +37,7 @@ type JobDefinition struct {
 	ApiTriggerEnabled    bool        `json:"api_trigger_enabled"    orm:"api_trigger_enabled"    description:""`
 	ApiTokenId           string      `json:"api_token_id"           orm:"api_token_id"           description:""`
 	ApiTokenHash         string      `json:"api_token_hash"         orm:"api_token_hash"         description:"API 触发 Bearer token 的 SHA-256 哈希，不保存明文凭证"`
+	ApiRoleId            int64       `json:"api_role_id"            orm:"api_role_id"            description:"同租户 API 权限角色引用；失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容"`
 	Status               string      `json:"status"                 orm:"status"                 description:""`
 	Version              int64       `json:"version"                orm:"version"                description:""`
 	LastTriggeredAt      *gtime.Time `json:"last_triggered_at"      orm:"last_triggered_at"      description:""`

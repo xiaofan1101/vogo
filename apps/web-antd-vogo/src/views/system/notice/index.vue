@@ -13,6 +13,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -173,6 +174,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('system:notice');
 </script>
 
 <template>
@@ -184,14 +187,14 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleSearch">
-        <a-form-item :label="$t('system.texts.title')">
+        <a-form-item :label="$t('system.texts.title')" data-field="title" data-field-query>
           <a-input
             v-model:value="searchForm.title"
             allow-clear
             :placeholder="$t('system.texts.enterATitle')"
           />
         </a-form-item>
-        <a-form-item :label="$t('system.texts.type')">
+        <a-form-item :label="$t('system.texts.type')" data-field="type" data-field-query>
           <a-select
             v-model:value="searchForm.type"
             :style="{ width: '120px' }"
@@ -202,7 +205,7 @@ function handleDataViewChange() {
             <a-select-option :value="2">{{ $t('system.texts.announcement') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
+        <a-form-item :label="$t('system.texts.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"

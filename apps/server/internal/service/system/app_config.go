@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -38,7 +39,7 @@ func (s *sAppConfig) List(ctx context.Context, in model.AppConfigListInput) (*mo
 	buildModel := func() *gdb.Model {
 		model := dao.AppConfig.Ctx(ctx).Where("LEFT(LOWER(config_key), ?) <> ?", internalAppConfigPrefixLength, internalAppConfigPrefix)
 		if in.ConfigKey != "" {
-			model = model.Where("config_key ILIKE ?", "%"+in.ConfigKey+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "config_key ILIKE ?"), "%"+in.ConfigKey+"%")
 		}
 		return model
 	}

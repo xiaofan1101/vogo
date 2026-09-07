@@ -11,16 +11,16 @@ describe('system role data scope', () => {
   it('exposes department data scope in role edit form', () => {
     const apiSource = readSource('../../api/system/role.ts');
     const editSource = readSource('../system/role/edit.vue');
+    const dataSource = readSource('../system/role/data-permissions.vue');
 
     expect(apiSource).toContain('dataScope?: number');
     expect(editSource).toContain('dataScope');
-    expect(editSource).toContain("$t('system.texts.dataScope')");
-    expect(editSource).toContain("$t('system.texts.thisDepartmentAndItsSubdepartments')");
-    expect(editSource).toContain("$t('system.texts.selfOnly')");
-    expect(editSource).toContain("$t('system.texts.visibleDepartments')");
-    expect(editSource).toContain(
-      "$t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')",
-    );
+    expect(editSource).toContain('<DataPermissions');
+    expect(dataSource).toContain('normalizeDepartments');
+    expect(dataSource).toContain("text('extraDepartmentsRule')");
+    expect(dataSource).toContain("text('allPreservesExtra')");
+    expect(dataSource).toContain('previewRoleScopeApi');
+    expect(dataSource).toContain("text('currentNotDraft')");
     expect(apiSource).toContain('deptIds?: string[]');
   });
 

@@ -109,7 +109,7 @@ describe('date picker presets', () => {
 
   it('connects every application date picker to the matching shared presets', () => {
     const expectedPresetBindings: Record<string, [string, number]> = {
-      'views/config-center/access/index.vue': ['datePickerPresets', 1],
+      'views/api-management/index.vue': ['datePickerPresets', 1],
       'views/member/list/index.vue': ['datePickerPresets', 1],
       'views/monitor/alert-rule/index.vue': ['datePickerPresets', 1],
       'views/system/role/edit.vue': ['futureDateRangePresets', 1],

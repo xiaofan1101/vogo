@@ -19,11 +19,7 @@ type cJob struct{}
 
 func (c *cJob) Trigger(ctx context.Context, req *v1.TriggerReq) (*v1.TriggerRes, error) {
 	service := jobcenterService.JobCenter()
-	bearer, err := requiredBearerToken(ghttp.RequestFromCtx(ctx))
-	if err != nil {
-		return nil, err
-	}
-	identity, err := service.AuthenticateTrigger(ctx, bearer)
+	identity, err := service.ManagedTrigger(ctx)
 	if err != nil {
 		return nil, err
 	}

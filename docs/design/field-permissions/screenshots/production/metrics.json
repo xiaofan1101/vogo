@@ -1,0 +1,866 @@
+[
+  {
+    "name": "fields-desktop-light",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": " ",
+    "width": 1440
+  },
+  {
+    "name": "data-desktop-light",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": " ",
+    "width": 1440
+  },
+  {
+    "name": "api-desktop-light",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 659.5703125,
+        "text": "API 权限"
+      }
+    ],
+    "theme": " ",
+    "width": 1440
+  },
+  {
+    "name": "functions-desktop-light",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": " ",
+    "width": 1440
+  },
+  {
+    "name": "functions-desktop-dark",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "name": "fields-desktop-dark",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "name": "data-desktop-dark",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "name": "api-desktop-dark",
+    "backIcon": {
+      "bottom": 165.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 151.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 151.7109375
+    },
+    "documentWidth": 1440,
+    "footer": {
+      "bottom": 863,
+      "height": 75.28125,
+      "left": 241,
+      "right": 1408,
+      "top": 787.71875,
+      "width": 1167,
+      "x": 241,
+      "y": 787.71875
+    },
+    "height": 900,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 659.5703125,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 1440
+  },
+  {
+    "name": "fields-mobile-dark",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.6796875,
+        "right": 141.6796875,
+        "text": "功能权限"
+      },
+      {
+        "left": 164.3515625,
+        "right": 212.3515625,
+        "text": "数据权限"
+      },
+      {
+        "left": 235.03125,
+        "right": 283.03125,
+        "text": "字段权限"
+      },
+      {
+        "left": 305.703125,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "name": "fields-mobile-light",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.6796875,
+        "right": 141.6796875,
+        "text": "功能权限"
+      },
+      {
+        "left": 164.3515625,
+        "right": 212.3515625,
+        "text": "数据权限"
+      },
+      {
+        "left": 235.03125,
+        "right": 283.03125,
+        "text": "字段权限"
+      },
+      {
+        "left": 305.703125,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "",
+    "width": 390
+  },
+  {
+    "name": "functions-mobile-light",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.6796875,
+        "right": 141.6796875,
+        "text": "功能权限"
+      },
+      {
+        "left": 164.3515625,
+        "right": 212.3515625,
+        "text": "数据权限"
+      },
+      {
+        "left": 235.03125,
+        "right": 283.03125,
+        "text": "字段权限"
+      },
+      {
+        "left": 305.703125,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "",
+    "width": 390
+  },
+  {
+    "name": "api-mobile-light",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.4296875,
+        "right": 141.4296875,
+        "text": "功能权限"
+      },
+      {
+        "left": 163.859375,
+        "right": 211.859375,
+        "text": "数据权限"
+      },
+      {
+        "left": 234.28125,
+        "right": 282.28125,
+        "text": "字段权限"
+      },
+      {
+        "left": 304.7109375,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "",
+    "width": 390
+  },
+  {
+    "name": "api-mobile-dark",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.4296875,
+        "right": 141.4296875,
+        "text": "功能权限"
+      },
+      {
+        "left": 163.859375,
+        "right": 211.859375,
+        "text": "数据权限"
+      },
+      {
+        "left": 234.28125,
+        "right": 282.28125,
+        "text": "字段权限"
+      },
+      {
+        "left": 304.7109375,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "name": "data-mobile-dark",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.6796875,
+        "right": 141.6796875,
+        "text": "功能权限"
+      },
+      {
+        "left": 164.3515625,
+        "right": 212.3515625,
+        "text": "数据权限"
+      },
+      {
+        "left": 235.03125,
+        "right": 283.03125,
+        "text": "字段权限"
+      },
+      {
+        "left": 305.703125,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 390
+  },
+  {
+    "name": "data-mobile-light",
+    "backIcon": {
+      "bottom": 139.3515625,
+      "height": 14,
+      "left": 32,
+      "right": 46,
+      "top": 125.3515625,
+      "width": 14,
+      "x": 32,
+      "y": 125.3515625
+    },
+    "documentWidth": 390,
+    "footer": {
+      "bottom": 821,
+      "height": 87,
+      "left": 11,
+      "right": 364,
+      "top": 734,
+      "width": 353,
+      "x": 11,
+      "y": 734
+    },
+    "height": 844,
+    "tabs": [
+      {
+        "left": 23,
+        "right": 71,
+        "text": "基本信息"
+      },
+      {
+        "left": 93.6796875,
+        "right": 141.6796875,
+        "text": "功能权限"
+      },
+      {
+        "left": 164.3515625,
+        "right": 212.3515625,
+        "text": "数据权限"
+      },
+      {
+        "left": 235.03125,
+        "right": 283.03125,
+        "text": "字段权限"
+      },
+      {
+        "left": 305.703125,
+        "right": 352,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "",
+    "width": 390
+  },
+  {
+    "name": "fields-tablet-dark",
+    "backIcon": {
+      "bottom": 149.7109375,
+      "height": 14,
+      "left": 274,
+      "right": 288,
+      "top": 135.7109375,
+      "width": 14,
+      "x": 274,
+      "y": 135.7109375
+    },
+    "documentWidth": 1024,
+    "footer": {
+      "bottom": 735,
+      "height": 75.28125,
+      "left": 241,
+      "right": 992,
+      "top": 659.71875,
+      "width": 751,
+      "x": 241,
+      "y": 659.71875
+    },
+    "height": 768,
+    "tabs": [
+      {
+        "left": 269,
+        "right": 325,
+        "text": "基本信息"
+      },
+      {
+        "left": 353,
+        "right": 409,
+        "text": "功能权限"
+      },
+      {
+        "left": 437,
+        "right": 493,
+        "text": "数据权限"
+      },
+      {
+        "left": 521,
+        "right": 577,
+        "text": "字段权限"
+      },
+      {
+        "left": 605,
+        "right": 658.4140625,
+        "text": "API 权限"
+      }
+    ],
+    "theme": "dark",
+    "width": 1024
+  }
+]

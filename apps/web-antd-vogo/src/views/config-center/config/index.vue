@@ -40,6 +40,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -748,6 +749,8 @@ function handleDataViewChange() {
   clearAppBatchSelection();
   clearItemBatchSelection();
 }
+
+useFieldAccess('config-center:app');
 </script>
 
 <template>
@@ -1110,6 +1113,7 @@ function handleDataViewChange() {
               <a-table
                 v-if="items.length > 0 || loading"
                 :columns="itemColumns"
+                data-field-resource="config-center:item"
                 :data-source="items"
                 :loading="loading"
                 :pagination="false"
@@ -1189,17 +1193,35 @@ function handleDataViewChange() {
         @ok="saveApp"
       >
         <a-form layout="vertical">
-          <a-form-item :label="$t('config-center.config.applicationCode')" required>
+          <a-form-item
+            :label="$t('config-center.config.applicationCode')"
+            required
+            data-field="appId"
+            data-field-resource="config-center:app"
+          >
             <a-input
               v-model:value="appForm.appId"
               :disabled="!!appForm.id"
               :placeholder="$t('config-center.config.applicationCodePlaceholder')"
             />
-</a-form-item><a-form-item :label="$t('config-center.config.applicationName')" required>
+</a-form-item><a-form-item
+            :label="$t('config-center.config.applicationName')"
+            required
+            data-field="name"
+            data-field-resource="config-center:app"
+          >
             <a-input v-model:value="appForm.name" />
-</a-form-item><a-form-item :label="$t('config-center.config.owner')">
+</a-form-item><a-form-item
+            :label="$t('config-center.config.owner')"
+            data-field="owner"
+            data-field-resource="config-center:app"
+          >
             <a-input v-model:value="appForm.owner" />
-</a-form-item><a-form-item :label="$t('config-center.common.description')">
+</a-form-item><a-form-item
+            :label="$t('config-center.common.description')"
+            data-field="description"
+            data-field-resource="config-center:app"
+          >
             <a-textarea v-model:value="appForm.description" :rows="3" />
           </a-form-item>
         </a-form>
@@ -1215,15 +1237,29 @@ function handleDataViewChange() {
         @ok="saveEnvironment"
       >
         <a-form layout="vertical">
-          <a-form-item :label="$t('config-center.config.environmentCode')" required>
+          <a-form-item
+            :label="$t('config-center.config.environmentCode')"
+            required
+            data-field="code"
+            data-field-resource="config-center:environment"
+          >
             <a-input
               v-model:value="environmentForm.code"
               :disabled="!!environmentForm.id"
               :placeholder="$t('config-center.config.environmentCodePlaceholder')"
             />
-</a-form-item><a-form-item :label="$t('config-center.config.environmentName')" required>
+</a-form-item><a-form-item
+            :label="$t('config-center.config.environmentName')"
+            required
+            data-field="name"
+            data-field-resource="config-center:environment"
+          >
             <a-input v-model:value="environmentForm.name" />
-</a-form-item><a-form-item :label="$t('config-center.config.releaseApproval')">
+</a-form-item><a-form-item
+            :label="$t('config-center.config.releaseApproval')"
+            data-field="requireApproval"
+            data-field-resource="config-center:environment"
+          >
             <a-switch v-model:checked="environmentForm.requireApproval" /><span
               class="ml-2 text-gray-500"
               >{{ $t('config-center.config.releaseApprovalTip') }}</span>
@@ -1241,15 +1277,29 @@ function handleDataViewChange() {
         @ok="saveCluster"
       >
         <a-form layout="vertical">
-          <a-form-item :label="$t('config-center.config.clusterCode')" required>
+          <a-form-item
+            :label="$t('config-center.config.clusterCode')"
+            required
+            data-field="code"
+            data-field-resource="config-center:cluster"
+          >
             <a-input
               v-model:value="clusterForm.code"
               :disabled="!!clusterForm.id"
               :placeholder="$t('config-center.config.clusterCodePlaceholder')"
             />
-</a-form-item><a-form-item :label="$t('config-center.config.clusterName')" required>
+</a-form-item><a-form-item
+            :label="$t('config-center.config.clusterName')"
+            required
+            data-field="name"
+            data-field-resource="config-center:cluster"
+          >
             <a-input v-model:value="clusterForm.name" />
-</a-form-item><a-form-item :label="$t('config-center.common.dataCenter')">
+</a-form-item><a-form-item
+            :label="$t('config-center.common.dataCenter')"
+            data-field="dataCenter"
+            data-field-resource="config-center:cluster"
+          >
             <a-input
               v-model:value="clusterForm.dataCenter"
               :disabled="!!clusterForm.id"
@@ -1271,13 +1321,22 @@ function handleDataViewChange() {
         <a-form layout="vertical">
           <a-form-item :label="$t('config-center.config.location')">
             <a-input :value="namespaceParentLabel" disabled />
-</a-form-item><a-form-item :label="$t('config-center.common.name')" required>
+</a-form-item><a-form-item
+            :label="$t('config-center.common.name')"
+            required
+            data-field="name"
+            data-field-resource="config-center:namespace"
+          >
             <a-input
               v-model:value="namespaceForm.name"
               :disabled="!!namespaceForm.id"
               :placeholder="$t('config-center.config.namespaceNamePlaceholder')"
             />
-</a-form-item><a-form-item :label="$t('config-center.config.format')">
+</a-form-item><a-form-item
+            :label="$t('config-center.config.format')"
+            data-field="format"
+            data-field-resource="config-center:namespace"
+          >
             <a-select
               v-model:value="namespaceForm.format"
               :disabled="!!namespaceForm.id"
@@ -1288,11 +1347,19 @@ function handleDataViewChange() {
                 }))
               "
             />
-</a-form-item><a-form-item :label="$t('config-center.config.tenantShared')">
+</a-form-item><a-form-item
+            :label="$t('config-center.config.tenantShared')"
+            data-field="isPublic"
+            data-field-resource="config-center:namespace"
+          >
             <a-switch v-model:checked="namespaceForm.isPublic" /><span class="ml-2 text-gray-500">{{
               $t('config-center.config.tenantSharedTip')
             }}</span>
-</a-form-item><a-form-item :label="$t('config-center.common.remark')">
+</a-form-item><a-form-item
+            :label="$t('config-center.common.remark')"
+            data-field="remark"
+            data-field-resource="config-center:namespace"
+          >
             <a-textarea v-model:value="namespaceForm.remark" :rows="3" />
           </a-form-item>
         </a-form>
@@ -1309,14 +1376,23 @@ function handleDataViewChange() {
         @ok="saveItem"
       >
         <a-form layout="vertical">
-          <a-form-item :label="$t('config-center.config.configKey')" required>
+          <a-form-item
+            :label="$t('config-center.config.configKey')"
+            required
+            data-field="key"
+            data-field-resource="config-center:item"
+          >
             <a-input
               v-model:value="itemForm.key"
               :disabled="selectedNamespace?.format !== 'properties' || !!itemForm.id"
             />
           </a-form-item>
           <div class="form-grid">
-            <a-form-item :label="$t('config-center.config.valueType')">
+            <a-form-item
+              :label="$t('config-center.config.valueType')"
+              data-field="valueType"
+              data-field-resource="config-center:item"
+            >
               <a-select
                 v-model:value="itemForm.valueType"
                 :options="
@@ -1326,7 +1402,11 @@ function handleDataViewChange() {
                   }))
                 "
               />
-</a-form-item><a-form-item :label="$t('config-center.config.secretConfig')">
+</a-form-item><a-form-item
+              :label="$t('config-center.config.secretConfig')"
+              data-field="isSecret"
+              data-field-resource="config-center:item"
+            >
               <a-switch v-model:checked="itemForm.isSecret" /><span class="ml-2 text-gray-500">{{
                 $t('config-center.config.encryptedStorage')
               }}</span>
@@ -1339,6 +1419,8 @@ function handleDataViewChange() {
                 ? $t('config-center.config.keepSecretTip')
                 : undefined
             "
+            data-field="value"
+            data-field-resource="config-center:item"
           >
             <a-textarea
               v-model:value="itemForm.value"
@@ -1350,7 +1432,11 @@ function handleDataViewChange() {
               "
               :rows="selectedNamespace?.format === 'properties' ? 6 : 14"
             />
-</a-form-item><a-form-item :label="$t('config-center.common.remark')">
+</a-form-item><a-form-item
+            :label="$t('config-center.common.remark')"
+            data-field="remark"
+            data-field-resource="config-center:item"
+          >
             <a-input v-model:value="itemForm.remark" />
           </a-form-item>
         </a-form>
@@ -1521,7 +1607,12 @@ function handleDataViewChange() {
           show-icon
           type="info"
         /><a-form layout="vertical">
-          <a-form-item :label="$t('config-center.config.sourceNamespace')" required>
+          <a-form-item
+            :label="$t('config-center.config.sourceNamespace')"
+            required
+            data-field="sourceNamespaceId"
+            data-field-resource="config-center:link"
+          >
             <a-select
               v-model:value="sharedForm.sourceNamespaceId"
               :options="
@@ -1537,7 +1628,12 @@ function handleDataViewChange() {
                       ?.namespaceName || '')
               "
             />
-</a-form-item><a-form-item :label="$t('config-center.config.localAlias')" required>
+</a-form-item><a-form-item
+            :label="$t('config-center.config.localAlias')"
+            required
+            data-field="namespaceName"
+            data-field-resource="config-center:link"
+          >
             <a-input v-model:value="sharedForm.namespaceName" />
           </a-form-item>
 </a-form><a-divider>{{ $t('config-center.config.linked') }}</a-divider><a-list size="small" :data-source="links">
@@ -1572,6 +1668,7 @@ function handleDataViewChange() {
         <a-table
           :scroll="{ x: 'max-content' }"
           :columns="searchColumns"
+          data-field-resource="config-center:item"
           :data-source="searchResults"
           :pagination="false"
           row-key="namespaceId"

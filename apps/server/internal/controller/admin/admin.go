@@ -73,6 +73,7 @@ var (
 	Post          = systemController.Post
 	Queue         = systemController.Queue
 	Role          = systemController.Role
+	OpenAPI       = systemController.OpenAPI
 	SMS           = smsController.SMS
 	SystemStatus  = monitorController.SystemStatus
 	Tenant        = tenantController.Tenant

@@ -128,6 +128,8 @@ CREATE TABLE shared.admin_role (
     code character varying(64) NOT NULL,
     data_scope smallint DEFAULT 3,
     field_permissions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    api_permissions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT chk_admin_role_api_permissions CHECK (jsonb_typeof(api_permissions) = 'array'),
     valid_from timestamp with time zone,
     valid_until timestamp with time zone,
     status smallint DEFAULT 1,
@@ -645,6 +647,7 @@ CREATE TABLE shared.config_access_key (
     name character varying(128) NOT NULL,
     secret_hash character varying(64) NOT NULL,
     namespace_scopes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    api_role_id bigint DEFAULT 0 NOT NULL CHECK (api_role_id >= 0),
     status smallint DEFAULT 1 NOT NULL,
     expires_at timestamp with time zone,
     last_used_at timestamp with time zone,
@@ -1374,6 +1377,7 @@ CREATE TABLE shared.job_definition (
     api_trigger_enabled boolean DEFAULT false NOT NULL,
     api_token_id character varying(64) DEFAULT ''::character varying NOT NULL,
     api_token_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    api_role_id bigint DEFAULT 0 NOT NULL CHECK (api_role_id >= 0),
     status character varying(16) DEFAULT 'disabled'::character varying NOT NULL,
     version bigint DEFAULT 1 NOT NULL,
     last_triggered_at timestamp with time zone,
@@ -2124,6 +2128,9 @@ COMMENT ON COLUMN shared.admin_role.code IS '角色编码';
 COMMENT ON COLUMN shared.admin_role.is_builtin IS '是否系统内置角色';
 COMMENT ON COLUMN shared.admin_role.data_scope IS '数据范围(1全部 2本部门 3部门及下级 4仅本人)';
 COMMENT ON COLUMN shared.admin_role.field_permissions IS '字段权限码数组';
+COMMENT ON COLUMN shared.admin_role.api_permissions IS '显式开放 API 许可；不含后台菜单权限，不支持通配';
+COMMENT ON COLUMN shared.config_access_key.api_role_id IS '同租户权限引用；角色失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容';
+COMMENT ON COLUMN shared.job_definition.api_role_id IS '同租户 API 权限角色引用；失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容';
 COMMENT ON COLUMN shared.admin_role.valid_from IS '角色生效时间';
 COMMENT ON COLUMN shared.admin_role.valid_until IS '角色失效时间';
 COMMENT ON TABLE shared.admin_role_menu IS '角色菜单关联表';
@@ -3003,3 +3010,127 @@ COMMENT ON COLUMN shared.tenant_member_group_menu.delete_batch_id IS '所属会�
 COMMENT ON COLUMN shared.tenant_member_menu.delete_batch_id IS '当前会员菜单软删除批次，用于恢复同批次分组授权';
 
 COMMIT;
+
+-- BEGIN OPEN API MANAGEMENT
+-- APIs remain closed until explicitly registered and enabled in the admin UI.
+CREATE TABLE shared.open_api_group (
+    id bigint PRIMARY KEY,
+    tenant_id varchar(64) NOT NULL,
+    code varchar(64) NOT NULL CHECK (code ~ '^[a-z][a-z0-9_-]*$'),
+    name varchar(100) NOT NULL,
+    name_en varchar(150) NOT NULL DEFAULT '',
+    status smallint NOT NULL DEFAULT 1 CHECK (status IN (1,2)),
+    sort integer NOT NULL DEFAULT 0,
+    remark varchar(500) NOT NULL DEFAULT '',
+    created_by bigint NOT NULL DEFAULT 0,
+    updated_by bigint NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tenant_id, code)
+);
+CREATE TABLE shared.open_api_registration (
+    id bigint PRIMARY KEY,
+    tenant_id varchar(64) NOT NULL,
+    code varchar(128) NOT NULL,
+    group_id bigint NOT NULL CHECK (group_id > 0),
+    name varchar(100) NOT NULL,
+    name_en varchar(150) NOT NULL DEFAULT '',
+    status smallint NOT NULL DEFAULT 2 CHECK (status IN (1,2)),
+    auth_mode varchar(16) NOT NULL DEFAULT 'token' CHECK (auth_mode IN ('token','public')),
+    public_key varchar(64) NOT NULL,
+    config_app_id bigint NOT NULL DEFAULT 0 CHECK (config_app_id >= 0),
+    config_environment_id bigint NOT NULL DEFAULT 0 CHECK (config_environment_id >= 0),
+    namespace_scopes jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(namespace_scopes) = 'array'),
+    job_id bigint NOT NULL DEFAULT 0 CHECK (job_id >= 0),
+    remark varchar(500) NOT NULL DEFAULT '',
+    created_by bigint NOT NULL DEFAULT 0,
+    updated_by bigint NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tenant_id, code),
+    UNIQUE (tenant_id, public_key)
+);
+CREATE INDEX idx_open_api_registration_group ON shared.open_api_registration (tenant_id, group_id);
+CREATE TABLE shared.open_api_token (
+    id bigint PRIMARY KEY,
+    tenant_id varchar(64) NOT NULL,
+    name varchar(100) NOT NULL,
+    token_key varchar(64) NOT NULL,
+    secret_hash varchar(64) NOT NULL,
+    role_id bigint NOT NULL CHECK (role_id > 0),
+    status smallint NOT NULL DEFAULT 1 CHECK (status IN (1,2)),
+    expires_at timestamptz,
+    last_used_at timestamptz,
+    config_app_id bigint NOT NULL DEFAULT 0 CHECK (config_app_id >= 0),
+    config_environment_id bigint NOT NULL DEFAULT 0 CHECK (config_environment_id >= 0),
+    namespace_scopes jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(namespace_scopes) = 'array'),
+    job_id bigint NOT NULL DEFAULT 0 CHECK (job_id >= 0),
+    remark varchar(500) NOT NULL DEFAULT '',
+    created_by bigint NOT NULL DEFAULT 0,
+    updated_by bigint NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tenant_id, token_key)
+);
+CREATE INDEX idx_open_api_token_list ON shared.open_api_token (tenant_id, created_at DESC, id DESC);
+CREATE INDEX idx_open_api_token_role ON shared.open_api_token (tenant_id, role_id);
+COMMENT ON TABLE shared.open_api_group IS '开放 API 业务分组；仍被注册接口引用时禁止删除';
+COMMENT ON TABLE shared.open_api_registration IS '本租户开放接口发布记录；未注册或停用时默认拒绝调用';
+COMMENT ON TABLE shared.open_api_token IS '统一 API Token；明文仅签发时展示，停用和轮换实时生效';
+COMMENT ON COLUMN shared.open_api_registration.group_id IS '同租户分组强关系，事务内校验并锁定分组；禁止删除仍有接口的分组';
+COMMENT ON COLUMN shared.open_api_token.role_id IS '同租户可撤销权限引用；角色失效或失联立即拒绝调用';
+COMMENT ON COLUMN shared.open_api_token.secret_hash IS '高熵随机 Token 的 SHA-256 摘要，禁止向接口返回';
+COMMENT ON COLUMN shared.open_api_registration.public_key IS '公开地址选择器，不是凭证；仅公开并启用时允许使用';
+ALTER TABLE shared.open_api_group ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared.open_api_group FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_group ON shared.open_api_group
+    USING (tenant_id = current_setting('app.tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+COMMENT ON COLUMN shared.open_api_group.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
+COMMENT ON COLUMN shared.open_api_group.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
+GRANT SELECT, INSERT, UPDATE, DELETE ON shared.open_api_group TO vogo_app;
+ALTER TABLE shared.open_api_registration ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared.open_api_registration FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_registration ON shared.open_api_registration
+    USING (tenant_id = current_setting('app.tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+COMMENT ON COLUMN shared.open_api_registration.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
+COMMENT ON COLUMN shared.open_api_registration.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
+GRANT SELECT, INSERT, UPDATE, DELETE ON shared.open_api_registration TO vogo_app;
+ALTER TABLE shared.open_api_token ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared.open_api_token FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_open_api_token ON shared.open_api_token
+    USING (tenant_id = current_setting('app.tenant_id', true))
+    WITH CHECK (tenant_id = current_setting('app.tenant_id', true));
+COMMENT ON COLUMN shared.open_api_token.created_by IS '操作人弱引用；允许系统值 0 或人员删除后失联';
+COMMENT ON COLUMN shared.open_api_token.updated_by IS '最后操作人弱引用；允许系统值 0 或人员删除后失联';
+GRANT SELECT, INSERT, UPDATE, DELETE ON shared.open_api_token TO vogo_app;
+COMMENT ON COLUMN shared.open_api_registration.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_registration.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_registration.namespace_scopes IS '配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配';
+COMMENT ON COLUMN shared.open_api_registration.job_id IS '同租户任务权限引用；0 表示未配置，失效或失联拒绝执行';
+COMMENT ON COLUMN shared.open_api_token.config_app_id IS '同租户配置应用权限引用；0 表示未配置，失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_token.config_environment_id IS '同租户配置环境权限引用，必须属于配置应用；失效或失联拒绝访问';
+COMMENT ON COLUMN shared.open_api_token.namespace_scopes IS '配置命名空间访问策略白名单；公开模式必须显式列出名称，不允许通配';
+COMMENT ON COLUMN shared.open_api_token.job_id IS '同租户任务权限引用；0 表示未配置，失效或失联拒绝执行';
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
+(1800,'default',0,1,'0/','APIManagement','API 管理','/api-management','','lucide:plug-zap',1,'',1,10),
+(1801,'default',1800,2,'0/1800/','APIRegistry','接口注册','/api-management/apis','#/views/api-management/index.vue','lucide:code-xml',2,'open-api:api:list',1,1),
+(1802,'default',1800,2,'0/1800/','APIGroups','API 分组','/api-management/groups','#/views/api-management/index.vue','lucide:folders',2,'open-api:group:list',1,2),
+(1803,'default',1800,2,'0/1800/','APITokens','API Token','/api-management/tokens','#/views/api-management/index.vue','lucide:key-round',2,'open-api:token:list',1,3),
+(18011,'default',1801,3,'0/1800/1801/','APIManage','管理接口','','','',3,'open-api:api:manage',1,1),
+(18012,'default',1801,3,'0/1800/1801/','APIPublish','发布公开接口','','','',3,'open-api:api:publish',1,2),
+(18021,'default',1802,3,'0/1800/1802/','APIGroupManage','管理 API 分组','','','',3,'open-api:group:manage',1,1),
+(18031,'default',1803,3,'0/1800/1803/','APITokenManage','管理 API Token','','','',3,'open-api:token:manage',1,1);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at)
+SELECT 1800000+m.id, 'default', r.id, m.id, CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1800,1801,1802,1803,18011,18012,18021,18031);
+-- END OPEN API MANAGEMENT
+
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18010,'default',1801,3,'0/1800/1801/','APIList','查询接口',3,'open-api:api:list',1,0);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818010,'default',id,18010,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
+
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18020,'default',1802,3,'0/1800/1802/','APIGroupList','查询 API 分组',3,'open-api:group:list',1,0);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818020,'default',id,18020,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;
+
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) VALUES (18030,'default',1803,3,'0/1800/1803/','APITokenList','查询 API Token',3,'open-api:token:list',1,0);
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1818030,'default',id,18030,CURRENT_TIMESTAMP FROM shared.admin_role WHERE tenant_id='default' AND code='superadmin' AND deleted_at IS NULL;

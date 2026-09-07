@@ -23,6 +23,9 @@ type tenantScope struct {
 var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 
 var tenantScopedTables = []string{
+	"open_api_group",
+	"open_api_registration",
+	"open_api_token",
 	"admin_user",
 	"auth_session_version",
 	"admin_user_data_scope",

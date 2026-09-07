@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 
@@ -7,7 +8,6 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   deleteJobApi,
-  generateJobApiCredentialApi,
   getJobOptionsApi,
   getJobsApi,
   getTaskEnvironmentOptionsApi,
@@ -16,11 +16,11 @@ import {
   setJobStatusApi,
   triggerJobApi,
 } from '#/api/job-center';
-import { apiBaseURL } from '#/api/request';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -69,9 +69,6 @@ const triggerOpen = ref(false);
 const triggering = ref(false);
 const triggeringJob = ref<JobCenterApi.Job>();
 const triggerParamsText = ref('{}');
-const credentialOpen = ref(false);
-const credential = ref<JobCenterApi.ApiCredentialResult>();
-const credentialJob = ref<JobCenterApi.Job>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   environmentId: undefined as string | undefined,
@@ -103,26 +100,6 @@ const {
   onSuccess: jobSaved,
   statusRequest: setJobStatusApi,
 });
-const credentialEndpoint = computed(() => {
-  const base = apiBaseURL.replace(/\/+$/, '');
-  const prefix = /^https?:\/\//u.test(base)
-    ? base
-    : `${globalThis.location?.origin ?? ''}${base.startsWith('/') ? '' : '/'}${base}`;
-  return `${prefix}/job/trigger`;
-});
-const credentialRequestBody = computed(() =>
-  JSON.stringify({ params: {}, requestId: globalThis.crypto.randomUUID() }, null, 2),
-);
-const credentialCurl = computed(() => {
-  if (!credential.value?.token) return '';
-  return [
-    `curl -X POST '${credentialEndpoint.value}'`,
-    `  -H 'Authorization: Bearer ${credential.value.token}'`,
-    `  -H 'Content-Type: application/json'`,
-    `  -d '${credentialRequestBody.value.replaceAll("'", "'\\''")}'`,
-  ].join(' \\\n');
-});
-
 async function loadEnvironments() {
   environments.value = (await getTaskEnvironmentOptionsApi()).items;
 }
@@ -230,35 +207,9 @@ function remove(record: JobCenterApi.Job) {
   });
 }
 
-async function showApiCredential(record: JobCenterApi.Job) {
-  Modal.confirm({
-    content: $t('task-center.jobs.apiCredentialConfirm', { name: record.name }),
-    title: $t('task-center.jobs.apiCredential'),
-    async onOk() {
-      credential.value = await generateJobApiCredentialApi(record.id);
-      credentialJob.value = record;
-      credentialOpen.value = true;
-    },
-  });
-}
-
-function credentialOpenChanged(value: boolean) {
-  if (!value) {
-    credential.value = undefined;
-    credentialJob.value = undefined;
-  }
-}
-
-async function copyCredential() {
-  if (!credential.value?.token) return;
-  await navigator.clipboard.writeText(credential.value.token);
-  message.success($t('task-center.common.copied'));
-}
-
-async function copyText(value: string) {
-  if (!value) return;
-  await navigator.clipboard.writeText(value);
-  message.success($t('task-center.common.copied'));
+const apiRouter = useRouter();
+function showApiCredential() {
+  void apiRouter.push('/api-management/tokens');
 }
 
 function scheduleText(record: JobCenterApi.Job) {
@@ -286,6 +237,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('job-center:job');
 </script>
 
 <template>
@@ -299,10 +252,14 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="search">
-        <a-form-item :label="$t('task-center.jobs.name')">
+        <a-form-item :label="$t('task-center.jobs.name')" data-field="keyword" data-field-query>
           <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
         </a-form-item>
-        <a-form-item :label="$t('task-center.jobs.environment')">
+        <a-form-item
+          :label="$t('task-center.jobs.environment')"
+          data-field="environmentId"
+          data-field-query
+        >
           <a-select
             v-model:value="filters.environmentId"
             :options="
@@ -315,7 +272,7 @@ function handleDataViewChange() {
             style="width: 180px"
           />
         </a-form-item>
-        <a-form-item :label="$t('task-center.common.status')">
+        <a-form-item :label="$t('task-center.common.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="filters.status"
             :options="[
@@ -435,12 +392,12 @@ function handleDataViewChange() {
               </a-button>
               <a-button
                 v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
-                v-access:code="'job-center:job:credential'"
+                v-access:code="'open-api:token:list'"
                 size="small"
                 type="link"
-                @click="showApiCredential(record)"
+                @click="showApiCredential()"
               >
-                {{ $t('task-center.jobs.apiCredential') }}
+                {{ $t('api-management.openManagement') }}
               </a-button>
               <a-button
                 v-access:code="'job-center:job:delete'"
@@ -483,50 +440,6 @@ function handleDataViewChange() {
         <a-form-item :label="$t('task-center.jobs.triggerParams')">
           <a-textarea v-model:value="triggerParamsText" :rows="8" class="font-mono" />
         </a-form-item>
-      </a-modal>
-
-      <a-modal
-        v-model:open="credentialOpen"
-        :footer="null"
-        :title="$t('task-center.jobs.apiCredential')"
-        width="620px"
-        @after-open-change="credentialOpenChanged"
-      >
-        <a-alert
-          class="mb-4"
-          :message="$t('task-center.jobs.apiCredentialOnce')"
-          show-icon
-          type="warning"
-        />
-        <a-input-group compact>
-          <a-input :value="credential?.token" readonly style="width: calc(100% - 90px)" />
-          <a-button style="width: 90px" @click="copyCredential">
-            {{ $t('task-center.common.copy') }}
-          </a-button>
-        </a-input-group>
-        <a-descriptions class="mt-4" :column="1" bordered size="small">
-          <a-descriptions-item :label="$t('task-center.jobs.apiJob')">
-            {{ credentialJob?.name }} ({{ credentialJob?.code }})
-          </a-descriptions-item>
-          <a-descriptions-item :label="$t('task-center.jobs.apiEndpoint')">
-            <a-typography-text copyable>{{ credentialEndpoint }}</a-typography-text>
-          </a-descriptions-item>
-          <a-descriptions-item :label="$t('task-center.jobs.apiAuthorization')">
-            Authorization: Bearer &lt;token&gt;
-          </a-descriptions-item>
-          <a-descriptions-item :label="$t('task-center.jobs.apiRequestBody')">
-            <pre class="m-0 whitespace-pre-wrap">{{ credentialRequestBody }}</pre>
-          </a-descriptions-item>
-        </a-descriptions>
-        <div class="mt-4 flex items-center justify-between">
-          <strong>{{ $t('task-center.jobs.apiCurl') }}</strong>
-          <a-button size="small" @click="copyText(credentialCurl)">
-            {{ $t('task-center.common.copy') }}
-          </a-button>
-        </div>
-        <pre
-          class="mt-2 max-h-52 overflow-auto whitespace-pre-wrap rounded bg-black p-3 text-xs text-white"
-          >{{ credentialCurl }}</pre>
       </a-modal>
     </div>
   </BusinessDataView>

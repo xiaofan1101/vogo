@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -323,7 +324,7 @@ func (s *sCommerce) OrderList(ctx context.Context, req *model.CommerceOrderListI
 		query = query.Where("o.status", req.Status)
 	}
 	if req.OrderNo != "" {
-		query = query.Where("o.order_no ILIKE ?", "%"+req.OrderNo+"%")
+		query = query.Where(fieldpolicy.KeywordSQL(ctx, "o.order_no ILIKE ?"), "%"+req.OrderNo+"%")
 	}
 	total, err := query.Count()
 	if err != nil {

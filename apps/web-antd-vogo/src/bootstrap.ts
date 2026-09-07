@@ -7,15 +7,15 @@ import { initStores } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antd';
 
-import Antd from 'ant-design-vue';
-
 import { useTitle } from '@vueuse/core';
+import Antd from 'ant-design-vue';
 
 import { $t, setupI18n } from '#/locales';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
+import { registerFieldAwareControls } from './components/field-aware-controls';
 import { router } from './router';
 
 async function bootstrap(namespace: string) {
@@ -38,6 +38,7 @@ async function bootstrap(namespace: string) {
 
   // 全局注册 Ant Design Vue 组件（a-card、a-table、a-form 等）
   app.use(Antd);
+  registerFieldAwareControls(app);
 
   // 注册v-loading指令
   registerLoadingDirective(app, {
@@ -69,8 +70,7 @@ async function bootstrap(namespace: string) {
   watchEffect(() => {
     if (preferences.app.dynamicTitle) {
       const routeTitle = router.currentRoute.value.meta?.title;
-      const pageTitle =
-        (routeTitle ? `${$t(routeTitle)} - ` : '') + preferences.app.name;
+      const pageTitle = (routeTitle ? `${$t(routeTitle)} - ` : '') + preferences.app.name;
       useTitle(pageTitle);
     }
   });

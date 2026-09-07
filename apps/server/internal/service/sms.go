@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -92,14 +93,14 @@ func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInp
 	err = Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenantID})
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-			query = query.Where("name ILIKE ? OR code ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%")
 		}
 		if input.Status > 0 {
 			query = query.Where(do.SmsTemplate{Status: input.Status})
 		}
 		query = createdRange.apply(query, "created_at")
 		if input.Signature != "" {
-			query = query.Where("signature ILIKE ?", "%"+strings.TrimSpace(input.Signature)+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "signature ILIKE ?"), "%"+strings.TrimSpace(input.Signature)+"%")
 		}
 		if input.ProviderTemplateId != "" {
 			query = query.Where("provider_template_id", strings.TrimSpace(input.ProviderTemplateId))
@@ -218,14 +219,14 @@ func (s *sSMS) VariableList(ctx context.Context, input *model.SmsVariableListInp
 	err = Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID})
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-			query = query.Where("name ILIKE ? OR code ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ? OR code ILIKE ?"), "%"+keyword+"%", "%"+keyword+"%")
 		}
 		if input.Status > 0 {
 			query = query.Where(do.SmsVariable{Status: input.Status})
 		}
 		query = createdRange.apply(query, "created_at")
 		if input.Example != "" {
-			query = query.Where("example ILIKE ?", "%"+strings.TrimSpace(input.Example)+"%")
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "example ILIKE ?"), "%"+strings.TrimSpace(input.Example)+"%")
 		}
 		filters, err := listfilter.Prepare(ctx, tx, tenantID, "smsVariable", input.Filters, nil)
 		if err != nil {

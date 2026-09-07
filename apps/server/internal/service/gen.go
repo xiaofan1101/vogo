@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -190,7 +191,7 @@ func (s *sGen) List(ctx context.Context, in model.GenCodesListInput) (*model.Gen
 			model = model.Where("gen_type", in.GenType)
 		}
 		if in.VarName != "" {
-			model = model.Where("var_name ILIKE ?", "%"+in.VarName+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "var_name ILIKE ?"), "%"+in.VarName+"%")
 		}
 		if in.GenStatus >= 0 {
 			model = model.Where("gen_status", in.GenStatus)

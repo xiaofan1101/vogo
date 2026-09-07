@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -36,14 +37,14 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 	baseModel := func() *gdb.Model {
 		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
-			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+req.Name+"%")
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
 		}
 		model = createdRange.apply(model, "created_at")
 		if req.Code != "" {
-			model = model.Where("code ILIKE ?", "%"+strings.TrimSpace(req.Code)+"%")
+			model = model.Where(fieldpolicy.KeywordSQL(ctx, "code ILIKE ?"), "%"+strings.TrimSpace(req.Code)+"%")
 		}
 		return model
 	}

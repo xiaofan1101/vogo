@@ -14,6 +14,7 @@ import {
 } from '#/api/dev/gen';
 import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 
@@ -239,6 +240,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('dev:gen');
 </script>
 
 <template>
@@ -250,7 +253,7 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline">
-        <a-form-item :label="$t('dev.texts.generationType')">
+        <a-form-item :label="$t('dev.texts.generationType')" data-field="genType" data-field-query>
           <a-select
             v-model:value="searchForm.genType"
             :options="selects.genTypes"
@@ -259,14 +262,18 @@ function handleDataViewChange() {
             style="width: 160px"
           />
         </a-form-item>
-        <a-form-item :label="$t('dev.texts.entityName')">
+        <a-form-item :label="$t('dev.texts.entityName')" data-field="varName" data-field-query>
           <a-input
             v-model:value="searchForm.varName"
             allow-clear
             :placeholder="$t('dev.texts.enterAnEntityName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('dev.texts.generationStatus')">
+        <a-form-item
+          :label="$t('dev.texts.generationStatus')"
+          data-field="genStatus"
+          data-field-query
+        >
           <a-select
             v-model:value="searchForm.genStatus"
             allow-clear

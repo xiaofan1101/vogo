@@ -1,0 +1,2973 @@
+{
+  "status": "design_only_not_runtime_authorization",
+  "source": "apps/server/manifest/sql/shared.sql",
+  "pages": [
+    {
+      "id": "101",
+      "name": "分析页",
+      "module": "仪表盘",
+      "path": "/analytics",
+      "actions": [
+        {
+          "code": "dashboard:stats:view",
+          "name": "查看分析统计",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "201",
+      "name": "用户管理",
+      "module": "系统管理",
+      "path": "/system/user",
+      "actions": [
+        {
+          "code": "system:user:list",
+          "name": "查看用户",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:add",
+          "name": "新增用户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:edit",
+          "name": "编辑用户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:delete",
+          "name": "删除用户",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:user:resetPwd",
+          "name": "重置密码",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:user:import",
+          "name": "导入用户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:export",
+          "name": "导出用户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:unlock",
+          "name": "解除账号锁定",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:user:lock",
+          "name": "锁定账号",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:user:deleted:list",
+          "name": "查询已删除用户",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:user:deleted:restore",
+          "name": "恢复用户",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:user:deleted:purge",
+          "name": "永久删除用户",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "202",
+      "name": "角色管理",
+      "module": "系统管理",
+      "path": "/system/role",
+      "actions": [
+        {
+          "code": "system:role:list",
+          "name": "查看角色",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:role:add",
+          "name": "新增角色",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:role:edit",
+          "name": "编辑角色",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:role:delete",
+          "name": "删除角色",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:role:deleted:list",
+          "name": "查询已删除角色",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:role:deleted:restore",
+          "name": "恢复角色",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:role:deleted:purge",
+          "name": "永久删除角色",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "203",
+      "name": "菜单管理",
+      "module": "系统管理",
+      "path": "/system/menu",
+      "actions": [
+        {
+          "code": "system:menu:list",
+          "name": "查看菜单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:menu:add",
+          "name": "新增菜单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:menu:edit",
+          "name": "编辑菜单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:menu:delete",
+          "name": "删除菜单",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:menu:deleted:list",
+          "name": "查询已删除后台菜单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:menu:deleted:restore",
+          "name": "恢复后台菜单",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:menu:deleted:purge",
+          "name": "永久删除后台菜单",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "204",
+      "name": "部门管理",
+      "module": "系统管理",
+      "path": "/system/dept",
+      "actions": [
+        {
+          "code": "system:dept:list",
+          "name": "查看部门",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dept:add",
+          "name": "新增部门",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dept:edit",
+          "name": "编辑部门",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dept:delete",
+          "name": "删除部门",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dept:deleted:list",
+          "name": "查询已删除部门",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dept:deleted:restore",
+          "name": "恢复部门",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dept:deleted:purge",
+          "name": "永久删除部门",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "205",
+      "name": "岗位管理",
+      "module": "系统管理",
+      "path": "/system/post",
+      "actions": [
+        {
+          "code": "system:post:list",
+          "name": "查看岗位",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:post:add",
+          "name": "新增岗位",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:post:edit",
+          "name": "编辑岗位",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:post:delete",
+          "name": "删除岗位",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:post:deleted:list",
+          "name": "查询已删除岗位",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:post:deleted:restore",
+          "name": "恢复岗位",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:post:deleted:purge",
+          "name": "永久删除岗位",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "206",
+      "name": "字典管理",
+      "module": "系统管理",
+      "path": "/system/dict",
+      "actions": [
+        {
+          "code": "system:dict-type:list",
+          "name": "查看字典类型",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-type:add",
+          "name": "新增字典类型",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-type:edit",
+          "name": "编辑字典类型",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-type:delete",
+          "name": "删除字典类型",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dict-type:status",
+          "name": "启停字典类型",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-data:add",
+          "name": "新增字典数据",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-data:edit",
+          "name": "编辑字典数据",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-data:delete",
+          "name": "删除字典数据",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dict-data:status",
+          "name": "启停字典数据",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-data:list",
+          "name": "查看字典数据",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-data:deleted:list",
+          "name": "查询已删除字典项",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-data:deleted:restore",
+          "name": "恢复字典项",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dict-data:deleted:purge",
+          "name": "永久删除字典项",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dict-type:deleted:list",
+          "name": "查询已删除字典类型",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:dict-type:deleted:restore",
+          "name": "恢复字典类型",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:dict-type:deleted:purge",
+          "name": "永久删除字典类型",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "207",
+      "name": "系统配置",
+      "module": "系统管理",
+      "path": "/system/config",
+      "actions": [
+        {
+          "code": "system:config:list",
+          "name": "查看系统配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:config:add",
+          "name": "新增系统配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:config:edit",
+          "name": "编辑系统配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:config:delete",
+          "name": "删除系统配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:config:deleted:list",
+          "name": "查询已删除系统配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:config:deleted:restore",
+          "name": "恢复系统配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:config:deleted:purge",
+          "name": "永久删除系统配置",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1201",
+      "name": "应用配置",
+      "module": "系统管理",
+      "path": "/system/app-config",
+      "actions": [
+        {
+          "code": "system:app-config:list",
+          "name": "查看应用配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:app-config:add",
+          "name": "新增应用配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:app-config:edit",
+          "name": "编辑应用配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:app-config:delete",
+          "name": "删除应用配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:app-config:deleted:list",
+          "name": "查询已删除应用配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:app-config:deleted:restore",
+          "name": "恢复应用配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:app-config:deleted:purge",
+          "name": "永久删除应用配置",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "208",
+      "name": "文件管理",
+      "module": "系统管理",
+      "path": "/system/attachment",
+      "actions": [
+        {
+          "code": "system:attachment:list",
+          "name": "查看文件",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:attachment:upload",
+          "name": "上传文件",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:attachment:delete",
+          "name": "删除文件",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:attachment:deleted:list",
+          "name": "查询已删除附件",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:attachment:deleted:restore",
+          "name": "恢复附件",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:attachment:deleted:purge",
+          "name": "永久删除附件",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "209",
+      "name": "定时任务",
+      "module": "系统管理",
+      "path": "/system/cron",
+      "actions": [
+        {
+          "code": "system:cron:list",
+          "name": "查看定时任务",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:add",
+          "name": "新增定时任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:edit",
+          "name": "编辑定时任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:delete",
+          "name": "删除定时任务",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:cron:status",
+          "name": "启停定时任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:run",
+          "name": "立即执行任务",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:cron:log-list",
+          "name": "查看定时任务日志",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:log-retry",
+          "name": "重试失败定时任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:log-clear",
+          "name": "清理定时任务日志",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:cron:deleted:list",
+          "name": "查询已删除定时任务",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:cron:deleted:restore",
+          "name": "恢复定时任务",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:cron:deleted:purge",
+          "name": "永久删除定时任务",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "210",
+      "name": "通知公告",
+      "module": "系统管理",
+      "path": "/system/notice",
+      "actions": [
+        {
+          "code": "system:notice:list",
+          "name": "查看通知公告",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:notice:add",
+          "name": "新增通知公告",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:notice:edit",
+          "name": "编辑通知公告",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:notice:delete",
+          "name": "删除通知公告",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:notice:status",
+          "name": "启停通知公告",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:notice:deleted:list",
+          "name": "查询已删除系统通知",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:notice:deleted:restore",
+          "name": "恢复系统通知",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:notice:deleted:purge",
+          "name": "永久删除系统通知",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "213",
+      "name": "导出中心",
+      "module": "系统管理",
+      "path": "/system/export-task",
+      "actions": [
+        {
+          "code": "system:export:list",
+          "name": "查看导出任务",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:export:create",
+          "name": "创建导出任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:export:cancel",
+          "name": "取消导出任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:export:retry",
+          "name": "重试导出任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:export:download",
+          "name": "下载导出文件",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:export-task:deleted:list",
+          "name": "查询已删除导出任务",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:export-task:deleted:restore",
+          "name": "恢复导出任务",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "system:export-task:deleted:purge",
+          "name": "永久删除导出任务",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "214",
+      "name": "业务队列",
+      "module": "系统管理",
+      "path": "/system/queue",
+      "actions": [
+        {
+          "code": "system:queue:list",
+          "name": "查看业务队列",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "system:queue:retry",
+          "name": "重试队列项",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "system:queue:cancel",
+          "name": "取消队列项",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1301",
+      "name": "配置管理",
+      "module": "配置中心",
+      "path": "/config-center/config",
+      "actions": [
+        {
+          "code": "config-center:app:list",
+          "name": "查看配置应用",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:app:manage",
+          "name": "管理配置应用",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:namespace:manage",
+          "name": "管理环境集群及命名空间",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:item:list",
+          "name": "查看配置项",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:item:edit",
+          "name": "编辑配置项",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:item:import-export",
+          "name": "导入导出配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:shared:manage",
+          "name": "管理共享命名空间",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:search",
+          "name": "全局搜索配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:app:deleted:list",
+          "name": "查询已删除配置应用",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:app:deleted:restore",
+          "name": "恢复配置应用",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:app:deleted:purge",
+          "name": "永久删除配置应用",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:cluster:deleted:list",
+          "name": "查询已删除配置集群",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:cluster:deleted:restore",
+          "name": "恢复配置集群",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:cluster:deleted:purge",
+          "name": "永久删除配置集群",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:environment:deleted:list",
+          "name": "查询已删除配置环境",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:environment:deleted:restore",
+          "name": "恢复配置环境",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:environment:deleted:purge",
+          "name": "永久删除配置环境",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:item:deleted:list",
+          "name": "查询已删除配置项",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:item:deleted:restore",
+          "name": "恢复配置项",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:item:deleted:purge",
+          "name": "永久删除配置项",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:link:deleted:list",
+          "name": "查询已删除共享命名空间关联",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:link:deleted:restore",
+          "name": "恢复共享命名空间关联",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:link:deleted:purge",
+          "name": "永久删除共享命名空间关联",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:namespace:deleted:list",
+          "name": "查询已删除命名空间",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:namespace:deleted:restore",
+          "name": "恢复命名空间",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:namespace:deleted:purge",
+          "name": "永久删除命名空间",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1302",
+      "name": "发布管理",
+      "module": "配置中心",
+      "path": "/config-center/releases",
+      "actions": [
+        {
+          "code": "config-center:release:list",
+          "name": "查看发布记录",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:release:publish",
+          "name": "发布配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:release:review",
+          "name": "审批发布",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:release:rollback",
+          "name": "回滚配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:release:gray",
+          "name": "管理灰度发布",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1303",
+      "name": "接入管理",
+      "module": "配置中心",
+      "path": "/config-center/access",
+      "actions": [
+        {
+          "code": "config-center:access:list",
+          "name": "查看接入密钥",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:access:manage",
+          "name": "管理接入密钥",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:instance:list",
+          "name": "查看客户端实例",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:access:deleted:list",
+          "name": "查询已删除配置接入密钥",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "config-center:access:deleted:restore",
+          "name": "恢复配置接入密钥",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "config-center:access:deleted:purge",
+          "name": "永久删除配置接入密钥",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1401",
+      "name": "任务概览",
+      "module": "任务中心",
+      "path": "/task-center/overview",
+      "actions": [
+        {
+          "code": "job-center:overview:view",
+          "name": "查看任务概览",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1402",
+      "name": "任务管理",
+      "module": "任务中心",
+      "path": "/task-center/jobs",
+      "actions": [
+        {
+          "code": "job-center:job:list",
+          "name": "查看任务",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:job:add",
+          "name": "新增任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:job:edit",
+          "name": "编辑任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:job:delete",
+          "name": "删除任务",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:job:status",
+          "name": "启停任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:job:trigger",
+          "name": "触发任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:job:credential",
+          "name": "管理 API 触发凭证",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:job:script",
+          "name": "管理脚本任务",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:dependency:deleted:list",
+          "name": "查询已删除任务依赖",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:dependency:deleted:restore",
+          "name": "恢复任务依赖",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:dependency:deleted:purge",
+          "name": "永久删除任务依赖",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:job:deleted:list",
+          "name": "查询已删除任务定义",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:job:deleted:restore",
+          "name": "恢复任务定义",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:job:deleted:purge",
+          "name": "永久删除任务定义",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1403",
+      "name": "Task Agent 配置",
+      "module": "任务中心",
+      "path": "/task-center/configuration",
+      "actions": [
+        {
+          "code": "job-center:configuration:list",
+          "name": "查看 Task Agent 配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:configuration:manage",
+          "name": "管理 Task Agent 配置",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1404",
+      "name": "执行记录",
+      "module": "任务中心",
+      "path": "/task-center/executions",
+      "actions": [
+        {
+          "code": "job-center:execution:list",
+          "name": "查看执行记录",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:execution:cancel",
+          "name": "取消执行",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:execution:retry",
+          "name": "重试执行",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:attempt:deleted:list",
+          "name": "查询已删除执行尝试",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:attempt:deleted:restore",
+          "name": "恢复执行尝试",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:attempt:deleted:purge",
+          "name": "永久删除执行尝试",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:execution:deleted:list",
+          "name": "查询已删除执行历史",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:execution:deleted:restore",
+          "name": "恢复执行历史",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:execution:deleted:purge",
+          "name": "永久删除执行历史",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:log:deleted:list",
+          "name": "查询已删除执行日志",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:log:deleted:restore",
+          "name": "恢复执行日志",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:log:deleted:purge",
+          "name": "永久删除执行日志",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:shard:deleted:list",
+          "name": "查询已删除执行分片",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:shard:deleted:restore",
+          "name": "恢复执行分片",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:shard:deleted:purge",
+          "name": "永久删除执行分片",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1405",
+      "name": "告警规则",
+      "module": "任务中心",
+      "path": "/task-center/alerts",
+      "actions": [
+        {
+          "code": "job-center:alert:list",
+          "name": "查看告警规则与投递记录",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:alert:manage",
+          "name": "管理告警规则与失败重试",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:alert:deleted:list",
+          "name": "查询已删除告警规则",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:alert:deleted:restore",
+          "name": "恢复告警规则",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:alert:deleted:purge",
+          "name": "永久删除告警规则",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:alert-event:deleted:list",
+          "name": "查询已删除告警投递历史",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "job-center:alert-event:deleted:restore",
+          "name": "恢复告警投递历史",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "job-center:alert-event:deleted:purge",
+          "name": "永久删除告警投递历史",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1501",
+      "name": "运行环境",
+      "module": "Agent中心",
+      "path": "/agent-manager/environments",
+      "actions": [
+        {
+          "code": "agent-manager:environment:list",
+          "name": "查看运行环境",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:environment:manage",
+          "name": "管理运行环境",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:environment:deleted:list",
+          "name": "查询已删除运行环境",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:environment:deleted:restore",
+          "name": "恢复运行环境",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:environment:deleted:purge",
+          "name": "永久删除运行环境",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1502",
+      "name": "Agent管理",
+      "module": "Agent中心",
+      "path": "/agent-manager/nodes",
+      "actions": [
+        {
+          "code": "agent-manager:node:list",
+          "name": "查看 Agent 节点",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:node:approve",
+          "name": "批准 Agent 节点接入",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:node:status",
+          "name": "启停 Agent 节点",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:node:drain",
+          "name": "排空 Agent 节点",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:node:delete",
+          "name": "删除 Agent 节点",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:connection:list",
+          "name": "查看 Agent 连接",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:node:deleted:list",
+          "name": "查询已删除Agent 节点",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:node:deleted:restore",
+          "name": "恢复Agent 节点",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:node:deleted:purge",
+          "name": "永久删除Agent 节点",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1503",
+      "name": "Agent 配置",
+      "module": "Agent中心",
+      "path": "/agent-manager/configuration",
+      "actions": [
+        {
+          "code": "agent-manager:configuration:list",
+          "name": "查看 Agent 配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:configuration:manage",
+          "name": "管理 Agent 配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:ca:manage",
+          "name": "管理 mTLS CA",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:configuration:package",
+          "name": "下载 Agent 安装包",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:ca:deleted:list",
+          "name": "查询已删除证书颁发机构",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:ca:deleted:restore",
+          "name": "恢复证书颁发机构",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:ca:deleted:purge",
+          "name": "永久删除证书颁发机构",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:certificate:deleted:list",
+          "name": "查询已删除节点证书",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:certificate:deleted:restore",
+          "name": "恢复节点证书",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:certificate:deleted:purge",
+          "name": "永久删除节点证书",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:configuration:deleted:list",
+          "name": "查询已删除Agent 配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:configuration:deleted:restore",
+          "name": "恢复Agent 配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:configuration:deleted:purge",
+          "name": "永久删除Agent 配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:enrollment:deleted:list",
+          "name": "查询已删除注册凭证",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "agent-manager:enrollment:deleted:restore",
+          "name": "恢复注册凭证",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "agent-manager:enrollment:deleted:purge",
+          "name": "永久删除注册凭证",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1504",
+      "name": "性能诊断",
+      "module": "Agent中心",
+      "path": "/agent-manager/diagnostics",
+      "actions": [
+        {
+          "code": "agent-manager:diagnostic:list",
+          "name": "查看性能诊断",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1601",
+      "name": "短信模板",
+      "module": "短信中心",
+      "path": "/sms/template",
+      "actions": [
+        {
+          "code": "sms:template:list",
+          "name": "查看短信模板",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "sms:template:manage",
+          "name": "管理短信模板",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "sms:template:deleted:list",
+          "name": "查询已删除短信模板",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "sms:template:deleted:restore",
+          "name": "恢复短信模板",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "sms:template:deleted:purge",
+          "name": "永久删除短信模板",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1602",
+      "name": "短信变量",
+      "module": "短信中心",
+      "path": "/sms/variable",
+      "actions": [
+        {
+          "code": "sms:variable:list",
+          "name": "查看短信变量",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "sms:variable:manage",
+          "name": "管理短信变量",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "sms:variable:deleted:list",
+          "name": "查询已删除短信变量",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "sms:variable:deleted:restore",
+          "name": "恢复短信变量",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "sms:variable:deleted:purge",
+          "name": "永久删除短信变量",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "1603",
+      "name": "发送日志",
+      "module": "短信中心",
+      "path": "/sms/log",
+      "actions": [
+        {
+          "code": "sms:log:list",
+          "name": "查看短信发送日志",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "sms:send",
+          "name": "发送短信",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "301",
+      "name": "在线用户",
+      "module": "系统监控",
+      "path": "/monitor/online",
+      "actions": [
+        {
+          "code": "monitor:online:list",
+          "name": "查看在线用户",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:online:kick",
+          "name": "踢出在线用户",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "302",
+      "name": "服务监控",
+      "module": "系统监控",
+      "path": "/monitor/server",
+      "actions": [
+        {
+          "code": "monitor:server:view",
+          "name": "查看服务监控",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "303",
+      "name": "操作日志",
+      "module": "系统监控",
+      "path": "/monitor/oper-log",
+      "actions": [
+        {
+          "code": "monitor:oper-log:list",
+          "name": "查看操作日志",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:oper-log:delete",
+          "name": "删除操作日志",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "monitor:oper-log:clean",
+          "name": "清空操作日志",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "304",
+      "name": "登录日志",
+      "module": "系统监控",
+      "path": "/monitor/login-log",
+      "actions": [
+        {
+          "code": "monitor:login-log:list",
+          "name": "查看登录日志",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:login-log:delete",
+          "name": "删除登录日志",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "monitor:login-log:clean",
+          "name": "清空登录日志",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "305",
+      "name": "运维大盘",
+      "module": "系统监控",
+      "path": "/monitor/overview",
+      "actions": [
+        {
+          "code": "monitor:overview:view",
+          "name": "查看运维大盘",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "306",
+      "name": "请求分析",
+      "module": "系统监控",
+      "path": "/monitor/request",
+      "actions": [
+        {
+          "code": "monitor:request:view",
+          "name": "查看请求分析",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "307",
+      "name": "告警规则",
+      "module": "系统监控",
+      "path": "/monitor/alert-rule",
+      "actions": [
+        {
+          "code": "monitor:alert-rule:list",
+          "name": "查看系统告警规则",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert-rule:manage",
+          "name": "管理系统告警规则",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert-rule:deleted:list",
+          "name": "查询已删除监控告警规则",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert-rule:deleted:restore",
+          "name": "恢复监控告警规则",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "monitor:alert-rule:deleted:purge",
+          "name": "永久删除监控告警规则",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "308",
+      "name": "告警事件",
+      "module": "系统监控",
+      "path": "/monitor/alert-incident",
+      "actions": [
+        {
+          "code": "monitor:alert:list",
+          "name": "查看系统告警事件",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert:acknowledge",
+          "name": "确认系统告警",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert:resolve",
+          "name": "解决系统告警",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert:silence",
+          "name": "静默系统告警",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert-incident:deleted:list",
+          "name": "查询已删除监控告警事件",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "monitor:alert-incident:deleted:restore",
+          "name": "恢复监控告警事件",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "monitor:alert-incident:deleted:purge",
+          "name": "永久删除监控告警事件",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "401",
+      "name": "套餐管理",
+      "module": "租户管理",
+      "path": "/tenant/package",
+      "actions": [
+        {
+          "code": "tenant:package:list",
+          "name": "查看套餐",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:edit",
+          "name": "编辑套餐",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:delete",
+          "name": "删除套餐",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:package:status",
+          "name": "启停套餐",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:detail",
+          "name": "查看套餐详情",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:sync-preview",
+          "name": "预览套餐同步",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:sync",
+          "name": "同步套餐菜单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:deleted:list",
+          "name": "查询已删除租户套餐",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:package:deleted:restore",
+          "name": "恢复租户套餐",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:package:deleted:purge",
+          "name": "永久删除租户套餐",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "402",
+      "name": "租户列表",
+      "module": "租户管理",
+      "path": "/tenant/list",
+      "actions": [
+        {
+          "code": "tenant:list",
+          "name": "查看租户",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:edit",
+          "name": "编辑租户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:delete",
+          "name": "删除租户",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:status",
+          "name": "启停租户",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:quota",
+          "name": "配额管理",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:detail",
+          "name": "查看租户详情",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:stats",
+          "name": "查看租户统计",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:deleted:list",
+          "name": "查询已删除租户",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:deleted:restore",
+          "name": "恢复租户",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:deleted:purge",
+          "name": "永久删除租户",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:quota:deleted:list",
+          "name": "查询已删除租户配额",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:quota:deleted:restore",
+          "name": "恢复租户配额",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:quota:deleted:purge",
+          "name": "永久删除租户配额",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "403",
+      "name": "租户详情",
+      "module": "租户管理",
+      "path": "/tenant/detail/:id",
+      "actions": [],
+      "platformOnly": true
+    },
+    {
+      "id": "404",
+      "name": "平台审计",
+      "module": "租户管理",
+      "path": "/tenant/audit",
+      "actions": [
+        {
+          "code": "platform:audit:list",
+          "name": "查看平台审计",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "405",
+      "name": "订阅订单",
+      "module": "租户管理",
+      "path": "/tenant/commerce",
+      "actions": [
+        {
+          "code": "tenant:commerce:list",
+          "name": "查看商业化数据",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:commerce:order",
+          "name": "创建订单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:commerce:pay",
+          "name": "确认支付",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:commerce:invoice",
+          "name": "发票管理",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:commerce:contract",
+          "name": "合同管理",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:contract:deleted:list",
+          "name": "查询已删除合同",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:contract:deleted:restore",
+          "name": "恢复合同",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:contract:deleted:purge",
+          "name": "永久删除合同",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:invoice:deleted:list",
+          "name": "查询已删除发票",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:invoice:deleted:restore",
+          "name": "恢复发票",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:invoice:deleted:purge",
+          "name": "永久删除发票",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:order:deleted:list",
+          "name": "查询已删除订单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:order:deleted:restore",
+          "name": "恢复订单",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:order:deleted:purge",
+          "name": "永久删除订单",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:subscription:deleted:list",
+          "name": "查询已删除订阅",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:subscription:deleted:restore",
+          "name": "恢复订阅",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:subscription:deleted:purge",
+          "name": "永久删除订阅",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "407",
+      "name": "支付配置",
+      "module": "租户管理",
+      "path": "/tenant/payment-config",
+      "actions": [
+        {
+          "code": "tenant:commerce:config",
+          "name": "支付配置",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "406",
+      "name": "备份恢复",
+      "module": "租户管理",
+      "path": "/tenant/backup",
+      "actions": [
+        {
+          "code": "tenant:backup:list",
+          "name": "查看备份",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:backup:export",
+          "name": "导出备份",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "tenant:backup:restore",
+          "name": "恢复备份",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "tenant:backup:download",
+          "name": "下载备份",
+          "read": false,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "501",
+      "name": "代码生成",
+      "module": "开发工具",
+      "path": "/dev/gen",
+      "actions": [
+        {
+          "code": "dev:gen:list",
+          "name": "查看生成配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:edit",
+          "name": "保存生成配置",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:delete",
+          "name": "删除生成配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "dev:gen:sync",
+          "name": "同步表字段",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:execute",
+          "name": "执行代码生成",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:detail",
+          "name": "查看生成详情",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:preview",
+          "name": "预览生成代码",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:deleted:list",
+          "name": "查询已删除代码生成配置",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "dev:gen:deleted:restore",
+          "name": "恢复代码生成配置",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "dev:gen:deleted:purge",
+          "name": "永久删除代码生成配置",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": true
+    },
+    {
+      "id": "502",
+      "name": "生成配置",
+      "module": "开发工具",
+      "path": "/dev/gen/config/:id",
+      "actions": [],
+      "platformOnly": true
+    },
+    {
+      "id": "503",
+      "name": "可视化代码生成",
+      "module": "开发工具",
+      "path": "/dev/gen/visual",
+      "actions": [],
+      "platformOnly": true
+    },
+    {
+      "id": "601",
+      "name": "会员列表",
+      "module": "会员管理",
+      "path": "/member/list",
+      "actions": [
+        {
+          "code": "member:tenant-member:list",
+          "name": "查看会员",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:add",
+          "name": "新增会员",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:edit",
+          "name": "编辑会员",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:delete",
+          "name": "删除会员",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:tenant-member:status",
+          "name": "启停会员",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:reset-password",
+          "name": "重置会员密码",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:tenant-member:points",
+          "name": "调整积分",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:import",
+          "name": "导入会员",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:export",
+          "name": "导出会员",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:deleted:list",
+          "name": "查询已删除会员",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:tenant-member:deleted:restore",
+          "name": "恢复会员",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:tenant-member:deleted:purge",
+          "name": "永久删除会员",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "602",
+      "name": "会员等级",
+      "module": "会员管理",
+      "path": "/member/level",
+      "actions": [
+        {
+          "code": "member:level:list",
+          "name": "查看会员等级",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:level:add",
+          "name": "新增会员等级",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:level:edit",
+          "name": "编辑会员等级",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:level:delete",
+          "name": "删除会员等级",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:level:deleted:list",
+          "name": "查询已删除会员等级",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:level:deleted:restore",
+          "name": "恢复会员等级",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:level:deleted:purge",
+          "name": "永久删除会员等级",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "603",
+      "name": "积分流水",
+      "module": "会员管理",
+      "path": "/member/points-log",
+      "actions": [
+        {
+          "code": "member:points-log:list",
+          "name": "查看积分流水",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "604",
+      "name": "会员登录日志",
+      "module": "会员管理",
+      "path": "/member/login-log",
+      "actions": [
+        {
+          "code": "member:login-log:list",
+          "name": "查看会员登录日志",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "605",
+      "name": "会员分组",
+      "module": "会员管理",
+      "path": "/member/group",
+      "actions": [
+        {
+          "code": "member:group:list",
+          "name": "查看会员分组",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:group:add",
+          "name": "新增会员分组",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:group:edit",
+          "name": "编辑会员分组",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:group:delete",
+          "name": "删除会员分组",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:group:deleted:list",
+          "name": "查询已删除会员分组",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:group:deleted:restore",
+          "name": "恢复会员分组",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:group:deleted:purge",
+          "name": "永久删除会员分组",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "606",
+      "name": "资金流水",
+      "module": "会员管理",
+      "path": "/member/balance-log",
+      "actions": [
+        {
+          "code": "member:balance:list",
+          "name": "查看资金流水",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:balance:adjust",
+          "name": "调整会员资金",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "607",
+      "name": "签到记录",
+      "module": "会员管理",
+      "path": "/member/checkin",
+      "actions": [
+        {
+          "code": "member:checkin:list",
+          "name": "查看签到记录",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "608",
+      "name": "会员通知",
+      "module": "会员管理",
+      "path": "/member/notice",
+      "actions": [
+        {
+          "code": "member:notice:list",
+          "name": "查看会员通知",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:notice:add",
+          "name": "新增会员通知",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:notice:edit",
+          "name": "编辑会员通知",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:notice:delete",
+          "name": "删除会员通知",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:notice:publish",
+          "name": "发布会员通知",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:notice:deleted:list",
+          "name": "查询已删除会员通知",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:notice:deleted:restore",
+          "name": "恢复会员通知",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:notice:deleted:purge",
+          "name": "永久删除会员通知",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "609",
+      "name": "会员菜单",
+      "module": "会员管理",
+      "path": "/member/menu",
+      "actions": [
+        {
+          "code": "member:menu:list",
+          "name": "查看会员菜单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:menu:manage",
+          "name": "管理会员菜单",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "member:menu:deleted:list",
+          "name": "查询已删除会员菜单",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "member:menu:deleted:restore",
+          "name": "恢复会员菜单",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "member:menu:deleted:purge",
+          "name": "永久删除会员菜单",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "701",
+      "name": "内容分类",
+      "module": "内容管理",
+      "path": "/cms/category",
+      "actions": [
+        {
+          "code": "cms:category:list",
+          "name": "查看内容分类",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:category:add",
+          "name": "新增内容分类",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:category:edit",
+          "name": "编辑内容分类",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:category:delete",
+          "name": "删除内容分类",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:category:deleted:list",
+          "name": "查询已删除内容分类",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:category:deleted:restore",
+          "name": "恢复内容分类",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:category:deleted:purge",
+          "name": "永久删除内容分类",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "702",
+      "name": "文章管理",
+      "module": "内容管理",
+      "path": "/cms/article",
+      "actions": [
+        {
+          "code": "cms:article:list",
+          "name": "查看文章",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:article:add",
+          "name": "新增文章",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:article:edit",
+          "name": "编辑文章",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:article:delete",
+          "name": "删除文章",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:article:deleted:list",
+          "name": "查询已删除文章",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:article:deleted:restore",
+          "name": "恢复文章",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:article:deleted:purge",
+          "name": "永久删除文章",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "703",
+      "name": "页面区块",
+      "module": "内容管理",
+      "path": "/cms/block",
+      "actions": [
+        {
+          "code": "cms:block:list",
+          "name": "查看页面区块",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:block:add",
+          "name": "新增页面区块",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:block:edit",
+          "name": "编辑页面区块",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:block:delete",
+          "name": "删除页面区块",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:block:deleted:list",
+          "name": "查询已删除页面区块",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:block:deleted:restore",
+          "name": "恢复页面区块",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:block:deleted:purge",
+          "name": "永久删除页面区块",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "704",
+      "name": "文档中心",
+      "module": "内容管理",
+      "path": "/cms/docs",
+      "actions": [
+        {
+          "code": "cms:doc:list",
+          "name": "查看文档",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:doc:add",
+          "name": "新增文档",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:doc:edit",
+          "name": "编辑文档",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:doc:delete",
+          "name": "删除文档",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:doc:publish",
+          "name": "发布文档",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:doc:deleted:list",
+          "name": "查询已删除文档",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:doc:deleted:restore",
+          "name": "恢复文档",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:doc:deleted:purge",
+          "name": "永久删除文档",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:doc-category:deleted:list",
+          "name": "查询已删除文档分类",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:doc-category:deleted:restore",
+          "name": "恢复文档分类",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:doc-category:deleted:purge",
+          "name": "永久删除文档分类",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "705",
+      "name": "页面管理",
+      "module": "内容管理",
+      "path": "/cms/page",
+      "actions": [
+        {
+          "code": "cms:page:list",
+          "name": "查看页面",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:page:add",
+          "name": "新增页面",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:page:edit",
+          "name": "编辑页面",
+          "read": false,
+          "sensitive": false
+        },
+        {
+          "code": "cms:page:delete",
+          "name": "删除页面",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:page:deleted:list",
+          "name": "查询已删除页面",
+          "read": true,
+          "sensitive": false
+        },
+        {
+          "code": "cms:page:deleted:restore",
+          "name": "恢复页面",
+          "read": false,
+          "sensitive": true
+        },
+        {
+          "code": "cms:page:deleted:purge",
+          "name": "永久删除页面",
+          "read": false,
+          "sensitive": true
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "803",
+      "name": "迁移状态",
+      "module": "系统管理",
+      "path": "/system/migration",
+      "actions": [
+        {
+          "code": "system:migration:list",
+          "name": "查看迁移状态",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    },
+    {
+      "id": "804",
+      "name": "存储状态",
+      "module": "系统管理",
+      "path": "/system/storage",
+      "actions": [
+        {
+          "code": "system:storage:list",
+          "name": "查看存储状态",
+          "read": true,
+          "sensitive": false
+        }
+      ],
+      "platformOnly": false
+    }
+  ],
+  "apis": [
+    {
+      "id": "openapi:config:read",
+      "service": "配置服务",
+      "name": "读取发布配置",
+      "method": "GET",
+      "path": "/api/v1/configs/{appId}/{cluster}/{namespace}",
+      "summary": "让外部应用读取指定命名空间的已发布配置。",
+      "kind": "读取",
+      "credential": "配置中心接入令牌（Bearer）",
+      "resourceScope": "凭证绑定的租户、应用、环境及命名空间",
+      "source": "apps/server/api/api/config/v1/config.go"
+    },
+    {
+      "id": "openapi:config:raw",
+      "service": "配置服务",
+      "name": "读取原始格式配置",
+      "method": "GET",
+      "path": "/api/v1/configfiles/{format}/{appId}/{cluster}/{namespace}",
+      "summary": "按应用需要的格式获取授权范围内的配置文件。",
+      "kind": "读取",
+      "credential": "配置中心接入令牌（Bearer）",
+      "resourceScope": "与配置读取相同的应用、环境和命名空间边界",
+      "source": "apps/server/api/api/config/v1/config.go"
+    },
+    {
+      "id": "openapi:config:subscribe",
+      "service": "配置服务",
+      "name": "订阅配置变更",
+      "method": "GET",
+      "path": "/api/v1/notifications/v2",
+      "summary": "通过长轮询获知授权命名空间的配置是否更新。",
+      "kind": "订阅",
+      "credential": "配置中心接入令牌（Bearer）",
+      "resourceScope": "仅凭证已授权的命名空间；读取配置仍需对应许可",
+      "source": "apps/server/api/api/config/v1/config.go"
+    },
+    {
+      "id": "openapi:job:trigger",
+      "service": "任务服务",
+      "name": "触发任务执行",
+      "method": "POST",
+      "path": "/api/v1/job/trigger",
+      "summary": "让外部系统触发凭证绑定的任务，并使用请求幂等键避免重复触发。",
+      "kind": "执行",
+      "credential": "租户任务触发凭证（Bearer）",
+      "resourceScope": "仅凭证绑定的租户和任务；保留任务状态与幂等校验",
+      "source": "apps/server/api/api/job/v1/trigger.go"
+    }
+  ],
+  "notes": "Menu metadata comes from literal seeds and the deleted-data CTE. API paths exist; openapi:* role codes and credential-role binding are proposed, not implemented."
+}

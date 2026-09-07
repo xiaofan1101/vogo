@@ -19,6 +19,7 @@ type ConfigAccessKey struct {
 	Name            string      `json:"name"             orm:"name"             description:""`
 	SecretHash      string      `json:"secret_hash"      orm:"secret_hash"      description:""`
 	NamespaceScopes *gjson.Json `json:"namespace_scopes" orm:"namespace_scopes" description:""`
+	ApiRoleId       int64       `json:"api_role_id"      orm:"api_role_id"      description:"同租户权限引用；角色失效或失联拒绝调用；0 仅用于迁移前旧凭证兼容"`
 	Status          int         `json:"status"           orm:"status"           description:""`
 	ExpiresAt       *gtime.Time `json:"expires_at"       orm:"expires_at"       description:""`
 	LastUsedAt      *gtime.Time `json:"last_used_at"     orm:"last_used_at"     description:""`

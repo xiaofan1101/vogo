@@ -1,456 +1,500 @@
-<script lang="ts" setup>
-import { computed, nextTick, ref, watch } from 'vue';
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 
-import { message, type TreeSelectProps } from 'ant-design-vue';
+import { IconifyIcon } from '@vben/icons';
 
-import { type DeptApi, getDeptListApi } from '#/api/system/dept';
-import { getMenuListApi, type MenuApi } from '#/api/system/menu';
-import {
-  editRoleApi,
-  getFieldPermissionCatalogApi,
-  getRoleMenuIdsApi,
-  type RoleApi,
-} from '#/api/system/role';
+import { message, Modal, theme } from 'ant-design-vue';
+
+import { getRoleWorkspaceApi, type RoleApi, saveRolePermissionsApi } from '#/api/system/role';
+import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
+import APIPermissions from './api-permissions.vue';
+import DataPermissions from './data-permissions.vue';
+import FieldPermissions from './field-permissions.vue';
+import { fieldChangeTitle } from './field-resource-titles';
+import FunctionPermissions from './function-permissions.vue';
 import {
-  type FieldPermissionMode,
-  getFieldPermissionMode,
-  materializeFieldPermissions,
-  setFieldPermissionMode,
-} from './field-permission-matrix';
+  draftFromWorkspace,
+  type PermissionChange,
+  permissionChanges,
+  type PermissionDraft,
+  type PermissionSection,
+  revertPermissionChange,
+} from './permission-draft';
+
+import './permission-workspace.css';
 
 defineOptions({ name: 'RoleEdit' });
-
-const props = defineProps<{
-  record?: RoleApi.Item;
-}>();
-
-const emit = defineEmits<{
-  success: [];
-}>();
-type ValidityMode = 'limited' | 'permanent';
-type ValidityRange = [null | string, null | string];
-
+const props = defineProps<{ record?: RoleApi.Item }>();
+const emit = defineEmits<{ success: [] }>();
 const open = defineModel<boolean>('open', { default: false });
-
-const futureDateRangePresets = computed(() => createFutureDateRangePresets());
-const confirmLoading = ref(false);
-const formRef = ref();
-const deptTreeData = ref<TreeSelectProps['treeData']>([]);
-const fieldPermissionCatalog = ref<RoleApi.FieldPermissionResource[]>([]);
-const checkedKeys = ref<string[]>([]);
-const validityMode = ref<ValidityMode>('permanent');
-const formState = ref<RoleApi.EditParams>({
-  code: '',
-  dataScope: 3,
-  deptIds: [],
-  fieldPermissions: [],
-  name: '',
-  sort: 0,
-  status: 1,
-  remark: '',
-  validFrom: undefined,
-  validUntil: undefined,
-});
-
-const validityRange = computed<ValidityRange>({
-  get: (): ValidityRange => [formState.value.validFrom ?? null, formState.value.validUntil ?? null],
-  set: ([validFrom, validUntil]: ValidityRange) => {
-    formState.value.validFrom = validFrom ?? undefined;
-    formState.value.validUntil = validUntil ?? undefined;
-  },
-});
-
-const isPlatformSuperRole = computed(() => props.record?.code === 'superadmin');
-
-const fieldPermissionColumns = computed(() => [
-  {
-    dataIndex: 'resourceName',
-    key: 'resource',
-    title: $t('operations.fieldPermissions.resource'),
-    width: 220,
-  },
-  {
-    dataIndex: 'fieldName',
-    key: 'field',
-    title: $t('operations.fieldPermissions.field'),
-    width: 220,
-  },
-  {
-    dataIndex: 'sensitive',
-    key: 'sensitive',
-    title: $t('operations.fieldPermissions.sensitive'),
-    width: 100,
-  },
-  { key: 'mode', title: $t('operations.fieldPermissions.mode'), width: 300 },
-]);
-
-const fieldPermissionRows = computed(() =>
-  fieldPermissionCatalog.value.flatMap((resource) =>
-    resource.fields.map((field) => ({
-      field,
-      fieldName: localizeFieldName(resource.code, field.code, field.name),
-      key: `${resource.code}.${field.code}`,
-      resourceCode: resource.code,
-      resourceName: localizeResourceName(resource.code, resource.name),
-      sensitive: field.sensitive,
-    })),
-  ),
-);
-
-const rules = computed(() => ({
-  code: [{ message: $t('system.texts.enterARoleCode'), required: true, trigger: 'blur' }],
-  name: [{ message: $t('system.texts.enterARoleName'), required: true, trigger: 'blur' }],
+const access = useFieldAccess('system:role');
+const text = (key: string) => $t(`role-permissions.${key}`);
+const { token } = theme.useToken();
+const colors = computed(() => ({
+  '--permission-bg': token.value.colorBgContainer,
+  '--permission-muted-bg': token.value.colorFillAlter,
+  '--permission-border': token.value.colorBorderSecondary,
+  '--permission-text': token.value.colorText,
+  '--permission-muted': token.value.colorTextSecondary,
+  '--permission-primary': token.value.colorPrimary,
+  '--permission-selected': token.value.colorPrimaryBg,
 }));
-
-/** Build tree data. */
-function buildTreeData(list: MenuApi.Item[]): any[] {
-  return list.map((item) => ({
-    children: item.children?.length ? buildTreeData(item.children) : undefined,
-    key: item.id,
-    title: localizeBuiltInMenuTitle(item),
-  }));
-}
-
-function buildDeptTreeData(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
-  return list.map((item) => ({
-    children: item.children?.length ? buildDeptTreeData(item.children) : undefined,
-    title: item.name,
-    value: item.id,
-  }));
-}
-
-/** Get every checked leaf node ID. */
-function getLeafKeys(list: MenuApi.Item[], checkedIds: string[]): string[] {
-  const leafKeys: string[] = [];
-  function walk(items: MenuApi.Item[]) {
-    for (const item of items) {
-      if (item.children?.length) {
-        walk(item.children);
-      } else if (checkedIds.includes(item.id)) {
-        leafKeys.push(item.id);
-      }
-    }
-  }
-  walk(list);
-  return leafKeys;
-}
-
-const allMenuList = ref<MenuApi.Item[]>([]);
-const menuTreeData = computed(() => buildTreeData(allMenuList.value));
-
-/** Load the menu tree. */
-async function loadMenuTree() {
-  allMenuList.value = await getMenuListApi();
-}
-
-async function loadDeptTree() {
-  deptTreeData.value = buildDeptTreeData(await getDeptListApi());
-}
-
-async function loadFieldPermissionCatalog() {
-  fieldPermissionCatalog.value = await getFieldPermissionCatalogApi();
-}
-
-const resourceTranslationKeys: Record<string, string> = {
-  'member:tenant-member': 'operations.fieldPermissions.resources.member',
-  'system:user': 'operations.fieldPermissions.resources.user',
-};
-
-const fieldTranslationKeys: Record<string, string> = {
-  'member:tenant-member.balance': 'operations.fieldPermissions.fields.balance',
-  'member:tenant-member.birthday': 'operations.fieldPermissions.fields.birthday',
-  'member:tenant-member.email': 'operations.fieldPermissions.fields.email',
-  'member:tenant-member.phone': 'operations.fieldPermissions.fields.phone',
-  'member:tenant-member.points': 'operations.fieldPermissions.fields.points',
-  'member:tenant-member.realName': 'operations.fieldPermissions.fields.realName',
-  'member:tenant-member.remark': 'operations.fieldPermissions.fields.remark',
-  'system:user.email': 'operations.fieldPermissions.fields.email',
-  'system:user.phone': 'operations.fieldPermissions.fields.phone',
-  'system:user.realName': 'operations.fieldPermissions.fields.realName',
-  'system:user.validFrom': 'operations.fieldPermissions.fields.validFrom',
-  'system:user.validUntil': 'operations.fieldPermissions.fields.validUntil',
-};
-
-function localizeResourceName(code: string, fallback: string) {
-  const key = resourceTranslationKeys[code];
-  return key ? $t(key) : fallback || code;
-}
-
-function localizeFieldName(resource: string, field: string, fallback: string) {
-  const key = fieldTranslationKeys[`${resource}.${field}`];
-  return key ? $t(key) : fallback || field;
-}
-
-function fieldMode(row: (typeof fieldPermissionRows.value)[number]) {
-  return getFieldPermissionMode(
-    formState.value.fieldPermissions || [],
-    row.resourceCode,
-    row.field,
-  );
-}
-
-function handleFieldModeChange(
-  row: (typeof fieldPermissionRows.value)[number],
-  mode: FieldPermissionMode,
-) {
-  formState.value.fieldPermissions = setFieldPermissionMode(
-    formState.value.fieldPermissions || [],
-    row.resourceCode,
-    row.field.code,
-    mode,
-  );
-}
-
-watch(open, async (val) => {
-  if (val) {
-    await Promise.all([loadMenuTree(), loadDeptTree(), loadFieldPermissionCatalog()]);
-    await nextTick();
-    validityMode.value =
-      props.record?.validFrom || props.record?.validUntil ? 'limited' : 'permanent';
-    if (props.record) {
-      formState.value = {
-        code: props.record.code,
-        dataScope: props.record.dataScope,
-        deptIds: props.record.deptIds || [],
-        fieldPermissions: props.record.fieldPermissions || [],
-        id: props.record.id,
-        name: props.record.name,
-        remark: props.record.remark,
-        sort: props.record.sort,
-        status: props.record.status,
-        validFrom: props.record.validFrom,
-        validUntil: props.record.validUntil,
-      };
-      // Load the role's current menu permissions.
-      const menuIds = await getRoleMenuIdsApi(props.record.id);
-      // Check leaf nodes only so parent nodes do not automatically select every child.
-      checkedKeys.value = getLeafKeys(allMenuList.value, menuIds);
-    } else {
-      formState.value = {
-        code: '',
-        dataScope: 3,
-        deptIds: [],
-        fieldPermissions: [],
-        name: '',
-        remark: '',
-        sort: 0,
-        status: 1,
-        validFrom: undefined,
-        validUntil: undefined,
-      };
-      checkedKeys.value = [];
-    }
-  }
+const baseline = ref<PermissionDraft>();
+  const draft = ref<PermissionDraft>();
+  const workspace = ref<RoleApi.Workspace>();
+const conflict = ref(false);
+  const history = ref<PermissionDraft[]>([]);
+  const loadFailed = ref(false);
+  const loading = ref(false);
+  const saving = ref(false);
+const previewOpen = ref(false);
+  const tab = ref<PermissionSection>('features');
+const tabs: PermissionSection[] = ['basic', 'features', 'data', 'fields', 'api'];
+type ValidityMode = 'limited' | 'permanent';
+const validityMode = ref<ValidityMode>('permanent');
+const futureDateRangePresets = computed(() => createFutureDateRangePresets());
+const validityRange = computed<[null | string, null | string]>({
+  get: (): [null | string, null | string] => [
+    draft.value?.validFrom || null,
+    draft.value?.validUntil || null,
+  ],
+  set: (value: [null | string, null | string]) =>
+    update({ validFrom: value?.[0] || undefined, validUntil: value?.[1] || undefined }),
 });
-
-/** Collect checked and partially checked node IDs for submission. */
-function getAllCheckedKeys(checked: string[], halfChecked: string[]): string[] {
-  return [...checked, ...halfChecked];
+watch(
+  () => [draft.value?.validFrom, draft.value?.validUntil],
+  (value) => {
+    validityMode.value = value.some(Boolean) ? 'limited' : 'permanent';
+  },
+);
+function changeValidityMode(value: ValidityMode) {
+  validityMode.value = value;
+  if (value === 'permanent') update({ validFrom: undefined, validUntil: undefined });
 }
-
-const halfCheckedKeys = ref<string[]>([]);
-
-function handleCheck(checked: string[] | { checked: string[]; halfChecked: string[] }, _e: any) {
-  if (Array.isArray(checked)) {
-    checkedKeys.value = checked;
-    halfCheckedKeys.value = _e.halfCheckedKeys || [];
-  } else {
-    checkedKeys.value = checked.checked;
-    halfCheckedKeys.value = checked.halfChecked;
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}
+const changes = computed(() =>
+  workspace.value && draft.value && baseline.value
+    ? permissionChanges(baseline.value, draft.value, workspace.value)
+    : [],
+);
+const protectedRole = computed(() => workspace.value?.role.code === 'superadmin');
+const displayedMenuIds = computed(() =>
+  protectedRole.value
+    ? workspace.value?.menus.map((menu) => menu.id) || []
+    : draft.value?.menuIds || [],
+);
+function update(values: Partial<PermissionDraft>) {
+  if (!draft.value) return;
+  const next = { ...clone(draft.value), ...values };
+  if (JSON.stringify(next) === JSON.stringify(draft.value)) return;
+  history.value.push(clone(draft.value));
+  if (history.value.length > 100) history.value.shift();
+  draft.value = next;
+}
+function undo() {
+  const previous = history.value.pop();
+  if (previous) draft.value = previous;
+}
+function discard() {
+  if (baseline.value) {
+    draft.value = clone(baseline.value);
+    history.value = [];
+    conflict.value = false;
   }
 }
-
-function handleValidityModeChange(mode: ValidityMode) {
-  if (mode === 'permanent') {
-    formState.value.validFrom = undefined;
-    formState.value.validUntil = undefined;
-  }
+function revert(change: PermissionChange) {
+  if (draft.value && baseline.value && workspace.value)
+    update(revertPermissionChange(draft.value, baseline.value, change, workspace.value));
 }
-
-async function handleOk() {
+let sequence = 0;
+async function load() {
+  const current = ++sequence;
+  loading.value = true;
+  loadFailed.value = false;
   try {
-    await formRef.value?.validateFields();
-    if (
-      validityMode.value === 'limited' &&
-      !formState.value.validFrom &&
-      !formState.value.validUntil
-    ) {
-      message.warning($t('system.texts.setAtLeastAnEffectiveTimeOrAnExpirationTime'));
-      return;
-    }
-    confirmLoading.value = true;
-    await editRoleApi({
-      ...formState.value,
-      fieldPermissions: materializeFieldPermissions(
-        formState.value.fieldPermissions || [],
-        fieldPermissionCatalog.value,
-      ),
-      menuIds: getAllCheckedKeys(checkedKeys.value, halfCheckedKeys.value),
-    });
-    message.success($t('system.texts.operationSuccessful'));
-    open.value = false;
-    emit('success');
+    const data = await getRoleWorkspaceApi(props.record?.id);
+    if (current !== sequence) return;
+    workspace.value = data;
+    baseline.value = draftFromWorkspace(data);
+    draft.value = clone(baseline.value);
+    history.value = [];
+    conflict.value = false;
+  } catch {
+    if (current === sequence) loadFailed.value = true;
   } finally {
-    confirmLoading.value = false;
+    if (current === sequence) loading.value = false;
   }
+}
+watch(
+  () => [open.value, props.record?.id],
+  () => {
+    if (open.value) void load();
+  },
+  { immediate: true },
+);
+async function confirmLeave() {
+  if (saving.value) return false;
+  if (!changes.value.length) return true;
+  return new Promise<boolean>((resolve) =>
+    Modal.confirm({
+      title: text('unsavedTitle'),
+      content: text('unsavedBody'),
+      okText: text('discardAndLeave'),
+      cancelText: text('continueEditing'),
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    }),
+  );
+}
+async function back() {
+  if (await confirmLeave()) open.value = false;
+}
+onBeforeRouteLeave(confirmLeave);
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (changes.value.length) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+}
+onMounted(() => window.addEventListener('beforeunload', beforeUnload));
+onBeforeUnmount(() => {
+  sequence++;
+  window.removeEventListener('beforeunload', beforeUnload);
+});
+async function save() {
+  if (!draft.value || !workspace.value) return;
+  if (
+    ((!props.record?.id || access.canEdit('name')) && !draft.value.name.trim()) ||
+    ((!props.record?.id || access.canEdit('code')) && !draft.value.code.trim())
+  ) {
+    tab.value = 'basic';
+    message.warning(text('requiredBasic'));
+    return;
+  }
+  if (validityMode.value === 'limited' && !draft.value.validFrom && !draft.value.validUntil) {
+    tab.value = 'basic';
+    message.warning($t('system.texts.setAtLeastAnEffectiveTimeOrAnExpirationTime'));
+    return;
+  }
+  if (
+    draft.value.validFrom &&
+    draft.value.validUntil &&
+    draft.value.validUntil < draft.value.validFrom
+  ) {
+    tab.value = 'basic';
+    message.warning(text('invalidValidity'));
+    return;
+  }
+  saving.value = true;
+  conflict.value = false;
+  try {
+    await saveRolePermissionsApi({
+      ...clone(draft.value),
+      id: props.record?.id,
+      version: workspace.value.version,
+      catalogVersion: workspace.value.catalogVersion,
+    });
+    baseline.value = clone(draft.value);
+    history.value = [];
+    previewOpen.value = false;
+    message.success(text('saved'));
+    emit('success');
+    void refreshFieldAccess().catch(() => {});
+    if (props.record?.id) await load();
+    else open.value = false;
+  } catch (error: any) {
+    conflict.value =
+      error?.response?.status === 409 ||
+      error?.status === 409 ||
+      error?.code === 30005 ||
+      error?.response?.data?.code === 30005;
+  } finally {
+    saving.value = false;
+  }
+}
+async function reloadAfterConflict() {
+  if (!draft.value || !workspace.value || !baseline.value) return;
+  const previousBaseline = clone(baseline.value);
+    const previousWorkspace = workspace.value;
+    const savedDraft = clone(draft.value);
+  const edits = permissionChanges(previousBaseline, savedDraft, previousWorkspace);
+  const fresh = await getRoleWorkspaceApi(props.record?.id);
+  workspace.value = fresh;
+  baseline.value = draftFromWorkspace(fresh);
+  // Reapply only individually changed values; unrelated newer permissions survive.
+  let merged = clone(baseline.value);
+  for (const change of edits) merged = revertPermissionChange(merged, savedDraft, change, fresh);
+  draft.value = merged;
+  history.value = [];
+  conflict.value = false;
+  previewOpen.value = true;
+}
+function changeLabel(change: PermissionChange) {
+  if (change.section === 'basic' || change.key === 'dataScope')
+    return text(`basicFields.${change.key}`);
+  if (change.section === 'features') {
+    const menu = workspace.value?.menus.find((item) => item.id === change.key);
+    if (menu) return localizeBuiltInMenuTitle(menu);
+  }
+  if (change.section === 'fields' && workspace.value) {
+    return (
+      fieldChangeTitle(change.key, workspace.value.fields, workspace.value.menus) || change.label
+    );
+  }
+  return change.label.includes('.') && change.section === 'features'
+    ? $t(change.label)
+    : change.label;
+}
+function changeValue(change: PermissionChange, value: string) {
+  if (value === 'true' || value === 'false')
+    return text(value === 'true' ? 'granted' : 'notGranted');
+  if (change.key === 'dataScope') return text(`scopes.${value}`);
+  if (['default', 'editable', 'hidden', 'readonly'].includes(value)) return text(value);
+  return value || text('none');
 }
 </script>
 
 <template>
-  <a-modal
-    v-model:open="open"
-    :confirm-loading="confirmLoading"
-    :title="record ? $t('system.texts.editRole') : $t('system.texts.addRole')"
-    :width="760"
-    @ok="handleOk"
-  >
-    <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
-      <a-form-item :label="$t('system.texts.roleName')" name="name">
-        <a-input v-model:value="formState.name" :placeholder="$t('system.texts.enterARoleName')" />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.roleCode')" name="code">
-        <a-input
-          v-model:value="formState.code"
-          :disabled="record?.isBuiltin"
-          :placeholder="$t('system.texts.enterARoleCode')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.sortOrder')" name="sort">
-        <a-input-number
-          v-model:value="formState.sort"
-          :min="0"
-          :placeholder="$t('system.texts.enterASortOrder')"
-          style="width: 100%"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')" name="status">
-        <a-select
-          v-model:value="formState.status"
-          :disabled="isPlatformSuperRole"
-          :placeholder="$t('system.texts.selectAStatus')"
-        >
-          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.dataScope')" name="dataScope">
-        <a-select
-          v-model:value="formState.dataScope"
-          :disabled="isPlatformSuperRole"
-          :placeholder="$t('system.texts.selectADataScope')"
-        >
-          <a-select-option :value="1">{{ $t('system.texts.allData') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.thisDepartment') }}</a-select-option>
-          <a-select-option :value="3">
-            {{ $t('system.texts.thisDepartmentAndItsSubdepartments') }}
-          </a-select-option>
-          <a-select-option :value="4">{{ $t('system.texts.selfOnly') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.visibleDepartments')" name="deptIds">
-        <a-tree-select
-          v-model:value="formState.deptIds"
-          :tree-data="deptTreeData"
-          allow-clear
-          multiple
-          :placeholder="
-            $t('system.texts.canAdditionallyViewDataFromSelectedDepartmentsAndTheirSubdepartments')
-          "
-          tree-checkable
-          tree-default-expand-all
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.roleValidity')">
-        <a-space direction="vertical" class="w-full">
-          <a-segmented
-            v-model:value="validityMode"
-            :disabled="isPlatformSuperRole"
-            :options="[
-              { label: $t('system.texts.permanent'), value: 'permanent' },
-              { label: $t('system.texts.customValidityPeriod'), value: 'limited' },
-            ]"
-            @change="handleValidityModeChange"
-          />
-          <a-range-picker
-            v-if="validityMode === 'limited'"
-            v-model:value="validityRange"
-            :allow-empty="[true, true]"
-            :disabled="isPlatformSuperRole"
-            :presets="futureDateRangePresets"
-            :placeholder="[
-              $t('system.texts.effectiveTimeOptional'),
-              $t('system.texts.expirationTimeOptional'),
-            ]"
-            class="w-full"
-            show-time
-            value-format="YYYY-MM-DD HH:mm:ss"
-          />
-        </a-space>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.fieldPermissions')" name="fieldPermissions">
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="fieldPermissionColumns"
-          :data-source="fieldPermissionRows"
-          :pagination="false"
-          row-key="key"
-          size="small"
-        >
-          <template #bodyCell="{ column, record: row }">
-            <template v-if="column.key === 'sensitive'">
-              <a-tag :color="row.sensitive ? 'orange' : 'default'">
-                {{
-                  row.sensitive
-                    ? $t('operations.fieldPermissions.yes')
-                    : $t('operations.fieldPermissions.no')
-                }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.key === 'mode'">
-              <a-radio-group
-                :disabled="isPlatformSuperRole"
-                :value="fieldMode(row)"
-                button-style="solid"
-                size="small"
-                @change="handleFieldModeChange(row, $event.target.value)"
-              >
-                <a-radio-button value="hidden">
-                  {{ $t('operations.fieldPermissions.hidden') }}
-                </a-radio-button>
-                <a-radio-button value="readonly">
-                  {{ $t('operations.fieldPermissions.readonly') }}
-                </a-radio-button>
-                <a-radio-button value="editable">
-                  {{ $t('operations.fieldPermissions.editable') }}
-                </a-radio-button>
-              </a-radio-group>
-            </template>
-          </template>
-        </a-table>
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.remarks')" name="remark">
-        <a-textarea
-          v-model:value="formState.remark"
-          :rows="3"
-          :placeholder="$t('system.texts.enterRemarks')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.menuPermissions')">
-        <div class="max-h-[300px] w-full overflow-auto rounded border border-gray-200 p-2">
-          <a-tree
-            :checked-keys="checkedKeys"
-            :tree-data="menuTreeData"
-            checkable
-            check-strictly
-            default-expand-all
-            @check="handleCheck"
-          />
+  <div class="permission-workspace" :style="colors">
+    <a-spin v-if="loading && !workspace" class="workspace-loading" />
+    <a-result v-else-if="loadFailed" status="error" :title="text('loadFailed')">
+<template #extra>
+<a-button @click="back">{{ text('back') }}</a-button><a-button type="primary" @click="load">{{ text('retry') }}</a-button>
+</template>
+</a-result>
+    <template v-else-if="workspace && draft">
+      <header class="workspace-header">
+        <a-button type="text" :aria-label="text('back')" @click="back">
+<IconifyIcon icon="lucide:arrow-left" />
+</a-button>
+        <div class="workspace-title">
+          <h1>
+            {{ text('title') }}<span>{{ draft.name || text('newRole') }}</span>
+          </h1>
+          <p>
+            {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code><a-tag :color="draft.status === 1 ? 'success' : 'default'">
+{{
+              text(draft.status === 1 ? 'enabled' : 'disabled')
+            }}
+</a-tag>
+          </p>
         </div>
-      </a-form-item>
-    </a-form>
-  </a-modal>
+        <a-button @click="previewOpen = true">
+<IconifyIcon icon="lucide:eye" />{{ text('previewChanges')
+          }}<a-badge :count="changes.length" :show-zero="true" :overflow-count="9999" />
+</a-button>
+      </header>
+      <nav class="workspace-tabs" :aria-label="text('permissionTypes')">
+        <button
+          v-for="item in tabs"
+          :key="item"
+          :class="{ active: tab === item }"
+          :aria-current="tab === item ? 'page' : undefined"
+          @click="tab = item"
+        >
+          {{ text(item)
+          }}<small v-if="changes.some((change) => change.section === item)">{{
+            changes.filter((change) => change.section === item).length
+          }}</small>
+        </button>
+      </nav>
+      <div class="workspace-description">
+        {{ text(`descriptions.${tab}`)
+        }}<span v-if="protectedRole">{{ text('protectedRole') }}</span>
+      </div>
+      <a-alert
+        v-if="conflict"
+        type="warning"
+        show-icon
+        :message="text('conflictTitle')"
+        :description="text('conflictBody')"
+        >
+<template #action>
+<a-button @click="reloadAfterConflict">{{ text('reloadAndMerge') }}</a-button>
+</template>
+</a-alert>
+      <div class="workspace-content" :aria-busy="saving || loading">
+        <section v-if="tab === 'basic'" class="role-basic">
+          <h2>{{ text('basic') }}</h2>
+          <a-form layout="vertical">
+<div class="basic-grid">
+              <a-form-item :label="text('basicFields.name')" data-field="name" required>
+<a-input
+                  :value="draft.name"
+                  :maxlength="64"
+                  @update:value="(name: string) => update({ name })"
+/>
+</a-form-item><a-form-item :label="text('basicFields.code')" data-field="code" required>
+<a-input
+                  :value="draft.code"
+                  :disabled="workspace.role.isBuiltin"
+                  :maxlength="64"
+                  @update:value="(code: string) => update({ code })"
+/>
+</a-form-item><a-form-item :label="text('basicFields.status')" data-field="status">
+<a-select
+                  :value="draft.status"
+                  :disabled="protectedRole"
+                  :options="[
+                    { value: 1, label: text('enabled') },
+                    { value: 2, label: text('disabled') },
+                  ]"
+                  @change="(status: number) => update({ status })"
+/>
+</a-form-item><a-form-item :label="text('basicFields.sort')" data-field="sort">
+<a-input-number
+                  :value="draft.sort"
+                  :precision="0"
+                  @change="(sort: number) => update({ sort: sort || 0 })"
+/>
+</a-form-item><a-form-item
+                :label="$t('system.texts.roleValidity')"
+                data-field="validityRange"
+                class="col-span-full"
+                >
+<a-space direction="vertical" class="w-full">
+<a-segmented
+                    :value="validityMode"
+                    :disabled="protectedRole || saving"
+                    :options="[
+                      { label: $t('system.texts.permanent'), value: 'permanent' },
+                      { label: $t('system.texts.customValidityPeriod'), value: 'limited' },
+                    ]"
+                    @change="changeValidityMode"
+/><a-range-picker
+                    v-if="validityMode === 'limited'"
+                    v-model:value="validityRange"
+                    :allow-empty="[true, true]"
+                    :disabled="protectedRole || saving"
+                    :presets="futureDateRangePresets"
+                    value-format="YYYY-MM-DD HH:mm:ss"
+                    show-time
+                    class="w-full"
+/>
+</a-space>
+</a-form-item>
+            </div>
+            <a-form-item :label="text('basicFields.remark')" data-field="remark">
+<a-textarea
+                :value="draft.remark"
+                :rows="4"
+                :maxlength="2000"
+                @update:value="(remark: string) => update({ remark })"
+            />
+</a-form-item>
+            <p class="muted">{{ text('emptyValidity') }}</p>
+</a-form>
+        </section>
+        <FunctionPermissions
+          v-else-if="tab === 'features'"
+          :menus="workspace.menus"
+          :value="displayedMenuIds"
+          :disabled="protectedRole || saving"
+          @change="(menuIds) => update({ menuIds })"
+        />
+        <DataPermissions
+          v-else-if="tab === 'data'"
+          :departments="workspace.departments"
+          :scope="draft.dataScope"
+          :dept-ids="draft.deptIds"
+          :can-grant-all="workspace.canGrantAllData"
+          :disabled="protectedRole || saving"
+          @change="(dataScope, deptIds) => update({ dataScope, deptIds })"
+        />
+        <FieldPermissions
+          v-else-if="tab === 'fields'"
+          :resources="workspace.fields"
+          :menus="workspace.menus"
+          :menu-ids="draft.menuIds"
+          :value="draft.fieldPermissions"
+          :disabled="protectedRole || saving"
+          @change="(fieldPermissions) => update({ fieldPermissions })"
+        />
+        <APIPermissions
+          v-else
+          :apis="workspace.apis"
+          :value="draft.apiPermissions"
+          :disabled="saving"
+          @change="(apiPermissions) => update({ apiPermissions })"
+        />
+      </div>
+      <footer class="workspace-footer">
+        <div>
+          <strong>{{
+            changes.length ? `${text('unsavedChanges')} ${changes.length}` : text('noChanges')
+          }}</strong>
+          <p>{{ text('takesEffect') }}</p>
+        </div>
+        <div>
+          <a-button :disabled="!history.length || saving" @click="undo">
+<IconifyIcon icon="lucide:undo-2" />{{ text('undo') }}
+</a-button><a-button :disabled="!changes.length || saving" @click="discard">
+{{
+            text('discard')
+          }}
+</a-button><a-button
+            type="primary"
+            :loading="saving"
+            :disabled="(!changes.length && !!record?.id) || conflict"
+            @click="save"
+            >
+{{ text('save') }}
+</a-button>
+        </div>
+      </footer>
+      <a-modal
+        v-model:open="previewOpen"
+        :title="text('previewChanges')"
+        width="min(900px, 95vw)"
+        :footer="null"
+        class="permission-change-modal"
+        >
+<a-empty v-if="!changes.length" :description="text('noChanges')" />
+        <div v-else class="permission-changes">
+          <section
+            v-for="section in tabs.filter((item) =>
+              changes.some((change) => change.section === item),
+            )"
+            :key="section"
+          >
+            <h3>
+              {{ text(section) }}
+              <a-tag>{{ changes.filter((change) => change.section === section).length }}</a-tag>
+            </h3>
+            <div class="change-head">
+              <span>{{ text('changeItem') }}</span><span>{{ text('before') }}</span><span>{{ text('after') }}</span><span></span>
+            </div>
+            <div
+              v-for="change in changes.filter((item) => item.section === section)"
+              :key="`${section}.${change.key}`"
+              class="change-row"
+            >
+              <strong>{{ changeLabel(change) }}</strong><span>{{ changeValue(change, change.before) }}</span><span>{{ changeValue(change, change.after) }}</span><a-button type="link" size="small" :disabled="saving" @click="revert(change)">
+{{
+                text('revert')
+              }}
+</a-button>
+            </div>
+          </section>
+        </div>
+        <div class="change-footer">
+          <a-button @click="previewOpen = false">{{ text('continueEditing') }}</a-button><a-button
+            type="primary"
+            :loading="saving"
+            :disabled="!changes.length || conflict"
+            @click="save"
+            >
+{{ text('save') }}
+</a-button>
+        </div>
+</a-modal>
+    </template>
+  </div>
 </template>

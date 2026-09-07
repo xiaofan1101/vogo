@@ -8,11 +8,31 @@ import (
 	"github.com/gogf/gf/v2/net/ghttp"
 
 	"vogo/internal/security/requestorigin"
+	"vogo/internal/service"
 )
 
 // CORS 跨域资源共享中间件
 func CORS(r *ghttp.Request) {
 	origin := r.GetHeader("Origin")
+	method := r.Method
+	if method == http.MethodOptions {
+		method = r.GetHeader("Access-Control-Request-Method")
+	}
+	if origin != "" && service.OpenAPICodeForURL(method, r.URL.Path) != "" {
+		// Managed APIs never authenticate with ambient cookies. Explicit Bearer tokens
+		// and public publications can be consumed by browser-based external clients.
+		r.Response.Header().Set("Access-Control-Allow-Origin", "*")
+		r.Response.Header().Set("Access-Control-Allow-Methods", method)
+		r.Response.Header().Set("Access-Control-Allow-Headers", "Authorization,Content-Type,Accept,X-Request-Id")
+		r.Response.Header().Set("Access-Control-Expose-Headers", requestIDHeader)
+		if r.Method == http.MethodOptions {
+			r.Response.WriteStatus(http.StatusNoContent)
+			r.ExitAll()
+			return
+		}
+		r.Middleware.Next()
+		return
+	}
 	if origin == "" {
 		r.Middleware.Next()
 		return

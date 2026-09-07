@@ -297,5 +297,16 @@
   "SmsVariableList": "View SMS Variables",
   "SmsVariableManage": "Manage SMS Variables",
   "SmsLogList": "View SMS Send Logs",
-  "SmsSend": "Send SMS"
+  "SmsSend": "Send SMS",
+  "APIManagement": "API management",
+  "APIRegistry": "API registry",
+  "APIGroups": "API groups",
+  "APITokens": "API tokens",
+  "APIManage": "Manage APIs",
+  "APIPublish": "Publish public APIs",
+  "APIGroupManage": "Manage API groups",
+  "APITokenManage": "Manage API tokens",
+  "APIList": "View APIs",
+  "APIGroupList": "View API groups",
+  "APITokenList": "View API tokens"
 }

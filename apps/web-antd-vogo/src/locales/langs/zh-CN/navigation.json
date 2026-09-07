@@ -297,5 +297,16 @@
   "SmsVariableList": "查看短信变量",
   "SmsVariableManage": "管理短信变量",
   "SmsLogList": "查看短信发送日志",
-  "SmsSend": "发送短信"
+  "SmsSend": "发送短信",
+  "APIManagement": "API 管理",
+  "APIRegistry": "接口注册",
+  "APIGroups": "API 分组",
+  "APITokens": "API Token",
+  "APIManage": "管理接口",
+  "APIPublish": "发布公开接口",
+  "APIGroupManage": "管理 API 分组",
+  "APITokenManage": "管理 API Token",
+  "APIList": "查询接口",
+  "APIGroupList": "查询 API 分组",
+  "APITokenList": "查询 API Token"
 }

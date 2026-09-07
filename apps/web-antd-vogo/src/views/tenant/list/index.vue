@@ -12,6 +12,7 @@ import {
   type TenantApi,
 } from '#/api/tenant/tenant';
 import BusinessDataView from '#/components/business-data-view.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 
@@ -211,6 +212,8 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+
+useFieldAccess('tenant');
 </script>
 
 <template>
@@ -223,21 +226,21 @@ function handleDataViewChange() {
   >
     <template #search>
       <a-form layout="inline">
-        <a-form-item :label="$t('tenant.list.name')">
+        <a-form-item :label="$t('tenant.list.name')" data-field="name" data-field-query>
           <a-input
             v-model:value="searchForm.name"
             allow-clear
             :placeholder="$t('tenant.list.validateName')"
           />
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.tenantId')">
+        <a-form-item :label="$t('tenant.common.tenantId')" data-field="id" data-field-query>
           <a-input
             v-model:value="searchForm.id"
             allow-clear
             :placeholder="$t('tenant.list.validateTenantId')"
           />
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.package')">
+        <a-form-item :label="$t('tenant.common.package')" data-field="packageId" data-field-query>
           <a-select
             v-model:value="searchForm.packageId"
             :style="{ width: '160px' }"
@@ -249,7 +252,7 @@ function handleDataViewChange() {
             </a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('tenant.common.status')">
+        <a-form-item :label="$t('tenant.common.status')" data-field="status" data-field-query>
           <a-select
             v-model:value="searchForm.status"
             :style="{ width: '120px' }"
@@ -262,7 +265,7 @@ function handleDataViewChange() {
             <a-select-option :value="4">{{ $t('tenant.status.grace') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('tenant.schema.label')">
+        <a-form-item :label="$t('tenant.schema.label')" data-field="schemaMode" data-field-query>
           <a-select
             v-model:value="searchForm.schemaMode"
             :style="{ width: '120px' }"
@@ -273,7 +276,11 @@ function handleDataViewChange() {
             <a-select-option value="isolated">{{ $t('tenant.schema.isolated') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="$t('tenant.list.contactName')">
+        <a-form-item
+          :label="$t('tenant.list.contactName')"
+          data-field="contactName"
+          data-field-query
+        >
           <a-input
             v-model:value="searchForm.contactName"
             allow-clear

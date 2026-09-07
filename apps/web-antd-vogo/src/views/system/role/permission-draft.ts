@@ -1,0 +1,218 @@
+import type { RoleApi } from '#/api/system/role';
+
+export interface PermissionDraft {
+  name: string;
+  code: string;
+  status: number;
+  sort: number;
+  remark: string;
+  validFrom?: string;
+  validUntil?: string;
+  menuIds: string[];
+  dataScope: number;
+  deptIds: string[];
+  fieldPermissions: string[];
+  apiPermissions: string[];
+}
+export type PermissionSection = 'api' | 'basic' | 'data' | 'features' | 'fields';
+export interface PermissionChange {
+  section: PermissionSection;
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+}
+
+export function draftFromWorkspace(workspace: RoleApi.Workspace): PermissionDraft {
+  const role = workspace.role;
+  return {
+    name: role.name || '',
+    code: role.code || '',
+    status: role.status ?? 1,
+    sort: role.sort ?? 0,
+    remark: role.remark || '',
+    validFrom: role.validFrom || undefined,
+    validUntil: role.validUntil || undefined,
+    menuIds: [...workspace.menuIds],
+    dataScope: role.dataScope,
+    deptIds: [...(role.deptIds || [])],
+    fieldPermissions: [...(role.fieldPermissions || [])],
+    apiPermissions: [...(role.apiPermissions || [])],
+  };
+}
+
+export function descendants(id: string, items: { id: string; pid: string }[]): string[] {
+  const found = new Set<string>([id]);
+  const queue = [id];
+  for (let index = 0; index < queue.length; index++) {
+    for (const item of items)
+      if (item.pid === queue[index] && !found.has(item.id)) {
+        found.add(item.id);
+        queue.push(item.id);
+      }
+  }
+  return [...found];
+}
+
+/** Selecting an action includes its ancestors; removing an entry removes descendants. */
+export function changeMenuGrant(
+  ids: string[],
+  id: string,
+  allowed: boolean,
+  menus: RoleApi.PermissionMenu[],
+) {
+  const selected = new Set(ids);
+  if (!allowed) {
+    for (const value of descendants(id, menus)) selected.delete(value);
+  } else {
+    const visited = new Set<string>();
+    let current = menus.find((item) => item.id === id);
+    while (current && !visited.has(current.id)) {
+      if (!current.assignable) return ids;
+      visited.add(current.id);
+      current = menus.find((item) => item.id === current?.pid);
+    }
+    for (const value of visited) selected.add(value);
+  }
+  return [...selected].sort();
+}
+
+export function grantPages(
+  ids: string[],
+  pages: string[],
+  mode: 'all' | 'none' | 'read',
+  menus: RoleApi.PermissionMenu[],
+) {
+  let result = [...ids];
+  for (const pageId of pages) {
+    result = changeMenuGrant(result, pageId, mode !== 'none', menus);
+    if (mode === 'none') continue;
+    const children = new Set(descendants(pageId, menus));
+    for (const item of menus) {
+      if (
+        children.has(item.id) &&
+        item.type === 3 &&
+        item.assignable &&
+        (mode === 'all' || item.readOnly)
+      ) {
+        result = changeMenuGrant(result, item.id, true, menus);
+      }
+    }
+  }
+  return result;
+}
+
+export function normalizeDepartments(ids: string[], departments: RoleApi.PermissionDept[]) {
+  const selected = new Set(ids);
+  for (const id of ids)
+    for (const child of descendants(id, departments)) if (child !== id) selected.delete(child);
+  return [...selected].sort();
+}
+
+function fieldMap(values: string[]) {
+  return Object.fromEntries(
+    values.map((value) => {
+      const colon = value.lastIndexOf(':');
+      return [value.slice(0, colon), value.slice(colon + 1)];
+    }),
+  );
+}
+
+export function permissionChanges(
+  before: PermissionDraft,
+  after: PermissionDraft,
+  workspace: RoleApi.Workspace,
+): PermissionChange[] {
+  const changes: PermissionChange[] = [];
+  const add = (section: PermissionSection, key: string, label: string, a: string, b: string) => {
+    if (a !== b) changes.push({ section, key, label, before: a, after: b });
+  };
+  for (const key of [
+    'name',
+    'code',
+    'status',
+    'sort',
+    'remark',
+    'validFrom',
+    'validUntil',
+  ] as const) {
+    add('basic', key, key, String(before[key] ?? ''), String(after[key] ?? ''));
+  }
+  for (const menu of workspace.menus) {
+    add(
+      'features',
+      menu.id,
+      menu.title,
+      String(before.menuIds.includes(menu.id)),
+      String(after.menuIds.includes(menu.id)),
+    );
+  }
+  add('data', 'dataScope', 'dataScope', String(before.dataScope), String(after.dataScope));
+  for (const dept of workspace.departments) {
+    add(
+      'data',
+      dept.id,
+      dept.name,
+      String(before.deptIds.includes(dept.id)),
+      String(after.deptIds.includes(dept.id)),
+    );
+  }
+  const a = fieldMap(before.fieldPermissions);
+  const b = fieldMap(after.fieldPermissions);
+  for (const resource of workspace.fields)
+    for (const field of resource.fields) {
+      const key = `${resource.code}.${field.code}`;
+      add(
+        'fields',
+        key,
+        `${resource.name} · ${field.name}`,
+        a[key] || 'default',
+        b[key] || 'default',
+      );
+    }
+  for (const api of workspace.apis) {
+    add(
+      'api',
+      api.code,
+      api.name,
+      String(before.apiPermissions.includes(api.code)),
+      String(after.apiPermissions.includes(api.code)),
+    );
+  }
+  return changes;
+}
+
+export function revertPermissionChange(
+  draft: PermissionDraft,
+  baseline: PermissionDraft,
+  change: PermissionChange,
+  workspace: RoleApi.Workspace,
+) {
+  const result: PermissionDraft = JSON.parse(JSON.stringify(draft));
+  const restore = (key: 'apiPermissions' | 'deptIds' | 'menuIds') => {
+    const ids = result[key].filter((id) => id !== change.key);
+    result[key] = baseline[key].includes(change.key) ? [...ids, change.key] : ids;
+  };
+  if (change.section === 'features')
+    result.menuIds = changeMenuGrant(
+      result.menuIds,
+      change.key,
+      baseline.menuIds.includes(change.key),
+      workspace.menus,
+    );
+  else if (change.section === 'api') restore('apiPermissions');
+  else if (change.section === 'fields') {
+    const prefix = `${change.key}:`;
+    result.fieldPermissions = [
+      ...result.fieldPermissions.filter((value) => !value.startsWith(prefix)),
+      ...baseline.fieldPermissions.filter((value) => value.startsWith(prefix)),
+    ];
+  } else if (change.section === 'data') {
+    if (change.key === 'dataScope') result.dataScope = baseline.dataScope;
+    else {
+      restore('deptIds');
+      result.deptIds = normalizeDepartments(result.deptIds, workspace.departments);
+    }
+  } else Object.assign(result, { [change.key]: baseline[change.key as keyof PermissionDraft] });
+  return result;
+}

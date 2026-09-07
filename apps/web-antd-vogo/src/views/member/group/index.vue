@@ -15,6 +15,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -159,6 +160,8 @@ function handleListReset() {
   Object.assign(search, initialListSearch);
   handleListSearch();
 }
+
+useFieldAccess('member:group');
 </script>
 
 <template>
@@ -273,13 +276,13 @@ function handleListReset() {
         @ok="save"
       >
         <a-form :label-col="{ span: 6 }" :model="form">
-          <a-form-item :label="$t('operations.member.groupName')" required>
+          <a-form-item :label="$t('operations.member.groupName')" required data-field="name">
             <a-input v-model:value="form.name" />
           </a-form-item>
-          <a-form-item :label="$t('operations.common.code')" required>
+          <a-form-item :label="$t('operations.common.code')" required data-field="code">
             <a-input v-model:value="form.code" />
           </a-form-item>
-          <a-form-item :label="$t('operations.member.menuPermissions')">
+          <a-form-item :label="$t('operations.member.menuPermissions')" data-field="menuIds">
             <a-select v-model:value="form.menuIds" mode="multiple" option-filter-prop="label">
               <a-select-option
                 v-for="menu in menus"
@@ -291,17 +294,17 @@ function handleListReset() {
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.common.sort')">
+          <a-form-item :label="$t('operations.common.sort')" data-field="sort">
             <a-input-number v-model:value="form.sort" :min="0" />
           </a-form-item>
-          <a-form-item :label="$t('operations.common.status')">
+          <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status">
               <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')">
+          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" :rows="3" />
           </a-form-item>
         </a-form>

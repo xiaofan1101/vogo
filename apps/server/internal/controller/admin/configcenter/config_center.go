@@ -328,7 +328,7 @@ func (c *cConfigCenter) AccessKeyList(ctx context.Context, req *v1.AccessKeyList
 
 func (c *cConfigCenter) AccessKeyCreate(ctx context.Context, req *v1.AccessKeyCreateReq) (*v1.AccessKeyCreateRes, error) {
 	item, token, err := configService.ConfigCenter().AccessKeyCreate(ctx, model.ConfigCenterAccessKeyCreateInput{
-		AppId: req.AppId, EnvironmentId: req.EnvironmentId, Name: req.Name,
+		AppId: req.AppId, EnvironmentId: req.EnvironmentId, Name: req.Name, APIRoleId: req.APIRoleId,
 		NamespaceScopes: req.NamespaceScopes, ExpiresAt: req.ExpiresAt,
 	})
 	if err != nil {
@@ -401,9 +401,16 @@ func toAccessKeyItems(data []model.ConfigCenterAccessKeyItem) []v1.AccessKeyItem
 			AuditInfo: commonController.MapAuditInfo(item.AuditInfo),
 			Id:        item.Id, AppId: item.AppId, AppCode: item.AppCode, AppName: item.AppName,
 			EnvironmentId: item.EnvironmentId, EnvironmentCode: item.EnvironmentCode,
-			KeyId: item.KeyId, Name: item.Name, NamespaceScopes: item.NamespaceScopes,
+			KeyId: item.KeyId, Name: item.Name, NamespaceScopes: item.NamespaceScopes, APIRoleId: item.APIRoleId, APIRoleName: item.APIRoleName,
 			Status: item.Status, ExpiresAt: item.ExpiresAt, LastUsedAt: item.LastUsedAt,
 		})
 	}
 	return items
+}
+
+func (c *cConfigCenter) AccessKeyBindRole(ctx context.Context, req *v1.AccessKeyBindRoleReq) (*v1.AccessKeyBindRoleRes, error) {
+	if err := configService.ConfigCenter().AccessKeyBindRole(ctx, req.Id, req.APIRoleId); err != nil {
+		return nil, err
+	}
+	return &v1.AccessKeyBindRoleRes{}, nil
 }

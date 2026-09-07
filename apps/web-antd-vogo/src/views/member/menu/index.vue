@@ -14,6 +14,7 @@ import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -167,6 +168,8 @@ function handleListReset() {
   Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
   handleListSearch();
 }
+
+useFieldAccess('member:menu');
 </script>
 
 <template>
@@ -299,41 +302,41 @@ function handleListReset() {
         @ok="save"
       >
         <a-form :label-col="{ span: 6 }" :model="form">
-          <a-form-item :label="$t('operations.member.parentMenu')">
+          <a-form-item :label="$t('operations.member.parentMenu')" data-field="pid">
             <a-select v-model:value="form.pid">
               <a-select-option value="0">{{ $t('operations.member.rootMenu') }}</a-select-option><a-select-option v-for="item in parentOptions" :key="item.id" :value="item.id">
                 {{ item.name }}
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.member.menuName')" required>
+          <a-form-item :label="$t('operations.member.menuName')" required data-field="name">
             <a-input v-model:value="form.name" />
           </a-form-item>
-          <a-form-item :label="$t('operations.member.path')" required>
+          <a-form-item :label="$t('operations.member.path')" required data-field="path">
             <a-input v-model:value="form.path" />
           </a-form-item>
-          <a-form-item :label="$t('operations.member.icon')">
+          <a-form-item :label="$t('operations.member.icon')" data-field="icon">
             <a-input v-model:value="form.icon" />
           </a-form-item>
-          <a-form-item :label="$t('operations.member.menuType')">
+          <a-form-item :label="$t('operations.member.menuType')" data-field="menuType">
             <a-radio-group v-model:value="form.menuType">
               <a-radio value="menu">{{ $t('operations.member.internalMenu') }}</a-radio><a-radio value="link">{{ $t('operations.member.link') }}</a-radio>
             </a-radio-group>
           </a-form-item>
-          <a-form-item :label="$t('operations.member.external')">
+          <a-form-item :label="$t('operations.member.external')" data-field="external">
             <a-switch v-model:checked="form.external" />
           </a-form-item>
-          <a-form-item :label="$t('operations.common.sort')">
+          <a-form-item :label="$t('operations.common.sort')" data-field="sort">
             <a-input-number v-model:value="form.sort" :min="0" />
           </a-form-item>
-          <a-form-item :label="$t('operations.common.status')">
+          <a-form-item :label="$t('operations.common.status')" data-field="status">
             <a-select v-model:value="form.status">
               <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
                 {{ $t('operations.common.disabled') }}
               </a-select-option>
             </a-select>
           </a-form-item>
-          <a-form-item :label="$t('operations.common.remark')">
+          <a-form-item :label="$t('operations.common.remark')" data-field="remark">
             <a-textarea v-model:value="form.remark" />
           </a-form-item>
         </a-form>

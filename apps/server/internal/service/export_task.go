@@ -40,6 +40,7 @@ var exportTypePermission = map[string]string{
 }
 
 type exportTaskEnvelope struct {
+	FieldRefs           []string       `json:"fieldRefs,omitempty"`
 	ActorUserId         int64          `json:"actorUserId"`
 	ActorSessionVersion int64          `json:"actorSessionVersion"`
 	Filters             map[string]any `json:"filters"`
@@ -259,9 +260,11 @@ func (s *sExportTask) Retry(ctx context.Context, id int64) error {
 func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTaskDownloadOutput, error) {
 	tenantID := tenantIdFromContext(ctx)
 	var exportType, fileName string
+	var artifactFields []string
 	var attachmentID int64
 	err := Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var row struct {
+			Query        *gjson.Json `json:"query"`
 			Status       string      `json:"status"`
 			ExportType   string      `json:"export_type"`
 			FileName     string      `json:"file_name"`
@@ -269,13 +272,23 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 			ExpiresAt    *gtime.Time `json:"expires_at"`
 		}
 		if err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: id, TenantId: tenantID, CreatedBy: userIdFromContext(ctx)}).
-			Fields("status,export_type,file_name,attachment_id,expires_at").Scan(&row); err != nil && !isNoRowsError(err) {
+			Fields("status,export_type,file_name,attachment_id,expires_at,query").Scan(&row); err != nil && !isNoRowsError(err) {
 			return err
 		}
 		if row.Status != "succeeded" || row.AttachmentId <= 0 || row.ExpiresAt == nil || row.ExpiresAt.Time.Before(time.Now()) {
 			return exportTaskInputError("导出文件不存在、尚未完成或已过期")
 		}
 		exportType, fileName, attachmentID = row.ExportType, row.FileName, row.AttachmentId
+		envelope, err := decodeExportTaskEnvelope(row.Query)
+		if err != nil {
+			return err
+		}
+		artifactFields = envelope.FieldRefs
+		if len(artifactFields) == 0 {
+			for _, column := range exportFieldColumns[exportType] {
+				artifactFields = append(artifactFields, fieldColumnRef(exportFieldResources[exportType], column))
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -291,6 +304,9 @@ func (s *sExportTask) Download(ctx context.Context, id int64) (*model.ExportTask
 	}
 	if !allowed {
 		return nil, gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "导出数据权限已失效")
+	}
+	if err := checkExportFieldRefs(ctx, artifactFields); err != nil {
+		return nil, err
 	}
 	stream, err := Attachment().OpenForTenant(ctx, tenantID, attachmentID)
 	if err != nil {
@@ -395,6 +411,7 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		}
 		return err
 	}
+	envelope.FieldRefs = artifact.Download.fieldRefs
 	retentionDays := Config().RuntimeIntForTenant(workerCtx, task.TenantId, "export.retentionDays", "", 7)
 	if retentionDays < 1 {
 		retentionDays = 1
@@ -406,8 +423,11 @@ func (s *sExportTask) processClaimed(ctx context.Context, task entity.SysExportT
 		if err := validateAdminCSVExportActorTx(ctx, tx, task.TenantId, envelope.ActorUserId, envelope.ActorSessionVersion); err != nil {
 			return err
 		}
+		if err := checkExportFieldRefs(ctx, envelope.FieldRefs); err != nil {
+			return err
+		}
 		result, err := dao.SysExportTask.Ctx(ctx).TX(tx).Where(do.SysExportTask{Id: task.Id, TenantId: task.TenantId, Status: "running"}).
-			Data(do.SysExportTask{Status: "succeeded", Progress: 100, RowCount: artifact.RowCount, FileName: artifact.FileName,
+			Data(do.SysExportTask{Query: gjson.New(envelope), Status: "succeeded", Progress: 100, RowCount: artifact.RowCount, FileName: artifact.FileName,
 				AttachmentId: attachmentID, ExpiresAt: gtime.NewFromTime(time.Now().Add(time.Duration(retentionDays) * 24 * time.Hour)),
 				FinishedAt: gtime.Now(), Error: ""}).Update()
 		if err != nil {
@@ -499,7 +519,7 @@ func preparedExportTaskArtifact(download *CSVDownload, size int64, err error, ro
 func buildLogExportTaskFile(ctx context.Context, exportType string, envelope exportTaskEnvelope) (*exportTaskArtifact, error) {
 	filters := envelope.Filters
 	var total int
-	download, size, err := prepareCSVDownload(ctx, func(writer *csvDownloadWriter) error {
+	download, size, err := prepareFieldCSVDownload(ctx, exportFieldResources[exportType], func(writer *csvDownloadWriter) error {
 		if exportType == "oper_log" {
 			if err := writer.Write([]string{"id", "title", "method", "url", "ip", "user_agent", "status", "duration_ms", "user_id", "username", "created_at"}); err != nil {
 				return err

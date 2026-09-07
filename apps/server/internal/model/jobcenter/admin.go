@@ -84,6 +84,8 @@ type JobListInput struct {
 }
 
 type JobItem struct {
+	APIRoleId   int64
+	APIRoleName string
 	model.AuditInfo
 	Id                int64
 	EnvironmentId     int64

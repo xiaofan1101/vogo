@@ -258,6 +258,7 @@ func recoverStaleSmsSendsCron(ctx context.Context) error {
 }
 
 var tenantPurgePublicTables = []string{
+	"open_api_access_locator",
 	"config_access_key_locator",
 	"agent_identity_locator",
 	"job_trigger_identity_locator",
@@ -653,6 +654,9 @@ func tenantOrphanRelations() []tenantOrphanRelation {
 			continue
 		}
 		for childColumn, parentTable := range columns {
+			if managedAPIRevocableReferences[childTable+"."+childColumn] {
+				continue
+			}
 			if _, ok := tenantScopedTableSet[parentTable]; !ok {
 				continue
 			}
@@ -703,6 +707,11 @@ func scanOrphanDataCron(ctx context.Context) error {
 					found = append(found, scope.Id+":"+relation.ChildTable+"."+relation.ChildColumn+"->"+relation.ParentTable+"="+formatOrphanCount(count))
 				}
 			}
+			locators, err := scanManagedAPILocatorsTx(ctx, tx, scope.Id)
+			if err != nil {
+				return err
+			}
+			found = append(found, locators...)
 			return nil
 		}); err != nil {
 			return err

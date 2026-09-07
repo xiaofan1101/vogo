@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"vogo/internal/fieldpolicy"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
@@ -155,14 +156,14 @@ func resolveJobDeptWriteAccess(ctx context.Context, tenantId string, deptId int6
 func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jobmodel.JobListOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	model := dao.JobDefinition.Ctx(ctx).As("j").LeftJoin("agent_runtime_environment r", "r.id=j.runtime_environment_id AND r.tenant_id=j.tenant_id AND r.deleted_at IS NULL").
-		Where("j.tenant_id", tenantId).Where("j.deleted_at IS NULL")
+		LeftJoin("admin_role ar", "ar.id=j.api_role_id AND ar.tenant_id=j.tenant_id AND ar.deleted_at IS NULL").Where("j.tenant_id", tenantId).Where("j.deleted_at IS NULL")
 	var err error
 	model, err = applyJobDataScope(ctx, model, "j")
 	if err != nil {
 		return nil, err
 	}
 	if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
-		model = model.Where("(j.name ILIKE ? OR j.code ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+		model = model.Where(fieldpolicy.KeywordSQL(ctx, "(j.name ILIKE ? OR j.code ILIKE ?)"), "%"+keyword+"%", "%"+keyword+"%")
 	}
 	if input.EnvironmentId > 0 {
 		model = model.Where("j.runtime_environment_id", input.EnvironmentId)
@@ -184,7 +185,7 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 	}
 	items := make([]jobmodel.JobItem, 0)
 	err = model.Fields(`j.id,j.runtime_environment_id AS environment_id,COALESCE(r.name,'') AS environment_name,j.code,j.name,j.schedule_type,j.cron_expression,j.timezone,j.interval_seconds,
-		j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,
+		j.api_role_id,COALESCE(ar.name,'') AS api_role_name,j.handler_type,j.route_strategy,j.block_strategy,j.api_trigger_enabled,j.status,j.next_trigger_at,j.last_triggered_at,
 		j.created_by,j.updated_by,j.created_at,j.updated_at`).
 		Order("j.created_at DESC").Limit((input.Page-1)*input.PageSize, input.PageSize).Scan(&items)
 	if err == nil {
@@ -512,7 +513,7 @@ func (s *Service) JobStatus(ctx context.Context, ids []int64, enabled bool) erro
 	})
 }
 
-func (s *Service) JobAPICredential(ctx context.Context, id int64) (*jobmodel.CredentialOutput, error) {
+func (s *Service) JobAPICredential(ctx context.Context, id int64, apiRoleID int64) (*jobmodel.CredentialOutput, error) {
 	tenantId := tenantIdFromContext(ctx)
 	row, err := ensureJobAccess(ctx, tenantId, id)
 	if err != nil {
@@ -545,13 +546,16 @@ func (s *Service) JobAPICredential(ctx context.Context, id int64) (*jobmodel.Cre
 		if !current.ApiTriggerEnabled {
 			return businessError("任务未启用 API 触发")
 		}
+		if err := coreService.EnsureOpenAPIRoleBindingTx(txCtx, tx, tenantId, apiRoleID); err != nil {
+			return err
+		}
 		if current.ApiTokenId != "" {
 			if _, err := dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).
 				Where(do.JobTriggerIdentityLocator{TokenId: current.ApiTokenId, TenantId: tenantId}).Delete(); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).Data(do.JobDefinition{ApiTokenId: credential.TokenID, ApiTokenHash: credential.SecretHash, UpdatedBy: userIdFromContext(ctx)}).Update(); err != nil {
+		if _, err := tx.Model(dao.JobDefinition.Table()).Ctx(txCtx).Where(do.JobDefinition{Id: id, TenantId: tenantId}).Data(do.JobDefinition{ApiTokenId: credential.TokenID, ApiTokenHash: credential.SecretHash, ApiRoleId: apiRoleID, UpdatedBy: userIdFromContext(ctx)}).Update(); err != nil {
 			return err
 		}
 		_, err := dbmodel.PublicTX(txCtx, tx, dao.JobTriggerIdentityLocator).

@@ -16,6 +16,7 @@ import {
   syncGenColumnsApi,
 } from '#/api/dev/gen';
 import { getMenuListApi, type MenuApi } from '#/api/system/menu';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'GenConfig' });
@@ -238,6 +239,7 @@ function handleSync(reset: boolean) {
 }
 
 onMounted(loadData);
+useFieldAccess('dev:gen');
 </script>
 
 <template>
@@ -265,12 +267,12 @@ onMounted(loadData);
               <a-divider orientation="left">{{ $t('dev.texts.basicSettings') }}</a-divider>
               <a-row :gutter="16">
                 <a-col :span="6">
-                  <a-form-item :label="$t('dev.texts.generationType')">
+                  <a-form-item :label="$t('dev.texts.generationType')" data-field="genType">
                     <a-select v-model:value="formData.genType" :options="selects.genTypes" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="6">
-                  <a-form-item :label="$t('dev.texts.entityName')">
+                  <a-form-item :label="$t('dev.texts.entityName')" data-field="varName">
                     <a-input v-model:value="formData.varName" />
                   </a-form-item>
                 </a-col>

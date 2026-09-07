@@ -85,7 +85,7 @@ func (s *Service) AuthenticateClient(ctx context.Context, token string) (model.C
 		}
 		identity = model.ConfigCenterClientIdentity{
 			TenantId: locator.TenantId, AppId: locator.AppId, AppCode: app.AppCode,
-			EnvironmentId: locator.EnvironmentId, KeyId: keyID, Scopes: scopes,
+			EnvironmentId: locator.EnvironmentId, KeyId: keyID, Scopes: scopes, APIRoleId: key.ApiRoleId,
 		}
 		_, queryErr := dao.ConfigAccessKey.Ctx(ctx).TX(tx).Where(do.ConfigAccessKey{TenantId: locator.TenantId, Id: key.Id}).
 			Data(do.ConfigAccessKey{LastUsedAt: gtime.Now()}).Update()
@@ -98,6 +98,17 @@ func (s *Service) ClientConfig(ctx context.Context, identity model.ConfigCenterC
 	var output *model.ConfigCenterClientConfigOutput
 	err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
+		code := in.PermissionCode
+		if code == "" {
+			code = coreservice.OpenAPIConfigRead
+		}
+		if code != coreservice.OpenAPIConfigRead && code != coreservice.OpenAPIConfigRaw {
+			return configCenterPermissionError("开放 API 能力无效")
+		}
+		identity, err = s.refreshClientPermissionTx(ctx, tx, identity, code)
+		if err != nil {
+			return err
+		}
 		output, err = s.clientConfigInTenant(ctx, tx, identity, in)
 		return err
 	})
@@ -124,6 +135,10 @@ func (s *Service) ClientNotifications(ctx context.Context, identity model.Config
 		var changed []model.ConfigCenterClientNotification
 		err := coreservice.Tenant().WithTenantContext(ctx, identity.TenantId, func(ctx context.Context, tx gdb.TX) error {
 			var queryErr error
+			identity, queryErr = s.refreshClientPermissionTx(ctx, tx, identity, coreservice.OpenAPIConfigSubscribe)
+			if queryErr != nil {
+				return queryErr
+			}
 			changed, queryErr = clientNotificationState(ctx, tx, identity, appCode, cluster, dataCenter, notifications)
 			return queryErr
 		})

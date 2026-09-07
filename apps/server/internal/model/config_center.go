@@ -287,6 +287,8 @@ type ConfigCenterRollbackInput struct {
 }
 
 type ConfigCenterAccessKeyItem struct {
+	APIRoleName string
+	APIRoleId   int64
 	AuditInfo
 	Id              int64
 	AppId           int64
@@ -303,6 +305,7 @@ type ConfigCenterAccessKeyItem struct {
 }
 
 type ConfigCenterAccessKeyCreateInput struct {
+	APIRoleId       int64
 	AppId           int64
 	EnvironmentId   int64
 	Name            string
@@ -338,6 +341,8 @@ type ConfigCenterInstanceListOutput struct {
 }
 
 type ConfigCenterClientIdentity struct {
+	ManagedAccess *OpenAPIAccess
+	APIRoleId     int64
 	TenantId      string
 	AppId         int64
 	AppCode       string
@@ -347,13 +352,14 @@ type ConfigCenterClientIdentity struct {
 }
 
 type ConfigCenterClientConfigInput struct {
-	AppCode    string
-	Cluster    string
-	Namespace  string
-	DataCenter string
-	ClientIp   string
-	Labels     map[string]string
-	ReleaseKey string
+	PermissionCode string
+	AppCode        string
+	Cluster        string
+	Namespace      string
+	DataCenter     string
+	ClientIp       string
+	Labels         map[string]string
+	ReleaseKey     string
 }
 
 type ConfigCenterClientConfigOutput struct {

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>角色权限 · 设计预览</title>
+    <link rel="stylesheet" href="./preview.css" />
+    <link rel="stylesheet" href="./authorization.css" />
+  </head>
+  <body>
+    <header class="app-bar">
+      <div class="brand">
+        <i data-icon="shield-check"></i><strong>Vogo</strong><span>系统管理</span>
+      </div>
+      <div class="app-actions">
+        <span class="prototype-label">设计预览</span
+        ><button id="theme" class="icon-button" aria-label="切换深浅主题">
+          <i data-icon="moon"></i>
+        </button>
+      </div>
+    </header>
+    <div class="breadcrumbs">
+      <span>系统管理</span><i data-icon="chevron-right"></i><span>角色管理</span
+      ><i data-icon="chevron-right"></i><strong>运营管理员</strong>
+    </div>
+    <main class="workspace">
+      <header class="page-header">
+        <div class="page-title">
+          <button id="back" class="icon-button" aria-label="返回角色概览">
+            <i data-icon="arrow-left"></i>
+          </button>
+          <div>
+            <h1>角色权限 <span>运营管理员</span></h1>
+            <p>角色编码 <code>operations</code><span class="status">正常</span></p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="scope-info"><i data-icon="info"></i>覆盖说明</button
+          ><button id="open-preview">
+            <i data-icon="eye"></i>预览变更<span class="change-badge" data-change-count>0</span>
+          </button>
+        </div>
+      </header>
+      <nav class="tabs" aria-label="角色设置">
+        <button data-tab="base">基本信息</button><button data-tab="features">功能权限</button
+        ><button data-tab="scope">数据权限</button><button data-tab="fields">字段权限</button
+        ><button data-tab="api">API 权限</button>
+      </nav>
+      <section id="other-tab" hidden></section>
+      <section id="field-workspace">
+        <div class="intro">
+          <div>
+            <p>按资源设置哪些信息可查看、哪些可修改。功能权限与数据范围同时生效。</p>
+          </div>
+          <button id="rules" class="text-button"><i data-icon="info"></i>权限规则</button>
+        </div>
+        <div class="field-layout">
+          <aside class="resource-panel">
+            <div class="resource-header">
+              <strong>业务资源</strong><span id="resource-count"></span>
+            </div>
+            <label class="search-box"
+              ><i data-icon="search"></i
+              ><input
+                id="resource-search"
+                placeholder="查找模块、资源或字段"
+                aria-label="查找模块、资源或字段"
+            /></label>
+            <button id="mobile-resources" class="mobile-resources">
+              <span id="mobile-resource-name">会员</span><i data-icon="chevron-down"></i>
+            </button>
+            <nav id="resources" aria-label="选择业务资源"></nav>
+            <div class="resource-footnote">按业务归属管理，不直接编辑数据库表。</div>
+          </aside>
+          <section class="fields-panel">
+            <div class="resource-title">
+              <div>
+                <div class="eyebrow" id="current-module">会员管理</div>
+                <h2 id="current-resource">会员</h2>
+                <p id="resource-caption"></p>
+              </div>
+              <div id="mode-summary" class="mode-summary"></div>
+            </div>
+            <div class="field-tools">
+              <div class="filter-toolbar">
+                <label class="search-box field-search"
+                  ><i data-icon="search"></i
+                  ><input
+                    id="field-search"
+                    placeholder="搜索字段名称或标识"
+                    aria-label="搜索字段名称或标识" /></label
+                ><label class="checkbox"
+                  ><input type="checkbox" id="sensitive-only" />仅敏感字段</label
+                ><label class="checkbox"><input type="checkbox" id="changed-only" />仅已调整</label>
+              </div>
+              <div class="batch-toolbar">
+                <span id="selected-count">已选择 0 项</span>
+                <div class="batch-actions">
+                  <button data-batch="hidden" disabled>设为隐藏</button
+                  ><button data-batch="readonly" disabled>设为只读</button
+                  ><button data-batch="editable" disabled>设为可编辑</button
+                  ><button data-batch="default" disabled>
+                    <i data-icon="rotate-ccw"></i>恢复默认</button
+                  ><button id="clear-selection" class="text-button" disabled>取消选择</button>
+                </div>
+              </div>
+            </div>
+            <div id="field-scroll" class="field-scroll">
+              <table class="field-table">
+                <thead>
+                  <tr>
+                    <th class="select-col">
+                      <input type="checkbox" id="select-visible" aria-label="选择当前可配置字段" />
+                    </th>
+                    <th>字段</th>
+                    <th class="nature-col">性质</th>
+                    <th class="mode-col">访问方式</th>
+                    <th class="source-col">来源</th>
+                  </tr>
+                </thead>
+                <tbody id="fields"></tbody>
+              </table>
+              <div id="empty" class="empty" hidden>
+                <i data-icon="search"></i><strong>没有匹配的字段</strong
+                ><span>试试其他关键词，或清除筛选条件。</span
+                ><button id="clear-filters">清除筛选</button>
+              </div>
+            </div>
+            <div class="table-caption">
+              <span><span class="mode-dot hidden-dot"></span>隐藏：不可见、不可修改</span
+              ><span><span class="mode-dot readonly-dot"></span>只读：可见、不可修改</span
+              ><span><span class="mode-dot editable-dot"></span>可编辑：按已有业务权限修改</span>
+            </div>
+          </section>
+        </div>
+      </section>
+      <footer class="save-bar">
+        <div>
+          <strong id="unsaved-summary">暂无未保存的变更</strong
+          ><span>演示数据 · 保存不会修改后台角色授权</span>
+        </div>
+        <div class="save-actions">
+          <button id="undo" disabled><i data-icon="rotate-ccw"></i>撤销上一步</button
+          ><button id="discard" disabled>放弃变更</button
+          ><button id="save" class="primary" disabled>保存演示</button>
+        </div>
+      </footer>
+    </main>
+    <div id="toast" role="status" class="toast" hidden></div>
+    <dialog id="dialog">
+      <header>
+        <h2 id="dialog-title"></h2>
+        <button id="close-dialog" class="icon-button" aria-label="关闭弹窗">
+          <i data-icon="x"></i>
+        </button>
+      </header>
+      <div id="dialog-content"></div>
+      <footer id="dialog-footer"></footer>
+    </dialog>
+    <script type="module" src="./preview.js"></script>
+  </body>
+</html>

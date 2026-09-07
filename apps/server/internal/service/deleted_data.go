@@ -119,16 +119,18 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		if err != nil {
 			return err
 		}
-		if input.Resource == "system:user" {
-			permissions, err := Role().CurrentFieldPermissions(ctx)
-			if err != nil {
-				return err
-			}
-			if !permissions.CanView("system:user", "realName") {
-				// Hidden fields must not affect keyword matches or counts either.
-				resource.fields = []string{"username"}
+		policy, err := Role().CurrentFieldPolicy(ctx)
+		if err != nil {
+			return err
+		}
+		visible := []string{}
+		for _, column := range resource.fields {
+			if policy.Visible(fieldColumnRef(input.Resource, column)) {
+				visible = append(visible, column)
 			}
 		}
+		resource.fields = visible
+
 		scope, err := currentDeletedDataScopeTx(ctx, tx)
 		if err != nil {
 			return err
@@ -140,7 +142,11 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 				parts = append(parts, "d."+field+" ILIKE ?")
 				args = append(args, "%"+keyword+"%")
 			}
-			query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
+			if len(parts) == 0 {
+				query = query.Where("FALSE")
+			} else {
+				query = query.Where("("+strings.Join(parts, " OR ")+")", args...)
+			}
 		}
 		output.Total, err = query.Count()
 		if err != nil {
@@ -183,6 +189,12 @@ func (s *sDeletedData) List(ctx context.Context, input *model.DeletedDataListInp
 		for _, row := range rows {
 			item := model.DeletedDataItem{Id: row["id"].String(), Values: map[string]string{},
 				DeletedAt: row["deleted_at"].String(), DeletedBy: names[row["deleted_by"].Int64()]}
+			if !policy.CanView(input.Resource, "deletedAt") {
+				item.DeletedAt = ""
+			}
+			if !policy.CanView(input.Resource, "deletedBy") || !policy.CanView("system:user", "username") {
+				item.DeletedBy = ""
+			}
 			item.RestoreBlockedReason = resource.restoreReason
 			if (resource.table == "sys_dict_data" || resource.table == "cms_block") && row["delete_parent_id"].Int64() <= 0 {
 				item.RestoreBlockedReason = "legacyParent"

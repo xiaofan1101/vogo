@@ -16,6 +16,7 @@ import { getCmsCategoryListApi } from '#/api/cms/cms';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
+import { useFieldAccess } from '#/composables/use-field-access';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
@@ -200,6 +201,8 @@ async function loadCategoryOptions() {
 onMounted(() => {
   void loadCategoryOptions();
 });
+
+useFieldAccess('cms:article');
 </script>
 
 <template>
@@ -211,14 +214,14 @@ onMounted(() => {
   >
     <template #search>
       <a-form layout="inline" @submit.prevent="handleListSearch">
-        <a-form-item :label="$t('cms.common.keyword')">
+        <a-form-item :label="$t('cms.common.keyword')" data-field="keyword" data-field-query>
           <a-input
             v-model:value="searchForm.keyword"
             allow-clear
             :placeholder="$t('cms.article.titleOrSummary')"
           />
         </a-form-item>
-        <a-form-item :label="$t('cms.common.status')">
+        <a-form-item :label="$t('cms.common.status')" data-field="status" data-field-query>
           <a-select v-model:value="searchForm.status" allow-clear style="width: 120px">
             <a-select-option :value="0">{{ $t('cms.status.draft') }}</a-select-option>
             <a-select-option :value="1">{{ $t('cms.status.published') }}</a-select-option>
@@ -300,22 +303,22 @@ onMounted(() => {
         @ok="handleSave"
       >
         <a-form :model="form" layout="vertical">
-          <a-form-item :label="$t('cms.common.title')" required>
+          <a-form-item :label="$t('cms.common.title')" required data-field="title">
             <a-input v-model:value="form.title" />
           </a-form-item>
-          <a-form-item label="Slug">
+          <a-form-item label="Slug" data-field="slug">
             <a-input v-model:value="form.slug" :placeholder="$t('cms.article.slugHint')" />
           </a-form-item>
-          <a-form-item :label="$t('cms.article.summary')">
+          <a-form-item :label="$t('cms.article.summary')" data-field="summary">
             <a-textarea v-model:value="form.summary" :rows="2" />
           </a-form-item>
-          <a-form-item :label="$t('cms.article.body')">
+          <a-form-item :label="$t('cms.article.body')" data-field="content">
             <a-textarea v-model:value="form.content" :rows="8" />
           </a-form-item>
-          <a-form-item :label="$t('cms.article.cover')">
+          <a-form-item :label="$t('cms.article.cover')" data-field="cover">
             <a-input v-model:value="form.cover" />
           </a-form-item>
-          <a-form-item :label="$t('cms.common.status')">
+          <a-form-item :label="$t('cms.common.status')" data-field="status">
             <a-radio-group v-model:value="form.status">
               <a-radio :value="0">{{ $t('cms.status.draft') }}</a-radio>
               <a-radio :value="1">{{ $t('cms.article.publish') }}</a-radio>

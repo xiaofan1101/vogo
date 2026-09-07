@@ -120,15 +120,15 @@ describe('navigation localization', () => {
   it('localizes every system menu presentation from the raw menu name', () => {
     const menuList = source('../system/menu/index.vue');
     const menuEdit = source('../system/menu/edit.vue');
-    const roleEdit = source('../system/role/edit.vue');
+    const roleEdit = source('../system/role/function-permissions.vue');
     const packageEdit = source('../tenant/package/edit.vue');
 
     expect(menuList).toContain('localizeBuiltInMenuTitle(record)');
     expect(menuEdit).toContain('title: localizeBuiltInMenuTitle(item)');
-    expect(roleEdit).toContain('title: localizeBuiltInMenuTitle(item)');
+    expect(roleEdit).toContain('localizeBuiltInMenuTitle(item)');
     expect(packageEdit).toContain('title: localizeBuiltInMenuTitle(item)');
     expect(menuEdit).toContain("const menuTree = computed<TreeSelectProps['treeData']>");
-    expect(roleEdit).toContain('const menuTreeData = computed(');
+    expect(roleEdit).toContain('const modules = computed(');
     expect(packageEdit).toContain('const menuTreeData = computed(');
   });
 });

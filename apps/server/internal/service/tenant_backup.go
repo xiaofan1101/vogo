@@ -100,8 +100,10 @@ var tenantBackupPublicArrayTables = []string{
 }
 
 var tenantRestoreReferenceColumns = map[string]map[string]string{
-	"sys_dict_data": {"delete_parent_id": "sys_dict_type"},
-	"cms_block":     {"delete_parent_id": "cms_page"},
+	"open_api_registration": {"group_id": "open_api_group", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"open_api_token":        {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"sys_dict_data":         {"delete_parent_id": "sys_dict_type"},
+	"cms_block":             {"delete_parent_id": "cms_page"},
 	"admin_user": {
 		"dept_id": "admin_dept",
 	},
@@ -418,6 +420,9 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 }
 
 func (s *sTenantBackup) Export(ctx context.Context, req *model.TenantBackupExportInput) (*model.TenantBackupExportOutput, error) {
+	if err := ensureBackupFieldAccess(ctx, false); err != nil {
+		return nil, err
+	}
 	job, err := s.createExportJob(ctx, tenantBackupExportOptions{
 		tenantId: req.TenantId, remark: req.Remark, backupType: "manual", createdBy: ctxUserId(ctx),
 	})
@@ -508,6 +513,9 @@ func (s *sTenantBackup) executeExportJob(ctx context.Context, job tenantBackupEx
 }
 
 func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRestoreInput) (*model.TenantBackupRestoreOutput, error) {
+	if err := ensureBackupFieldAccess(ctx, true); err != nil {
+		return nil, err
+	}
 	record, err := loadTenantBackupRecordInShortTransaction(ctx, req.Id)
 	if err != nil {
 		return nil, err
@@ -530,6 +538,9 @@ func (s *sTenantBackup) Restore(ctx context.Context, req *model.TenantBackupRest
 }
 
 func (s *sTenantBackup) Download(ctx context.Context, id string) (model.TenantBackupDownloadOutput, error) {
+	if err := ensureBackupFieldAccess(ctx, false); err != nil {
+		return model.TenantBackupDownloadOutput{}, err
+	}
 	record, err := loadTenantBackupRecordInShortTransaction(ctx, id)
 	if err != nil {
 		return model.TenantBackupDownloadOutput{}, err
@@ -782,6 +793,10 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		}
 	}
 
+	if err := prepareManagedAPIRestore(tenantTables); err != nil {
+		return err
+	}
+
 	return g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
 		if err := restoreTenantMetadataTx(ctx, tx, sourceTenantId, targetTenantId, metadata.Raw); err != nil {
 			return err
@@ -839,7 +854,7 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 				return err
 			}
 		}
-		return nil
+		return restoreManagedAPILocatorsTx(ctx, tx, targetTenantId, tenantTables)
 	})
 }
 

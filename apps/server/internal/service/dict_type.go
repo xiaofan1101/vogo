@@ -6,6 +6,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
@@ -27,7 +28,11 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 	if err != nil {
 		return nil, err
 	}
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "dictType", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.SysDictType.Ctx(ctx).Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
 			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
@@ -42,6 +47,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 		return model
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

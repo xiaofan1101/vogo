@@ -19,6 +19,7 @@ import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -30,6 +31,9 @@ defineOptions({ name: 'CmsArticle' });
 const { hasAccessByCodes } = useAccess();
 const categoryOptions = ref<{ label: string; value: string }[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('cmsArticle', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(
   () =>
     [
@@ -224,7 +228,7 @@ onMounted(() => {
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleListSearch"
           />
         </a-form-item>

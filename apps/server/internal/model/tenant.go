@@ -229,6 +229,7 @@ type TenantPackageSyncOutput struct {
 }
 
 type TenantBackupListInput struct {
+	Filters  string
 	Page     int    `json:"page"`
 	PageSize int    `json:"pageSize"`
 	TenantId string `json:"tenantId"`

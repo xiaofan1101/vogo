@@ -15,6 +15,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -107,7 +108,11 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 	}
 	tenantId := bizctx.TenantID(ctx)
 
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "role", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.AdminRole.Ctx(ctx).
 			As("r").
 			Where("r.tenant_id", tenantId)
@@ -127,6 +132,7 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 		return model
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

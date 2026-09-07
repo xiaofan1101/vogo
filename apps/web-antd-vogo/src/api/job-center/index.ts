@@ -92,6 +92,7 @@ export namespace JobCenterApi {
   }
 
   export interface TaskAgentConfigurationListParams extends PageParams {
+    filters?: string;
     environmentId?: string;
     status?: JobStatus;
   }
@@ -130,6 +131,7 @@ export namespace JobCenterApi {
   }
 
   export interface JobListParams extends PageParams {
+    filters?: string;
     environmentId?: string;
     keyword?: string;
     status?: JobStatus;

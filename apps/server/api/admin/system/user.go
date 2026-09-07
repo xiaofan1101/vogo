@@ -26,6 +26,7 @@ type GetUserInfoRes struct {
 
 // UserListReq 用户列表请求
 type UserListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Phone       string `json:"phone" v:"max-length:200"`
 	Email       string `json:"email" v:"max-length:200"`
 	RoleId      int64  `json:"roleId" v:"min:0"`

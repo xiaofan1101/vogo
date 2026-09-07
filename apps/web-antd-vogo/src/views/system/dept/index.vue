@@ -5,17 +5,26 @@ import { message, Modal } from 'ant-design-vue';
 
 import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  completeListFilterFields,
+  matchesCompleteListFilters,
+} from '#/utils/complete-list-filter-fields';
+import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
 
 import DeptEdit from './edit.vue';
 
 defineOptions({ name: 'DeptManagement' });
 
+const extraFilters = reactive<ListFilterValues>({});
+const appliedExtraFilters = ref<ListFilterValues>({});
+const completeFilterFields = computed(() => completeListFilterFields('dept'));
 const loading = ref(false);
 const dataSource = ref<DeptApi.Item[]>([]);
 const editOpen = ref(false);
@@ -99,6 +108,7 @@ const filteredList = computed(() =>
   filterListTree(dataSource.value, (item) => {
     const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
     return (
+      matchesCompleteListFilters(item, appliedExtraFilters.value) &&
       (!keyword ||
         [item.name, item.leader, item.phone, item.email].some((value) =>
           value?.toLocaleLowerCase().includes(keyword),
@@ -109,10 +119,12 @@ const filteredList = computed(() =>
   }),
 );
 function handleListSearch() {
+  appliedExtraFilters.value = { ...extraFilters };
   clearBatchSelection();
   appliedListSearch.value = { ...listSearch };
 }
 function handleListReset() {
+  resetListFilters(extraFilters);
   Object.assign(listSearch, { keyword: '', status: undefined });
   handleListSearch();
 }
@@ -147,6 +159,13 @@ function handleListReset() {
               { label: $t('listFilter.enabled'), value: 1 },
               { label: $t('listFilter.disabled'), value: 2 },
             ]"
+          />
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="completeFilterFields"
+            @search="handleListSearch"
           />
         </a-form-item>
         <a-form-item>

@@ -11,6 +11,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -22,6 +23,9 @@ import RoleEdit from './edit.vue';
 
 defineOptions({ name: 'RoleManagement' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('role', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'code', label: $t('listFilter.code') },
   {
@@ -215,7 +219,7 @@ onMounted(() => {
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleSearch"
           />
         </a-form-item>

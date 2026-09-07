@@ -3,6 +3,7 @@ package content
 import "github.com/gogf/gf/v2/frame/g"
 
 type CmsCategoryListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
@@ -61,6 +62,7 @@ type CmsCategoryStatusReq struct {
 type CmsCategoryStatusRes struct{}
 
 type CmsArticleListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
@@ -132,6 +134,7 @@ type CmsArticleStatusReq struct {
 type CmsArticleStatusRes struct{}
 
 type CmsPageListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
@@ -191,6 +194,7 @@ type CmsPageStatusReq struct {
 type CmsPageStatusRes struct{}
 
 type CmsBlockListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 

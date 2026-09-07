@@ -90,6 +90,7 @@ type DeptEditInput struct {
 }
 
 type PostListInput struct {
+	Filters     string
 	Code        string
 	CreatedFrom string
 	CreatedTo   string
@@ -124,6 +125,7 @@ type PostEditInput struct {
 }
 
 type DictDataListInput struct {
+	Filters     string
 	Value       string
 	CreatedFrom string
 	CreatedTo   string
@@ -167,6 +169,7 @@ type DictDataEditInput struct {
 }
 
 type DictTypeListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 	Page        int
@@ -239,6 +242,7 @@ type ConfigEditInput struct {
 }
 
 type CronListInput struct {
+	Filters      string
 	InvokeTarget string
 	CreatedFrom  string
 	CreatedTo    string
@@ -282,6 +286,7 @@ type CronEditInput struct {
 }
 
 type NoticeListInput struct {
+	Filters     string
 	TargetType  string
 	CreatedFrom string
 	CreatedTo   string
@@ -323,6 +328,7 @@ type NoticeEditInput struct {
 }
 
 type RoleListInput struct {
+	Filters     string
 	Code        string
 	DataScope   int
 	CreatedFrom string
@@ -444,6 +450,7 @@ type UserInfoOutput struct {
 }
 
 type UserListInput struct {
+	Filters     string
 	Phone       string
 	Email       string
 	RoleId      int64

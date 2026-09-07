@@ -4,6 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // CronListReq 定时任务列表请求
 type CronListReq struct {
+	Filters      string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	InvokeTarget string `json:"invokeTarget" v:"max-length:200"`
 	CreatedFrom  string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo    string `json:"createdTo" v:"max-length:40"`

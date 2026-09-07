@@ -24,6 +24,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -37,6 +38,9 @@ import JobEditorDrawer from './editor-drawer.vue';
 
 defineOptions({ name: 'TaskCenterJobs' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('job', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   {
     key: 'triggerType',
@@ -323,7 +327,7 @@ function handleDataViewChange() {
           />
         </a-form-item>
         <a-form-item>
-          <ListMoreFilters v-model="extraFilters" :fields="extraFilterFields" @search="search" />
+          <ListMoreFilters v-model="extraFilters" :fields="completeFilterFields" @search="search" />
         </a-form-item>
         <a-form-item>
           <a-space>

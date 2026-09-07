@@ -34,7 +34,7 @@ func (c *cJobCenter) TaskEnvironmentOptions(ctx context.Context, _ *v1.TaskEnvir
 }
 
 func (c *cJobCenter) TaskAgentConfigurationList(ctx context.Context, req *v1.TaskAgentConfigurationListReq) (*v1.TaskAgentConfigurationListRes, error) {
-	data, err := jobcenterService.JobCenter().TaskAgentConfigurationList(ctx, jobmodel.TaskAgentConfigurationListInput{
+	data, err := jobcenterService.JobCenter().TaskAgentConfigurationList(ctx, jobmodel.TaskAgentConfigurationListInput{Filters: req.Filters,
 		PageInput:     jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize},
 		EnvironmentId: req.EnvironmentId, Status: req.Status,
 	})
@@ -82,7 +82,7 @@ func (c *cJobCenter) Overview(ctx context.Context, _ *v1.OverviewReq) (*v1.Overv
 }
 
 func (c *cJobCenter) JobList(ctx context.Context, req *v1.JobListReq) (*v1.JobListRes, error) {
-	data, err := jobcenterService.JobCenter().JobList(ctx, jobmodel.JobListInput{
+	data, err := jobcenterService.JobCenter().JobList(ctx, jobmodel.JobListInput{Filters: req.Filters,
 		PageInput: jobmodel.PageInput{Page: req.Page, PageSize: req.PageSize}, Keyword: req.Keyword, EnvironmentId: req.EnvironmentId,
 		Status: req.Status, ScheduleType: req.TriggerType,
 	})

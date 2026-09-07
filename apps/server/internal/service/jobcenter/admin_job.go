@@ -12,6 +12,7 @@ import (
 
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/listfilter"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -172,6 +173,11 @@ func (s *Service) JobList(ctx context.Context, input jobmodel.JobListInput) (*jo
 	if input.ScheduleType != "" {
 		model = model.Where("j.schedule_type", input.ScheduleType)
 	}
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "job", input.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	model = filters.Apply(model)
 	total, err := model.Clone().Count()
 	if err != nil {
 		return nil, err

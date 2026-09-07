@@ -11,6 +11,7 @@ import (
 	"github.com/gogf/gf/v2/os/gtime"
 
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	coreModel "vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -64,6 +65,11 @@ func (s *Service) TaskAgentConfigurationList(ctx context.Context, input jobmodel
 	if status := strings.TrimSpace(input.Status); status != "" {
 		model = model.Where("c.status", status)
 	}
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "taskConfiguration", input.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	model = filters.Apply(model)
 	total, err := model.Clone().Count()
 	if err != nil {
 		return nil, err

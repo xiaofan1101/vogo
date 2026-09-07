@@ -28,7 +28,8 @@ type JobItem struct {
 }
 
 type JobListReq struct {
-	g.Meta `path:"/jobs" method:"get" tags:"任务中心" summary:"任务列表"`
+	Filters string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	g.Meta  `path:"/jobs" method:"get" tags:"任务中心" summary:"任务列表"`
 	PageReq
 	Keyword       string `json:"keyword"`
 	EnvironmentId int64  `json:"environmentId,string"`

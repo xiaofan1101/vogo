@@ -30,6 +30,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import {
   buildListFilterParams,
@@ -39,7 +40,11 @@ import {
 } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberList' });
+const searchableFields = ref<string[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('member', extraFilterFields.value, searchableFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   {
     key: 'levelId',
@@ -135,6 +140,7 @@ async function loadData() {
       status: searchForm.status,
     });
     dataSource.value = data.items;
+    searchableFields.value = data.searchableFields ?? [];
     pagination.total = data.total;
   } finally {
     loading.value = false;
@@ -530,7 +536,7 @@ function handleListReset() {
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleListSearch"
           />
         </a-form-item>

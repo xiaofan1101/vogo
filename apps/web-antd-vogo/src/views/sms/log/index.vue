@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getSmsLogListApi, type SmsApi } from '#/api/sms';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -13,6 +14,9 @@ import {
 
 defineOptions({ name: 'SmsLog' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('smsLog', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'requestId', label: $t('operations.sms.requestId') },
   {
@@ -95,11 +99,9 @@ function handleListReset() {
           </a-select-option>
 </a-select><ListMoreFilters
           v-model="extraFilters"
-          :fields="extraFilterFields"
+          :fields="completeFilterFields"
           @search="handleListSearch"
-        /><a-button @click="handleListSearch">
-          {{ $t('operations.common.search') }}
-</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button><a-button :loading="loading" @click="loadData">
+        /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button><a-button :loading="loading" @click="loadData">
           {{ $t('operations.common.refresh') }}
         </a-button>
 </a-space><a-table

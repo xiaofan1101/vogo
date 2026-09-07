@@ -27,6 +27,7 @@ export namespace UserApi {
     remark: string;
   }
   export interface ListParams {
+    filters?: string;
     phone?: string;
     email?: string;
     roleId?: string;

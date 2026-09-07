@@ -1,6 +1,7 @@
 package model
 
 type MemberGroupListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 
@@ -71,6 +72,7 @@ type MemberBalanceAdjustInput struct {
 }
 
 type MemberBalanceLogListInput struct {
+	Filters     string
 	Username    string
 	BizNo       string
 	CreatedFrom string
@@ -102,6 +104,7 @@ type MemberBalanceLogListOutput struct {
 }
 
 type MemberCheckinListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 	Page        int
@@ -126,6 +129,7 @@ type MemberCheckinListOutput struct {
 }
 
 type MemberNoticeListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 

@@ -25,6 +25,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -328,7 +329,15 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		return nil, err
 	}
 
-	buildModel := func() *gdb.Model {
+	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	filters, err := listfilter.Prepare(ctx, tx, tenantId, "member", req.Filters, func(field string) bool { return fieldPermissions.CanView("member:tenant-member", field) })
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.TenantMember.Ctx(ctx).TX(tx).
 			As("m").
 			LeftJoin("tenant_member_level l", "l.id = m.level_id AND l.tenant_id = m.tenant_id AND l.deleted_at IS NULL").
@@ -337,7 +346,15 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 			Where("m.tenant_id", tenantId)
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
-			model = model.Where("(m.user_id ILIKE ? OR m.username ILIKE ? OR m.nickname ILIKE ? OR m.real_name ILIKE ? OR m.phone ILIKE ? OR m.email ILIKE ?)", keyword, keyword, keyword, keyword, keyword, keyword)
+			clauses := []string{"m.user_id ILIKE ?", "m.username ILIKE ?", "m.nickname ILIKE ?"}
+			args := []any{keyword, keyword, keyword}
+			for _, field := range []struct{ key, column string }{{"realName", "m.real_name"}, {"phone", "m.phone"}, {"email", "m.email"}} {
+				if fieldPermissions.CanView("member:tenant-member", field.key) {
+					clauses = append(clauses, field.column+" ILIKE ?")
+					args = append(args, keyword)
+				}
+			}
+			model = model.Where("("+strings.Join(clauses, " OR ")+")", args...)
 		}
 		if req.Status >= 0 {
 			model = model.Where("m.status", req.Status)
@@ -355,6 +372,7 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 		}, dataScope)
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -377,10 +395,6 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	}
 	if items == nil {
 		items = []model.MemberItem{}
-	}
-	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
-	if err != nil {
-		return nil, err
 	}
 	for index := range items {
 		if !fieldPermissions.CanView("member:tenant-member", "phone") {
@@ -410,7 +424,13 @@ func (s *sMember) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *m
 	}); err != nil {
 		return nil, err
 	}
-	return &model.MemberListOutput{Items: items, Total: total}, nil
+	searchable := []string{}
+	for _, field := range []string{"phone", "email", "realName", "birthday", "balance", "points", "remark"} {
+		if fieldPermissions.CanView("member:tenant-member", field) {
+			searchable = append(searchable, field)
+		}
+	}
+	return &model.MemberListOutput{Items: items, Total: total, SearchableFields: searchable}, nil
 }
 
 func (s *sMember) ExportCSV(ctx context.Context, input model.MemberCSVExportInput) (*CSVDownload, int64, error) {
@@ -460,7 +480,8 @@ func (s *sMember) exportCSVPage(ctx context.Context, input model.MemberCSVExport
 		}
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, &model.MemberListInput{
-			Page: page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId, GroupId: input.GroupId,
+			Filters: input.Filters,
+			Page:    page, PageSize: 100, Keyword: input.Keyword, Status: input.Status, LevelId: input.LevelId, GroupId: input.GroupId,
 		})
 		if err != nil {
 			return err
@@ -874,7 +895,11 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "memberLevel", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberLevel.Ctx(ctx).Where(do.TenantMemberLevel{TenantId: tenantId})
 		if req.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(req.Keyword) + "%"
@@ -886,6 +911,7 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 		model = createdRange.apply(model, "created_at")
 		return model
 	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -1074,7 +1100,11 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "memberPointsLog", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberPointsLog.Ctx(ctx).
 			As("l").
 			LeftJoin("tenant_member m", "m.id = l.member_id AND m.tenant_id = l.tenant_id").
@@ -1094,6 +1124,7 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 		}
 		return model
 	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -1119,7 +1150,11 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "memberLoginLog", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
 		if req.Keyword != "" {
 			model = model.Where("username ILIKE ?", "%"+strings.TrimSpace(req.Keyword)+"%")
@@ -1133,6 +1168,7 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 		}
 		return model
 	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

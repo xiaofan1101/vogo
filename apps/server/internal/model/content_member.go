@@ -3,6 +3,7 @@ package model
 import "mime/multipart"
 
 type CmsCategoryListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 
@@ -42,6 +43,7 @@ type CmsCategoryEditInput struct {
 }
 
 type CmsArticleListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 
@@ -94,6 +96,7 @@ type CmsArticleEditInput struct {
 }
 
 type CmsPageListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 
@@ -134,6 +137,7 @@ type CmsPageEditInput struct {
 }
 
 type CmsBlockListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 
@@ -216,6 +220,7 @@ type MemberAvatarUploadOutput struct {
 }
 
 type MemberListInput struct {
+	Filters  string
 	Page     int
 	PageSize int
 	Keyword  string
@@ -225,8 +230,9 @@ type MemberListInput struct {
 }
 
 type MemberListOutput struct {
-	Items []MemberItem
-	Total int
+	SearchableFields []string
+	Items            []MemberItem
+	Total            int
 }
 
 type MemberItem struct {
@@ -273,6 +279,7 @@ type MemberEditInput struct {
 }
 
 type MemberLevelListInput struct {
+	Filters     string
 	CreatedFrom string
 	CreatedTo   string
 
@@ -317,6 +324,7 @@ type MemberPointsAdjustInput struct {
 }
 
 type MemberPointsLogListInput struct {
+	Filters     string
 	Username    string
 	ChangeType  string
 	Reason      string
@@ -345,6 +353,7 @@ type MemberPointsLogItem struct {
 }
 
 type MemberLoginLogListInput struct {
+	Filters     string
 	Ip          string
 	CreatedFrom string
 	CreatedTo   string

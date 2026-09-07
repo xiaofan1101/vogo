@@ -20,7 +20,7 @@ func mapDeptEditInput(req *v1.DeptEditReq) *model.DeptEditInput {
 }
 
 func mapPostListInput(req *v1.PostListReq) *model.PostListInput {
-	return &model.PostListInput{Code: req.Code, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status}
+	return &model.PostListInput{Filters: req.Filters, Code: req.Code, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status}
 }
 
 func mapPostListOutput(output *model.PostListOutput) *v1.PostListRes {
@@ -36,7 +36,7 @@ func mapPostEditInput(req *v1.PostEditReq) *model.PostEditInput {
 }
 
 func mapDictDataListInput(req *v1.DictDataListReq) *model.DictDataListInput {
-	return &model.DictDataListInput{Value: req.Value, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, DictType: req.DictType, Label: req.Label, Status: req.Status}
+	return &model.DictDataListInput{Filters: req.Filters, Value: req.Value, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, DictType: req.DictType, Label: req.Label, Status: req.Status}
 }
 
 func mapDictDataItems(items []model.DictDataItem) []v1.DictDataItem {
@@ -56,7 +56,7 @@ func mapDictDataEditInput(req *v1.DictDataEditReq) *model.DictDataEditInput {
 }
 
 func mapNoticeListInput(req *v1.NoticeListReq) *model.NoticeListInput {
-	return &model.NoticeListInput{TargetType: req.TargetType, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Title: req.Title, Type: req.Type, Status: req.Status}
+	return &model.NoticeListInput{Filters: req.Filters, TargetType: req.TargetType, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Title: req.Title, Type: req.Type, Status: req.Status}
 }
 
 func mapNoticeListOutput(output *model.NoticeListOutput) *v1.NoticeListRes {
@@ -88,7 +88,7 @@ func mapConfigEditInput(req *v1.ConfigEditReq) *model.ConfigEditInput {
 }
 
 func mapDictTypeListInput(req *v1.DictTypeListReq) *model.DictTypeListInput {
-	return &model.DictTypeListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Type: req.Type, Status: req.Status}
+	return &model.DictTypeListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Type: req.Type, Status: req.Status}
 }
 
 func mapDictTypeListOutput(output *model.DictTypeListOutput) *v1.DictTypeListRes {
@@ -124,7 +124,7 @@ func mapMenuEditInput(req *v1.MenuEditReq) *model.MenuEditInput {
 }
 
 func mapRoleListInput(req *v1.RoleListReq) *model.RoleListInput {
-	return &model.RoleListInput{Code: req.Code, DataScope: req.DataScope, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status}
+	return &model.RoleListInput{Filters: req.Filters, Code: req.Code, DataScope: req.DataScope, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, Status: req.Status}
 }
 
 func mapRoleListOutput(output *model.RoleListOutput) *v1.RoleListRes {
@@ -144,7 +144,7 @@ func mapUserInfoOutput(output *model.UserInfoOutput) *v1.GetUserInfoRes {
 }
 
 func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
-	return &model.UserListInput{Phone: req.Phone, Email: req.Email, RoleId: req.RoleId, LockedState: req.LockedState, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Username: req.Username, RealName: req.RealName, DeptId: req.DeptId, Status: req.Status}
+	return &model.UserListInput{Filters: req.Filters, Phone: req.Phone, Email: req.Email, RoleId: req.RoleId, LockedState: req.LockedState, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Username: req.Username, RealName: req.RealName, DeptId: req.DeptId, Status: req.Status}
 }
 
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {

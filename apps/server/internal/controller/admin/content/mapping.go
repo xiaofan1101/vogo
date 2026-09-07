@@ -8,7 +8,7 @@ import (
 )
 
 func mapCmsCategoryListInput(req *v1.CmsCategoryListReq) *model.CmsCategoryListInput {
-	return &model.CmsCategoryListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Type: req.Type, Status: req.Status}
+	return &model.CmsCategoryListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Type: req.Type, Status: req.Status}
 }
 
 func mapCmsCategoryItems(items []model.CmsCategoryItem) []v1.CmsCategoryItem {
@@ -28,7 +28,7 @@ func mapCmsCategoryEditInput(req *v1.CmsCategoryEditReq) *model.CmsCategoryEditI
 }
 
 func mapCmsArticleListInput(req *v1.CmsArticleListReq) *model.CmsArticleListInput {
-	return &model.CmsArticleListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, CategoryId: req.CategoryId, Type: req.Type, Status: req.Status}
+	return &model.CmsArticleListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, CategoryId: req.CategoryId, Type: req.Type, Status: req.Status}
 }
 
 func mapCmsArticleItems(items []model.CmsArticleItem) []v1.CmsArticleItem {
@@ -60,7 +60,7 @@ func mapCmsArticleEditInput(req *v1.CmsArticleEditReq) *model.CmsArticleEditInpu
 }
 
 func mapCmsPageListInput(req *v1.CmsPageListReq) *model.CmsPageListInput {
-	return &model.CmsPageListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status}
+	return &model.CmsPageListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status}
 }
 
 func mapCmsPageItems(items []model.CmsPageItem) []v1.CmsPageItem {
@@ -89,7 +89,7 @@ func mapCmsPageEditInput(req *v1.CmsPageEditReq) *model.CmsPageEditInput {
 }
 
 func mapCmsBlockListInput(req *v1.CmsBlockListReq) *model.CmsBlockListInput {
-	return &model.CmsBlockListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, PageSlug: req.PageSlug, Keyword: req.Keyword, Status: req.Status}
+	return &model.CmsBlockListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, PageSlug: req.PageSlug, Keyword: req.Keyword, Status: req.Status}
 }
 
 func mapCmsBlockItems(items []model.CmsBlockItem) []v1.CmsBlockItem {

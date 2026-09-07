@@ -18,6 +18,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -27,6 +28,9 @@ import {
 
 defineOptions({ name: 'CmsBlock' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('cmsBlock', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   {
     key: 'status',
@@ -216,7 +220,7 @@ function handleListReset() {
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleListSearch"
           />
         </a-form-item>

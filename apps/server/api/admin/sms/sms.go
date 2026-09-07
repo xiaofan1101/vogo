@@ -3,6 +3,7 @@ package sms
 import "github.com/gogf/gf/v2/frame/g"
 
 type TemplateListReq struct {
+	Filters            string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Signature          string `json:"signature" v:"max-length:200"`
 	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:200"`
 	CreatedFrom        string `json:"createdFrom" v:"max-length:40"`
@@ -64,6 +65,7 @@ type TemplateStatusReq struct {
 type TemplateStatusRes struct{}
 
 type VariableListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Example     string `json:"example" v:"max-length:200"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
@@ -144,6 +146,7 @@ type SendRes struct {
 }
 
 type LogListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	RequestId   string `json:"requestId" v:"max-length:200"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`

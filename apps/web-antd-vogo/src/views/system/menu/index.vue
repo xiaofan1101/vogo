@@ -5,11 +5,17 @@ import { message, Modal } from 'ant-design-vue';
 
 import { deleteMenuApi, getMenuListApi, type MenuApi, setMenuStatusApi } from '#/api/system/menu';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  completeListFilterFields,
+  matchesCompleteListFilters,
+} from '#/utils/complete-list-filter-fields';
+import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
@@ -17,6 +23,9 @@ import MenuEdit from './edit.vue';
 
 defineOptions({ name: 'MenuManagement' });
 
+const extraFilters = reactive<ListFilterValues>({});
+const appliedExtraFilters = ref<ListFilterValues>({});
+const completeFilterFields = computed(() => completeListFilterFields('menu'));
 const loading = ref(false);
 const dataSource = ref<MenuApi.Item[]>([]);
 const editOpen = ref(false);
@@ -112,6 +121,10 @@ const filteredList = computed(() =>
   filterListTree(dataSource.value, (item) => {
     const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
     return (
+      matchesCompleteListFilters(
+        { ...item, title: localizeBuiltInMenuTitle(item) },
+        appliedExtraFilters.value,
+      ) &&
       (!keyword ||
         [
           item.title,
@@ -128,10 +141,12 @@ const filteredList = computed(() =>
   }),
 );
 function handleListSearch() {
+  appliedExtraFilters.value = { ...extraFilters };
   clearBatchSelection();
   appliedListSearch.value = { ...listSearch };
 }
 function handleListReset() {
+  resetListFilters(extraFilters);
   Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
   handleListSearch();
 }
@@ -180,6 +195,13 @@ function handleListReset() {
             :options="[0, 1, 2].map((value) => ({ label: menuTypeMap[value], value }))"
           />
 </a-form-item><a-form-item>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="completeFilterFields"
+            @search="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item>
           <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">
             {{ $t('listFilter.reset') }}
           </a-button>

@@ -19,6 +19,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -63,6 +64,11 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 			query = query.Where(do.TenantMemberGroup{Status: input.Status})
 		}
 		query = createdRange.apply(query, "created_at")
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberGroup", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -498,6 +504,11 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 		if input.BizNo != "" {
 			query = query.Where("b.biz_no", strings.TrimSpace(input.BizNo))
 		}
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberBalanceLog", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -531,6 +542,11 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 			query = query.Where("c.checkin_date <= ?", input.EndDate)
 		}
 		query = createdRange.apply(query, "c.created_at")
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberCheckin", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -564,6 +580,11 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 			query = query.Where("n.target_type", strings.TrimSpace(input.TargetType))
 		}
 		query = createdRange.apply(query, "n.created_at")
+		filters, err := listfilter.Prepare(ctx, tx, tenantId, "memberNotice", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err

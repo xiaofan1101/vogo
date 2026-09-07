@@ -22,6 +22,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/agentsecret"
@@ -376,7 +377,11 @@ func tenantBackupStorageConfig(ctx context.Context, driver, key, fallback string
 }
 
 func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInput) (*model.TenantBackupListOutput, error) {
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "tenantBackup", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.TenantBackupRecord.Ctx(ctx)
 		if req.TenantId != "" {
 			model = model.Where("tenant_id", req.TenantId)
@@ -390,6 +395,7 @@ func (s *sTenantBackup) List(ctx context.Context, req *model.TenantBackupListInp
 		return model
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

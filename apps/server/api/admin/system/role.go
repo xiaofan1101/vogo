@@ -7,6 +7,7 @@ import (
 
 // RoleListReq 角色列表请求
 type RoleListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Code        string `json:"code" v:"max-length:200"`
 	DataScope   int    `json:"dataScope" v:"in:0,1,2,3,4"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`

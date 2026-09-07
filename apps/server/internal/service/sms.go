@@ -27,6 +27,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
@@ -103,6 +104,11 @@ func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInp
 		if input.ProviderTemplateId != "" {
 			query = query.Where("provider_template_id", strings.TrimSpace(input.ProviderTemplateId))
 		}
+		filters, err := listfilter.Prepare(ctx, tx, tenantID, "smsTemplate", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -221,6 +227,11 @@ func (s *sSMS) VariableList(ctx context.Context, input *model.SmsVariableListInp
 		if input.Example != "" {
 			query = query.Where("example ILIKE ?", "%"+strings.TrimSpace(input.Example)+"%")
 		}
+		filters, err := listfilter.Prepare(ctx, tx, tenantID, "smsVariable", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -737,6 +748,11 @@ func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*mode
 		if input.RequestId != "" {
 			query = query.Where("request_id", strings.TrimSpace(input.RequestId))
 		}
+		filters, err := listfilter.Prepare(ctx, tx, tenantID, "smsLog", input.Filters, nil)
+		if err != nil {
+			return err
+		}
+		query = filters.Apply(query)
 		total, err := query.Count()
 		if err != nil {
 			return err

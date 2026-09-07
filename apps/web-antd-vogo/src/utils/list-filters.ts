@@ -5,17 +5,60 @@ export type ListFilterValues = Record<string, ListFilterValue>;
 export interface ListFilterField {
   key: string;
   label: string;
-  kind?: 'date-range' | 'select' | 'text';
+  kind?: 'calendar-range' | 'date-range' | 'number-range' | 'select' | 'text';
+  group?: 'audit' | 'business';
+  integer?: boolean;
   toKey?: string;
   options?: { label: string; value: number | string }[];
 }
 
 export function buildListFilterParams(values: ListFilterValues) {
-  return Object.fromEntries(
+  const params: ListFilterValues = Object.fromEntries(
     Object.entries(values)
-      .map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
+      .map(([key, value]): [string, ListFilterValue] => [
+        key,
+        typeof value === 'string' ? value.trim() : value,
+      ])
       .filter(([, value]) => value !== undefined && value !== null && value !== ''),
   );
+  const filters: Record<string, ListFilterValue | Record<string, ListFilterValue>> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (!key.startsWith('filter.')) continue;
+    delete params[key];
+    const [, field, bound] = key.split('.');
+    if (!field) continue;
+    if (bound) {
+      const range = (filters[field] ??= {}) as Record<string, ListFilterValue>;
+      range[bound] = value;
+    } else {
+      filters[field] = value;
+    }
+  }
+  if (Object.keys(filters).length > 0) params.filters = JSON.stringify(filters);
+  return params;
+}
+
+/** Business dates (for example birthdays) have no timezone or time of day. */
+export function setFilterCalendarRange(
+  values: ListFilterValues,
+  fromKey: string,
+  toKey: string,
+  dates: [string, string] | undefined,
+) {
+  values[fromKey] = dates?.[0];
+  values[toKey] = dates?.[1] ? dayjs(dates[1]).add(1, 'day').format('YYYY-MM-DD') : undefined;
+}
+
+export function getFilterCalendarRange(
+  values: ListFilterValues,
+  fromKey: string,
+  toKey: string,
+): [string, string] | undefined {
+  const from = values[fromKey];
+  const to = values[toKey];
+  return typeof from === 'string' && typeof to === 'string'
+    ? [from, dayjs(to).subtract(1, 'day').format('YYYY-MM-DD')]
+    : undefined;
 }
 
 export function resetListFilters(values: ListFilterValues) {

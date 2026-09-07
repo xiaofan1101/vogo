@@ -171,7 +171,7 @@ func tenantPackageSyncResponse(output *model.TenantPackageSyncOutput) *v1.Tenant
 }
 
 func tenantBackupListInput(req *v1.TenantBackupListReq) *model.TenantBackupListInput {
-	return &model.TenantBackupListInput{
+	return &model.TenantBackupListInput{Filters: req.Filters,
 		Page: req.Page, PageSize: req.PageSize, TenantId: req.TenantId,
 		Status: req.Status, Type: req.Type,
 	}

@@ -4727,6 +4727,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -4939,6 +4944,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -5131,6 +5141,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "keyword": {
@@ -5628,6 +5643,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "keyword": {
@@ -7558,6 +7578,11 @@
           "environmentId": {
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -7966,6 +7991,11 @@
           "environmentId": {
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -8229,6 +8259,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "memberId": {
             "format": "int64",
             "type": "integer"
@@ -8337,6 +8372,11 @@
             "type": "string"
           },
           "endDate": {
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "memberId": {
@@ -8538,6 +8578,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "keyword": {
@@ -8886,6 +8931,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -8955,6 +9005,11 @@
       },
       "admin.member.TenantMemberListReq": {
         "properties": {
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "groupId": {
             "format": "int64",
             "type": "integer"
@@ -8992,6 +9047,12 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/admin.member.TenantMemberItem"
+            },
+            "type": "array"
+          },
+          "searchableFields": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -9039,6 +9100,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "ip": {
@@ -9355,6 +9421,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -9613,6 +9684,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "memberId": {
@@ -10218,6 +10294,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "groupName": {
@@ -11802,6 +11883,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -11991,6 +12077,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "keyword": {
@@ -12189,6 +12280,11 @@
           },
           "example": {
             "maxLength": 200,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "keyword": {
@@ -13168,6 +13264,11 @@
           "dictType": {
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "label": {
             "type": "string"
           },
@@ -13344,6 +13445,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "name": {
@@ -14232,6 +14338,11 @@
             "maxLength": 40,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -14452,6 +14563,11 @@
           },
           "createdTo": {
             "maxLength": 40,
+            "type": "string"
+          },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
             "type": "string"
           },
           "name": {
@@ -14899,6 +15015,11 @@
             "format": "int32",
             "type": "integer"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -15261,6 +15382,11 @@
             "maxLength": 200,
             "type": "string"
           },
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "lockedState": {
             "enum": [
               "locked",
@@ -15571,6 +15697,11 @@
       },
       "admin.tenant.TenantBackupListReq": {
         "properties": {
+          "filters": {
+            "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+            "maxLength": 8192,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -20797,6 +20928,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "createdFrom",
             "required": false,
             "schema": {
@@ -21229,6 +21370,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "createdFrom",
             "required": false,
             "schema": {
@@ -21650,6 +21801,16 @@
       "get": {
         "operationId": "CmsCategoryList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "createdFrom",
@@ -22970,6 +23131,16 @@
       "get": {
         "operationId": "CmsPageList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "createdFrom",
@@ -27340,6 +27511,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "invokeTarget",
             "required": false,
             "schema": {
@@ -29109,6 +29290,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "value",
             "required": false,
             "schema": {
@@ -29629,6 +29820,16 @@
       "get": {
         "operationId": "DictTypeList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "createdFrom",
@@ -30448,6 +30649,16 @@
       "get": {
         "operationId": "TaskAgentConfigurationList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -32123,6 +32334,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -33389,6 +33610,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "username",
             "required": false,
             "schema": {
@@ -33637,6 +33868,16 @@
       "get": {
         "operationId": "TenantMemberCheckinList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "createdFrom",
@@ -34059,6 +34300,16 @@
       "get": {
         "operationId": "TenantMemberGroupList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "createdFrom",
@@ -34749,6 +35000,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "createdFrom",
             "required": false,
             "schema": {
@@ -34982,6 +35243,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -35122,6 +35393,16 @@
       "get": {
         "operationId": "TenantMemberLoginLogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "ip",
@@ -35718,6 +35999,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "createdFrom",
             "required": false,
             "schema": {
@@ -36171,6 +36462,16 @@
       "get": {
         "operationId": "TenantMemberPointsLogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "username",
@@ -39312,6 +39613,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "targetType",
             "required": false,
             "schema": {
@@ -41042,6 +41353,16 @@
       "get": {
         "operationId": "TenantBackupList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -45892,6 +46213,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "code",
             "required": false,
             "schema": {
@@ -46788,6 +47119,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "code",
             "required": false,
             "schema": {
@@ -47135,6 +47476,16 @@
       "get": {
         "operationId": "LogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "requestId",
@@ -47567,6 +47918,16 @@
         "parameters": [
           {
             "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "signature",
             "required": false,
             "schema": {
@@ -47997,6 +48358,16 @@
       "get": {
         "operationId": "VariableList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "example",
@@ -48977,6 +49348,16 @@
       "get": {
         "operationId": "UserList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "description": "额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND",
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "phone",

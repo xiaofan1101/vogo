@@ -37,6 +37,19 @@ func TestUserExportPreservesAdvancedFilters(t *testing.T) {
 	}
 }
 
+func TestExportsPreserveCompleteFilters(t *testing.T) {
+	for _, resource := range []string{"user", "member"} {
+		raw := `{"id":"9007199254740993","sort":{"min":"0","max":"0"},"updatedAt":{"from":"2026-09-07T02:15:32Z","to":"2026-09-07T02:15:33Z"}}`
+		got, err := normalizeExportTaskQuery(resource, map[string]any{"filters": raw})
+		if err != nil || got["filters"] != raw {
+			t.Fatalf("%s export dropped full filter JSON: %v", resource, err)
+		}
+		if _, err := normalizeExportTaskQuery(resource, map[string]any{"filters": "invalid json"}); err == nil {
+			t.Fatalf("%s export accepted invalid JSON", resource)
+		}
+	}
+}
+
 func TestUserSearchHonorsFieldPermissions(t *testing.T) {
 	for _, field := range []string{"phone", "email", "realName"} {
 		input := &model.UserListInput{}

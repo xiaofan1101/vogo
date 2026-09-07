@@ -4,6 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // DictDataListReq 字典数据列表请求
 type DictDataListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Value       string `json:"value" v:"max-length:200"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`

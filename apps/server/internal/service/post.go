@@ -7,6 +7,7 @@ import (
 	"github.com/gogf/gf/v2/database/gdb"
 
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
@@ -28,7 +29,11 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 	if err != nil {
 		return nil, err
 	}
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "post", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
 			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
@@ -43,6 +48,7 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 		return model
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

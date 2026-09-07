@@ -10,6 +10,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
@@ -162,7 +163,11 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 	if err != nil {
 		return nil, err
 	}
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "cron", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
 			model = model.Where("name ILIKE ?", "%"+req.Name+"%")
@@ -180,6 +185,7 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 		return model
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

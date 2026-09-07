@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberBalanceLogApi, type MemberApi } from '#/api/member/member';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -13,6 +14,9 @@ import {
 
 defineOptions({ name: 'TenantMemberBalanceLog' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('memberBalanceLog', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'username', label: $t('system.texts.username') },
   { key: 'bizNo', label: $t('operations.member.bizNo') },
@@ -87,11 +91,9 @@ function handleListReset() {
         />
         <ListMoreFilters
           v-model="extraFilters"
-          :fields="extraFilterFields"
+          :fields="completeFilterFields"
           @search="handleListSearch"
-        /><a-button @click="handleListSearch">
-          {{ $t('operations.common.search') }}
-</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+        /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
         <a-button :loading="loading" @click="loadData">
           {{ $t('operations.common.refresh') }}
         </a-button>

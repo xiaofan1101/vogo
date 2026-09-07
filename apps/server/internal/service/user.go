@@ -19,6 +19,7 @@ import (
 	"vogo/internal/consts"
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/security/safelog"
@@ -189,10 +190,14 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		return nil, err
 	}
 	searchNow := time.Now()
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, tx, tenantId, "user", req.Filters, func(field string) bool { return fieldPermissions.CanView("system:user", field) })
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.AdminUser.Ctx(ctx).TX(tx).
 			As("u").
-			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.deleted_at IS NULL").
+			LeftJoin("admin_dept d", "d.id = u.dept_id AND d.tenant_id = u.tenant_id AND d.deleted_at IS NULL").
 			Where("u.tenant_id", tenantId)
 		if req.Username != "" {
 			model = model.Where("u.username ILIKE ?", "%"+req.Username+"%")
@@ -232,6 +237,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		}, dataScope)
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -393,7 +399,8 @@ func (s *sUser) exportCSVPage(ctx context.Context, input model.UserCSVExportInpu
 		}
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, &model.UserListInput{
-			Phone: input.Phone, Email: input.Email, RoleId: input.RoleId, LockedState: input.LockedState, CreatedFrom: input.CreatedFrom, CreatedTo: input.CreatedTo,
+			Filters: input.Filters,
+			Phone:   input.Phone, Email: input.Email, RoleId: input.RoleId, LockedState: input.LockedState, CreatedFrom: input.CreatedFrom, CreatedTo: input.CreatedTo,
 			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
 			DeptId: input.DeptId, Status: input.Status,
 		})

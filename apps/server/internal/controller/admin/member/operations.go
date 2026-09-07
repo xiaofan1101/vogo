@@ -15,7 +15,7 @@ func (c *cMember) SetGroup(ctx context.Context, req *v1.TenantMemberSetGroupReq)
 }
 
 func (c *cMember) GroupList(ctx context.Context, req *v1.TenantMemberGroupListReq) (*v1.TenantMemberGroupListRes, error) {
-	output, err := service.Member().GroupList(ctx, &model.MemberGroupListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
+	output, err := service.Member().GroupList(ctx, &model.MemberGroupListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (c *cMember) BalanceAdjust(ctx context.Context, req *v1.TenantMemberBalance
 }
 
 func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanceLogListReq) (*v1.TenantMemberBalanceLogListRes, error) {
-	output, err := service.Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Username: req.Username, BizNo: req.BizNo, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
+	output, err := service.Member().BalanceLogList(ctx, &model.MemberBalanceLogListInput{Filters: req.Filters, Username: req.Username, BizNo: req.BizNo, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, ChangeType: req.ChangeType})
 	if err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func (c *cMember) BalanceLogList(ctx context.Context, req *v1.TenantMemberBalanc
 }
 
 func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinListReq) (*v1.TenantMemberCheckinListRes, error) {
-	output, err := service.Member().CheckinList(ctx, &model.MemberCheckinListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
+	output, err := service.Member().CheckinList(ctx, &model.MemberCheckinListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		MemberId: req.MemberId, BeginDate: req.BeginDate, EndDate: req.EndDate})
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func (c *cMember) CheckinList(ctx context.Context, req *v1.TenantMemberCheckinLi
 }
 
 func (c *cMember) NoticeList(ctx context.Context, req *v1.TenantMemberNoticeListReq) (*v1.TenantMemberNoticeListRes, error) {
-	output, err := service.Member().NoticeList(ctx, &model.MemberNoticeListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
+	output, err := service.Member().NoticeList(ctx, &model.MemberNoticeListInput{Filters: req.Filters, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		Keyword: req.Keyword, Status: req.Status, TargetType: req.TargetType})
 	if err != nil {
 		return nil, err

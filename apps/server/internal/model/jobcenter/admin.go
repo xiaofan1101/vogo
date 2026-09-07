@@ -20,6 +20,7 @@ type TaskEnvironmentOption struct {
 }
 
 type TaskAgentConfigurationListInput struct {
+	Filters string
 	PageInput
 	EnvironmentId int64
 	Status        string
@@ -74,6 +75,7 @@ type OverviewOutput struct {
 }
 
 type JobListInput struct {
+	Filters string
 	PageInput
 	Keyword       string
 	EnvironmentId int64

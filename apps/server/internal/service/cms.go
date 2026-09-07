@@ -14,6 +14,7 @@ import (
 	"vogo/internal/bizctx"
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
@@ -62,7 +63,11 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 		return nil, err
 	}
 
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "cmsCategory", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.CmsCategory.Ctx(ctx).
 			As("cat").
 			LeftJoin("admin_user creator", "creator.id = cat.created_by AND creator.tenant_id = cat.tenant_id AND creator.deleted_at IS NULL").
@@ -85,6 +90,7 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 		}, dataScope)
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -229,7 +235,7 @@ func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) 
 		return nil, err
 	}
 	tenantId := tenantIdFromContext(ctx)
-	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, req.CategoryId, req.Status, false, createdRange)
+	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, req.CategoryId, req.Status, false, createdRange, req.Filters)
 }
 
 func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
@@ -355,7 +361,11 @@ func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*mode
 		return nil, err
 	}
 
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "cmsPage", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		pageModel := dao.CmsPage.Ctx(ctx).
 			As("p").
 			LeftJoin("admin_user creator", "creator.id = p.created_by AND creator.tenant_id = p.tenant_id AND creator.deleted_at IS NULL").
@@ -376,6 +386,7 @@ func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*mode
 		}, dataScope)
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -564,7 +575,11 @@ func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*mo
 		return nil, err
 	}
 
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "cmsBlock", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.CmsBlock.Ctx(ctx).
 			As("b").
 			LeftJoin("admin_user creator", "creator.id = b.created_by AND creator.tenant_id = b.tenant_id AND creator.deleted_at IS NULL").
@@ -587,6 +602,7 @@ func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*mo
 		}, dataScope)
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err
@@ -804,7 +820,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 	return &item, nil
 }
 
-func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listCreatedRange) (*model.CmsArticleListOutput, error) {
+func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listCreatedRange, advanced ...string) (*model.CmsArticleListOutput, error) {
 	dataScope := dataScopeContext{Scope: DataScopeAll}
 	if !publicOnly {
 		var err error
@@ -817,7 +833,15 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 			return nil, err
 		}
 	}
-	buildModel := func() *gdb.Model {
+	rawFilters := ""
+	if !publicOnly && len(advanced) > 0 {
+		rawFilters = advanced[0]
+	}
+	filters, err := listfilter.Prepare(ctx, tx, tenantId, "cmsArticle", rawFilters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := buildCmsArticleModel(ctx, tx, tenantId, !publicOnly)
 		if keyword != "" {
 			keyword := "%" + strings.TrimSpace(keyword) + "%"
@@ -843,6 +867,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 		}
 		return createdRange.apply(model, "a.created_at")
 	}
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

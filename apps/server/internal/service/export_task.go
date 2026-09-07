@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -59,8 +60,8 @@ func exportTaskInputError(message string) error {
 func normalizeExportTaskQuery(exportType string, query map[string]any) (map[string]any, error) {
 	exportType = strings.ToLower(strings.TrimSpace(exportType))
 	allowedByType := map[string]map[string]struct{}{
-		"user":      {"phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
-		"member":    {"keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
+		"user":      {"filters": {}, "phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
+		"member":    {"filters": {}, "keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
 		"oper_log":  {"title": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
 		"login_log": {"username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
 	}
@@ -74,6 +75,12 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 			return nil, exportTaskInputError("导出查询包含不支持的字段：" + key)
 		}
 		switch key {
+		case "filters":
+			raw := strings.TrimSpace(gconv.String(value))
+			if len(raw) > 8192 || (raw != "" && !json.Valid([]byte(raw))) {
+				return nil, exportTaskInputError("筛选条件格式无效")
+			}
+			result[key] = raw
 		case "deptId", "levelId", "groupId", "roleId":
 			parsed := gconv.Int64(value)
 			if parsed < 0 {
@@ -441,7 +448,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 	filters := envelope.Filters
 	switch exportType {
 	case "user":
-		input := model.UserCSVExportInput{ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
+		input := model.UserCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
 			Phone: gconv.String(filters["phone"]), Email: gconv.String(filters["email"]), RoleId: gconv.Int64(filters["roleId"]), LockedState: gconv.String(filters["lockedState"]), CreatedFrom: gconv.String(filters["createdFrom"]), CreatedTo: gconv.String(filters["createdTo"]),
 			Username: gconv.String(filters["username"]), RealName: gconv.String(filters["realName"]),
 			DeptId: gconv.Int64(filters["deptId"]), Status: gconv.Int(filters["status"])}
@@ -455,7 +462,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 		download, size, err := User().ExportCSV(ctx, input)
 		return preparedExportTaskArtifact(download, size, err, first.Total, "users.csv")
 	case "member":
-		input := model.MemberCSVExportInput{ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
+		input := model.MemberCSVExportInput{Filters: gconv.String(filters["filters"]), ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
 			Keyword: gconv.String(filters["keyword"]), Status: gconv.Int(filters["status"]), LevelId: gconv.Int64(filters["levelId"]), GroupId: gconv.Int64(filters["groupId"])}
 		first, err := Member().exportCSVPage(ctx, input, 1)
 		if err != nil {

@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { getMemberPointsLogApi, type MemberApi } from '#/api/member/member';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -13,6 +14,9 @@ import {
 
 defineOptions({ name: 'TenantMemberPointsLog' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('memberPointsLog', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'username', label: $t('system.texts.username') },
   { key: 'changeType', label: $t('operations.member.changeType') },
@@ -87,7 +91,7 @@ function handleListReset() {
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleListSearch"
           />
         </a-form-item>

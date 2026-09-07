@@ -34,7 +34,8 @@ type TaskAgentConfigurationItem struct {
 }
 
 type TaskAgentConfigurationListReq struct {
-	g.Meta `path:"/agent-configurations" method:"get" tags:"任务中心" summary:"Task Agent 配置列表"`
+	Filters string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
+	g.Meta  `path:"/agent-configurations" method:"get" tags:"任务中心" summary:"Task Agent 配置列表"`
 	PageReq
 	EnvironmentId int64  `json:"environmentId,string"`
 	Status        string `json:"status" v:"in:disabled,enabled"`

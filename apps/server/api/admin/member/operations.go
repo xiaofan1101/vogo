@@ -11,6 +11,7 @@ type TenantMemberSetGroupReq struct {
 type TenantMemberSetGroupRes struct{}
 
 type TenantMemberGroupListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
@@ -133,6 +134,7 @@ type TenantMemberBalanceAdjustReq struct {
 type TenantMemberBalanceAdjustRes struct{}
 
 type TenantMemberBalanceLogListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Username    string `json:"username" v:"max-length:200"`
 	BizNo       string `json:"bizNo" v:"max-length:200"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
@@ -165,6 +167,7 @@ type TenantMemberBalanceLogItem struct {
 }
 
 type TenantMemberCheckinListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" dc:"签到时间下界（含），带时区的 RFC3339 时间戳"`
 	CreatedTo   string `json:"createdTo" dc:"签到时间上界（不含），带时区的 RFC3339 时间戳"`
 	g.Meta      `path:"/checkin/list" method:"get" tags:"会员签到" summary:"获取会员签到记录"`
@@ -190,6 +193,7 @@ type TenantMemberCheckinItem struct {
 }
 
 type TenantMemberNoticeListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 

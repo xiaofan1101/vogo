@@ -11,6 +11,7 @@ import dayjs from 'dayjs';
 
 import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { createExportTaskApi } from '#/api/system/operations';
+import { getPostListApi } from '#/api/system/post';
 import { getRoleListApi } from '#/api/system/role';
 import {
   deleteUserApi,
@@ -29,6 +30,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
 import {
   buildListFilterParams,
@@ -42,9 +44,26 @@ import UserEdit from './edit.vue';
 defineOptions({ name: 'UserManagement' });
 const { hasAccessByCodes } = useAccess();
 const deptOptions = ref<{ label: string; value: string }[]>([]);
+const postOptions = ref<{ label: string; value: string }[]>([]);
 const roleOptions = ref<{ label: string; value: string }[]>([]);
 const searchableFields = ref<string[]>([]);
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('user', extraFilterFields.value, searchableFields.value).map(
+    (field): ListFilterField => {
+      if (field.key === 'filter.postId' && hasAccessByCodes(['system:post:list']))
+        return {
+          ...field,
+          kind: 'select',
+          label: $t('system.texts.post'),
+          options: postOptions.value,
+        };
+      if (field.key === 'filter.deptScopeId' && hasAccessByCodes(['system:dept:list']))
+        return { ...field, kind: 'select', options: deptOptions.value };
+      return field;
+    },
+  ),
+);
 const extraFilterFields = computed<ListFilterField[]>(
   () =>
     [
@@ -369,6 +388,15 @@ async function loadSearchOptions() {
         }));
       }),
     );
+  if (hasAccessByCodes(['system:post:list']))
+    requests.push(
+      getPostListApi({ page: 1, pageSize: 1000 }).then((data) => {
+        postOptions.value = data.items.map((item) => ({
+          label: `${item.name} (${item.code})`,
+          value: item.id,
+        }));
+      }),
+    );
   await Promise.allSettled(requests);
 }
 onMounted(loadSearchOptions);
@@ -415,7 +443,7 @@ onMounted(loadSearchOptions);
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleSearch"
           />
         </a-form-item>

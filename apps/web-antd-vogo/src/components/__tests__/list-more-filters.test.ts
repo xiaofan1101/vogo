@@ -13,7 +13,7 @@ const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
 
 describe('advanced list filters', () => {
-  it('keeps conditions when collapsed, submits on Enter and clears them on reset', async () => {
+  it('keeps values while locating conditions, submits on Enter and clears all on reset', async () => {
     const values = ref({ phone: '123', status: 0 });
     const search = vi.fn();
     const element = document.createElement('div');
@@ -23,6 +23,10 @@ describe('advanced list filters', () => {
         h(ListMoreFilters, {
           modelValue: values.value,
           fields: [
+            ...Array.from({ length: 10 }, (_, index) => ({
+              key: `extra${index}`,
+              label: `Extra ${index}`,
+            })),
             { key: 'phone', label: 'Phone' },
             {
               key: 'status',
@@ -55,11 +59,13 @@ describe('advanced list filters', () => {
       'AInput',
       defineComponent({
         props: { value: { type: [String, Number], default: undefined } },
-        emits: ['pressEnter'],
+        emits: ['pressEnter', 'update:value'],
         setup(props, { emit }) {
           return () =>
             h('input', {
               value: props.value,
+              onInput: (event: Event) =>
+                emit('update:value', (event.target as HTMLInputElement).value),
               onKeydown: (event: KeyboardEvent) => {
                 if (event.key === 'Enter') emit('pressEnter');
               },
@@ -76,7 +82,16 @@ describe('advanced list filters', () => {
     expect(buttons()[0]?.textContent).toContain('(2)');
     buttons()[0]!.click();
     expect(values.value).toEqual({ phone: '123', status: 0 });
-    element.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const locate = element.querySelector<HTMLInputElement>(
+      'input[aria-label="listFilter.findCondition"]',
+    )!;
+    locate.value = 'phone';
+    locate.dispatchEvent(new Event('input'));
+    await nextTick();
+    expect(element.querySelector('select')).toBeNull();
+    expect(values.value).toEqual({ phone: '123', status: 0 });
+    const phone = [...element.querySelectorAll('input')].find((input) => input.value === '123')!;
+    phone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(search).toHaveBeenCalledOnce();
     buttons()
       .find((button) => button.textContent === 'listFilter.clear')!

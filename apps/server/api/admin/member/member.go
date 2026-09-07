@@ -7,6 +7,7 @@ import (
 
 // TenantMemberListReq 会员列表请求。
 type TenantMemberListReq struct {
+	Filters  string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	g.Meta   `path:"/list" method:"get" tags:"会员管理" summary:"获取会员列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
@@ -18,8 +19,9 @@ type TenantMemberListReq struct {
 
 // TenantMemberListRes 会员列表响应。
 type TenantMemberListRes struct {
-	Items []TenantMemberItem `json:"items"`
-	Total int                `json:"total"`
+	SearchableFields []string           `json:"searchableFields"`
+	Items            []TenantMemberItem `json:"items"`
+	Total            int                `json:"total"`
 }
 
 // TenantMemberItem 会员列表项。
@@ -119,6 +121,7 @@ type TenantMemberCSVImportRes struct {
 
 // TenantMemberLevelListReq 会员等级列表请求。
 type TenantMemberLevelListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
@@ -185,6 +188,7 @@ type TenantMemberPointsAdjustReq struct {
 type TenantMemberPointsAdjustRes struct{}
 
 type TenantMemberPointsLogListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Username    string `json:"username" v:"max-length:200"`
 	ChangeType  string `json:"changeType" v:"max-length:200"`
 	Reason      string `json:"reason" v:"max-length:200"`
@@ -214,6 +218,7 @@ type TenantMemberPointsLogItem struct {
 }
 
 type TenantMemberLoginLogListReq struct {
+	Filters     string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	Ip          string `json:"ip" v:"max-length:200"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`

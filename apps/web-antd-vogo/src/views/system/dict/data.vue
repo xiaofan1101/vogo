@@ -16,6 +16,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -30,6 +31,9 @@ const props = defineProps<{
   dictType: string;
 }>();
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('dictData', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'value', label: $t('listFilter.value') },
   {
@@ -205,7 +209,7 @@ onMounted(() => {
           <a-form-item>
             <ListMoreFilters
               v-model="extraFilters"
-              :fields="extraFilterFields"
+              :fields="completeFilterFields"
               @search="handleSearch"
             />
           </a-form-item>

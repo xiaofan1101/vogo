@@ -1,0 +1,1010 @@
+{
+  "user": {
+    "alias": "u",
+    "audit": true,
+    "fields": [
+      {
+        "key": "avatar",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "deptName",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "validFrom",
+        "kind": "timestamp",
+        "permissions": ["validFrom"]
+      },
+      {
+        "key": "validUntil",
+        "kind": "timestamp",
+        "permissions": ["validUntil"]
+      },
+      {
+        "key": "lockedUntil",
+        "kind": "timestamp"
+      },
+      {
+        "key": "postId",
+        "kind": "id"
+      },
+      {
+        "key": "deptScopeId",
+        "kind": "id"
+      },
+      {
+        "key": "isPlatformSuperAdmin",
+        "kind": "boolean"
+      },
+      {
+        "key": "gender",
+        "kind": "enum",
+        "choices": ["0", "1", "2"]
+      },
+      {
+        "key": "validityState",
+        "kind": "enum",
+        "choices": ["permanent", "pending", "valid", "expired"],
+        "permissions": ["validFrom", "validUntil"]
+      }
+    ]
+  },
+  "role": {
+    "alias": "r",
+    "audit": true,
+    "fields": [
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "fieldPermission",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "validFrom",
+        "kind": "timestamp"
+      },
+      {
+        "key": "validUntil",
+        "kind": "timestamp"
+      },
+      {
+        "key": "deptScopeId",
+        "kind": "id"
+      },
+      {
+        "key": "menuId",
+        "kind": "id"
+      },
+      {
+        "key": "isBuiltin",
+        "kind": "boolean"
+      },
+      {
+        "key": "validityState",
+        "kind": "enum",
+        "choices": ["permanent", "pending", "valid", "expired"]
+      }
+    ]
+  },
+  "post": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      }
+    ]
+  },
+  "dictType": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      }
+    ]
+  },
+  "dictData": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "cssClass",
+        "kind": "text"
+      },
+      {
+        "key": "listClass",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "isDefault",
+        "kind": "boolean"
+      }
+    ]
+  },
+  "cron": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "cronExpression",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "misfirePolicy",
+        "kind": "enum",
+        "choices": ["1", "2", "3"]
+      },
+      {
+        "key": "concurrent",
+        "kind": "boolean"
+      }
+    ]
+  },
+  "notice": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "content",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "publishedAt",
+        "kind": "timestamp"
+      },
+      {
+        "key": "targetId",
+        "kind": "id"
+      }
+    ]
+  },
+  "cmsCategory": {
+    "alias": "cat",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "slug",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "pid",
+        "kind": "id"
+      }
+    ]
+  },
+  "cmsArticle": {
+    "alias": "a",
+    "audit": true,
+    "fields": [
+      {
+        "key": "title",
+        "kind": "text"
+      },
+      {
+        "key": "slug",
+        "kind": "text"
+      },
+      {
+        "key": "summary",
+        "kind": "text"
+      },
+      {
+        "key": "content",
+        "kind": "text"
+      },
+      {
+        "key": "cover",
+        "kind": "text"
+      },
+      {
+        "key": "seoTitle",
+        "kind": "text"
+      },
+      {
+        "key": "seoKeywords",
+        "kind": "text"
+      },
+      {
+        "key": "seoDescription",
+        "kind": "text"
+      },
+      {
+        "key": "categoryName",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "publishedAt",
+        "kind": "timestamp"
+      }
+    ]
+  },
+  "cmsPage": {
+    "alias": "p",
+    "audit": true,
+    "fields": [
+      {
+        "key": "title",
+        "kind": "text"
+      },
+      {
+        "key": "slug",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "seoTitle",
+        "kind": "text"
+      },
+      {
+        "key": "seoKeywords",
+        "kind": "text"
+      },
+      {
+        "key": "seoDescription",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      }
+    ]
+  },
+  "cmsBlock": {
+    "alias": "b",
+    "audit": true,
+    "fields": [
+      {
+        "key": "title",
+        "kind": "text"
+      },
+      {
+        "key": "code",
+        "kind": "text"
+      },
+      {
+        "key": "subtitle",
+        "kind": "text"
+      },
+      {
+        "key": "content",
+        "kind": "text"
+      },
+      {
+        "key": "image",
+        "kind": "text"
+      },
+      {
+        "key": "linkUrl",
+        "kind": "text"
+      },
+      {
+        "key": "extra",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      }
+    ]
+  },
+  "member": {
+    "alias": "m",
+    "audit": true,
+    "fields": [
+      {
+        "key": "userId",
+        "kind": "text"
+      },
+      {
+        "key": "username",
+        "kind": "text"
+      },
+      {
+        "key": "nickname",
+        "kind": "text"
+      },
+      {
+        "key": "realName",
+        "kind": "text",
+        "permissions": ["realName"]
+      },
+      {
+        "key": "phone",
+        "kind": "text",
+        "permissions": ["phone"]
+      },
+      {
+        "key": "email",
+        "kind": "text",
+        "permissions": ["email"]
+      },
+      {
+        "key": "registerIp",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text",
+        "permissions": ["remark"]
+      },
+      {
+        "key": "avatarAttachmentId",
+        "kind": "id"
+      },
+      {
+        "key": "gender",
+        "kind": "enum",
+        "choices": ["0", "1", "2"]
+      },
+      {
+        "key": "points",
+        "kind": "integer",
+        "permissions": ["points"]
+      },
+      {
+        "key": "balance",
+        "kind": "integer",
+        "permissions": ["balance"]
+      },
+      {
+        "key": "registerAt",
+        "kind": "timestamp"
+      },
+      {
+        "key": "lastLoginAt",
+        "kind": "timestamp"
+      },
+      {
+        "key": "birthday",
+        "kind": "date",
+        "permissions": ["birthday"]
+      }
+    ]
+  },
+  "memberLevel": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "code",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "pointsMin",
+        "kind": "integer"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "discount",
+        "kind": "decimal"
+      }
+    ]
+  },
+  "memberGroup": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "code",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "menuId",
+        "kind": "id"
+      }
+    ]
+  },
+  "memberNotice": {
+    "alias": "n",
+    "audit": true,
+    "fields": [
+      {
+        "key": "title",
+        "kind": "text"
+      },
+      {
+        "key": "content",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "recipientCount",
+        "kind": "integer"
+      },
+      {
+        "key": "readCount",
+        "kind": "integer"
+      },
+      {
+        "key": "targetId",
+        "kind": "id"
+      },
+      {
+        "key": "publishedAt",
+        "kind": "timestamp"
+      }
+    ]
+  },
+  "memberPointsLog": {
+    "alias": "l",
+    "audit": false,
+    "fields": [
+      {
+        "key": "points",
+        "kind": "integer"
+      },
+      {
+        "key": "balance",
+        "kind": "integer"
+      },
+      {
+        "key": "createdBy",
+        "kind": "id"
+      }
+    ]
+  },
+  "memberBalanceLog": {
+    "alias": "b",
+    "audit": false,
+    "fields": [
+      {
+        "key": "reason",
+        "kind": "text"
+      },
+      {
+        "key": "amount",
+        "kind": "integer"
+      },
+      {
+        "key": "beforeBalance",
+        "kind": "integer"
+      },
+      {
+        "key": "afterBalance",
+        "kind": "integer"
+      },
+      {
+        "key": "createdBy",
+        "kind": "id"
+      }
+    ]
+  },
+  "memberLoginLog": {
+    "alias": "",
+    "audit": false,
+    "fields": [
+      {
+        "key": "message",
+        "kind": "text"
+      },
+      {
+        "key": "userAgent",
+        "kind": "text"
+      },
+      {
+        "key": "memberId",
+        "kind": "id"
+      }
+    ]
+  },
+  "memberCheckin": {
+    "alias": "c",
+    "audit": false,
+    "fields": [
+      {
+        "key": "username",
+        "kind": "text"
+      },
+      {
+        "key": "rewardPoints",
+        "kind": "integer"
+      },
+      {
+        "key": "checkinDate",
+        "kind": "date"
+      }
+    ]
+  },
+  "smsTemplate": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "code",
+        "kind": "text"
+      },
+      {
+        "key": "content",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      }
+    ]
+  },
+  "smsVariable": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "code",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      }
+    ]
+  },
+  "smsLog": {
+    "alias": "",
+    "audit": false,
+    "fields": [
+      {
+        "key": "phoneMasked",
+        "kind": "text"
+      },
+      {
+        "key": "templateSnapshot",
+        "kind": "text"
+      },
+      {
+        "key": "variables",
+        "kind": "text"
+      },
+      {
+        "key": "provider",
+        "kind": "text"
+      },
+      {
+        "key": "providerMessageId",
+        "kind": "text"
+      },
+      {
+        "key": "error",
+        "kind": "text"
+      },
+      {
+        "key": "templateId",
+        "kind": "id"
+      },
+      {
+        "key": "sentAt",
+        "kind": "timestamp"
+      },
+      {
+        "key": "createdBy",
+        "kind": "id"
+      }
+    ]
+  },
+  "tenantBackup": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "driver",
+        "kind": "text"
+      },
+      {
+        "key": "path",
+        "kind": "text"
+      },
+      {
+        "key": "url",
+        "kind": "text"
+      },
+      {
+        "key": "error",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "size",
+        "kind": "integer"
+      },
+      {
+        "key": "objectKey",
+        "kind": "text"
+      }
+    ],
+    "idKind": "exact"
+  },
+  "job": {
+    "alias": "j",
+    "audit": true,
+    "fields": [
+      {
+        "key": "code",
+        "kind": "text"
+      },
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "cronExpression",
+        "kind": "text"
+      },
+      {
+        "key": "timezone",
+        "kind": "text"
+      },
+      {
+        "key": "handlerType",
+        "kind": "enum",
+        "choices": ["http", "command", "nodejs", "php", "powershell", "python", "shell"]
+      },
+      {
+        "key": "routeStrategy",
+        "kind": "enum",
+        "choices": [
+          "inherit",
+          "first",
+          "last",
+          "round_robin",
+          "random",
+          "consistent_hash",
+          "lfu",
+          "lru",
+          "failover",
+          "busyover",
+          "sharding_broadcast"
+        ]
+      },
+      {
+        "key": "blockStrategy",
+        "kind": "enum",
+        "choices": ["inherit", "serial", "discard_later", "cover_early"]
+      },
+      {
+        "key": "intervalSeconds",
+        "kind": "integer"
+      },
+      {
+        "key": "apiTriggerEnabled",
+        "kind": "boolean"
+      },
+      {
+        "key": "nextTriggerAt",
+        "kind": "timestamp"
+      },
+      {
+        "key": "lastTriggeredAt",
+        "kind": "timestamp"
+      }
+    ]
+  },
+  "taskConfiguration": {
+    "alias": "c",
+    "audit": true,
+    "fields": [
+      {
+        "key": "environmentCode",
+        "kind": "text"
+      },
+      {
+        "key": "environmentName",
+        "kind": "text"
+      },
+      {
+        "key": "routeStrategy",
+        "kind": "enum",
+        "choices": [
+          "first",
+          "last",
+          "round_robin",
+          "random",
+          "consistent_hash",
+          "lfu",
+          "lru",
+          "failover",
+          "busyover",
+          "sharding_broadcast"
+        ]
+      },
+      {
+        "key": "blockStrategy",
+        "kind": "enum",
+        "choices": ["serial", "discard_later", "cover_early"]
+      },
+      {
+        "key": "maxConcurrency",
+        "kind": "integer"
+      },
+      {
+        "key": "revision",
+        "kind": "integer"
+      },
+      {
+        "key": "trustedExecution",
+        "kind": "boolean"
+      },
+      {
+        "key": "diagnosticIntervalSeconds",
+        "kind": "integer"
+      },
+      {
+        "key": "diagnosticRetentionDays",
+        "kind": "integer"
+      },
+      {
+        "key": "handlerMaxOutputBytes",
+        "kind": "integer"
+      },
+      {
+        "key": "handlerKillGraceSeconds",
+        "kind": "integer"
+      },
+      {
+        "key": "httpTimeoutSeconds",
+        "kind": "integer"
+      },
+      {
+        "key": "httpMaxResponseBytes",
+        "kind": "integer"
+      },
+      {
+        "key": "runtimeMaxExecutionSeconds",
+        "kind": "integer"
+      },
+      {
+        "key": "runtimeMaxPayloadBytes",
+        "kind": "integer"
+      },
+      {
+        "key": "runtimeMaxArguments",
+        "kind": "integer"
+      },
+      {
+        "key": "runtimeMaxEnvironmentVariables",
+        "kind": "integer"
+      },
+      {
+        "key": "allowedHandlers",
+        "kind": "text"
+      },
+      {
+        "key": "allowedCommands",
+        "kind": "text"
+      },
+      {
+        "key": "allowedCidrs",
+        "kind": "text"
+      }
+    ]
+  },
+  "dept": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "leader",
+        "kind": "text"
+      },
+      {
+        "key": "phone",
+        "kind": "text"
+      },
+      {
+        "key": "email",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "pid",
+        "kind": "id"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      }
+    ]
+  },
+  "menu": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "title",
+        "kind": "text"
+      },
+      {
+        "key": "path",
+        "kind": "text"
+      },
+      {
+        "key": "component",
+        "kind": "text"
+      },
+      {
+        "key": "icon",
+        "kind": "text"
+      },
+      {
+        "key": "authCode",
+        "kind": "text"
+      },
+      {
+        "key": "redirect",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "pid",
+        "kind": "id"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "hideInMenu",
+        "kind": "boolean"
+      },
+      {
+        "key": "affixTab",
+        "kind": "boolean"
+      }
+    ]
+  },
+  "memberMenu": {
+    "alias": "",
+    "audit": true,
+    "fields": [
+      {
+        "key": "name",
+        "kind": "text"
+      },
+      {
+        "key": "path",
+        "kind": "text"
+      },
+      {
+        "key": "icon",
+        "kind": "text"
+      },
+      {
+        "key": "remark",
+        "kind": "text"
+      },
+      {
+        "key": "pid",
+        "kind": "id"
+      },
+      {
+        "key": "sort",
+        "kind": "integer"
+      },
+      {
+        "key": "external",
+        "kind": "boolean"
+      }
+    ]
+  }
+}

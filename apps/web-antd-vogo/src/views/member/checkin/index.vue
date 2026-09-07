@@ -3,11 +3,24 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberCheckinListApi, type MemberApi } from '#/api/member/member';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
+import {
+  buildListFilterParams,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 import { setFilterDateRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberCheckin' });
 
+const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('memberCheckin').filter(
+    (field) => !field.key.startsWith('filter.createdAt.'),
+  ),
+);
 const loading = ref(false);
 const rows = ref<MemberApi.CheckinItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
@@ -27,6 +40,7 @@ async function loadData() {
     setFilterDateRange(times, 'createdFrom', 'createdTo', dateRange.value);
     const data = await getMemberCheckinListApi({
       ...search,
+      ...buildListFilterParams(extraFilters),
       ...times,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -54,6 +68,25 @@ onMounted(loadData);
           v-model:value="dateRange"
           :aria-label="$t('operations.member.checkinAt')"
         />
+        <ListMoreFilters
+          v-model="extraFilters"
+          :fields="completeFilterFields"
+          @search="
+            pagination.current = 1;
+            loadData();
+          "
+        />
+        <a-button
+          @click="
+            search.memberId = '';
+            dateRange = undefined;
+            resetListFilters(extraFilters);
+            pagination.current = 1;
+            loadData();
+          "
+        >
+          {{ $t('common.reset') }}
+        </a-button>
         <a-button
           @click="
             pagination.current = 1;

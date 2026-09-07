@@ -17,6 +17,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -26,6 +27,9 @@ import {
 
 defineOptions({ name: 'SmsVariable' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('smsVariable', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   {
     key: 'status',
@@ -170,11 +174,9 @@ function handleListReset() {
           />
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleListSearch"
-          /><a-button @click="handleListSearch">
-            {{ $t('operations.common.search') }}
-</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+          /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
         </a-space>
       </div>
     </template>

@@ -1,6 +1,7 @@
 package model
 
 type SmsTemplateListInput struct {
+	Filters            string
 	Signature          string
 	ProviderTemplateId string
 	CreatedFrom        string
@@ -41,6 +42,7 @@ type SmsTemplateSaveInput struct {
 }
 
 type SmsVariableListInput struct {
+	Filters     string
 	Example     string
 	CreatedFrom string
 	CreatedTo   string
@@ -98,6 +100,7 @@ type SmsSendOutput struct {
 }
 
 type SmsLogListInput struct {
+	Filters     string
 	RequestId   string
 	CreatedFrom string
 	CreatedTo   string

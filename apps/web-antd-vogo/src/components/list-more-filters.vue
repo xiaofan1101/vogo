@@ -1,16 +1,17 @@
 <script lang="ts" setup>
 import type { ListFilterField, ListFilterValues } from '#/utils/list-filters';
 
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
 import {
-  buildListFilterParams,
+  getFilterCalendarRange,
   getFilterDateRange,
   resetListFilters,
+  setFilterCalendarRange,
   setFilterDateRange,
 } from '#/utils/list-filters';
 
@@ -19,13 +20,33 @@ const props = defineProps<{ fields: ListFilterField[] }>();
 const emit = defineEmits<{ search: [] }>();
 const values = defineModel<ListFilterValues>({ required: true });
 const open = ref(false);
+const fieldKeyword = ref('');
+watch(open, (visible) => {
+  if (visible) fieldKeyword.value = '';
+});
+const visibleFields = computed(() =>
+  props.fields.filter((field) =>
+    field.label.toLocaleLowerCase().includes(fieldKeyword.value.trim().toLocaleLowerCase()),
+  ),
+);
 const count = computed(() => {
-  const params = buildListFilterParams(values.value);
+  const params = Object.fromEntries(
+    Object.entries(values.value).filter(
+      ([, value]) =>
+        value !== undefined && value !== null && (typeof value !== 'string' || value.trim() !== ''),
+    ),
+  );
   return props.fields.filter(
     (field) =>
       params[field.key] !== undefined || (field.toKey && params[field.toKey] !== undefined),
   ).length;
 });
+const groups = computed(() =>
+  [
+    { key: 'business', fields: visibleFields.value.filter((field) => field.group !== 'audit') },
+    { key: 'audit', fields: visibleFields.value.filter((field) => field.group === 'audit') },
+  ].filter((group) => group.fields.length > 0),
+);
 
 function apply() {
   open.value = false;
@@ -41,40 +62,91 @@ function clear() {
   <a-popover v-model:open="open" placement="bottomLeft" trigger="click">
     <template #content>
       <div class="list-more-filters">
-        <div class="list-more-filters__fields">
-          <label
-            v-for="field in fields"
-            :key="field.key"
-            class="list-more-filters__field"
-            :class="{ 'list-more-filters__field--wide': field.kind === 'date-range' }"
-          >
-            <span>{{ field.label }}</span>
-            <HistoryRangePicker
-              v-if="field.kind === 'date-range'"
-              :value="getFilterDateRange(values, field.key, field.toKey!)"
-              @update:value="
-                (dates: [string, string] | undefined) =>
-                  setFilterDateRange(values, field.key, field.toKey!, dates)
-              "
-            />
-            <a-select
-              v-else-if="field.kind === 'select'"
-              v-model:value="values[field.key]"
-              :options="field.options"
-              :placeholder="$t('listFilter.all')"
-              allow-clear
-              show-search
-              option-filter-prop="label"
-            />
-            <a-input
-              v-else
-              v-model:value="values[field.key]"
-              :placeholder="field.label"
-              allow-clear
-              :maxlength="200"
-              @press-enter="apply"
-            />
-          </label>
+        <div v-if="fields.length > 10" class="list-more-filters__header">
+          <span class="list-more-filters__count">
+            {{ $t('listFilter.conditionCount', { count: fields.length }) }}
+          </span>
+          <a-input
+            v-model:value="fieldKeyword"
+            class="list-more-filters__lookup"
+            :placeholder="$t('listFilter.findCondition')"
+            :aria-label="$t('listFilter.findCondition')"
+            allow-clear
+          />
+        </div>
+        <div class="list-more-filters__scroll">
+          <a-empty v-if="!visibleFields.length" :description="$t('listFilter.noCondition')" />
+          <section v-for="group in groups" :key="group.key" class="list-more-filters__section">
+            <div v-if="groups.length > 1" class="list-more-filters__heading">
+              {{ $t(`listFilter.groups.${group.key}`) }}
+            </div>
+            <div class="list-more-filters__fields">
+              <label
+                v-for="field in group.fields"
+                :key="field.key"
+                class="list-more-filters__field"
+                :class="{
+                  'list-more-filters__field--wide': ['date-range', 'calendar-range'].includes(
+                    field.kind ?? '',
+                  ),
+                }"
+              >
+                <span>{{ field.label }}</span>
+                <HistoryRangePicker
+                  v-if="field.kind === 'date-range'"
+                  :value="getFilterDateRange(values, field.key, field.toKey!)"
+                  @update:value="
+                    (dates: [string, string] | undefined) =>
+                      setFilterDateRange(values, field.key, field.toKey!, dates)
+                  "
+                />
+                <HistoryRangePicker
+                  v-else-if="field.kind === 'calendar-range'"
+                  :show-time="false"
+                  value-format="YYYY-MM-DD"
+                  :value="getFilterCalendarRange(values, field.key, field.toKey!)"
+                  @update:value="
+                    (dates: [string, string] | undefined) =>
+                      setFilterCalendarRange(values, field.key, field.toKey!, dates)
+                  "
+                />
+                <div v-else-if="field.kind === 'number-range'" class="list-more-filters__range">
+                  <a-input-number
+                    v-model:value="values[field.key]"
+                    :aria-label="`${field.label} ${$t('listFilter.minimum')}`"
+                    :placeholder="$t('listFilter.minimum')"
+                    :precision="field.integer ? 0 : undefined"
+                    string-mode
+                  />
+                  <span>–</span>
+                  <a-input-number
+                    v-model:value="values[field.toKey!]"
+                    :aria-label="`${field.label} ${$t('listFilter.maximum')}`"
+                    :placeholder="$t('listFilter.maximum')"
+                    :precision="field.integer ? 0 : undefined"
+                    string-mode
+                  />
+                </div>
+                <a-select
+                  v-else-if="field.kind === 'select'"
+                  v-model:value="values[field.key]"
+                  :options="field.options"
+                  :placeholder="$t('listFilter.all')"
+                  allow-clear
+                  show-search
+                  option-filter-prop="label"
+                />
+                <a-input
+                  v-else
+                  v-model:value="values[field.key]"
+                  :placeholder="field.label"
+                  allow-clear
+                  :maxlength="200"
+                  @press-enter="apply"
+                />
+              </label>
+            </div>
+          </section>
         </div>
         <div class="list-more-filters__actions">
           <a-button @click="clear">{{ $t('listFilter.clear') }}</a-button>
@@ -91,8 +163,55 @@ function clear() {
 
 <style scoped>
 .list-more-filters {
-  width: 480px;
+  width: 600px;
   max-width: calc(100vw - 64px);
+}
+
+.list-more-filters__scroll {
+  max-height: min(60vh, 600px);
+  padding: 2px 8px 4px 2px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scrollbar-color: hsl(var(--border)) transparent;
+  scrollbar-width: thin;
+}
+
+.list-more-filters__header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.list-more-filters__count {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.list-more-filters__lookup {
+  flex: 1;
+  min-width: 0;
+}
+
+.list-more-filters__section + .list-more-filters__section {
+  margin-top: 24px;
+}
+
+.list-more-filters__heading {
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.list-more-filters__range {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.list-more-filters__range :deep(.ant-input-number) {
+  width: 100%;
+  min-width: 0;
 }
 
 .list-more-filters__fields {

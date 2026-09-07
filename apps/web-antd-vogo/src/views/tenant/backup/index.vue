@@ -15,6 +15,7 @@ import {
 import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
   buildListFilterParams,
   type ListFilterField,
@@ -24,6 +25,9 @@ import {
 
 defineOptions({ name: 'TenantBackup' });
 const extraFilters = reactive<ListFilterValues>({});
+const completeFilterFields = computed(() =>
+  completeListFilterFields('tenantBackup', extraFilterFields.value),
+);
 const extraFilterFields = computed<ListFilterField[]>(() => [
   { key: 'type', label: $t('listFilter.backupType') },
 ]);
@@ -209,7 +213,7 @@ onMounted(async () => {
         <a-form-item>
           <ListMoreFilters
             v-model="extraFilters"
-            :fields="extraFilterFields"
+            :fields="completeFilterFields"
             @search="handleSearch"
           />
         </a-form-item>

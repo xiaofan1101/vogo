@@ -14,6 +14,7 @@ import (
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
+	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
 	"vogo/internal/service/audituser"
@@ -34,7 +35,11 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	if err != nil {
 		return nil, err
 	}
-	buildModel := func() *gdb.Model {
+	filters, err := listfilter.Prepare(ctx, nil, tenantIdFromContext(ctx), "notice", req.Filters, nil)
+	if err != nil {
+		return nil, err
+	}
+	baseModel := func() *gdb.Model {
 		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: tenantIdFromContext(ctx)})
 		if req.Title != "" {
 			model = model.Where("title ILIKE ?", "%"+req.Title+"%")
@@ -52,6 +57,7 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 		return model
 	}
 
+	buildModel := func() *gdb.Model { return filters.Apply(baseModel()) }
 	total, err := buildModel().Count()
 	if err != nil {
 		return nil, err

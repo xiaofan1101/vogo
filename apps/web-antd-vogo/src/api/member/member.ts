@@ -214,7 +214,11 @@ export namespace MemberApi {
 }
 
 export async function getMemberListApi(params: Record<string, any>) {
-  return requestClient.get<{ items: MemberApi.MemberItem[]; total: number }>('/admin/member/list', {
+  return requestClient.get<{
+    items: MemberApi.MemberItem[];
+    searchableFields: string[];
+    total: number;
+  }>('/admin/member/list', {
     params,
   });
 }

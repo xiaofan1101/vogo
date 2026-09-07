@@ -4,6 +4,7 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // TenantBackupListReq 租户备份列表请求
 type TenantBackupListReq struct {
+	Filters  string `json:"filters" v:"max-length:8192" dc:"额外筛选条件 JSON；仅接受对应列表支持的字段，条件之间为 AND"`
 	g.Meta   `path:"/list" method:"get" tags:"租户备份" summary:"获取租户备份列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`

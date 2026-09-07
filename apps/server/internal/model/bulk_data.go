@@ -7,6 +7,7 @@ type CSVImportResult struct {
 }
 
 type UserCSVExportInput struct {
+	Filters             string
 	Phone               string
 	Email               string
 	RoleId              int64
@@ -22,6 +23,7 @@ type UserCSVExportInput struct {
 }
 
 type MemberCSVExportInput struct {
+	Filters             string
 	ActorUserId         int64
 	ActorSessionVersion int64
 	Keyword             string

@@ -37,6 +37,7 @@ import {
   syncConfigItemsApi,
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -751,6 +752,9 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="
+      selectedApp ? $t('navigation.ConfigCenterConfig') : $t('config-center.config.applications')
+    "
     resource="config-center:app"
     :resources="[
       'config-center:app',
@@ -763,38 +767,41 @@ function handleDataViewChange() {
     @restored="refreshAll"
     @change="handleDataViewChange"
   >
-    <div class="config-workbench p-4">
+    <div class="config-workbench px-5 py-4">
       <section v-if="!selectedApp" class="app-catalog">
-        <header class="catalog-heading">
-          <div>
-            <h2>{{ $t('config-center.config.applications') }}</h2>
-            <span>{{ $t('config-center.config.applicationTotal', { total: apps.length }) }}</span>
-          </div>
-          <div class="catalog-actions">
-            <a-button
-              :loading="loading"
-              :title="$t('config-center.config.refreshApplications')"
-              @click="refreshAll"
-            >
-              <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
+        <ListPageToolbar class="mb-4">
+          <template #search>
+            <div>
+              <span>{{ $t('config-center.config.applicationTotal', { total: apps.length }) }}</span>
+            </div>
+          </template>
+          <template #actions>
+            <TableBatchActions
+              allow-delete
+              allow-status
+              delete-access-code="config-center:app:manage"
+              :loading-action="appBatchLoadingAction"
+              :selected-count="appBatchSelectedRowKeys.length"
+              status-access-code="config-center:app:manage"
+              @clear="clearAppBatchSelection"
+              @delete="handleAppBatchDelete"
+              @disable="handleAppBatchStatus(false)"
+              @enable="handleAppBatchStatus(true)"
+            />
+            <div class="catalog-actions">
+              <a-button
+                :loading="loading"
+                :title="$t('config-center.config.refreshApplications')"
+                @click="refreshAll"
+              >
+                <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
 </a-button><a-button type="primary" @click="openApp()">
-              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createApplication') }}
-            </a-button>
-          </div>
-        </header>
+                <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createApplication') }}
+              </a-button>
+            </div>
+          </template>
+        </ListPageToolbar>
 
-        <TableBatchActions
-          allow-delete
-          allow-status
-          delete-access-code="config-center:app:manage"
-          :loading-action="appBatchLoadingAction"
-          :selected-count="appBatchSelectedRowKeys.length"
-          status-access-code="config-center:app:manage"
-          @clear="clearAppBatchSelection"
-          @delete="handleAppBatchDelete"
-          @disable="handleAppBatchStatus(false)"
-          @enable="handleAppBatchStatus(true)"
-        />
         <a-table
           v-if="apps.length > 0 || loading"
           :columns="appColumns"
@@ -1043,58 +1050,63 @@ function handleDataViewChange() {
               <a-spin />
             </div>
             <template v-else-if="selectedNamespace">
-              <div class="content-heading">
-                <div>
-                  <div class="title-line">
-                    <strong>{{ selectedNamespace.name }}</strong>
-                    <a-tag color="blue">{{ selectedNamespace.format }}</a-tag>
-                    <a-tag v-if="selectedNamespace.isPublic" color="cyan">
-                      {{ $t('config-center.common.shared') }}
-                    </a-tag>
-                    <a-tag v-if="hasDraftChanges" color="orange">
-                      {{ $t('config-center.config.unpublishedChanges') }}
-                    </a-tag>
+              <ListPageToolbar class="mb-4">
+                <template #search>
+                  <div>
+                    <div class="title-line">
+                      <strong>{{ selectedNamespace.name }}</strong>
+                      <a-tag color="blue">{{ selectedNamespace.format }}</a-tag>
+                      <a-tag v-if="selectedNamespace.isPublic" color="cyan">
+                        {{ $t('config-center.common.shared') }}
+                      </a-tag>
+                      <a-tag v-if="hasDraftChanges" color="orange">
+                        {{ $t('config-center.config.unpublishedChanges') }}
+                      </a-tag>
+                    </div>
+                    <span class="content-path">
+                      {{ selectedEnvironment.code }} / {{ selectedCluster.code }}
+                    </span>
                   </div>
-                  <span class="content-path">
-                    {{ selectedEnvironment.code }} / {{ selectedCluster.code }}
-                  </span>
-                </div>
-                <div class="content-actions">
-                  <a-button
-                    size="small"
-                    :title="$t('config-center.config.editNamespace')"
-                    @click="openNamespace(selectedNamespace)"
-                  >
-                    <template #icon><IconifyIcon icon="lucide:pencil" /></template>
-                  </a-button>
-                  <a-button
-                    class="delete-namespace-action"
-                    danger
-                    size="small"
-                    @click="removeNamespace"
-                  >
-                    <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
-                  </a-button>
-                  <a-button :disabled="items.length === 0" size="small" @click="openSync">
-                    <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
-                  </a-button>
-                  <a-button size="small" type="primary" @click="openItem()">
-                    <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
-                  </a-button>
-                </div>
-              </div>
-              <TableBatchActions
-                allow-delete
-                allow-status
-                delete-access-code="config-center:item:edit"
-                :loading-action="itemBatchLoadingAction"
-                :selected-count="selectedRowKeys.length"
-                status-access-code="config-center:item:edit"
-                @clear="clearItemBatchSelection"
-                @delete="handleItemBatchDelete"
-                @disable="handleItemBatchStatus(false)"
-                @enable="handleItemBatchStatus(true)"
-              />
+                </template>
+                <template #actions>
+                  <TableBatchActions
+                    allow-delete
+                    allow-status
+                    delete-access-code="config-center:item:edit"
+                    :loading-action="itemBatchLoadingAction"
+                    :selected-count="selectedRowKeys.length"
+                    status-access-code="config-center:item:edit"
+                    @clear="clearItemBatchSelection"
+                    @delete="handleItemBatchDelete"
+                    @disable="handleItemBatchStatus(false)"
+                    @enable="handleItemBatchStatus(true)"
+                  />
+                  <div class="content-actions">
+                    <a-button
+                      size="small"
+                      :title="$t('config-center.config.editNamespace')"
+                      @click="openNamespace(selectedNamespace)"
+                    >
+                      <template #icon><IconifyIcon icon="lucide:pencil" /></template>
+                    </a-button>
+                    <a-button
+                      class="delete-namespace-action"
+                      danger
+                      size="small"
+                      @click="removeNamespace"
+                    >
+                      <template #icon><IconifyIcon icon="lucide:file-x-2" /></template>{{ $t('config-center.config.deleteNamespace') }}
+                    </a-button>
+                    <a-button :disabled="items.length === 0" size="small" @click="openSync">
+                      <template #icon><IconifyIcon icon="lucide:copy-check" /></template>{{ $t('config-center.config.syncToEnvironment') }}
+                    </a-button>
+                    <a-button size="small" type="primary" @click="openItem()">
+                      <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.config.createConfig') }}
+                    </a-button>
+                  </div>
+                </template>
+              </ListPageToolbar>
+
               <a-table
                 v-if="items.length > 0 || loading"
                 :columns="itemColumns"
@@ -1387,7 +1399,8 @@ function handleDataViewChange() {
                 />
               </a-form-item>
             </div>
-</template><a-form-item :label="$t('config-center.releases.releaseNotes')">
+          </template>
+          <a-form-item :label="$t('config-center.releases.releaseNotes')">
             <a-textarea v-model:value="publishForm.comment" :rows="3" />
 </a-form-item><a-alert
             v-if="selectedEnvironment?.requireApproval"

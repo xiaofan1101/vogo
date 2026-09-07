@@ -119,6 +119,9 @@ type TenantMemberCSVImportRes struct {
 
 // TenantMemberLevelListReq 会员等级列表请求。
 type TenantMemberLevelListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/level/list" method:"get" tags:"会员等级" summary:"获取会员等级列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
@@ -182,6 +185,12 @@ type TenantMemberPointsAdjustReq struct {
 type TenantMemberPointsAdjustRes struct{}
 
 type TenantMemberPointsLogListReq struct {
+	Username    string `json:"username" v:"max-length:200"`
+	ChangeType  string `json:"changeType" v:"max-length:200"`
+	Reason      string `json:"reason" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/points-log/list" method:"get" tags:"会员积分" summary:"获取会员积分流水"`
 	Page     int   `json:"page" d:"1" v:"min:1"`
 	PageSize int   `json:"pageSize" d:"10" v:"min:1|max:100"`
@@ -205,6 +214,10 @@ type TenantMemberPointsLogItem struct {
 }
 
 type TenantMemberLoginLogListReq struct {
+	Ip          string `json:"ip" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/login-log/list" method:"get" tags:"会员登录日志" summary:"获取会员登录日志"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`

@@ -213,26 +213,14 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('agent-manager.nodes.title')"
+    :description="$t('agent-manager.nodes.description')"
     resource="agent-manager:node"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div v-access:code="'agent-manager:node:list'" class="p-4">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-semibold">{{ $t('agent-manager.nodes.title') }}</h1>
-          <p class="mt-1 text-sm text-muted-foreground">
-            {{ $t('agent-manager.nodes.description') }}
-          </p>
-        </div>
-        <a-space>
-          <a-button :loading="loading" @click="loadData">
-            {{ $t('agent-manager.common.refresh') }}
-          </a-button>
-        </a-space>
-      </div>
-
-      <a-card class="mb-4">
+    <template #search>
+      <div v-access:code="'agent-manager:node:list'" class="flex flex-wrap items-center gap-2">
         <a-form layout="inline">
           <a-form-item :label="$t('agent-manager.common.keyword')">
             <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
@@ -269,17 +257,19 @@ function handleDataViewChange() {
             </a-space>
           </a-form-item>
         </a-form>
-      </a-card>
-
-      <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-      <a-card>
+      </div>
+    </template>
+    <template #actions>
+      <div v-access:code="'agent-manager:node:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
-          :allow-disable="
-            batchSelectedRows.every((record) => !['pending', 'revoked'].includes(record.status))
+          allow-disable
+          :disable-disabled="
+            !batchSelectedRows.every((record) => !['pending', 'revoked'].includes(record.status))
           "
-          :allow-enable="
-            batchSelectedRows.every((record) => !['pending', 'revoked'].includes(record.status))
+          allow-enable
+          :enable-disabled="
+            !batchSelectedRows.every((record) => !['pending', 'revoked'].includes(record.status))
           "
           delete-access-code="agent-manager:node:delete"
           :loading-action="batchLoadingAction"
@@ -290,195 +280,203 @@ function handleDataViewChange() {
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-table
-          :columns="columns"
-          :data-source="items"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            showSizeChanger: true,
-            total: pagination.total,
-          }"
-          :scroll="{ x: 'max-content' }"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          @change="tableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'name'">
-              <div class="font-medium">{{ record.name || record.agentId }}</div>
-              <div class="text-xs text-muted-foreground">{{ record.agentType }}</div>
-            </template>
-            <template v-else-if="column.dataIndex === 'machineId'">
-              <span class="font-mono text-xs">{{ record.machineId }}</span>
-            </template>
-            <template v-else-if="column.dataIndex === 'agentId'">
-              <span class="font-mono text-xs">{{ record.agentId }}</span>
-            </template>
-            <template v-else-if="column.dataIndex === 'environmentName'">
-              <div>{{ record.environmentName }}</div>
-              <div class="font-mono text-xs text-muted-foreground">
-                {{ record.environmentCode }}
-              </div>
-            </template>
-            <template v-else-if="column.dataIndex === 'runtime'">
-              <div>{{ record.hostname || '-' }} · {{ record.ip || '-' }}</div>
-              <div class="text-xs text-muted-foreground">
-                {{ record.version || '-' }} · {{ record.os || '-' }}/{{ record.arch || '-' }}
-              </div>
-            </template>
-            <template v-else-if="column.dataIndex === 'labels'">
-              <a-space :size="[4, 4]" wrap>
-                <a-tag v-for="(value, key) in record.labels" :key="key">
-                  {{ key }}={{ value }}
-                </a-tag>
-                <span v-if="!Object.keys(record.labels || {}).length">-</span>
-              </a-space>
-            </template>
-            <template v-else-if="column.dataIndex === 'slots'">
-              {{ record.availableSlots }} / {{ record.totalSlots }}
-            </template>
-            <template v-else-if="column.dataIndex === 'connection'">
-              <template v-if="canViewConnections">
-                <a-tag :color="connectionFor(record) ? 'green' : 'default'">
-                  {{
-                    connectionFor(record)
-                      ? $t('agent-manager.nodes.channelsConnected', {
-                          connected: connectionFor(record)?.channels.filter(
-                            (item) => item.connected,
-                          ).length,
-                          total: connectionFor(record)?.channels.length ?? 0,
-                        })
-                      : $t('agent-manager.nodes.noConnection')
-                  }}
-                </a-tag>
-              </template>
-              <span v-else>-</span>
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-if="!['pending', 'revoked'].includes(record.status)"
-                v-access:code="'agent-manager:node:status'"
-                :checked="record.status !== 'disabled'"
-                :request="(checked: boolean) => changeStatus(record, checked)"
-              />
-              <a-tag v-else :color="statusColor(record.status)">
-                {{ $t(`agent-manager.status.${record.status}`) }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.dataIndex === 'lastSeenAt'">
-              {{ record.lastSeenAt || '-' }}
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space :size="2">
-                <a-button
-                  v-if="record.status === 'pending'"
-                  v-access:code="'agent-manager:node:approve'"
-                  size="small"
-                  type="link"
-                  @click="approve(record)"
-                >
-                  {{ $t('agent-manager.nodes.approve') }}
-                </a-button>
-                <a-button
-                  v-if="!['disabled', 'pending', 'revoked'].includes(record.status)"
-                  v-access:code="'agent-manager:node:drain'"
-                  size="small"
-                  type="link"
-                  @click="changeDrain(record, record.status !== 'draining')"
-                >
-                  {{
-                    record.status === 'draining'
-                      ? $t('agent-manager.nodes.resume')
-                      : $t('agent-manager.nodes.drain')
-                  }}
-                </a-button>
-                <a-button
-                  v-access:code="'agent-manager:node:delete'"
-                  danger
-                  size="small"
-                  type="link"
-                  @click="remove(record)"
-                >
-                  {{ $t('agent-manager.common.delete') }}
-                </a-button>
-              </a-space>
-            </template>
-          </template>
-          <template #expandedRowRender="{ record }">
-            <div class="space-y-4 py-2">
-              <a-descriptions bordered size="small" :column="3">
-                <a-descriptions-item :label="$t('agent-manager.nodes.certificateFingerprint')">
-                  <span class="break-all font-mono text-xs">
-                    {{ record.certificateFingerprint || '-' }}
-                  </span>
-                </a-descriptions-item>
-                <a-descriptions-item :label="$t('agent-manager.nodes.credentialExpiresAt')">
-                  {{ record.credentialExpiresAt || '-' }}
-                </a-descriptions-item>
-                <a-descriptions-item :label="$t('agent-manager.nodes.registeredAt')">
-                  {{ record.registeredAt || '-' }}
-                </a-descriptions-item>
-                <a-descriptions-item :label="$t('agent-manager.nodes.capabilities')" :span="3">
-                  <a-space :size="[4, 4]" wrap>
-                    <a-tag v-for="capability in record.capabilities || []" :key="capability">
-                      {{ capability }}
-                    </a-tag>
-                    <span v-if="!record.capabilities?.length">-</span>
-                  </a-space>
-                </a-descriptions-item>
-                <template v-if="canViewConnections && connectionFor(record)">
-                  <a-descriptions-item :label="$t('agent-manager.nodes.protocolVersion')">
-                    {{ connectionFor(record)?.protocolVersion || '-' }}
-                  </a-descriptions-item>
-                  <a-descriptions-item :label="$t('agent-manager.nodes.serverNode')">
-                    {{ connectionFor(record)?.serverNode || '-' }}
-                  </a-descriptions-item>
-                  <a-descriptions-item :label="$t('agent-manager.nodes.connectionFingerprint')">
-                    <span class="break-all font-mono text-xs">
-                      {{ connectionFor(record)?.certificateFingerprint || '-' }}
-                    </span>
-                  </a-descriptions-item>
-                </template>
-              </a-descriptions>
+        <a-space>
+          <a-button :loading="loading" @click="loadData">
+            {{ $t('agent-manager.common.refresh') }}
+          </a-button>
+        </a-space>
+      </div>
+    </template>
+    <div v-access:code="'agent-manager:node:list'" class="px-5 pb-5">
+      <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
 
-              <template v-if="canViewConnections">
-                <h3 class="font-medium">{{ $t('agent-manager.nodes.channelDetails') }}</h3>
-                <a-table
-                  :scroll="{ x: 'max-content' }"
-                  :columns="channelColumns"
-                  :data-source="connectionFor(record)?.channels ?? []"
-                  :pagination="false"
-                  row-key="channel"
-                  size="small"
-                >
-                  <template #bodyCell="{ column: channelColumn, record: channel }">
-                    <template v-if="channelColumn.dataIndex === 'channel'">
-                      <span class="font-mono">{{ channel.channel }}</span>
-                    </template>
-                    <template v-else-if="channelColumn.dataIndex === 'connected'">
-                      <a-tag :color="channel.connected ? 'green' : 'default'">
-                        {{
-                          channel.connected
-                            ? $t('agent-manager.nodes.connected')
-                            : $t('agent-manager.nodes.disconnected')
-                        }}
-                      </a-tag>
-                    </template>
-                    <template v-else>
-                      {{ channel[channelColumn.dataIndex] || '-' }}
-                    </template>
-                  </template>
-                  <template #emptyText>
-                    <a-empty :description="$t('agent-manager.nodes.noChannelData')" />
-                  </template>
-                </a-table>
-              </template>
+      <a-table
+        :columns="columns"
+        :data-source="items"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          total: pagination.total,
+        }"
+        :scroll="{ x: 'max-content' }"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        @change="tableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'name'">
+            <div class="font-medium">{{ record.name || record.agentId }}</div>
+            <div class="text-xs text-muted-foreground">{{ record.agentType }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'machineId'">
+            <span class="font-mono text-xs">{{ record.machineId }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'agentId'">
+            <span class="font-mono text-xs">{{ record.agentId }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'environmentName'">
+            <div>{{ record.environmentName }}</div>
+            <div class="font-mono text-xs text-muted-foreground">
+              {{ record.environmentCode }}
             </div>
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.dataIndex === 'runtime'">
+            <div>{{ record.hostname || '-' }} · {{ record.ip || '-' }}</div>
+            <div class="text-xs text-muted-foreground">
+              {{ record.version || '-' }} · {{ record.os || '-' }}/{{ record.arch || '-' }}
+            </div>
+          </template>
+          <template v-else-if="column.dataIndex === 'labels'">
+            <a-space :size="[4, 4]" wrap>
+              <a-tag v-for="(value, key) in record.labels" :key="key">
+                {{ key }}={{ value }}
+              </a-tag>
+              <span v-if="!Object.keys(record.labels || {}).length">-</span>
+            </a-space>
+          </template>
+          <template v-else-if="column.dataIndex === 'slots'">
+            {{ record.availableSlots }} / {{ record.totalSlots }}
+          </template>
+          <template v-else-if="column.dataIndex === 'connection'">
+            <template v-if="canViewConnections">
+              <a-tag :color="connectionFor(record) ? 'green' : 'default'">
+                {{
+                  connectionFor(record)
+                    ? $t('agent-manager.nodes.channelsConnected', {
+                        connected: connectionFor(record)?.channels.filter((item) => item.connected)
+                          .length,
+                        total: connectionFor(record)?.channels.length ?? 0,
+                      })
+                    : $t('agent-manager.nodes.noConnection')
+                }}
+              </a-tag>
+            </template>
+            <span v-else>-</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-if="!['pending', 'revoked'].includes(record.status)"
+              v-access:code="'agent-manager:node:status'"
+              :checked="record.status !== 'disabled'"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
+            <a-tag v-else :color="statusColor(record.status)">
+              {{ $t(`agent-manager.status.${record.status}`) }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'lastSeenAt'">
+            {{ record.lastSeenAt || '-' }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space :size="2">
+              <a-button
+                v-if="record.status === 'pending'"
+                v-access:code="'agent-manager:node:approve'"
+                size="small"
+                type="link"
+                @click="approve(record)"
+              >
+                {{ $t('agent-manager.nodes.approve') }}
+              </a-button>
+              <a-button
+                v-if="!['disabled', 'pending', 'revoked'].includes(record.status)"
+                v-access:code="'agent-manager:node:drain'"
+                size="small"
+                type="link"
+                @click="changeDrain(record, record.status !== 'draining')"
+              >
+                {{
+                  record.status === 'draining'
+                    ? $t('agent-manager.nodes.resume')
+                    : $t('agent-manager.nodes.drain')
+                }}
+              </a-button>
+              <a-button
+                v-access:code="'agent-manager:node:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('agent-manager.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+        <template #expandedRowRender="{ record }">
+          <div class="space-y-4 py-2">
+            <a-descriptions bordered size="small" :column="3">
+              <a-descriptions-item :label="$t('agent-manager.nodes.certificateFingerprint')">
+                <span class="break-all font-mono text-xs">
+                  {{ record.certificateFingerprint || '-' }}
+                </span>
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('agent-manager.nodes.credentialExpiresAt')">
+                {{ record.credentialExpiresAt || '-' }}
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('agent-manager.nodes.registeredAt')">
+                {{ record.registeredAt || '-' }}
+              </a-descriptions-item>
+              <a-descriptions-item :label="$t('agent-manager.nodes.capabilities')" :span="3">
+                <a-space :size="[4, 4]" wrap>
+                  <a-tag v-for="capability in record.capabilities || []" :key="capability">
+                    {{ capability }}
+                  </a-tag>
+                  <span v-if="!record.capabilities?.length">-</span>
+                </a-space>
+              </a-descriptions-item>
+              <template v-if="canViewConnections && connectionFor(record)">
+                <a-descriptions-item :label="$t('agent-manager.nodes.protocolVersion')">
+                  {{ connectionFor(record)?.protocolVersion || '-' }}
+                </a-descriptions-item>
+                <a-descriptions-item :label="$t('agent-manager.nodes.serverNode')">
+                  {{ connectionFor(record)?.serverNode || '-' }}
+                </a-descriptions-item>
+                <a-descriptions-item :label="$t('agent-manager.nodes.connectionFingerprint')">
+                  <span class="break-all font-mono text-xs">
+                    {{ connectionFor(record)?.certificateFingerprint || '-' }}
+                  </span>
+                </a-descriptions-item>
+              </template>
+            </a-descriptions>
+
+            <template v-if="canViewConnections">
+              <h3 class="font-medium">{{ $t('agent-manager.nodes.channelDetails') }}</h3>
+              <a-table
+                :scroll="{ x: 'max-content' }"
+                :columns="channelColumns"
+                :data-source="connectionFor(record)?.channels ?? []"
+                :pagination="false"
+                row-key="channel"
+                size="small"
+              >
+                <template #bodyCell="{ column: channelColumn, record: channel }">
+                  <template v-if="channelColumn.dataIndex === 'channel'">
+                    <span class="font-mono">{{ channel.channel }}</span>
+                  </template>
+                  <template v-else-if="channelColumn.dataIndex === 'connected'">
+                    <a-tag :color="channel.connected ? 'green' : 'default'">
+                      {{
+                        channel.connected
+                          ? $t('agent-manager.nodes.connected')
+                          : $t('agent-manager.nodes.disconnected')
+                      }}
+                    </a-tag>
+                  </template>
+                  <template v-else>
+                    {{ channel[channelColumn.dataIndex] || '-' }}
+                  </template>
+                </template>
+                <template #emptyText>
+                  <a-empty :description="$t('agent-manager.nodes.noChannelData')" />
+                </template>
+              </a-table>
+            </template>
+          </div>
+        </template>
+      </a-table>
     </div>
   </BusinessDataView>
 </template>

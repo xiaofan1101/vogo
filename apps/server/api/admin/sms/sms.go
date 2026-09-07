@@ -3,6 +3,11 @@ package sms
 import "github.com/gogf/gf/v2/frame/g"
 
 type TemplateListReq struct {
+	Signature          string `json:"signature" v:"max-length:200"`
+	ProviderTemplateId string `json:"providerTemplateId" v:"max-length:200"`
+	CreatedFrom        string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo          string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/template/list" method:"get" tags:"短信中心" summary:"获取短信模板列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
@@ -59,6 +64,10 @@ type TemplateStatusReq struct {
 type TemplateStatusRes struct{}
 
 type VariableListReq struct {
+	Example     string `json:"example" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/variable/list" method:"get" tags:"短信中心" summary:"获取短信变量列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
@@ -135,6 +144,10 @@ type SendRes struct {
 }
 
 type LogListReq struct {
+	RequestId   string `json:"requestId" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta       `path:"/log/list" method:"get" tags:"短信中心" summary:"获取短信发送日志"`
 	Page         int    `json:"page" d:"1" v:"min:1"`
 	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`

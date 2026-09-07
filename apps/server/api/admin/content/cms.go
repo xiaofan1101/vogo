@@ -3,6 +3,9 @@ package content
 import "github.com/gogf/gf/v2/frame/g"
 
 type CmsCategoryListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/category/list" method:"get" tags:"内容分类" summary:"获取内容分类列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
@@ -58,6 +61,9 @@ type CmsCategoryStatusReq struct {
 type CmsCategoryStatusRes struct{}
 
 type CmsArticleListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta     `path:"/article/list" method:"get" tags:"文章管理" summary:"获取文章列表"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"10" v:"min:1|max:100"`
@@ -126,6 +132,9 @@ type CmsArticleStatusReq struct {
 type CmsArticleStatusRes struct{}
 
 type CmsPageListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/page/list" method:"get" tags:"页面管理" summary:"获取页面列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
@@ -182,6 +191,9 @@ type CmsPageStatusReq struct {
 type CmsPageStatusRes struct{}
 
 type CmsBlockListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/block/list" method:"get" tags:"页面区块" summary:"获取页面区块列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`

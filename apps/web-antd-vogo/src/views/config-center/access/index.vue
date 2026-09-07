@@ -22,6 +22,7 @@ import {
   setConfigAccessKeyStatusApi,
 } from '#/api/config-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -251,71 +252,77 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('navigation.ConfigCenterAccess')"
     resource="config-center:access"
     @restored="refreshActive"
     @change="handleDataViewChange"
   >
-    <div class="access-page p-4">
-      <header class="access-toolbar">
-        <div class="filters">
-          <a-select
-            v-model:value="filters.appId"
-            allow-clear
-            class="app-select"
-            :placeholder="$t('config-center.common.allApplications')"
-            :options="
-              apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
-            "
+    <div class="access-page px-5 py-4">
+      <ListPageToolbar class="mb-4">
+        <template #search>
+          <div class="filters">
+            <a-select
+              v-model:value="filters.appId"
+              allow-clear
+              class="app-select"
+              :placeholder="$t('config-center.common.allApplications')"
+              :options="
+                apps.map((item) => ({ label: `${item.name} · ${item.appId}`, value: item.id }))
+              "
+            />
+            <a-select
+              v-model:value="filters.environmentId"
+              allow-clear
+              class="environment-select"
+              :placeholder="$t('config-center.common.allEnvironments')"
+              :options="environments.map((item) => ({ label: item.code, value: item.id }))"
+            />
+            <a-input-search
+              v-if="activeTab === 'instances'"
+              v-model:value="instanceFilters.keyword"
+              class="instance-search"
+              :placeholder="$t('config-center.access.searchPlaceholder')"
+              @search="
+                () => {
+                  instanceFilters.page = 1;
+                  loadInstances();
+                }
+              "
+            />
+          </div>
+        </template>
+        <template #actions>
+          <TableBatchActions
+            v-if="activeTab === 'keys'"
+            allow-delete
+            allow-status
+            delete-access-code="config-center:access:manage"
+            :loading-action="batchLoadingAction"
+            :selected-count="batchSelectedRowKeys.length"
+            status-access-code="config-center:access:manage"
+            @clear="clearBatchSelection"
+            @delete="handleBatchDelete"
+            @disable="handleBatchStatus(false)"
+            @enable="handleBatchStatus(true)"
           />
-          <a-select
-            v-model:value="filters.environmentId"
-            allow-clear
-            class="environment-select"
-            :placeholder="$t('config-center.common.allEnvironments')"
-            :options="environments.map((item) => ({ label: item.code, value: item.id }))"
-          />
-          <a-input-search
-            v-if="activeTab === 'instances'"
-            v-model:value="instanceFilters.keyword"
-            class="instance-search"
-            :placeholder="$t('config-center.access.searchPlaceholder')"
-            @search="
-              () => {
-                instanceFilters.page = 1;
-                loadInstances();
-              }
-            "
-          />
-        </div>
-        <div class="actions">
-          <a-button v-if="activeTab === 'keys'" type="primary" @click="openCreate">
-            <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.access.createToken') }}
-          </a-button>
-          <a-button
-            :loading="loading"
-            :title="$t('config-center.common.refresh')"
-            @click="refreshActive"
-          >
-            <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
-          </a-button>
-        </div>
-      </header>
+          <div class="actions">
+            <a-button v-if="activeTab === 'keys'" type="primary" @click="openCreate">
+              <template #icon><IconifyIcon icon="lucide:plus" /></template>{{ $t('config-center.access.createToken') }}
+            </a-button>
+            <a-button
+              :loading="loading"
+              :title="$t('config-center.common.refresh')"
+              @click="refreshActive"
+            >
+              <template #icon><IconifyIcon icon="lucide:refresh-cw" /></template>
+            </a-button>
+          </div>
+        </template>
+      </ListPageToolbar>
 
       <section class="access-content">
         <a-tabs v-model:active-key="activeTab" class="access-tabs">
           <a-tab-pane key="keys" :tab="$t('config-center.access.tokens')">
-            <TableBatchActions
-              allow-delete
-              allow-status
-              delete-access-code="config-center:access:manage"
-              :loading-action="batchLoadingAction"
-              :selected-count="batchSelectedRowKeys.length"
-              status-access-code="config-center:access:manage"
-              @clear="clearBatchSelection"
-              @delete="handleBatchDelete"
-              @disable="handleBatchStatus(false)"
-              @enable="handleBatchStatus(true)"
-            />
             <a-table
               :columns="keyColumns"
               :data-source="accessKeys"

@@ -1220,6 +1220,22 @@ export const overridesPreferences = defineOverridesPreferences({
 });
 ```
 
+## 跟随系统
+
+在右上角打开「偏好设置 → 外观 → 主题」，选择「跟随系统」。页面会监听操作系统的明暗主题变化并自动同步，选择会保存在当前浏览器中，刷新后仍然有效。
+
+应用默认行为通过 `src/preferences.ts` 配置，Vogo 主应用已默认启用：
+
+```ts
+export const overridesPreferences = defineOverridesPreferences({
+  theme: {
+    mode: 'auto',
+  },
+});
+```
+
+已有浏览器保存的浅色或深色选择优先于默认值，可通过上述入口改为「跟随系统」，无需清空缓存或退出登录。若操作系统设为自动切换外观，页面会随系统切换；页面本身不按固定时间判断昼夜。
+
 ## 自定义侧边栏颜色
 
 侧边栏颜色通过`--sidebar`变量来配置

@@ -47,9 +47,13 @@ func addNonnegativeMemberAmount(current, change int64, name string) (int64, erro
 }
 
 func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInput) (*model.MemberGroupListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	output := &model.MemberGroupListOutput{Items: []model.MemberGroupItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberGroup.Ctx(ctx).TX(tx).Where(do.TenantMemberGroup{TenantId: tenantId})
 		if input.Keyword != "" {
 			keyword := "%" + strings.TrimSpace(input.Keyword) + "%"
@@ -58,6 +62,7 @@ func (s *sMember) GroupList(ctx context.Context, input *model.MemberGroupListInp
 		if input.Status >= 0 {
 			query = query.Where(do.TenantMemberGroup{Status: input.Status})
 		}
+		query = createdRange.apply(query, "created_at")
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -472,15 +477,26 @@ func (s *sMember) AdjustBalance(ctx context.Context, input *model.MemberBalanceA
 }
 
 func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalanceLogListInput) (*model.MemberBalanceLogListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	output := &model.MemberBalanceLogListOutput{Items: []model.MemberBalanceLogItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberBalanceLog.Ctx(ctx).TX(tx).As("b").LeftJoin("tenant_member m", "m.id=b.member_id AND m.tenant_id=b.tenant_id").Where("b.tenant_id", tenantId)
 		if input.MemberId > 0 {
 			query = query.Where("b.member_id", input.MemberId)
 		}
 		if input.ChangeType != "" {
 			query = query.Where("b.change_type", strings.TrimSpace(input.ChangeType))
+		}
+		query = createdRange.apply(query, "b.created_at")
+		if input.Username != "" {
+			query = query.Where("m.username ILIKE ?", "%"+strings.TrimSpace(input.Username)+"%")
+		}
+		if input.BizNo != "" {
+			query = query.Where("b.biz_no", strings.TrimSpace(input.BizNo))
 		}
 		total, err := query.Count()
 		if err != nil {
@@ -497,9 +513,13 @@ func (s *sMember) BalanceLogList(ctx context.Context, input *model.MemberBalance
 }
 
 func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinListInput) (*model.MemberCheckinListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	output := &model.MemberCheckinListOutput{Items: []model.MemberCheckinItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberCheckin.Ctx(ctx).TX(tx).As("c").LeftJoin("tenant_member m", "m.id=c.member_id AND m.tenant_id=c.tenant_id").Where("c.tenant_id", tenantId)
 		if input.MemberId > 0 {
 			query = query.Where("c.member_id", input.MemberId)
@@ -510,6 +530,7 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 		if input.EndDate != "" {
 			query = query.Where("c.checkin_date <= ?", input.EndDate)
 		}
+		query = createdRange.apply(query, "c.created_at")
 		total, err := query.Count()
 		if err != nil {
 			return err
@@ -525,9 +546,13 @@ func (s *sMember) CheckinList(ctx context.Context, input *model.MemberCheckinLis
 }
 
 func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListInput) (*model.MemberNoticeListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	output := &model.MemberNoticeListOutput{Items: []model.MemberNoticeItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.TenantMemberNotice.Ctx(ctx).TX(tx).As("n").Where("n.tenant_id", tenantId)
 		if input.Keyword != "" {
 			query = query.Where("n.title ILIKE ?", "%"+strings.TrimSpace(input.Keyword)+"%")
@@ -538,6 +563,7 @@ func (s *sMember) NoticeList(ctx context.Context, input *model.MemberNoticeListI
 		if input.TargetType != "" {
 			query = query.Where("n.target_type", strings.TrimSpace(input.TargetType))
 		}
+		query = createdRange.apply(query, "n.created_at")
 		total, err := query.Count()
 		if err != nil {
 			return err

@@ -215,7 +215,7 @@ func (s *sCms) DocumentList(ctx context.Context, input *model.CmsArticleListInpu
 	err := Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		var err error
 		output, err = s.articleListForTenant(ctx, tx, tenantID, input.Page, input.PageSize,
-			input.Keyword, cmsDocumentType, input.CategoryId, input.Status, false)
+			input.Keyword, cmsDocumentType, input.CategoryId, input.Status, false, listCreatedRange{})
 		return err
 	})
 	if err != nil {

@@ -30,20 +30,9 @@ vi.mock('ant-design-vue', () => ({
 
 import BusinessDataView from '../business-data-view.vue';
 
-const RadioGroup = defineComponent({
-  name: 'ARadioGroup',
-  props: ['value'],
-  emits: ['update:value'],
-  setup(_, { emit }) {
-    return () =>
-      h('div', [
-        h('button', { class: 'normal-tab', onClick: () => emit('update:value', false) }, 'normal'),
-        h('button', { class: 'deleted-tab', onClick: () => emit('update:value', true) }, 'deleted'),
-      ]);
-  },
-});
 const Table = defineComponent({
   name: 'ATable',
+  inheritAttrs: false,
   props: ['dataSource', 'rowSelection', 'columns', 'pagination'],
   setup(props, { slots }) {
     return () =>
@@ -53,6 +42,12 @@ const Table = defineComponent({
         props.dataSource.map((record: { id: string }) =>
           h('div', [
             h('span', { class: 'record-id' }, record.id),
+            props.rowSelection &&
+              h('input', {
+                type: 'checkbox',
+                'aria-label': `select-${record.id}`,
+                onChange: () => props.rowSelection.onChange([record.id]),
+              }),
             slots.bodyCell?.({ column: { key: 'action' }, record }),
           ]),
         ),
@@ -71,16 +66,20 @@ function createView(overrides: Record<string, unknown> = {}) {
         BusinessDataView,
         {
           resource: 'system:user',
+          title: 'Users',
           fields: [{ key: 'username', title: 'Username' }],
           onRestored: restored,
           ...overrides,
         },
-        { default: () => h('div', { class: 'normal-records' }, 'normal') },
+        {
+          default: () => h('div', { class: 'normal-records' }, 'normal'),
+          search: () => h('input', { 'aria-label': 'normal-search' }),
+          actions: () => h('button', { class: 'create-record' }, 'Create'),
+        },
       ),
   });
-  app.component('ARadioGroup', RadioGroup);
   for (const [name, tag] of [
-    ['a-radio-button', 'button'],
+    ['a-select', 'select'],
     ['a-card', 'div'],
     ['a-space', 'span'],
     ['a-button', 'button'],
@@ -116,7 +115,11 @@ async function flushPromises() {
 }
 
 async function showDeleted(element: HTMLElement, value = true) {
-  element.querySelector<HTMLButtonElement>(value ? '.deleted-tab' : '.normal-tab')!.click();
+  element
+    .querySelector<HTMLButtonElement>(
+      `[aria-label="${value ? 'deleted-data.open' : 'deleted-data.back'}"]`,
+    )!
+    .click();
   await flushPromises();
 }
 
@@ -135,6 +138,59 @@ afterEach(() => {
 });
 
 describe('business deleted-data view', () => {
+  it('places the title above search and opens a separate deleted view with a back button', async () => {
+    granted.value = ['system:user:deleted:list'];
+    const wrapper = createView();
+    await flushPromises();
+    const title = wrapper.querySelector('h1')!;
+    const search = wrapper.querySelector('[aria-label="normal-search"]')!;
+    expect(title?.textContent).toBe('Users');
+    expect(title.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(wrapper.querySelector('.create-record')).not.toBeNull();
+    expect(wrapper.querySelector('.normal-tab')).toBeNull();
+    await showDeleted(wrapper);
+    expect(wrapper.querySelector('h1')?.textContent).toContain('Users');
+    expect(wrapper.querySelector('h1')?.textContent).toContain('deleted-data.deleted');
+    expect(wrapper.querySelector('.normal-records')).toBeNull();
+    expect(wrapper.querySelector('[aria-label="normal-search"]')).toBeNull();
+    const back = wrapper.querySelector('[aria-label="deleted-data.back"]');
+    expect(back).not.toBeNull();
+    expect(back?.textContent?.trim()).toBe('');
+    await showDeleted(wrapper, false);
+    expect(wrapper.querySelector('.normal-records')).not.toBeNull();
+    expect(wrapper.querySelector('.records')).toBeNull();
+  });
+
+  it('keeps authorized bulk actions visible and disabled until rows are selected', async () => {
+    granted.value = [
+      'system:user:deleted:list',
+      'system:user:deleted:restore',
+      'system:user:deleted:purge',
+    ];
+    const wrapper = createView();
+    await showDeleted(wrapper);
+    const button = (label: string) =>
+      [...wrapper.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+    expect(button('deleted-data.restoreSelected')).toBeDefined();
+    expect(button('deleted-data.restoreSelected').disabled).toBe(true);
+    expect(button('deleted-data.purgeSelected').disabled).toBe(true);
+    button('deleted-data.restoreSelected').click();
+    expect(api.preview).not.toHaveBeenCalled();
+    const checkbox = wrapper.querySelector<HTMLInputElement>('[aria-label="select-42"]')!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    await flushPromises();
+    expect(button('deleted-data.restoreSelected').disabled).toBe(false);
+    button('deleted-data.restoreSelected').click();
+    await flushPromises();
+    expect(api.preview).toHaveBeenCalledWith({
+      resource: 'system:user',
+      targetTenantId: undefined,
+      ids: ['42'],
+      action: 'restore',
+    });
+  });
+
   it('selects an authorized subresource without requiring the first resource grant', async () => {
     granted.value = ['system:dict-data:deleted:list'];
     const wrapper = createView({
@@ -173,7 +229,7 @@ describe('business deleted-data view', () => {
   it('does not offer or request deleted data without view permission', async () => {
     const wrapper = createView();
     await flushPromises();
-    expect(Boolean(wrapper.querySelector('.deleted-tab'))).toBe(false);
+    expect(Boolean(wrapper.querySelector('[aria-label="deleted-data.open"]'))).toBe(false);
     expect(Boolean(wrapper.querySelector('.normal-records'))).toBe(true);
     expect(api.list).not.toHaveBeenCalled();
   });

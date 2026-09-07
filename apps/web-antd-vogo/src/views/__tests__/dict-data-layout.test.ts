@@ -19,7 +19,8 @@ describe('dictionary data layout', () => {
       /\{\s*dataIndex: ['"]value['"],\s*ellipsis: true,\s*title: \$t\(['"]system\.texts\.dictionaryValue['"]\),\s*width: 160\s*\}/,
     );
     expect(source).toContain(':scroll="{ x: \'max-content\' }"');
-    expect(source).toContain('class="dict-data-search mb-4"');
+    expect(source).toMatch(/class="dict-data-search(?:\s[^"]*)?"/);
+    expect(source).toContain('<ListPageToolbar');
   });
 
   it('uses a responsive edit form instead of fixed label columns', () => {

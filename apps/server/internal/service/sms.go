@@ -82,15 +82,26 @@ func requireSingleSmsLogRow(result sql.Result, message string) error {
 }
 
 func (s *sSMS) TemplateList(ctx context.Context, input *model.SmsTemplateListInput) (*model.SmsTemplateListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	output := &model.SmsTemplateListOutput{Items: []model.SmsTemplateItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsTemplate.Ctx(ctx).TX(tx).Where(do.SmsTemplate{TenantId: tenantID})
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 			query = query.Where("name ILIKE ? OR code ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
 		}
 		if input.Status > 0 {
 			query = query.Where(do.SmsTemplate{Status: input.Status})
+		}
+		query = createdRange.apply(query, "created_at")
+		if input.Signature != "" {
+			query = query.Where("signature ILIKE ?", "%"+strings.TrimSpace(input.Signature)+"%")
+		}
+		if input.ProviderTemplateId != "" {
+			query = query.Where("provider_template_id", strings.TrimSpace(input.ProviderTemplateId))
 		}
 		total, err := query.Count()
 		if err != nil {
@@ -192,15 +203,23 @@ func (s *sSMS) TemplateStatus(ctx context.Context, ids []int64, status int) erro
 }
 
 func (s *sSMS) VariableList(ctx context.Context, input *model.SmsVariableListInput) (*model.SmsVariableListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	output := &model.SmsVariableListOutput{Items: []model.SmsVariableItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsVariable.Ctx(ctx).TX(tx).Where(do.SmsVariable{TenantId: tenantID})
 		if keyword := strings.TrimSpace(input.Keyword); keyword != "" {
 			query = query.Where("name ILIKE ? OR code ILIKE ?", "%"+keyword+"%", "%"+keyword+"%")
 		}
 		if input.Status > 0 {
 			query = query.Where(do.SmsVariable{Status: input.Status})
+		}
+		query = createdRange.apply(query, "created_at")
+		if input.Example != "" {
+			query = query.Where("example ILIKE ?", "%"+strings.TrimSpace(input.Example)+"%")
 		}
 		total, err := query.Count()
 		if err != nil {
@@ -693,9 +712,13 @@ func sendSMSHTTP(ctx context.Context, prepared smsPreparedSend, phone string) (s
 }
 
 func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*model.SmsLogListOutput, error) {
+	createdRange, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantID := tenantIdFromContext(ctx)
 	output := &model.SmsLogListOutput{Items: []model.SmsLogItem{}}
-	err := Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
+	err = Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		query := dao.SmsSendLog.Ctx(ctx).TX(tx).Where(do.SmsSendLog{TenantId: tenantID})
 		if input.TemplateCode != "" {
 			query = query.Where(do.SmsSendLog{TemplateCode: strings.TrimSpace(input.TemplateCode)})
@@ -709,6 +732,10 @@ func (s *sSMS) LogList(ctx context.Context, input *model.SmsLogListInput) (*mode
 				return err
 			}
 			query = query.Where(do.SmsSendLog{PhoneHash: hashSMSPhone(key, phone)})
+		}
+		query = createdRange.apply(query, "created_at")
+		if input.RequestId != "" {
+			query = query.Where("request_id", strings.TrimSpace(input.RequestId))
 		}
 		total, err := query.Count()
 		if err != nil {

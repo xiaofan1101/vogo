@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, useSlots, watch } from 'vue';
 
 import { useAccess } from '@vben/access';
+import { IconifyIcon } from '@vben/icons';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
@@ -16,16 +17,21 @@ import {
 import { $t } from '#/locales';
 
 import { deletedResourceFields } from './deleted-data-resources';
+import ListPageToolbar from './list-page-toolbar.vue';
 
 defineOptions({ name: 'BusinessDataView' });
 
 const props = defineProps<{
+  description?: string;
   fields?: { key: string; title: string }[];
   resource: string;
   resources?: string[];
   targetTenantId?: string;
+  title?: string;
 }>();
 const emit = defineEmits<{ change: []; restored: [] }>();
+const slots = useSlots();
+const pageTitle = computed(() => props.title ?? $t(`deleted-data.resources.${props.resource}`));
 const { hasAccessByCodes } = useAccess();
 const availableResources = computed(() =>
   (props.resources ?? [props.resource]).filter((key) => hasAccessByCodes([`${key}:deleted:list`])),
@@ -238,62 +244,104 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
 </script>
 
 <template>
-  <div>
-    <div v-if="canView" class="px-4 pt-4">
-      <a-radio-group v-model:value="deleted" button-style="solid" :disabled="busy">
-        <a-radio-button :value="false">{{ $t('deleted-data.normal') }}</a-radio-button>
-        <a-radio-button :value="true">{{ $t('deleted-data.deleted') }}</a-radio-button>
-      </a-radio-group>
-    </div>
-    <div v-if="deleted && canView" class="p-4">
-      <a-card>
-        <div class="mb-4 flex flex-wrap items-center gap-3">
-          <a-select
-            v-if="availableResources.length > 1"
-            v-model:value="selectedResource"
+  <div class="p-4">
+    <section class="rounded-lg border bg-card">
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+        <div class="flex min-w-0 items-center gap-3">
+          <a-button
+            v-if="deleted && canView"
+            class="business-data-view__navigation"
+            :aria-label="$t('deleted-data.back')"
             :disabled="busy"
-            :aria-label="$t('deleted-data.resource')"
-            style="min-width: 200px"
-            :options="
-              availableResources.map((key) => ({
-                value: key,
-                label: $t(`deleted-data.resources.${key}`),
-              }))
-            "
-          />
-          <a-input-search
-            v-model:value="keyword"
-            :aria-label="$t('deleted-data.search')"
-            :placeholder="$t('deleted-data.search')"
-            :maxlength="200"
-            style="max-width: 320px"
-            allow-clear
-            @search="search"
-          />
-          <a-button :loading="loading" @click="loadData">{{ $t('deleted-data.refresh') }}</a-button>
-          <template v-if="selected.length">
+            @click="deleted = false"
+          >
+            <template #icon><IconifyIcon icon="lucide:arrow-left" /></template>
+          </a-button>
+          <div>
+            <h1 class="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold">
+              <span>{{ pageTitle }}</span>
+              <span
+                v-if="deleted"
+                class="inline-flex h-6 shrink-0 items-center rounded-md bg-muted px-2 text-xs font-normal leading-none text-muted-foreground"
+              >
+                {{ $t('deleted-data.deleted') }}
+              </span>
+            </h1>
+            <p v-if="description && !deleted" class="mb-0 mt-1 text-sm text-muted-foreground">
+              {{ description }}
+            </p>
+          </div>
+        </div>
+        <a-button
+          v-if="canView && !deleted"
+          class="business-data-view__navigation"
+          :aria-label="$t('deleted-data.open')"
+          :disabled="busy"
+          @click="deleted = true"
+        >
+          <template #icon><IconifyIcon icon="lucide:trash-2" /></template>
+          {{ $t('deleted-data.open') }}
+        </a-button>
+      </header>
+      <div v-if="deleted && canView" class="p-5">
+        <ListPageToolbar class="mb-4">
+          <template #search>
+            <a-space wrap>
+              <a-select
+                v-if="availableResources.length > 1"
+                v-model:value="selectedResource"
+                :disabled="busy"
+                :aria-label="$t('deleted-data.resource')"
+                style="min-width: 200px"
+                :options="
+                  availableResources.map((key) => ({
+                    value: key,
+                    label: $t(`deleted-data.resources.${key}`),
+                  }))
+                "
+              />
+              <a-input-search
+                v-model:value="keyword"
+                :aria-label="$t('deleted-data.search')"
+                :placeholder="$t('deleted-data.search')"
+                :maxlength="200"
+                style="width: 280px; max-width: 100%"
+                allow-clear
+                @search="search"
+              />
+            </a-space>
+          </template>
+          <template #actions>
+            <span v-if="canRestore || canPurge" class="text-sm text-muted-foreground">
+              {{ $t('operations.common.selectedCount', { count: selected.length }) }}
+            </span>
             <a-button
               v-if="canRestore"
-              :disabled="busy || selectedRestoreBlocked"
+              :disabled="busy || selected.length === 0 || selectedRestoreBlocked"
               @click="mutate('restore', selected)"
-              >
-{{ $t('deleted-data.restoreSelected') }}
-</a-button>
+            >
+              {{ $t('deleted-data.restoreSelected') }}
+            </a-button>
             <a-button
               v-if="canPurge"
               danger
-              :disabled="busy || selectedPurgeBlocked"
+              :disabled="busy || selected.length === 0 || selectedPurgeBlocked"
               @click="mutate('purge', selected)"
-              >
-{{ $t('deleted-data.purgeSelected') }}
-</a-button>
-            <a-button type="link" @click="selected = []">
-{{
-              $t('deleted-data.clearSelection')
-            }}
-</a-button>
+            >
+              {{ $t('deleted-data.purgeSelected') }}
+            </a-button>
+            <a-button
+              v-if="canRestore || canPurge"
+              :disabled="busy || selected.length === 0"
+              @click="selected = []"
+            >
+              {{ $t('deleted-data.clearSelection') }}
+            </a-button>
+            <a-button :loading="loading" :disabled="busy" @click="loadData">
+              {{ $t('deleted-data.refresh') }}
+            </a-button>
           </template>
-        </div>
+        </ListPageToolbar>
         <a-table
           :columns="columns"
           :data-source="rows"
@@ -310,10 +358,8 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'deletedAt'">
-{{
-              record.deletedAt ? dayjs(record.deletedAt).format('YYYY-MM-DD HH:mm:ss') : '—'
-            }}
-</template>
+              {{ record.deletedAt ? dayjs(record.deletedAt).format('YYYY-MM-DD HH:mm:ss') : '—' }}
+            </template>
             <template v-else-if="column.key === 'action'">
               <a-space>
                 <a-button
@@ -323,9 +369,9 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
                   :disabled="busy || Boolean(record.restoreBlockedReason)"
                   :title="reasonText(record.restoreBlockedReason)"
                   @click="mutate('restore', [record.id])"
-                  >
-{{ $t('deleted-data.restore') }}
-</a-button>
+                >
+                  {{ $t('deleted-data.restore') }}
+                </a-button>
                 <a-button
                   v-if="canPurge"
                   type="link"
@@ -334,9 +380,9 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
                   :disabled="busy || Boolean(record.purgeBlockedReason)"
                   :title="reasonText(record.purgeBlockedReason)"
                   @click="mutate('purge', [record.id])"
-                  >
-{{ $t('deleted-data.purge') }}
-</a-button>
+                >
+                  {{ $t('deleted-data.purge') }}
+                </a-button>
               </a-space>
               <div
                 v-if="record.restoreBlockedReason || record.purgeBlockedReason"
@@ -356,8 +402,22 @@ watch([deleted, canView, resource, () => props.targetTenantId], () => {
             </template>
           </template>
         </a-table>
-      </a-card>
-    </div>
-    <slot v-else></slot>
+      </div>
+      <template v-else>
+        <ListPageToolbar v-if="slots.search || slots.actions" class="px-5 py-4">
+          <template v-if="slots.search" #search><slot name="search"></slot></template>
+          <template v-if="slots.actions" #actions><slot name="actions"></slot></template>
+        </ListPageToolbar>
+        <slot></slot>
+      </template>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.business-data-view__navigation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+</style>

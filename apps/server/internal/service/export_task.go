@@ -59,7 +59,7 @@ func exportTaskInputError(message string) error {
 func normalizeExportTaskQuery(exportType string, query map[string]any) (map[string]any, error) {
 	exportType = strings.ToLower(strings.TrimSpace(exportType))
 	allowedByType := map[string]map[string]struct{}{
-		"user":      {"username": {}, "realName": {}, "deptId": {}, "status": {}},
+		"user":      {"phone": {}, "email": {}, "roleId": {}, "lockedState": {}, "createdFrom": {}, "createdTo": {}, "username": {}, "realName": {}, "deptId": {}, "status": {}},
 		"member":    {"keyword": {}, "status": {}, "levelId": {}, "groupId": {}},
 		"oper_log":  {"title": {}, "username": {}, "status": {}, "beginTime": {}, "endTime": {}},
 		"login_log": {"username": {}, "ip": {}, "status": {}, "beginTime": {}, "endTime": {}},
@@ -74,7 +74,7 @@ func normalizeExportTaskQuery(exportType string, query map[string]any) (map[stri
 			return nil, exportTaskInputError("导出查询包含不支持的字段：" + key)
 		}
 		switch key {
-		case "deptId", "levelId", "groupId":
+		case "deptId", "levelId", "groupId", "roleId":
 			parsed := gconv.Int64(value)
 			if parsed < 0 {
 				return nil, exportTaskInputError("导出查询 ID 无效")
@@ -442,6 +442,7 @@ func buildExportTaskFile(ctx context.Context, exportType string, envelope export
 	switch exportType {
 	case "user":
 		input := model.UserCSVExportInput{ActorUserId: envelope.ActorUserId, ActorSessionVersion: envelope.ActorSessionVersion,
+			Phone: gconv.String(filters["phone"]), Email: gconv.String(filters["email"]), RoleId: gconv.Int64(filters["roleId"]), LockedState: gconv.String(filters["lockedState"]), CreatedFrom: gconv.String(filters["createdFrom"]), CreatedTo: gconv.String(filters["createdTo"]),
 			Username: gconv.String(filters["username"]), RealName: gconv.String(filters["realName"]),
 			DeptId: gconv.Int64(filters["deptId"]), Status: gconv.Int(filters["status"])}
 		first, err := User().exportCSVPage(ctx, input, 1)

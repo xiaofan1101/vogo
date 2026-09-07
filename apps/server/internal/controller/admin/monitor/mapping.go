@@ -32,7 +32,7 @@ func mapOperLogListOutput(output *model.OperLogListOutput) *v1.OperLogListRes {
 }
 
 func mapCronListInput(req *v1.CronListReq) *model.CronListInput {
-	return &model.CronListInput{Page: req.Page, PageSize: req.PageSize, Name: req.Name, GroupName: req.GroupName, Status: req.Status}
+	return &model.CronListInput{InvokeTarget: req.InvokeTarget, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Name: req.Name, GroupName: req.GroupName, Status: req.Status}
 }
 
 func mapCronListOutput(output *model.CronListOutput) *v1.CronListRes {

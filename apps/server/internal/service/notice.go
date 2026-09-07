@@ -30,6 +30,10 @@ func Notice() *sNotice {
 }
 
 func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.NoticeListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	buildModel := func() *gdb.Model {
 		model := dao.AdminNotice.Ctx(ctx).Where(do.AdminNotice{TenantId: tenantIdFromContext(ctx)})
 		if req.Title != "" {
@@ -40,6 +44,10 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
+		}
+		model = createdRange.apply(model, "created_at")
+		if req.TargetType != "" {
+			model = model.Where("target_type = ?", req.TargetType)
 		}
 		return model
 	}

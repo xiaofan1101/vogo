@@ -3,15 +3,15 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, DatePicker, Form, Input, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Card, Form, Input, Space, Table, Tag } from 'ant-design-vue';
 
 import { getPlatformAuditListApi, type PlatformAuditApi } from '#/api/platform/audit';
+import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
-import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
+import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'PlatformAudit' });
 
-const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const loading = ref(false);
 const items = ref<PlatformAuditApi.Item[]>([]);
 const total = ref(0);
@@ -42,10 +42,11 @@ const columns = computed(() => [
 async function loadList() {
   loading.value = true;
   try {
+    const [beginTime, endTime] = getInclusiveFilterRange(range.value) || [];
     const res = await getPlatformAuditListApi({
       ...filters,
-      beginTime: range.value?.[0],
-      endTime: range.value?.[1],
+      beginTime,
+      endTime,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -107,11 +108,7 @@ onMounted(loadList);
           <Input v-model:value="filters.traceId" allow-clear placeholder="traceId" />
         </Form.Item>
         <Form.Item :label="$t('tenant.common.time')">
-          <DatePicker.RangePicker
-            v-model:value="range"
-            :presets="historyDateRangePresets"
-            value-format="YYYY-MM-DD HH:mm:ss"
-          />
+          <HistoryRangePicker v-model:value="range" />
         </Form.Item>
         <Form.Item>
           <Space>

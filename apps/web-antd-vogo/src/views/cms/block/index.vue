@@ -12,13 +12,38 @@ import {
   setCmsBlockStatusApi,
 } from '#/api/cms/cms';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'CmsBlock' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  {
+    key: 'status',
+    label: $t('listFilter.status'),
+    kind: 'select',
+    options: [
+      { label: $t('listFilter.enabled'), value: 1 },
+      { label: $t('listFilter.disabled'), value: 2 },
+    ],
+  },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const saving = ref(false);
@@ -61,6 +86,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getCmsBlockListApi({
+      ...buildListFilterParams(extraFilters),
       keyword: searchForm.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -151,83 +177,103 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+const initialListSearch = { ...searchForm };
+function handleListSearch() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(searchForm, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
-  <BusinessDataView resource="cms:block" @restored="loadData" @change="handleDataViewChange">
-    <div class="p-4">
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('cms.block.page')">
-            <a-select v-model:value="searchForm.pageSlug" allow-clear style="width: 180px">
-              <a-select-option v-for="page in pages" :key="page.id" :value="page.slug">
-                {{ page.title }} ({{ page.slug }})
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('cms.common.keyword')">
-            <a-input
-              v-model:value="searchForm.keyword"
-              allow-clear
-              :placeholder="$t('cms.block.titleOrCode')"
+  <BusinessDataView
+    :title="$t('cms.block.title')"
+    resource="cms:block"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleListSearch">
+        <a-form-item :label="$t('cms.block.page')">
+          <a-select v-model:value="searchForm.pageSlug" allow-clear style="width: 180px">
+            <a-select-option v-for="page in pages" :key="page.id" :value="page.slug">
+              {{ page.title }} ({{ page.slug }})
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('cms.common.keyword')">
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="$t('cms.block.titleOrCode')"
+          />
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="cms:block:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="cms:block:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
+      <a-button type="primary" @click="handleAdd">{{ $t('cms.block.add') }}</a-button>
+    </template>
+    <div class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+        }"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-access:code="'cms:block:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
             />
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="loadData">{{ $t('common.search') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('cms.block.title') }}</span>
-          <a-button type="primary" @click="handleAdd">{{ $t('cms.block.add') }}</a-button>
-        </div>
-        <TableBatchActions
-          allow-delete
-          allow-status
-          delete-access-code="cms:block:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          status-access-code="cms:block:edit"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-          @disable="handleBatchStatus(false)"
-          @enable="handleBatchStatus(true)"
-        />
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-          }"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          size="middle"
-          @change="handleTableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'cms:block:edit'"
-                :checked="record.status === 1"
-                :request="(checked: boolean) => handleStatusChange(record, checked)"
-              />
-            </template>
-            <template v-if="column.key === 'action'">
-              <a-button size="small" type="link" @click="handleEdit(record)">
-                {{ $t('common.edit') }}
-              </a-button>
-              <a-button danger size="small" type="link" @click="handleDelete(record)">
-                {{ $t('common.delete') }}
-              </a-button>
-            </template>
           </template>
-        </a-table>
-      </a-card>
+          <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('common.edit') }}
+            </a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+              {{ $t('common.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
 
       <a-modal
         v-model:open="editOpen"

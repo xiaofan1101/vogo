@@ -42,7 +42,7 @@ func mapMemberAvatarUploadInput(req *v1.TenantMemberAvatarUploadReq) *model.Memb
 }
 
 func mapMemberLevelListInput(req *v1.TenantMemberLevelListReq) *model.MemberLevelListInput {
-	return &model.MemberLevelListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status}
+	return &model.MemberLevelListInput{CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status}
 }
 
 func mapMemberLevelListOutput(output *model.MemberLevelListOutput) *v1.TenantMemberLevelListRes {
@@ -62,7 +62,7 @@ func mapMemberPointsAdjustInput(req *v1.TenantMemberPointsAdjustReq) *model.Memb
 }
 
 func mapMemberPointsLogListInput(req *v1.TenantMemberPointsLogListReq) *model.MemberPointsLogListInput {
-	return &model.MemberPointsLogListInput{Page: req.Page, PageSize: req.PageSize, MemberId: req.MemberId}
+	return &model.MemberPointsLogListInput{Username: req.Username, ChangeType: req.ChangeType, Reason: req.Reason, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, MemberId: req.MemberId}
 }
 
 func mapMemberPointsLogListOutput(output *model.MemberPointsLogListOutput) *v1.TenantMemberPointsLogListRes {
@@ -74,7 +74,7 @@ func mapMemberPointsLogListOutput(output *model.MemberPointsLogListOutput) *v1.T
 }
 
 func mapMemberLoginLogListInput(req *v1.TenantMemberLoginLogListReq) *model.MemberLoginLogListInput {
-	return &model.MemberLoginLogListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Success: req.Success}
+	return &model.MemberLoginLogListInput{Ip: req.Ip, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Success: req.Success}
 }
 
 func mapMemberLoginLogListOutput(output *model.MemberLoginLogListOutput) *v1.TenantMemberLoginLogListRes {

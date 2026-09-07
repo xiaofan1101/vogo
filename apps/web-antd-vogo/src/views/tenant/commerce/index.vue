@@ -473,81 +473,72 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('tenant.commerce.title')"
     resource="tenant:subscription"
     :resources="['tenant:subscription', 'tenant:order', 'tenant:contract', 'tenant:invoice']"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div class="p-4">
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('tenant.common.tenant')">
-            <a-select
-              v-model:value="filters.tenantId"
-              :style="{ width: '180px' }"
-              allow-clear
-              :placeholder="$t('tenant.commerce.selectTenant')"
-            >
-              <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
-                {{ tenant.name }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('tenant.commerce.orderNo')">
-            <a-input
-              v-model:value="filters.orderNo"
-              allow-clear
-              :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('tenant.common.status')">
-            <a-select
-              v-model:value="filters.status"
-              :style="{ width: '120px' }"
-              allow-clear
-              :placeholder="$t('tenant.commerce.orderStatus')"
-            >
-              <a-select-option :value="1">
-{{
-                $t('tenant.commerce.paymentPending')
-              }}
-</a-select-option>
-              <a-select-option :value="2">{{ $t('tenant.commerce.paid') }}</a-select-option>
-              <a-select-option :value="3">{{ $t('tenant.commerce.close') }}</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-{{
-              $t('tenant.common.query')
-            }}
-</a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
+    <template #search>
+      <a-form layout="inline">
+        <a-form-item :label="$t('tenant.common.tenant')">
+          <a-select
+            v-model:value="filters.tenantId"
+            :style="{ width: '180px' }"
+            allow-clear
+            :placeholder="$t('tenant.commerce.selectTenant')"
+          >
+            <a-select-option v-for="tenant in tenantOptions" :key="tenant.id" :value="tenant.id">
+              {{ tenant.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('tenant.commerce.orderNo')">
+          <a-input
+            v-model:value="filters.orderNo"
+            allow-clear
+            :placeholder="$t('tenant.commerce.orderNoPlaceholder')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.status')">
+          <a-select
+            v-model:value="filters.status"
+            :style="{ width: '120px' }"
+            allow-clear
+            :placeholder="$t('tenant.commerce.orderStatus')"
+          >
+            <a-select-option :value="1">
+              {{ $t('tenant.commerce.paymentPending') }}
+            </a-select-option>
+            <a-select-option :value="2">{{ $t('tenant.commerce.paid') }}</a-select-option>
+            <a-select-option :value="3">{{ $t('tenant.commerce.close') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleSearch">
+            {{ $t('tenant.common.query') }}
+          </a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <div>
+        <a-button
+          v-access:code="'tenant:commerce:pay'"
+          class="mr-2"
+          :loading="reconciling"
+          @click="handleReconcile"
+        >
+          {{ $t('tenant.commerce.reconcile') }}
+        </a-button>
+        <a-button v-access:code="'tenant:commerce:order'" type="primary" @click="orderOpen = true">
+          {{ $t('tenant.commerce.createOrder') }}
+        </a-button>
+      </div>
+    </template>
+    <div class="px-5 pb-5">
       <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('tenant.commerce.title') }}</span>
-          <div>
-            <a-button
-              v-access:code="'tenant:commerce:pay'"
-              class="mr-2"
-              :loading="reconciling"
-              @click="handleReconcile"
-            >
-              {{ $t('tenant.commerce.reconcile') }}
-            </a-button>
-            <a-button
-              v-access:code="'tenant:commerce:order'"
-              type="primary"
-              @click="orderOpen = true"
-            >
-              {{ $t('tenant.commerce.createOrder') }}
-            </a-button>
-          </div>
-        </div>
         <a-tabs v-model:active-key="activeTab" @change="handleTabChange">
           <a-tab-pane key="orders" :tab="$t('tenant.commerce.orders')">
             <a-table

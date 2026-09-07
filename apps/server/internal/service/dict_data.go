@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -23,6 +24,10 @@ func DictData() *sDictData {
 
 // List 获取字典数据分页列表
 func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*model.DictDataListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	buildModel := func() *gdb.Model {
 		model := dao.SysDictData.Ctx(ctx).Where(do.SysDictData{TenantId: tenantIdFromContext(ctx)})
 		if req.DictType != "" {
@@ -33,6 +38,10 @@ func (s *sDictData) List(ctx context.Context, req *model.DictDataListInput) (*mo
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
+		}
+		model = createdRange.apply(model, "created_at")
+		if req.Value != "" {
+			model = model.Where("value ILIKE ?", "%"+strings.TrimSpace(req.Value)+"%")
 		}
 		return model
 	}

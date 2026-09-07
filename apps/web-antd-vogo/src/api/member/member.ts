@@ -1,8 +1,52 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListDateParams } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
 export namespace MemberApi {
+  export interface CheckinListParams extends ListDateParams {
+    memberId?: string;
+    /** Legacy business-date filters; createdFrom/createdTo filter the actual check-in time. */
+    beginDate?: string;
+    endDate?: string;
+  }
+
+  export interface NoticeListParams extends ListDateParams {
+    keyword?: string;
+    status?: number;
+    targetType?: string;
+  }
+
+  export interface BalanceLogListParams extends ListDateParams {
+    memberId?: string;
+    changeType?: string;
+    username?: string;
+    bizNo?: string;
+  }
+
+  export interface GroupListParams extends ListDateParams {
+    keyword?: string;
+    status?: number;
+  }
+
+  export interface LoginLogListParams extends ListDateParams {
+    keyword?: string;
+    success?: string;
+    ip?: string;
+  }
+
+  export interface PointsLogListParams extends ListDateParams {
+    memberId?: string;
+    username?: string;
+    changeType?: string;
+    reason?: string;
+  }
+
+  export interface LevelListParams extends ListDateParams {
+    keyword?: string;
+    status?: number;
+  }
+
   export interface MemberItem extends AuditInfo {
     id: string;
     userId: string;
@@ -211,7 +255,7 @@ export async function adjustMemberPointsApi(memberId: string, points: number, re
   return requestClient.post('/admin/member/points/adjust', { memberId, points, reason });
 }
 
-export async function getMemberLevelListApi(params: Record<string, any>) {
+export async function getMemberLevelListApi(params: MemberApi.LevelListParams) {
   return requestClient.get<{ items: MemberApi.LevelItem[]; total: number }>(
     '/admin/member/level/list',
     { params },
@@ -230,21 +274,21 @@ export async function setMemberLevelStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/member/level/status', { ids, status });
 }
 
-export async function getMemberPointsLogApi(params: Record<string, any>) {
+export async function getMemberPointsLogApi(params: MemberApi.PointsLogListParams) {
   return requestClient.get<{ items: MemberApi.PointsLogItem[]; total: number }>(
     '/admin/member/points-log/list',
     { params },
   );
 }
 
-export async function getMemberLoginLogApi(params: Record<string, any>) {
+export async function getMemberLoginLogApi(params: MemberApi.LoginLogListParams) {
   return requestClient.get<{ items: MemberApi.LoginLogItem[]; total: number }>(
     '/admin/member/login-log/list',
     { params },
   );
 }
 
-export function getMemberGroupListApi(params: Record<string, any>) {
+export function getMemberGroupListApi(params: MemberApi.GroupListParams) {
   return requestClient.get<{ items: MemberApi.GroupItem[]; total: number }>(
     '/admin/member/group/list',
     { params },
@@ -295,21 +339,21 @@ export function adjustMemberBalanceApi(
   return requestClient.post('/admin/member/balance/adjust', { amount, bizNo, memberId, reason });
 }
 
-export function getMemberBalanceLogApi(params: Record<string, any>) {
+export function getMemberBalanceLogApi(params: MemberApi.BalanceLogListParams) {
   return requestClient.get<{ items: MemberApi.BalanceLogItem[]; total: number }>(
     '/admin/member/balance-log/list',
     { params },
   );
 }
 
-export function getMemberCheckinListApi(params: Record<string, any>) {
+export function getMemberCheckinListApi(params: MemberApi.CheckinListParams) {
   return requestClient.get<{ items: MemberApi.CheckinItem[]; total: number }>(
     '/admin/member/checkin/list',
     { params },
   );
 }
 
-export function getMemberNoticeListApi(params: Record<string, any>) {
+export function getMemberNoticeListApi(params: MemberApi.NoticeListParams) {
   return requestClient.get<{ items: MemberApi.NoticeItem[]; total: number }>(
     '/admin/member/notice/list',
     { params },

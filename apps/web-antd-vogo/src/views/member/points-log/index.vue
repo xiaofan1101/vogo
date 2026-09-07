@@ -2,14 +2,33 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberPointsLogApi, type MemberApi } from '#/api/member/member';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberPointsLog' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'username', label: $t('system.texts.username') },
+  { key: 'changeType', label: $t('operations.member.changeType') },
+  { key: 'reason', label: $t('operations.common.reason') },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const dataSource = ref<MemberApi.PointsLogItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 10, total: 0 });
-const searchForm = reactive({ memberId: undefined as number | undefined });
+const searchForm = reactive({ memberId: undefined as string | undefined });
 
 const columns = computed(() => [
   { dataIndex: 'username', title: $t('member.pointsLog.memberAccount'), width: 160 },
@@ -24,6 +43,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getMemberPointsLogApi({
+      ...buildListFilterParams(extraFilters),
       memberId: searchForm.memberId,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -35,11 +55,6 @@ async function loadData() {
   }
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
-
 function handleTableChange(pag: any) {
   pagination.current = pag.current;
   pagination.pageSize = pag.pageSize;
@@ -47,21 +62,39 @@ function handleTableChange(pag: any) {
 }
 
 onMounted(loadData);
+const initialListSearch = { ...searchForm };
+function handleListSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(searchForm, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
   <div class="p-4">
     <a-card class="mb-4">
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('member.pointsLog.memberId')">
-          <a-input-number
+          <a-input
             v-model:value="searchForm.memberId"
-            :min="1"
             :placeholder="$t('member.pointsLog.memberId')"
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleListSearch">
+            {{ $t('member.common.search') }}
+</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>

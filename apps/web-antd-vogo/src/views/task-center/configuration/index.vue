@@ -12,13 +12,33 @@ import {
   saveTaskAgentConfigurationApi,
   setTaskAgentConfigurationStatusApi,
 } from '#/api/job-center';
+import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TaskCenterConfiguration' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  {
+    key: 'status',
+    label: $t('listFilter.status'),
+    kind: 'select',
+    options: [
+      { label: $t('listFilter.enabled'), value: 'enabled' },
+      { label: $t('listFilter.disabled'), value: 'disabled' },
+    ],
+  },
+]);
 
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
@@ -80,6 +100,7 @@ async function loadConfigurations() {
   loading.value = true;
   try {
     const data = await getTaskAgentConfigurationsApi({
+      ...buildListFilterParams(extraFilters),
       environmentId: filters.environmentId,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -98,6 +119,7 @@ async function changeStatus(record: JobCenterApi.TaskAgentConfiguration, checked
 }
 
 function search() {
+  clearBatchSelection();
   pagination.current = 1;
   loadConfigurations();
 }
@@ -158,6 +180,11 @@ async function saveConfiguration() {
 onMounted(async () => {
   await Promise.all([loadEnvironments(), loadConfigurations()]);
 });
+function reset() {
+  resetListFilters(extraFilters);
+  filters.environmentId = undefined;
+  search();
+}
 </script>
 
 <template>
@@ -170,31 +197,46 @@ onMounted(async () => {
     </div>
 
     <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('task-center.configuration.environment')">
-          <a-select
-            v-model:value="filters.environmentId"
-            :options="environmentOptions"
-            allow-clear
-            style="width: 260px"
+      <ListPageToolbar class="mb-4">
+        <template #search>
+          <a-form layout="inline" @submit.prevent="search">
+            <a-form-item :label="$t('task-center.configuration.environment')">
+              <a-select
+                v-model:value="filters.environmentId"
+                :options="environmentOptions"
+                allow-clear
+                style="width: 260px"
+              />
+            </a-form-item>
+            <a-form-item>
+              <ListMoreFilters
+                v-model="extraFilters"
+                :fields="extraFilterFields"
+                @search="search"
+              />
+            </a-form-item>
+            <a-form-item>
+              <a-button type="primary" @click="search">
+                {{ $t('task-center.common.search') }}
+</a-button><a-button class="ml-2" @click="reset">{{ $t('listFilter.reset') }}</a-button>
+            </a-form-item>
+          </a-form>
+        </template>
+        <template #actions>
+          <TableBatchActions
+            allow-status
+            :loading-action="batchLoadingAction"
+            :selected-count="batchSelectedRowKeys.length"
+            status-access-code="job-center:configuration:manage"
+            @clear="clearBatchSelection"
+            @disable="handleBatchStatus(false)"
+            @enable="handleBatchStatus(true)"
           />
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="search">{{ $t('task-center.common.search') }}</a-button>
-        </a-form-item>
-      </a-form>
+        </template>
+      </ListPageToolbar>
     </a-card>
 
     <a-card>
-      <TableBatchActions
-        allow-status
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="job-center:configuration:manage"
-        @clear="clearBatchSelection"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
       <a-table
         :columns="columns"
         :data-source="configurations"

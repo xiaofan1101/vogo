@@ -7,6 +7,8 @@
     "passwordPlaceholder": "Enter your password"
   },
   "datePicker": {
+    "startDateTime": "Start date and time",
+    "endDateTime": "End date and time",
     "after1Month": "In 1 month",
     "after1Year": "In 1 year",
     "after3Months": "In 3 months",
@@ -17,6 +19,10 @@
     "last6Months": "Past 6 months",
     "last7Days": "Past 7 days",
     "last30Days": "Past 30 days",
+    "last90Days": "Past 90 days",
+    "thisWeek": "This week",
+    "clearRange": "Clear",
+    "confirmRange": "Confirm",
     "lastMonth": "Last month",
     "next1Month": "Next 1 month",
     "next1Year": "Next 1 year",

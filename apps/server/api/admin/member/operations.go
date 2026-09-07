@@ -11,6 +11,9 @@ type TenantMemberSetGroupReq struct {
 type TenantMemberSetGroupRes struct{}
 
 type TenantMemberGroupListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta   `path:"/group/list" method:"get" tags:"会员分组" summary:"获取会员分组"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"50" v:"min:1|max:100"`
@@ -130,6 +133,11 @@ type TenantMemberBalanceAdjustReq struct {
 type TenantMemberBalanceAdjustRes struct{}
 
 type TenantMemberBalanceLogListReq struct {
+	Username    string `json:"username" v:"max-length:200"`
+	BizNo       string `json:"bizNo" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta     `path:"/balance-log/list" method:"get" tags:"会员资金" summary:"获取会员资金流水"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100"`
@@ -157,12 +165,14 @@ type TenantMemberBalanceLogItem struct {
 }
 
 type TenantMemberCheckinListReq struct {
-	g.Meta    `path:"/checkin/list" method:"get" tags:"会员签到" summary:"获取会员签到记录"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"20" v:"min:1|max:100"`
-	MemberId  int64  `json:"memberId"`
-	BeginDate string `json:"beginDate"`
-	EndDate   string `json:"endDate"`
+	CreatedFrom string `json:"createdFrom" dc:"签到时间下界（含），带时区的 RFC3339 时间戳"`
+	CreatedTo   string `json:"createdTo" dc:"签到时间上界（不含），带时区的 RFC3339 时间戳"`
+	g.Meta      `path:"/checkin/list" method:"get" tags:"会员签到" summary:"获取会员签到记录"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"20" v:"min:1|max:100"`
+	MemberId    int64  `json:"memberId"`
+	BeginDate   string `json:"beginDate"`
+	EndDate     string `json:"endDate"`
 }
 
 type TenantMemberCheckinListRes struct {
@@ -180,6 +190,9 @@ type TenantMemberCheckinItem struct {
 }
 
 type TenantMemberNoticeListReq struct {
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+
 	g.Meta     `path:"/notice/list" method:"get" tags:"会员通知" summary:"获取会员通知"`
 	Page       int    `json:"page" d:"1" v:"min:1"`
 	PageSize   int    `json:"pageSize" d:"20" v:"min:1|max:100"`

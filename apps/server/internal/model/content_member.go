@@ -3,6 +3,9 @@ package model
 import "mime/multipart"
 
 type CmsCategoryListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	Keyword  string
@@ -39,6 +42,9 @@ type CmsCategoryEditInput struct {
 }
 
 type CmsArticleListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page       int
 	PageSize   int
 	Keyword    string
@@ -88,6 +94,9 @@ type CmsArticleEditInput struct {
 }
 
 type CmsPageListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	Keyword  string
@@ -125,6 +134,9 @@ type CmsPageEditInput struct {
 }
 
 type CmsBlockListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	PageSlug string
@@ -261,6 +273,9 @@ type MemberEditInput struct {
 }
 
 type MemberLevelListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	Keyword  string
@@ -302,6 +317,12 @@ type MemberPointsAdjustInput struct {
 }
 
 type MemberPointsLogListInput struct {
+	Username    string
+	ChangeType  string
+	Reason      string
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	MemberId int64
@@ -324,6 +345,10 @@ type MemberPointsLogItem struct {
 }
 
 type MemberLoginLogListInput struct {
+	Ip          string
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	Keyword  string

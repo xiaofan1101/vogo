@@ -94,6 +94,52 @@ describe('preferences', () => {
     expect(preferenceManager.getPreferences().theme.mode).toBe('light');
   });
 
+  it.each([false, true])(
+    'follows system changes in auto mode (initial dark: %s)',
+    async (initialDark) => {
+      let systemDark = initialDark;
+      const systemEvents = new EventTarget();
+      const mediaMock = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+        const isSystemTheme = query === '(prefers-color-scheme: dark)';
+        const events = isSystemTheme ? systemEvents : new EventTarget();
+        return {
+          addEventListener: events.addEventListener.bind(events),
+          addListener: vi.fn(),
+          dispatchEvent: events.dispatchEvent.bind(events),
+          matches: isSystemTheme && systemDark,
+          media: query,
+          onchange: null,
+          removeEventListener: events.removeEventListener.bind(events),
+          removeListener: vi.fn(),
+        };
+      });
+
+      try {
+        await preferenceManager.initPreferences({
+          namespace: `system-theme-${initialDark}`,
+          overrides: { theme: { mode: 'auto' } },
+        });
+        expect(document.documentElement.classList.contains('dark')).toBe(initialDark);
+
+        for (const dark of [!initialDark, initialDark, !initialDark]) {
+          systemDark = dark;
+          systemEvents.dispatchEvent(Object.assign(new Event('change'), { matches: dark }));
+          expect(document.documentElement.classList.contains('dark')).toBe(dark);
+          expect(preferenceManager.getPreferences().theme.mode).toBe('auto');
+        }
+
+        const manualMode = initialDark ? 'dark' : 'light';
+        preferenceManager.updatePreferences({ theme: { mode: manualMode } });
+        systemDark = !initialDark;
+        systemEvents.dispatchEvent(Object.assign(new Event('change'), { matches: systemDark }));
+        expect(document.documentElement.classList.contains('dark')).toBe(initialDark);
+        expect(preferenceManager.getPreferences().theme.mode).toBe(manualMode);
+      } finally {
+        mediaMock.mockRestore();
+      }
+    },
+  );
+
   it('updates color modes correctly', () => {
     preferenceManager.updatePreferences({
       app: { colorGrayMode: true, colorWeakMode: true },

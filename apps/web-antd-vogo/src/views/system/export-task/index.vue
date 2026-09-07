@@ -115,117 +115,119 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('operations.export.title')"
     resource="system:export-task"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div v-access:code="'system:export:list'" class="p-4">
-      <a-card :title="$t('operations.export.title')">
-        <div class="mb-4 flex flex-wrap justify-between gap-3">
-          <a-space wrap>
-            <a-select
-              v-model:value="search.exportType"
-              :placeholder="$t('operations.export.type')"
-              allow-clear
-              style="width: 150px"
-            >
-              <a-select-option v-for="item in exportTypes" :key="item" :value="item">
-                {{ item }}
-              </a-select-option>
-            </a-select>
-            <a-select
-              v-model:value="search.status"
-              :placeholder="$t('operations.common.status')"
-              allow-clear
-              style="width: 140px"
-            >
-              <a-select-option
-                v-for="item in ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired']"
-                :key="item"
-                :value="item"
-              >
-                {{ item }}
-              </a-select-option>
-            </a-select>
-            <a-button
-              @click="
-                pagination.current = 1;
-                loadData();
-              "
-            >
-              {{ $t('operations.common.search') }}
-            </a-button>
-            <a-button :loading="loading" @click="loadData">
-              {{ $t('operations.common.refresh') }}
-            </a-button>
-          </a-space>
-          <a-button
-            v-access:code="'system:export:create'"
-            type="primary"
-            @click="createOpen = true"
+    <template #search>
+      <div v-access:code="'system:export:list'" class="flex flex-wrap items-center gap-2">
+        <a-space wrap>
+          <a-select
+            v-model:value="search.exportType"
+            :placeholder="$t('operations.export.type')"
+            allow-clear
+            style="width: 150px"
           >
-            {{ $t('operations.export.create') }}
-          </a-button>
-        </div>
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="rows"
-          :loading="loading"
-          :pagination="pagination"
-          row-key="id"
-          scroll-x="1400"
-          @change="
-            (page: any) => {
-              pagination.current = page.current || 1;
+            <a-select-option v-for="item in exportTypes" :key="item" :value="item">
+              {{ item }}
+            </a-select-option>
+          </a-select>
+          <a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 140px"
+          >
+            <a-select-option
+              v-for="item in ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'expired']"
+              :key="item"
+              :value="item"
+            >
+              {{ item }}
+            </a-select-option>
+          </a-select>
+          <a-button
+            @click="
+              pagination.current = 1;
               loadData();
-            }
-          "
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'status'">
-              <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-            </template>
-            <template v-else-if="column.dataIndex === 'progress'">
-              <a-progress :percent="record.progress" size="small" />
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space wrap>
-                <a-button size="small" type="link" @click="showDetail(record)">
-                  {{ $t('operations.common.detail') }}
-                </a-button>
-                <a-button
-                  v-if="exportTaskActions(record.status).download"
-                  v-access:code="'system:export:download'"
-                  size="small"
-                  type="link"
-                  @click="download(record)"
-                >
-                  {{ $t('operations.common.download') }}
-                </a-button>
-                <a-button
-                  v-if="exportTaskActions(record.status).cancel"
-                  v-access:code="'system:export:cancel'"
-                  size="small"
-                  type="link"
-                  @click="cancel(record)"
-                >
-                  {{ $t('operations.common.cancel') }}
-                </a-button>
-                <a-button
-                  v-if="exportTaskActions(record.status).retry"
-                  v-access:code="'system:export:retry'"
-                  size="small"
-                  type="link"
-                  @click="retry(record)"
-                >
-                  {{ $t('operations.common.retry') }}
-                </a-button>
-              </a-space>
-            </template>
+            "
+          >
+            {{ $t('operations.common.search') }}
+          </a-button>
+          <a-button :loading="loading" @click="loadData">
+            {{ $t('operations.common.refresh') }}
+          </a-button>
+        </a-space>
+      </div>
+    </template>
+    <template #actions>
+      <div v-access:code="'system:export:list'" class="flex flex-wrap items-center gap-2">
+        <a-button v-access:code="'system:export:create'" type="primary" @click="createOpen = true">
+          {{ $t('operations.export.create') }}
+        </a-button>
+      </div>
+    </template>
+    <div v-access:code="'system:export:list'" class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        scroll-x="1400"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.dataIndex === 'progress'">
+            <a-progress :percent="record.progress" size="small" />
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space wrap>
+              <a-button size="small" type="link" @click="showDetail(record)">
+                {{ $t('operations.common.detail') }}
+              </a-button>
+              <a-button
+                v-if="exportTaskActions(record.status).download"
+                v-access:code="'system:export:download'"
+                size="small"
+                type="link"
+                @click="download(record)"
+              >
+                {{ $t('operations.common.download') }}
+              </a-button>
+              <a-button
+                v-if="exportTaskActions(record.status).cancel"
+                v-access:code="'system:export:cancel'"
+                size="small"
+                type="link"
+                @click="cancel(record)"
+              >
+                {{ $t('operations.common.cancel') }}
+              </a-button>
+              <a-button
+                v-if="exportTaskActions(record.status).retry"
+                v-access:code="'system:export:retry'"
+                size="small"
+                type="link"
+                @click="retry(record)"
+              >
+                {{ $t('operations.common.retry') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+
       <a-modal
         v-model:open="createOpen"
         :confirm-loading="creating"

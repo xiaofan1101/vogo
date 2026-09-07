@@ -7,6 +7,8 @@
     "passwordPlaceholder": "请输入登录密码"
   },
   "datePicker": {
+    "startDateTime": "开始日期时间",
+    "endDateTime": "结束日期时间",
     "after1Month": "1个月后",
     "after1Year": "1年后",
     "after3Months": "3个月后",
@@ -17,7 +19,11 @@
     "last6Months": "近6个月",
     "last7Days": "近7天",
     "last30Days": "近30天",
-    "lastMonth": "上个月",
+    "last90Days": "近90天",
+    "thisWeek": "本周",
+    "clearRange": "清除",
+    "confirmRange": "确认",
+    "lastMonth": "上月",
     "next1Month": "未来1个月",
     "next1Year": "未来1年",
     "next3Months": "未来3个月",

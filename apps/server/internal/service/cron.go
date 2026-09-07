@@ -158,6 +158,10 @@ func (s *sCron) ClearLogs(ctx context.Context, ids []int64) error {
 
 // List 获取定时任务分页列表
 func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.CronListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	buildModel := func() *gdb.Model {
 		model := dao.SysCron.Ctx(ctx).Where(do.SysCron{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -168,6 +172,10 @@ func (s *sCron) List(ctx context.Context, req *model.CronListInput) (*model.Cron
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
+		}
+		model = createdRange.apply(model, "created_at")
+		if req.InvokeTarget != "" {
+			model = model.Where("invoke_target ILIKE ?", "%"+strings.TrimSpace(req.InvokeTarget)+"%")
 		}
 		return model
 	}

@@ -1,6 +1,9 @@
 package model
 
 type MemberGroupListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	Keyword  string
@@ -68,6 +71,11 @@ type MemberBalanceAdjustInput struct {
 }
 
 type MemberBalanceLogListInput struct {
+	Username    string
+	BizNo       string
+	CreatedFrom string
+	CreatedTo   string
+
 	Page       int
 	PageSize   int
 	MemberId   int64
@@ -94,11 +102,13 @@ type MemberBalanceLogListOutput struct {
 }
 
 type MemberCheckinListInput struct {
-	Page      int
-	PageSize  int
-	MemberId  int64
-	BeginDate string
-	EndDate   string
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	MemberId    int64
+	BeginDate   string
+	EndDate     string
 }
 
 type MemberCheckinItem struct {
@@ -116,6 +126,9 @@ type MemberCheckinListOutput struct {
 }
 
 type MemberNoticeListInput struct {
+	CreatedFrom string
+	CreatedTo   string
+
 	Page       int
 	PageSize   int
 	Keyword    string

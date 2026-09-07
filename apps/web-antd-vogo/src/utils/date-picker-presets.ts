@@ -37,50 +37,45 @@ export function createHistoryDateRangePresets(
   anchor: Dayjs = dayjs(),
   translate: Translate = $t,
 ): DatePickerPreset<DateRange>[] {
-  const endOfToday = anchor.endOf('day');
+  // Shortcuts choose dates; both clocks start at midnight for manual refinement.
+  const today = anchor.startOf('day');
   const yesterday = anchor.subtract(1, 'day');
   const lastMonth = anchor.subtract(1, 'month');
+  // History searches use Monday as the first day of the week in every locale.
+  const startOfWeek = anchor.subtract((anchor.day() + 6) % 7, 'day').startOf('day');
 
   return [
     {
       label: label(translate, 'today'),
-      value: [anchor.startOf('day'), endOfToday],
+      value: [today, today],
     },
     {
       label: label(translate, 'yesterday'),
-      value: [yesterday.startOf('day'), yesterday.endOf('day')],
+      value: [yesterday.startOf('day'), yesterday.startOf('day')],
     },
     {
       label: label(translate, 'last7Days'),
-      value: [anchor.subtract(6, 'day').startOf('day'), endOfToday],
+      value: [anchor.subtract(6, 'day').startOf('day'), today],
     },
     {
       label: label(translate, 'last30Days'),
-      value: [anchor.subtract(29, 'day').startOf('day'), endOfToday],
+      value: [anchor.subtract(29, 'day').startOf('day'), today],
     },
     {
-      label: label(translate, 'last3Months'),
-      value: [anchor.subtract(3, 'month').startOf('day'), endOfToday],
+      label: label(translate, 'last90Days'),
+      value: [anchor.subtract(89, 'day').startOf('day'), today],
     },
     {
-      label: label(translate, 'last6Months'),
-      value: [anchor.subtract(6, 'month').startOf('day'), endOfToday],
-    },
-    {
-      label: label(translate, 'last1Year'),
-      value: [anchor.subtract(1, 'year').startOf('day'), endOfToday],
+      label: label(translate, 'thisWeek'),
+      value: [startOfWeek, today],
     },
     {
       label: label(translate, 'thisMonth'),
-      value: [anchor.startOf('month'), anchor.endOf('month')],
+      value: [anchor.startOf('month'), today],
     },
     {
       label: label(translate, 'lastMonth'),
-      value: [lastMonth.startOf('month'), lastMonth.endOf('month')],
-    },
-    {
-      label: label(translate, 'thisYear'),
-      value: [anchor.startOf('year'), anchor.endOf('year')],
+      value: [lastMonth.startOf('month'), lastMonth.endOf('month').startOf('day')],
     },
   ];
 }

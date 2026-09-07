@@ -9,19 +9,36 @@ import {
   getDictDataListApi,
   setDictDataStatusApi,
 } from '#/api/system/dict-data';
+import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 import DictDataEdit from './data-edit.vue';
 
 defineOptions({ name: 'DictData' });
-
 const props = defineProps<{
   dictType: string;
 }>();
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'value', label: $t('listFilter.value') },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const open = defineModel<boolean>('open', { default: false });
 
@@ -67,6 +84,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getDictDataListApi({
+      ...buildListFilterParams(extraFilters),
       dictType: props.dictType,
       label: searchForm.label || undefined,
       page: pagination.current,
@@ -87,11 +105,13 @@ function handleTableChange(pag: any) {
 }
 
 function handleSearch() {
+  clearBatchSelection();
   pagination.current = 1;
   loadData();
 }
 
 function handleReset() {
+  resetListFilters(extraFilters);
   searchForm.label = '';
   searchForm.status = undefined;
   pagination.current = 1;
@@ -158,48 +178,64 @@ onMounted(() => {
     placement="right"
     width="min(1100px, 96vw)"
   >
-    <a-form class="dict-data-search mb-4" layout="inline">
-      <a-form-item class="dict-data-search__label" :label="$t('system.texts.dictionaryLabel')">
-        <a-input
-          v-model:value="searchForm.label"
-          allow-clear
-          :placeholder="$t('system.texts.enterADictionaryLabel')"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('system.texts.status')">
-        <a-select
-          v-model:value="searchForm.status"
-          allow-clear
-          class="dict-data-status-select"
-          :placeholder="$t('system.texts.select')"
-        >
-          <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-          <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item>
-        <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
-        <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-      </a-form-item>
-    </a-form>
-
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <span class="text-lg font-medium">{{ $t('system.texts.dictionaryEntryList') }}</span>
-      <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addEntry') }}</a-button>
+    <div class="mb-4">
+      <h1 class="text-lg font-medium">{{ $t('system.texts.dictionaryEntryList') }}</h1>
     </div>
+    <ListPageToolbar class="mb-4">
+      <template #search>
+        <a-form class="dict-data-search" layout="inline">
+          <a-form-item class="dict-data-search__label" :label="$t('system.texts.dictionaryLabel')">
+            <a-input
+              v-model:value="searchForm.label"
+              allow-clear
+              :placeholder="$t('system.texts.enterADictionaryLabel')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.status')">
+            <a-select
+              v-model:value="searchForm.status"
+              allow-clear
+              class="dict-data-status-select"
+              :placeholder="$t('system.texts.select')"
+            >
+              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+              <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item>
+            <ListMoreFilters
+              v-model="extraFilters"
+              :fields="extraFilterFields"
+              @search="handleSearch"
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-button type="primary" @click="handleSearch">
+              {{ $t('system.texts.search2') }}
+            </a-button>
+            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+          </a-form-item>
+        </a-form>
+      </template>
+      <template #actions>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="system:dict-data:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="system:dict-data:status"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        />
+        <a-button type="primary" @click="handleAdd">
+          {{ $t('system.texts.addEntry') }}
+        </a-button>
+      </template>
+    </ListPageToolbar>
 
-    <TableBatchActions
-      allow-delete
-      allow-status
-      delete-access-code="system:dict-data:delete"
-      :loading-action="batchLoadingAction"
-      :selected-count="batchSelectedRowKeys.length"
-      status-access-code="system:dict-data:status"
-      @clear="clearBatchSelection"
-      @delete="handleBatchDelete"
-      @disable="handleBatchStatus(false)"
-      @enable="handleBatchStatus(true)"
-    />
     <a-table
       class="dict-data-table"
       :columns="columns"

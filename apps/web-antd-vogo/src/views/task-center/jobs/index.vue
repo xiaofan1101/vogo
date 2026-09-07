@@ -18,17 +18,36 @@ import {
 } from '#/api/job-center';
 import { apiBaseURL } from '#/api/request';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 import { statusColor, statusText } from '../shared';
 import AlertRuleDrawer from './alert-rule-drawer.vue';
 import JobEditorDrawer from './editor-drawer.vue';
 
 defineOptions({ name: 'TaskCenterJobs' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  {
+    key: 'triggerType',
+    label: $t('listFilter.triggerType'),
+    kind: 'select',
+    options: ['cron', 'fixed_interval', 'fixed_delay', 'none'].map((value) => ({
+      label: $t(`task-center.options.trigger.${value}`),
+      value,
+    })),
+  },
+]);
 
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
@@ -113,6 +132,7 @@ async function loadData() {
   errorMessage.value = '';
   try {
     const data = await getJobsApi({
+      ...buildListFilterParams(extraFilters),
       environmentId: filters.environmentId,
       keyword: filters.keyword || undefined,
       page: pagination.current,
@@ -129,11 +149,13 @@ async function loadData() {
 }
 
 function search() {
+  clearBatchSelection();
   pagination.current = 1;
   loadData();
 }
 
 function reset() {
+  resetListFilters(extraFilters);
   filters.environmentId = undefined;
   filters.keyword = '';
   filters.status = undefined;
@@ -264,175 +286,174 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('task-center.jobs.title')"
+    :description="$t('task-center.jobs.description')"
     resource="job-center:job"
     :resources="['job-center:job', 'job-center:dependency']"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div class="p-4">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-semibold">{{ $t('task-center.jobs.title') }}</h1>
-          <p class="mt-1 text-sm text-muted-foreground">{{ $t('task-center.jobs.description') }}</p>
-        </div>
-        <a-space>
-          <a-button v-access:code="'job-center:alert:manage'" @click="alertRuleOpen = true">
-            {{ $t('task-center.jobs.alertRule') }}
-          </a-button>
-          <a-button v-access:code="'job-center:job:add'" type="primary" @click="edit()">
-            {{ $t('task-center.jobs.add') }}
-          </a-button>
-        </a-space>
-      </div>
-
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('task-center.jobs.name')">
-            <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
-          </a-form-item>
-          <a-form-item :label="$t('task-center.jobs.environment')">
-            <a-select
-              v-model:value="filters.environmentId"
-              :options="
-                environments.map((item) => ({
-                  label: `${item.name} (${item.code})`,
-                  value: item.id,
-                }))
-              "
-              allow-clear
-              style="width: 180px"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('task-center.common.status')">
-            <a-select
-              v-model:value="filters.status"
-              :options="[
-                { label: $t('task-center.status.enabled'), value: 'enabled' },
-                { label: $t('task-center.status.disabled'), value: 'disabled' },
-              ]"
-              allow-clear
-              style="width: 130px"
-            />
-          </a-form-item>
-          <a-form-item>
-            <a-space>
-              <a-button type="primary" @click="search">
-                {{ $t('task-center.common.search') }}
-              </a-button>
-              <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
+    <template #search>
+      <a-form layout="inline" @submit.prevent="search">
+        <a-form-item :label="$t('task-center.jobs.name')">
+          <a-input v-model:value="filters.keyword" allow-clear @press-enter="search" />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.jobs.environment')">
+          <a-select
+            v-model:value="filters.environmentId"
+            :options="
+              environments.map((item) => ({
+                label: `${item.name} (${item.code})`,
+                value: item.id,
+              }))
+            "
+            allow-clear
+            style="width: 180px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.common.status')">
+          <a-select
+            v-model:value="filters.status"
+            :options="[
+              { label: $t('task-center.status.enabled'), value: 'enabled' },
+              { label: $t('task-center.status.disabled'), value: 'disabled' },
+            ]"
+            allow-clear
+            style="width: 130px"
+          />
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters v-model="extraFilters" :fields="extraFilterFields" @search="search" />
+        </a-form-item>
+        <a-form-item>
+          <a-space>
+            <a-button type="primary" @click="search">
+              {{ $t('task-center.common.search') }}
+            </a-button>
+            <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
+          </a-space>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        allow-disable
+        allow-enable
+        :enable-disabled="
+          !(canManageScripts || batchSelectedRows.every((record) => !isScriptJob(record)))
+        "
+        delete-access-code="job-center:job:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="job-center:job:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
+      <a-space>
+        <a-button v-access:code="'job-center:alert:manage'" @click="alertRuleOpen = true">
+          {{ $t('task-center.jobs.alertRule') }}
+        </a-button>
+        <a-button v-access:code="'job-center:job:add'" type="primary" @click="edit()">
+          {{ $t('task-center.jobs.add') }}
+        </a-button>
+      </a-space>
+    </template>
+    <div class="px-5 pb-5">
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-      <a-card>
-        <TableBatchActions
-          allow-delete
-          allow-disable
-          :allow-enable="
-            canManageScripts || batchSelectedRows.every((record) => !isScriptJob(record))
-          "
-          delete-access-code="job-center:job:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          status-access-code="job-center:job:status"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-          @disable="handleBatchStatus(false)"
-          @enable="handleBatchStatus(true)"
-        />
-        <a-table
-          :columns="columns"
-          :data-source="jobs"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            showSizeChanger: true,
-            showTotal: (total: number) => $t('task-center.common.total', { total }),
-            total: pagination.total,
-          }"
-          :scroll="{ x: 'max-content' }"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          size="middle"
-          @change="tableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'name'">
-              <div class="font-medium">{{ record.name }}</div>
-              <div class="font-mono text-xs text-muted-foreground">{{ record.code }}</div>
-            </template>
-            <template v-else-if="column.dataIndex === 'triggerType'">
-              {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
-            </template>
-            <template v-else-if="column.dataIndex === 'schedule'">
-              <span class="font-mono text-xs">{{ scheduleText(record) }}</span>
-            </template>
-            <template v-else-if="column.dataIndex === 'handlerType'">
-              <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
-                v-access:code="'job-center:job:status'"
-                :checked="record.status === 'enabled'"
-                :request="(checked: boolean) => changeStatus(record, checked)"
-              />
-              <a-tag v-else :color="statusColor(record.status)">
-                {{ statusText(record.status) }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.dataIndex === 'nextTriggerAt'">
-              {{ record.nextTriggerAt || '-' }}
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space :size="2">
-                <a-button
-                  v-if="!isScriptJob(record) || canManageScripts"
-                  v-access:code="'job-center:job:trigger'"
-                  size="small"
-                  type="link"
-                  @click="trigger(record)"
-                >
-                  {{ $t('task-center.jobs.trigger') }}
-                </a-button>
-                <a-button
-                  v-if="!isScriptJob(record) || canManageScripts"
-                  v-access:code="'job-center:job:edit'"
-                  size="small"
-                  type="link"
-                  @click="edit(record)"
-                >
-                  {{ $t('task-center.jobs.edit') }}
-                </a-button>
-                <a-button
-                  v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
-                  v-access:code="'job-center:job:credential'"
-                  size="small"
-                  type="link"
-                  @click="showApiCredential(record)"
-                >
-                  {{ $t('task-center.jobs.apiCredential') }}
-                </a-button>
-                <a-button
-                  v-access:code="'job-center:job:delete'"
-                  danger
-                  size="small"
-                  type="link"
-                  @click="remove(record)"
-                >
-                  {{ $t('task-center.jobs.delete') }}
-                </a-button>
-              </a-space>
-            </template>
+
+      <a-table
+        :columns="columns"
+        :data-source="jobs"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('task-center.common.total', { total }),
+          total: pagination.total,
+        }"
+        :scroll="{ x: 'max-content' }"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        size="middle"
+        @change="tableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'name'">
+            <div class="font-medium">{{ record.name }}</div>
+            <div class="font-mono text-xs text-muted-foreground">{{ record.code }}</div>
           </template>
-          <template #emptyText>
-            <a-empty :description="$t('task-center.common.empty')" />
+          <template v-else-if="column.dataIndex === 'triggerType'">
+            {{ $t(`task-center.options.schedule.${record.triggerType}`) }}
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.dataIndex === 'schedule'">
+            <span class="font-mono text-xs">{{ scheduleText(record) }}</span>
+          </template>
+          <template v-else-if="column.dataIndex === 'handlerType'">
+            <a-tag>{{ $t(`task-center.options.handler.${record.handlerType}`) }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-if="record.status === 'enabled' || !isScriptJob(record) || canManageScripts"
+              v-access:code="'job-center:job:status'"
+              :checked="record.status === 'enabled'"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
+            <a-tag v-else :color="statusColor(record.status)">
+              {{ statusText(record.status) }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'nextTriggerAt'">
+            {{ record.nextTriggerAt || '-' }}
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space :size="2">
+              <a-button
+                v-if="!isScriptJob(record) || canManageScripts"
+                v-access:code="'job-center:job:trigger'"
+                size="small"
+                type="link"
+                @click="trigger(record)"
+              >
+                {{ $t('task-center.jobs.trigger') }}
+              </a-button>
+              <a-button
+                v-if="!isScriptJob(record) || canManageScripts"
+                v-access:code="'job-center:job:edit'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('task-center.jobs.edit') }}
+              </a-button>
+              <a-button
+                v-if="record.apiTriggerEnabled && (!isScriptJob(record) || canManageScripts)"
+                v-access:code="'job-center:job:credential'"
+                size="small"
+                type="link"
+                @click="showApiCredential(record)"
+              >
+                {{ $t('task-center.jobs.apiCredential') }}
+              </a-button>
+              <a-button
+                v-access:code="'job-center:job:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('task-center.jobs.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+        <template #emptyText>
+          <a-empty :description="$t('task-center.common.empty')" />
+        </template>
+      </a-table>
 
       <JobEditorDrawer
         v-model:open="editorOpen"

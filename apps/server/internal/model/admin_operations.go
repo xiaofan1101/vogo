@@ -90,10 +90,13 @@ type DeptEditInput struct {
 }
 
 type PostListInput struct {
-	Page     int
-	PageSize int
-	Name     string
-	Status   int
+	Code        string
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	Name        string
+	Status      int
 }
 
 type PostItem struct {
@@ -121,11 +124,14 @@ type PostEditInput struct {
 }
 
 type DictDataListInput struct {
-	Page     int
-	PageSize int
-	DictType string
-	Label    string
-	Status   int
+	Value       string
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	DictType    string
+	Label       string
+	Status      int
 }
 
 type DictDataItem struct {
@@ -161,11 +167,13 @@ type DictDataEditInput struct {
 }
 
 type DictTypeListInput struct {
-	Page     int
-	PageSize int
-	Name     string
-	Type     string
-	Status   int
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	Name        string
+	Type        string
+	Status      int
 }
 
 type DictTypeItem struct {
@@ -231,11 +239,14 @@ type ConfigEditInput struct {
 }
 
 type CronListInput struct {
-	Page      int
-	PageSize  int
-	Name      string
-	GroupName string
-	Status    int
+	InvokeTarget string
+	CreatedFrom  string
+	CreatedTo    string
+	Page         int
+	PageSize     int
+	Name         string
+	GroupName    string
+	Status       int
 }
 
 type CronItem struct {
@@ -271,11 +282,14 @@ type CronEditInput struct {
 }
 
 type NoticeListInput struct {
-	Page     int
-	PageSize int
-	Title    string
-	Type     int
-	Status   int
+	TargetType  string
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	Title       string
+	Type        int
+	Status      int
 }
 
 type NoticeItem struct {
@@ -309,10 +323,14 @@ type NoticeEditInput struct {
 }
 
 type RoleListInput struct {
-	Page     int
-	PageSize int
-	Name     string
-	Status   int
+	Code        string
+	DataScope   int
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	Name        string
+	Status      int
 }
 
 type RoleItem struct {
@@ -426,12 +444,18 @@ type UserInfoOutput struct {
 }
 
 type UserListInput struct {
-	Page     int
-	PageSize int
-	Username string
-	RealName string
-	DeptId   int64
-	Status   int
+	Phone       string
+	Email       string
+	RoleId      int64
+	LockedState string
+	CreatedFrom string
+	CreatedTo   string
+	Page        int
+	PageSize    int
+	Username    string
+	RealName    string
+	DeptId      int64
+	Status      int
 }
 
 type UserItem struct {
@@ -460,8 +484,9 @@ type UserItem struct {
 }
 
 type UserListOutput struct {
-	Items []UserItem
-	Total int
+	SearchableFields []string
+	Items            []UserItem
+	Total            int
 }
 
 type UserEditInput struct {

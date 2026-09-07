@@ -101,6 +101,10 @@ func loadRoleProtectionStateTx(ctx context.Context, tx gdb.TX, tenantId string, 
 
 // List 获取角色分页列表
 func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.RoleListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := bizctx.TenantID(ctx)
 
 	buildModel := func() *gdb.Model {
@@ -112,6 +116,13 @@ func (s *sRole) List(ctx context.Context, req *model.RoleListInput) (*model.Role
 		}
 		if req.Status > 0 {
 			model = model.Where("r.status", req.Status)
+		}
+		model = createdRange.apply(model, "r.created_at")
+		if req.Code != "" {
+			model = model.Where("r.code ILIKE ?", "%"+strings.TrimSpace(req.Code)+"%")
+		}
+		if req.DataScope > 0 {
+			model = model.Where("r.data_scope", req.DataScope)
 		}
 		return model
 	}

@@ -2,9 +2,27 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberBalanceLogApi, type MemberApi } from '#/api/member/member';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberBalanceLog' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'username', label: $t('system.texts.username') },
+  { key: 'bizNo', label: $t('operations.member.bizNo') },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const rows = ref<MemberApi.BalanceLogItem[]>([]);
@@ -25,6 +43,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getMemberBalanceLogApi({
+      ...buildListFilterParams(extraFilters),
       changeType: search.changeType || undefined,
       memberId: search.memberId || undefined,
       page: pagination.current,
@@ -38,6 +57,16 @@ async function loadData() {
 }
 
 onMounted(loadData);
+const initialListSearch = { ...search };
+function handleListSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(search, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
@@ -45,23 +74,24 @@ onMounted(loadData);
     <a-card :title="$t('operations.member.balanceLogTitle')">
       <a-space class="mb-4" wrap>
         <a-input
+          @press-enter="handleListSearch"
           v-model:value="search.memberId"
           :placeholder="$t('operations.member.memberId')"
           allow-clear
         />
         <a-input
+          @press-enter="handleListSearch"
           v-model:value="search.changeType"
           :placeholder="$t('operations.member.changeType')"
           allow-clear
         />
-        <a-button
-          @click="
-            pagination.current = 1;
-            loadData();
-          "
-        >
+        <ListMoreFilters
+          v-model="extraFilters"
+          :fields="extraFilterFields"
+          @search="handleListSearch"
+        /><a-button @click="handleListSearch">
           {{ $t('operations.common.search') }}
-        </a-button>
+</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
         <a-button :loading="loading" @click="loadData">
           {{ $t('operations.common.refresh') }}
         </a-button>

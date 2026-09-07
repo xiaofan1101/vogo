@@ -31,12 +31,12 @@ onMounted(loadJobs);
 
 <template>
   <BusinessDataView
+    :title="$t('task-center.alertRules.title')"
     resource="job-center:alert"
     :resources="['job-center:alert', 'job-center:alert-event']"
     @restored="loadJobs"
   >
-    <div class="p-4">
-      <h1 class="mb-4 text-xl font-semibold">{{ $t('task-center.alertRules.title') }}</h1>
+    <div class="px-5 py-4">
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
       <a-card :loading="loading" class="mb-4">
         <AlertRulesPanel :jobs="jobs" />

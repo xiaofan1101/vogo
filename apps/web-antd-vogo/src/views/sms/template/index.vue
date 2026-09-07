@@ -13,13 +13,31 @@ import {
   type SmsApi,
 } from '#/api/sms';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'SmsTemplate' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'signature', label: $t('operations.sms.signature') },
+  { key: 'providerTemplateId', label: $t('operations.sms.providerTemplateId') },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const saving = ref(false);
@@ -71,6 +89,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getSmsTemplateListApi({
+      ...buildListFilterParams(extraFilters),
       ...search,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -174,39 +193,55 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+const initialListSearch = { ...search };
+function handleListSearch() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(search, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
-  <BusinessDataView resource="sms:template" @restored="loadData" @change="handleDataViewChange">
-    <div v-access:code="'sms:template:list'" class="p-4">
-      <a-card :title="$t('operations.sms.templateTitle')">
-        <div class="mb-4 flex flex-wrap justify-between gap-3">
-          <a-space>
-            <a-input
-              v-model:value="search.keyword"
-              :placeholder="$t('operations.common.keyword')"
-              allow-clear
-            /><a-select
-              v-model:value="search.status"
-              :placeholder="$t('operations.common.status')"
-              allow-clear
-              style="width: 120px"
-            >
-              <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
-                {{ $t('operations.common.disabled') }}
-              </a-select-option>
-</a-select><a-button
-              @click="
-                pagination.current = 1;
-                loadData();
-              "
-            >
-              {{ $t('operations.common.search') }}
-            </a-button>
-</a-space><a-button v-access:code="'sms:template:manage'" type="primary" @click="edit()">
-            {{ $t('operations.common.add') }}
-          </a-button>
-        </div>
+  <BusinessDataView
+    :title="$t('operations.sms.templateTitle')"
+    resource="sms:template"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <template #search>
+      <div v-access:code="'sms:template:list'" class="flex flex-wrap items-center gap-2">
+        <a-space>
+          <a-input
+            @press-enter="handleListSearch"
+            v-model:value="search.keyword"
+            :placeholder="$t('operations.common.keyword')"
+            allow-clear
+          /><a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('operations.common.enabled') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.common.disabled') }}
+            </a-select-option>
+</a-select><ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleListSearch"
+          /><a-button @click="handleListSearch">
+            {{ $t('operations.common.search') }}
+</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+        </a-space>
+      </div>
+    </template>
+    <template #actions>
+      <div v-access:code="'sms:template:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
           allow-status
@@ -219,58 +254,65 @@ function handleDataViewChange() {
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="rows"
-          :loading="loading"
-          :pagination="pagination"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          @change="
-            (page: any) => {
-              pagination.current = page.current || 1;
-              loadData();
-            }
-          "
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'sms:template:manage'"
-                :checked="record.status === 1"
-                :request="(checked: boolean) => toggle(record, checked)"
-              />
-</template><template v-else-if="column.key === 'action'">
-              <a-space>
-                <a-button
-                  v-access:code="'sms:send'"
-                  size="small"
-                  type="link"
-                  @click="prepareSend(record)"
-                >
-                  {{ $t('operations.sms.previewSend') }}
-</a-button><a-button
-                  v-access:code="'sms:template:manage'"
-                  size="small"
-                  type="link"
-                  @click="edit(record)"
-                >
-                  {{ $t('operations.common.edit') }}
-</a-button><a-button
-                  v-access:code="'sms:template:manage'"
-                  danger
-                  size="small"
-                  type="link"
-                  @click="remove(record)"
-                >
-                  {{ $t('operations.common.delete') }}
-                </a-button>
-              </a-space>
-            </template>
+        <a-button v-access:code="'sms:template:manage'" type="primary" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </a-button>
+      </div>
+    </template>
+    <div v-access:code="'sms:template:list'" class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-access:code="'sms:template:manage'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => toggle(record, checked)"
+            />
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button
+                v-access:code="'sms:send'"
+                size="small"
+                type="link"
+                @click="prepareSend(record)"
+              >
+                {{ $t('operations.sms.previewSend') }}
+</a-button><a-button
+                v-access:code="'sms:template:manage'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+</a-button><a-button
+                v-access:code="'sms:template:manage'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+
       <a-modal
         v-model:open="open"
         :confirm-loading="saving"

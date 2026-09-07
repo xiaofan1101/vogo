@@ -869,6 +869,10 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 }
 
 func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput) (*model.MemberLevelListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	buildModel := func() *gdb.Model {
 		model := dao.TenantMemberLevel.Ctx(ctx).Where(do.TenantMemberLevel{TenantId: tenantId})
@@ -879,6 +883,7 @@ func (s *sMember) LevelList(ctx context.Context, req *model.MemberLevelListInput
 		if req.Status >= 0 {
 			model = model.Where("status", req.Status)
 		}
+		model = createdRange.apply(model, "created_at")
 		return model
 	}
 	total, err := buildModel().Count()
@@ -1064,6 +1069,10 @@ func memberAdjustPointsUpdateSQL() string {
 }
 
 func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogListInput) (*model.MemberPointsLogListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	buildModel := func() *gdb.Model {
 		model := dao.TenantMemberPointsLog.Ctx(ctx).
@@ -1072,6 +1081,16 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 			Where("l.tenant_id", tenantId)
 		if req.MemberId > 0 {
 			model = model.Where("l.member_id", req.MemberId)
+		}
+		model = createdRange.apply(model, "l.created_at")
+		if req.Username != "" {
+			model = model.Where("m.username ILIKE ?", "%"+strings.TrimSpace(req.Username)+"%")
+		}
+		if req.ChangeType != "" {
+			model = model.Where("l.change_type", strings.TrimSpace(req.ChangeType))
+		}
+		if req.Reason != "" {
+			model = model.Where("l.reason ILIKE ?", "%"+strings.TrimSpace(req.Reason)+"%")
 		}
 		return model
 	}
@@ -1095,6 +1114,10 @@ func (s *sMember) PointsLogList(ctx context.Context, req *model.MemberPointsLogL
 }
 
 func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogListInput) (*model.MemberLoginLogListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	buildModel := func() *gdb.Model {
 		model := dao.TenantMemberLoginLog.Ctx(ctx).Where(do.TenantMemberLoginLog{TenantId: tenantId})
@@ -1103,6 +1126,10 @@ func (s *sMember) LoginLogList(ctx context.Context, req *model.MemberLoginLogLis
 		}
 		if req.Success != "" {
 			model = model.Where("success", req.Success == "true" || req.Success == "1")
+		}
+		model = createdRange.apply(model, "created_at")
+		if req.Ip != "" {
+			model = model.Where("ip ILIKE ?", "%"+strings.TrimSpace(req.Ip)+"%")
 		}
 		return model
 	}

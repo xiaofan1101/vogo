@@ -23,6 +23,14 @@ assert_not_contains() {
   [[ "$haystack" != *"$needle"* ]] || fail "expected output not to contain: $needle"
 }
 
+assert_before() {
+  local output="$1" first="$2" second="$3"
+  assert_contains "$output" "$first"
+  assert_contains "$output" "$second"
+  local after_first="${output#*"$first"}"
+  assert_contains "$after_first" "$second"
+}
+
 bash -n "$VOGO_SCRIPT"
 grep -q 'if ! is_running "$component"; then' "$VOGO_SCRIPT" || fail "stop must verify the PID still belongs to the managed component"
 grep -q '^/.dev/$' "$REPO_ROOT/.gitignore" || fail "development build and runtime artifacts must be ignored"
@@ -79,12 +87,16 @@ assert_contains "$run_output" "build development Server"
 assert_contains "$run_output" "$dev_fixture/dev/server/vogo-server"
 assert_contains "$run_output" "pack development Agent resources: task"
 assert_contains "$run_output" "build development Agent template: task"
-assert_contains "$run_output" "$dev_fixture/dev/templates/vogo-agent-task-"
+assert_contains "$run_output" "$dev_fixture/dev/.build-dry-run/templates/vogo-agent-task-"
 assert_contains "$run_output" "append development Agent bootstrap: task"
 assert_contains "$run_output" "$dev_fixture/dev/agents/vogo-agent-task"
 assert_contains "$run_output" "start server"
 assert_contains "$run_output" "GF_GMODE=develop"
 assert_contains "$run_output" "start agent-vogo-agent-task"
+assert_before "$run_output" "verify development Agent: task" "stop agent-vogo-agent-task"
+assert_before "$run_output" "stop agent-vogo-agent-task" "stop server"
+assert_before "$run_output" "stop server" "activate development Server"
+assert_before "$run_output" "activate development Server" "start server"
 assert_not_contains "$run_output" "gf run"
 assert_not_contains "$run_output" "start frontend"
 assert_not_contains "$run_output" "dev:antd-vogo"
@@ -96,6 +108,7 @@ run_alias_output="$(VOGO_DEV_DIR="$dev_fixture/dev" VOGO_DEV_PKI_DIR="$dev_fixtu
 assert_contains "$run_alias_output" "build development frontend"
 assert_contains "$run_alias_output" "start server"
 assert_contains "$run_alias_output" "start agent-vogo-agent-task"
+assert_before "$run_alias_output" "stop server" "start server"
 grep -q 'VOGO_AGENT_BEARER_TOKEN is not accepted' "$VOGO_SCRIPT" || fail "launcher must not leak an ambient Agent token to Server or frontend"
 
 status_output="$(VOGO_DEV_DIR="$dev_fixture/dev" "$VOGO_SCRIPT" --dry-run status)"
@@ -139,6 +152,17 @@ if ps -p $$ -o command= >/dev/null 2>&1; then
   assert_contains "$managed_status" "agent-vogo-agent-task"
   server_pid="$(<"$managed_fixture/dev/runtime/pids/server.pid")"
   task_agent_pid="$(<"$managed_fixture/dev/runtime/pids/agent-vogo-agent-task.pid")"
+  VOGO_DEV_DIR="$managed_fixture/dev" VOGO_DEV_PKI_DIR="$managed_fixture/pki" \
+    VOGO_DEV_SKIP_BUILD=1 VOGO_DEV_SKIP_HEALTHCHECK=1 \
+    VOGO_SERVER_CONFIG="$managed_fixture/server-config" \
+    "$VOGO_SCRIPT" >/dev/null
+  for managed_pid in "$server_pid" "$task_agent_pid"; do
+    kill -0 "$managed_pid" 2>/dev/null && fail "restart left the old managed process running: $managed_pid"
+  done
+  [[ "$(<"$managed_fixture/dev/runtime/pids/server.pid")" != "$server_pid" ]] || fail "restart did not replace Server PID"
+  [[ "$(<"$managed_fixture/dev/runtime/pids/agent-vogo-agent-task.pid")" != "$task_agent_pid" ]] || fail "restart did not replace Agent PID"
+  server_pid="$(<"$managed_fixture/dev/runtime/pids/server.pid")"
+  task_agent_pid="$(<"$managed_fixture/dev/runtime/pids/agent-vogo-agent-task.pid")"
   VOGO_DEV_DIR="$managed_fixture/dev" "$VOGO_SCRIPT" stop >/dev/null
   for managed_pid in "$server_pid" "$task_agent_pid"; do
     kill -0 "$managed_pid" 2>/dev/null && fail "stop left a managed process running: $managed_pid"
@@ -167,4 +191,5 @@ if "$VOGO_SCRIPT" --dry-run unsupported >/dev/null 2>&1; then
   fail "unsupported command should fail"
 fi
 
+bash "$SCRIPT_DIR/vogo_restart_test.sh"
 printf 'PASS: scripts/vogo/vogo.sh contract\n'

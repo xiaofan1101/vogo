@@ -549,8 +549,12 @@ onBeforeRouteLeave((_to, _from, next) => {
 </script>
 
 <template>
-  <BusinessDataView resource="system:config" @restored="loadData">
-    <div class="system-config-page p-4">
+  <BusinessDataView
+    :title="$t('navigation.ConfigManagement')"
+    resource="system:config"
+    @restored="loadData"
+  >
+    <div class="system-config-page px-5 py-4">
       <a-alert
         class="mb-3"
         :message="

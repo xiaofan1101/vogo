@@ -16,12 +16,28 @@ import {
   setMemberNoticeStatusApi,
 } from '#/api/member/member';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberNotice' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const saving = ref(false);
@@ -97,6 +113,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getMemberNoticeListApi({
+      ...buildListFilterParams(extraFilters),
       ...search,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -197,54 +214,69 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+const initialListSearch = { ...search };
+function handleListSearch() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(search, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
-  <BusinessDataView resource="member:notice" @restored="loadData" @change="handleDataViewChange">
-    <div v-access:code="'member:notice:list'" class="p-4">
-      <a-card :title="$t('operations.member.noticeManagementTitle')">
-        <div class="mb-4 flex flex-wrap justify-between gap-3">
-          <a-space wrap>
-            <a-input
-              v-model:value="search.keyword"
-              :placeholder="$t('operations.common.keyword')"
-              allow-clear
-            />
-            <a-select
-              v-model:value="search.targetType"
-              :placeholder="$t('operations.member.targetType')"
-              allow-clear
-              style="width: 140px"
-            >
-              <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option><a-select-option value="groups">
-                {{ $t('operations.member.targetGroups') }}
+  <BusinessDataView
+    :title="$t('operations.member.noticeManagementTitle')"
+    resource="member:notice"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <template #search>
+      <div v-access:code="'member:notice:list'" class="flex flex-wrap items-center gap-2">
+        <a-space wrap>
+          <a-input
+            @press-enter="handleListSearch"
+            v-model:value="search.keyword"
+            :placeholder="$t('operations.common.keyword')"
+            allow-clear
+          />
+          <a-select
+            v-model:value="search.targetType"
+            :placeholder="$t('operations.member.targetType')"
+            allow-clear
+            style="width: 140px"
+          >
+            <a-select-option value="all">{{ $t('operations.member.targetAll') }}</a-select-option><a-select-option value="groups">
+              {{ $t('operations.member.targetGroups') }}
 </a-select-option><a-select-option value="members">
-                {{ $t('operations.member.targetMembers') }}
-              </a-select-option>
-            </a-select>
-            <a-select
-              v-model:value="search.status"
-              :placeholder="$t('operations.common.status')"
-              allow-clear
-              style="width: 120px"
-            >
-              <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option><a-select-option :value="2">
-                {{ $t('operations.member.draft') }}
-              </a-select-option>
-            </a-select>
-            <a-button
-              @click="
-                pagination.current = 1;
-                loadData();
-              "
-            >
-              {{ $t('operations.common.search') }}
-            </a-button>
-          </a-space>
-          <a-button v-access:code="'member:notice:add'" type="primary" @click="edit()">
-            {{ $t('operations.common.add') }}
-          </a-button>
-        </div>
+              {{ $t('operations.member.targetMembers') }}
+            </a-select-option>
+          </a-select>
+          <a-select
+            v-model:value="search.status"
+            :placeholder="$t('operations.common.status')"
+            allow-clear
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('operations.member.published') }}</a-select-option><a-select-option :value="2">
+              {{ $t('operations.member.draft') }}
+            </a-select-option>
+          </a-select>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleListSearch"
+          /><a-button @click="handleListSearch">
+            {{ $t('operations.common.search') }}
+</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+        </a-space>
+      </div>
+    </template>
+    <template #actions>
+      <div v-access:code="'member:notice:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
           delete-access-code="member:notice:delete"
@@ -253,76 +285,81 @@ function handleDataViewChange() {
           @clear="clearBatchSelection"
           @delete="handleBatchDelete"
         />
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="rows"
-          :loading="loading"
-          :pagination="pagination"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          @change="
-            (page: any) => {
-              pagination.current = page.current || 1;
-              loadData();
-            }
-          "
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'targetType'">
-              {{ $t(`operations.member.target_${record.targetType}`) }}
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <a-tag :color="record.status === 1 ? 'green' : 'default'">
+        <a-button v-access:code="'member:notice:add'" type="primary" @click="edit()">
+          {{ $t('operations.common.add') }}
+        </a-button>
+      </div>
+    </template>
+    <div v-access:code="'member:notice:list'" class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'targetType'">
+            {{ $t(`operations.member.target_${record.targetType}`) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-tag :color="record.status === 1 ? 'green' : 'default'">
+              {{
+                record.status === 1
+                  ? $t('operations.member.published')
+                  : $t('operations.member.draft')
+              }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space wrap>
+              <a-button size="small" type="link" @click="showPreview(record)">
+                {{ $t('operations.common.preview') }}
+              </a-button>
+              <a-button size="small" type="link" @click="showRecipients(record)">
+                {{ $t('operations.member.recipients') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:notice:edit'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+              </a-button>
+              <a-button
+                v-access:code="'member:notice:publish'"
+                size="small"
+                type="link"
+                @click="changeStatus(record, record.status === 1 ? 2 : 1)"
+              >
                 {{
                   record.status === 1
-                    ? $t('operations.member.published')
-                    : $t('operations.member.draft')
+                    ? $t('operations.member.unpublish')
+                    : $t('operations.member.publish')
                 }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space wrap>
-                <a-button size="small" type="link" @click="showPreview(record)">
-                  {{ $t('operations.common.preview') }}
-                </a-button>
-                <a-button size="small" type="link" @click="showRecipients(record)">
-                  {{ $t('operations.member.recipients') }}
-                </a-button>
-                <a-button
-                  v-access:code="'member:notice:edit'"
-                  size="small"
-                  type="link"
-                  @click="edit(record)"
-                >
-                  {{ $t('operations.common.edit') }}
-                </a-button>
-                <a-button
-                  v-access:code="'member:notice:publish'"
-                  size="small"
-                  type="link"
-                  @click="changeStatus(record, record.status === 1 ? 2 : 1)"
-                >
-                  {{
-                    record.status === 1
-                      ? $t('operations.member.unpublish')
-                      : $t('operations.member.publish')
-                  }}
-                </a-button>
-                <a-button
-                  v-access:code="'member:notice:delete'"
-                  danger
-                  size="small"
-                  type="link"
-                  @click="remove(record)"
-                >
-                  {{ $t('operations.common.delete') }}
-                </a-button>
-              </a-space>
-            </template>
+              </a-button>
+              <a-button
+                v-access:code="'member:notice:delete'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
           </template>
-        </a-table>
-      </a-card>
+        </template>
+      </a-table>
 
       <a-modal
         v-model:open="open"

@@ -172,11 +172,23 @@ func (s *sUser) List(ctx context.Context, req *model.UserListInput) (*model.User
 }
 
 func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *model.UserListInput) (*model.UserListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateUserSearchFields(fieldPermissions, req); err != nil {
+		return nil, err
+	}
+	searchNow := time.Now()
 	buildModel := func() *gdb.Model {
 		model := dao.AdminUser.Ctx(ctx).TX(tx).
 			As("u").
@@ -193,6 +205,25 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		}
 		if req.Status > 0 {
 			model = model.Where("u.status", req.Status)
+		}
+		model = createdRange.apply(model, "u.created_at")
+		if req.Phone != "" {
+			model = model.Where("u.phone ILIKE ?", "%"+strings.TrimSpace(req.Phone)+"%")
+		}
+		if req.Email != "" {
+			model = model.Where("u.email ILIKE ?", "%"+strings.TrimSpace(req.Email)+"%")
+		}
+		if req.RoleId > 0 {
+			roles := dao.AdminUserRole.Ctx(ctx).TX(tx).As("ur").Fields("ur.user_id").
+				InnerJoin("admin_role role_filter", "role_filter.id = ur.role_id AND role_filter.tenant_id = ur.tenant_id AND role_filter.deleted_at IS NULL").
+				Where("ur.tenant_id", tenantId).Where("ur.role_id", req.RoleId)
+			model = model.WhereIn("u.id", roles)
+		}
+		if req.LockedState == "locked" {
+			model = model.WhereGT("u.locked_until", searchNow)
+		}
+		if req.LockedState == "unlocked" {
+			model = model.Where("(u.locked_until IS NULL OR u.locked_until <= ?)", searchNow)
 		}
 		return applyDataScopeModelCondition(model, dataScopeColumns{
 			Alias:        "u",
@@ -232,10 +263,6 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
-		return nil, err
-	}
-	fieldPermissions, err := Role().CurrentFieldPermissions(ctx)
-	if err != nil {
 		return nil, err
 	}
 	superRoleId, err := platformSuperAdminRoleId(ctx, tenantId, false)
@@ -308,7 +335,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		return nil, err
 	}
 
-	return &model.UserListOutput{Items: result, Total: total}, nil
+	return &model.UserListOutput{SearchableFields: userSearchableFields(fieldPermissions), Items: result, Total: total}, nil
 }
 
 func formatOptionalGTime(value *gtime.Time) string {
@@ -366,6 +393,7 @@ func (s *sUser) exportCSVPage(ctx context.Context, input model.UserCSVExportInpu
 		}
 		var err error
 		result, err = s.listTx(ctx, tx, tenantId, &model.UserListInput{
+			Phone: input.Phone, Email: input.Email, RoleId: input.RoleId, LockedState: input.LockedState, CreatedFrom: input.CreatedFrom, CreatedTo: input.CreatedTo,
 			Page: page, PageSize: 100, Username: input.Username, RealName: input.RealName,
 			DeptId: input.DeptId, Status: input.Status,
 		})

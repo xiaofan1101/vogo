@@ -13,9 +13,20 @@ import {
   type TenantBackupApi,
 } from '#/api/platform/backup';
 import { getTenantListApi, type TenantApi } from '#/api/tenant/tenant';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantBackup' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'type', label: $t('listFilter.backupType') },
+]);
 
 const loading = ref(false);
 const items = ref<TenantBackupApi.Item[]>([]);
@@ -84,6 +95,7 @@ async function loadData() {
   loading.value = true;
   try {
     const res = await getTenantBackupListApi({
+      ...buildListFilterParams(extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
       status: filters.status,
@@ -102,6 +114,7 @@ function handleSearch() {
 }
 
 function handleReset() {
+  resetListFilters(extraFilters);
   filters.status = undefined;
   filters.tenantId = undefined;
   handleSearch();
@@ -168,7 +181,7 @@ onMounted(async () => {
 <template>
   <div class="p-4">
     <a-card class="mb-4">
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleSearch">
         <a-form-item :label="$t('tenant.common.tenant')">
           <a-select
             v-model:value="filters.tenantId"
@@ -192,6 +205,13 @@ onMounted(async () => {
             <a-select-option value="success">{{ $t('tenant.common.success') }}</a-select-option>
             <a-select-option value="failed">{{ $t('tenant.common.failed') }}</a-select-option>
           </a-select>
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleSearch"
+          />
         </a-form-item>
         <a-form-item>
           <a-button type="primary" @click="handleSearch">{{ $t('tenant.common.query') }}</a-button>

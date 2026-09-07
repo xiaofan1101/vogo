@@ -242,113 +242,112 @@ function handleDataViewChange() {
 </script>
 
 <template>
-  <BusinessDataView resource="dev:gen" @restored="loadData" @change="handleDataViewChange">
-    <div class="p-4">
+  <BusinessDataView
+    :title="$t('dev.texts.codeGeneration')"
+    resource="dev:gen"
+    @restored="loadData"
+    @change="handleDataViewChange"
+  >
+    <template #search>
+      <a-form layout="inline">
+        <a-form-item :label="$t('dev.texts.generationType')">
+          <a-select
+            v-model:value="searchForm.genType"
+            :options="selects.genTypes"
+            allow-clear
+            :placeholder="$t('dev.texts.select')"
+            style="width: 160px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('dev.texts.entityName')">
+          <a-input
+            v-model:value="searchForm.varName"
+            allow-clear
+            :placeholder="$t('dev.texts.enterAnEntityName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('dev.texts.generationStatus')">
+          <a-select
+            v-model:value="searchForm.genStatus"
+            allow-clear
+            :placeholder="$t('dev.texts.select')"
+            style="width: 120px"
+          >
+            <a-select-option :value="-1">{{ $t('dev.texts.all') }}</a-select-option>
+            <a-select-option :value="0">{{ $t('dev.texts.notGenerated') }}</a-select-option>
+            <a-select-option :value="1">{{ $t('dev.texts.generated') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleSearch">{{ $t('dev.texts.search') }}</a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('dev.texts.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="dev:gen:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
+      <a-space>
+        <a-button @click="router.push('/dev/gen/visual')">
+          {{ $t('dev.texts.visualGenerator') }}
+        </a-button>
+        <a-button type="primary" @click="openCreateModal">
+          {{ $t('dev.texts.generateNow') }}
+        </a-button>
+      </a-space>
+    </template>
+    <div class="px-5 pb-5">
       <!-- Search filters -->
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('dev.texts.generationType')">
-            <a-select
-              v-model:value="searchForm.genType"
-              :options="selects.genTypes"
-              allow-clear
-              :placeholder="$t('dev.texts.select')"
-              style="width: 160px"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('dev.texts.entityName')">
-            <a-input
-              v-model:value="searchForm.varName"
-              allow-clear
-              :placeholder="$t('dev.texts.enterAnEntityName')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('dev.texts.generationStatus')">
-            <a-select
-              v-model:value="searchForm.genStatus"
-              allow-clear
-              :placeholder="$t('dev.texts.select')"
-              style="width: 120px"
-            >
-              <a-select-option :value="-1">{{ $t('dev.texts.all') }}</a-select-option>
-              <a-select-option :value="0">{{ $t('dev.texts.notGenerated') }}</a-select-option>
-              <a-select-option :value="1">{{ $t('dev.texts.generated') }}</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">{{ $t('dev.texts.search') }}</a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('dev.texts.reset') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
 
       <!-- Actions and generator records -->
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('dev.texts.codeGeneration') }}</span>
-          <a-space>
-            <a-button @click="router.push('/dev/gen/visual')">
-              {{ $t('dev.texts.visualGenerator') }}
-            </a-button>
-            <a-button type="primary" @click="openCreateModal">
-              {{ $t('dev.texts.generateNow') }}
-            </a-button>
-          </a-space>
-        </div>
-        <TableBatchActions
-          allow-delete
-          delete-access-code="dev:gen:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-        />
-        <a-table
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-            showTotal: (total: number) => $t('dev.texts.arg0Items', { arg0: total }),
-          }"
-          :row-selection="batchRowSelection"
-          :scroll="{ x: 1100 }"
-          row-key="id"
-          size="middle"
-          @change="handleTableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <!-- Generation type -->
-            <template v-if="column.dataIndex === 'genType'">
-              <a-tag color="blue">{{ getGenTypeLabel(record.genType) }}</a-tag>
-            </template>
-            <!-- Generation status -->
-            <template v-else-if="column.dataIndex === 'genStatus'">
-              <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
-                {{
-                  record.genStatus === 1 ? $t('dev.texts.generated') : $t('dev.texts.notGenerated')
-                }}
-              </a-tag>
-            </template>
-            <!-- Row actions -->
-            <template v-else-if="column.key === 'action'">
-              <a-button
-                size="small"
-                type="link"
-                @click="router.push(`/dev/gen/config/${record.id}`)"
-              >
-                {{ $t('dev.texts.generationConfiguration') }}
-              </a-button>
-              <a-button danger size="small" type="link" @click="handleDelete(record)">
-                {{ $t('dev.texts.delete') }}
-              </a-button>
-            </template>
+
+      <a-table
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('dev.texts.arg0Items', { arg0: total }),
+        }"
+        :row-selection="batchRowSelection"
+        :scroll="{ x: 1100 }"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <!-- Generation type -->
+          <template v-if="column.dataIndex === 'genType'">
+            <a-tag color="blue">{{ getGenTypeLabel(record.genType) }}</a-tag>
           </template>
-        </a-table>
-      </a-card>
+          <!-- Generation status -->
+          <template v-else-if="column.dataIndex === 'genStatus'">
+            <a-tag :color="record.genStatus === 1 ? 'green' : 'default'">
+              {{
+                record.genStatus === 1 ? $t('dev.texts.generated') : $t('dev.texts.notGenerated')
+              }}
+            </a-tag>
+          </template>
+          <!-- Row actions -->
+          <template v-else-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="router.push(`/dev/gen/config/${record.id}`)">
+              {{ $t('dev.texts.generationConfiguration') }}
+            </a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+              {{ $t('dev.texts.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
 
       <!-- Generate-now modal -->
       <a-modal

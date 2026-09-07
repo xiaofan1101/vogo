@@ -4719,6 +4719,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -4923,6 +4931,14 @@
       },
       "admin.content.CmsBlockListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -5109,6 +5125,14 @@
       },
       "admin.content.CmsCategoryListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -5598,6 +5622,14 @@
       },
       "admin.content.CmsPageListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -8182,7 +8214,19 @@
       },
       "admin.member.TenantMemberBalanceLogListReq": {
         "properties": {
+          "bizNo": {
+            "maxLength": 200,
+            "type": "string"
+          },
           "changeType": {
+            "type": "string"
+          },
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
             "type": "string"
           },
           "memberId": {
@@ -8201,6 +8245,10 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "username": {
+            "maxLength": 200,
+            "type": "string"
           }
         },
         "type": "object"
@@ -8278,6 +8326,14 @@
       "admin.member.TenantMemberCheckinListReq": {
         "properties": {
           "beginDate": {
+            "type": "string"
+          },
+          "createdFrom": {
+            "description": "签到时间下界（含），带时区的 RFC3339 时间戳",
+            "type": "string"
+          },
+          "createdTo": {
+            "description": "签到时间上界（不含），带时区的 RFC3339 时间戳",
             "type": "string"
           },
           "endDate": {
@@ -8476,6 +8532,14 @@
       },
       "admin.member.TenantMemberGroupListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -8814,6 +8878,14 @@
       },
       "admin.member.TenantMemberLevelListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -8961,6 +9033,18 @@
       },
       "admin.member.TenantMemberLoginLogListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "ip": {
+            "maxLength": 200,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -9263,6 +9347,14 @@
       },
       "admin.member.TenantMemberNoticeListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -9511,6 +9603,18 @@
       },
       "admin.member.TenantMemberPointsLogListReq": {
         "properties": {
+          "changeType": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "memberId": {
             "format": "int64",
             "type": "integer"
@@ -9527,6 +9631,14 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "reason": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "type": "string"
           }
         },
         "type": "object"
@@ -10100,7 +10212,19 @@
       },
       "admin.monitor.CronListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "groupName": {
+            "type": "string"
+          },
+          "invokeTarget": {
+            "maxLength": 200,
             "type": "string"
           },
           "name": {
@@ -11670,6 +11794,14 @@
       },
       "admin.sms.LogListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -11684,6 +11816,10 @@
             "type": "integer"
           },
           "phone": {
+            "type": "string"
+          },
+          "requestId": {
+            "maxLength": 200,
             "type": "string"
           },
           "status": {
@@ -11849,6 +11985,14 @@
       },
       "admin.sms.TemplateListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -11864,6 +12008,14 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "providerTemplateId": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "signature": {
+            "maxLength": 200,
+            "type": "string"
           },
           "status": {
             "format": "int32",
@@ -12027,6 +12179,18 @@
       },
       "admin.sms.VariableListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "example": {
+            "maxLength": 200,
+            "type": "string"
+          },
           "keyword": {
             "type": "string"
           },
@@ -12993,6 +13157,14 @@
       },
       "admin.system.DictDataListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "dictType": {
             "type": "string"
           },
@@ -13015,6 +13187,10 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "value": {
+            "maxLength": 200,
+            "type": "string"
           }
         },
         "type": "object"
@@ -13162,6 +13338,14 @@
       },
       "admin.system.DictTypeListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -14040,6 +14224,14 @@
       },
       "admin.system.NoticeListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -14056,6 +14248,13 @@
           "status": {
             "format": "int32",
             "type": "integer"
+          },
+          "targetType": {
+            "enum": [
+              "all",
+              "users"
+            ],
+            "type": "string"
           },
           "title": {
             "type": "string"
@@ -14243,6 +14442,18 @@
       },
       "admin.system.PostListReq": {
         "properties": {
+          "code": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -14665,6 +14876,29 @@
       },
       "admin.system.RoleListReq": {
         "properties": {
+          "code": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "dataScope": {
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -15011,9 +15245,28 @@
       },
       "admin.system.UserListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
           "deptId": {
             "format": "int64",
             "type": "integer"
+          },
+          "email": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lockedState": {
+            "enum": [
+              "locked",
+              "unlocked"
+            ],
+            "type": "string"
           },
           "page": {
             "default": 1,
@@ -15028,8 +15281,17 @@
             "minimum": 1,
             "type": "integer"
           },
+          "phone": {
+            "maxLength": 200,
+            "type": "string"
+          },
           "realName": {
             "type": "string"
+          },
+          "roleId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "status": {
             "format": "int32",
@@ -15046,6 +15308,12 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/admin.system.UserItem"
+            },
+            "type": "array"
+          },
+          "searchableFields": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -20529,6 +20797,24 @@
         "parameters": [
           {
             "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -20943,6 +21229,24 @@
         "parameters": [
           {
             "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -21346,6 +21650,24 @@
       "get": {
         "operationId": "CmsCategoryList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -22648,6 +22970,24 @@
       "get": {
         "operationId": "CmsPageList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -27000,6 +27340,33 @@
         "parameters": [
           {
             "in": "query",
+            "name": "invokeTarget",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -28742,6 +29109,33 @@
         "parameters": [
           {
             "in": "query",
+            "name": "value",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -29235,6 +29629,24 @@
       "get": {
         "operationId": "DictTypeList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -32977,6 +33389,42 @@
         "parameters": [
           {
             "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bizNo",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -33189,6 +33637,24 @@
       "get": {
         "operationId": "TenantMemberCheckinList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "签到时间下界（含），带时区的 RFC3339 时间戳",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "签到时间上界（不含），带时区的 RFC3339 时间戳",
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -33593,6 +34059,24 @@
       "get": {
         "operationId": "TenantMemberGroupList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -34265,6 +34749,24 @@
         "parameters": [
           {
             "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -34620,6 +35122,33 @@
       "get": {
         "operationId": "TenantMemberLoginLogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "ip",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -35189,6 +35718,24 @@
         "parameters": [
           {
             "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -35624,6 +36171,51 @@
       "get": {
         "operationId": "TenantMemberPointsLogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "username",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "changeType",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -38718,6 +39310,36 @@
       "get": {
         "operationId": "NoticeList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "targetType",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "users"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -45270,6 +45892,33 @@
         "parameters": [
           {
             "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -46139,6 +46788,49 @@
         "parameters": [
           {
             "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataScope",
+            "required": false,
+            "schema": {
+              "enum": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ],
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -46443,6 +47135,33 @@
       "get": {
         "operationId": "LogList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "requestId",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -46848,6 +47567,42 @@
         "parameters": [
           {
             "in": "query",
+            "name": "signature",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "providerTemplateId",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -47242,6 +47997,33 @@
       "get": {
         "operationId": "VariableList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "example",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",
@@ -48195,6 +48977,64 @@
       "get": {
         "operationId": "UserList",
         "parameters": [
+          {
+            "in": "query",
+            "name": "phone",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "roleId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lockedState",
+            "required": false,
+            "schema": {
+              "enum": [
+                "locked",
+                "unlocked"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
           {
             "in": "query",
             "name": "page",

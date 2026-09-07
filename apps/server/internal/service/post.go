@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 
@@ -23,6 +24,10 @@ func Post() *sPost {
 
 // List 获取岗位分页列表
 func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.PostListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	buildModel := func() *gdb.Model {
 		model := dao.AdminPost.Ctx(ctx).Where(do.AdminPost{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -30,6 +35,10 @@ func (s *sPost) List(ctx context.Context, req *model.PostListInput) (*model.Post
 		}
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
+		}
+		model = createdRange.apply(model, "created_at")
+		if req.Code != "" {
+			model = model.Where("code ILIKE ?", "%"+strings.TrimSpace(req.Code)+"%")
 		}
 		return model
 	}

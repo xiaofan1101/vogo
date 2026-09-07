@@ -2,8 +2,9 @@
 
 `scripts/vogo/vogo.sh` 是 Server、`web-antd-vogo` 和 Agent 的统一构建、启动与停止入口。脚本只管理自己在
 `.dev/runtime/pids` 记录的进程，不扫描或终止其他 Vogo/Go/Node 进程。无参数或 `run`
-会编译前端，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent，
-然后从仓库根目录 `.dev` 统一启动。`build` 和 `package` 仍是生产构建，产物输出到
+会重新编译前端，通过 GoFrame 将静态资源嵌入编译后的 Server，同时编译当前平台的全部可执行 Agent。
+全部编译成功后，自动停止正在运行的托管 Agent 和 Server，替换程序并从仓库根目录 `.dev` 重新启动；
+不需要先执行 `stop`。`build` 和 `package` 仍是生产构建，产物输出到
 `dist/vogo`。
 
 Server 上的管理后台入口为 `/admin/`。根地址 `/` 优先展示
@@ -23,7 +24,7 @@ GET/HEAD 请求会临时重定向到 `/admin/`，避免空目录返回 Forbidden
 # 构建后生成 dist/vogo/packages/vogo-<build-id>-<os>-<arch>.tar.gz
 ./scripts/vogo/vogo.sh package
 
-# 本地调试：构建并启动 .dev 中的 Server+前端和当前平台全部 Agent
+# 本地调试：重新编译打包，自动停止旧服务，再启动 .dev 中的新程序
 ./scripts/vogo/vogo.sh
 
 # run 是上述默认行为的显式别名
@@ -56,10 +57,17 @@ GET/HEAD 请求会临时重定向到 `/admin/`，避免空目录返回 Forbidden
 新 Agent 使用 `apps/agent/<agent-name>/go.mod` 和目录根 `main.go`，并提供同样的
 GoFrame 资源入口，脚本即可发现；共享模块不会成为可执行模板。
 
-无参数或 `run` 不依赖 `dist/vogo/current` 中的发布产物；它会在 `.dev/server`、
-`.dev/templates` 和 `.dev/agents` 中重新生成当前平台的本地调试产物。每个可运行 Agent 都会在模板末尾追加
+无参数或 `run` 不依赖 `dist/vogo/current` 中的发布产物；它先在 `.dev/.build.*` 临时目录中
+重新生成并检查当前平台的本地调试产物，成功后按 Agent → Server 的顺序停止旧进程，
+再将新程序放入 `.dev/server`、`.dev/templates` 和 `.dev/agents`。启动顺序为 Server → 健康检查 → Agent。
+编译失败会保留旧服务和旧可执行程序；旧进程停止失败时保留其 PID 文件并退出，禁止替换或启动新程序。
+新服务启动失败时会清理本轮已启动的进程。重启复用已有 PKI、日志和 Agent 身份数据。
+每个可运行 Agent 都会在模板末尾追加
 `tenantId=default`、`environment=default` 且不包含一次性票据的 footer。生产发布应显式设置
 `VOGO_AGENT_BASE_CONFIG`、`VOGO_AGENT_SERVER_CA` 和 `VOGO_AGENT_TARGETS` 后执行 `build` 或 `package`。
+
+GoFrame 资源代码先生成到本次临时目录，再替换指定的 `zz_build_pack_data.go`，因此已有生成文件也不会触发覆盖确认。
+默认每次都重新编译；显式设置 `VOGO_DEV_SKIP_BUILD=1` 时复用现有本地程序，仍会自动停止并重新启动托管服务。
 
 ## 生成 Agent mTLS PKI
 
@@ -101,7 +109,7 @@ export VOGO_AGENT_TARGETS='linux/amd64 linux/arm64 windows/amd64 windows/arm64'
 
 export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
 
-# 构建 Server+内嵌前端、当前平台全部 Agent，然后从 .dev 启动
+# 重建 Server+内嵌前端和当前平台全部 Agent，然后自动重启
 ./scripts/vogo/vogo.sh
 ```
 
@@ -118,7 +126,7 @@ export VOGO_SERVER_CONFIG=/absolute/path/to/server-config
   `tenantId + environment + 可选一次性票据` 并下载。基础模板自身不能启动。
 - 无参数或 `run` 会先构建前端，使用 GoFrame `gf pack` 将前端嵌入 `.dev/server/vogo-server`；
   再编译当前 `GOOS/GOARCH` 的全部可执行 Agent 模板，并在末尾追加
-  `default/default` 且无一次性票据的 footer，成品写入 `.dev/agents`。Server 读取
+  `default/default` 且无一次性票据的 footer；临时构建全部成功并停止旧服务后，成品写入 `.dev/agents`。Server 读取
   `.dev/templates` 作为本地下载模板目录。
 - 本地开发默认使用隔离的 `.dev/pki`；该目录不存在时脚本会生成一套仅用于 localhost 的证书。
   只有显式设置 `VOGO_DEV_PKI_DIR` 时才读取其他 PKI 目录，且网关证书必须包含 localhost SAN。
@@ -175,7 +183,7 @@ Bearer Token 或客户端私钥。下载时选择“内置票据”的成品二�
 `status` 和 `stop` 只读取 `.dev/runtime` 中的受管记录（或 `VOGO_RUNTIME_DIR` 指定的目录）。
 `stop` 会先停止全部 Agent，再停止 Server。每个进程发送信号前都会核对 PID 对应命令仍是记录的可执行文件，
 然后发送 `SIGTERM` 并最多等待 30 秒；陈旧或被复用的 PID 只删除记录，不发送信号。超时后脚本
-保留进程和 PID 文件，不会使用 `SIGKILL`。`run` 使用私有 umask 创建 PID 和日志，运行时目录
+保留进程和 PID 文件并返回失败，不会使用 `SIGKILL`。`run` 使用私有 umask 创建 PID 和日志，运行时目录
 仍必须保持在版本库外。
 
 ## 脚本契约测试
@@ -186,5 +194,7 @@ bash scripts/tests/generate_agent_pki_test.sh
 ```
 
 第一项测试通过 `--dry-run` 和隔离的假进程验证组件发现、构建、打包、启动、状态和停止契约，
-不会真正构建项目产物。第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
+并调用 `vogo_restart_test.sh`，使用临时项目与构建桩验证连续无参数重启、无交互资源覆盖、
+构建失败保留旧服务、停止失败拒绝启动及 Agent 身份数据保留；不会真正构建项目产物。
+第二项会在临时目录生成短期测试证书，验证证书链、SAN、用途、权限、
 防覆盖和参数边界，退出时删除全部测试密钥。

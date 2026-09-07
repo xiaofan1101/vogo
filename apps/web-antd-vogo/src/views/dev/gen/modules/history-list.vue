@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 
 import { deleteGenCodesApi, type GenApi, getGenCodesListApi, getGenDetailApi } from '#/api/dev/gen';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -80,18 +81,25 @@ onMounted(() => {
 
 <template>
   <div class="history-list">
-    <div class="mb-3 flex items-center justify-between">
+    <div class="mb-3">
       <div class="font-medium">{{ $t('dev.texts.history') }}</div>
-      <a-button size="small" @click="loadData">{{ $t('dev.texts.refresh') }}</a-button>
     </div>
-    <TableBatchActions
-      allow-delete
-      delete-access-code="dev:gen:delete"
-      :loading-action="batchLoadingAction"
-      :selected-count="batchSelectedRowKeys.length"
-      @clear="clearBatchSelection"
-      @delete="handleBatchDelete"
-    />
+    <ListPageToolbar class="mb-4">
+      <template #actions>
+        <TableBatchActions
+          allow-delete
+          delete-access-code="dev:gen:delete"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+        />
+        <a-button size="small" @click="loadData">
+          {{ $t('dev.texts.refresh') }}
+        </a-button>
+      </template>
+    </ListPageToolbar>
+
     <a-table
       class="history-list__table"
       :columns="columns"

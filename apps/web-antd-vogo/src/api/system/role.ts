@@ -18,6 +18,10 @@ export namespace RoleApi {
     remark: string;
   }
   export interface ListParams {
+    code?: string;
+    dataScope?: number;
+    createdFrom?: string;
+    createdTo?: string;
     page?: number;
     pageSize?: number;
     name?: string;

@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { Dayjs } from 'dayjs';
-
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
@@ -17,15 +15,15 @@ import {
   retryExecutionApi,
 } from '#/api/job-center';
 import BusinessDataView from '#/components/business-data-view.vue';
+import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
-import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
+import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 import { formatDuration, statusColor, statusText } from '../shared';
 import ExecutionDetailDrawer from './detail-drawer.vue';
 
 defineOptions({ name: 'TaskCenterExecutions' });
 
-const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const { hasAccessByCodes } = useAccess();
 const canManageScripts = computed(() => hasAccessByCodes(['job-center:job:script']));
 const loading = ref(false);
@@ -34,7 +32,7 @@ const executions = ref<JobCenterApi.Execution[]>([]);
 const jobs = ref<JobCenterApi.JobOption[]>([]);
 const currentExecution = ref<JobCenterApi.Execution>();
 const detailOpen = ref(false);
-const startedRange = ref<[Dayjs, Dayjs]>();
+const startedRange = ref<[string, string]>();
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
 const filters = reactive({
   jobId: undefined as string | undefined,
@@ -57,12 +55,13 @@ async function loadData() {
   loading.value = true;
   errorMessage.value = '';
   try {
+    const [startedFrom, startedTo] = getInclusiveFilterRange(startedRange.value) || [];
     const data = await getExecutionsApi({
       jobId: filters.jobId,
       page: pagination.current,
       pageSize: pagination.pageSize,
-      startedFrom: startedRange.value?.[0].toISOString(),
-      startedTo: startedRange.value?.[1].toISOString(),
+      startedFrom,
+      startedTo,
       status: filters.status,
       triggerType: filters.triggerType,
     });
@@ -147,6 +146,8 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('task-center.executions.title')"
+    :description="$t('task-center.executions.description')"
     resource="job-center:execution"
     :resources="[
       'job-center:execution',
@@ -157,156 +158,143 @@ function handleDataViewChange() {
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div class="p-4">
-      <div class="mb-4 flex items-center justify-between">
-        <div>
-          <h1 class="text-xl font-semibold">{{ $t('task-center.executions.title') }}</h1>
-          <p class="mt-1 text-sm text-muted-foreground">
-            {{ $t('task-center.executions.description') }}
-          </p>
-        </div>
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('task-center.common.refresh') }}
-        </a-button>
-      </div>
-
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('task-center.executions.job')">
-            <a-select
-              v-model:value="filters.jobId"
-              :options="
-                jobs.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id }))
-              "
-              allow-clear
-              show-search
-              style="width: 240px"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('task-center.common.status')">
-            <a-select
-              v-model:value="filters.status"
-              :options="
-                [
-                  'queued',
-                  'dispatching',
-                  'running',
-                  'succeeded',
-                  'failed',
-                  'timed_out',
-                  'cancelling',
-                  'cancelled',
-                  'skipped',
-                ].map((value) => ({ label: $t(`task-center.status.${value}`), value }))
-              "
-              allow-clear
-              style="width: 150px"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('task-center.executions.triggerType')">
-            <a-select
-              v-model:value="filters.triggerType"
-              :options="
-                ['cron', 'fixed_interval', 'fixed_delay', 'manual', 'api', 'parent', 'retry'].map(
-                  (value) => ({ label: $t(`task-center.options.trigger.${value}`), value }),
-                )
-              "
-              allow-clear
-              style="width: 170px"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('task-center.executions.startedRange')">
-            <a-range-picker
-              v-model:value="startedRange"
-              :presets="historyDateRangePresets"
-              show-time
-            />
-          </a-form-item>
-          <a-form-item>
-            <a-space>
-              <a-button type="primary" @click="search">
-                {{ $t('task-center.common.search') }}
-              </a-button>
-              <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
+    <template #search>
+      <a-form layout="inline">
+        <a-form-item :label="$t('task-center.executions.job')">
+          <a-select
+            v-model:value="filters.jobId"
+            :options="
+              jobs.map((item) => ({ label: `${item.name} (${item.code})`, value: item.id }))
+            "
+            allow-clear
+            show-search
+            style="width: 240px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.common.status')">
+          <a-select
+            v-model:value="filters.status"
+            :options="
+              [
+                'queued',
+                'dispatching',
+                'running',
+                'succeeded',
+                'failed',
+                'timed_out',
+                'cancelling',
+                'cancelled',
+                'skipped',
+              ].map((value) => ({ label: $t(`task-center.status.${value}`), value }))
+            "
+            allow-clear
+            style="width: 150px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.executions.triggerType')">
+          <a-select
+            v-model:value="filters.triggerType"
+            :options="
+              ['cron', 'fixed_interval', 'fixed_delay', 'manual', 'api', 'parent', 'retry'].map(
+                (value) => ({ label: $t(`task-center.options.trigger.${value}`), value }),
+              )
+            "
+            allow-clear
+            style="width: 170px"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('task-center.executions.startedRange')">
+          <HistoryRangePicker v-model:value="startedRange" />
+        </a-form-item>
+        <a-form-item>
+          <a-space>
+            <a-button type="primary" @click="search">
+              {{ $t('task-center.common.search') }}
+            </a-button>
+            <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
+          </a-space>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button :loading="loading" @click="loadData">
+        {{ $t('task-center.common.refresh') }}
+      </a-button>
+    </template>
+    <div class="px-5 pb-5">
       <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-      <a-card>
-        <a-table
-          :columns="columns"
-          :data-source="executions"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            showSizeChanger: true,
-            showTotal: (total: number) => $t('task-center.common.total', { total }),
-            total: pagination.total,
-          }"
-          :scroll="{ x: 1350 }"
-          row-key="id"
-          size="middle"
-          @change="tableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'jobName'">
-              <div class="font-medium">{{ record.jobName }}</div>
-              <div class="font-mono text-xs text-muted-foreground">{{ record.jobCode }}</div>
-            </template>
-            <template v-else-if="column.dataIndex === 'triggerType'">
-              {{ $t(`task-center.options.trigger.${record.triggerType}`) }}
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
-            </template>
-            <template v-else-if="column.dataIndex === 'progress'">
-              <a-progress :percent="record.progress" size="small" />
-              <div class="text-xs text-muted-foreground">
-                {{ record.successShards + record.failedShards }} / {{ record.totalShards }}
-              </div>
-            </template>
-            <template v-else-if="column.dataIndex === 'durationMs'">
-              {{ formatDuration(record.durationMs) }}
-            </template>
-            <template v-else-if="column.dataIndex === 'startedAt'">
-              {{ record.startedAt || record.scheduledAt || '-' }}
-            </template>
-            <template v-else-if="column.dataIndex === 'error'">
-              <span class="text-red-500">{{ record.error || '-' }}</span>
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-button size="small" type="link" @click="showDetail(record)">
-                {{ $t('task-center.common.detail') }}
-              </a-button>
-              <a-button
-                v-if="['dispatching', 'queued', 'running'].includes(record.status)"
-                v-access:code="'job-center:execution:cancel'"
-                danger
-                size="small"
-                type="link"
-                @click="cancel(record)"
-              >
-                {{ $t('task-center.executions.cancel') }}
-              </a-button>
-              <a-button
-                v-if="canRetry(record)"
-                v-access:code="'job-center:execution:retry'"
-                size="small"
-                type="link"
-                @click="retry(record)"
-              >
-                {{ $t('task-center.executions.retry') }}
-              </a-button>
-            </template>
+
+      <a-table
+        :columns="columns"
+        :data-source="executions"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('task-center.common.total', { total }),
+          total: pagination.total,
+        }"
+        :scroll="{ x: 1350 }"
+        row-key="id"
+        size="middle"
+        @change="tableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'jobName'">
+            <div class="font-medium">{{ record.jobName }}</div>
+            <div class="font-mono text-xs text-muted-foreground">{{ record.jobCode }}</div>
           </template>
-          <template #emptyText>
-            <a-empty :description="$t('task-center.common.empty')" />
+          <template v-else-if="column.dataIndex === 'triggerType'">
+            {{ $t(`task-center.options.trigger.${record.triggerType}`) }}
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.dataIndex === 'status'">
+            <a-tag :color="statusColor(record.status)">{{ statusText(record.status) }}</a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'progress'">
+            <a-progress :percent="record.progress" size="small" />
+            <div class="text-xs text-muted-foreground">
+              {{ record.successShards + record.failedShards }} / {{ record.totalShards }}
+            </div>
+          </template>
+          <template v-else-if="column.dataIndex === 'durationMs'">
+            {{ formatDuration(record.durationMs) }}
+          </template>
+          <template v-else-if="column.dataIndex === 'startedAt'">
+            {{ record.startedAt || record.scheduledAt || '-' }}
+          </template>
+          <template v-else-if="column.dataIndex === 'error'">
+            <span class="text-red-500">{{ record.error || '-' }}</span>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="showDetail(record)">
+              {{ $t('task-center.common.detail') }}
+            </a-button>
+            <a-button
+              v-if="['dispatching', 'queued', 'running'].includes(record.status)"
+              v-access:code="'job-center:execution:cancel'"
+              danger
+              size="small"
+              type="link"
+              @click="cancel(record)"
+            >
+              {{ $t('task-center.executions.cancel') }}
+            </a-button>
+            <a-button
+              v-if="canRetry(record)"
+              v-access:code="'job-center:execution:retry'"
+              size="small"
+              type="link"
+              @click="retry(record)"
+            >
+              {{ $t('task-center.executions.retry') }}
+            </a-button>
+          </template>
+        </template>
+        <template #emptyText>
+          <a-empty :description="$t('task-center.common.empty')" />
+        </template>
+      </a-table>
 
       <ExecutionDetailDrawer v-model:open="detailOpen" :execution="currentExecution" />
     </div>

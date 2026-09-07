@@ -24,14 +24,30 @@ import {
 } from '#/api/member/member';
 import { createExportTaskApi } from '#/api/system/operations';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberList' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  {
+    key: 'levelId',
+    label: $t('listFilter.level'),
+    kind: 'select',
+    options: levelList.value.map((item) => ({ label: item.name, value: item.id })),
+  },
+]);
 
 const datePickerPresets = computed(() => createDatePickerPresets());
 const router = useRouter();
@@ -111,6 +127,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getMemberListApi({
+      ...buildListFilterParams(extraFilters),
       keyword: searchForm.keyword || undefined,
       groupId: searchForm.groupId,
       page: pagination.current,
@@ -329,6 +346,7 @@ async function handleExport() {
   exporting.value = true;
   try {
     await createExportTaskApi('member', {
+      ...buildListFilterParams(extraFilters),
       groupId: searchForm.groupId,
       keyword: searchForm.keyword || undefined,
       status: searchForm.status,
@@ -396,18 +414,6 @@ function handleTableChange(pag: any) {
   loadData();
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
-
-function handleReset() {
-  searchForm.groupId = undefined;
-  searchForm.keyword = '';
-  searchForm.status = undefined;
-  handleSearch();
-}
-
 function handleBulkGroup() {
   selectedGroupId.value = undefined;
   groupOpen.value = true;
@@ -469,187 +475,196 @@ function handleDataViewChange() {
   pagination.current = 1;
   void loadData();
 }
+const initialListSearch = { ...searchForm };
+function handleListSearch() {
+  clearBatchSelection();
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(searchForm, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
   <BusinessDataView
+    :title="$t('member.list.title')"
     resource="member:tenant-member"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div class="p-4">
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('member.list.keyword')">
-            <a-input
-              v-model:value="searchForm.keyword"
-              allow-clear
-              :placeholder="$t('member.list.keywordPlaceholder')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('member.common.status')">
-            <a-select
-              v-model:value="searchForm.status"
-              allow-clear
-              :placeholder="$t('member.common.select')"
-              style="width: 120px"
-            >
-              <a-select-option :value="1">{{ $t('member.common.enabled') }}</a-select-option>
-              <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('operations.member.groupName')">
-            <a-select
-              v-model:value="searchForm.groupId"
-              allow-clear
-              :placeholder="$t('operations.member.selectGroup')"
-              style="width: 160px"
-            >
-              <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
-                {{ group.name }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-{{
-              $t('member.common.search')
-            }}
-</a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('member.common.reset') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('member.list.title') }}</span>
-          <div class="flex items-center gap-2">
-            <a-button
-              v-access:code="'member:group:edit'"
-              :disabled="selectedRowKeys.length === 0"
-              @click="handleBulkGroup"
-            >
-              {{ $t('operations.member.bulkSetGroup') }}
-            </a-button>
-            <a-upload
-              accept=".csv,text/csv"
-              :before-upload="handleImport"
-              :disabled="importing"
-              :show-upload-list="false"
-            >
-              <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
-                <template #icon><IconifyIcon icon="lucide:upload" /></template>
-                {{ $t('member.list.import') }}
-              </a-button>
-            </a-upload>
-            <a-button
-              v-access:code="'system:export:create'"
-              :loading="exporting"
-              @click="handleExport"
-            >
-              <template #icon><IconifyIcon icon="lucide:download" /></template>
-              {{ $t('member.list.export') }}
-            </a-button>
-            <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="handleAdd">
-              <template #icon><IconifyIcon icon="lucide:plus" /></template>
-              {{ $t('member.list.add') }}
-            </a-button>
-          </div>
-        </div>
-        <TableBatchActions
-          allow-delete
-          allow-status
-          delete-access-code="member:tenant-member:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="selectedRowKeys.length"
-          status-access-code="member:tenant-member:status"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-          @disable="handleBatchStatus(false)"
-          @enable="handleBatchStatus(true)"
-        />
-        <a-table
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-          }"
-          :row-selection="batchRowSelection"
-          :scroll="{ x: 'max-content' }"
-          row-key="id"
-          size="middle"
-          @change="handleTableChange"
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleListSearch">
+        <a-form-item :label="$t('member.list.keyword')">
+          <a-input
+            v-model:value="searchForm.keyword"
+            allow-clear
+            :placeholder="$t('member.list.keywordPlaceholder')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('member.common.status')">
+          <a-select
+            v-model:value="searchForm.status"
+            allow-clear
+            :placeholder="$t('member.common.select')"
+            style="width: 120px"
+          >
+            <a-select-option :value="1">{{ $t('member.common.enabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('member.common.disabled') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('operations.member.groupName')">
+          <a-select
+            v-model:value="searchForm.groupId"
+            allow-clear
+            :placeholder="$t('operations.member.selectGroup')"
+            style="width: 160px"
+          >
+            <a-select-option v-for="group in groupList" :key="group.id" :value="group.id">
+              {{ group.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleListSearch">
+            {{ $t('member.common.search') }}
+          </a-button>
+          <a-button class="ml-2" @click="handleListReset">{{ $t('member.common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="member:tenant-member:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="selectedRowKeys.length"
+        status-access-code="member:tenant-member:status"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
+      <div class="flex items-center gap-2">
+        <a-button
+          v-access:code="'member:group:edit'"
+          :disabled="selectedRowKeys.length === 0"
+          @click="handleBulkGroup"
         >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'memberInfo'">
-              <div class="font-medium">{{ record.username }}</div>
-              <div class="text-xs text-gray-500">
-                {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
-              </div>
-              <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
-            </template>
-            <template v-else-if="column.key === 'contactInfo'">
-              <div>{{ record.phone || '—' }}</div>
-              <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'member:tenant-member:status'"
-                :checked="record.status === 1"
-                :request="(checked: boolean) => handleStatus(record, checked)"
-              />
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-button
-                v-access:code="'member:tenant-member:edit'"
-                size="small"
-                type="link"
-                @click="handleEdit(record)"
-              >
-                {{ $t('member.common.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:tenant-member:points'"
-                size="small"
-                type="link"
-                @click="handleAdjustPoints(record)"
-              >
-                {{ $t('member.list.addPoints') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:balance:adjust'"
-                size="small"
-                type="link"
-                @click="handleAdjustBalance(record)"
-              >
-                {{ $t('operations.member.adjustBalance') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:tenant-member:reset-password'"
-                size="small"
-                type="link"
-                @click="handleResetPassword(record)"
-              >
-                {{ $t('member.list.resetPassword') }}
-              </a-button>
-              <a-button
-                v-access:code="'member:tenant-member:delete'"
-                danger
-                size="small"
-                type="link"
-                @click="handleDelete(record)"
-              >
-                {{ $t('member.common.delete') }}
-              </a-button>
-            </template>
+          {{ $t('operations.member.bulkSetGroup') }}
+        </a-button>
+        <a-upload
+          accept=".csv,text/csv"
+          :before-upload="handleImport"
+          :disabled="importing"
+          :show-upload-list="false"
+        >
+          <a-button v-access:code="'member:tenant-member:import'" :loading="importing">
+            <template #icon><IconifyIcon icon="lucide:upload" /></template>
+            {{ $t('member.list.import') }}
+          </a-button>
+        </a-upload>
+        <a-button v-access:code="'system:export:create'" :loading="exporting" @click="handleExport">
+          <template #icon><IconifyIcon icon="lucide:download" /></template>
+          {{ $t('member.list.export') }}
+        </a-button>
+        <a-button v-access:code="'member:tenant-member:add'" type="primary" @click="handleAdd">
+          <template #icon><IconifyIcon icon="lucide:plus" /></template>
+          {{ $t('member.list.add') }}
+        </a-button>
+      </div>
+    </template>
+    <div class="px-5 pb-5">
+      <a-table
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+        }"
+        :row-selection="batchRowSelection"
+        :scroll="{ x: 'max-content' }"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'memberInfo'">
+            <div class="font-medium">{{ record.username }}</div>
+            <div class="text-xs text-gray-500">
+              {{ [record.nickname, record.realName].filter(Boolean).join(' · ') || '—' }}
+            </div>
+            <div class="font-mono text-xs text-gray-400">{{ record.userId }}</div>
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.key === 'contactInfo'">
+            <div>{{ record.phone || '—' }}</div>
+            <div class="text-xs text-gray-500">{{ record.email || '—' }}</div>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-access:code="'member:tenant-member:status'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatus(record, checked)"
+            />
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button
+              v-access:code="'member:tenant-member:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
+              {{ $t('member.common.edit') }}
+            </a-button>
+            <a-button
+              v-access:code="'member:tenant-member:points'"
+              size="small"
+              type="link"
+              @click="handleAdjustPoints(record)"
+            >
+              {{ $t('member.list.addPoints') }}
+            </a-button>
+            <a-button
+              v-access:code="'member:balance:adjust'"
+              size="small"
+              type="link"
+              @click="handleAdjustBalance(record)"
+            >
+              {{ $t('operations.member.adjustBalance') }}
+            </a-button>
+            <a-button
+              v-access:code="'member:tenant-member:reset-password'"
+              size="small"
+              type="link"
+              @click="handleResetPassword(record)"
+            >
+              {{ $t('member.list.resetPassword') }}
+            </a-button>
+            <a-button
+              v-access:code="'member:tenant-member:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
+              {{ $t('member.common.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
 
       <a-modal
         v-model:open="editOpen"

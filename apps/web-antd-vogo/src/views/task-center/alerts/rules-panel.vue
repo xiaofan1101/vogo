@@ -11,6 +11,7 @@ import {
   saveAlertRuleApi,
   setAlertRuleStatusApi,
 } from '#/api/job-center';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -183,32 +184,36 @@ function remove(record: JobCenterApi.AlertRule) {
 
 <template>
   <div>
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <span class="text-sm text-muted-foreground">
-        {{ $t('task-center.alertRules.description') }}
-      </span>
-      <a-space>
-        <a-button :loading="loading" @click="loadData">
-          {{ $t('task-center.common.refresh') }}
-        </a-button>
-        <a-button v-access:code="'job-center:alert:manage'" type="primary" @click="edit()">
-          {{ $t('task-center.alertRules.add') }}
-        </a-button>
-      </a-space>
-    </div>
+    <ListPageToolbar class="mb-4">
+      <template #search>
+        <span class="text-sm text-muted-foreground">
+          {{ $t('task-center.alertRules.description') }}
+        </span>
+      </template>
+      <template #actions>
+        <TableBatchActions
+          allow-delete
+          allow-status
+          delete-access-code="job-center:alert:manage"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          status-access-code="job-center:alert:manage"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+          @disable="handleBatchStatus(false)"
+          @enable="handleBatchStatus(true)"
+        /><a-space>
+          <a-button :loading="loading" @click="loadData">
+            {{ $t('task-center.common.refresh') }}
+          </a-button>
+          <a-button v-access:code="'job-center:alert:manage'" type="primary" @click="edit()">
+            {{ $t('task-center.alertRules.add') }}
+          </a-button>
+        </a-space>
+      </template>
+    </ListPageToolbar>
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-    <TableBatchActions
-      allow-delete
-      allow-status
-      delete-access-code="job-center:alert:manage"
-      :loading-action="batchLoadingAction"
-      :selected-count="batchSelectedRowKeys.length"
-      status-access-code="job-center:alert:manage"
-      @clear="clearBatchSelection"
-      @delete="handleBatchDelete"
-      @disable="handleBatchStatus(false)"
-      @enable="handleBatchStatus(true)"
-    />
+
     <a-table
       :scroll="{ x: 'max-content' }"
       :columns="[

@@ -52,6 +52,10 @@ func cmsSlugOrTitle(slug, title string) string {
 }
 
 func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput) (*model.CmsCategoryListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -73,6 +77,7 @@ func (s *sCms) CategoryList(ctx context.Context, req *model.CmsCategoryListInput
 		if req.Status >= 0 {
 			model = model.Where("cat.status", req.Status)
 		}
+		model = createdRange.apply(model, "cat.created_at")
 		return applyDataScopeModelCondition(model, dataScopeColumns{
 			Alias:        "creator",
 			UserIdColumn: "id",
@@ -219,8 +224,12 @@ func (s *sCms) CategoryStatus(ctx context.Context, ids []int64, status int) erro
 }
 
 func (s *sCms) ArticleList(ctx context.Context, req *model.CmsArticleListInput) (*model.CmsArticleListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
-	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, req.CategoryId, req.Status, false)
+	return s.articleListForTenant(ctx, nil, tenantId, req.Page, req.PageSize, req.Keyword, req.Type, req.CategoryId, req.Status, false, createdRange)
 }
 
 func (s *sCms) ArticleEdit(ctx context.Context, req *model.CmsArticleEditInput) error {
@@ -336,6 +345,10 @@ func (s *sCms) ArticleStatus(ctx context.Context, id int64, status int) error {
 }
 
 func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*model.CmsPageListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -355,6 +368,7 @@ func (s *sCms) PageList(ctx context.Context, req *model.CmsPageListInput) (*mode
 		if req.Status >= 0 {
 			pageModel = pageModel.Where("p.status", req.Status)
 		}
+		pageModel = createdRange.apply(pageModel, "p.created_at")
 		return applyDataScopeModelCondition(pageModel, dataScopeColumns{
 			Alias:        "creator",
 			UserIdColumn: "id",
@@ -540,6 +554,10 @@ func deleteCmsPageTx(ctx context.Context, tx gdb.TX, tenantId string, userId, id
 }
 
 func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*model.CmsBlockListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	tenantId := tenantIdFromContext(ctx)
 	dataScope, err := Role().CurrentDataScope(ctx)
 	if err != nil {
@@ -561,6 +579,7 @@ func (s *sCms) BlockList(ctx context.Context, req *model.CmsBlockListInput) (*mo
 		if req.Status >= 0 {
 			model = model.Where("b.status", req.Status)
 		}
+		model = createdRange.apply(model, "b.created_at")
 		return applyDataScopeModelCondition(model, dataScopeColumns{
 			Alias:        "creator",
 			UserIdColumn: "id",
@@ -722,7 +741,7 @@ func (s *sCms) PortalHome(ctx context.Context, input *model.CmsPortalHomeInput) 
 				return err
 			}
 		}
-		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", "", 0, 1, true)
+		list, err := s.articleListForTenant(ctx, tx, site.TenantId, 1, 6, "", "", 0, 1, true, listCreatedRange{})
 		if err != nil {
 			return err
 		}
@@ -744,7 +763,7 @@ func (s *sCms) PortalArticleList(ctx context.Context, input *model.CmsPortalArti
 	var output *model.CmsArticleListOutput
 	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		var err error
-		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, input.Type, 0, 1, true)
+		output, err = s.articleListForTenant(ctx, tx, site.TenantId, input.Page, input.PageSize, input.Keyword, input.Type, 0, 1, true, listCreatedRange{})
 		return err
 	})
 	if err != nil {
@@ -785,7 +804,7 @@ func (s *sCms) PortalArticleDetail(ctx context.Context, input *model.CmsPortalAr
 	return &item, nil
 }
 
-func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool) (*model.CmsArticleListOutput, error) {
+func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId string, page, pageSize int, keyword, articleType string, categoryId int64, status int, publicOnly bool, createdRange listCreatedRange) (*model.CmsArticleListOutput, error) {
 	dataScope := dataScopeContext{Scope: DataScopeAll}
 	if !publicOnly {
 		var err error
@@ -822,7 +841,7 @@ func (s *sCms) articleListForTenant(ctx context.Context, tx gdb.TX, tenantId str
 				DeptIdColumn: "dept_id",
 			}, dataScope)
 		}
-		return model
+		return createdRange.apply(model, "a.created_at")
 	}
 	total, err := buildModel().Count()
 	if err != nil {

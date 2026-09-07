@@ -10,12 +10,13 @@ describe('system config notice layout', () => {
       'utf8',
     );
 
-    expect(source).toContain(
-      "$t('system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving')",
+    const notice = source.match(/<a-alert\b[\s\S]*?\/>/)?.[0];
+    expect(notice).toBeDefined();
+    expect(notice).toContain(':message=');
+    expect(notice).toContain(
+      'system.texts.systemConfigurationAffectsPlatformBehaviorConfirmEachSettingBeforeSaving',
     );
-    const noticeStart = source.indexOf('<a-alert\n      class="mb-3"');
-    const panelStart = source.indexOf('<div class="system-config-panel">');
-    expect(noticeStart).toBeGreaterThan(-1);
-    expect(source.slice(noticeStart, panelStart)).not.toContain('<template #message>');
+    expect(notice).not.toContain(':description=');
+    expect(notice).not.toContain('<template #message>');
   });
 });

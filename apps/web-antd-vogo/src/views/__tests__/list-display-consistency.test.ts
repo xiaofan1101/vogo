@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const appRoot = join(process.cwd(), 'apps/web-antd-vogo/src');
@@ -43,6 +44,29 @@ function extractColumnKeys(body: string) {
     }
   }
   return keys;
+}
+
+function withoutFilterDefinitions(source: string) {
+  const script = source.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '';
+  const ast = ts.createSourceFile('page.ts', script, ts.ScriptTarget.Latest, true);
+  const ranges: Array<[number, number]> = [];
+  for (const statement of ast.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    if (
+      statement.declarationList.declarations.some((declaration) => {
+        const init = declaration.initializer;
+        return (
+          init &&
+          ts.isCallExpression(init) &&
+          init.typeArguments?.some((type) => type.getText(ast) === 'ListFilterField[]')
+        );
+      })
+    )
+      ranges.push([statement.getFullStart(), statement.end]);
+  }
+  let result = script;
+  for (const [start, end] of ranges.reverse()) result = result.slice(0, start) + result.slice(end);
+  return source.replace(script, result);
 }
 
 describe('list display consistency', () => {
@@ -257,7 +281,7 @@ describe('list display consistency', () => {
         .filter((key) => canonicalOrder.includes(key)).length;
       const sourceTargetCount =
         [
-          ...source.matchAll(
+          ...withoutFilterDefinitions(source).matchAll(
             /\b(?:dataIndex|key):\s*['"](status|sort|createdByName|createdAt|updatedByName|updatedAt)['"]/g,
           ),
         ].length +

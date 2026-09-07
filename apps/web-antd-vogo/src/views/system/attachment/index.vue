@@ -140,109 +140,100 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('system.texts.fileManagement')"
     resource="system:attachment"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div class="p-4">
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('system.texts.fileName')">
-            <a-input
-              v-model:value="searchForm.name"
-              allow-clear
-              :placeholder="$t('system.texts.enterAFileName')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('system.texts.fileType')">
-            <a-input
-              v-model:value="searchForm.ext"
-              allow-clear
-              :placeholder="$t('system.texts.enterAFileType')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('system.texts.storageMethod')">
-            <a-input
-              v-model:value="searchForm.driver"
-              allow-clear
-              :placeholder="$t('system.texts.enterAStorageMethod')"
-            />
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-{{
-              $t('system.texts.search2')
-            }}
-</a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('system.texts.fileManagement') }}</span>
-          <a-upload :custom-request="handleUpload" :show-upload-list="false">
-            <a-button
-              v-access:code="'system:attachment:upload'"
-              :loading="uploading"
-              type="primary"
-            >
-              {{ $t('system.texts.uploadFile') }}
-            </a-button>
-          </a-upload>
-        </div>
-        <TableBatchActions
-          allow-delete
-          delete-access-code="system:attachment:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-        />
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-            showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-          }"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          size="middle"
-          @change="handleTableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'size'">
-              {{ formatSize(record.size) }}
-            </template>
-            <template v-if="column.key === 'action'">
-              <a-button
-                v-access:code="'system:attachment:list'"
-                size="small"
-                type="link"
-                @click="handleOpen(record)"
-              >
-                {{ $t('system.texts.open') }}
-              </a-button>
-              <a-button
-                v-access:code="'system:attachment:delete'"
-                danger
-                size="small"
-                type="link"
-                @click="handleDelete(record)"
-              >
-                {{ $t('system.texts.delete') }}
-              </a-button>
-            </template>
+    <template #search>
+      <a-form layout="inline">
+        <a-form-item :label="$t('system.texts.fileName')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('system.texts.enterAFileName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.fileType')">
+          <a-input
+            v-model:value="searchForm.ext"
+            allow-clear
+            :placeholder="$t('system.texts.enterAFileType')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.storageMethod')">
+          <a-input
+            v-model:value="searchForm.driver"
+            allow-clear
+            :placeholder="$t('system.texts.enterAStorageMethod')"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleSearch">
+            {{ $t('system.texts.search2') }}
+          </a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        delete-access-code="system:attachment:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+      />
+      <a-upload :custom-request="handleUpload" :show-upload-list="false">
+        <a-button v-access:code="'system:attachment:upload'" :loading="uploading" type="primary">
+          {{ $t('system.texts.uploadFile') }}
+        </a-button>
+      </a-upload>
+    </template>
+    <div class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+        }"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'size'">
+            {{ formatSize(record.size) }}
           </template>
-        </a-table>
-      </a-card>
+          <template v-if="column.key === 'action'">
+            <a-button
+              v-access:code="'system:attachment:list'"
+              size="small"
+              type="link"
+              @click="handleOpen(record)"
+            >
+              {{ $t('system.texts.open') }}
+            </a-button>
+            <a-button
+              v-access:code="'system:attachment:delete'"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
+              {{ $t('system.texts.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
     </div>
   </BusinessDataView>
 </template>

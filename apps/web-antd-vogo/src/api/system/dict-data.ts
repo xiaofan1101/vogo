@@ -16,6 +16,10 @@ export namespace DictDataApi {
     remark: string;
   }
   export interface ListParams {
+    createdFrom?: string;
+    createdTo?: string;
+    value?: string;
+
     page?: number;
     pageSize?: number;
     dictType?: string;

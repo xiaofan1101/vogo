@@ -18,6 +18,8 @@ export namespace NoticeApi {
     remark: string;
   }
   export interface ListParams {
+    createdFrom?: string;
+    createdTo?: string;
     page?: number;
     pageSize?: number;
     title?: string;

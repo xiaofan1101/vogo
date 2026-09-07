@@ -16,6 +16,10 @@ export namespace CronApi {
     remark: string;
   }
   export interface ListParams {
+    invokeTarget?: string;
+    createdFrom?: string;
+    createdTo?: string;
+
     page?: number;
     pageSize?: number;
     name?: string;

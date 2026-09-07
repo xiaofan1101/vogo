@@ -4,12 +4,15 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // DictDataListReq 字典数据列表请求
 type DictDataListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"字典数据管理" summary:"获取字典数据列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	DictType string `json:"dictType"`
-	Label    string `json:"label"`
-	Status   int    `json:"status"`
+	Value       string `json:"value" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/list" method:"get" tags:"字典数据管理" summary:"获取字典数据列表"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	DictType    string `json:"dictType"`
+	Label       string `json:"label"`
+	Status      int    `json:"status"`
 }
 
 // DictDataListRes 字典数据列表响应

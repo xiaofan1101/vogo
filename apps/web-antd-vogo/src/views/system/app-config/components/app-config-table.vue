@@ -10,6 +10,7 @@ import {
   getAppConfigListApi,
   setAppConfigStatusApi,
 } from '#/api/system/app-config';
+import BusinessDataView from '#/components/business-data-view.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -199,8 +200,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="p-4">
-    <a-card class="mb-4">
+  <BusinessDataView
+    :title="title"
+    resource="system:app-config"
+    @restored="loadData"
+    @change="clearBatchSelection"
+  >
+    <template #search>
       <a-form layout="inline">
         <a-form-item :label="$t('system.texts.configurationKey')">
           <a-input
@@ -214,15 +220,8 @@ onMounted(() => {
           <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
         </a-form-item>
       </a-form>
-    </a-card>
-
-    <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ title }}</span>
-        <a-button type="primary" @click="handleAdd">
-          {{ $t('system.texts.addConfiguration') }}
-        </a-button>
-      </div>
+    </template>
+    <template #actions>
       <TableBatchActions
         allow-delete
         allow-status
@@ -235,6 +234,11 @@ onMounted(() => {
         @disable="handleBatchStatus(false)"
         @enable="handleBatchStatus(true)"
       />
+      <a-button type="primary" @click="handleAdd">
+        {{ $t('system.texts.addConfiguration') }}
+      </a-button>
+    </template>
+    <div class="px-5 pb-5">
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"
@@ -270,66 +274,66 @@ onMounted(() => {
           </template>
         </template>
       </a-table>
-    </a-card>
 
-    <a-modal
-      v-model:open="editOpen"
-      :confirm-loading="saveLoading"
-      :title="
-        editForm.id ? $t('system.texts.editConfiguration') : $t('system.texts.addConfiguration')
-      "
-      width="720px"
-      @ok="handleSave"
-    >
-      <a-form :label-col="{ span: 5 }" :model="editForm">
-        <a-form-item :label="$t('system.texts.configurationKey')" required>
-          <a-input
-            v-model:value="editForm.configKey"
-            :placeholder="$t('system.texts.enterAConfigurationKey')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.valueType')">
-          <a-select
-            v-model:value="editForm.valueType"
-            :options="valueTypeOptions"
-            @change="clearJsonError"
-          />
-        </a-form-item>
-        <a-form-item
-          :help="jsonError || undefined"
-          :label="$t('system.texts.configurationValue')"
-          :validate-status="jsonError ? 'error' : undefined"
-        >
-          <div v-if="editForm.valueType === 'json'" class="mb-2 flex justify-end">
-            <a-button size="small" @click="handleFormatJson">
-              {{ $t('system.texts.formatJson') }}
-            </a-button>
-          </div>
-          <a-textarea
-            v-model:value="editForm.configValue"
-            :class="{ 'font-mono': editForm.valueType === 'json' }"
-            :placeholder="$t('system.texts.enterAConfigurationValue')"
-            :rows="editForm.valueType === 'json' ? 10 : 4"
-            @update:value="clearJsonError"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.sortOrder')">
-          <a-input-number v-model:value="editForm.sort" :min="0" class="w-full" />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
-          <a-select v-model:value="editForm.status">
-            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-            <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.remarks')">
-          <a-textarea
-            v-model:value="editForm.remark"
-            :rows="3"
-            :placeholder="$t('system.texts.enterRemarks')"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
-  </div>
+      <a-modal
+        v-model:open="editOpen"
+        :confirm-loading="saveLoading"
+        :title="
+          editForm.id ? $t('system.texts.editConfiguration') : $t('system.texts.addConfiguration')
+        "
+        width="720px"
+        @ok="handleSave"
+      >
+        <a-form :label-col="{ span: 5 }" :model="editForm">
+          <a-form-item :label="$t('system.texts.configurationKey')" required>
+            <a-input
+              v-model:value="editForm.configKey"
+              :placeholder="$t('system.texts.enterAConfigurationKey')"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.valueType')">
+            <a-select
+              v-model:value="editForm.valueType"
+              :options="valueTypeOptions"
+              @change="clearJsonError"
+            />
+          </a-form-item>
+          <a-form-item
+            :help="jsonError || undefined"
+            :label="$t('system.texts.configurationValue')"
+            :validate-status="jsonError ? 'error' : undefined"
+          >
+            <div v-if="editForm.valueType === 'json'" class="mb-2 flex justify-end">
+              <a-button size="small" @click="handleFormatJson">
+                {{ $t('system.texts.formatJson') }}
+              </a-button>
+            </div>
+            <a-textarea
+              v-model:value="editForm.configValue"
+              :class="{ 'font-mono': editForm.valueType === 'json' }"
+              :placeholder="$t('system.texts.enterAConfigurationValue')"
+              :rows="editForm.valueType === 'json' ? 10 : 4"
+              @update:value="clearJsonError"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.sortOrder')">
+            <a-input-number v-model:value="editForm.sort" :min="0" class="w-full" />
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.status')">
+            <a-select v-model:value="editForm.status">
+              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+              <a-select-option :value="0">{{ $t('system.texts.disabled') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('system.texts.remarks')">
+            <a-textarea
+              v-model:value="editForm.remark"
+              :rows="3"
+              :placeholder="$t('system.texts.enterRemarks')"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
+    </div>
+  </BusinessDataView>
 </template>

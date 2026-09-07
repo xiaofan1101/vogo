@@ -2,16 +2,17 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberCheckinListApi, type MemberApi } from '#/api/member/member';
+import HistoryRangePicker from '#/components/history-range-picker.vue';
 import { $t } from '#/locales';
-import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import { setFilterDateRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberCheckin' });
 
-const datePickerPresets = computed(() => createDatePickerPresets());
 const loading = ref(false);
 const rows = ref<MemberApi.CheckinItem[]>([]);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-const search = reactive({ beginDate: '', endDate: '', memberId: '' });
+const search = reactive({ memberId: '' });
+const dateRange = ref<[string, string]>();
 const columns = computed(() => [
   { key: 'memberInfo', title: $t('member.list.memberInfo'), width: 260 },
   { dataIndex: 'checkinDate', title: $t('operations.member.checkinDate'), width: 140 },
@@ -22,8 +23,11 @@ const columns = computed(() => [
 async function loadData() {
   loading.value = true;
   try {
+    const times: { createdFrom?: string; createdTo?: string } = {};
+    setFilterDateRange(times, 'createdFrom', 'createdTo', dateRange.value);
     const data = await getMemberCheckinListApi({
       ...search,
+      ...times,
       page: pagination.current,
       pageSize: pagination.pageSize,
     });
@@ -46,17 +50,9 @@ onMounted(loadData);
           :placeholder="$t('operations.member.memberId')"
           allow-clear
         />
-        <a-date-picker
-          v-model:value="search.beginDate"
-          :presets="datePickerPresets"
-          :placeholder="$t('operations.common.beginDate')"
-          value-format="YYYY-MM-DD"
-        />
-        <a-date-picker
-          v-model:value="search.endDate"
-          :presets="datePickerPresets"
-          :placeholder="$t('operations.common.endDate')"
-          value-format="YYYY-MM-DD"
+        <HistoryRangePicker
+          v-model:value="dateRange"
+          :aria-label="$t('operations.member.checkinAt')"
         />
         <a-button
           @click="

@@ -4,12 +4,15 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // NoticeListReq 通知公告列表请求
 type NoticeListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"通知公告管理" summary:"获取通知公告列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Title    string `json:"title"`
-	Type     int    `json:"type"`
-	Status   int    `json:"status"`
+	TargetType  string `json:"targetType" v:"in:all,users"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/list" method:"get" tags:"通知公告管理" summary:"获取通知公告列表"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Title       string `json:"title"`
+	Type        int    `json:"type"`
+	Status      int    `json:"status"`
 }
 
 // NoticeListRes 通知公告列表响应

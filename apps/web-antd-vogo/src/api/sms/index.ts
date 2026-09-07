@@ -1,8 +1,29 @@
 import type { AuditInfo } from '#/api/core/audit';
+import type { ListDateParams } from '#/api/core/list';
 
 import { requestClient } from '#/api/request';
 
 export namespace SmsApi {
+  export interface LogListParams extends ListDateParams {
+    phone?: string;
+    status?: string;
+    templateCode?: string;
+    requestId?: string;
+  }
+
+  export interface VariableListParams extends ListDateParams {
+    keyword?: string;
+    status?: number;
+    example?: string;
+  }
+
+  export interface TemplateListParams extends ListDateParams {
+    keyword?: string;
+    status?: number;
+    signature?: string;
+    providerTemplateId?: string;
+  }
+
   export interface TemplateItem extends AuditInfo {
     id: string;
     code: string;
@@ -40,7 +61,7 @@ export namespace SmsApi {
   }
 }
 
-export function getSmsTemplateListApi(params: Record<string, any>) {
+export function getSmsTemplateListApi(params: SmsApi.TemplateListParams) {
   return requestClient.get<{ items: SmsApi.TemplateItem[]; total: number }>(
     '/admin/sms/template/list',
     { params },
@@ -59,7 +80,7 @@ export function setSmsTemplateStatusApi(ids: string[], status: number) {
   return requestClient.post('/admin/sms/template/status', { ids, status });
 }
 
-export function getSmsVariableListApi(params: Record<string, any>) {
+export function getSmsVariableListApi(params: SmsApi.VariableListParams) {
   return requestClient.get<{ items: SmsApi.VariableItem[]; total: number }>(
     '/admin/sms/variable/list',
     { params },
@@ -99,7 +120,7 @@ export function sendSmsApi(
   });
 }
 
-export function getSmsLogListApi(params: Record<string, any>) {
+export function getSmsLogListApi(params: SmsApi.LogListParams) {
   return requestClient.get<{ items: SmsApi.LogItem[]; total: number }>('/admin/sms/log/list', {
     params,
   });

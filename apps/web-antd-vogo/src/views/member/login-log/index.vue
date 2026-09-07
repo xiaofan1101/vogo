@@ -2,9 +2,26 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getMemberLoginLogApi, type MemberApi } from '#/api/member/member';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 defineOptions({ name: 'TenantMemberLoginLog' });
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(() => [
+  { key: 'ip', label: $t('listFilter.ip') },
+  {
+    key: 'createdFrom',
+    toKey: 'createdTo',
+    label: $t('listFilter.createdRange'),
+    kind: 'date-range',
+  },
+]);
 
 const loading = ref(false);
 const dataSource = ref<MemberApi.LoginLogItem[]>([]);
@@ -24,6 +41,7 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getMemberLoginLogApi({
+      ...buildListFilterParams(extraFilters),
       keyword: searchForm.keyword || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -36,11 +54,6 @@ async function loadData() {
   }
 }
 
-function handleSearch() {
-  pagination.current = 1;
-  loadData();
-}
-
 function handleTableChange(pag: any) {
   pagination.current = pag.current;
   pagination.pageSize = pag.pageSize;
@@ -48,12 +61,22 @@ function handleTableChange(pag: any) {
 }
 
 onMounted(loadData);
+const initialListSearch = { ...searchForm };
+function handleListSearch() {
+  pagination.current = 1;
+  void loadData();
+}
+function handleListReset() {
+  resetListFilters(extraFilters);
+  Object.assign(searchForm, initialListSearch);
+  handleListSearch();
+}
 </script>
 
 <template>
   <div class="p-4">
     <a-card class="mb-4">
-      <a-form layout="inline">
+      <a-form layout="inline" @submit.prevent="handleListSearch">
         <a-form-item :label="$t('member.common.account')">
           <a-input
             v-model:value="searchForm.keyword"
@@ -68,7 +91,16 @@ onMounted(loadData);
           </a-select>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('member.common.search') }}</a-button>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleListSearch">
+            {{ $t('member.common.search') }}
+</a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>

@@ -2,13 +2,16 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
 import { useUserStore } from '@vben/stores';
 
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
 
+import { type DeptApi, getDeptListApi } from '#/api/system/dept';
 import { createExportTaskApi } from '#/api/system/operations';
+import { getRoleListApi } from '#/api/system/role';
 import {
   deleteUserApi,
   getUserListApi,
@@ -20,16 +23,62 @@ import {
   type UserApi,
 } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
 import { createDatePickerPresets } from '#/utils/date-picker-presets';
+import {
+  buildListFilterParams,
+  type ListFilterField,
+  type ListFilterValues,
+  resetListFilters,
+} from '#/utils/list-filters';
 
 import UserEdit from './edit.vue';
 
 defineOptions({ name: 'UserManagement' });
+const { hasAccessByCodes } = useAccess();
+const deptOptions = ref<{ label: string; value: string }[]>([]);
+const roleOptions = ref<{ label: string; value: string }[]>([]);
+const searchableFields = ref<string[]>([]);
+const extraFilters = reactive<ListFilterValues>({});
+const extraFilterFields = computed<ListFilterField[]>(
+  () =>
+    [
+      {
+        key: 'deptId',
+        label: $t('listFilter.department'),
+        kind: 'select',
+        options: deptOptions.value,
+      },
+      { key: 'roleId', label: $t('listFilter.role'), kind: 'select', options: roleOptions.value },
+      { key: 'phone', label: $t('listFilter.phone') },
+      { key: 'email', label: $t('listFilter.email') },
+      {
+        key: 'lockedState',
+        label: $t('listFilter.lockedState'),
+        kind: 'select',
+        options: [
+          { label: $t('listFilter.locked'), value: 'locked' },
+          { label: $t('listFilter.unlocked'), value: 'unlocked' },
+        ],
+      },
+      {
+        key: 'createdFrom',
+        toKey: 'createdTo',
+        label: $t('listFilter.createdRange'),
+        kind: 'date-range',
+      },
+    ].filter((field) => {
+      if (['email', 'phone'].includes(field.key)) return searchableFields.value.includes(field.key);
+      if (field.key === 'deptId') return hasAccessByCodes(['system:dept:list']);
+      if (field.key === 'roleId') return hasAccessByCodes(['system:role:list']);
+      return true;
+    }) as ListFilterField[],
+);
 
 const datePickerPresets = computed(() => createDatePickerPresets());
 const userStore = useUserStore();
@@ -124,12 +173,14 @@ async function loadData() {
   loading.value = true;
   try {
     const data = await getUserListApi({
+      ...buildListFilterParams(extraFilters),
       page: pagination.current,
       pageSize: pagination.pageSize,
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
     });
+    searchableFields.value = data.searchableFields ?? [];
     dataSource.value = data.items;
     pagination.total = data.total;
   } finally {
@@ -144,11 +195,13 @@ function handleTableChange(pag: any) {
 }
 
 function handleSearch() {
+  clearBatchSelection();
   pagination.current = 1;
   loadData();
 }
 
 function handleReset() {
+  resetListFilters(extraFilters);
   searchForm.username = '';
   searchForm.realName = '';
   searchForm.status = undefined;
@@ -248,6 +301,7 @@ async function handleExport() {
   exporting.value = true;
   try {
     await createExportTaskApi('user', {
+      ...buildListFilterParams(extraFilters),
       realName: searchForm.realName || undefined,
       status: searchForm.status,
       username: searchForm.username || undefined,
@@ -288,10 +342,41 @@ function handleSuccess() {
 onMounted(() => {
   loadData();
 });
+
+function flattenDepartments(
+  items: DeptApi.Item[],
+  prefix = '',
+): { label: string; value: string }[] {
+  return items.flatMap((item) => [
+    { label: `${prefix}${item.name}`, value: item.id },
+    ...flattenDepartments(item.children || [], `${prefix}${item.name} / `),
+  ]);
+}
+async function loadSearchOptions() {
+  const requests: Promise<void>[] = [];
+  if (hasAccessByCodes(['system:dept:list']))
+    requests.push(
+      getDeptListApi().then((items) => {
+        deptOptions.value = flattenDepartments(items);
+      }),
+    );
+  if (hasAccessByCodes(['system:role:list']))
+    requests.push(
+      getRoleListApi({ page: 1, pageSize: 1000 }).then((data) => {
+        roleOptions.value = data.items.map((item) => ({
+          label: `${item.name} (${item.code})`,
+          value: item.id,
+        }));
+      }),
+    );
+  await Promise.allSettled(requests);
+}
+onMounted(loadSearchOptions);
 </script>
 
 <template>
   <BusinessDataView
+    :title="$t('system.texts.userManagement')"
     resource="system:user"
     :fields="[
       { key: 'username', title: $t('system.texts.username') },
@@ -300,185 +385,182 @@ onMounted(() => {
     @change="handleDataViewChange"
     @restored="loadData"
   >
-    <div class="p-4">
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('system.texts.username')">
-            <a-input
-              v-model:value="searchForm.username"
-              allow-clear
-              :placeholder="$t('system.texts.enterAUsername')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('system.texts.name')">
-            <a-input
-              v-model:value="searchForm.realName"
-              allow-clear
-              :placeholder="$t('system.texts.enterAName')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('system.texts.status')">
-            <a-select
-              v-model:value="searchForm.status"
-              :style="{ width: '120px' }"
-              allow-clear
-              :placeholder="$t('system.texts.select')"
-            >
-              <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
-              <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-{{
-              $t('system.texts.search2')
-            }}
-</a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('system.texts.userManagement') }}</span>
-          <div class="flex items-center gap-2">
-            <a-upload
-              accept=".csv,text/csv"
-              :before-upload="handleImport"
-              :disabled="importing"
-              :show-upload-list="false"
-            >
-              <a-button v-access:code="'system:user:import'" :loading="importing">
-                <template #icon><IconifyIcon icon="lucide:upload" /></template>
-                {{ $t('system.texts.import') }}
-              </a-button>
-            </a-upload>
-            <a-button
-              v-access:code="'system:export:create'"
-              :loading="exporting"
-              @click="handleExport"
-            >
-              <template #icon><IconifyIcon icon="lucide:download" /></template>
-              {{ $t('system.texts.export') }}
-            </a-button>
-            <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
-              <template #icon><IconifyIcon icon="lucide:plus" /></template>
-              {{ $t('system.texts.addUser') }}
-            </a-button>
-          </div>
-        </div>
-        <TableBatchActions
-          allow-delete
-          allow-status
-          delete-access-code="system:user:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          status-access-code="system:user:edit"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-          @disable="handleBatchStatus(false)"
-          @enable="handleBatchStatus(true)"
-        />
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-            showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
-          }"
-          :row-selection="batchRowSelection"
-          row-key="id"
-          size="middle"
-          @change="handleTableChange"
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleSearch">
+        <a-form-item :label="$t('system.texts.username')">
+          <a-input
+            v-model:value="searchForm.username"
+            allow-clear
+            :placeholder="$t('system.texts.enterAUsername')"
+          />
+        </a-form-item>
+        <a-form-item v-if="searchableFields.includes('realName')" :label="$t('system.texts.name')">
+          <a-input
+            v-model:value="searchForm.realName"
+            allow-clear
+            :placeholder="$t('system.texts.enterAName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('system.texts.status')">
+          <a-select
+            v-model:value="searchForm.status"
+            :style="{ width: '120px' }"
+            allow-clear
+            :placeholder="$t('system.texts.select')"
+          >
+            <a-select-option :value="1">{{ $t('system.texts.active') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.disabled') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item>
+          <ListMoreFilters
+            v-model="extraFilters"
+            :fields="extraFilterFields"
+            @search="handleSearch"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleSearch">
+            {{ $t('system.texts.search2') }}
+          </a-button>
+          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:user:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:user:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
+      <div class="flex items-center gap-2">
+        <a-upload
+          accept=".csv,text/csv"
+          :before-upload="handleImport"
+          :disabled="importing"
+          :show-upload-list="false"
         >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'system:user:edit'"
-                :checked="record.status === 1"
-                :disabled="isPlatformSuperAdminOperationDisabled(record)"
-                :request="(checked: boolean) => handleStatusChange(record, checked)"
-              />
-            </template>
-            <template v-if="column.dataIndex === 'username'">
-              <a-space>
-                <span>{{ record.username }}</span>
-                <a-tag v-if="record.isPlatformSuperAdmin" color="red">
-                  {{ $t('system.texts.platformSuperAdministrator') }}
-                </a-tag>
-              </a-space>
-            </template>
-            <template v-if="column.dataIndex === 'lockedUntil'">
-              <a-space v-if="record.isLocked" direction="vertical" :size="0">
-                <a-tag color="error">{{ $t('system.texts.locked') }}</a-tag>
-                <span class="text-xs text-gray-500">
-                  {{ record.lockedUntil }}
-                </span>
-              </a-space>
-              <span v-else>—</span>
-            </template>
-            <template v-if="column.key === 'validity'">
-              <span>{{ formatValidity(record) }}</span>
-            </template>
-            <template v-if="column.key === 'action'">
-              <a-button
-                v-access:code="'system:user:edit'"
-                :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-                size="small"
-                type="link"
-                @click="handleEdit(record)"
-              >
-                {{ $t('system.texts.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'system:user:resetPwd'"
-                :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-                size="small"
-                type="link"
-                @click="handleResetPassword(record)"
-              >
-                {{ $t('system.texts.resetPassword') }}
-              </a-button>
-              <a-button
-                v-if="!record.isLocked"
-                v-access:code="'system:user:lock'"
-                :disabled="isManualLockDisabled(record)"
-                size="small"
-                type="link"
-                @click="handleLock(record)"
-              >
-                {{ $t('system.texts.lock') }}
-              </a-button>
-              <a-button
-                v-if="record.isLocked"
-                v-access:code="'system:user:unlock'"
-                :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
-                size="small"
-                type="link"
-                @click="handleUnlock(record)"
-              >
-                {{ $t('system.texts.unlock') }}
-              </a-button>
-              <a-button
-                v-access:code="'system:user:delete'"
-                :disabled="isPlatformSuperAdminOperationDisabled(record)"
-                danger
-                size="small"
-                type="link"
-                @click="handleDelete(record)"
-              >
-                {{ $t('system.texts.delete') }}
-              </a-button>
-            </template>
+          <a-button v-access:code="'system:user:import'" :loading="importing">
+            <template #icon><IconifyIcon icon="lucide:upload" /></template>
+            {{ $t('system.texts.import') }}
+          </a-button>
+        </a-upload>
+        <a-button v-access:code="'system:export:create'" :loading="exporting" @click="handleExport">
+          <template #icon><IconifyIcon icon="lucide:download" /></template>
+          {{ $t('system.texts.export') }}
+        </a-button>
+        <a-button v-access:code="'system:user:add'" type="primary" @click="handleAdd">
+          <template #icon><IconifyIcon icon="lucide:plus" /></template>
+          {{ $t('system.texts.addUser') }}
+        </a-button>
+      </div>
+    </template>
+    <div class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('system.texts.arg0Items', { arg0: total }),
+        }"
+        :row-selection="batchRowSelection"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-access:code="'system:user:edit'"
+              :checked="record.status === 1"
+              :disabled="isPlatformSuperAdminOperationDisabled(record)"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
           </template>
-        </a-table>
-      </a-card>
+          <template v-if="column.dataIndex === 'username'">
+            <a-space>
+              <span>{{ record.username }}</span>
+              <a-tag v-if="record.isPlatformSuperAdmin" color="red">
+                {{ $t('system.texts.platformSuperAdministrator') }}
+              </a-tag>
+            </a-space>
+          </template>
+          <template v-if="column.dataIndex === 'lockedUntil'">
+            <a-space v-if="record.isLocked" direction="vertical" :size="0">
+              <a-tag color="error">{{ $t('system.texts.locked') }}</a-tag>
+              <span class="text-xs text-gray-500">
+                {{ record.lockedUntil }}
+              </span>
+            </a-space>
+            <span v-else>—</span>
+          </template>
+          <template v-if="column.key === 'validity'">
+            <span>{{ formatValidity(record) }}</span>
+          </template>
+          <template v-if="column.key === 'action'">
+            <a-button
+              v-access:code="'system:user:edit'"
+              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
+              {{ $t('system.texts.edit') }}
+            </a-button>
+            <a-button
+              v-access:code="'system:user:resetPwd'"
+              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+              size="small"
+              type="link"
+              @click="handleResetPassword(record)"
+            >
+              {{ $t('system.texts.resetPassword') }}
+            </a-button>
+            <a-button
+              v-if="!record.isLocked"
+              v-access:code="'system:user:lock'"
+              :disabled="isManualLockDisabled(record)"
+              size="small"
+              type="link"
+              @click="handleLock(record)"
+            >
+              {{ $t('system.texts.lock') }}
+            </a-button>
+            <a-button
+              v-if="record.isLocked"
+              v-access:code="'system:user:unlock'"
+              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+              size="small"
+              type="link"
+              @click="handleUnlock(record)"
+            >
+              {{ $t('system.texts.unlock') }}
+            </a-button>
+            <a-button
+              v-access:code="'system:user:delete'"
+              :disabled="isPlatformSuperAdminOperationDisabled(record)"
+              danger
+              size="small"
+              type="link"
+              @click="handleDelete(record)"
+            >
+              {{ $t('system.texts.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
 
       <UserEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
 

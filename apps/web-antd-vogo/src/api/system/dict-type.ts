@@ -12,6 +12,9 @@ export namespace DictTypeApi {
     remark: string;
   }
   export interface ListParams {
+    createdFrom?: string;
+    createdTo?: string;
+
     page?: number;
     pageSize?: number;
     name?: string;

@@ -10,6 +10,7 @@ import {
   getCronLogDetailApi,
   retryCronLogApi,
 } from '#/api/system/cron';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
@@ -120,33 +121,36 @@ watch(
     :title="$t('system.texts.scheduledTaskLogsForArg0', { arg0: task?.name || '-' })"
     width="min(1000px, 96vw)"
   >
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <a-space>
-        <a-select
-          v-model:value="searchForm.status"
-          allow-clear
-          :placeholder="$t('system.texts.status')"
-          style="width: 130px"
-        >
-          <a-select-option :value="0">{{ $t('system.texts.running') }}</a-select-option>
-          <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
-          <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
-        </a-select>
-        <a-button type="primary" @click="handleSearch">
-          {{ $t('system.texts.search2') }}
-        </a-button>
+    <ListPageToolbar class="mb-4">
+      <template #search>
+        <a-space>
+          <a-select
+            v-model:value="searchForm.status"
+            allow-clear
+            :placeholder="$t('system.texts.status')"
+            style="width: 130px"
+          >
+            <a-select-option :value="0">{{ $t('system.texts.running') }}</a-select-option>
+            <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('system.texts.failed') }}</a-select-option>
+          </a-select>
+          <a-button type="primary" @click="handleSearch">
+            {{ $t('system.texts.search2') }}
+          </a-button>
+        </a-space>
+      </template>
+      <template #actions>
+        <TableBatchActions
+          allow-delete
+          delete-access-code="system:cron:log-clear"
+          :loading-action="batchLoadingAction"
+          :selected-count="batchSelectedRowKeys.length"
+          @clear="clearBatchSelection"
+          @delete="handleBatchDelete"
+        />
         <a-button @click="loadData">{{ $t('system.texts.refresh') }}</a-button>
-      </a-space>
-    </div>
-
-    <TableBatchActions
-      allow-delete
-      delete-access-code="system:cron:log-clear"
-      :loading-action="batchLoadingAction"
-      :selected-count="batchSelectedRowKeys.length"
-      @clear="clearBatchSelection"
-      @delete="handleBatchDelete"
-    />
+      </template>
+    </ListPageToolbar>
 
     <a-table
       :scroll="{ x: 'max-content' }"

@@ -25,16 +25,17 @@ SERVER_DIR="$REPO_ROOT/apps/server"
 SERVER_BIN="$BUILD_DIR/server/vogo-server"
 DRY_RUN=false
 ROLLBACK_STARTUP=false
+DEVELOPMENT_BUILD_STAGE=""
 
 usage() {
   cat <<'EOF'
 Usage: ./scripts/vogo/vogo.sh [--dry-run] [command]
 
 Commands:
-  (none)      Build Server+frontend and every Agent into .dev, then start them.
+  (none)      Rebuild Server+frontend and every Agent, then restart managed services.
   build       Build one Server+frontend binary and every Agent executable.
   package     Run build and create dist/vogo/packages/vogo-<platform>.tar.gz.
-  run         Explicit alias for the default .dev build-and-start behavior.
+  run         Explicit alias for the default .dev rebuild-and-restart behavior.
   stop        Stop all processes started by this script.
   status      Show the managed process status.
 
@@ -44,7 +45,7 @@ Options:
 Environment:
   VOGO_DEV_DIR           Local build/runtime root (default: .dev).
   VOGO_DEV_PKI_DIR       Local Agent PKI directory (default: .dev/pki).
-  VOGO_DEV_SKIP_BUILD    Reuse existing .dev executables instead of rebuilding (default: false).
+  VOGO_DEV_SKIP_BUILD    Reuse existing .dev executables but still restart services (default: false).
   VOGO_DEV_SKIP_HEALTHCHECK Skip the local Server health wait (default: false).
   VOGO_DEV_SERVER_HEALTH_URL Local Server health URL (default: http://127.0.0.1:8888/api/v1/health).
   VOGO_DEV_AGENT_TENANT_ID Agent bootstrap tenant (default: default).
@@ -71,10 +72,13 @@ die() {
 }
 
 rollback_startup() {
+  local exit_status=$?
   if "$ROLLBACK_STARTUP"; then
     log "startup did not complete; stopping components started by this invocation"
-    stop_all
+    stop_all || true
   fi
+  [[ -z "$DEVELOPMENT_BUILD_STAGE" ]] || rm -rf -- "$DEVELOPMENT_BUILD_STAGE"
+  return "$exit_status"
 }
 
 run_command() {
@@ -151,7 +155,8 @@ build_agent_templates() {
   server_ca="${VOGO_AGENT_SERVER_CA:-}"
   targets="${VOGO_AGENT_TARGETS:-linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64}"
   if "$DRY_RUN"; then
-    run_command "pack immutable Agent resources: $agent_type" gf pack "<staging>/manifest,<staging>/resource" "$agent_dir/internal/packed/zz_build_pack_data.go" -n=packed
+    run_command "pack immutable Agent resources: $agent_type" gf pack "<staging>/manifest,<staging>/resource" "<staging>/zz_build_pack_data.go" -n=packed
+    run_command "install generated Agent resources: $agent_type" mv -f "<staging>/zz_build_pack_data.go" "$agent_dir/internal/packed/zz_build_pack_data.go"
     local target target_os target_arch suffix
     for target in $targets; do
       target_os="${target%/*}"
@@ -176,7 +181,8 @@ build_agent_templates() {
     mkdir -p "$stage/manifest/config" "$stage/resource/certs"
     cp "$base_config" "$stage/manifest/config/config.yaml"
     cp "$server_ca" "$stage/resource/certs/server-ca.crt"
-    gf pack "$stage/manifest,$stage/resource" "$packed_file" -n=packed >/dev/null
+    gf pack "$stage/manifest,$stage/resource" "$stage/zz_build_pack_data.go" -n=packed >/dev/null
+    mv -f -- "$stage/zz_build_pack_data.go" "$packed_file"
     for target in $targets; do
       [[ "$target" == */* ]] || die "invalid VOGO_AGENT_TARGETS entry: $target"
       target_os="${target%/*}"
@@ -197,7 +203,8 @@ build_server_with_frontend() {
   packed_file="$SERVER_DIR/internal/packed/zz_build_pack_data.go"
   if "$DRY_RUN"; then
     run_command "stage frontend for GoFrame resources" cp -R "$FRONTEND_DIST/." "<staging>/resource/public/admin/"
-    run_command "pack frontend into Server with GoFrame" gf pack "<staging>/resource" "$packed_file" -n=packed
+    run_command "pack frontend into Server with GoFrame" gf pack "<staging>/resource" "<staging>/zz_build_pack_data.go" -n=packed
+    run_command "install generated Server resources" mv -f "<staging>/zz_build_pack_data.go" "$packed_file"
     run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedAdminFrontend -count=1
     run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "-s -w" -o "$SERVER_BIN" .
     return
@@ -213,7 +220,8 @@ build_server_with_frontend() {
     mkdir -p "$stage/resource/public/admin"
     cp -R "$SERVER_DIR/resource/." "$stage/resource/"
     cp -R "$FRONTEND_DIST/." "$stage/resource/public/admin/"
-    run_command "pack frontend into Server with GoFrame" gf pack "$stage/resource" "$packed_file" -n=packed
+    run_command "pack frontend into Server with GoFrame" gf pack "$stage/resource" "$stage/zz_build_pack_data.go" -n=packed
+    run_command "install generated Server resources" mv -f "$stage/zz_build_pack_data.go" "$packed_file"
     run_command "verify embedded frontend" env VOGO_VERIFY_PACKED_FRONTEND=1 go -C "$SERVER_DIR" test ./internal/packed -run TestEmbeddedAdminFrontend -count=1
     run_command "$description" env CGO_ENABLED="${CGO_ENABLED:-0}" go -C "$SERVER_DIR" build -trimpath -ldflags "-s -w" -o "$SERVER_BIN" .
   )
@@ -283,7 +291,8 @@ build_development_agent() {
   template_path="$DEV_AGENT_TEMPLATE_DIR/vogo-agent-$agent_type-$target_os-$target_arch"
   output_path="$AGENT_RUN_DIR/vogo-agent-$agent_type"
   if "$DRY_RUN"; then
-    run_command "pack development Agent resources: $agent_type" gf pack "<staging>/manifest,<staging>/resource" "$packed_file" -n=packed
+    run_command "pack development Agent resources: $agent_type" gf pack "<staging>/manifest,<staging>/resource" "<staging>/zz_build_pack_data.go" -n=packed
+    run_command "install generated Agent resources: $agent_type" mv -f "<staging>/zz_build_pack_data.go" "$packed_file"
     run_command "build development Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version" -o "$template_path" .
     run_command "append development Agent bootstrap: $agent_type" "$DEV_TOOL_DIR/vogo-agent-pack" -input "$template_path" -output "$output_path" -tenant "${VOGO_DEV_AGENT_TENANT_ID:-default}" -environment "${VOGO_DEV_AGENT_ENVIRONMENT:-default}"
     run_command "verify development Agent: $agent_type" "$output_path" -health-check
@@ -301,7 +310,8 @@ build_development_agent() {
     mkdir -p "$stage/manifest/config" "$stage/resource/certs"
     cp "$config_source" "$stage/manifest/config/config.yaml"
     cp "$DEV_PKI_DIR/server-ca.crt" "$stage/resource/certs/server-ca.crt"
-    run_command "pack development Agent resources: $agent_type" gf pack "$stage/manifest,$stage/resource" "$packed_file" -n=packed
+    run_command "pack development Agent resources: $agent_type" gf pack "$stage/manifest,$stage/resource" "$stage/zz_build_pack_data.go" -n=packed
+    run_command "install generated Agent resources: $agent_type" mv -f "$stage/zz_build_pack_data.go" "$packed_file"
     run_command "build development Agent template: $agent_type $target_os/$target_arch" env CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go -C "$agent_dir" build -trimpath -ldflags "-s -w -X main.version=$release_version" -o "$template_path" .
     run_command "append development Agent bootstrap: $agent_type" "$DEV_TOOL_DIR/vogo-agent-pack" -input "$template_path" -output "$output_path" -tenant "${VOGO_DEV_AGENT_TENANT_ID:-default}" -environment "${VOGO_DEV_AGENT_ENVIRONMENT:-default}"
     (
@@ -334,6 +344,42 @@ build_development_all() {
     agent_count=$((agent_count + 1))
   done < <(discover_agent_modules)
   ((agent_count > 0)) || die "no executable Agent modules were found under apps/agent"
+}
+
+build_development_for_restart() {
+  if "$DRY_RUN"; then
+    DEVELOPMENT_BUILD_STAGE="$DEV_ROOT/.build-dry-run"
+  else
+    mkdir -p "$DEV_ROOT"
+    DEVELOPMENT_BUILD_STAGE="$(mktemp -d "$DEV_ROOT/.build.XXXXXXXX")"
+  fi
+  # Keep running executables and Agent identity data untouched until the build succeeds.
+  (
+    DEV_SERVER_DIR="$DEVELOPMENT_BUILD_STAGE/server"
+    DEV_SERVER_BIN="$DEV_SERVER_DIR/vogo-server"
+    DEV_AGENT_TEMPLATE_DIR="$DEVELOPMENT_BUILD_STAGE/templates"
+    DEV_TOOL_DIR="$DEVELOPMENT_BUILD_STAGE/tools"
+    AGENT_RUN_DIR="$DEVELOPMENT_BUILD_STAGE/agents"
+    build_development_all
+    validate_development_executables
+  )
+}
+
+activate_development_build() {
+  local agent_dir agent_type
+  run_command "prepare active development directories" mkdir -p "$DEV_SERVER_DIR" "$DEV_AGENT_TEMPLATE_DIR" "$DEV_TOOL_DIR" "$AGENT_RUN_DIR"
+  run_command "activate development Server" mv -f "$DEVELOPMENT_BUILD_STAGE/server/vogo-server" "$DEV_SERVER_BIN"
+  run_command "activate development Agent templates" cp -R "$DEVELOPMENT_BUILD_STAGE/templates/." "$DEV_AGENT_TEMPLATE_DIR/"
+  run_command "activate Agent bootstrap tool" mv -f "$DEVELOPMENT_BUILD_STAGE/tools/vogo-agent-pack" "$DEV_TOOL_DIR/vogo-agent-pack"
+  while IFS= read -r agent_dir; do
+    [[ -n "$agent_dir" ]] || continue
+    agent_type="$(basename "$agent_dir")"
+    run_command "activate development Agent: $agent_type" mv -f "$DEVELOPMENT_BUILD_STAGE/agents/vogo-agent-$agent_type" "$AGENT_RUN_DIR/vogo-agent-$agent_type"
+  done < <(discover_agent_modules)
+  if ! "$DRY_RUN"; then
+    rm -rf -- "$DEVELOPMENT_BUILD_STAGE"
+  fi
+  DEVELOPMENT_BUILD_STAGE=""
 }
 
 build_all() {
@@ -450,7 +496,7 @@ start_process() {
 }
 
 run_all() {
-  local server_config agent_template_dir file existing_component agent_binary agent_component agent_count=0
+  local server_config agent_template_dir agent_binary agent_component agent_count=0
   umask 077
   server_config="${VOGO_SERVER_CONFIG:-$SERVER_DIR/manifest/config}"
   agent_template_dir="${VOGO_AGENT_TEMPLATE_DIR:-$DEV_AGENT_TEMPLATE_DIR}"
@@ -458,11 +504,7 @@ run_all() {
   if ! "$DRY_RUN"; then
     [[ -d "$server_config" ]] || die "server config directory is missing: $server_config (provide mTLS paths through runtime configuration; secrets are not packaged)"
     mkdir -p "$PID_DIR" "$LOG_DIR" "$AGENT_RUN_DIR"
-    while IFS= read -r file; do
-      [[ -n "$file" ]] || continue
-      existing_component="$(basename "$file" .pid)"
-      is_running "$existing_component" && die "$existing_component is already running; use status or stop first"
-    done < <(component_pid_files)
+    trap rollback_startup EXIT
   fi
 
   if is_truthy "${VOGO_DEV_SKIP_BUILD:-}"; then
@@ -470,17 +512,22 @@ run_all() {
     if "$DRY_RUN"; then
       log "reuse existing development executables in $DEV_ROOT"
     fi
+    validate_development_executables
   else
     require_command go
     require_command pnpm
     require_command gf
-    build_development_all
+    build_development_for_restart
+  fi
+
+  stop_all || die "managed services did not stop; refusing to replace or start executables"
+  if [[ -n "$DEVELOPMENT_BUILD_STAGE" ]]; then
+    activate_development_build
   fi
   validate_development_executables
 
   if ! "$DRY_RUN"; then
     ROLLBACK_STARTUP=true
-    trap rollback_startup EXIT
   fi
 
   start_process server "$DEV_SERVER_DIR" env \
@@ -542,7 +589,7 @@ status_all() {
 }
 
 stop_all() {
-  local file component pid deadline
+  local file component pid deadline failed=0
   while IFS= read -r file; do
     [[ -n "$file" ]] || continue
     component="$(basename "$file" .pid)"
@@ -557,19 +604,25 @@ stop_all() {
         rm -f -- "$file"
         continue
       fi
-      kill -TERM "$pid"
+      if ! kill -TERM "$pid" 2>/dev/null && is_running "$component"; then
+        log "$component could not be stopped; leaving its PID file in place"
+        failed=1
+        continue
+      fi
       deadline=$((SECONDS + 30))
       while kill -0 "$pid" 2>/dev/null && ((SECONDS < deadline)); do
         sleep 1
       done
       if kill -0 "$pid" 2>/dev/null; then
         log "$component did not stop within 30 seconds; leaving it running"
+        failed=1
         continue
       fi
     fi
     rm -f -- "$file"
     log "stopped $component"
   done < <(component_pid_files)
+  return "$failed"
 }
 
 if [[ "${1:-}" == "--dry-run" ]]; then

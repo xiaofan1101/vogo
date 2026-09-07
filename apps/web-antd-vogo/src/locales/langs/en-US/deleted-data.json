@@ -1,6 +1,6 @@
 {
   "normal": "Active records",
-  "deleted": "Deleted records",
+  "deleted": "Deleted",
   "deletedBy": "Deleted by",
   "deletedAt": "Deleted at",
   "actions": "Actions",
@@ -138,5 +138,7 @@
   "restoreAgentNotice": "Restored environments and configurations stay disabled. Trusted execution requires review; old credentials are not reactivated.",
   "restoreJobNotice": "Restored jobs stay disabled with API triggering off. Reconfigure before enabling; past executions are not replayed.",
   "restoreDraftNotice": "Restores the workspace item and advances its draft version without publishing.",
-  "legacyParent": "The original parent ID is missing. Restore from a backup or reconfigure the association."
+  "legacyParent": "The original parent ID is missing. Restore from a backup or reconfigure the association.",
+  "open": "Deleted data",
+  "back": "Back to active data"
 }

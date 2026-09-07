@@ -4,11 +4,14 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // PostListReq 岗位列表请求
 type PostListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"岗位管理" summary:"获取岗位列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
-	Name     string `json:"name"`
-	Status   int    `json:"status"`
+	Code        string `json:"code" v:"max-length:200"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/list" method:"get" tags:"岗位管理" summary:"获取岗位列表"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
+	Name        string `json:"name"`
+	Status      int    `json:"status"`
 }
 
 // PostListRes 岗位列表响应

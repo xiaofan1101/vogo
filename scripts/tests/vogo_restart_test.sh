@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  exit 1
+}
+
+assert_before() {
+  local output="$1" first="$2" second="$3"
+  [[ "$output" == *"$first"* ]] || fail "missing event: $first"
+  local following="${output#*"$first"}"
+  [[ "$following" == *"$second"* ]] || fail "expected $first before $second"
+}
+
+if ! ps -p $$ -o command= >/dev/null 2>&1; then
+  printf 'SKIP: restart process tests require ps access\n'
+  exit 0
+fi
+
+fixture="$(mktemp -d)"
+project="$fixture/project"
+launcher="$project/scripts/vogo/vogo.sh"
+export VOGO_DEV_DIR="$fixture/dev"
+export VOGO_DEV_PKI_DIR="$fixture/pki"
+export VOGO_RUNTIME_DIR="$VOGO_DEV_DIR/runtime"
+export VOGO_AGENT_RUN_DIR="$VOGO_DEV_DIR/agents"
+export VOGO_AGENT_TEMPLATE_DIR="$VOGO_DEV_DIR/templates"
+export VOGO_SERVER_CONFIG="$project/apps/server/manifest/config"
+export VOGO_DEV_SKIP_BUILD=0 VOGO_DEV_SKIP_HEALTHCHECK=1 VOGO_VERSION=restart-test
+export VOGO_TEST_EVENTS="$fixture/events"
+export VOGO_TEST_PROCESS="$fixture/process"
+export VOGO_TEST_PACKER="$fixture/packer"
+unset VOGO_AGENT_BEARER_TOKEN
+
+cleanup() {
+  [[ ! -f "$launcher" ]] || bash "$launcher" stop >/dev/null 2>&1 || true
+  rm -rf -- "$fixture"
+}
+trap cleanup EXIT
+
+mkdir -p "$project/scripts/vogo/config" "$project/apps/server/internal/packed" \
+  "$project/apps/server/resource" "$VOGO_SERVER_CONFIG" \
+  "$project/apps/agent/task/internal/packed" "$project/apps/agent/bundle" \
+  "$fixture/bin" "$VOGO_DEV_PKI_DIR"
+cp "$REPO_ROOT/scripts/vogo/vogo.sh" "$launcher"
+touch "$project/apps/agent/task/go.mod" "$project/apps/agent/task/main.go"
+printf 'fixture\n' > "$project/scripts/vogo/config/agent-task.dev.yaml"
+for name in server-ca.crt server-fullchain.crt server.key agent-client-ca.crt agent-client-ca.key; do
+  printf 'fixture\n' > "$VOGO_DEV_PKI_DIR/$name"
+done
+
+# Exercise real process replacement while keeping builds, services and all data in this fixture.
+cat > "$VOGO_TEST_PROCESS" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == -health-check ]]; then
+  printf 'verify\n' >> "$VOGO_TEST_EVENTS"
+  exit 0
+fi
+component="$(basename "$0")"
+printf 'start %s %s\n' "$component" "$$" >> "$VOGO_TEST_EVENTS"
+trap 'printf "stop %s %s\n" "$component" "$$" >> "$VOGO_TEST_EVENTS"; exit 0' TERM INT
+while :; do sleep 0.1; done
+EOF
+
+cat > "$VOGO_TEST_PACKER" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+while (($#)); do
+  case "$1" in
+    -input) input="$2" ;;
+    -output) output="$2" ;;
+  esac
+  shift 2
+done
+cp "$input" "$output"
+chmod 0755 "$output"
+EOF
+
+cat > "$fixture/bin/pnpm" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+printf 'frontend\n' >> "$VOGO_TEST_EVENTS"
+mkdir -p "$2/apps/web-antd-vogo/dist"
+printf '<html>fixture</html>\n' > "$2/apps/web-antd-vogo/dist/index.html"
+EOF
+
+cat > "$fixture/bin/gf" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+[[ "$1" == pack ]] || exit 2
+[[ ! -e "$3" ]] || { printf 'unexpected overwrite confirmation\n' >&2; exit 3; }
+printf 'pack\n' >> "$VOGO_TEST_EVENTS"
+printf 'package packed\n' > "$3"
+EOF
+
+cat > "$fixture/bin/go" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+if [[ "$1" == env ]]; then
+  case "$2" in GOOS) printf 'linux\n' ;; GOARCH) printf 'amd64\n' ;; *) exit 2 ;; esac
+  exit 0
+fi
+[[ "$1" == -C ]] || exit 2
+module="$2"
+shift 2
+[[ "$1" != test ]] || exit 0
+[[ "$1" == build ]] || exit 2
+while (($#)); do
+  if [[ "$1" == -o ]]; then output="$2"; break; fi
+  shift
+done
+printf 'build %s\n' "$output" >> "$VOGO_TEST_EVENTS"
+if [[ "$module" == */apps/agent/task && "${VOGO_TEST_FAIL_BUILD:-0}" == 1 ]]; then exit 9; fi
+mkdir -p "$(dirname "$output")"
+if [[ "$output" == */vogo-agent-pack ]]; then
+  cp "$VOGO_TEST_PACKER" "$output"
+else
+  cp "$VOGO_TEST_PROCESS" "$output"
+fi
+printf '\n# fixture build %s\n' "${VOGO_TEST_BUILD_VERSION:-1}" >> "$output"
+chmod 0755 "$output"
+EOF
+chmod 0755 "$fixture/bin/"* "$VOGO_TEST_PROCESS" "$VOGO_TEST_PACKER"
+export PATH="$fixture/bin:$PATH"
+
+run_fixture() {
+  bash "$launcher" "$@" </dev/null
+}
+
+seed_packed_files() {
+  printf 'previous generated resource\n' > "$project/apps/server/internal/packed/zz_build_pack_data.go"
+  printf 'previous generated resource\n' > "$project/apps/agent/task/internal/packed/zz_build_pack_data.go"
+}
+
+seed_packed_files
+run_fixture > "$fixture/first.log"
+server_pid="$(<"$VOGO_RUNTIME_DIR/pids/server.pid")"
+agent_pid="$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")"
+mkdir -p "$VOGO_DEV_DIR/server/logs" "$VOGO_AGENT_RUN_DIR/data/task"
+printf 'keep Server logs\n' > "$VOGO_DEV_DIR/server/logs/keep"
+printf 'keep Agent identity\n' > "$VOGO_AGENT_RUN_DIR/data/task/identity"
+
+seed_packed_files
+: > "$VOGO_TEST_EVENTS"
+VOGO_TEST_BUILD_VERSION=2 run_fixture > "$fixture/restart.log"
+events="$(<"$VOGO_TEST_EVENTS")"
+assert_before "$events" verify "stop vogo-agent-task $agent_pid"
+assert_before "$events" "stop vogo-agent-task $agent_pid" "stop vogo-server $server_pid"
+assert_before "$events" "stop vogo-server $server_pid" 'start vogo-server'
+assert_before "$events" 'start vogo-server' 'start vogo-agent-task'
+for pid in "$server_pid" "$agent_pid"; do
+  kill -0 "$pid" 2>/dev/null && fail "restart kept the old process alive: $pid"
+done
+[[ "$(<"$VOGO_RUNTIME_DIR/pids/server.pid")" != "$server_pid" ]] || fail 'Server PID did not change'
+[[ "$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")" != "$agent_pid" ]] || fail 'Agent PID did not change'
+[[ "$(<"$VOGO_DEV_DIR/server/logs/keep")" == 'keep Server logs' ]] || fail 'Server logs were overwritten'
+[[ "$(<"$VOGO_AGENT_RUN_DIR/data/task/identity")" == 'keep Agent identity' ]] || fail 'Agent identity was overwritten'
+
+server_pid="$(<"$VOGO_RUNTIME_DIR/pids/server.pid")"
+agent_pid="$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")"
+cp "$VOGO_DEV_DIR/server/vogo-server" "$fixture/previous-server"
+cp "$VOGO_AGENT_RUN_DIR/vogo-agent-task" "$fixture/previous-agent"
+: > "$VOGO_TEST_EVENTS"
+if VOGO_TEST_FAIL_BUILD=1 VOGO_TEST_BUILD_VERSION=3 run_fixture > "$fixture/failed-build.log" 2>&1; then
+  fail 'Agent build failure should fail the launcher'
+fi
+for pid in "$server_pid" "$agent_pid"; do
+  kill -0 "$pid" 2>/dev/null || fail 'build failure stopped an existing service'
+done
+[[ "$(<"$VOGO_RUNTIME_DIR/pids/server.pid")" == "$server_pid" ]] || fail 'build failure changed Server PID'
+[[ "$(<"$VOGO_RUNTIME_DIR/pids/agent-vogo-agent-task.pid")" == "$agent_pid" ]] || fail 'build failure changed Agent PID'
+cmp -s "$VOGO_DEV_DIR/server/vogo-server" "$fixture/previous-server" || fail 'failed build replaced Server executable'
+cmp -s "$VOGO_AGENT_RUN_DIR/vogo-agent-task" "$fixture/previous-agent" || fail 'failed build replaced Agent executable'
+[[ "$(<"$VOGO_TEST_EVENTS")" != *'stop '* ]] || fail 'failed build attempted to stop services'
+[[ -z "$(find "$VOGO_DEV_DIR" -maxdepth 1 -name '.build.*' -print)" ]] || fail 'temporary build directory was not cleaned'
+
+# Simulate a stop timeout without signalling a real process or waiting 30 seconds.
+printf '424242\n' > "$fixture/server.pid"
+export VOGO_TEST_PID_FILE="$fixture/server.pid"
+if bash -c '
+  source "$1" help >/dev/null
+  component_pid_files() { printf "%s\n" "$VOGO_TEST_PID_FILE"; }
+  is_running() { return 0; }
+  kill() { return 0; }
+  sleep() { SECONDS=$((SECONDS + 31)); }
+  stop_all
+' _ "$launcher" > "$fixture/failed-stop.log" 2>&1; then
+  fail 'stop timeout must fail'
+fi
+[[ -f "$VOGO_TEST_PID_FILE" ]] || fail 'stop timeout removed the live PID file'
+[[ "$(<"$fixture/failed-stop.log")" == *'did not stop within 30 seconds'* ]] || fail 'stop timeout was not exercised'
+
+if stop_output="$(bash -c '
+  source "$1" help >/dev/null
+  DRY_RUN=true
+  stop_all() { return 1; }
+  run_all
+' _ "$launcher" 2>&1)"; then
+  fail 'restart must fail when old services cannot stop'
+fi
+[[ "$stop_output" == *'refusing to replace or start executables'* ]] || fail 'missing stop failure explanation'
+[[ "$stop_output" != *'activate development Server'* && "$stop_output" != *'start server:'* ]] || fail 'stop failure activated new services'
+
+printf 'PASS: Vogo rebuild, restart and failure protection\n'

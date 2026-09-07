@@ -4,12 +4,14 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // DictTypeListReq 字典类型列表请求
 type DictTypeListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"字典类型管理" summary:"获取字典类型列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Status   int    `json:"status"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/list" method:"get" tags:"字典类型管理" summary:"获取字典类型列表"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Name        string `json:"name"`
+	Type        string `json:"type"`
+	Status      int    `json:"status"`
 }
 
 // DictTypeListRes 字典类型列表响应

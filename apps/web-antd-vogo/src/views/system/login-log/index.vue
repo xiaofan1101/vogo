@@ -9,14 +9,15 @@ import {
   getLoginLogListApi,
   type LoginLogApi,
 } from '#/api/system/login-log';
+import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
-import { createHistoryDateRangePresets } from '#/utils/date-picker-presets';
+import { getInclusiveFilterRange } from '#/utils/list-filters';
 
 defineOptions({ name: 'LoginLogManagement' });
 
-const historyDateRangePresets = computed(() => createHistoryDateRangePresets());
 const loading = ref(false);
 const dataSource = ref<LoginLogApi.Item[]>([]);
 const pagination = reactive({
@@ -28,7 +29,7 @@ const searchForm = reactive({
   username: '',
   ip: '',
   status: undefined as number | undefined,
-  dateRange: [] as string[],
+  dateRange: undefined as [string, string] | undefined,
 });
 
 const columns = computed(() => [
@@ -56,9 +57,10 @@ const {
 async function loadData() {
   loading.value = true;
   try {
+    const [beginTime, endTime] = getInclusiveFilterRange(searchForm.dateRange) || [];
     const data = await getLoginLogListApi({
-      beginTime: searchForm.dateRange?.[0] || undefined,
-      endTime: searchForm.dateRange?.[1] || undefined,
+      beginTime,
+      endTime,
       ip: searchForm.ip || undefined,
       page: pagination.current,
       pageSize: pagination.pageSize,
@@ -87,7 +89,7 @@ function handleReset() {
   searchForm.username = '';
   searchForm.ip = '';
   searchForm.status = undefined;
-  searchForm.dateRange = [];
+  searchForm.dateRange = undefined;
   pagination.current = 1;
   loadData();
 }
@@ -123,62 +125,66 @@ onMounted(() => {
 
 <template>
   <div class="p-4">
+    <div class="mb-4">
+      <h1 class="text-lg font-medium">{{ $t('system.texts.loginLogs') }}</h1>
+    </div>
     <a-card class="mb-4">
-      <a-form layout="inline">
-        <a-form-item :label="$t('system.texts.userName')">
-          <a-input
-            v-model:value="searchForm.username"
-            allow-clear
-            :placeholder="$t('system.texts.enterAUserName')"
+      <ListPageToolbar class="mb-4">
+        <template #search>
+          <a-form layout="inline">
+            <a-form-item :label="$t('system.texts.userName')">
+              <a-input
+                v-model:value="searchForm.username"
+                allow-clear
+                :placeholder="$t('system.texts.enterAUserName')"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('system.texts.loginIp')">
+              <a-input
+                v-model:value="searchForm.ip"
+                allow-clear
+                :placeholder="$t('system.texts.enterALoginIp')"
+              />
+            </a-form-item>
+            <a-form-item :label="$t('system.texts.status')">
+              <a-select
+                v-model:value="searchForm.status"
+                :style="{ width: '120px' }"
+                allow-clear
+                :placeholder="$t('system.texts.select')"
+              >
+                <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
+                <a-select-option :value="0">{{ $t('system.texts.failed') }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="$t('system.texts.loginTime')">
+              <HistoryRangePicker v-model:value="searchForm.dateRange" />
+            </a-form-item>
+            <a-form-item>
+              <a-button type="primary" @click="handleSearch">
+                {{ $t('system.texts.search2') }}
+              </a-button>
+              <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
+            </a-form-item>
+          </a-form>
+        </template>
+        <template #actions>
+          <TableBatchActions
+            allow-delete
+            delete-access-code="monitor:login-log:delete"
+            :loading-action="batchLoadingAction"
+            :selected-count="batchSelectedRowKeys.length"
+            @clear="clearBatchSelection"
+            @delete="handleBatchDelete"
           />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.loginIp')">
-          <a-input
-            v-model:value="searchForm.ip"
-            allow-clear
-            :placeholder="$t('system.texts.enterALoginIp')"
-          />
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.status')">
-          <a-select
-            v-model:value="searchForm.status"
-            :style="{ width: '120px' }"
-            allow-clear
-            :placeholder="$t('system.texts.select')"
-          >
-            <a-select-option :value="1">{{ $t('system.texts.succeeded') }}</a-select-option>
-            <a-select-option :value="0">{{ $t('system.texts.failed') }}</a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item :label="$t('system.texts.loginTime')">
-          <a-range-picker
-            v-model:value="searchForm.dateRange"
-            :presets="historyDateRangePresets"
-            value-format="YYYY-MM-DD"
-          />
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" @click="handleSearch">{{ $t('system.texts.search2') }}</a-button>
-          <a-button class="ml-2" @click="handleReset">{{ $t('system.texts.reset') }}</a-button>
-        </a-form-item>
-      </a-form>
+          <a-button danger type="primary" @click="handleClean">
+            {{ $t('system.texts.clearLogs') }}
+          </a-button>
+        </template>
+      </ListPageToolbar>
     </a-card>
 
     <a-card>
-      <div class="mb-4 flex items-center justify-between">
-        <span class="text-lg font-medium">{{ $t('system.texts.loginLogs') }}</span>
-        <a-button danger type="primary" @click="handleClean">
-          {{ $t('system.texts.clearLogs') }}
-        </a-button>
-      </div>
-      <TableBatchActions
-        allow-delete
-        delete-access-code="monitor:login-log:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-      />
       <a-table
         :scroll="{ x: 'max-content' }"
         :columns="columns"

@@ -14,7 +14,7 @@ var SMS = cSMS{}
 type cSMS struct{}
 
 func (c *cSMS) TemplateList(ctx context.Context, req *v1.TemplateListReq) (*v1.TemplateListRes, error) {
-	output, err := service.SMS().TemplateList(ctx, &model.SmsTemplateListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
+	output, err := service.SMS().TemplateList(ctx, &model.SmsTemplateListInput{Signature: req.Signature, ProviderTemplateId: req.ProviderTemplateId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (c *cSMS) TemplateStatus(ctx context.Context, req *v1.TemplateStatusReq) (*
 }
 
 func (c *cSMS) VariableList(ctx context.Context, req *v1.VariableListReq) (*v1.VariableListRes, error) {
-	output, err := service.SMS().VariableList(ctx, &model.SmsVariableListInput{Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
+	output, err := service.SMS().VariableList(ctx, &model.SmsVariableListInput{Example: req.Example, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize, Keyword: req.Keyword, Status: req.Status})
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (c *cSMS) Send(ctx context.Context, req *v1.SendReq) (*v1.SendRes, error) {
 }
 
 func (c *cSMS) LogList(ctx context.Context, req *v1.LogListReq) (*v1.LogListRes, error) {
-	output, err := service.SMS().LogList(ctx, &model.SmsLogListInput{Page: req.Page, PageSize: req.PageSize,
+	output, err := service.SMS().LogList(ctx, &model.SmsLogListInput{RequestId: req.RequestId, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo, Page: req.Page, PageSize: req.PageSize,
 		TemplateCode: req.TemplateCode, Status: req.Status, Phone: req.Phone})
 	if err != nil {
 		return nil, err

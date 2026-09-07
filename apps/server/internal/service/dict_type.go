@@ -23,6 +23,10 @@ func DictType() *sDictType {
 
 // List 获取字典类型分页列表
 func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*model.DictTypeListOutput, error) {
+	createdRange, err := parseListCreatedRange(req.CreatedFrom, req.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
 	buildModel := func() *gdb.Model {
 		model := dao.SysDictType.Ctx(ctx).Where(do.SysDictType{TenantId: tenantIdFromContext(ctx)})
 		if req.Name != "" {
@@ -34,6 +38,7 @@ func (s *sDictType) List(ctx context.Context, req *model.DictTypeListInput) (*mo
 		if req.Status > 0 {
 			model = model.Where("status", req.Status)
 		}
+		model = createdRange.apply(model, "created_at")
 		return model
 	}
 

@@ -11,6 +11,7 @@ import {
   type JobCenterApi,
   retryAlertEventApi,
 } from '#/api/job-center';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
 
 import { statusColor, statusText } from '../shared';
@@ -126,77 +127,83 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <div>
-        <h2 class="text-base font-semibold">{{ $t('task-center.alertEvents.title') }}</h2>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{ $t('task-center.alertEvents.description') }}
-        </p>
-      </div>
-      <a-button :loading="loading" @click="loadData">
-        {{ $t('task-center.common.refresh') }}
-      </a-button>
+    <div>
+      <h2 class="text-base font-semibold">{{ $t('task-center.alertEvents.title') }}</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {{ $t('task-center.alertEvents.description') }}
+      </p>
     </div>
 
     <a-alert v-if="errorMessage" class="mb-4" :message="errorMessage" show-icon type="error" />
-    <a-form class="mb-4" layout="inline">
-      <a-form-item :label="$t('task-center.alertEvents.rule')">
-        <a-select
-          v-model:value="filters.ruleId"
-          :options="rules.map((item) => ({ label: item.name, value: item.id }))"
-          allow-clear
-          show-search
-          style="width: 190px"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('task-center.alertEvents.job')">
-        <a-select
-          v-model:value="filters.jobId"
-          :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
-          allow-clear
-          show-search
-          style="width: 190px"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('task-center.alertEvents.execution')">
-        <a-input
-          v-model:value="filters.executionId"
-          allow-clear
-          style="width: 190px"
-          @press-enter="search"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('task-center.alertEvents.channel')">
-        <a-select
-          v-model:value="filters.channel"
-          :options="[
-            { label: 'Email', value: 'email' },
-            { label: 'Webhook', value: 'webhook' },
-          ]"
-          allow-clear
-          style="width: 120px"
-        />
-      </a-form-item>
-      <a-form-item :label="$t('task-center.common.status')">
-        <a-select
-          v-model:value="filters.status"
-          :options="
-            ['queued', 'sending', 'sent', 'failed', 'cancelled'].map((value) => ({
-              label: $t(`task-center.status.${value}`),
-              value,
-            }))
-          "
-          allow-clear
-          style="width: 130px"
-        />
-      </a-form-item>
-      <a-form-item>
-        <a-space>
-          <a-button type="primary" @click="search">{{ $t('task-center.common.search') }}</a-button>
-          <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
-        </a-space>
-      </a-form-item>
-    </a-form>
+    <ListPageToolbar class="mb-4">
+      <template #search>
+        <a-form layout="inline">
+          <a-form-item :label="$t('task-center.alertEvents.rule')">
+            <a-select
+              v-model:value="filters.ruleId"
+              :options="rules.map((item) => ({ label: item.name, value: item.id }))"
+              allow-clear
+              show-search
+              style="width: 190px"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.alertEvents.job')">
+            <a-select
+              v-model:value="filters.jobId"
+              :options="props.jobs.map((item) => ({ label: item.name, value: item.id }))"
+              allow-clear
+              show-search
+              style="width: 190px"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.alertEvents.execution')">
+            <a-input
+              v-model:value="filters.executionId"
+              allow-clear
+              style="width: 190px"
+              @press-enter="search"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.alertEvents.channel')">
+            <a-select
+              v-model:value="filters.channel"
+              :options="[
+                { label: 'Email', value: 'email' },
+                { label: 'Webhook', value: 'webhook' },
+              ]"
+              allow-clear
+              style="width: 120px"
+            />
+          </a-form-item>
+          <a-form-item :label="$t('task-center.common.status')">
+            <a-select
+              v-model:value="filters.status"
+              :options="
+                ['queued', 'sending', 'sent', 'failed', 'cancelled'].map((value) => ({
+                  label: $t(`task-center.status.${value}`),
+                  value,
+                }))
+              "
+              allow-clear
+              style="width: 130px"
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-space>
+              <a-button type="primary" @click="search">
+                {{ $t('task-center.common.search') }}
+              </a-button>
+              <a-button @click="reset">{{ $t('task-center.common.reset') }}</a-button>
+            </a-space>
+          </a-form-item>
+        </a-form>
+      </template>
+      <template #actions>
+        <a-button :loading="loading" @click="loadData">
+          {{ $t('task-center.common.refresh') }}
+        </a-button>
+      </template>
+    </ListPageToolbar>
 
     <a-table
       :columns="columns"

@@ -1,6 +1,11 @@
 package model
 
 type SmsTemplateListInput struct {
+	Signature          string
+	ProviderTemplateId string
+	CreatedFrom        string
+	CreatedTo          string
+
 	Page     int
 	PageSize int
 	Keyword  string
@@ -36,6 +41,10 @@ type SmsTemplateSaveInput struct {
 }
 
 type SmsVariableListInput struct {
+	Example     string
+	CreatedFrom string
+	CreatedTo   string
+
 	Page     int
 	PageSize int
 	Keyword  string
@@ -89,6 +98,10 @@ type SmsSendOutput struct {
 }
 
 type SmsLogListInput struct {
+	RequestId   string
+	CreatedFrom string
+	CreatedTo   string
+
 	Page         int
 	PageSize     int
 	TemplateCode string

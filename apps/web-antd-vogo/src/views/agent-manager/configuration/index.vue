@@ -24,6 +24,7 @@ import {
   testAgentSecretApi,
 } from '#/api/agent-manager';
 import BusinessDataView from '#/components/business-data-view.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
 import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
@@ -693,6 +694,8 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('agent-manager.configuration.title')"
+    :description="$t('agent-manager.configuration.description')"
     resource="agent-manager:configuration"
     :resources="[
       'agent-manager:configuration',
@@ -706,13 +709,7 @@ function handleDataViewChange() {
     "
     @change="handleDataViewChange"
   >
-    <div v-if="canViewPage" class="p-4">
-      <div class="mb-4">
-        <h1 class="text-xl font-semibold">{{ $t('agent-manager.configuration.title') }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{ $t('agent-manager.configuration.description') }}
-        </p>
-      </div>
+    <div v-if="canViewPage" class="px-5 py-4">
       <a-card>
         <a-tabs v-model:active-key="activeTab">
           <a-tab-pane
@@ -720,25 +717,30 @@ function handleDataViewChange() {
             key="configuration"
             :tab="$t('agent-manager.configuration.tab')"
           >
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <a-select
-                v-model:value="configurationFilter.environmentId"
-                :options="environmentOptions"
-                :placeholder="$t('agent-manager.common.allEnvironments')"
-                allow-clear
-                style="width: 260px"
-                @change="configurationEnvironmentChanged"
-              />
-            </div>
-            <TableBatchActions
-              allow-status
-              :loading-action="configurationBatchLoadingAction"
-              :selected-count="configurationBatchSelectedRowKeys.length"
-              status-access-code="agent-manager:configuration:manage"
-              @clear="clearConfigurationBatchSelection"
-              @disable="handleConfigurationBatchStatus(false)"
-              @enable="handleConfigurationBatchStatus(true)"
-            />
+            <ListPageToolbar class="mb-4">
+              <template #search>
+                <a-select
+                  v-model:value="configurationFilter.environmentId"
+                  :options="environmentOptions"
+                  :placeholder="$t('agent-manager.common.allEnvironments')"
+                  allow-clear
+                  style="width: 260px"
+                  @change="configurationEnvironmentChanged"
+                />
+              </template>
+              <template #actions>
+                <TableBatchActions
+                  allow-status
+                  :loading-action="configurationBatchLoadingAction"
+                  :selected-count="configurationBatchSelectedRowKeys.length"
+                  status-access-code="agent-manager:configuration:manage"
+                  @clear="clearConfigurationBatchSelection"
+                  @disable="handleConfigurationBatchStatus(false)"
+                  @enable="handleConfigurationBatchStatus(true)"
+                />
+              </template>
+            </ListPageToolbar>
+
             <a-table
               :columns="configurationColumns"
               :data-source="configurations"
@@ -821,40 +823,47 @@ function handleDataViewChange() {
               show-icon
               type="warning"
             />
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <a-select
-                v-model:value="authorityFilter.environmentId"
-                :options="environmentOptions"
-                :placeholder="$t('agent-manager.common.allEnvironments')"
-                allow-clear
-                style="width: 260px"
-                @change="authorityEnvironmentChanged"
-              />
-              <a-button
-                v-access:code="'agent-manager:ca:manage'"
-                type="primary"
-                @click="editAuthority()"
-              >
-                {{ $t('agent-manager.ca.add') }}
-              </a-button>
-            </div>
-            <TableBatchActions
-              allow-delete
-              :allow-disable="
-                authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
-              "
-              :allow-enable="
-                authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
-              "
-              delete-access-code="agent-manager:ca:manage"
-              :loading-action="authorityBatchLoadingAction"
-              :selected-count="authorityBatchSelectedRowKeys.length"
-              status-access-code="agent-manager:ca:manage"
-              @clear="clearAuthorityBatchSelection"
-              @delete="handleAuthorityBatchDelete"
-              @disable="handleAuthorityBatchStatus(false)"
-              @enable="handleAuthorityBatchStatus(true)"
-            />
+            <ListPageToolbar class="mb-4">
+              <template #search>
+                <a-select
+                  v-model:value="authorityFilter.environmentId"
+                  :options="environmentOptions"
+                  :placeholder="$t('agent-manager.common.allEnvironments')"
+                  allow-clear
+                  style="width: 260px"
+                  @change="authorityEnvironmentChanged"
+                />
+              </template>
+              <template #actions>
+                <TableBatchActions
+                  allow-delete
+                  allow-disable
+                  :disable-disabled="
+                    !authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
+                  "
+                  allow-enable
+                  :enable-disabled="
+                    !authorityBatchSelectedRows.every((record) => record.status !== 'revoked')
+                  "
+                  delete-access-code="agent-manager:ca:manage"
+                  :loading-action="authorityBatchLoadingAction"
+                  :selected-count="authorityBatchSelectedRowKeys.length"
+                  status-access-code="agent-manager:ca:manage"
+                  @clear="clearAuthorityBatchSelection"
+                  @delete="handleAuthorityBatchDelete"
+                  @disable="handleAuthorityBatchStatus(false)"
+                  @enable="handleAuthorityBatchStatus(true)"
+                />
+                <a-button
+                  v-access:code="'agent-manager:ca:manage'"
+                  type="primary"
+                  @click="editAuthority()"
+                >
+                  {{ $t('agent-manager.ca.add') }}
+                </a-button>
+              </template>
+            </ListPageToolbar>
+
             <a-table
               :columns="authorityColumns"
               :data-source="authorities"

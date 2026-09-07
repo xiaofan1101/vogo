@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -10,6 +10,7 @@ import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
 import { createAuditColumns } from '#/utils/audit-columns';
+import { filterListTree } from '#/utils/list-filters';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import MenuEdit from './edit.vue';
@@ -67,6 +68,7 @@ async function handleStatusChange(record: MenuApi.Item, checked: boolean) {
   await setMenuStatusApi([record.id], checked ? 1 : 2);
   record.status = checked ? 1 : 2;
   message.success($t('system.texts.operationSuccessful'));
+  await loadData();
 }
 
 function handleAdd() {
@@ -100,10 +102,44 @@ function handleSuccess() {
 onMounted(() => {
   loadData();
 });
+const listSearch = reactive({
+  keyword: '',
+  status: undefined as number | undefined,
+  type: undefined as number | undefined,
+});
+const appliedListSearch = ref({ ...listSearch });
+const filteredList = computed(() =>
+  filterListTree(dataSource.value, (item) => {
+    const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
+    return (
+      (!keyword ||
+        [
+          item.title,
+          localizeBuiltInMenuTitle(item),
+          item.name,
+          item.path,
+          item.authCode,
+          item.component,
+        ].some((value) => value?.toLocaleLowerCase().includes(keyword))) &&
+      (appliedListSearch.value.status === undefined ||
+        item.status === appliedListSearch.value.status) &&
+      (appliedListSearch.value.type === undefined || item.type === appliedListSearch.value.type)
+    );
+  }),
+);
+function handleListSearch() {
+  clearBatchSelection();
+  appliedListSearch.value = { ...listSearch };
+}
+function handleListReset() {
+  Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
+  handleListSearch();
+}
 </script>
 
 <template>
   <BusinessDataView
+    :title="$t('system.texts.menuManagement')"
     resource="system:menu"
     :fields="[
       { key: 'title', title: $t('system.texts.menuName') },
@@ -113,63 +149,100 @@ onMounted(() => {
     @change="clearBatchSelection"
     @restored="loadData"
   >
-    <div class="p-4">
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('system.texts.menuManagement') }}</span>
-          <a-button type="primary" @click="handleAdd">{{ $t('system.texts.addMenu') }}</a-button>
-        </div>
-        <TableBatchActions
-          allow-delete
-          allow-status
-          delete-access-code="system:menu:delete"
-          :loading-action="batchLoadingAction"
-          :selected-count="batchSelectedRowKeys.length"
-          status-access-code="system:menu:edit"
-          @clear="clearBatchSelection"
-          @delete="handleBatchDelete"
-          @disable="handleBatchStatus(false)"
-          @enable="handleBatchStatus(true)"
-        />
-        <a-table
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="false"
-          :row-selection="batchRowSelection"
-          :scroll="{ x: 'max-content' }"
-          children-column-name="children"
-          default-expand-all-rows
-          row-key="id"
-          size="middle"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'title'">
-              {{ localizeBuiltInMenuTitle(record) }}
-            </template>
-            <template v-else-if="column.dataIndex === 'type'">
-              <a-tag :color="record.type === 0 ? 'blue' : record.type === 1 ? 'green' : 'orange'">
-                {{ menuTypeMap[record.type as number] }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'system:menu:edit'"
-                :checked="record.status === 1"
-                :request="(checked: boolean) => handleStatusChange(record, checked)"
-              />
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-button size="small" type="link" @click="handleEdit(record)">
-                {{ $t('system.texts.edit') }}
-              </a-button>
-              <a-button danger size="small" type="link" @click="handleDelete(record)">
-                {{ $t('system.texts.delete') }}
-              </a-button>
-            </template>
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleListSearch">
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input
+            v-model:value="listSearch.keyword"
+            :placeholder="$t('listFilter.menuKeyword')"
+            allow-clear
+            style="width: 280px"
+            @press-enter="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
+          <a-select
+            v-model:value="listSearch.status"
+            :placeholder="$t('listFilter.all')"
+            allow-clear
+            style="width: 120px"
+            :options="[
+              { label: $t('listFilter.enabled'), value: 1 },
+              { label: $t('listFilter.disabled'), value: 2 },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.type')">
+          <a-select
+            v-model:value="listSearch.type"
+            allow-clear
+            style="width: 120px"
+            :options="[0, 1, 2].map((value) => ({ label: menuTypeMap[value], value }))"
+          />
+</a-form-item><a-form-item>
+          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">
+            {{ $t('listFilter.reset') }}
+          </a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <TableBatchActions
+        allow-delete
+        allow-status
+        delete-access-code="system:menu:delete"
+        :loading-action="batchLoadingAction"
+        :selected-count="batchSelectedRowKeys.length"
+        status-access-code="system:menu:edit"
+        @clear="clearBatchSelection"
+        @delete="handleBatchDelete"
+        @disable="handleBatchStatus(false)"
+        @enable="handleBatchStatus(true)"
+      />
+      <a-button type="primary" @click="handleAdd">
+        {{ $t('system.texts.addMenu') }}
+      </a-button>
+    </template>
+    <div class="px-5 pb-5">
+      <a-table
+        :key="JSON.stringify(appliedListSearch)"
+        :columns="columns"
+        :data-source="filteredList"
+        :loading="loading"
+        :pagination="false"
+        :row-selection="batchRowSelection"
+        :scroll="{ x: 'max-content' }"
+        children-column-name="children"
+        default-expand-all-rows
+        row-key="id"
+        size="middle"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'title'">
+            {{ localizeBuiltInMenuTitle(record) }}
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.dataIndex === 'type'">
+            <a-tag :color="record.type === 0 ? 'blue' : record.type === 1 ? 'green' : 'orange'">
+              {{ menuTypeMap[record.type as number] }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-access:code="'system:menu:edit'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => handleStatusChange(record, checked)"
+            />
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleEdit(record)">
+              {{ $t('system.texts.edit') }}
+            </a-button>
+            <a-button danger size="small" type="link" @click="handleDelete(record)">
+              {{ $t('system.texts.delete') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
 
       <MenuEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
     </div>

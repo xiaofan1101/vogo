@@ -86,12 +86,13 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('operations.alert.incidentTitle')"
     resource="monitor:alert-incident"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div v-access:code="'monitor:alert:list'" class="p-4">
-      <a-card :title="$t('operations.alert.incidentTitle')">
+    <template #search>
+      <div v-access:code="'monitor:alert:list'" class="flex flex-wrap items-center gap-2">
         <a-space class="mb-4" wrap>
           <a-input
             v-model:value="search.metric"
@@ -109,10 +110,8 @@ function handleDataViewChange() {
               {{ $t('operations.alert.acknowledged') }}
             </a-select-option>
             <a-select-option value="resolved">
-{{
-              $t('operations.alert.resolved')
-            }}
-</a-select-option>
+              {{ $t('operations.alert.resolved') }}
+            </a-select-option>
           </a-select>
           <a-button
             @click="
@@ -122,58 +121,65 @@ function handleDataViewChange() {
           >
             {{ $t('operations.common.search') }}
           </a-button>
-          <a-button :loading="loading" @click="loadData">
-            {{ $t('operations.common.refresh') }}
-          </a-button>
         </a-space>
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="rows"
-          :loading="loading"
-          :pagination="pagination"
-          row-key="id"
-          @change="
-            (page: any) => {
-              pagination.current = page.current || 1;
-              loadData();
-            }
-          "
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'status'">
-              <a-tag :color="alertIncidentStatusColor(record.status)">
-                {{ record.status }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space>
-                <a-button size="small" type="link" @click="showDetail(record)">
-                  {{ $t('operations.common.detail') }}
-                </a-button>
-                <a-button
-                  v-if="canAcknowledgeAlertIncident(record.status)"
-                  v-access:code="'monitor:alert:acknowledge'"
-                  size="small"
-                  type="link"
-                  @click="acknowledge(record)"
-                >
-                  {{ $t('operations.alert.acknowledge') }}
-                </a-button>
-                <a-button
-                  v-if="canResolveAlertIncident(record.status)"
-                  v-access:code="'monitor:alert:resolve'"
-                  size="small"
-                  type="link"
-                  @click="resolve(record)"
-                >
-                  {{ $t('operations.alert.resolve') }}
-                </a-button>
-              </a-space>
-            </template>
+      </div>
+    </template>
+    <template #actions>
+      <div v-access:code="'monitor:alert:list'" class="flex flex-wrap items-center gap-2">
+        <a-button :loading="loading" @click="loadData">
+          {{ $t('operations.common.refresh') }}
+        </a-button>
+      </div>
+    </template>
+    <div v-access:code="'monitor:alert:list'" class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="rows"
+        :loading="loading"
+        :pagination="pagination"
+        row-key="id"
+        @change="
+          (page: any) => {
+            pagination.current = page.current || 1;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="alertIncidentStatusColor(record.status)">
+              {{ record.status }}
+            </a-tag>
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button size="small" type="link" @click="showDetail(record)">
+                {{ $t('operations.common.detail') }}
+              </a-button>
+              <a-button
+                v-if="canAcknowledgeAlertIncident(record.status)"
+                v-access:code="'monitor:alert:acknowledge'"
+                size="small"
+                type="link"
+                @click="acknowledge(record)"
+              >
+                {{ $t('operations.alert.acknowledge') }}
+              </a-button>
+              <a-button
+                v-if="canResolveAlertIncident(record.status)"
+                v-access:code="'monitor:alert:resolve'"
+                size="small"
+                type="link"
+                @click="resolve(record)"
+              >
+                {{ $t('operations.alert.resolve') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+
       <a-drawer
         v-model:open="detailOpen"
         :title="$t('operations.alert.incidentDetail')"

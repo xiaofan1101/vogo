@@ -26,19 +26,26 @@ type GetUserInfoRes struct {
 
 // UserListReq 用户列表请求
 type UserListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Username string `json:"username"`
-	RealName string `json:"realName"`
-	DeptId   int64  `json:"deptId"`
-	Status   int    `json:"status"`
+	Phone       string `json:"phone" v:"max-length:200"`
+	Email       string `json:"email" v:"max-length:200"`
+	RoleId      int64  `json:"roleId" v:"min:0"`
+	LockedState string `json:"lockedState" v:"in:locked,unlocked"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/list" method:"get" tags:"用户管理" summary:"获取用户列表"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Username    string `json:"username"`
+	RealName    string `json:"realName"`
+	DeptId      int64  `json:"deptId"`
+	Status      int    `json:"status"`
 }
 
 // UserListRes 用户列表响应
 type UserListRes struct {
-	Items []UserItem `json:"items"`
-	Total int        `json:"total"`
+	SearchableFields []string   `json:"searchableFields"`
+	Items            []UserItem `json:"items"`
+	Total            int        `json:"total"`
 }
 
 // UserItem 用户项

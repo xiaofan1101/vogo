@@ -215,208 +215,201 @@ function handleDataViewChange() {
 
 <template>
   <BusinessDataView
+    :title="$t('tenant.list.title')"
     resource="tenant"
     :resources="['tenant', 'tenant:quota']"
     @restored="loadData"
     @change="handleDataViewChange"
   >
-    <div class="p-4">
-      <a-card class="mb-4">
-        <a-form layout="inline">
-          <a-form-item :label="$t('tenant.list.name')">
-            <a-input
-              v-model:value="searchForm.name"
-              allow-clear
-              :placeholder="$t('tenant.list.validateName')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('tenant.common.tenantId')">
-            <a-input
-              v-model:value="searchForm.id"
-              allow-clear
-              :placeholder="$t('tenant.list.validateTenantId')"
-            />
-          </a-form-item>
-          <a-form-item :label="$t('tenant.common.package')">
-            <a-select
-              v-model:value="searchForm.packageId"
-              :style="{ width: '160px' }"
-              allow-clear
-              :placeholder="$t('tenant.list.validatePackage')"
-            >
-              <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
-                {{ pkg.name }}
-              </a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('tenant.common.status')">
-            <a-select
-              v-model:value="searchForm.status"
-              :style="{ width: '120px' }"
-              allow-clear
-              :placeholder="$t('tenant.common.select')"
-            >
-              <a-select-option :value="1">{{ $t('tenant.common.enabled') }}</a-select-option>
-              <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
-              <a-select-option :value="3">{{ $t('tenant.status.expired') }}</a-select-option>
-              <a-select-option :value="4">{{ $t('tenant.status.grace') }}</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('tenant.schema.label')">
-            <a-select
-              v-model:value="searchForm.schemaMode"
-              :style="{ width: '120px' }"
-              allow-clear
-              :placeholder="$t('tenant.common.select')"
-            >
-              <a-select-option value="shared">{{ $t('tenant.schema.shared') }}</a-select-option>
-              <a-select-option value="isolated">{{ $t('tenant.schema.isolated') }}</a-select-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item :label="$t('tenant.list.contactName')">
-            <a-input
-              v-model:value="searchForm.contactName"
-              allow-clear
-              :placeholder="$t('tenant.list.validateContact')"
-            />
-          </a-form-item>
-          <a-form-item>
-            <a-button type="primary" @click="handleSearch">
-{{
-              $t('tenant.common.search')
-            }}
-</a-button>
-            <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
-          </a-form-item>
-        </a-form>
-      </a-card>
-
-      <a-card>
-        <div class="mb-4 flex items-center justify-between">
-          <span class="text-lg font-medium">{{ $t('tenant.list.title') }}</span>
-          <a-button v-access:code="'tenant:edit'" type="primary" @click="handleAdd">
-            {{ $t('tenant.list.create') }}
+    <template #search>
+      <a-form layout="inline">
+        <a-form-item :label="$t('tenant.list.name')">
+          <a-input
+            v-model:value="searchForm.name"
+            allow-clear
+            :placeholder="$t('tenant.list.validateName')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.tenantId')">
+          <a-input
+            v-model:value="searchForm.id"
+            allow-clear
+            :placeholder="$t('tenant.list.validateTenantId')"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.package')">
+          <a-select
+            v-model:value="searchForm.packageId"
+            :style="{ width: '160px' }"
+            allow-clear
+            :placeholder="$t('tenant.list.validatePackage')"
+          >
+            <a-select-option v-for="pkg in packageOptions" :key="pkg.id" :value="pkg.id">
+              {{ pkg.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('tenant.common.status')">
+          <a-select
+            v-model:value="searchForm.status"
+            :style="{ width: '120px' }"
+            allow-clear
+            :placeholder="$t('tenant.common.select')"
+          >
+            <a-select-option :value="1">{{ $t('tenant.common.enabled') }}</a-select-option>
+            <a-select-option :value="2">{{ $t('tenant.common.disabled') }}</a-select-option>
+            <a-select-option :value="3">{{ $t('tenant.status.expired') }}</a-select-option>
+            <a-select-option :value="4">{{ $t('tenant.status.grace') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('tenant.schema.label')">
+          <a-select
+            v-model:value="searchForm.schemaMode"
+            :style="{ width: '120px' }"
+            allow-clear
+            :placeholder="$t('tenant.common.select')"
+          >
+            <a-select-option value="shared">{{ $t('tenant.schema.shared') }}</a-select-option>
+            <a-select-option value="isolated">{{ $t('tenant.schema.isolated') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('tenant.list.contactName')">
+          <a-input
+            v-model:value="searchForm.contactName"
+            allow-clear
+            :placeholder="$t('tenant.list.validateContact')"
+          />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" @click="handleSearch">
+            {{ $t('tenant.common.search') }}
           </a-button>
-        </div>
-        <a-table
-          :columns="columns"
-          :data-source="dataSource"
-          :loading="loading"
-          :pagination="{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            showSizeChanger: true,
-            showTotal: (total: number) => $t('tenant.list.total', { total }),
-          }"
-          :scroll="{ x: 'max-content' }"
-          row-key="id"
-          size="middle"
-          @change="handleTableChange"
-        >
-          <template #bodyCell="{ column, record }">
-            <!-- Tenant name with secondary ID -->
-            <template v-if="column.dataIndex === 'name'">
-              <div>
-                <div class="font-medium">{{ record.name }}</div>
-                <div class="text-xs text-gray-400">
-                  {{ record.domain || '\u2014' }}
-                </div>
-                <div class="flex items-center gap-1 text-xs text-gray-400">
-                  <span class="font-mono">{{ record.id }}</span>
-                  <a-button size="small" type="link" @click.stop="handleCopyId(record.id)">
-                    {{ $t('tenant.list.copy') }}
-                  </a-button>
-                </div>
+          <a-button class="ml-2" @click="handleReset">{{ $t('tenant.common.reset') }}</a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button v-access:code="'tenant:edit'" type="primary" @click="handleAdd">
+        {{ $t('tenant.list.create') }}
+      </a-button>
+    </template>
+    <div class="px-5 pb-5">
+      <a-table
+        :columns="columns"
+        :data-source="dataSource"
+        :loading="loading"
+        :pagination="{
+          current: pagination.current,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          showSizeChanger: true,
+          showTotal: (total: number) => $t('tenant.list.total', { total }),
+        }"
+        :scroll="{ x: 'max-content' }"
+        row-key="id"
+        size="middle"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <!-- Tenant name with secondary ID -->
+          <template v-if="column.dataIndex === 'name'">
+            <div>
+              <div class="font-medium">{{ record.name }}</div>
+              <div class="text-xs text-gray-400">
+                {{ record.domain || '\u2014' }}
               </div>
-            </template>
-
-            <!-- Package -->
-            <template v-if="column.dataIndex === 'packageName'">
-              <a-tag color="blue">{{ record.packageName }}</a-tag>
-            </template>
-
-            <!-- Contact -->
-            <template v-if="column.dataIndex === 'contactName'">
-              <div>{{ record.contactName }}</div>
-              <div v-if="record.contactPhone" class="text-xs text-gray-400">
-                {{ record.contactPhone }}
+              <div class="flex items-center gap-1 text-xs text-gray-400">
+                <span class="font-mono">{{ record.id }}</span>
+                <a-button size="small" type="link" @click.stop="handleCopyId(record.id)">
+                  {{ $t('tenant.list.copy') }}
+                </a-button>
               </div>
-            </template>
-
-            <!-- Schema mode -->
-            <template v-if="column.dataIndex === 'schemaMode'">
-              <a-tag :color="record.schemaMode === 'shared' ? 'blue' : 'orange'">
-                {{
-                  record.schemaMode === 'shared'
-                    ? $t('tenant.schema.shared')
-                    : $t('tenant.schema.isolated')
-                }}
-              </a-tag>
-            </template>
-
-            <!-- Expiration -->
-            <template v-if="column.dataIndex === 'expireAt'">
-              <span :style="{ color: getExpireColor(record.expireAt) }">
-                {{ record.expireAt }}
-              </span>
-              <div v-if="getRemainingDays(record.expireAt) <= 7" class="text-xs">
-                <span v-if="getRemainingDays(record.expireAt) < 0" class="text-red-500">
-                  {{
-                    $t('tenant.list.daysExpired', {
-                      days: Math.abs(getRemainingDays(record.expireAt)),
-                    })
-                  }}
-                </span>
-                <span v-else class="text-orange-500">
-                  {{ $t('tenant.list.daysRemaining', { days: getRemainingDays(record.expireAt) }) }}
-                </span>
-              </div>
-            </template>
-
-            <!-- Status -->
-            <template v-if="column.dataIndex === 'status'">
-              <a-tag :color="statusMap[record.status as number]?.color">
-                {{ statusMap[record.status as number]?.text }}
-              </a-tag>
-            </template>
-
-            <!-- Actions -->
-            <template v-if="column.key === 'action'">
-              <a-button size="small" type="link" @click="handleDetail(record)">
-                {{ $t('tenant.list.detail') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:edit'"
-                size="small"
-                type="link"
-                @click="handleEdit(record)"
-              >
-                {{ $t('tenant.common.edit') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:renew'"
-                size="small"
-                type="link"
-                @click="handleRenew(record)"
-              >
-                {{ $t('tenant.list.renew') }}
-              </a-button>
-              <a-button
-                v-access:code="'tenant:status'"
-                :danger="record.status === 1"
-                size="small"
-                type="link"
-                @click="handleToggleStatus(record)"
-              >
-                {{
-                  record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled')
-                }}
-              </a-button>
-            </template>
+            </div>
           </template>
-        </a-table>
-      </a-card>
+
+          <!-- Package -->
+          <template v-if="column.dataIndex === 'packageName'">
+            <a-tag color="blue">{{ record.packageName }}</a-tag>
+          </template>
+
+          <!-- Contact -->
+          <template v-if="column.dataIndex === 'contactName'">
+            <div>{{ record.contactName }}</div>
+            <div v-if="record.contactPhone" class="text-xs text-gray-400">
+              {{ record.contactPhone }}
+            </div>
+          </template>
+
+          <!-- Schema mode -->
+          <template v-if="column.dataIndex === 'schemaMode'">
+            <a-tag :color="record.schemaMode === 'shared' ? 'blue' : 'orange'">
+              {{
+                record.schemaMode === 'shared'
+                  ? $t('tenant.schema.shared')
+                  : $t('tenant.schema.isolated')
+              }}
+            </a-tag>
+          </template>
+
+          <!-- Expiration -->
+          <template v-if="column.dataIndex === 'expireAt'">
+            <span :style="{ color: getExpireColor(record.expireAt) }">
+              {{ record.expireAt }}
+            </span>
+            <div v-if="getRemainingDays(record.expireAt) <= 7" class="text-xs">
+              <span v-if="getRemainingDays(record.expireAt) < 0" class="text-red-500">
+                {{
+                  $t('tenant.list.daysExpired', {
+                    days: Math.abs(getRemainingDays(record.expireAt)),
+                  })
+                }}
+              </span>
+              <span v-else class="text-orange-500">
+                {{ $t('tenant.list.daysRemaining', { days: getRemainingDays(record.expireAt) }) }}
+              </span>
+            </div>
+          </template>
+
+          <!-- Status -->
+          <template v-if="column.dataIndex === 'status'">
+            <a-tag :color="statusMap[record.status as number]?.color">
+              {{ statusMap[record.status as number]?.text }}
+            </a-tag>
+          </template>
+
+          <!-- Actions -->
+          <template v-if="column.key === 'action'">
+            <a-button size="small" type="link" @click="handleDetail(record)">
+              {{ $t('tenant.list.detail') }}
+            </a-button>
+            <a-button
+              v-access:code="'tenant:edit'"
+              size="small"
+              type="link"
+              @click="handleEdit(record)"
+            >
+              {{ $t('tenant.common.edit') }}
+            </a-button>
+            <a-button
+              v-access:code="'tenant:renew'"
+              size="small"
+              type="link"
+              @click="handleRenew(record)"
+            >
+              {{ $t('tenant.list.renew') }}
+            </a-button>
+            <a-button
+              v-access:code="'tenant:status'"
+              :danger="record.status === 1"
+              size="small"
+              type="link"
+              @click="handleToggleStatus(record)"
+            >
+              {{ record.status === 1 ? $t('tenant.common.disabled') : $t('tenant.common.enabled') }}
+            </a-button>
+          </template>
+        </template>
+      </a-table>
 
       <TenantEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
       <TenantDetail

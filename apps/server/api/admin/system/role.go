@@ -7,11 +7,15 @@ import (
 
 // RoleListReq 角色列表请求
 type RoleListReq struct {
-	g.Meta   `path:"/list" method:"get" tags:"角色管理" summary:"获取角色列表"`
-	Page     int    `json:"page" d:"1" v:"min:1"`
-	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
-	Name     string `json:"name"`
-	Status   int    `json:"status"`
+	Code        string `json:"code" v:"max-length:200"`
+	DataScope   int    `json:"dataScope" v:"in:0,1,2,3,4"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/list" method:"get" tags:"角色管理" summary:"获取角色列表"`
+	Page        int    `json:"page" d:"1" v:"min:1"`
+	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:1000"`
+	Name        string `json:"name"`
+	Status      int    `json:"status"`
 }
 
 // RoleListRes 角色列表响应

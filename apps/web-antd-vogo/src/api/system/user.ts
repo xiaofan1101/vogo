@@ -27,6 +27,12 @@ export namespace UserApi {
     remark: string;
   }
   export interface ListParams {
+    phone?: string;
+    email?: string;
+    roleId?: string;
+    lockedState?: string;
+    createdFrom?: string;
+    createdTo?: string;
     page?: number;
     pageSize?: number;
     username?: string;
@@ -76,9 +82,12 @@ export namespace UserApi {
 
 /** 获取用户列表 */
 export async function getUserListApi(params: UserApi.ListParams) {
-  return requestClient.get<{ items: UserApi.Item[]; total: number }>('/admin/user/list', {
-    params,
-  });
+  return requestClient.get<{ items: UserApi.Item[]; searchableFields: string[]; total: number }>(
+    '/admin/user/list',
+    {
+      params,
+    },
+  );
 }
 
 /** 编辑用户 */

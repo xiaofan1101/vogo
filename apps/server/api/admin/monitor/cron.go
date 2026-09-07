@@ -4,12 +4,15 @@ import "github.com/gogf/gf/v2/frame/g"
 
 // CronListReq 定时任务列表请求
 type CronListReq struct {
-	g.Meta    `path:"/list" method:"get" tags:"定时任务管理" summary:"获取定时任务列表"`
-	Page      int    `json:"page" d:"1" v:"min:1"`
-	PageSize  int    `json:"pageSize" d:"10" v:"min:1|max:100"`
-	Name      string `json:"name"`
-	GroupName string `json:"groupName"`
-	Status    int    `json:"status"`
+	InvokeTarget string `json:"invokeTarget" v:"max-length:200"`
+	CreatedFrom  string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo    string `json:"createdTo" v:"max-length:40"`
+	g.Meta       `path:"/list" method:"get" tags:"定时任务管理" summary:"获取定时任务列表"`
+	Page         int    `json:"page" d:"1" v:"min:1"`
+	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
+	Name         string `json:"name"`
+	GroupName    string `json:"groupName"`
+	Status       int    `json:"status"`
 }
 
 // CronListRes 定时任务列表响应

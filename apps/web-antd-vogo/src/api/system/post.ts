@@ -12,6 +12,9 @@ export namespace PostApi {
     remark: string;
   }
   export interface ListParams {
+    code?: string;
+    createdFrom?: string;
+    createdTo?: string;
     page?: number;
     pageSize?: number;
     name?: string;

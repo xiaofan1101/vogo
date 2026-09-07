@@ -127,10 +127,39 @@ function remove(record: MemberApi.MenuItem) {
 }
 
 onMounted(loadData);
+const listSearch = reactive({
+  keyword: '',
+  status: undefined as number | undefined,
+  type: undefined as string | undefined,
+});
+const appliedListSearch = ref({ ...listSearch });
+const filteredList = computed(() =>
+  rows.value.filter((item) => {
+    const keyword = appliedListSearch.value.keyword.trim().toLocaleLowerCase();
+    return (
+      (!keyword ||
+        [item.name, item.path, item.remark].some((value) =>
+          value?.toLocaleLowerCase().includes(keyword),
+        )) &&
+      (appliedListSearch.value.status === undefined ||
+        item.status === appliedListSearch.value.status) &&
+      (appliedListSearch.value.type === undefined || item.menuType === appliedListSearch.value.type)
+    );
+  }),
+);
+function handleListSearch() {
+  clearBatchSelection();
+  appliedListSearch.value = { ...listSearch };
+}
+function handleListReset() {
+  Object.assign(listSearch, { keyword: '', status: undefined, type: undefined });
+  handleListSearch();
+}
 </script>
 
 <template>
   <BusinessDataView
+    :title="$t('operations.member.menuTitle')"
     resource="member:menu"
     :fields="[
       { key: 'name', title: $t('operations.member.menuName') },
@@ -139,13 +168,48 @@ onMounted(loadData);
     @change="handleDataViewChange"
     @restored="loadData"
   >
-    <div v-access:code="'member:menu:list'" class="p-4">
-      <a-card :title="$t('operations.member.menuTitle')">
-        <div class="mb-4 flex justify-end">
-          <a-button v-access:code="'member:menu:manage'" type="primary" @click="edit()">
-            {{ $t('operations.common.add') }}
+    <template #search>
+      <a-form layout="inline" @submit.prevent="handleListSearch">
+        <a-form-item :label="$t('listFilter.keyword')">
+          <a-input
+            v-model:value="listSearch.keyword"
+            :placeholder="$t('listFilter.keyword')"
+            allow-clear
+            style="width: 280px"
+            @press-enter="handleListSearch"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.status')">
+          <a-select
+            v-model:value="listSearch.status"
+            :placeholder="$t('listFilter.all')"
+            allow-clear
+            style="width: 120px"
+            :options="[
+              { label: $t('listFilter.enabled'), value: 1 },
+              { label: $t('listFilter.disabled'), value: 2 },
+            ]"
+          />
+        </a-form-item>
+        <a-form-item :label="$t('listFilter.type')">
+          <a-select
+            v-model:value="listSearch.type"
+            allow-clear
+            style="width: 120px"
+            :options="[
+              { label: $t('system.texts.menu'), value: 'menu' },
+              { label: $t('listFilter.link'), value: 'link' },
+            ]"
+          />
+</a-form-item><a-form-item>
+          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">
+            {{ $t('listFilter.reset') }}
           </a-button>
-        </div>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <div v-access:code="'member:menu:list'" class="flex flex-wrap items-center gap-2">
         <TableBatchActions
           allow-delete
           allow-status
@@ -158,49 +222,57 @@ onMounted(loadData);
           @disable="handleBatchStatus(false)"
           @enable="handleBatchStatus(true)"
         />
-        <a-table
-          :scroll="{ x: 'max-content' }"
-          :columns="columns"
-          :data-source="rows"
-          :loading="loading"
-          :pagination="false"
-          :row-selection="batchRowSelection"
-          row-key="id"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.dataIndex === 'external'">
-              {{ record.external ? $t('operations.common.yes') : $t('operations.common.no') }}
-            </template>
-            <template v-else-if="column.dataIndex === 'status'">
-              <TableStatusSwitch
-                v-access:code="'member:menu:manage'"
-                :checked="record.status === 1"
-                :request="(checked: boolean) => changeStatus(record, checked)"
-              />
-            </template>
-            <template v-else-if="column.key === 'action'">
-              <a-space>
-                <a-button
-                  v-access:code="'member:menu:manage'"
-                  size="small"
-                  type="link"
-                  @click="edit(record)"
-                >
-                  {{ $t('operations.common.edit') }}
-</a-button><a-button
-                  v-access:code="'member:menu:manage'"
-                  danger
-                  size="small"
-                  type="link"
-                  @click="remove(record)"
-                >
-                  {{ $t('operations.common.delete') }}
-                </a-button>
-              </a-space>
-            </template>
+        <div class="flex justify-end">
+          <a-button v-access:code="'member:menu:manage'" type="primary" @click="edit()">
+            {{ $t('operations.common.add') }}
+          </a-button>
+        </div>
+      </div>
+    </template>
+    <div v-access:code="'member:menu:list'" class="px-5 pb-5">
+      <a-table
+        :scroll="{ x: 'max-content' }"
+        :columns="columns"
+        :data-source="filteredList"
+        :loading="loading"
+        :pagination="false"
+        :row-selection="batchRowSelection"
+        row-key="id"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.dataIndex === 'external'">
+            {{ record.external ? $t('operations.common.yes') : $t('operations.common.no') }}
           </template>
-        </a-table>
-      </a-card>
+          <template v-else-if="column.dataIndex === 'status'">
+            <TableStatusSwitch
+              v-access:code="'member:menu:manage'"
+              :checked="record.status === 1"
+              :request="(checked: boolean) => changeStatus(record, checked)"
+            />
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button
+                v-access:code="'member:menu:manage'"
+                size="small"
+                type="link"
+                @click="edit(record)"
+              >
+                {{ $t('operations.common.edit') }}
+</a-button><a-button
+                v-access:code="'member:menu:manage'"
+                danger
+                size="small"
+                type="link"
+                @click="remove(record)"
+              >
+                {{ $t('operations.common.delete') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+
       <a-modal
         v-model:open="open"
         :confirm-loading="saving"

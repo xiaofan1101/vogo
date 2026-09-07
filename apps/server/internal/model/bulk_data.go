@@ -7,6 +7,12 @@ type CSVImportResult struct {
 }
 
 type UserCSVExportInput struct {
+	Phone               string
+	Email               string
+	RoleId              int64
+	LockedState         string
+	CreatedFrom         string
+	CreatedTo           string
 	ActorUserId         int64
 	ActorSessionVersion int64
 	Username            string

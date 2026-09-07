@@ -101,6 +101,7 @@ var tenantBackupPublicArrayTables = []string{
 
 var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"open_api_registration": {"group_id": "open_api_group", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"notification_delivery": {"notice_id": "admin_notice", "user_id": "admin_user"},
 	"open_api_token":        {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"sys_dict_data":         {"delete_parent_id": "sys_dict_type"},
 	"cms_block":             {"delete_parent_id": "cms_page"},
@@ -793,6 +794,9 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		}
 	}
 
+	if err := prepareNotificationRestore(tenantTables); err != nil {
+		return err
+	}
 	if err := prepareManagedAPIRestore(tenantTables); err != nil {
 		return err
 	}
@@ -1107,9 +1111,51 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			}
 			newValue, ok := r.lookupReference(refTable, value)
 			if !ok {
+				// Delivery snapshots outlive deleted notices and accounts. Drop
+				// missing references when cloning instead of retaining old tenant IDs.
+				if table == "notification_delivery" {
+					row[column] = int64(0)
+					continue
+				}
 				return fmt.Errorf("restore %s.%s references missing %s row %v", table, column, refTable, value)
 			}
 			row[column] = newValue
+		}
+		if table == "admin_notice" || table == "notification_delivery" {
+			column := "delivery_settings"
+			if table == "notification_delivery" {
+				column = "payload"
+			}
+			if value, exists := row[column]; exists {
+				settings := restoreJSONObject(value)
+				if value := settings["smsTemplateId"]; !isZeroRestoreRef(value) {
+					if mapped, ok := r.lookupReference("sms_template", value); ok {
+						settings["smsTemplateId"] = mapped
+					} else {
+						settings["smsTemplateId"] = int64(0)
+					}
+				}
+				row[column] = settings
+			}
+		}
+		if stringFromJSON(row["channel"]) == "inbox" {
+			if table == "job_alert_rule" {
+				receivers := restoreStringSlice(row["receivers"])
+				for i, receiver := range receivers {
+					value, ok := r.lookupReference("admin_user", receiver)
+					if !ok {
+						return fmt.Errorf("restore inbox rule receiver is missing")
+					}
+					receivers[i] = stringFromJSON(value)
+				}
+				row["receivers"] = receivers
+			} else if table == "job_alert_event" {
+				value, ok := r.lookupReference("admin_user", row["receiver"])
+				if !ok {
+					value = int64(0)
+				}
+				row["receiver"] = stringFromJSON(value)
+			}
 		}
 		if table == "auth_session_version" {
 			var refTable string
@@ -1285,6 +1331,16 @@ func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, row
 	for _, row := range rows {
 		entityID := restoreInt64(row["id"])
 		switch table {
+		case "notification_channel", "notification_delivery":
+			column, purpose := "settings", notificationChannelPurpose
+			if table == "notification_delivery" {
+				column, purpose = "payload", notificationPayloadPurpose
+			}
+			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, purpose, restoreJSONObject(row[column]))
+			if err != nil {
+				return err
+			}
+			row[column] = plain
 		case "job_definition":
 			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, jobpayload.PurposeJobHandlerParams, restoreJSONObject(row["handler_params"]))
 			if err != nil {
@@ -1342,6 +1398,16 @@ func (r *tenantRestoreRewriter) encryptTargetSensitivePayloads(table string, row
 	for _, row := range rows {
 		entityID := restoreInt64(row["id"])
 		switch table {
+		case "notification_channel", "notification_delivery":
+			column, purpose := "settings", notificationChannelPurpose
+			if table == "notification_delivery" {
+				column, purpose = "payload", notificationPayloadPurpose
+			}
+			encrypted, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, purpose, restoreJSONObject(row[column]))
+			if err != nil {
+				return err
+			}
+			row[column] = encrypted
 		case "job_definition":
 			encrypted, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, jobpayload.PurposeJobHandlerParams, restoreJSONObject(row["handler_params"]))
 			if err != nil {

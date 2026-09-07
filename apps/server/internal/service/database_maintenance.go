@@ -654,7 +654,7 @@ func tenantOrphanRelations() []tenantOrphanRelation {
 			continue
 		}
 		for childColumn, parentTable := range columns {
-			if managedAPIRevocableReferences[childTable+"."+childColumn] {
+			if childTable == "notification_delivery" || managedAPIRevocableReferences[childTable+"."+childColumn] {
 				continue
 			}
 			if _, ok := tenantScopedTableSet[parentTable]; !ok {

@@ -16,9 +16,8 @@ describe('P0/P1 management closure', () => {
     expect(source).toContain('subscribeInboxApi');
     expect(source).not.toContain('avatar.vercel.sh');
     expect(source).not.toContain('跳转Workspace示例');
-    expect(inboxPage).toContain("const inboxFilter = ref<'all' | 'unread'>('all')");
-    expect(inboxPage).toContain("{ label: $t('core.inbox.all'), value: 'all' }");
-    expect(inboxPage).not.toContain("{ label: '全部', value: false }");
+    expect(inboxPage).toContain('getInboxDetailApi');
+    expect(inboxPage).toContain('markInboxReadBatchApi');
   });
 
   it('handles logout events emitted by the header layout', () => {

@@ -298,6 +298,8 @@ type NoticeListInput struct {
 }
 
 type NoticeItem struct {
+	SourceKind       string
+	DeliverySettings NoticeDeliverySettings
 	AuditInfo
 	Id         int64
 	Title      string
@@ -316,15 +318,16 @@ type NoticeListOutput struct {
 }
 
 type NoticeEditInput struct {
-	Id         int64
-	Title      string
-	Content    string
-	Type       int
-	TargetType string
-	TargetIds  []int64
-	Status     int
-	Sort       int
-	Remark     string
+	DeliverySettings *NoticeDeliverySettings
+	Id               int64
+	Title            string
+	Content          string
+	Type             int
+	TargetType       string
+	TargetIds        []int64
+	Status           int
+	Sort             int
+	Remark           string
 }
 
 type RoleListInput struct {

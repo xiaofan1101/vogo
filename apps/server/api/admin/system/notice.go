@@ -24,6 +24,8 @@ type NoticeListRes struct {
 
 // NoticeItem 通知公告项
 type NoticeItem struct {
+	SourceKind       string                 `json:"sourceKind"`
+	DeliverySettings NoticeDeliverySettings `json:"deliverySettings"`
 	AuditInfo
 	Id         int64    `json:"id,string"`
 	Title      string   `json:"title"`
@@ -38,16 +40,17 @@ type NoticeItem struct {
 
 // NoticeEditReq 通知公告编辑请求（创建/更新）
 type NoticeEditReq struct {
-	g.Meta     `path:"/edit" method:"post" tags:"通知公告管理" summary:"创建或更新通知公告"`
-	Id         int64   `json:"id"`
-	Title      string  `json:"title" v:"required#标题不能为空"`
-	Content    string  `json:"content" v:"required#内容不能为空"`
-	Type       int     `json:"type" d:"1" v:"in:1,2#类型值无效"`
-	TargetType string  `json:"targetType" d:"all" v:"in:all,users#接收范围无效"`
-	TargetIds  []int64 `json:"targetIds"`
-	Status     int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
-	Sort       int     `json:"sort" d:"0"`
-	Remark     string  `json:"remark"`
+	DeliverySettings *NoticeDeliverySettingsInput `json:"deliverySettings"`
+	g.Meta           `path:"/edit" method:"post" tags:"通知公告管理" summary:"创建或更新通知公告"`
+	Id               int64   `json:"id"`
+	Title            string  `json:"title" v:"required#标题不能为空"`
+	Content          string  `json:"content" v:"required#内容不能为空"`
+	Type             int     `json:"type" d:"1" v:"in:1,2#类型值无效"`
+	TargetType       string  `json:"targetType" d:"all" v:"in:all,users#接收范围无效"`
+	TargetIds        []int64 `json:"targetIds"`
+	Status           int     `json:"status" d:"1" v:"in:1,2#状态值无效"`
+	Sort             int     `json:"sort" d:"0"`
+	Remark           string  `json:"remark"`
 }
 
 // NoticeEditRes 通知公告编辑响应
@@ -73,10 +76,14 @@ type NoticeStatusReq struct {
 type NoticeStatusRes struct{}
 
 type NoticeInboxListReq struct {
-	g.Meta     `path:"/inbox" method:"get" tags:"消息中心" summary:"获取当前用户收件箱"`
-	Page       int  `json:"page" d:"1" v:"min:1"`
-	PageSize   int  `json:"pageSize" d:"20" v:"min:1|max:100"`
-	UnreadOnly bool `json:"unreadOnly"`
+	Keyword     string `json:"keyword" v:"max-length:128"`
+	Category    string `json:"sourceKind" v:"in:announcement,system,task"`
+	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
+	CreatedTo   string `json:"createdTo" v:"max-length:40"`
+	g.Meta      `path:"/inbox" method:"get" tags:"消息中心" summary:"获取当前用户收件箱"`
+	Page        int  `json:"page" d:"1" v:"min:1"`
+	PageSize    int  `json:"pageSize" d:"20" v:"min:1|max:100"`
+	UnreadOnly  bool `json:"unreadOnly"`
 }
 
 type NoticeInboxListRes struct {
@@ -86,13 +93,14 @@ type NoticeInboxListRes struct {
 }
 
 type NoticeInboxItem struct {
-	Id        int64  `json:"id,string"`
-	NoticeId  int64  `json:"noticeId,string"`
-	Title     string `json:"title"`
-	Content   string `json:"content"`
-	Type      int    `json:"type"`
-	IsRead    bool   `json:"isRead"`
-	CreatedAt string `json:"createdAt"`
+	SourceKind string `json:"sourceKind"`
+	Id         int64  `json:"id,string"`
+	NoticeId   int64  `json:"noticeId,string"`
+	Title      string `json:"title"`
+	Content    string `json:"content"`
+	Type       int    `json:"type"`
+	IsRead     bool   `json:"isRead"`
+	CreatedAt  string `json:"createdAt"`
 }
 
 type NoticeInboxReadReq struct {
@@ -126,3 +134,28 @@ type NoticeInboxStreamReq struct {
 }
 
 type NoticeInboxStreamRes struct{}
+
+// The inbox is always retained; external channels are optional additions.
+type NoticeDeliverySettings struct {
+	Channels      []string          `json:"channels"`
+	SMSTemplateId int64             `json:"smsTemplateId,string"`
+	SMSVariables  map[string]string `json:"smsVariables"`
+}
+type NoticeDeliverySettingsInput struct {
+	Channels      []string          `json:"channels" v:"max-length:3"`
+	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0"`
+	SMSVariables  map[string]string `json:"smsVariables"`
+}
+
+type NoticeInboxDetailReq struct {
+	g.Meta `path:"/inbox/detail" method:"get" tags:"消息中心" summary:"查询当前用户通知详情"`
+	Id     int64 `json:"id" v:"required|min:1"`
+}
+type NoticeInboxDetailRes struct {
+	Item NoticeInboxItem `json:"item"`
+}
+type NoticeInboxReadBatchReq struct {
+	g.Meta `path:"/inbox/read-batch" method:"post" tags:"消息中心" summary:"批量标记本人通知已读"`
+	Ids    []int64 `json:"ids" v:"required|max-length:500"`
+}
+type NoticeInboxReadBatchRes struct{}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/util/gconv"
 
 	"vogo/internal/dao"
 	coreModel "vogo/internal/model"
@@ -197,6 +198,17 @@ func (s *Service) AlertRuleSave(ctx context.Context, input jobmodel.AlertRuleSav
 	}
 	data := do.JobAlertRule{TenantId: tenantId, JobId: input.JobId, Name: strings.TrimSpace(input.Name), EventTypes: gjson.New(eventTypes), Channel: channel, Receivers: gjson.New(encryptedReceivers), CooldownSeconds: input.CooldownSeconds, Status: normalizeStatus(input.Enabled), UpdatedBy: userId}
 	return input.Id, s.transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if channel == alertChannelInbox {
+			ids := gconv.Int64s(receivers)
+			rows, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenantId, Status: 1}).WhereIn("id", ids).Fields("id").Order("id").LockUpdate().Array()
+			if err != nil {
+				return err
+			}
+			if len(rows) != len(ids) {
+				return inputError("接收用户不存在或已停用")
+			}
+		}
+
 		if input.JobId > 0 {
 			query, err := applyJobDataScope(ctx, dao.JobDefinition.Ctx(ctx).TX(tx).Where(do.JobDefinition{TenantId: tenantId, Id: input.JobId}), "")
 			if err != nil {

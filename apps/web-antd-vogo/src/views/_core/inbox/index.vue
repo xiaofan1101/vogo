@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import type { NoticeApi } from '#/api/system/notice';
+
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue';
+import { useRoute } from 'vue-router';
 
 import { message, Modal } from 'ant-design-vue';
 
@@ -7,139 +19,261 @@ import {
   clearInboxApi,
   dismissInboxItemApi,
   getInboxApi,
+  getInboxDetailApi,
   markAllInboxReadApi,
   markInboxReadApi,
-  type NoticeApi,
+  markInboxReadBatchApi,
+  notifyInboxChanged,
 } from '#/api/system/notice';
+import HistoryRangePicker from '#/components/history-range-picker.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
-
 defineOptions({ name: 'Inbox' });
-
-const loading = ref(false);
-const inboxFilter = ref<'all' | 'unread'>('all');
+const t = (key: string) => $t(`notification-center.${key}`);
+const route = useRoute();
+const detail = ref<NoticeApi.InboxItem>();
+const detailOpen = ref(false);
 const items = ref<NoticeApi.InboxItem[]>([]);
+const loading = ref(false);
+const selected = ref<string[]>([]);
 const unreadCount = ref(0);
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
-
+const filter = reactive({
+  keyword: '',
+  sourceKind: undefined as string | undefined,
+  unreadOnly: false,
+});
+const range = ref<[string, string]>();
+const pagination = reactive({ current: 1, pageSize: 20, total: 0, showSizeChanger: true });
+const columns = computed(() => [
+  { title: t('subject'), dataIndex: 'title', key: 'title', width: 300 },
+  { title: t('category'), dataIndex: 'sourceKind', key: 'sourceKind', width: 160 },
+  { title: t('status'), dataIndex: 'isRead', key: 'status', width: 120 },
+  { title: t('createdAt'), dataIndex: 'createdAt', width: 180 },
+  { title: t('actions'), key: 'action', width: 170, fixed: 'right' as const },
+]);
+let requestSerial = 0;
 async function loadData() {
+  const serial = ++requestSerial;
   loading.value = true;
   try {
     const data = await getInboxApi({
       page: pagination.current,
       pageSize: pagination.pageSize,
-      unreadOnly: inboxFilter.value === 'unread',
+      ...filter,
+      createdFrom: range.value?.[0],
+      createdTo: range.value?.[1],
     });
+    if (serial !== requestSerial) return;
     items.value = data.items;
     pagination.total = data.total;
     unreadCount.value = data.unreadCount;
+    selected.value = [];
   } finally {
-    loading.value = false;
+    if (serial === requestSerial) loading.value = false;
   }
 }
-
-function handleInboxFilterChange(value: number | string) {
-  inboxFilter.value = value === 'unread' ? 'unread' : 'all';
+function search() {
   pagination.current = 1;
-  loadData();
+  void loadData();
 }
-
-async function markRead(item: NoticeApi.InboxItem) {
-  await markInboxReadApi(item.id);
+function reset() {
+  filter.keyword = '';
+  filter.sourceKind = undefined;
+  filter.unreadOnly = false;
+  range.value = undefined;
+  search();
+}
+async function openDetail(id: string) {
+  detail.value = (await getInboxDetailApi(id)).item;
+  detailOpen.value = true;
+  if (!detail.value.isRead) {
+    await markInboxReadApi(id);
+    detail.value.isRead = true;
+    await refreshAfterChange();
+  }
+}
+async function refreshAfterChange() {
+  notifyInboxChanged();
   await loadData();
 }
-
-async function markAllRead() {
+async function markSelected() {
+  await markInboxReadBatchApi(selected.value);
+  message.success(t('markedRead'));
+  await refreshAfterChange();
+}
+async function markAll() {
   await markAllInboxReadApi();
-  message.success($t('core.inbox.allMarkedRead'));
-  await loadData();
+  await refreshAfterChange();
 }
-
-async function dismiss(item: NoticeApi.InboxItem) {
+async function remove(item: NoticeApi.InboxItem) {
   await dismissInboxItemApi(item.id);
-  await loadData();
+  await refreshAfterChange();
 }
-
 function clearAll() {
   Modal.confirm({
     title: $t('core.inbox.clearTitle'),
     content: $t('core.inbox.clearConfirm'),
     async onOk() {
       await clearInboxApi();
-      message.success($t('core.inbox.cleared'));
-      await loadData();
+      await refreshAfterChange();
     },
   });
 }
-
-onMounted(loadData);
+const reload = () => {
+  void loadData().catch(() => {});
+};
+let refreshTimer: number | undefined;
+let wasDeactivated = false;
+function startRefresh() {
+  if (refreshTimer === undefined)
+    refreshTimer = window.setInterval(() => {
+      if (!loading.value && selected.value.length === 0 && !detailOpen.value) reload();
+    }, 30000);
+}
+function stopRefresh() {
+  if (refreshTimer !== undefined) window.clearInterval(refreshTimer);
+  refreshTimer = undefined;
+}
+watch(
+  () => route.query.id,
+  (id) => {
+    if (typeof id === 'string') void openDetail(id);
+  },
+);
+onMounted(() => {
+  reload();
+  startRefresh();
+  if (typeof route.query.id === 'string') void openDetail(route.query.id);
+});
+onActivated(() => {
+  if (wasDeactivated) reload();
+  wasDeactivated = false;
+  startRefresh();
+});
+onDeactivated(() => {
+  wasDeactivated = true;
+  stopRefresh();
+});
+onBeforeUnmount(() => {
+  requestSerial++;
+  stopRefresh();
+});
 </script>
-
 <template>
-  <div class="p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold">{{ $t('core.inbox.title') }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {{ $t('core.inbox.unreadCount', { count: unreadCount }) }}
-        </p>
-      </div>
-      <a-space>
-        <a-button :disabled="unreadCount === 0" @click="markAllRead">
-{{
-          $t('core.inbox.markAllRead')
-        }}
-</a-button>
-        <a-button danger :disabled="items.length === 0" @click="clearAll">
-{{
-          $t('core.inbox.clear')
-        }}
-</a-button>
-      </a-space>
-    </div>
-    <a-card>
-      <a-segmented
-        class="mb-4"
-        :options="[
-          { label: $t('core.inbox.all'), value: 'all' },
-          { label: $t('core.inbox.unread'), value: 'unread' },
-        ]"
-        :value="inboxFilter"
-        @change="handleInboxFilterChange"
-      />
-      <a-list :data-source="items" :loading="loading" item-layout="vertical">
-        <template #renderItem="{ item }">
-          <a-list-item>
-            <template #actions>
-              <a-button v-if="!item.isRead" size="small" type="link" @click="markRead(item)">
-                {{ $t('core.inbox.markRead') }}
-              </a-button>
-              <a-button danger size="small" type="link" @click="dismiss(item)">
-{{
-                $t('core.inbox.remove')
-              }}
-</a-button>
-            </template>
-            <a-list-item-meta>
-              <template #title>
-                <a-badge :dot="!item.isRead">
-                  <span class="font-medium">{{ item.title }}</span>
-                </a-badge>
-              </template>
-              <template #description>{{ item.createdAt }}</template>
-            </a-list-item-meta>
-            <p class="whitespace-pre-wrap text-sm leading-6">{{ item.content }}</p>
-          </a-list-item>
+  <section class="m-4 rounded-lg border bg-card">
+    <header class="flex items-center gap-3 border-b px-5 py-4">
+      <h1 class="text-base font-semibold">{{ t('inboxTitle') }}</h1>
+      <a-tag v-if="unreadCount > 0" color="blue">
+        {{ $t('core.inbox.unreadCount', { count: unreadCount }) }}
+      </a-tag>
+    </header>
+    <div class="p-5">
+      <ListPageToolbar>
+        <template #search>
+          <a-form layout="inline" @submit.prevent="search">
+            <a-form-item>
+              <a-input v-model:value="filter.keyword" allow-clear :placeholder="t('searchInbox')" />
+            </a-form-item>
+            <a-form-item>
+              <a-select
+                v-model:value="filter.sourceKind"
+                allow-clear
+                :placeholder="t('category')"
+                :style="{ width: '150px' }"
+                :options="
+                  ['announcement', 'system', 'task'].map((value) => ({ value, label: t(value) }))
+                "
+              />
+            </a-form-item>
+            <a-form-item :label="t('createdAt')">
+              <HistoryRangePicker v-model:value="range" />
+            </a-form-item>
+            <a-form-item>
+              <a-checkbox v-model:checked="filter.unreadOnly" @change="search">
+                {{ t('unreadOnly') }}
+              </a-checkbox>
+            </a-form-item>
+            <a-form-item>
+              <a-space>
+                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button><a-button @click="reset">{{ t('reset') }}</a-button>
+              </a-space>
+            </a-form-item>
+          </a-form>
+</template><template #actions>
+          <span class="text-xs text-muted-foreground">{{
+            $t('notification-center.selected', { count: selected.length })
+          }}</span>
+          <a-button :disabled="selected.length === 0" @click="markSelected">
+            {{ t('markSelected') }}
+</a-button><a-button :disabled="unreadCount === 0" @click="markAll">{{ t('markAll') }}</a-button><a-button :disabled="pagination.total === 0" @click="clearAll">
+            {{ $t('core.inbox.clear') }}
+</a-button><a-button :loading="loading" @click="loadData">{{ t('refresh') }}</a-button>
         </template>
-      </a-list>
-      <a-pagination
-        v-if="pagination.total > pagination.pageSize"
-        v-model:current="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        class="mt-4 text-right"
-        :total="pagination.total"
-        show-size-changer
-        @change="loadData"
-      />
-    </a-card>
-  </div>
+      </ListPageToolbar>
+      <a-table
+        :columns="columns"
+        :data-source="items"
+        :loading="loading"
+        :pagination="pagination"
+        :scroll="{ x: 930 }"
+        row-key="id"
+        :row-selection="{ selectedRowKeys: selected, onChange: (keys: any) => (selected = keys) }"
+        @change="
+          (page: any) => {
+            pagination.current = page.current;
+            pagination.pageSize = page.pageSize;
+            loadData();
+          }
+        "
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'title'">
+            <a-button
+              type="link"
+              class="!h-auto max-w-full !whitespace-normal !px-0 !text-left"
+              @click="openDetail(record.id)"
+            >
+              <span :class="{ 'font-semibold': !record.isRead }">{{ record.title }}</span>
+            </a-button>
+          </template>
+          <template v-else-if="column.key === 'sourceKind'">
+            {{ t(record.sourceKind || 'announcement') }}
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="record.isRead ? 'default' : 'blue'">
+              {{ t(record.isRead ? 'read' : 'unread') }}
+            </a-tag>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-space>
+              <a-button type="link" size="small" @click="openDetail(record.id)">
+                {{ t('detail') }}
+</a-button><a-button type="link" danger size="small" @click="remove(record)">
+                {{ $t('core.inbox.remove') }}
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </div>
+    <a-drawer
+      v-model:open="detailOpen"
+      :width="600"
+      :title="detail?.title"
+      @after-open-change="
+        (value: boolean) => {
+          if (!value) detail = undefined;
+        }
+      "
+    >
+      <template v-if="detail">
+        <div class="mb-5 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <a-tag>{{ t(detail.sourceKind || 'announcement') }}</a-tag><span>{{ detail.createdAt }}</span>
+        </div>
+        <p class="whitespace-pre-wrap break-words text-sm leading-7">
+          {{ detail.content }}
+        </p>
+      </template>
+    </a-drawer>
+  </section>
 </template>

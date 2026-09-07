@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -22,6 +23,13 @@ import (
 )
 
 const maxResponseBytes = 64 * 1024
+
+type uncertainDeliveryError struct{ error }
+
+func IsUncertainDelivery(err error) bool {
+	var target *uncertainDeliveryError
+	return errors.As(err, &target)
+}
 
 func ValidateReceiver(channel, receiver string) error {
 	receiver = strings.TrimSpace(receiver)
@@ -87,7 +95,7 @@ func SendWebhook(ctx context.Context, receiver, idempotencyKey string, payload m
 	return nil
 }
 
-type smtpConfig struct {
+type SMTPConfig struct {
 	Host       string
 	Port       int
 	Username   string
@@ -97,22 +105,39 @@ type smtpConfig struct {
 	ServerName string
 }
 
-func loadSMTPConfig(ctx context.Context) smtpConfig {
+func loadSMTPConfig(ctx context.Context) SMTPConfig {
 	readString := func(key string) string {
 		value, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp."+key)
 		return strings.TrimSpace(value.String())
 	}
 	port, _ := g.Cfg().Get(ctx, "jobCenter.alert.smtp.port", 587)
-	return smtpConfig{Host: readString("host"), Port: port.Int(), Username: readString("username"),
+	return SMTPConfig{Host: readString("host"), Port: port.Int(), Username: readString("username"),
 		Password: readString("password"), From: readString("from"), TLSMode: strings.ToLower(readString("tlsMode")),
 		ServerName: readString("serverName")}
 }
 
 func SendEmail(ctx context.Context, receiver, subject, content string) error {
+	return sendEmail(ctx, loadSMTPConfig(ctx), receiver, subject, content, nil)
+}
+
+// SendEmailWithConfig uses a tenant-owned, decrypted configuration without
+// changing process-global configuration or keeping a database transaction open.
+func SendEmailWithConfig(ctx context.Context, config SMTPConfig, receiver, subject, content string) error {
+	cidrs, err := g.Cfg().Get(ctx, "security.outboundHttp.allowedPrivateCidrs")
+	if err != nil {
+		return fmt.Errorf("SMTP 出站策略读取失败")
+	}
+	policy, err := outboundhttp.NewPolicy(nil, cidrs.Strings())
+	if err != nil {
+		return fmt.Errorf("SMTP 出站策略无效")
+	}
+	return sendEmail(ctx, config, receiver, subject, content, policy.DialContext)
+}
+
+func sendEmail(ctx context.Context, config SMTPConfig, receiver, subject, content string, dial func(context.Context, string, string) (net.Conn, error)) error {
 	if err := ValidateReceiver("email", receiver); err != nil {
 		return err
 	}
-	config := loadSMTPConfig(ctx)
 	if config.Host == "" || config.Port < 1 || config.Port > 65535 || config.From == "" ||
 		(config.TLSMode != "tls" && config.TLSMode != "starttls") || (config.Username == "") != (config.Password == "") {
 		return fmt.Errorf("SMTP 配置不完整")
@@ -130,39 +155,44 @@ func SendEmail(ctx context.Context, receiver, subject, content string) error {
 	if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
 		deadline = contextDeadline
 	}
-	var client *smtp.Client
+
+	if dial == nil {
+		dial = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
+	}
+	connection, err := dial(ctx, "tcp", address)
+	if err != nil {
+		return fmt.Errorf("SMTP 地址不可用或不符合出站策略")
+	}
+	_ = connection.SetDeadline(deadline)
 	if config.TLSMode == "tls" {
-		connection, err := (&tls.Dialer{Config: tlsConfig, NetDialer: &net.Dialer{Timeout: 10 * time.Second}}).DialContext(ctx, "tcp", address)
-		if err != nil {
-			return fmt.Errorf("SMTP TLS 连接失败")
-		}
-		_ = connection.SetDeadline(deadline)
-		client, err = smtp.NewClient(connection, config.Host)
-		if err != nil {
+		secure := tls.Client(connection, tlsConfig)
+		if err := secure.HandshakeContext(ctx); err != nil {
 			_ = connection.Close()
-			return fmt.Errorf("SMTP 会话创建失败")
+			return fmt.Errorf("SMTP TLS 握手失败")
 		}
-	} else {
-		connection, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", address)
-		if err != nil {
-			return fmt.Errorf("SMTP 连接失败")
-		}
-		_ = connection.SetDeadline(deadline)
-		client, err = smtp.NewClient(connection, config.Host)
-		if err != nil {
-			_ = connection.Close()
-			return fmt.Errorf("SMTP 会话创建失败")
-		}
+		connection = secure
+	}
+	client, err := smtp.NewClient(connection, config.Host)
+	if err != nil {
+		_ = connection.Close()
+		return fmt.Errorf("SMTP 会话创建失败")
+	}
+	if config.TLSMode == "starttls" {
 		if supported, _ := client.Extension("STARTTLS"); !supported {
 			_ = client.Close()
 			return fmt.Errorf("SMTP 服务端不支持 STARTTLS")
 		}
-		if err = client.StartTLS(tlsConfig); err != nil {
+		if err := client.StartTLS(tlsConfig); err != nil {
 			_ = client.Close()
 			return fmt.Errorf("SMTP STARTTLS 握手失败")
 		}
 	}
+
 	defer client.Close()
+	return deliverSMTP(client, config, receiver, subject, content)
+}
+
+func deliverSMTP(client *smtp.Client, config SMTPConfig, receiver, subject, content string) error {
 	if config.Username != "" {
 		if err := client.Auth(smtp.PlainAuth("", config.Username, config.Password, config.Host)); err != nil {
 			return fmt.Errorf("SMTP 认证失败")
@@ -182,10 +212,10 @@ func SendEmail(ctx context.Context, receiver, subject, content string) error {
 		config.From, receiver, mime.QEncoding.Encode("UTF-8", subject), content)
 	if _, err = io.WriteString(writer, message); err != nil {
 		_ = writer.Close()
-		return fmt.Errorf("SMTP 邮件正文传输失败")
+		return &uncertainDeliveryError{fmt.Errorf("SMTP 邮件正文传输结果未确认")}
 	}
 	if err = writer.Close(); err != nil {
-		return fmt.Errorf("SMTP 邮件提交失败")
+		return &uncertainDeliveryError{fmt.Errorf("SMTP 邮件提交结果未确认")}
 	}
 	_ = client.Quit()
 	return nil

@@ -308,5 +308,8 @@
   "APITokenManage": "管理 API Token",
   "APIList": "查询接口",
   "APIGroupList": "查询 API 分组",
-  "APITokenList": "查询 API Token"
+  "APITokenList": "查询 API Token",
+  "NotificationCenter": "通知中心",
+  "NotificationDeliveries": "投递记录",
+  "NotificationChannels": "渠道配置"
 }

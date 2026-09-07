@@ -82,3 +82,5 @@ var (
 	TenantPublic  = tenantController.TenantPublic
 	User          = systemController.User
 )
+
+var NotificationCenter = systemController.NotificationCenter

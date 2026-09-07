@@ -6,6 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { isValidAlertReceiver } from '../task-center/alerts/receiver-validation';
 
 describe('alert receiver validation', () => {
+  it('accepts positive bigint user IDs only for inbox alerts', () => {
+    expect(isValidAlertReceiver('inbox', '9223372036854775807')).toBe(true);
+    for (const value of ['0', '-1', 'abc', '1.5', '9223372036854775808', 'ops@example.com']) {
+      expect(isValidAlertReceiver('inbox', value)).toBe(false);
+    }
+  });
   it('accepts email addresses only for the email channel', () => {
     expect(isValidAlertReceiver('email', 'ops@example.com')).toBe(true);
     expect(isValidAlertReceiver('email', 'https://example.com/hook')).toBe(false);

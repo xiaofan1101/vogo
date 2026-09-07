@@ -2,8 +2,10 @@ package jobcenter
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
+	coreService "vogo/internal/service"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gerror"
@@ -201,6 +203,10 @@ func deliverAlertEvent(ctx context.Context, event entity.JobAlertEvent, config a
 		return gerror.New("告警渠道或接收人无效")
 	}
 	switch event.Channel {
+	case alertChannelInbox:
+		userID, _ := strconv.ParseInt(event.Receiver, 10, 64)
+		content := "任务执行异常，请在任务中心查看详情。执行编号：" + strconv.FormatInt(event.ExecutionId, 10)
+		return coreService.Notice().RecordSystemInbox(ctx, event.TenantId, "task", "job-alert:"+strconv.FormatInt(event.Id, 10), userID, "任务执行告警", content)
 	case alertChannelEmail:
 		return sendSMTPAlert(ctx, event, config)
 	case alertChannelWebhook:

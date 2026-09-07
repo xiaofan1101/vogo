@@ -109,6 +109,13 @@ var (
 						group.Middleware(middleware.FieldPermission)
 						group.Middleware(middleware.OperLog)
 
+						group.Group("/notification-center", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.NotificationCenter.Channels)
+							group.Bind(admin.NotificationCenter.SaveChannel)
+							group.Bind(admin.NotificationCenter.Deliveries)
+							group.Bind(admin.NotificationCenter.Retry)
+							group.Bind(admin.NotificationCenter.Templates)
+						})
 						group.Group("/open-api", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.OpenAPI.List)
 							group.Bind(admin.OpenAPI.Groups)
@@ -361,6 +368,8 @@ var (
 							group.Bind(admin.Notice.Delete)
 							group.Bind(admin.Notice.SetStatus)
 							group.Bind(admin.Notice.InboxList)
+							group.Bind(admin.Notice.InboxDetail)
+							group.Bind(admin.Notice.MarkReadBatch)
 							group.Bind(admin.Notice.MarkRead)
 							group.Bind(admin.Notice.MarkAllRead)
 							group.Bind(admin.Notice.Dismiss)
@@ -564,6 +573,7 @@ var (
 			})
 
 			service.MonitorTelemetry().Start(ctx)
+			service.NotificationCenter().Start(ctx)
 
 			// 启动定时任务引擎
 			if err := service.CronEngine().Start(ctx); err != nil {

@@ -141,3 +141,24 @@ func TestPolicyRejectsMixedDNSAnswersAndDialRebinding(t *testing.T) {
 		t.Fatal("dial-time DNS rebinding to loopback was not rejected")
 	}
 }
+
+func TestNonHTTPDialRejectsPrivateAndMixedDNS(t *testing.T) {
+	policy, err := NewPolicyWithResolver(nil, nil, func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("8.8.8.8")}, {IP: net.ParseIP("127.0.0.1")}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, address := range []string{"127.0.0.1:25", "169.254.169.254:25", "mixed.fixture:587"} {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		connection, err := policy.DialContext(ctx, "tcp", address)
+		cancel()
+		if connection != nil {
+			connection.Close()
+			t.Fatal("unsafe address was dialed")
+		}
+		if err == nil {
+			t.Fatal("unsafe DNS result accepted")
+		}
+	}
+}

@@ -171,6 +171,13 @@ func (p Policy) ValidateURL(ctx context.Context, rawURL string) error {
 	return p.validateResolvedIPs(origin, ips)
 }
 
+// DialContext applies the same DNS and IP checks to non-HTTP transports.
+// Private SMTP servers require the server-owned CIDR allowlist; an HTTP origin
+// grant does not implicitly authorize a different protocol.
+func (p Policy) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	return p.dialContext(ctx, network, address)
+}
+
 func (p Policy) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {

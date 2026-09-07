@@ -62,13 +62,17 @@ func mapNoticeListInput(req *v1.NoticeListReq) *model.NoticeListInput {
 func mapNoticeListOutput(output *model.NoticeListOutput) *v1.NoticeListRes {
 	items := make([]v1.NoticeItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.NoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.NoticeItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Title: item.Title, Content: item.Content, Type: item.Type, TargetType: item.TargetType, TargetIds: item.TargetIds, Status: item.Status, Sort: item.Sort, Remark: item.Remark, SourceKind: item.SourceKind, DeliverySettings: v1.NoticeDeliverySettings{Channels: item.DeliverySettings.Channels, SMSTemplateId: item.DeliverySettings.SMSTemplateId, SMSVariables: item.DeliverySettings.SMSVariables}})
 	}
 	return &v1.NoticeListRes{Items: items, Total: output.Total}
 }
 
 func mapNoticeEditInput(req *v1.NoticeEditReq) *model.NoticeEditInput {
-	return &model.NoticeEditInput{Id: req.Id, Title: req.Title, Content: req.Content, Type: req.Type, TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
+	var delivery *model.NoticeDeliverySettings
+	if req.DeliverySettings != nil {
+		delivery = &model.NoticeDeliverySettings{Channels: req.DeliverySettings.Channels, SMSTemplateId: req.DeliverySettings.SMSTemplateId, SMSVariables: req.DeliverySettings.SMSVariables}
+	}
+	return &model.NoticeEditInput{DeliverySettings: delivery, Id: req.Id, Title: req.Title, Content: req.Content, Type: req.Type, TargetType: req.TargetType, TargetIds: req.TargetIds, Status: req.Status, Sort: req.Sort, Remark: req.Remark}
 }
 
 func mapConfigListInput(req *v1.ConfigListReq) *model.ConfigListInput {

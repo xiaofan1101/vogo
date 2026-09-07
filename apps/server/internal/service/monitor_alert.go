@@ -793,23 +793,7 @@ func deliverMonitorAlert(ctx context.Context, delivery entity.MonitorAlertDelive
 }
 
 func createMonitorInboxNotice(ctx context.Context, tenantId string, userId int64, title, content string) error {
-	return Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
-		count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{Id: userId, TenantId: tenantId, Status: 1}).Count()
-		if err != nil {
-			return err
-		}
-		if count == 0 {
-			return fmt.Errorf("站内信接收用户不存在或已禁用")
-		}
-		noticeId := utility.GenID()
-		if _, err = dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: title,
-			Content: content, Type: 1, Status: 1, TargetType: "users", TargetIds: gjson.New([]int64{userId}), PublishedAt: gtime.Now()}).Insert(); err != nil {
-			return err
-		}
-		_, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Data(do.AdminNoticeRecipient{Id: utility.GenID(), TenantId: tenantId,
-			NoticeId: noticeId, UserId: userId, IsRead: false}).Insert()
-		return err
-	})
+	return Notice().RecordSystemInbox(ctx, tenantId, "system", "", userId, title, content)
 }
 
 func updateMonitorAlertDelivery(ctx context.Context, tenantId string, delivery entity.MonitorAlertDelivery, deliveryErr error) error {

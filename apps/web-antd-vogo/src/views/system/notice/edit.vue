@@ -1,8 +1,11 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { useAccess } from '@vben/access';
+
 import { message } from 'ant-design-vue';
 
+import { getNotificationTemplatesApi, type NotificationTemplate } from '#/api/notification-center';
 import { editNoticeApi, type NoticeApi } from '#/api/system/notice';
 import { getUserListApi, type UserApi } from '#/api/system/user';
 import { $t } from '#/locales';
@@ -19,6 +22,14 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>('open', { default: false });
 
+const { hasAccessByCodes } = useAccess();
+const canSendExternal = computed(() => hasAccessByCodes(['notification:send']));
+const templates = ref<NotificationTemplate[]>([]);
+const templateFields = computed(
+  () =>
+    templates.value.find((item) => item.id === formState.value.deliverySettings?.smsTemplateId)
+      ?.variables || [],
+);
 const confirmLoading = ref(false);
 const formRef = ref();
 const userOptions = ref<{ label: string; value: string }[]>([]);
@@ -31,6 +42,7 @@ const formState = ref<NoticeApi.EditParams>({
   status: 1,
   sort: 0,
   remark: '',
+  deliverySettings: { channels: ['inbox'], smsVariables: {} },
 });
 
 const rules = computed(() => ({
@@ -45,6 +57,7 @@ watch(open, async (val) => {
       label: `${user.realName || user.username} (${user.username})`,
       value: user.id,
     }));
+    if (canSendExternal.value) templates.value = (await getNotificationTemplatesApi()).items;
     await nextTick();
     if (props.record) {
       formState.value = {
@@ -57,6 +70,15 @@ watch(open, async (val) => {
         status: props.record.status,
         sort: props.record.sort,
         remark: props.record.remark,
+        deliverySettings: props.record.deliverySettings
+          ? {
+              ...props.record.deliverySettings,
+              channels: props.record.deliverySettings.channels?.length
+                ? props.record.deliverySettings.channels
+                : ['inbox'],
+              smsVariables: { ...props.record.deliverySettings.smsVariables },
+            }
+          : { channels: ['inbox'], smsVariables: {} },
       };
     } else {
       formState.value = {
@@ -68,6 +90,7 @@ watch(open, async (val) => {
         status: 1,
         sort: 0,
         remark: '',
+        deliverySettings: { channels: ['inbox'], smsVariables: {} },
       };
     }
   }
@@ -77,7 +100,9 @@ async function handleOk() {
   try {
     await formRef.value?.validateFields();
     confirmLoading.value = true;
-    await editNoticeApi(formState.value);
+    const payload = { ...formState.value };
+    if (!canSendExternal.value) delete payload.deliverySettings;
+    await editNoticeApi(payload);
     message.success($t('system.texts.operationSuccessful'));
     open.value = false;
     emit('success');
@@ -112,6 +137,47 @@ async function handleOk() {
           :placeholder="$t('system.texts.enterContent')"
         />
       </a-form-item>
+      <template v-if="canSendExternal && formState.deliverySettings">
+        <a-form-item :label="$t('notification-center.deliveryChannels')">
+          <a-checkbox-group
+            v-model:value="formState.deliverySettings.channels"
+            :options="[
+              { label: $t('notification-center.inbox'), value: 'inbox', disabled: true },
+              { label: $t('notification-center.email'), value: 'email' },
+              { label: $t('notification-center.sms'), value: 'sms' },
+            ]"
+          />
+          <p class="mt-2 text-xs text-muted-foreground">
+            {{ $t('notification-center.deliverySettingsHint') }}
+          </p>
+        </a-form-item>
+        <template v-if="formState.deliverySettings.channels.includes('sms')">
+          <a-form-item :label="$t('notification-center.smsTemplate')" required>
+            <a-select
+              v-model:value="formState.deliverySettings.smsTemplateId"
+              show-search
+              :filter-option="false"
+              :placeholder="$t('notification-center.selectTemplate')"
+              :options="templates.map((item) => ({ value: item.id, label: item.name }))"
+              @search="
+                async (value: string) =>
+                  (templates = (await getNotificationTemplatesApi(value)).items)
+              "
+              @change="
+                () => {
+                  if (formState.deliverySettings) formState.deliverySettings.smsVariables = {};
+                }
+              "
+            />
+          </a-form-item>
+          <a-form-item v-for="field in templateFields" :key="field" :label="field" required>
+            <a-input
+              v-model:value="formState.deliverySettings.smsVariables[field]"
+              :maxlength="512"
+            />
+          </a-form-item>
+        </template>
+      </template>
       <a-form-item :label="$t('system.texts.recipientScope')" name="targetType">
         <a-segmented
           v-model:value="formState.targetType"

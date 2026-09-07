@@ -116,7 +116,7 @@ describe('job center frontend contract', () => {
   it('keeps each alert rule on one channel and validates receiver type', () => {
     const api = source('src/api/job-center/index.ts');
     const alerts = source('src/views/task-center/alerts/rules-panel.vue');
-    expect(api).toContain("export type AlertChannel = 'email' | 'webhook'");
+    expect(api).toContain("export type AlertChannel = 'email' | 'inbox' | 'webhook'");
     expect(api).toContain('channel: AlertChannel');
     expect(api).not.toContain('channels: AlertChannel[]');
     expect(alerts).toContain('isValidAlertReceiver');

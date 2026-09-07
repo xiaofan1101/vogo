@@ -26,6 +26,8 @@ var tenantScopedTables = []string{
 	"open_api_group",
 	"open_api_registration",
 	"open_api_token",
+	"notification_channel",
+	"notification_delivery",
 	"admin_user",
 	"auth_session_version",
 	"admin_user_data_scope",

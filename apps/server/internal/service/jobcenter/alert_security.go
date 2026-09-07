@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	alertChannelInbox   = "inbox"
 	alertChannelEmail   = "email"
 	alertChannelWebhook = "webhook"
 )
@@ -52,7 +53,7 @@ func normalizeAlertEventTypes(values []string) ([]string, error) {
 
 func normalizeAlertTargets(channel string, receivers []string) (string, []string, error) {
 	channel = strings.ToLower(strings.TrimSpace(channel))
-	if channel != alertChannelEmail && channel != alertChannelWebhook {
+	if channel != alertChannelEmail && channel != alertChannelWebhook && channel != alertChannelInbox {
 		return "", nil, inputError("告警渠道不支持")
 	}
 	if len(receivers) == 0 {
@@ -66,6 +67,12 @@ func normalizeAlertTargets(channel string, receivers []string) (string, []string
 			return "", nil, inputError("告警接收人格式无效")
 		}
 		switch channel {
+		case alertChannelInbox:
+			id, err := strconv.ParseInt(receiver, 10, 64)
+			if err != nil || id <= 0 {
+				return "", nil, inputError("站内接收人必须是后台用户 ID")
+			}
+			receiver = strconv.FormatInt(id, 10)
 		case alertChannelEmail:
 			address, parseErr := mail.ParseAddress(receiver)
 			if parseErr != nil || address.Name != "" || address.Address != receiver || !strings.Contains(address.Address, "@") {

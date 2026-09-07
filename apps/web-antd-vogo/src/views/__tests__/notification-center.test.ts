@@ -1,0 +1,159 @@
+import type { Component } from 'vue';
+
+import { createApp, h, nextTick } from 'vue';
+
+import Antd from 'ant-design-vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import labels from '../../locales/langs/zh-CN/notification-center.json';
+import Inbox from '../_core/inbox/index.vue';
+import Channels from '../notification-center/channels.vue';
+
+const api = vi.hoisted(() => ({
+  inbox: vi.fn(),
+  detail: vi.fn(),
+  read: vi.fn(),
+  batch: vi.fn(),
+  changed: vi.fn(),
+  channels: vi.fn(),
+  save: vi.fn(),
+  manage: true,
+}));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
+vi.mock('@vben/access', () => ({ useAccess: () => ({ hasAccessByCodes: () => api.manage }) }));
+vi.mock('@vben/icons', () => ({ IconifyIcon: { render: () => null } }));
+vi.mock('@vben/preferences', () => ({ preferences: { app: { locale: 'zh-CN' } } }));
+vi.mock('#/locales', () => ({
+  $t: (key: string) =>
+    labels[key.replace('notification-center.', '') as keyof typeof labels] || key,
+}));
+vi.mock('#/api/system/notice', () => ({
+  getInboxApi: api.inbox,
+  getInboxDetailApi: api.detail,
+  markInboxReadApi: api.read,
+  markInboxReadBatchApi: api.batch,
+  notifyInboxChanged: api.changed,
+  clearInboxApi: vi.fn(),
+  dismissInboxItemApi: vi.fn(),
+  markAllInboxReadApi: vi.fn(),
+}));
+vi.mock('#/api/notification-center', () => ({
+  getNotificationChannelsApi: api.channels,
+  saveNotificationChannelApi: api.save,
+}));
+const cleanup: (() => void)[] = [];
+async function flush() {
+  for (let i = 0; i < 3; i++) {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+async function mount(component: Component) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const app = createApp({ render: () => h(component) });
+  app.use(Antd);
+  app.mount(host);
+  cleanup.push(() => {
+    app.unmount();
+    host.remove();
+  });
+  await flush();
+  return host;
+}
+function button(host: ParentNode, text: string) {
+  const result = [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
+    node.textContent?.replaceAll(' ', '').includes(text),
+  );
+  expect(result, `button ${text}`).toBeDefined();
+  return result!;
+}
+const item = {
+  id: '9007199254740999',
+  noticeId: '9007199254740998',
+  title: '任务失败通知',
+  content: '需要检查的任务',
+  sourceKind: 'task',
+  isRead: false,
+  createdAt: '2026-09-08 12:13:14',
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.manage = true;
+  api.inbox.mockResolvedValue({ items: [{ ...item }], total: 1, unreadCount: 1 });
+  api.detail.mockResolvedValue({ item: { ...item } });
+  api.read.mockResolvedValue({});
+  api.batch.mockResolvedValue({});
+  api.channels.mockResolvedValue({
+    items: [
+      {
+        channel: 'email',
+        status: 1,
+        host: 'smtp.example.invalid',
+        port: 587,
+        from: 'notice@example.invalid',
+        username: 'fixture',
+        tlsMode: 'starttls',
+        hasSecret: true,
+      },
+    ],
+  });
+  api.save.mockResolvedValue({});
+});
+afterEach(() => {
+  cleanup.splice(0).forEach((close) => close());
+  document.body.innerHTML = '';
+});
+
+describe('notification center interactions', () => {
+  it('keeps batch controls visible, submits selected string IDs and searches message contents', async () => {
+    const host = await mount(Inbox);
+    expect(api.inbox).toHaveBeenCalledTimes(1);
+    const batch = button(host, '所选已读');
+    expect(batch.disabled).toBe(true);
+    host.querySelector<HTMLInputElement>('.ant-table-thead input[type="checkbox"]')!.click();
+    await flush();
+    expect(batch.disabled).toBe(false);
+    batch.click();
+    await flush();
+    expect(api.batch).toHaveBeenCalledWith([item.id]);
+    expect(api.changed).toHaveBeenCalledTimes(1);
+    expect(api.inbox).toHaveBeenCalledTimes(2);
+    const input = host.querySelector<HTMLInputElement>('input[placeholder="搜索通知标题或内容"]')!;
+    input.value = '需要检查';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    host
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(api.inbox).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keyword: '需要检查', page: 1 }),
+    );
+  });
+  it('loads the selected private detail and marks it read', async () => {
+    const host = await mount(Inbox);
+    button(host, item.title).click();
+    await flush();
+    expect(api.detail).toHaveBeenCalledWith(item.id);
+    expect(api.read).toHaveBeenCalledWith(item.id);
+    expect(document.querySelector('.ant-drawer-body')?.textContent).toContain(item.content);
+  });
+  it('hides channel editing without permission and preserves blank secret semantics when editing', async () => {
+    api.manage = false;
+    const readOnly = await mount(Channels);
+    expect(readOnly.textContent).not.toContain('配置渠道');
+    api.manage = true;
+    const host = await mount(Channels);
+    button(host, '配置渠道').click();
+    await flush();
+    const secret = document.querySelector<HTMLInputElement>('input[type="password"]')!;
+    expect(secret.value).toBe('');
+    expect(secret.placeholder).toContain('留空保持');
+    document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!.click();
+    await flush();
+    expect(api.save).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email', password: '', token: '' }),
+    );
+  });
+});

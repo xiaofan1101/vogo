@@ -6668,6 +6668,7 @@
         "properties": {
           "channel": {
             "enum": [
+              "inbox",
               "email",
               "webhook"
             ],
@@ -6862,6 +6863,7 @@
         "properties": {
           "channel": {
             "enum": [
+              "inbox",
               "email",
               "webhook"
             ],
@@ -14240,10 +14242,61 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.NoticeDeliverySettings": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "smsTemplateId": {
+            "type": "string"
+          },
+          "smsVariables": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NoticeDeliverySettingsInput": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "smsTemplateId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "smsVariables": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.NoticeEditReq": {
         "properties": {
           "content": {
             "type": "string"
+          },
+          "deliverySettings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.NoticeDeliverySettingsInput"
+              }
+            ],
+            "nullable": true
           },
           "id": {
             "format": "int64",
@@ -14312,6 +14365,27 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.NoticeInboxDetailReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.NoticeInboxDetailRes": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/admin.system.NoticeInboxItem"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.NoticeInboxDismissReq": {
         "properties": {
           "id": {
@@ -14345,6 +14419,9 @@
           "noticeId": {
             "type": "string"
           },
+          "sourceKind": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -14357,6 +14434,18 @@
       },
       "admin.system.NoticeInboxListReq": {
         "properties": {
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "keyword": {
+            "maxLength": 128,
+            "type": "string"
+          },
           "page": {
             "default": 1,
             "format": "int32",
@@ -14369,6 +14458,14 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "sourceKind": {
+            "enum": [
+              "announcement",
+              "system",
+              "task"
+            ],
+            "type": "string"
           },
           "unreadOnly": {
             "type": "boolean"
@@ -14400,6 +14497,26 @@
         "type": "object"
       },
       "admin.system.NoticeInboxReadAllRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.NoticeInboxReadBatchReq": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "admin.system.NoticeInboxReadBatchRes": {
         "properties": {},
         "type": "object"
       },
@@ -14441,6 +14558,9 @@
           "createdByName": {
             "type": "string"
           },
+          "deliverySettings": {
+            "$ref": "#/components/schemas/admin.system.NoticeDeliverySettings"
+          },
           "id": {
             "type": "string"
           },
@@ -14450,6 +14570,9 @@
           "sort": {
             "format": "int32",
             "type": "integer"
+          },
+          "sourceKind": {
+            "type": "string"
           },
           "status": {
             "format": "int32",
@@ -14572,6 +14695,222 @@
         "properties": {},
         "type": "object"
       },
+      "admin.system.NotificationChannelItem": {
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tlsMode": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NotificationChannelSaveReq": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "sms"
+            ],
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "from": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "host": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "password": {
+            "description": "留空保留现有密码，不回显",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "port": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "tlsMode": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "token": {
+            "description": "留空保留现有网关密钥，不回显",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.system.NotificationChannelSaveRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.NotificationChannelsReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.NotificationChannelsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.NotificationChannelItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NotificationDeliveriesReq": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "sms"
+            ],
+            "type": "string"
+          },
+          "createdFrom": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "createdTo": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "keyword": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "noticeId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "sending",
+              "sent",
+              "failed",
+              "unknown",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NotificationDeliveriesRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.NotificationDeliveryItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NotificationDeliveryItem": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "noticeId": {
+            "type": "string"
+          },
+          "receiverMasked": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.NotificationPreferencesReq": {
         "properties": {},
         "type": "object"
@@ -14606,6 +14945,63 @@
       },
       "admin.system.NotificationPreferencesUpdateRes": {
         "properties": {},
+        "type": "object"
+      },
+      "admin.system.NotificationRetryReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.NotificationRetryRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.system.NotificationTemplateItem": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NotificationTemplatesReq": {
+        "properties": {
+          "keyword": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.NotificationTemplatesRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.system.NotificationTemplateItem"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "admin.system.OpenAPIDeleteReq": {
@@ -32280,6 +32676,7 @@
             "required": false,
             "schema": {
               "enum": [
+                "inbox",
                 "email",
                 "webhook"
               ],
@@ -40346,6 +40743,46 @@
         "parameters": [
           {
             "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sourceKind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "announcement",
+                "system",
+                "task"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -40533,6 +40970,99 @@
         "x-permission": "exempt",
         "x-request-type": "NoticeInboxClearReq",
         "x-response-type": "NoticeInboxClearRes"
+      }
+    },
+    "/api/v1/admin/notice/inbox/detail": {
+      "get": {
+        "operationId": "NoticeInboxDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NoticeInboxDetailRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询当前用户通知详情",
+        "tags": [
+          "消息中心"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "NoticeInboxDetailReq",
+        "x-response-type": "NoticeInboxDetailRes"
       }
     },
     "/api/v1/admin/notice/inbox/dismiss": {
@@ -40796,6 +41326,97 @@
         "x-permission": "exempt",
         "x-request-type": "NoticeInboxReadAllReq",
         "x-response-type": "NoticeInboxReadAllRes"
+      }
+    },
+    "/api/v1/admin/notice/inbox/read-batch": {
+      "post": {
+        "operationId": "NoticeInboxReadBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.NoticeInboxReadBatchReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NoticeInboxReadBatchRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "批量标记本人通知已读",
+        "tags": [
+          "消息中心"
+        ],
+        "x-permission": "exempt",
+        "x-request-type": "NoticeInboxReadBatchReq",
+        "x-response-type": "NoticeInboxReadBatchRes"
       }
     },
     "/api/v1/admin/notice/inbox/stream": {
@@ -41128,6 +41749,530 @@
         "x-permission": "system:notice:status",
         "x-request-type": "NoticeStatusReq",
         "x-response-type": "NoticeStatusRes"
+      }
+    },
+    "/api/v1/admin/notification-center/channels": {
+      "get": {
+        "operationId": "NotificationChannels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NotificationChannelsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询租户通知渠道；不返回密钥",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:channel:list",
+        "x-request-type": "NotificationChannelsReq",
+        "x-response-type": "NotificationChannelsRes"
+      }
+    },
+    "/api/v1/admin/notification-center/channels/save": {
+      "post": {
+        "operationId": "NotificationChannelSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.NotificationChannelSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NotificationChannelSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "加密保存通知渠道配置",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:channel:manage",
+        "x-request-type": "NotificationChannelSaveReq",
+        "x-response-type": "NotificationChannelSaveRes"
+      }
+    },
+    "/api/v1/admin/notification-center/deliveries": {
+      "get": {
+        "operationId": "NotificationDeliveries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "enum": [
+                "email",
+                "sms"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queued",
+                "sending",
+                "sent",
+                "failed",
+                "unknown",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "noticeId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NotificationDeliveriesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "分页查询本租户通知投递记录",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:delivery:list",
+        "x-request-type": "NotificationDeliveriesReq",
+        "x-response-type": "NotificationDeliveriesRes"
+      }
+    },
+    "/api/v1/admin/notification-center/deliveries/retry": {
+      "post": {
+        "operationId": "NotificationRetry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.system.NotificationRetryReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NotificationRetryRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "重试明确失败的通知投递",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:delivery:retry",
+        "x-request-type": "NotificationRetryReq",
+        "x-response-type": "NotificationRetryRes"
+      }
+    },
+    "/api/v1/admin/notification-center/sms-templates": {
+      "get": {
+        "operationId": "NotificationTemplates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.NotificationTemplatesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "选择可用短信模板",
+        "tags": [
+          "通知中心"
+        ],
+        "x-permission": "notification:send",
+        "x-request-type": "NotificationTemplatesReq",
+        "x-response-type": "NotificationTemplatesRes"
       }
     },
     "/api/v1/admin/online/kick": {

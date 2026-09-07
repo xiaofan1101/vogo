@@ -5,8 +5,19 @@ import { useAccessStore } from '@vben/stores';
 
 import { apiBaseURL, requestClient } from '#/api/request';
 
+export function notifyInboxChanged() {
+  window.dispatchEvent(new Event('vogo:inbox-changed'));
+}
 export namespace NoticeApi {
+  export interface DeliverySettings {
+    channels: ('email' | 'inbox' | 'sms')[];
+    smsTemplateId?: string;
+    smsVariables: Record<string, string>;
+  }
+
   export interface Item extends AuditInfo {
+    sourceKind?: string;
+    deliverySettings?: DeliverySettings;
     id: string;
     title: string;
     content: string;
@@ -29,6 +40,7 @@ export namespace NoticeApi {
     status?: number;
   }
   export interface InboxItem {
+    sourceKind: 'announcement' | 'system' | 'task';
     id: string;
     noticeId: string;
     title: string;
@@ -38,6 +50,7 @@ export namespace NoticeApi {
     createdAt: string;
   }
   export interface EditParams {
+    deliverySettings?: DeliverySettings;
     id?: string;
     title: string;
     content: string;
@@ -74,8 +87,12 @@ export async function setNoticeStatusApi(id: string, status: number) {
 
 export async function getInboxApi(
   params: {
+    createdFrom?: string;
+    createdTo?: string;
+    keyword?: string;
     page?: number;
     pageSize?: number;
+    sourceKind?: string;
     unreadOnly?: boolean;
   } = {},
 ) {
@@ -129,4 +146,13 @@ export async function subscribeInboxApi(onMessage: () => void, signal: AbortSign
       if (event.includes('event: inbox')) onMessage();
     }
   }
+}
+
+export async function getInboxDetailApi(id: string) {
+  return requestClient.get<{ item: NoticeApi.InboxItem }>('/admin/notice/inbox/detail', {
+    params: { id },
+  });
+}
+export async function markInboxReadBatchApi(ids: string[]) {
+  return requestClient.post('/admin/notice/inbox/read-batch', { ids });
 }

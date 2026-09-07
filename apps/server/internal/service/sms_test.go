@@ -107,7 +107,10 @@ func TestSmsSendUsesTenantScopedIdempotencyAndConditionalFinalize(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	send := serviceMethodBody(t, string(source), "Send")
+	send := serviceMethodBody(t, string(source), "sendForNotification")
+	if !strings.Contains(serviceMethodBody(t, string(source), "Send"), "s.sendForNotification(ctx, input, nil)") {
+		t.Fatal("standard SMS send must use the shared idempotency implementation")
+	}
 	for _, expected := range []string{
 		"RequestId: requestID",
 		"LockUpdate()",

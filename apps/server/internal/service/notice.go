@@ -65,7 +65,7 @@ func (s *sNotice) List(ctx context.Context, req *model.NoticeListInput) (*model.
 	}
 	result := make([]model.NoticeItem, 0)
 	if err := buildModel().
-		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_by,updated_by,created_at,updated_at").
+		Fields("id,title,content,type,target_type,target_ids,status,sort,remark,created_by,updated_by,created_at,updated_at,source_kind,delivery_settings").
 		Order("sort ASC, id DESC").
 		Limit((req.Page-1)*req.PageSize, req.PageSize).
 		Scan(&result); err != nil {
@@ -94,19 +94,24 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 	noticeId := req.Id
 	var notifyUserIds []int64
 	err := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		settings, err := prepareNoticeDeliverySettingsTx(ctx, tx, tenantId, noticeId, req.DeliverySettings)
+		if err != nil {
+			return err
+		}
 		if noticeId > 0 {
 			result, err := dao.AdminNotice.Ctx(ctx).TX(tx).
 				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId}).
 				Data(do.AdminNotice{
-					Title:      req.Title,
-					Content:    req.Content,
-					Type:       req.Type,
-					TargetType: targetType,
-					TargetIds:  gjson.New(targetIds),
-					Status:     req.Status,
-					Sort:       req.Sort,
-					Remark:     req.Remark,
-					UpdatedBy:  userId,
+					DeliverySettings: gjson.New(settings),
+					Title:            req.Title,
+					Content:          req.Content,
+					Type:             req.Type,
+					TargetType:       targetType,
+					TargetIds:        gjson.New(targetIds),
+					Status:           req.Status,
+					Sort:             req.Sort,
+					Remark:           req.Remark,
+					UpdatedBy:        userId,
 				}).
 				Update()
 			if err != nil {
@@ -122,17 +127,18 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 		} else {
 			noticeId = utility.GenID()
 			if _, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
-				Id:         noticeId,
-				TenantId:   tenantId,
-				Title:      req.Title,
-				Content:    req.Content,
-				Type:       req.Type,
-				TargetType: targetType,
-				TargetIds:  gjson.New(targetIds),
-				Status:     req.Status,
-				Sort:       req.Sort,
-				Remark:     req.Remark,
-				CreatedBy:  userId,
+				Id:               noticeId,
+				TenantId:         tenantId,
+				DeliverySettings: gjson.New(settings),
+				Title:            req.Title,
+				Content:          req.Content,
+				Type:             req.Type,
+				TargetType:       targetType,
+				TargetIds:        gjson.New(targetIds),
+				Status:           req.Status,
+				Sort:             req.Sort,
+				Remark:           req.Remark,
+				CreatedBy:        userId,
 			}).Insert(); err != nil {
 				return err
 			}
@@ -144,6 +150,9 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 				return err
 			}
 			notifyUserIds = resolved
+			if err := enqueueNoticeDeliveriesTx(ctx, tx, tenantId, noticeId, resolved); err != nil {
+				return err
+			}
 			_, err = dao.AdminNotice.Ctx(ctx).TX(tx).
 				Where(do.AdminNotice{Id: noticeId, TenantId: tenantId}).
 				WhereNull("published_at").
@@ -151,7 +160,7 @@ func (s *sNotice) Edit(ctx context.Context, req *model.NoticeEditInput) error {
 				Update()
 			return err
 		}
-		return nil
+		return cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{noticeId})
 	})
 	if err == nil && len(notifyUserIds) > 0 {
 		inboxNoticeHub.publish(tenantId, notifyUserIds)
@@ -174,6 +183,9 @@ func (s *sNotice) Delete(ctx context.Context, ids []int64) error {
 			}
 			if root.IsEmpty() {
 				return deletedDataInputError("通知不存在")
+			}
+			if err := cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id}); err != nil {
+				return err
 			}
 			batch := utility.GenID()
 			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_notice", id, userId, batch); err != nil {
@@ -220,13 +232,16 @@ func (s *sNotice) SetStatus(ctx context.Context, id int64, status int) error {
 			return err
 		}
 		if status != 1 {
-			return nil
+			return cancelNoticeDeliveriesTx(ctx, tx, tenantId, []int64{id})
 		}
 		resolved, err := syncNoticeRecipients(ctx, tx, tenantId, id, notice.TargetType, int64sFromJSON(notice.TargetIds))
 		if err != nil {
 			return err
 		}
 		notifyUserIds = resolved
+		if err := enqueueNoticeDeliveriesTx(ctx, tx, tenantId, id, resolved); err != nil {
+			return err
+		}
 		_, err = dao.AdminNotice.Ctx(ctx).TX(tx).
 			Where(do.AdminNotice{Id: id, TenantId: tenantId}).
 			WhereNull("published_at").
@@ -313,6 +328,16 @@ func int64sFromJSON(value *gjson.Json) []int64 {
 }
 
 func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInput) (*model.NoticeInboxListOutput, error) {
+	span, err := parseListCreatedRange(input.CreatedFrom, input.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	if input.Page < 1 {
+		input.Page = 1
+	}
+	if input.PageSize < 1 || input.PageSize > 100 {
+		input.PageSize = 20
+	}
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	buildModel := func() *gdb.Model {
@@ -327,6 +352,13 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 		if input.UnreadOnly {
 			query = query.Where("r.is_read", false)
 		}
+		if input.Category != "" {
+			query = query.Where("n.source_kind", input.Category)
+		}
+		if input.Keyword != "" {
+			query = query.Where(fieldpolicy.KeywordSQL(ctx, "(n.title ILIKE ? OR n.content ILIKE ?)"), "%"+input.Keyword+"%", "%"+input.Keyword+"%")
+		}
+		query = span.apply(query, "COALESCE(n.published_at,n.created_at)")
 		return query
 	}
 	total, err := buildModel().Count()
@@ -335,7 +367,7 @@ func (s *sNotice) InboxList(ctx context.Context, input model.NoticeInboxListInpu
 	}
 	items := make([]model.NoticeInboxItem, 0)
 	if err := buildModel().
-		Fields("r.id, r.notice_id, n.title, n.content, n.type, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
+		Fields("r.id, r.notice_id, n.title, n.content, n.type, n.source_kind, r.is_read, COALESCE(n.published_at, n.created_at) AS created_at").
 		Order("COALESCE(n.published_at, n.created_at) DESC, r.id DESC").
 		Limit((input.Page-1)*input.PageSize, input.PageSize).
 		Scan(&items); err != nil {
@@ -393,4 +425,37 @@ func (s *sNotice) ClearInbox(ctx context.Context) error {
 
 func (s *sNotice) SubscribeInbox(ctx context.Context) (<-chan struct{}, func()) {
 	return inboxNoticeHub.subscribe(tenantIdFromContext(ctx), userIdFromContext(ctx))
+}
+
+func (s *sNotice) InboxDetail(ctx context.Context, id int64) (*model.NoticeInboxItem, error) {
+	var item model.NoticeInboxItem
+	err := dao.AdminNoticeRecipient.Ctx(ctx).As("r").InnerJoin("admin_notice n", "n.id=r.notice_id AND n.tenant_id=r.tenant_id").Where("r.tenant_id", tenantIdFromContext(ctx)).Where("r.user_id", userIdFromContext(ctx)).Where("r.id", id).WhereNull("r.dismissed_at").Where("n.status", 1).WhereNull("n.deleted_at").Fields("r.id,r.notice_id,n.title,n.content,n.type,n.source_kind,r.is_read,COALESCE(n.published_at,n.created_at) AS created_at").Scan(&item)
+	if err != nil && !isNoRowsError(err) {
+		return nil, err
+	}
+	if item.Id == 0 {
+		return nil, deletedDataInputError("通知不存在或已移除")
+	}
+	return &item, nil
+}
+func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
+	ids, err := batchids.NormalizeInt64(ids)
+	if err != nil {
+		return err
+	}
+	if len(ids) > 500 {
+		return deletedDataInputError("一次最多处理500条通知")
+	}
+	tenant, user := tenantIdFromContext(ctx), userIdFromContext(ctx)
+	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		records, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).WhereNull("dismissed_at").Fields("id").Order("id").LockUpdate().Array()
+		if err != nil {
+			return err
+		}
+		if len(records) != len(ids) {
+			return deletedDataInputError("部分通知不存在或不属于当前收件箱")
+		}
+		_, err = dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).Data(do.AdminNoticeRecipient{IsRead: true, ReadAt: gtime.Now()}).Update()
+		return err
+	})
 }

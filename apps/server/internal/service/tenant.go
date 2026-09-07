@@ -504,10 +504,16 @@ func (s *sTenant) NotifyQuotaThreshold(ctx context.Context, tenantId, key string
 		if err != nil || count > 0 {
 			return err
 		}
-		_, err = dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{
-			Id: utility.GenID(), TenantId: tenantId, Title: title, Content: content,
-			Type: 2, Status: 1, Sort: 0, Remark: remark,
-		}).Insert()
+		noticeId := utility.GenID()
+		result, err := dao.AdminNotice.Ctx(ctx).TX(tx).Data(do.AdminNotice{Id: noticeId, TenantId: tenantId, Title: title, Content: content, SourceKind: "system", SourceKey: remark, Type: 2, Status: 1, Sort: 0, Remark: remark, PublishedAt: gtime.Now()}).InsertIgnore()
+		if err != nil {
+			return err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil || affected == 0 {
+			return err
+		}
+		_, err = syncNoticeRecipients(ctx, tx, tenantId, noticeId, "all", nil)
 		return err
 	})
 }

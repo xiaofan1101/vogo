@@ -5,7 +5,7 @@ import { useAccessStore } from '@vben/stores';
 
 import { apiBaseURL, requestClient } from '#/api/request';
 
-export type AlertChannel = 'email' | 'webhook';
+export type AlertChannel = 'email' | 'inbox' | 'webhook';
 export type AlertDeliveryStatus = 'cancelled' | 'failed' | 'queued' | 'sending' | 'sent';
 export type BlockStrategy = 'cover_early' | 'discard_later' | 'inherit' | 'serial';
 export type ExecutionStatus =

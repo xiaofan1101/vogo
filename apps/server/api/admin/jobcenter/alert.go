@@ -34,7 +34,7 @@ type AlertRuleSaveReq struct {
 	Name            string   `json:"name" v:"required#规则名称不能为空"`
 	JobId           int64    `json:"jobId,string"`
 	EventTypes      []string `json:"eventTypes" v:"required#告警事件不能为空"`
-	Channel         string   `json:"channel" v:"required|in:email,webhook#告警渠道不能为空|告警渠道无效"`
+	Channel         string   `json:"channel" v:"required|in:inbox,email,webhook#告警渠道不能为空|告警渠道无效"`
 	Receivers       []string `json:"receivers" v:"required#告警接收人不能为空"`
 	CooldownSeconds int      `json:"cooldownSeconds" d:"300" v:"min:0|max:604800"`
 	Enabled         bool     `json:"enabled"`
@@ -82,7 +82,7 @@ type AlertEventListReq struct {
 	RuleId      int64  `json:"ruleId,string"`
 	JobId       int64  `json:"jobId,string"`
 	ExecutionId int64  `json:"executionId,string"`
-	Channel     string `json:"channel" v:"in:email,webhook"`
+	Channel     string `json:"channel" v:"in:inbox,email,webhook"`
 	Status      string `json:"status" v:"in:queued,sending,sent,failed,cancelled"`
 }
 

@@ -488,6 +488,9 @@ type smsPreparedSend struct {
 }
 
 func (s *sSMS) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsSendOutput, error) {
+	return s.sendForNotification(ctx, input, nil)
+}
+func (s *sSMS) sendForNotification(ctx context.Context, input *model.SmsSendInput, channel *model.NotificationChannelInput) (*model.SmsSendOutput, error) {
 	requestID := strings.TrimSpace(input.RequestId)
 	if err := validateSmsRequestID(requestID); err != nil {
 		return nil, err
@@ -552,6 +555,9 @@ func (s *sSMS) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsS
 			return err
 		}
 		prepared.Provider = strings.ToLower(strings.TrimSpace(Config().RuntimeStringForTenantTx(ctx, tx, tenantID, "sms.provider", "", smsProviderMock)))
+		if channel != nil {
+			prepared.Provider = smsProviderHTTP
+		}
 		if prepared.Provider != smsProviderMock && prepared.Provider != smsProviderHTTP {
 			return smsInputError("短信网关配置无效")
 		}
@@ -582,13 +588,24 @@ func (s *sSMS) Send(ctx context.Context, input *model.SmsSendInput) (*model.SmsS
 		return useExisting(&existing)
 	})
 	if err != nil {
+		// Provider has not been called. Notification retries can safely treat
+		// missing/disabled templates and transaction failures as definite failure.
+		if channel != nil {
+			return &model.SmsSendOutput{Status: "failed"}, err
+		}
 		return nil, err
 	}
 	if prepared.SkipProvider {
 		return &model.SmsSendOutput{LogId: prepared.LogID, Status: prepared.Status}, nil
 	}
 
-	messageID, sendErr := sendSMSWithConfiguredProvider(ctx, prepared, phone)
+	var messageID string
+	var sendErr error
+	if channel == nil {
+		messageID, sendErr = sendSMSWithConfiguredProvider(ctx, prepared, phone)
+	} else {
+		messageID, sendErr = sendSMSHTTPWithConfig(ctx, prepared, phone, channel.Endpoint, channel.Token, 10*time.Second)
+	}
 	status := "sent"
 	publicError := ""
 	if sendErr != nil {
@@ -672,6 +689,10 @@ func sendSMSWithConfiguredProvider(ctx context.Context, prepared smsPreparedSend
 func sendSMSHTTP(ctx context.Context, prepared smsPreparedSend, phone string) (string, error) {
 	endpoint := strings.TrimSpace(g.Cfg().MustGet(ctx, "sms.http.endpoint", "").String())
 	token := strings.TrimSpace(g.Cfg().MustGet(ctx, "sms.http.token", "").String())
+	timeout := time.Duration(g.Cfg().MustGet(ctx, "sms.http.timeoutSeconds", 10).Int()) * time.Second
+	return sendSMSHTTPWithConfig(ctx, prepared, phone, endpoint, token, timeout)
+}
+func sendSMSHTTPWithConfig(ctx context.Context, prepared smsPreparedSend, phone, endpoint, token string, timeout time.Duration) (string, error) {
 	if endpoint == "" || token == "" {
 		return "", fmt.Errorf("SMS HTTP provider configuration is incomplete")
 	}
@@ -685,6 +706,10 @@ func sendSMSHTTP(ctx context.Context, prepared smsPreparedSend, phone string) (s
 	if err = policy.ValidateURL(ctx, endpoint); err != nil {
 		return "", fmt.Errorf("SMS endpoint is unsafe")
 	}
+	return sendSMSHTTPRequest(ctx, outboundhttp.NewClient(policy, timeout), prepared, phone, endpoint, token)
+}
+
+func sendSMSHTTPRequest(ctx context.Context, client *http.Client, prepared smsPreparedSend, phone, endpoint, token string) (string, error) {
 	payload, err := json.Marshal(map[string]any{"phone": phone, "templateCode": prepared.TemplateCode,
 		"providerTemplateId": prepared.ProviderTemplateID, "signature": prepared.Signature,
 		"content": prepared.Content, "variables": prepared.Variables})
@@ -698,8 +723,7 @@ func sendSMSHTTP(ctx context.Context, prepared smsPreparedSend, phone string) (s
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Idempotency-Key", "sms-"+prepared.RequestID)
-	timeout := time.Duration(g.Cfg().MustGet(ctx, "sms.http.timeoutSeconds", 10).Int()) * time.Second
-	response, err := outboundhttp.NewClient(policy, timeout).Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return "", smsUnknownDelivery(fmt.Errorf("SMS HTTP request failed"))
 	}

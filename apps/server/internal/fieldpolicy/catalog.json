@@ -4,6 +4,8 @@
     "GET /admin/auth/field-access": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/deleted-data/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/menu/all": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/notification-center/channels": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/notification-center/deliveries": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/online/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/apis": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/groups": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -30,6 +32,8 @@
     "POST /admin/deleted-data/purge": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/deleted-data/restore": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/monitor/alert-rules/test-channel": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/channels/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/deliveries/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/online/kick": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -222,6 +226,9 @@
     {
       "classification": "resource",
       "columns": [
+        "source_kind",
+        "source_key",
+        "delivery_settings",
         "id",
         "tenant_id",
         "title",
@@ -1363,6 +1370,46 @@
       ],
       "owner": "monitor:request",
       "table": "monitor_request_bucket"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "channel",
+        "status",
+        "settings",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "notification_channel"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "notice_id",
+        "user_id",
+        "title",
+        "user_name",
+        "channel",
+        "receiver_masked",
+        "payload",
+        "status",
+        "attempts",
+        "lease_until",
+        "sent_at",
+        "error",
+        "created_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "notification_delivery"
     },
     {
       "classification": "internal",
@@ -4295,6 +4342,51 @@
           "writable": true
         },
         {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "deliverySettings.channels",
+          "column": "delivery_settings",
+          "columnPath": ["channels"],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "通知渠道",
+          "nameEn": "Delivery settings.channels",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "deliverySettings.smsTemplateId",
+          "column": "delivery_settings",
+          "columnPath": ["smsTemplateId"],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "首次发布的渠道与短信模板变量配置",
+          "nameEn": "Delivery settings.sms template id",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly", "editable"],
+          "code": "deliverySettings.smsVariables",
+          "column": "delivery_settings",
+          "columnPath": ["smsVariables"],
+          "defaultMode": "editable",
+          "fixedReason": "",
+          "group": "business",
+          "name": "首次发布的渠道与短信模板变量配置",
+          "nameEn": "Delivery settings.sms variables",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": true
+        },
+        {
           "allowedModes": ["hidden", "readonly"],
           "code": "isRead",
           "column": "",
@@ -4366,6 +4458,21 @@
           "sensitive": false,
           "sources": [],
           "writable": true
+        },
+        {
+          "allowedModes": ["hidden", "readonly"],
+          "code": "sourceKind",
+          "column": "source_kind",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "",
+          "group": "business",
+          "name": "通知来源分类：公告、系统提醒或任务告警",
+          "nameEn": "Source kind",
+          "output": true,
+          "sensitive": false,
+          "sources": [],
+          "writable": false
         },
         {
           "allowedModes": ["hidden", "readonly", "editable"],
@@ -4628,6 +4735,20 @@
           "group": "fixed",
           "name": "记录 ID",
           "nameEn": "Id",
+          "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "sourceKey",
+          "column": "source_key",
+          "columnPath": [],
+          "defaultMode": "hidden",
+          "fixedReason": "internal",
+          "group": "fixed",
+          "name": "系统事件幂等标识",
+          "nameEn": "Source key",
           "output": false,
           "sensitive": false,
           "writable": false
@@ -31634,14 +31755,34 @@
         "items[].createdAt": "system:notice.createdAt",
         "items[].isRead": "system:notice.isRead",
         "items[].noticeId": "system:notice.noticeId",
+        "items[].sourceKind": "system:notice.sourceKind",
         "items[].title": "system:notice.title",
         "items[].type": "system:notice.type",
         "unreadCount": "system:notice.unreadCount"
       },
       "queries": {
+        "createdFrom": "system:notice.createdAt",
+        "createdTo": "system:notice.createdAt",
+        "sourceKind": "system:notice.sourceKind",
         "unreadOnly": "system:notice.unreadOnly"
       },
       "recordKey": "",
+      "resource": "system:notice"
+    },
+    "GET /admin/notice/inbox/detail": {
+      "inputs": {},
+      "operation": "NoticeInboxDetail",
+      "outputs": {
+        "item.content": "system:notice.content",
+        "item.createdAt": "system:notice.createdAt",
+        "item.isRead": "system:notice.isRead",
+        "item.noticeId": "system:notice.noticeId",
+        "item.sourceKind": "system:notice.sourceKind",
+        "item.title": "system:notice.title",
+        "item.type": "system:notice.type"
+      },
+      "queries": {},
+      "recordKey": "id",
       "resource": "system:notice"
     },
     "GET /admin/notice/inbox/stream": {
@@ -31660,8 +31801,12 @@
         "items[].createdAt": "system:notice.createdAt",
         "items[].createdBy": "system:notice.createdBy",
         "items[].createdByName": "system:notice.createdByName",
+        "items[].deliverySettings.channels": "system:notice.deliverySettings.channels",
+        "items[].deliverySettings.smsTemplateId": "system:notice.deliverySettings.smsTemplateId",
+        "items[].deliverySettings.smsVariables": "system:notice.deliverySettings.smsVariables",
         "items[].remark": "system:notice.remark",
         "items[].sort": "system:notice.sort",
+        "items[].sourceKind": "system:notice.sourceKind",
         "items[].status": "system:notice.status",
         "items[].targetIds": "system:notice.targetIds",
         "items[].targetType": "system:notice.targetType",
@@ -31681,6 +31826,18 @@
       },
       "recordKey": "",
       "resource": "system:notice"
+    },
+    "GET /admin/notification-center/sms-templates": {
+      "inputs": {},
+      "operation": "list",
+      "outputs": {
+        "items[].content": "sms:template.content",
+        "items[].name": "sms:template.name",
+        "items[].variables": "sms:template.content"
+      },
+      "queries": {},
+      "recordKey": "",
+      "resource": "sms:template"
     },
     "GET /admin/oper-log/list": {
       "inputs": {},
@@ -33865,6 +34022,9 @@
     "POST /admin/notice/edit": {
       "inputs": {
         "content": "system:notice.content",
+        "deliverySettings.channels": "system:notice.deliverySettings.channels",
+        "deliverySettings.smsTemplateId": "system:notice.deliverySettings.smsTemplateId",
+        "deliverySettings.smsVariables": "system:notice.deliverySettings.smsVariables",
         "remark": "system:notice.remark",
         "sort": "system:notice.sort",
         "status": "system:notice.status",
@@ -33909,6 +34069,14 @@
       "outputs": {},
       "queries": {},
       "recordKey": "",
+      "resource": "system:notice"
+    },
+    "POST /admin/notice/inbox/read-batch": {
+      "inputs": {},
+      "operation": "NoticeInboxReadBatch",
+      "outputs": {},
+      "queries": {},
+      "recordKey": "ids",
       "resource": "system:notice"
     },
     "POST /admin/notice/status": {

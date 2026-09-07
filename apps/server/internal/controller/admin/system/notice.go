@@ -44,6 +44,7 @@ func (c *cNotice) SetStatus(ctx context.Context, req *v1.NoticeStatusReq) (res *
 
 func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v1.NoticeInboxListRes, error) {
 	output, err := service.Notice().InboxList(ctx, model.NoticeInboxListInput{
+		Keyword: req.Keyword, Category: req.Category, CreatedFrom: req.CreatedFrom, CreatedTo: req.CreatedTo,
 		Page:       req.Page,
 		PageSize:   req.PageSize,
 		UnreadOnly: req.UnreadOnly,
@@ -54,13 +55,14 @@ func (c *cNotice) InboxList(ctx context.Context, req *v1.NoticeInboxListReq) (*v
 	items := make([]v1.NoticeInboxItem, 0, len(output.Items))
 	for _, item := range output.Items {
 		items = append(items, v1.NoticeInboxItem{
-			Id:        item.Id,
-			NoticeId:  item.NoticeId,
-			Title:     item.Title,
-			Content:   item.Content,
-			Type:      item.Type,
-			IsRead:    item.IsRead,
-			CreatedAt: item.CreatedAt,
+			SourceKind: item.SourceKind,
+			Id:         item.Id,
+			NoticeId:   item.NoticeId,
+			Title:      item.Title,
+			Content:    item.Content,
+			Type:       item.Type,
+			IsRead:     item.IsRead,
+			CreatedAt:  item.CreatedAt,
 		})
 	}
 	return &v1.NoticeInboxListRes{Items: items, Total: output.Total, UnreadCount: output.UnreadCount}, nil
@@ -108,4 +110,15 @@ func (c *cNotice) Stream(ctx context.Context, req *v1.NoticeInboxStreamReq) (*v1
 			r.Response.Flush()
 		}
 	}
+}
+
+func (c *cNotice) InboxDetail(ctx context.Context, req *v1.NoticeInboxDetailReq) (*v1.NoticeInboxDetailRes, error) {
+	item, err := service.Notice().InboxDetail(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &v1.NoticeInboxDetailRes{Item: v1.NoticeInboxItem{Id: item.Id, NoticeId: item.NoticeId, Title: item.Title, Content: item.Content, Type: item.Type, IsRead: item.IsRead, CreatedAt: item.CreatedAt, SourceKind: item.SourceKind}}, nil
+}
+func (c *cNotice) MarkReadBatch(ctx context.Context, req *v1.NoticeInboxReadBatchReq) (*v1.NoticeInboxReadBatchRes, error) {
+	return &v1.NoticeInboxReadBatchRes{}, service.Notice().MarkInboxReadBatch(ctx, req.Ids)
 }

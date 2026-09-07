@@ -58,16 +58,20 @@ const selectedChannel = computed<AlertChannel>({
 });
 const receiverLabel = computed(() =>
   $t(
-    selectedChannel.value === 'email'
-      ? 'task-center.alertRules.emailReceivers'
-      : 'task-center.alertRules.webhookReceivers',
+    selectedChannel.value === 'inbox'
+      ? 'notification-center.inboxReceivers'
+      : selectedChannel.value === 'email'
+        ? 'task-center.alertRules.emailReceivers'
+        : 'task-center.alertRules.webhookReceivers',
   ),
 );
 const receiverPlaceholder = computed(() =>
   $t(
-    selectedChannel.value === 'email'
-      ? 'task-center.alertRules.emailReceiverPlaceholder'
-      : 'task-center.alertRules.webhookReceiverPlaceholder',
+    selectedChannel.value === 'inbox'
+      ? 'notification-center.inboxReceiverPlaceholder'
+      : selectedChannel.value === 'email'
+        ? 'task-center.alertRules.emailReceiverPlaceholder'
+        : 'task-center.alertRules.webhookReceiverPlaceholder',
   ),
 );
 const receiverRules = computed(() => [
@@ -84,9 +88,11 @@ const receiverRules = computed(() => [
         )
       ) {
         const messageKey =
-          selectedChannel.value === 'email'
-            ? 'task-center.validation.alertEmailReceivers'
-            : 'task-center.validation.alertWebhookReceivers';
+          selectedChannel.value === 'inbox'
+            ? 'notification-center.invalidInboxReceiver'
+            : selectedChannel.value === 'email'
+              ? 'task-center.validation.alertEmailReceivers'
+              : 'task-center.validation.alertWebhookReceivers';
         return Promise.reject(new Error($t(messageKey)));
       }
       return Promise.resolve();
@@ -329,6 +335,7 @@ useFieldAccess('job-center:alert');
           <a-select
             v-model:value="selectedChannel"
             :options="[
+              { label: $t('notification-center.inbox'), value: 'inbox' },
               { label: 'Email', value: 'email' },
               { label: 'Webhook', value: 'webhook' },
             ]"

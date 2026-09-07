@@ -334,7 +334,7 @@ type initInsertBlock struct {
 }
 
 func parseInitInsertBlocks(sql string) []initInsertBlock {
-	re := regexp.MustCompile(`(?is)INSERT\s+INTO\s+([a-z_]+\.[a-z_]+)\s*\((.*?)\)\s*VALUES\s*(.*?);`)
+	re := regexp.MustCompile(`(?is)INSERT\s+INTO\s+([a-z_]+\.[a-z_]+)\s*\(([^;]*?)\)\s*VALUES\s*(.*?);`)
 	matches := re.FindAllStringSubmatch(sql, -1)
 	blocks := make([]initInsertBlock, 0, len(matches))
 	for _, match := range matches {
@@ -487,6 +487,7 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 		t.AssertNil(err)
 		t.Assert(sqlFiles, []string{
 			"../../manifest/sql/migrations/20260907_role_api_permissions.sql",
+			"../../manifest/sql/migrations/20260908_notification_center.sql",
 			"../../manifest/sql/migrations/20260908_open_api_management.sql",
 			"../../manifest/sql/public.sql",
 			"../../manifest/sql/shared.sql",

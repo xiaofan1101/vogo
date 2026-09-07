@@ -308,5 +308,8 @@
   "APITokenManage": "Manage API tokens",
   "APIList": "View APIs",
   "APIGroupList": "View API groups",
-  "APITokenList": "View API tokens"
+  "APITokenList": "View API tokens",
+  "NotificationCenter": "Notifications",
+  "NotificationDeliveries": "Delivery history",
+  "NotificationChannels": "Notification channels"
 }

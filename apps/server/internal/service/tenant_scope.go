@@ -23,6 +23,15 @@ type tenantScope struct {
 var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 
 var tenantScopedTables = []string{
+	"flow_definition",
+	"flow_version",
+	"flow_definition_role",
+	"flow_instance",
+	"flow_task",
+	"flow_event",
+	"flow_delegation",
+	"flow_runtime",
+
 	"open_api_group",
 	"open_api_registration",
 	"open_api_token",

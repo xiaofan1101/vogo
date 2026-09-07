@@ -1,0 +1,214 @@
+package flowcenter
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	fm "vogo/internal/model/flowcenter"
+	"vogo/internal/security/safelog"
+)
+
+var workerOnce sync.Once
+
+func (s *Service) Start(ctx context.Context) {
+	workerOnce.Do(func() {
+		go func() {
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			cursor := ""
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					var tenants []string
+					e := g.DB().Transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+						v, e := dbmodel.PublicTX(ctx, tx, dao.Tenant).Where(do.Tenant{Status: 1}).WhereGT("id", cursor).Fields("id").Order("id").Limit(20).Array()
+						for _, x := range v {
+							tenants = append(tenants, x.String())
+						}
+						return e
+					})
+					if e != nil {
+						g.Log().Warningf(ctx, "流程巡检读取租户失败 error=%s", safelog.DiagnosticError(e))
+						continue
+					}
+					if len(tenants) == 0 {
+						cursor = ""
+						continue
+					}
+					cursor = tenants[len(tenants)-1]
+					for _, tenant := range tenants {
+						child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant}), 30*time.Second)
+						e = transaction(child, func(ctx context.Context, tx gdb.TX) error { return maintenanceTx(ctx, tx) })
+						cancel()
+						if e != nil {
+							g.Log().Warningf(ctx, "流程巡检失败 tenant=%s error=%s", tenant, safelog.DiagnosticError(e))
+						}
+					}
+				}
+			}
+		}()
+	})
+}
+func maintenanceTx(ctx context.Context, tx gdb.TX) error {
+	// Isolated schemas must be explicitly migrated before the worker touches them.
+	ready, e := tx.GetValue("SELECT to_regclass('flow_instance') IS NOT NULL")
+	if e != nil || !ready.Bool() {
+		return e
+	}
+	runtime, e := configTx(ctx, tx)
+	if e != nil {
+		return e
+	}
+	tenant := bizctx.TenantID(ctx)
+	if runtime.TimeoutEnabled {
+		ids, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, Status: "pending", Kind: "approval"}).WhereLT("due_at", gtime.Now()).Where("(reminded_at IS NULL OR reminded_at < ?)", gtime.New(time.Now().Add(-time.Duration(runtime.ReminderMinutes)*time.Minute))).Fields("instance_id").Order("due_at,id").Limit(100).Array()
+		if e != nil {
+			return e
+		}
+		seen := map[int64]bool{}
+		for _, id := range ids {
+			if seen[id.Int64()] {
+				continue
+			}
+			seen[id.Int64()] = true
+			var i entity.FlowInstance
+			if e := optional(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, Id: id.Int64(), Status: "running"}).Fields("id,tenant_id,title,status").LockUpdateSkipLocked().Scan(&i)); e != nil {
+				return e
+			}
+			if i.Id == 0 {
+				continue
+			}
+			if e := remindInstanceTx(ctx, tx, i, runtime, true); e != nil {
+				return e
+			}
+		}
+	}
+	cutoff := gtime.New(time.Now().AddDate(0, 0, -runtime.HistoryDays))
+	ids, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant}).WhereLT("ended_at", cutoff).Fields("id").Order("ended_at,id").Limit(100).LockUpdateSkipLocked().Array()
+	if e != nil || len(ids) == 0 {
+		return e
+	}
+	if _, e = dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant}).WhereIn("instance_id", ids).Delete(); e != nil {
+		return e
+	}
+	if _, e = dao.FlowEvent.Ctx(ctx).TX(tx).Where(do.FlowEvent{TenantId: tenant}).WhereIn("instance_id", ids).Delete(); e != nil {
+		return e
+	}
+	r, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant}).WhereIn("id", ids).WhereLT("ended_at", cutoff).Delete()
+	if e != nil {
+		return e
+	}
+	n, e := r.RowsAffected()
+	if e != nil {
+		return e
+	}
+	if int(n) != len(ids) {
+		return conflict()
+	}
+	return nil
+}
+func (s *Service) Health(ctx context.Context, q fm.Query) (issues []fm.Issue, total int, err error) {
+	issues = []fm.Issue{}
+	if err = require(ctx, "flow:health"); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+		p, n := bounds(q)
+		if q.View == "definitions" {
+			m := dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant})
+			if q.Keyword != "" {
+				m = m.WhereLike("name", "%"+q.Keyword+"%")
+			}
+			var e error
+			total, e = m.Count()
+			if e != nil {
+				return e
+			}
+			var defs []entity.FlowDefinition
+			if e = m.Fields("id,name,draft,published_version_id,enabled").Order("id").Page(p, n).Scan(&defs); e != nil {
+				return e
+			}
+			for _, d := range defs {
+				c, e := parseConfig(d.Draft)
+				if e == nil {
+					e = validateConfig(c)
+				}
+				if e != nil {
+					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "definition", Message: e.Error()})
+					continue
+				}
+				if d.Enabled && d.PublishedVersionId == 0 {
+					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "unpublished", Message: "启用的流程尚未发布"})
+				}
+				if e := validateReferences(ctx, tx, c, nil); e != nil {
+					issues = append(issues, fm.Issue{ID: strconv.FormatInt(d.Id, 10), Name: d.Name, Kind: "assignee", Message: "配置引用了已失效的用户或角色"})
+				}
+			}
+			return nil
+		}
+		// Runtime checks obey the same department scope as instance management.
+		m := dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", tenant).WhereIn("i.status", []string{"running", "blocked"})
+		var e error
+		m, e = managementScope(ctx, m)
+		if e != nil {
+			return e
+		}
+		if q.Keyword != "" {
+			m = m.WhereLike("i.title", "%"+q.Keyword+"%")
+		}
+		total, e = m.Count()
+		if e != nil {
+			return e
+		}
+		var rows []entity.FlowInstance
+		if e = m.Fields("i.id,i.title,i.status").Order("i.id").Page(p, n).Scan(&rows); e != nil {
+			return e
+		}
+		for _, i := range rows {
+			pending, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Status: "pending", Kind: "approval"}).Count()
+			if e != nil {
+				return e
+			}
+			reason := ""
+			if i.Status == "blocked" {
+				reason = "节点没有有效处理人，修正配置中的账号状态后重试或终止"
+			} else if pending == 0 {
+				reason = "运行中的流程没有待办任务"
+			}
+			late, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: tenant, InstanceId: i.Id, Status: "pending", Kind: "approval"}).WhereLT("due_at", gtime.Now()).Count()
+			if e != nil {
+				return e
+			}
+			if late > 0 {
+				reason += fmt.Sprintf("；%d个任务已超时", late)
+			}
+			invalidUsers, e := dao.FlowTask.Ctx(ctx).TX(tx).As("t").Where("t.tenant_id", tenant).Where("t.instance_id", i.Id).Where("t.status", "pending").Where(`NOT EXISTS(SELECT 1 FROM admin_user u WHERE u.tenant_id=t.tenant_id AND u.id=t.assignee_id AND u.deleted_at IS NULL AND u.status=1 AND (u.valid_from IS NULL OR u.valid_from<=NOW()) AND (u.valid_until IS NULL OR u.valid_until>=NOW()))`).Count()
+			if e != nil {
+				return e
+			}
+			if invalidUsers > 0 {
+				reason += "；处理人账号已失效，可转交前联系管理员恢复账号或终止流程"
+			}
+			if reason != "" {
+				issues = append(issues, fm.Issue{ID: strconv.FormatInt(i.Id, 10), Name: i.Title, Kind: "runtime", Message: reason})
+			}
+		}
+		return nil
+	})
+	return
+}

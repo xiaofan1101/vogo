@@ -1,0 +1,431 @@
+<script setup lang="ts">
+import type {
+  FlowConfig,
+  FlowDefinition,
+  FlowField,
+  FlowStep,
+  FlowVersion,
+} from '#/api/flow-center';
+
+import { computed, ref, toRaw, watch } from 'vue';
+
+import { useAccess } from '@vben/access';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  getFlowDefinitionApi,
+  publishFlowDefinitionApi,
+  saveFlowDefinitionApi,
+} from '#/api/flow-center';
+
+import { requestKey, t, timeText } from '../helpers';
+import ActorSelect from './actor-select.vue';
+import FlowForm from './flow-form.vue';
+defineOptions({ name: 'FlowDesigner' });
+const props = defineProps<{ id: string }>();
+const emit = defineEmits<{ saved: [] }>();
+const open = defineModel<boolean>('open', { required: true });
+const { hasAccessByCodes } = useAccess();
+const editable = computed(() => hasAccessByCodes(['flow:definition:manage']));
+const empty = (): FlowDefinition => ({
+  id: '0',
+  code: '',
+  name: '',
+  category: '',
+  description: '',
+  enabled: false,
+  revision: 0,
+  publishedVersionId: '0',
+  updatedAt: '',
+  roleIds: [],
+  config: { fields: [], steps: [] },
+});
+const draft = ref<FlowDefinition>(empty());
+const versions = ref<FlowVersion[]>([]);
+const selected = ref(0);
+const tab = ref('base');
+const loading = ref(false);
+const saving = ref(false);
+const baseline = ref('');
+const preview = ref<Record<string, any>>({});
+const dirty = computed(() => JSON.stringify(draft.value) !== baseline.value);
+const step = computed(() => draft.value.config.steps[selected.value]);
+const types: FlowField['type'][] = ['text', 'textarea', 'integer', 'datetime', 'select', 'boolean'];
+async function load() {
+  loading.value = true;
+  try {
+    if (props.id !== '0') {
+      const data = await getFlowDefinitionApi(props.id);
+      draft.value = data.definition;
+      versions.value = data.versions;
+    } else {
+      draft.value = empty();
+      versions.value = [];
+    }
+    draft.value.roleIds ??= [];
+    draft.value.config.fields ??= [];
+    draft.value.config.steps ??= [];
+    baseline.value = JSON.stringify(draft.value);
+    selected.value = 0;
+    tab.value = 'base';
+  } finally {
+    loading.value = false;
+  }
+}
+watch(
+  () => open.value,
+  (value) => {
+    if (value) void load();
+  },
+);
+function close() {
+  if (dirty.value && editable.value) {
+    Modal.confirm({
+      title: t('discardTitle'),
+      content: t('discardHint'),
+      onOk() {
+        open.value = false;
+      },
+    });
+  } else open.value = false;
+}
+async function save() {
+  saving.value = true;
+  try {
+    const { id } = await saveFlowDefinitionApi(draft.value);
+    draft.value.id = id;
+    const data = await getFlowDefinitionApi(id);
+    draft.value = data.definition;
+    versions.value = data.versions;
+    baseline.value = JSON.stringify(draft.value);
+    message.success(t('saved'));
+    emit('saved');
+  } finally {
+    saving.value = false;
+  }
+}
+function publish() {
+  Modal.confirm({
+    title: t('publishTitle'),
+    content: t('publishHint'),
+    async onOk() {
+      saving.value = true;
+      try {
+        await publishFlowDefinitionApi(draft.value.id, draft.value.revision);
+        const d = await getFlowDefinitionApi(draft.value.id);
+        draft.value = d.definition;
+        versions.value = d.versions;
+        baseline.value = JSON.stringify(draft.value);
+        message.success(t('published'));
+        emit('saved');
+      } finally {
+        saving.value = false;
+      }
+    },
+  });
+}
+function addField() {
+  draft.value.config.fields.push({
+    key: `field_${requestKey().slice(0, 8)}`,
+    label: t('newField'),
+    type: 'text',
+    required: false,
+  });
+}
+function addStep(kind: FlowStep['kind']) {
+  draft.value.config.steps.push({
+    key: `step_${requestKey().slice(0, 8)}`,
+    name: t(kind),
+    kind,
+    mode: 'all',
+    assigneeType: 'users',
+    userIds: [],
+    roleIds: [],
+    dueHours: 0,
+  });
+  selected.value = draft.value.config.steps.length - 1;
+}
+function move(index: number, delta: number) {
+  const steps = draft.value.config.steps;
+  const target = index + delta;
+  if (target < 0 || target >= steps.length) return;
+  const value = steps.splice(index, 1)[0];
+  if (value) steps.splice(target, 0, value);
+  selected.value = target;
+}
+function removeStep() {
+  draft.value.config.steps.splice(selected.value, 1);
+  selected.value = Math.max(0, selected.value - 1);
+}
+function condition(enabled: boolean) {
+  if (!step.value) return;
+  step.value.condition = enabled ? { field: '', operator: 'eq', value: '' } : undefined;
+}
+function useVersion(config: FlowConfig) {
+  Modal.confirm({
+    title: t('copyVersionTitle'),
+    content: t('copyVersionHint'),
+    onOk() {
+      draft.value.config = structuredClone(toRaw(config));
+      selected.value = 0;
+      tab.value = 'steps';
+    },
+  });
+}
+</script>
+<template>
+  <a-drawer
+    :open="open"
+    :title="draft.name || t('newDefinition')"
+    width="min(1240px, 100vw)"
+    :mask-closable="false"
+    :destroy-on-close="true"
+    @close="close"
+  >
+    <a-spin :spinning="loading">
+      <a-tabs v-model:active-key="tab">
+        <a-tab-pane key="base" :tab="t('base')">
+          <a-form layout="vertical" class="grid gap-x-6 md:grid-cols-2" :disabled="!editable">
+            <a-form-item :label="t('name')" required>
+              <a-input v-model:value="draft.name" :maxlength="128" />
+</a-form-item><a-form-item :label="t('code')" required>
+              <a-input v-model:value="draft.code" :maxlength="80" :placeholder="t('codeHint')" />
+            </a-form-item>
+            <a-form-item :label="t('category')">
+              <a-input v-model:value="draft.category" :maxlength="80" />
+</a-form-item><a-form-item :label="t('enabled')">
+              <a-switch v-model:checked="draft.enabled" />
+            </a-form-item>
+            <a-form-item :label="t('description')" class="md:col-span-2">
+              <a-textarea v-model:value="draft.description" :maxlength="1000" :rows="3" />
+            </a-form-item>
+            <a-form-item :label="t('launchRoles')" class="md:col-span-2">
+              <ActorSelect
+                v-if="editable"
+                v-model:value="draft.roleIds"
+                kind="roles"
+                multiple
+              /><a-tag v-else v-for="roleId in draft.roleIds" :key="roleId">{{ roleId }}</a-tag>
+              <p class="mt-2 text-muted-foreground">{{ t('grantHint') }}</p>
+            </a-form-item>
+          </a-form>
+        </a-tab-pane>
+        <a-tab-pane key="form" :tab="t('formDesigner')">
+          <div class="mb-4 flex justify-between">
+            <span>{{ t('formHint') }}</span><a-button
+              v-if="editable"
+              :disabled="draft.config.fields.length >= 50"
+              @click="addField"
+            >
+              {{ t('addField') }}
+            </a-button>
+          </div>
+          <a-empty v-if="!draft.config.fields.length" :description="t('noFields')" />
+          <div
+            v-for="(field, index) in draft.config.fields"
+            :key="index"
+            class="mb-3 rounded border p-4"
+          >
+            <div class="grid gap-3 md:grid-cols-4">
+              <a-input
+                v-model:value="field.label"
+                :disabled="!editable"
+                :placeholder="t('fieldLabel')"
+                :aria-label="t('fieldLabel')"
+              /><a-input
+                v-model:value="field.key"
+                :disabled="!editable"
+                :placeholder="t('fieldKey')"
+                :aria-label="t('fieldKey')"
+              /><a-select
+                v-model:value="field.type"
+                :disabled="!editable"
+                :options="types.map((value) => ({ value, label: t(value) }))"
+              />
+              <div class="flex items-center justify-between">
+                <a-checkbox v-model:checked="field.required" :disabled="!editable">
+                  {{ t('required') }}
+</a-checkbox><a-button
+                  v-if="editable"
+                  danger
+                  type="text"
+                  @click="draft.config.fields.splice(index, 1)"
+                >
+                  {{ t('remove') }}
+                </a-button>
+              </div>
+            </div>
+            <a-select
+              v-if="field.type === 'select'"
+              v-model:value="field.options"
+              mode="tags"
+              :disabled="!editable"
+              :placeholder="t('optionsHint')"
+              class="mt-3 w-full"
+            />
+          </div>
+          <a-divider>{{ t('formPreview') }}</a-divider><FlowForm v-model:value="preview" :fields="draft.config.fields" />
+        </a-tab-pane>
+        <a-tab-pane key="steps" :tab="t('stepDesigner')">
+          <a-alert class="mb-4" type="info" show-icon :message="t('stepHint')" />
+          <div class="grid gap-6 md:grid-cols-[300px_1fr]">
+            <div class="rounded-lg bg-muted/40 p-5">
+              <div class="mb-4 text-center font-medium">{{ t('flowStart') }}</div>
+              <template v-for="(node, index) in draft.config.steps" :key="node.key">
+                <div class="mb-2 text-center text-muted-foreground">↓</div>
+                <button
+                  type="button"
+                  class="w-full rounded-md border bg-card p-4 text-left transition-colors"
+                  :class="selected === index ? 'border-primary ring-1 ring-primary' : ''"
+                  @click="selected = index"
+                >
+                  <div class="mb-2 flex justify-between">
+                    <a-tag :color="node.kind === 'approval' ? 'blue' : 'purple'">
+                      {{ t(node.kind) }}
+</a-tag><span class="text-muted-foreground">{{ index + 1 }}</span>
+                  </div>
+                  <strong>{{ node.name }}</strong>
+                  <div class="mt-2 text-xs text-muted-foreground">
+                    {{ t(node.assigneeType) }} ·
+                    {{ t(node.kind === 'cc' ? 'nonBlocking' : node.mode)
+                    }}<span v-if="node.condition"> · {{ t('conditional') }}</span>
+                  </div>
+                </button>
+              </template>
+              <div v-if="editable" class="my-5 flex flex-wrap justify-center gap-2">
+                <a-button :disabled="draft.config.steps.length >= 50" @click="addStep('approval')">
+                  + {{ t('approval') }}
+</a-button><a-button :disabled="draft.config.steps.length >= 50" @click="addStep('cc')">
+                  + {{ t('cc') }}
+                </a-button>
+              </div>
+              <div class="mt-4 text-center font-medium">{{ t('flowEnd') }}</div>
+            </div>
+            <div v-if="step" class="rounded-lg border p-5">
+              <div class="mb-5 flex items-center justify-between">
+                <h3 class="text-base font-semibold">{{ t('nodeSettings') }}</h3>
+                <a-space v-if="editable">
+                  <a-button :disabled="selected === 0" @click="move(selected, -1)">
+                    {{ t('up') }}
+</a-button><a-button
+                    :disabled="selected === draft.config.steps.length - 1"
+                    @click="move(selected, 1)"
+                  >
+                    {{ t('down') }}
+</a-button><a-button danger @click="removeStep">{{ t('remove') }}</a-button>
+                </a-space>
+              </div>
+              <a-form layout="vertical" :disabled="!editable">
+                <a-form-item :label="t('nodeName')" required>
+                  <a-input v-model:value="step.name" :maxlength="80" />
+</a-form-item><a-form-item :label="t('fieldKey')">
+                  <a-input v-model:value="step.key" :maxlength="80" />
+</a-form-item><a-form-item :label="t('assignees')">
+                  <a-radio-group
+                    v-model:value="step.assigneeType"
+                    :options="
+                      ['users', 'roles', 'initiator'].map((value) => ({ value, label: t(value) }))
+                    "
+                  />
+                </a-form-item>
+                <a-form-item v-if="step.assigneeType === 'users'">
+                  <ActorSelect
+                    v-model:value="step.userIds"
+                    multiple
+                    :disabled="!editable"
+                  />
+</a-form-item><a-form-item v-if="step.assigneeType === 'roles'">
+                  <ActorSelect
+                    v-model:value="step.roleIds"
+                    kind="roles"
+                    multiple
+                    :disabled="!editable"
+                  />
+                </a-form-item>
+                <a-form-item v-if="step.kind === 'approval'" :label="t('voteMode')">
+                  <a-radio-group
+                    v-model:value="step.mode"
+                    :options="['all', 'any'].map((value) => ({ value, label: t(value) }))"
+                  />
+</a-form-item><a-form-item v-if="step.kind === 'approval'" :label="t('dueHours')">
+                  <a-input-number v-model:value="step.dueHours" :min="0" :max="8760" /><span
+                    class="ml-3 text-muted-foreground"
+                    >{{ t('dueHint') }}</span>
+                </a-form-item>
+                <a-form-item :label="t('conditional')">
+                  <a-switch
+                    :checked="!!step.condition"
+                    @change="(v: any) => condition(!!v)"
+                  />
+</a-form-item><template v-if="step.condition">
+                  <div class="grid grid-cols-2 gap-3">
+                    <a-select
+                      v-model:value="step.condition.field"
+                      :placeholder="t('fieldLabel')"
+                      :options="draft.config.fields.map((f) => ({ value: f.key, label: f.label }))"
+                    /><a-select
+                      v-model:value="step.condition.operator"
+                      :options="
+                        ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'].map((value) => ({
+                          value,
+                          label: t(value),
+                        }))
+                      "
+                    />
+                  </div>
+                  <a-input
+                    v-model:value="step.condition.value"
+                    class="mt-3"
+                    :placeholder="t('compareValue')"
+                  />
+                  <p class="mt-2 text-muted-foreground">{{ t('conditionHint') }}</p>
+                </template>
+              </a-form>
+            </div>
+            <a-empty v-else :description="t('addStepHint')" />
+          </div>
+        </a-tab-pane>
+        <a-tab-pane key="versions" :tab="t('versions')">
+          <a-alert class="mb-4" show-icon :message="t('versionHint')" /><a-list
+            :data-source="versions"
+          >
+            <template #renderItem="{ item }">
+              <a-list-item>
+                <a-list-item-meta
+                  :title="`${item.name} · v${item.version}`"
+                  :description="timeText(item.createdAt)"
+                /><a-tag v-if="item.id === draft.publishedVersionId" color="green">
+                  {{ t('currentVersion') }}
+</a-tag><a-button v-if="editable" @click="useVersion(item.config)">
+                  {{ t('copyAsDraft') }}
+                </a-button>
+              </a-list-item>
+            </template>
+          </a-list>
+        </a-tab-pane>
+      </a-tabs>
+</a-spin><template #footer>
+      <div class="flex items-center justify-between">
+        <span class="text-muted-foreground">{{ dirty ? t('unsaved') : t('savedState') }}</span><a-space>
+          <a-button @click="close">{{ t('close') }}</a-button><a-button
+            v-if="hasAccessByCodes(['flow:definition:publish'])"
+            :disabled="draft.id === '0' || dirty || loading"
+            :loading="saving"
+            @click="publish"
+          >
+            {{ t('publish') }}
+</a-button><a-button
+            v-if="editable"
+            type="primary"
+            :disabled="!dirty || loading"
+            :loading="saving"
+            @click="save"
+          >
+            {{ t('saveDraft') }}
+          </a-button>
+        </a-space>
+      </div>
+    </template>
+  </a-drawer>
+</template>

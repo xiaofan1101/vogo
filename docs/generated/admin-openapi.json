@@ -6610,6 +6610,1161 @@
         },
         "type": "array"
       },
+      "admin.flowcenter.ActionInput": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "formData": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestKey": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "targetUserId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taskId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Condition": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Config": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Field"
+            },
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Step"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Definition": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/admin.flowcenter.Config"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publishedVersionId": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.DefinitionInput": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/admin.flowcenter.Config"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Delegation": {
+        "properties": {
+          "delegateId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startsAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Detail": {
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/admin.flowcenter.Config"
+          },
+          "eventTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Event"
+            },
+            "type": "array"
+          },
+          "formData": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/admin.flowcenter.Instance"
+          },
+          "pendingTasks": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Task"
+            },
+            "type": "array"
+          },
+          "taskTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Task"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.DetailPages": {
+        "properties": {
+          "eventPage": {
+            "default": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "taskPage": {
+            "default": 1,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Event": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Field": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowActionReq": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "formData": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestKey": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "targetUserId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taskId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowActionRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDefinitionReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "launch": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDefinitionRes": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/admin.flowcenter.Definition"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Version"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDefinitionsReq": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "createdFrom": {
+            "type": "string"
+          },
+          "createdTo": {
+            "type": "string"
+          },
+          "definitionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deptId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "initiatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDefinitionsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Definition"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDelegationReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDelegationRes": {
+        "properties": {
+          "delegateId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startsAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDetailReq": {
+        "properties": {
+          "eventPage": {
+            "default": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "taskPage": {
+            "default": 1,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.flowcenter.FlowDetailRes": {
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/admin.flowcenter.Config"
+          },
+          "eventTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Event"
+            },
+            "type": "array"
+          },
+          "formData": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/admin.flowcenter.Instance"
+          },
+          "pendingTasks": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Task"
+            },
+            "type": "array"
+          },
+          "taskTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Task"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowHealthReq": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "createdFrom": {
+            "type": "string"
+          },
+          "createdTo": {
+            "type": "string"
+          },
+          "definitionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deptId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "initiatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowHealthRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Issue"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowInstancesReq": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "createdFrom": {
+            "type": "string"
+          },
+          "createdTo": {
+            "type": "string"
+          },
+          "definitionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deptId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "initiatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowInstancesRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Instance"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowOptionsReq": {
+        "properties": {
+          "keyword": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "users",
+              "roles"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowOptionsRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/admin.flowcenter.Option"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowPublishReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "admin.flowcenter.FlowPublishRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.flowcenter.FlowRuntimeReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.flowcenter.FlowRuntimeRes": {
+        "properties": {
+          "defaultDueHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "historyDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxActive": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reminderMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timeoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowSaveDefinitionReq": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/admin.flowcenter.Config"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowSaveDefinitionRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowSaveDelegationReq": {
+        "properties": {
+          "delegateId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startsAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowSaveDelegationRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.flowcenter.FlowSaveRuntimeReq": {
+        "properties": {
+          "defaultDueHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "historyDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxActive": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reminderMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timeoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowSaveRuntimeRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.flowcenter.FlowStartReq": {
+        "properties": {
+          "businessKey": {
+            "type": "string"
+          },
+          "definitionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "formData": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "requestKey": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.FlowStartRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Instance": {
+        "properties": {
+          "businessKey": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "definitionId": {
+            "type": "string"
+          },
+          "deptId": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string"
+          },
+          "flowName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "initiatorId": {
+            "type": "string"
+          },
+          "initiatorName": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "round": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stepIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Issue": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Option": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Query": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "createdFrom": {
+            "type": "string"
+          },
+          "createdTo": {
+            "type": "string"
+          },
+          "definitionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deptId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "initiatorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "default": 20,
+            "format": "int32",
+            "type": "integer"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Runtime": {
+        "properties": {
+          "defaultDueHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "historyDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxActive": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reminderMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timeoutEnabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.StartInput": {
+        "properties": {
+          "businessKey": {
+            "type": "string"
+          },
+          "definitionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "formData": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "requestKey": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Step": {
+        "properties": {
+          "assigneeType": {
+            "type": "string"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.flowcenter.Condition"
+              }
+            ],
+            "nullable": true
+          },
+          "dueHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "userIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Task": {
+        "properties": {
+          "assigneeId": {
+            "type": "string"
+          },
+          "assigneeName": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "originalUserId": {
+            "type": "string"
+          },
+          "round": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stepIndex": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "stepName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.flowcenter.Version": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/admin.flowcenter.Config"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "admin.jobcenter.AlertEventItem": {
         "properties": {
           "channel": {
@@ -32299,6 +33454,1612 @@
         "x-permission": "system:export:retry",
         "x-request-type": "ExportTaskRetryReq",
         "x-response-type": "ExportTaskRetryRes"
+      }
+    },
+    "/api/v1/admin/flow-center/definitions": {
+      "get": {
+        "operationId": "FlowDefinitions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "definitionId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "initiatorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowDefinitionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询流程定义或获授权的发起目录",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:definition:list,flow:start",
+        "x-request-type": "FlowDefinitionsReq",
+        "x-response-type": "FlowDefinitionsRes"
+      }
+    },
+    "/api/v1/admin/flow-center/definitions/detail": {
+      "get": {
+        "operationId": "FlowDefinition",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "launch",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowDefinitionRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看草稿或不可变发布版本",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:definition:list,flow:start",
+        "x-request-type": "FlowDefinitionReq",
+        "x-response-type": "FlowDefinitionRes"
+      }
+    },
+    "/api/v1/admin/flow-center/definitions/publish": {
+      "post": {
+        "operationId": "FlowPublish",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.flowcenter.FlowPublishReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowPublishRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "校验并发布新的不可变流程版本",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:definition:publish",
+        "x-request-type": "FlowPublishReq",
+        "x-response-type": "FlowPublishRes"
+      }
+    },
+    "/api/v1/admin/flow-center/definitions/save": {
+      "post": {
+        "operationId": "FlowSaveDefinition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.flowcenter.FlowSaveDefinitionReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowSaveDefinitionRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "保存流程草稿和发起角色授权",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:definition:manage",
+        "x-request-type": "FlowSaveDefinitionReq",
+        "x-response-type": "FlowSaveDefinitionRes"
+      }
+    },
+    "/api/v1/admin/flow-center/delegation": {
+      "get": {
+        "operationId": "FlowDelegation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowDelegationRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查看本人的审批委托",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:task:handle",
+        "x-request-type": "FlowDelegationReq",
+        "x-response-type": "FlowDelegationRes"
+      }
+    },
+    "/api/v1/admin/flow-center/delegation/save": {
+      "post": {
+        "operationId": "FlowSaveDelegation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.flowcenter.FlowSaveDelegationReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowSaveDelegationRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "设置本人的限时审批委托，不转移已有任务",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:task:handle",
+        "x-request-type": "FlowSaveDelegationReq",
+        "x-response-type": "FlowSaveDelegationRes"
+      }
+    },
+    "/api/v1/admin/flow-center/health": {
+      "get": {
+        "operationId": "FlowHealth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "definitionId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "initiatorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowHealthRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "分页检查定义或当前数据范围内的运行问题",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:health",
+        "x-request-type": "FlowHealthReq",
+        "x-response-type": "FlowHealthRes"
+      }
+    },
+    "/api/v1/admin/flow-center/instances": {
+      "get": {
+        "operationId": "FlowInstances",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "definitionId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "initiatorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deptId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowInstancesRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "按参与身份或部门数据范围查询流程",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:task:list,flow:instance:list,flow:instance:manage,flow:start",
+        "x-request-type": "FlowInstancesReq",
+        "x-response-type": "FlowInstancesRes"
+      }
+    },
+    "/api/v1/admin/flow-center/instances/action": {
+      "post": {
+        "operationId": "FlowAction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.flowcenter.FlowActionReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowActionRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "按本人任务或专用管理权限办理流程",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:task:handle,flow:start,flow:instance:manage",
+        "x-request-type": "FlowActionReq",
+        "x-response-type": "FlowActionRes"
+      }
+    },
+    "/api/v1/admin/flow-center/instances/detail": {
+      "get": {
+        "operationId": "FlowDetail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "taskPage",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eventPage",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowDetailRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询实例表单快照和处理记录",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:task:list,flow:instance:list,flow:instance:manage,flow:start",
+        "x-request-type": "FlowDetailReq",
+        "x-response-type": "FlowDetailRes"
+      }
+    },
+    "/api/v1/admin/flow-center/instances/start": {
+      "post": {
+        "operationId": "FlowStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.flowcenter.FlowStartReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowStartRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "按发起授权及发布版本幂等启动流程",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:start",
+        "x-request-type": "FlowStartReq",
+        "x-response-type": "FlowStartRes"
+      }
+    },
+    "/api/v1/admin/flow-center/options": {
+      "get": {
+        "operationId": "FlowOptions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "users",
+                "roles"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "分页上限100的流程用户或角色选择器",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:definition:list,flow:definition:manage,flow:task:handle,flow:instance:manage",
+        "x-request-type": "FlowOptionsReq",
+        "x-response-type": "FlowOptionsRes"
+      }
+    },
+    "/api/v1/admin/flow-center/runtime": {
+      "get": {
+        "operationId": "FlowRuntime",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowRuntimeRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "查询租户流程运行配置",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:runtime:list",
+        "x-request-type": "FlowRuntimeReq",
+        "x-response-type": "FlowRuntimeRes"
+      }
+    },
+    "/api/v1/admin/flow-center/runtime/save": {
+      "post": {
+        "operationId": "FlowSaveRuntime",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.flowcenter.FlowSaveRuntimeReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.flowcenter.FlowSaveRuntimeRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "并发安全地保存租户流程运行配置",
+        "tags": [
+          "流程中心"
+        ],
+        "x-permission": "flow:runtime:manage",
+        "x-request-type": "FlowSaveRuntimeReq",
+        "x-response-type": "FlowSaveRuntimeRes"
       }
     },
     "/api/v1/admin/job-center/agent-configurations": {

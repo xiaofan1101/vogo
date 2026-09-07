@@ -17,7 +17,7 @@ func (s *sNotice) RecordSystemInbox(ctx context.Context, tenant, category, sourc
 		return deletedDataInputError("通知来源无效")
 	}
 	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id").LockUpdate().One()
+		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id").Lock(gdb.LockForShare).One()
 		if err != nil {
 			return err
 		}

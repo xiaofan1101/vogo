@@ -49,6 +49,7 @@ func TestAdminApiModulesHaveControllerDirectories(t *testing.T) {
 		"content":      true,
 		"dashboard":    true,
 		"devtool":      true,
+		"flowcenter":   true,
 		"jobcenter":    true,
 		"member":       true,
 		"monitor":      true,

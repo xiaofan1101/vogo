@@ -100,6 +100,13 @@ var tenantBackupPublicArrayTables = []string{
 }
 
 var tenantRestoreReferenceColumns = map[string]map[string]string{
+	"flow_definition":       {"published_version_id": "flow_version"},
+	"flow_version":          {"definition_id": "flow_definition"},
+	"flow_definition_role":  {"definition_id": "flow_definition", "role_id": "admin_role"},
+	"flow_instance":         {"definition_id": "flow_definition", "version_id": "flow_version", "initiator_id": "admin_user", "dept_id": "admin_dept"},
+	"flow_task":             {"instance_id": "flow_instance", "assignee_id": "admin_user", "original_user_id": "admin_user"},
+	"flow_event":            {"instance_id": "flow_instance", "task_id": "flow_task", "actor_id": "admin_user"},
+	"flow_delegation":       {"user_id": "admin_user", "delegate_id": "admin_user"},
 	"open_api_registration": {"group_id": "open_api_group", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
 	"notification_delivery": {"notice_id": "admin_notice", "user_id": "admin_user"},
 	"open_api_token":        {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
@@ -794,6 +801,9 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		}
 	}
 
+	if err := prepareFlowRestore(tenantTables); err != nil {
+		return err
+	}
 	if err := prepareNotificationRestore(tenantTables); err != nil {
 		return err
 	}
@@ -1113,7 +1123,7 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			if !ok {
 				// Delivery snapshots outlive deleted notices and accounts. Drop
 				// missing references when cloning instead of retaining old tenant IDs.
-				if table == "notification_delivery" {
+				if table == "notification_delivery" || flowSnapshotReferences[table+"."+column] {
 					row[column] = int64(0)
 					continue
 				}
@@ -1121,6 +1131,10 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 			}
 			row[column] = newValue
 		}
+		if err := r.rewriteFlowConfig(table, row); err != nil {
+			return err
+		}
+
 		if table == "admin_notice" || table == "notification_delivery" {
 			column := "delivery_settings"
 			if table == "notification_delivery" {

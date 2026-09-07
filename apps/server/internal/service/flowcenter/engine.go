@@ -1,0 +1,248 @@
+package flowcenter
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	fm "vogo/internal/model/flowcenter"
+	"vogo/utility"
+)
+
+func (s *Service) StartInstance(ctx context.Context, in fm.StartInput) (id int64, err error) {
+	if err = require(ctx, "flow:start"); err != nil {
+		return
+	}
+	if !requestPattern.MatchString(in.RequestKey) || strings.TrimSpace(in.Title) == "" || len([]rune(in.Title)) > 128 || len([]rune(in.BusinessKey)) > 128 {
+		return 0, invalid("申请标题、业务编号或请求标识无效")
+	}
+	if in.Priority != "normal" && in.Priority != "urgent" && in.Priority != "critical" {
+		return 0, invalid("紧急程度无效")
+	}
+	hash := fingerprint(in)
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant, actor := bizctx.TenantID(ctx), bizctx.UserID(ctx)
+		// Serialize only this applicant's capacity check, without exclusive user locks.
+		if _, e := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", tenant+":flow-start:"+strconv.FormatInt(actor, 10)); e != nil {
+			return e
+		}
+		var old entity.FlowInstance
+		if e := optional(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, RequestKey: in.RequestKey}).Fields("id,initiator_id,request_hash").Scan(&old)); e != nil {
+			return e
+		}
+		if old.Id > 0 {
+			if old.InitiatorId != actor || old.RequestHash != hash {
+				return invalid("请求标识已被其他申请使用")
+			}
+			id = old.Id
+			return nil
+		}
+		var d entity.FlowDefinition
+		m := dao.FlowDefinition.Ctx(ctx).TX(tx).As("d").Where("d.tenant_id", tenant).Where("d.id", in.DefinitionID).Where("d.enabled", true).WhereGT("d.published_version_id", 0)
+		if e := optional(launchFilter(m, ctx).Fields("d.id,d.published_version_id").Lock(gdb.LockForShare).Scan(&d)); e != nil {
+			return e
+		}
+		if d.Id == 0 {
+			return forbidden()
+		}
+		u, e := userTx(ctx, tx, actor, true)
+		if e != nil {
+			return e
+		}
+		runtime, e := configTx(ctx, tx)
+		if e != nil {
+			return e
+		}
+		if !runtime.Enabled {
+			return invalid("当前暂停发起新流程")
+		}
+		active, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, InitiatorId: actor}).WhereIn("status", []string{"running", "returned", "blocked"}).Count()
+		if e != nil {
+			return e
+		}
+		if active >= runtime.MaxActive {
+			return invalid("活动流程数量已达到上限")
+		}
+		if in.BusinessKey != "" {
+			count, e := dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: tenant, DefinitionId: in.DefinitionID, BusinessKey: in.BusinessKey}).WhereIn("status", []string{"running", "returned", "blocked"}).Count()
+			if e != nil {
+				return e
+			}
+			if count > 0 {
+				return invalid("该业务编号已有进行中的流程")
+			}
+		}
+		var v entity.FlowVersion
+		if e = optional(dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, Id: d.PublishedVersionId, DefinitionId: d.Id}).Fields("id,version,name,config").Scan(&v)); e != nil {
+			return e
+		}
+		if v.Id == 0 {
+			return invalid("发布版本缺失")
+		}
+		c, e := parseConfig(v.Config)
+		if e != nil {
+			return e
+		}
+		if e = validateConfig(c); e != nil {
+			return e
+		}
+		if e = validateForm(c, in.FormData); e != nil {
+			return e
+		}
+		id = utility.GenID()
+		i := entity.FlowInstance{Id: id, TenantId: tenant, DefinitionId: d.Id, VersionId: v.Id, Version: v.Version, FlowName: v.Name, Number: "FLOW" + time.Now().UTC().Format("20060102") + "-" + strconv.FormatInt(id, 10), Title: strings.TrimSpace(in.Title), InitiatorId: actor, InitiatorName: userName(u), DeptId: u.DeptId, BusinessKey: in.BusinessKey, Priority: in.Priority, Status: "running", Round: 1, Revision: 1, ConfigSnapshot: v.Config, FormData: gjson.New(in.FormData)}
+		_, e = dao.FlowInstance.Ctx(ctx).TX(tx).Data(do.FlowInstance{Id: i.Id, TenantId: tenant, DefinitionId: i.DefinitionId, VersionId: i.VersionId, Version: i.Version, FlowName: i.FlowName, Number: i.Number, Title: i.Title, InitiatorId: actor, InitiatorName: i.InitiatorName, DeptId: i.DeptId, BusinessKey: i.BusinessKey, RequestKey: in.RequestKey, RequestHash: hash, Priority: i.Priority, FormData: i.FormData, ConfigSnapshot: i.ConfigSnapshot}).Insert()
+		if e != nil {
+			return e
+		}
+		if e = eventTx(ctx, tx, i, 0, "start", "", in.RequestKey, hash); e != nil {
+			return e
+		}
+		return advanceTx(ctx, tx, &i, c, 0, runtime)
+	})
+	return
+}
+
+type recipient struct {
+	user     entity.AdminUser
+	original int64
+}
+
+func recipientsTx(ctx context.Context, tx gdb.TX, step fm.Step, initiator int64) ([]recipient, error) {
+	tenant := bizctx.TenantID(ctx)
+	ids := []int64{}
+	switch step.AssigneeType {
+	case "initiator":
+		ids = []int64{initiator}
+	case "users":
+		var e error
+		ids, e = positiveIDs(step.UserIDs)
+		if e != nil {
+			return nil, e
+		}
+	case "roles":
+		roles, e := positiveIDs(step.RoleIDs)
+		if e != nil {
+			return nil, e
+		}
+		rows, e := dao.AdminUserRole.Ctx(ctx).TX(tx).As("ur").InnerJoin("admin_role r", "r.id=ur.role_id AND r.tenant_id=ur.tenant_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW())").Where("ur.tenant_id", tenant).WhereIn("ur.role_id", roles).Fields("DISTINCT ur.user_id").Order("ur.user_id").Limit(101).Array()
+		if e != nil {
+			return nil, e
+		}
+		for _, r := range rows {
+			ids = append(ids, r.Int64())
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if len(ids) > 100 {
+		return nil, invalid("节点有效处理人超过100人，请缩小角色范围")
+	}
+	var users []entity.AdminUser
+	if e := userQuery(ctx, tx).WhereIn("id", ids).Fields("id,username,real_name,dept_id").Order("id").Lock(gdb.LockForShare).Scan(&users); e != nil {
+		return nil, e
+	}
+	// Explicitly assigned missing users block the node; a role resolves its current active members.
+	if step.AssigneeType != "roles" && len(users) != len(ids) {
+		return nil, nil
+	}
+	out := []recipient{}
+	seen := map[int64]bool{}
+	for _, u := range users {
+		original := u.Id
+		var delegate entity.FlowDelegation
+		if e := optional(dao.FlowDelegation.Ctx(ctx).TX(tx).Where(do.FlowDelegation{TenantId: tenant, UserId: u.Id, Enabled: true}).WhereLTE("starts_at", gtime.Now()).WhereGT("ends_at", gtime.Now()).Fields("delegate_id").Scan(&delegate)); e != nil {
+			return nil, e
+		}
+		if delegate.DelegateId > 0 {
+			candidate, e := userTx(ctx, tx, delegate.DelegateId, true)
+			if e == nil {
+				u = candidate
+			} else {
+				return nil, nil
+			}
+		}
+		if !seen[u.Id] {
+			out = append(out, recipient{u, original})
+			seen[u.Id] = true
+		}
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].user.Id < out[b].user.Id })
+	return out, nil
+}
+func advanceTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, c fm.Config, start int, runtime fm.Runtime) error {
+	for index := start; index < len(c.Steps); index++ {
+		step := c.Steps[index]
+		if !matches(step.Condition, i.FormData.Map()) {
+			continue
+		}
+		people, e := recipientsTx(ctx, tx, step, i.InitiatorId)
+		if e != nil {
+			return e
+		}
+		i.StepIndex = index
+		if len(people) == 0 {
+			i.Status = "blocked"
+			if e := persistInstanceTx(ctx, tx, *i); e != nil {
+				return e
+			}
+			if e := eventTx(ctx, tx, *i, 0, "blocked", step.Name+"没有有效处理人", fmt.Sprintf("blocked_%d_%d", i.Round, index), ""); e != nil {
+				return e
+			}
+			return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("blocked_%d_%d", i.Round, index), "流程待管理员处理", i.Title+"："+step.Name+"没有有效处理人")
+		}
+		hours := step.DueHours
+		if hours == 0 {
+			hours = runtime.DefaultDueHours
+		}
+		for _, p := range people {
+			id := utility.GenID()
+			data := do.FlowTask{Id: id, TenantId: i.TenantId, InstanceId: i.Id, StepIndex: index, StepName: step.Name, Round: i.Round, AssigneeId: p.user.Id, AssigneeName: userName(p.user), OriginalUserId: p.original, Kind: step.Kind}
+			if step.Kind == "approval" {
+				data.DueAt = gtime.New(time.Now().Add(time.Duration(hours) * time.Hour))
+			}
+			if _, e := dao.FlowTask.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
+				return e
+			}
+			title := "新的流程待办"
+			if step.Kind == "cc" {
+				title = "流程抄送"
+			}
+			if e := notifyTx(ctx, tx, *i, p.user.Id, strconv.FormatInt(id, 10), title, i.Title+" · "+step.Name); e != nil {
+				return e
+			}
+		}
+		if step.Kind == "approval" {
+			i.Status = "running"
+			return persistInstanceTx(ctx, tx, *i)
+		}
+	}
+	i.StepIndex = len(c.Steps)
+	return finishTx(ctx, tx, i, "approved")
+}
+func persistInstanceTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance) error {
+	return one(dao.FlowInstance.Ctx(ctx).TX(tx).Where(do.FlowInstance{TenantId: i.TenantId, Id: i.Id, Revision: i.Revision}).Data(do.FlowInstance{Status: i.Status, StepIndex: i.StepIndex, Round: i.Round, FormData: i.FormData, EndedAt: i.EndedAt}).Update())
+}
+func finishTx(ctx context.Context, tx gdb.TX, i *entity.FlowInstance, status string) error {
+	i.Status = status
+	i.EndedAt = gtime.Now()
+	if _, e := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: i.TenantId, InstanceId: i.Id, Status: "pending", Kind: "approval"}).Data(do.FlowTask{Status: "cancelled", CompletedAt: gtime.Now()}).Update(); e != nil {
+		return e
+	}
+	if e := persistInstanceTx(ctx, tx, *i); e != nil {
+		return e
+	}
+	return notifyTx(ctx, tx, *i, i.InitiatorId, fmt.Sprintf("result_%d_%s", i.Round, status), "流程处理结果", i.Title+"："+map[string]string{"approved": "已通过", "rejected": "已拒绝", "cancelled": "已终止"}[status])
+}

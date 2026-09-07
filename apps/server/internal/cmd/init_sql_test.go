@@ -487,6 +487,7 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 		t.AssertNil(err)
 		t.Assert(sqlFiles, []string{
 			"../../manifest/sql/migrations/20260907_role_api_permissions.sql",
+			"../../manifest/sql/migrations/20260908_flow_center.sql",
 			"../../manifest/sql/migrations/20260908_notification_center.sql",
 			"../../manifest/sql/migrations/20260908_open_api_management.sql",
 			"../../manifest/sql/public.sql",

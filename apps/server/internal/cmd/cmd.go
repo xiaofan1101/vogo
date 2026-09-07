@@ -17,6 +17,7 @@ import (
 	"vogo/internal/security/safelog"
 	"vogo/internal/service"
 	agentmanagerService "vogo/internal/service/agentmanager"
+	flowService "vogo/internal/service/flowcenter"
 	jobcenterService "vogo/internal/service/jobcenter"
 	"vogo/utility"
 )
@@ -109,6 +110,22 @@ var (
 						group.Middleware(middleware.FieldPermission)
 						group.Middleware(middleware.OperLog)
 
+						group.Group("/flow-center", func(group *ghttp.RouterGroup) {
+							group.Bind(admin.FlowCenter.Definitions)
+							group.Bind(admin.FlowCenter.Definition)
+							group.Bind(admin.FlowCenter.SaveDefinition)
+							group.Bind(admin.FlowCenter.Publish)
+							group.Bind(admin.FlowCenter.Options)
+							group.Bind(admin.FlowCenter.Instances)
+							group.Bind(admin.FlowCenter.Detail)
+							group.Bind(admin.FlowCenter.Start)
+							group.Bind(admin.FlowCenter.Action)
+							group.Bind(admin.FlowCenter.Runtime)
+							group.Bind(admin.FlowCenter.SaveRuntime)
+							group.Bind(admin.FlowCenter.Delegation)
+							group.Bind(admin.FlowCenter.SaveDelegation)
+							group.Bind(admin.FlowCenter.Health)
+						})
 						group.Group("/notification-center", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.NotificationCenter.Channels)
 							group.Bind(admin.NotificationCenter.SaveChannel)
@@ -574,6 +591,7 @@ var (
 
 			service.MonitorTelemetry().Start(ctx)
 			service.NotificationCenter().Start(ctx)
+			flowService.FlowCenter().Start(ctx)
 
 			// 启动定时任务引擎
 			if err := service.CronEngine().Start(ctx); err != nil {

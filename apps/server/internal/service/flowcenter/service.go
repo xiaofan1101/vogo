@@ -1,0 +1,457 @@
+package flowcenter
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/encoding/gjson"
+	"github.com/gogf/gf/v2/os/gtime"
+	"github.com/gogf/gf/v2/util/gconv"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	fm "vogo/internal/model/flowcenter"
+	core "vogo/internal/service"
+	"vogo/utility"
+)
+
+type Service struct{}
+
+var singleton = &Service{}
+
+func FlowCenter() *Service { return singleton }
+func optional(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	return err
+}
+func one(result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return conflict()
+	}
+	return nil
+}
+func require(ctx context.Context, codes ...string) error {
+	if bizctx.TenantID(ctx) == "" || bizctx.UserID(ctx) <= 0 {
+		return forbidden()
+	}
+	ok, err := core.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), codes)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return forbidden()
+	}
+	return nil
+}
+func transaction(ctx context.Context, fn func(context.Context, gdb.TX) error) error {
+	return core.Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), fn)
+}
+func userQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
+	return dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")
+}
+func roleQuery(ctx context.Context, tx gdb.TX) *gdb.Model {
+	return dao.AdminRole.Ctx(ctx).TX(tx).Where(do.AdminRole{TenantId: bizctx.TenantID(ctx), Status: 1}).Where("(valid_from IS NULL OR valid_from<=NOW()) AND (valid_until IS NULL OR valid_until>=NOW())")
+}
+func userTx(ctx context.Context, tx gdb.TX, id int64, lock bool) (entity.AdminUser, error) {
+	var u entity.AdminUser
+	q := userQuery(ctx, tx).Where("id", id).Fields("id,username,real_name,dept_id")
+	if lock {
+		q = q.Lock(gdb.LockForShare)
+	}
+	if err := optional(q.Scan(&u)); err != nil {
+		return u, err
+	}
+	if u.Id == 0 {
+		return u, forbidden()
+	}
+	return u, nil
+}
+func userName(u entity.AdminUser) string {
+	if u.RealName != "" {
+		return u.RealName
+	}
+	return u.Username
+}
+func stamp(t *gtime.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Time.Format(time.RFC3339)
+}
+func bounds(q fm.Query) (int, int) {
+	p, n := q.Page, q.PageSize
+	if p < 1 {
+		p = 1
+	}
+	if n < 1 {
+		n = 20
+	}
+	if n > 100 {
+		n = 100
+	}
+	return p, n
+}
+func parseConfig(raw *gjson.Json) (fm.Config, error) {
+	var c fm.Config
+	if raw == nil {
+		return c, invalid("流程配置缺失")
+	}
+	err := raw.Scan(&c)
+	return c, err
+}
+
+const definitionFields = "id,code,name,category,description,enabled,revision,published_version_id,updated_at,draft"
+const instanceFields = "i.id,i.definition_id,i.version,i.flow_name,i.number,i.title,i.initiator_id,i.initiator_name,i.dept_id,i.business_key,i.priority,i.status,i.step_index,i.round,i.revision,i.created_at,i.ended_at"
+
+// Launch grants remain effective only while the same-tenant role and membership are active.
+func launchFilter(q *gdb.Model, ctx context.Context) *gdb.Model {
+	return q.Where(`EXISTS(SELECT 1 FROM flow_definition_role fr JOIN admin_user_role ur ON ur.tenant_id=fr.tenant_id AND ur.role_id=fr.role_id AND ur.deleted_at IS NULL JOIN admin_role r ON r.tenant_id=fr.tenant_id AND r.id=fr.role_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW()) WHERE fr.tenant_id=d.tenant_id AND fr.definition_id=d.id AND ur.user_id=?)`, bizctx.UserID(ctx))
+}
+func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Definition, total int, err error) {
+	items = []fm.Definition{}
+	code := "flow:definition:list"
+	if q.View == "start" {
+		code = "flow:start"
+	}
+	if err = require(ctx, code); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		m := dao.FlowDefinition.Ctx(ctx).TX(tx).As("d").Where("d.tenant_id", bizctx.TenantID(ctx))
+		if q.View == "start" {
+			m = launchFilter(m.Where("d.enabled", true).WhereGT("d.published_version_id", 0), ctx)
+		}
+		if q.Keyword != "" {
+			m = m.Where("(d.name ILIKE ? OR d.code ILIKE ?)", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+		}
+		if q.Category != "" {
+			m = m.Where("d.category", q.Category)
+		}
+		if q.Status == "enabled" {
+			m = m.Where("d.enabled", true)
+		} else if q.Status == "disabled" {
+			m = m.Where("d.enabled", false)
+		}
+		var e error
+		total, e = m.Count()
+		if e != nil {
+			return e
+		}
+		p, n := bounds(q)
+		var rows []entity.FlowDefinition
+		if e = m.Fields("d."+strings.ReplaceAll(definitionFields, ",", ",d.")).OrderDesc("d.updated_at,d.id").Page(p, n).Scan(&rows); e != nil {
+			return e
+		}
+		for _, r := range rows {
+			items = append(items, fm.Definition{ID: r.Id, Code: r.Code, Name: r.Name, Category: r.Category, Description: r.Description, Enabled: r.Enabled, Revision: r.Revision, PublishedVersionID: r.PublishedVersionId, UpdatedAt: stamp(r.UpdatedAt)})
+		}
+		return nil
+	})
+	return
+}
+func (s *Service) Definition(ctx context.Context, id int64, launch bool) (out fm.Definition, versions []fm.Version, err error) {
+	code := "flow:definition:list"
+	if launch {
+		code = "flow:start"
+	}
+	if err = require(ctx, code); err != nil {
+		return
+	}
+	versions = []fm.Version{}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		m := dao.FlowDefinition.Ctx(ctx).TX(tx).As("d").Where("d.tenant_id", bizctx.TenantID(ctx)).Where("d.id", id)
+		if launch {
+			m = launchFilter(m.Where("d.enabled", true).WhereGT("d.published_version_id", 0), ctx)
+		}
+		var row entity.FlowDefinition
+		if e := optional(m.Fields("d." + strings.ReplaceAll(definitionFields, ",", ",d.")).Scan(&row)); e != nil {
+			return e
+		}
+		if row.Id == 0 {
+			return forbidden()
+		}
+		out = fm.Definition{ID: row.Id, Code: row.Code, Name: row.Name, Category: row.Category, Description: row.Description, Enabled: row.Enabled, Revision: row.Revision, PublishedVersionID: row.PublishedVersionId, UpdatedAt: stamp(row.UpdatedAt)}
+		var e error
+		out.Config, e = parseConfig(row.Draft)
+		if e != nil {
+			return e
+		}
+		if !launch {
+			ids, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Where(do.FlowDefinitionRole{TenantId: bizctx.TenantID(ctx), DefinitionId: id}).Fields("role_id").Order("role_id").Limit(100).Array()
+			if e != nil {
+				return e
+			}
+			out.RoleIDs = []string{}
+			for _, v := range ids {
+				out.RoleIDs = append(out.RoleIDs, v.String())
+			}
+		}
+		var vv []entity.FlowVersion
+		v := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: bizctx.TenantID(ctx), DefinitionId: id})
+		if launch {
+			v = v.Where("id", row.PublishedVersionId)
+		}
+		if e = v.Fields("id,version,name,category,config,created_at").OrderDesc("version").Limit(100).Scan(&vv); e != nil {
+			return e
+		}
+		for _, r := range vv {
+			c, e := parseConfig(r.Config)
+			if e != nil {
+				return e
+			}
+			versions = append(versions, fm.Version{ID: r.Id, Version: r.Version, Name: r.Name, Config: c, CreatedAt: stamp(r.CreatedAt)})
+			if launch {
+				out.Config = c
+				out.Name = r.Name
+				out.Category = r.Category
+			}
+		}
+		if launch && len(vv) != 1 {
+			return invalid("发布版本缺失，请联系流程管理员")
+		}
+		return nil
+	})
+	return
+}
+func validateReferences(ctx context.Context, tx gdb.TX, c fm.Config, grants []int64) error {
+	users := map[int64]bool{}
+	roles := map[int64]bool{}
+	for _, id := range grants {
+		roles[id] = true
+	}
+	for _, step := range c.Steps {
+		u, e := positiveIDs(step.UserIDs)
+		if e != nil {
+			return e
+		}
+		r, e := positiveIDs(step.RoleIDs)
+		if e != nil {
+			return e
+		}
+		for _, id := range u {
+			users[id] = true
+		}
+		for _, id := range r {
+			roles[id] = true
+		}
+	}
+	for _, kind := range []string{"users", "roles"} {
+		set := users
+		if kind == "roles" {
+			set = roles
+		}
+		ids := []int64{}
+		for id := range set {
+			ids = append(ids, id)
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		m := userQuery(ctx, tx)
+		if kind == "roles" {
+			m = roleQuery(ctx, tx)
+		}
+		rows, e := m.WhereIn("id", ids).Fields("id").Order("id").Lock(gdb.LockForShare).All()
+		if e != nil {
+			return e
+		}
+		if len(rows) != len(ids) {
+			return invalid("所选用户或角色已失效")
+		}
+	}
+	return nil
+}
+func (s *Service) SaveDefinition(ctx context.Context, in fm.DefinitionInput) (id int64, err error) {
+	if err = require(ctx, "flow:definition:manage"); err != nil {
+		return
+	}
+	if !keyPattern.MatchString(in.Code) || strings.TrimSpace(in.Name) == "" || len([]rune(in.Name)) > 128 || len([]rune(in.Description)) > 1000 || len([]rune(in.Category)) > 80 {
+		return 0, invalid("流程基本信息无效")
+	}
+	raw := gjson.New(in.Config)
+	if len(raw.MustToJson()) > 128*1024 || len(in.Config.Fields) > 50 || len(in.Config.Steps) > 50 {
+		return 0, invalid("草稿超过容量限制")
+	}
+	roles, e := positiveIDs(in.RoleIDs)
+	if e != nil {
+		return 0, e
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+		id = in.ID
+		if id > 0 {
+			var d entity.FlowDefinition
+			if e := optional(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id}).Fields("id,revision").LockUpdate().Scan(&d)); e != nil {
+				return e
+			}
+			if d.Id == 0 {
+				return forbidden()
+			}
+			if d.Revision != in.Revision {
+				return conflict()
+			}
+		}
+		if e := validateReferences(ctx, tx, in.Config, roles); e != nil {
+			return e
+		}
+		data := do.FlowDefinition{Code: in.Code, Name: strings.TrimSpace(in.Name), Category: in.Category, Description: in.Description, Enabled: in.Enabled, Draft: raw, UpdatedBy: bizctx.UserID(ctx)}
+		if id == 0 {
+			id = utility.GenID()
+			data.Id = id
+			data.TenantId = tenant
+			data.CreatedBy = bizctx.UserID(ctx)
+			if _, e := dao.FlowDefinition.Ctx(ctx).TX(tx).Data(data).Insert(); e != nil {
+				return e
+			}
+		} else {
+			data.Revision = in.Revision + 1
+			if e := one(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id, Revision: in.Revision}).Data(data).Update()); e != nil {
+				return e
+			}
+		}
+		if _, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Where(do.FlowDefinitionRole{TenantId: tenant, DefinitionId: id}).Delete(); e != nil {
+			return e
+		}
+		for _, r := range roles {
+			if _, e := dao.FlowDefinitionRole.Ctx(ctx).TX(tx).Data(do.FlowDefinitionRole{Id: utility.GenID(), TenantId: tenant, DefinitionId: id, RoleId: r}).Insert(); e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+	return
+}
+func (s *Service) Publish(ctx context.Context, id int64, revision int) error {
+	if e := require(ctx, "flow:definition:publish"); e != nil {
+		return e
+	}
+	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+		var d entity.FlowDefinition
+		if e := optional(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id}).Fields(definitionFields).LockUpdate().Scan(&d)); e != nil {
+			return e
+		}
+		if d.Id == 0 {
+			return forbidden()
+		}
+		if d.Revision != revision {
+			return conflict()
+		}
+		c, e := parseConfig(d.Draft)
+		if e != nil {
+			return e
+		}
+		if e = validateConfig(c); e != nil {
+			return e
+		}
+		if e = validateReferences(ctx, tx, c, nil); e != nil {
+			return e
+		}
+		v, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, DefinitionId: id}).Fields("version").OrderDesc("version").Value()
+		if e != nil {
+			return e
+		}
+		version := v.Int() + 1
+		vid := utility.GenID()
+		if _, e = dao.FlowVersion.Ctx(ctx).TX(tx).Data(do.FlowVersion{Id: vid, TenantId: tenant, DefinitionId: id, Version: version, Name: d.Name, Category: d.Category, Config: d.Draft, CreatedBy: bizctx.UserID(ctx)}).Insert(); e != nil {
+			return e
+		}
+		if e = one(dao.FlowDefinition.Ctx(ctx).TX(tx).Where(do.FlowDefinition{TenantId: tenant, Id: id, Revision: revision}).Data(do.FlowDefinition{PublishedVersionId: vid, Revision: revision + 1, UpdatedBy: bizctx.UserID(ctx)}).Update()); e != nil {
+			return e
+		}
+		// Instances carry their immutable form/node snapshots. Keep the latest
+		// 100 published definitions without changing or interrupting older runs.
+		if version > 100 {
+			old, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, DefinitionId: id}).WhereLTE("version", version-100).Fields("id").Order("version").Limit(100).Array()
+			if e != nil {
+				return e
+			}
+			if len(old) > 0 {
+				result, e := dao.FlowVersion.Ctx(ctx).TX(tx).Where(do.FlowVersion{TenantId: tenant, DefinitionId: id}).WhereIn("id", old).Delete()
+				if e != nil {
+					return e
+				}
+				n, e := result.RowsAffected()
+				if e != nil {
+					return e
+				}
+				if n != int64(len(old)) {
+					return conflict()
+				}
+			}
+		}
+		return nil
+	})
+}
+func (s *Service) Options(ctx context.Context, kind, keyword string) (items []fm.Option, err error) {
+	items = []fm.Option{}
+	if err = require(ctx, "flow:definition:list", "flow:definition:manage", "flow:task:handle", "flow:instance:manage"); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		m := userQuery(ctx, tx).Fields("id,COALESCE(NULLIF(real_name,''),username) AS name")
+		if kind == "roles" {
+			if e := require(ctx, "flow:definition:list", "flow:definition:manage"); e != nil {
+				return e
+			}
+			m = roleQuery(ctx, tx).Fields("id,name")
+		}
+		if keyword != "" {
+			if kind == "roles" {
+				m = m.WhereLike("name", "%"+keyword+"%")
+			} else {
+				m = m.Where("(username ILIKE ? OR real_name ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+			}
+		}
+		return m.Order("id").Limit(100).Scan(&items)
+	})
+	return
+}
+func configTx(ctx context.Context, tx gdb.TX) (fm.Runtime, error) {
+	out := defaultRuntime()
+	var row entity.FlowRuntime
+	e := optional(dao.FlowRuntime.Ctx(ctx).TX(tx).Where(do.FlowRuntime{TenantId: bizctx.TenantID(ctx)}).Fields("enabled,max_active,default_due_hours,reminder_minutes,history_days,timeout_enabled,revision").Scan(&row))
+	if e == nil && row.Revision > 0 {
+		e = gconv.Struct(row, &out)
+	}
+	return out, e
+}
+func eventTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, task int64, action, comment, key, hash string) error {
+	name := bizctx.Username(ctx)
+	if bizctx.UserID(ctx) > 0 {
+		u, e := userTx(ctx, tx, bizctx.UserID(ctx), false)
+		if e != nil {
+			return e
+		}
+		name = userName(u)
+	}
+	_, e := dao.FlowEvent.Ctx(ctx).TX(tx).Data(do.FlowEvent{Id: utility.GenID(), TenantId: i.TenantId, InstanceId: i.Id, TaskId: task, ActorId: bizctx.UserID(ctx), ActorName: name, Action: action, Comment: comment, RequestKey: key, RequestHash: hash}).Insert()
+	return e
+}
+func notifyTx(ctx context.Context, tx gdb.TX, i entity.FlowInstance, user int64, key, title, content string) error {
+	// A deleted/inactive historical recipient must not prevent a state transition.
+	count, e := userQuery(ctx, tx).Where("id", user).Count()
+	if e != nil || count == 0 {
+		return e
+	}
+	return core.Notice().RecordSystemInbox(ctx, i.TenantId, "system", "flow:"+strconv.FormatInt(i.Id, 10)+":"+fingerprint(key)+":"+strconv.FormatInt(user, 10), user, title, content)
+}
+func instanceOutput(r entity.FlowInstance) fm.Instance {
+	return fm.Instance{ID: r.Id, DefinitionID: r.DefinitionId, Version: r.Version, FlowName: r.FlowName, Number: r.Number, Title: r.Title, InitiatorID: r.InitiatorId, InitiatorName: r.InitiatorName, DeptID: r.DeptId, BusinessKey: r.BusinessKey, Priority: r.Priority, Status: r.Status, StepIndex: r.StepIndex, Round: r.Round, Revision: r.Revision, CreatedAt: stamp(r.CreatedAt), EndedAt: stamp(r.EndedAt)}
+}

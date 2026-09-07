@@ -2,6 +2,7 @@ package admin
 
 import (
 	"sync"
+	flowController "vogo/internal/controller/admin/flowcenter"
 
 	agentManagerController "vogo/internal/controller/admin/agentmanager"
 	commerceController "vogo/internal/controller/admin/commerce"
@@ -44,6 +45,7 @@ func GeneratedRoutes() []GeneratedRoute {
 }
 
 var (
+	FlowCenter    = flowController.FlowCenter
 	AgentManager  = agentManagerController.AgentManager
 	AppConfig     = systemController.AppConfig
 	Attachment    = commonController.Attachment

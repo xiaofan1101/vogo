@@ -1,0 +1,312 @@
+package flowcenter
+
+import (
+	"context"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
+
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	fm "vogo/internal/model/flowcenter"
+	core "vogo/internal/service"
+	"vogo/utility"
+)
+
+func related(q *gdb.Model, ctx context.Context) *gdb.Model {
+	return q.Where(`(i.initiator_id=? OR EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND (ft.assignee_id=? OR ft.original_user_id=?)) OR EXISTS(SELECT 1 FROM flow_event fe WHERE fe.tenant_id=i.tenant_id AND fe.instance_id=i.id AND fe.actor_id=?))`, bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx), bizctx.UserID(ctx))
+}
+func managementScope(ctx context.Context, m *gdb.Model) (*gdb.Model, error) {
+	scope, e := core.Role().CurrentDataScope(ctx)
+	if e != nil {
+		return nil, e
+	}
+	if scope.Scope == core.DataScopeAll {
+		return m, nil
+	}
+	ids := []int64{}
+	seen := map[int64]bool{}
+	for _, id := range append(scope.DeptTreeIds, scope.DeptId) {
+		if id > 0 && !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
+	}
+	if scope.Scope == core.DataScopeSelf {
+		if len(scope.DeptTreeIds) == 0 {
+			return m.Where("i.initiator_id", scope.UserId), nil
+		}
+		return m.Where("(i.initiator_id=? OR i.dept_id IN (?))", scope.UserId, scope.DeptTreeIds), nil
+	}
+	if len(ids) == 0 {
+		return m.Where("1=0"), nil
+	}
+	return m.WhereIn("i.dept_id", ids), nil
+}
+func canAccessInstance(ctx context.Context, tx gdb.TX, id int64, manage bool) (bool, error) {
+	m := dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).Where("i.id", id)
+	if manage {
+		if e := require(ctx, "flow:instance:manage"); e != nil {
+			return false, e
+		}
+		var e error
+		m, e = managementScope(ctx, m)
+		if e != nil {
+			return false, e
+		}
+	} else {
+		m = related(m, ctx)
+	}
+	n, e := m.Count()
+	return n == 1, e
+}
+func (s *Service) Instances(ctx context.Context, q fm.Query) (items []fm.Instance, total int, err error) {
+	items = []fm.Instance{}
+	if err = require(ctx, "flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		m := dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx))
+		var e error
+		switch q.View {
+		case "manage":
+			if e = require(ctx, "flow:instance:manage"); e != nil {
+				return e
+			}
+			m, e = managementScope(ctx, m)
+			if e != nil {
+				return e
+			}
+		case "mine":
+			m = m.Where("i.initiator_id", bizctx.UserID(ctx))
+		case "todo", "done", "cc":
+			kind, status := "approval", "ft.status='pending'"
+			if q.View == "done" {
+				status = "ft.status IN ('approved','rejected','returned')"
+			}
+			if q.View == "cc" {
+				kind = "cc"
+			}
+			m = m.Where("EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND ft.assignee_id=? AND ft.kind=? AND "+status+")", bizctx.UserID(ctx), kind)
+		default:
+			m = related(m, ctx)
+		}
+		if q.Keyword != "" {
+			m = m.Where("(i.title ILIKE ? OR i.number ILIKE ? OR i.business_key ILIKE ?)", "%"+q.Keyword+"%", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+		}
+		if q.Status != "" {
+			m = m.Where("i.status", q.Status)
+		}
+		if q.Priority != "" {
+			m = m.Where("i.priority", q.Priority)
+		}
+		if q.DefinitionID > 0 {
+			m = m.Where("i.definition_id", q.DefinitionID)
+		}
+		if q.InitiatorID > 0 {
+			m = m.Where("i.initiator_id", q.InitiatorID)
+		}
+		if q.DeptID > 0 {
+			m = m.Where("i.dept_id", q.DeptID)
+		}
+		for _, p := range []struct{ value, op string }{{q.CreatedFrom, ">="}, {q.CreatedTo, "<="}} {
+			if p.value != "" {
+				t := gtime.New(p.value)
+				if t == nil || t.IsZero() {
+					return invalid("日期时间格式无效")
+				}
+				m = m.Where("i.created_at "+p.op+" ?", t)
+			}
+		}
+		overdue := `EXISTS(SELECT 1 FROM flow_task ft WHERE ft.tenant_id=i.tenant_id AND ft.instance_id=i.id AND ft.kind='approval' AND ft.status='pending' AND ft.due_at<NOW())`
+		if q.Overdue {
+			m = m.Where(overdue)
+		}
+		total, e = m.Count()
+		if e != nil {
+			return e
+		}
+		p, n := bounds(q)
+		var rows []struct {
+			entity.FlowInstance
+			Overdue bool `json:"overdue"`
+		}
+		if e = m.Fields(instanceFields+","+overdue+" AS overdue").OrderDesc("i.created_at,i.id").Page(p, n).Scan(&rows); e != nil {
+			return e
+		}
+		for _, r := range rows {
+			x := instanceOutput(r.FlowInstance)
+			x.Overdue = r.Overdue
+			items = append(items, x)
+		}
+		return nil
+	})
+	return
+}
+func (s *Service) Detail(ctx context.Context, id int64, pages ...fm.DetailPages) (out fm.Detail, err error) {
+	if err = require(ctx, "flow:task:list", "flow:instance:list", "flow:instance:manage", "flow:start"); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		allowed, e := canAccessInstance(ctx, tx, id, false)
+		if e != nil {
+			return e
+		}
+		manage, e := core.Menu().HasAnyAccessCode(ctx, bizctx.UserID(ctx), []string{"flow:instance:manage"})
+		if e != nil {
+			return e
+		}
+		if manage {
+			manage, e = canAccessInstance(ctx, tx, id, true)
+			if e != nil {
+				return e
+			}
+		}
+		if !allowed && !manage {
+			return forbidden()
+		}
+		out.CanManage = manage
+		var i entity.FlowInstance
+		if e = dao.FlowInstance.Ctx(ctx).TX(tx).As("i").Where("i.tenant_id", bizctx.TenantID(ctx)).Where("i.id", id).Fields(instanceFields + ",i.config_snapshot,i.form_data").Scan(&i); e != nil {
+			return e
+		}
+		out.Instance = instanceOutput(i)
+		out.Config, e = parseConfig(i.ConfigSnapshot)
+		if e != nil {
+			return e
+		}
+		out.FormData = i.FormData.Map()
+		out.Tasks = []fm.Task{}
+		out.PendingTasks = []fm.Task{}
+		taskPage, eventPage := 1, 1
+		if len(pages) > 0 {
+			taskPage = pages[0].TaskPage
+			eventPage = pages[0].EventPage
+		}
+		if taskPage < 1 {
+			taskPage = 1
+		}
+		if eventPage < 1 {
+			eventPage = 1
+		}
+		if taskPage > 1000000 || eventPage > 1000000 {
+			return invalid("分页范围无效")
+		}
+		taskQuery := dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), InstanceId: id})
+		out.TaskTotal, e = taskQuery.Count()
+		if e != nil {
+			return e
+		}
+		eventQuery := dao.FlowEvent.Ctx(ctx).TX(tx).Where(do.FlowEvent{TenantId: bizctx.TenantID(ctx), InstanceId: id})
+		out.EventTotal, e = eventQuery.Count()
+		if e != nil {
+			return e
+		}
+		out.Events = []fm.Event{}
+		var tasks []entity.FlowTask
+		if e = taskQuery.Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").OrderDesc("round,step_index,id").Page(taskPage, 20).Scan(&tasks); e != nil {
+			return e
+		}
+		for _, task := range tasks {
+			out.Tasks = append(out.Tasks, taskOutput(task))
+		}
+		var pending []entity.FlowTask
+		// Action cards are independent of history pagination; processing a batch
+		// reveals the next pending cards without loading unbounded history.
+		if e = dao.FlowTask.Ctx(ctx).TX(tx).Where(do.FlowTask{TenantId: bizctx.TenantID(ctx), InstanceId: id, AssigneeId: bizctx.UserID(ctx), Status: "pending"}).Fields("id,step_index,step_name,round,assignee_id,assignee_name,original_user_id,kind,status,due_at,completed_at").Order("round,step_index,id").Limit(100).Scan(&pending); e != nil {
+			return e
+		}
+		for _, task := range pending {
+			out.PendingTasks = append(out.PendingTasks, taskOutput(task))
+		}
+		var events []entity.FlowEvent
+		if e = eventQuery.Fields("id,actor_name,action,comment,created_at").OrderDesc("created_at,id").Page(eventPage, 50).Scan(&events); e != nil {
+			return e
+		}
+		for _, v := range events {
+			out.Events = append(out.Events, fm.Event{ID: v.Id, ActorName: v.ActorName, Action: v.Action, Comment: v.Comment, CreatedAt: stamp(v.CreatedAt)})
+		}
+		return nil
+	})
+	return
+}
+func (s *Service) Runtime(ctx context.Context) (out fm.Runtime, err error) {
+	if err = require(ctx, "flow:runtime:list"); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error { var e error; out, e = configTx(ctx, tx); return e })
+	return
+}
+func (s *Service) SaveRuntime(ctx context.Context, in fm.Runtime) error {
+	if e := require(ctx, "flow:runtime:manage"); e != nil {
+		return e
+	}
+	if in.MaxActive < 1 || in.MaxActive > 500 || in.DefaultDueHours < 1 || in.DefaultDueHours > 8760 || in.ReminderMinutes < 5 || in.ReminderMinutes > 10080 || in.HistoryDays < 30 || in.HistoryDays > 3650 {
+		return invalid("运行参数超出允许范围")
+	}
+	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		tenant := bizctx.TenantID(ctx)
+		data := do.FlowRuntime{Enabled: in.Enabled, MaxActive: in.MaxActive, DefaultDueHours: in.DefaultDueHours, ReminderMinutes: in.ReminderMinutes, HistoryDays: in.HistoryDays, TimeoutEnabled: in.TimeoutEnabled, Revision: in.Revision + 1, UpdatedBy: bizctx.UserID(ctx)}
+		if in.Revision == 0 {
+			data.Id = utility.GenID()
+			data.TenantId = tenant
+			return one(dao.FlowRuntime.Ctx(ctx).TX(tx).Data(data).InsertIgnore())
+		}
+		return one(dao.FlowRuntime.Ctx(ctx).TX(tx).Where(do.FlowRuntime{TenantId: tenant, Revision: in.Revision}).Data(data).Update())
+	})
+}
+func (s *Service) Delegation(ctx context.Context) (out fm.Delegation, err error) {
+	if err = require(ctx, "flow:task:handle"); err != nil {
+		return
+	}
+	err = transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		var d entity.FlowDelegation
+		if e := optional(dao.FlowDelegation.Ctx(ctx).TX(tx).Where(do.FlowDelegation{TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx)}).Fields("delegate_id,starts_at,ends_at,enabled,revision").Scan(&d)); e != nil {
+			return e
+		}
+		out = fm.Delegation{DelegateID: d.DelegateId, StartsAt: stamp(d.StartsAt), EndsAt: stamp(d.EndsAt), Enabled: d.Enabled, Revision: d.Revision}
+		return nil
+	})
+	return
+}
+func (s *Service) SaveDelegation(ctx context.Context, in fm.Delegation) error {
+	if e := require(ctx, "flow:task:handle"); e != nil {
+		return e
+	}
+	if !in.Enabled && in.Revision > 0 {
+		// Revoking a delegation must remain possible after its recipient expires.
+		return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+			return one(dao.FlowDelegation.Ctx(ctx).TX(tx).
+				Where(do.FlowDelegation{TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx), Revision: in.Revision}).
+				Data(do.FlowDelegation{Enabled: false, Revision: in.Revision + 1}).Update())
+		})
+	}
+	start, e1 := time.Parse(time.RFC3339, in.StartsAt)
+	end, e2 := time.Parse(time.RFC3339, in.EndsAt)
+	if e1 != nil || e2 != nil || !end.After(start) || end.Sub(start) > 366*24*time.Hour {
+		return invalid("委托时间范围无效或超过一年")
+	}
+	if in.DelegateID == bizctx.UserID(ctx) {
+		return invalid("不能委托给自己")
+	}
+	return transaction(ctx, func(ctx context.Context, tx gdb.TX) error {
+		if _, e := userTx(ctx, tx, in.DelegateID, true); e != nil {
+			return e
+		}
+		d := do.FlowDelegation{DelegateId: in.DelegateID, StartsAt: gtime.New(start), EndsAt: gtime.New(end), Enabled: in.Enabled, Revision: in.Revision + 1}
+		if in.Revision == 0 {
+			d.Id = utility.GenID()
+			d.TenantId = bizctx.TenantID(ctx)
+			d.UserId = bizctx.UserID(ctx)
+			return one(dao.FlowDelegation.Ctx(ctx).TX(tx).Data(d).InsertIgnore())
+		}
+		return one(dao.FlowDelegation.Ctx(ctx).TX(tx).Where(do.FlowDelegation{TenantId: bizctx.TenantID(ctx), UserId: bizctx.UserID(ctx), Revision: in.Revision}).Data(d).Update())
+	})
+}
+
+func taskOutput(t entity.FlowTask) fm.Task {
+	return fm.Task{ID: t.Id, StepIndex: t.StepIndex, StepName: t.StepName, Round: t.Round, AssigneeID: t.AssigneeId, AssigneeName: t.AssigneeName, OriginalUserID: t.OriginalUserId, Kind: t.Kind, Status: t.Status, DueAt: stamp(t.DueAt), CompletedAt: stamp(t.CompletedAt)}
+}

@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import type { FlowDelegation } from '#/api/flow-center';
+
+import { ref, watch } from 'vue';
+
+import { message } from 'ant-design-vue';
+import dayjs from 'dayjs';
+
+import { getFlowDelegationApi, saveFlowDelegationApi } from '#/api/flow-center';
+
+import { t } from '../helpers';
+import ActorSelect from './actor-select.vue';
+defineOptions({ name: 'FlowDelegation' });
+const open = defineModel<boolean>('open', { required: true });
+const saving = ref(false);
+const form = ref<FlowDelegation>({
+  delegateId: '',
+  startsAt: '',
+  endsAt: '',
+  enabled: true,
+  revision: 0,
+});
+const range = ref<[string, string]>();
+watch(
+  () => open.value,
+  async (v) => {
+    if (!v) return;
+    form.value = await getFlowDelegationApi();
+    if (!form.value.revision) {
+      form.value.enabled = true;
+      range.value = [
+        dayjs().format('YYYY-MM-DDTHH:mm:ssZ'),
+        dayjs().add(7, 'day').format('YYYY-MM-DDTHH:mm:ssZ'),
+      ];
+    } else range.value = [form.value.startsAt, form.value.endsAt];
+  },
+);
+async function save() {
+  if (!range.value) return;
+  saving.value = true;
+  try {
+    await saveFlowDelegationApi({
+      ...form.value,
+      startsAt: range.value[0],
+      endsAt: range.value[1],
+    });
+    message.success(t('saved'));
+    open.value = false;
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+<template>
+  <a-modal v-model:open="open" :title="t('delegation')" :confirm-loading="saving" @ok="save">
+    <a-alert class="mb-5" show-icon :message="t('delegationHint')" /><a-form layout="vertical">
+      <a-form-item :label="t('delegateTo')" required>
+        <ActorSelect v-model:value="form.delegateId" />
+</a-form-item><a-form-item :label="t('effectiveTime')" required>
+        <a-range-picker
+          v-model:value="range"
+          show-time
+          format="YYYY-MM-DD HH:mm:ss"
+          value-format="YYYY-MM-DDTHH:mm:ssZ"
+          class="w-full"
+        />
+</a-form-item><a-form-item :label="t('enabled')">
+        <a-switch v-model:checked="form.enabled" />
+      </a-form-item>
+    </a-form>
+  </a-modal>
+</template>

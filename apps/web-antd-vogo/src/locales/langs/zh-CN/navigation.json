@@ -331,5 +331,6 @@
   "NotificationInbox": "我的通知",
   "NotificationTemplates": "通用模板",
   "NotificationTemplateCenter": "消息模板",
-  "NotificationDeliveryCenter": "投递记录"
+  "NotificationDeliveryCenter": "投递记录",
+  "IdentitySourceManagement": "身份源管理"
 }

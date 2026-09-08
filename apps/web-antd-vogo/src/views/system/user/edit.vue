@@ -32,6 +32,9 @@ const deptTree = ref<TreeSelectProps['treeData']>([]);
 const roleList = ref<RoleApi.Item[]>([]);
 const postList = ref<PostApi.Item[]>([]);
 const formRef = ref();
+const directoryManaged = computed(() =>
+  Boolean(props.record?.identitySourceId && props.record.identitySourceId !== '0'),
+);
 const validityMode = ref<ValidityMode>('permanent');
 const formState = ref<UserApi.EditParams>({
   avatar: '',
@@ -178,6 +181,13 @@ async function handleOk() {
     :width="640"
     @ok="handleOk"
   >
+    <a-alert
+      v-if="directoryManaged"
+      class="mb-4"
+      type="info"
+      show-icon
+      :message="$t('identity.managedProfile')"
+    />
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
       <a-form-item :label="$t('system.texts.username')" name="username">
         <a-input
@@ -193,7 +203,11 @@ async function handleOk() {
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.name')" name="realName">
-        <a-input v-model:value="formState.realName" :placeholder="$t('system.texts.enterAName')" />
+        <a-input
+          v-model:value="formState.realName"
+          :disabled="directoryManaged"
+          :placeholder="$t('system.texts.enterAName')"
+        />
       </a-form-item>
       <a-form-item :label="$t('system.texts.gender')" name="gender">
         <a-radio-group v-model:value="formState.gender">
@@ -204,18 +218,21 @@ async function handleOk() {
       <a-form-item :label="$t('system.texts.mobileNumber')" name="phone">
         <a-input
           v-model:value="formState.phone"
+          :disabled="directoryManaged"
           :placeholder="$t('system.texts.enterAMobileNumber')"
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.email')" name="email">
         <a-input
           v-model:value="formState.email"
+          :disabled="directoryManaged"
           :placeholder="$t('system.texts.enterAnEmailAddress')"
         />
       </a-form-item>
       <a-form-item :label="$t('system.texts.department')" name="deptId">
         <a-tree-select
           v-model:value="formState.deptId"
+          :disabled="directoryManaged"
           :tree-data="deptTree"
           allow-clear
           :placeholder="$t('system.texts.selectADepartment')"
@@ -232,7 +249,10 @@ async function handleOk() {
           <a-select-option
             v-for="role in roleList"
             :key="role.id"
-            :disabled="role.code === 'superadmin' && !currentIsPlatformSuperAdmin"
+            :disabled="
+              (directoryManaged && role.isBuiltin) ||
+              (role.code === 'superadmin' && !currentIsPlatformSuperAdmin)
+            "
             :value="role.id"
           >
             {{ role.name }}

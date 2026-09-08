@@ -40,7 +40,6 @@ describe('status column consistency', () => {
       'views/notification-center/sms-variable.vue': 1,
       'views/system/app-config/components/app-config-table.vue': 1,
       'views/system/cron/index.vue': 1,
-      'views/system/dept/index.vue': 1,
       'views/system/dict/data.vue': 1,
       'views/system/dict/index.vue': 1,
       'views/system/menu/index.vue': 1,
@@ -60,7 +59,7 @@ describe('status column consistency', () => {
     }
   });
 
-  it('keeps lifecycle and multi-state statuses as readonly tags', () => {
+  it('keeps detail, lifecycle, and multi-state status displays readonly', () => {
     for (const path of [
       'views/agent-manager/diagnostics/index.vue',
       'views/cms/article/index.vue',
@@ -70,6 +69,8 @@ describe('status column consistency', () => {
       'views/monitor/server/index.vue',
       'views/notification-center/sms-log.vue',
       'views/system/cron/log-drawer.vue',
+      'views/system/dept/index.vue',
+      'views/system/dept/members.vue',
       'views/system/export-task/index.vue',
       'views/system/login-log/index.vue',
       'views/system/migration/index.vue',

@@ -101,13 +101,14 @@ func (c *cUser) GetProfile(ctx context.Context, req *v1.UserProfileReq) (*v1.Use
 		return nil, err
 	}
 	return &v1.UserProfileRes{
-		UserId:   profile.UserId,
-		Username: profile.Username,
-		RealName: profile.RealName,
-		Avatar:   profile.Avatar,
-		Email:    profile.Email,
-		Phone:    profile.Phone,
-		Gender:   profile.Gender,
+		IdentitySourceId: profile.IdentitySourceId,
+		UserId:           profile.UserId,
+		Username:         profile.Username,
+		RealName:         profile.RealName,
+		Avatar:           profile.Avatar,
+		Email:            profile.Email,
+		Phone:            profile.Phone,
+		Gender:           profile.Gender,
 	}, nil
 }
 

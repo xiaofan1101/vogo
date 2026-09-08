@@ -12,6 +12,7 @@ type DeptListRes []DeptItem
 
 // DeptItem 部门项
 type DeptItem struct {
+	IdentitySourceId int64 `json:"identitySourceId,string"`
 	AuditInfo
 	Id       int64      `json:"id,string"`
 	Pid      int64      `json:"pid,string"`

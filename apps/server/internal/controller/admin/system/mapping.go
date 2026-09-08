@@ -10,7 +10,7 @@ import (
 func mapDeptItems(items []model.DeptItem) []v1.DeptItem {
 	result := make([]v1.DeptItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, v1.DeptItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Leader: item.Leader, Phone: item.Phone, Email: item.Email, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
+		result = append(result, v1.DeptItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Pid: item.Pid, Name: item.Name, Leader: item.Leader, Phone: item.Phone, Email: item.Email, Status: item.Status, Sort: item.Sort, Remark: item.Remark, Children: mapDeptItems(item.Children)})
 	}
 	return result
 }
@@ -154,7 +154,7 @@ func mapUserListInput(req *v1.UserListReq) *model.UserListInput {
 func mapUserListOutput(output *model.UserListOutput) *v1.UserListRes {
 	items := make([]v1.UserItem, 0, len(output.Items))
 	for _, item := range output.Items {
-		items = append(items, v1.UserItem{AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
+		items = append(items, v1.UserItem{IdentitySourceId: item.IdentitySourceId, AuditInfo: commonController.MapAuditInfo(item.AuditInfo), Id: item.Id, Username: item.Username, RealName: item.RealName, Avatar: item.Avatar, Email: item.Email, Phone: item.Phone, Gender: item.Gender, DeptId: item.DeptId, DeptName: item.DeptName, PostIds: item.PostIds, RoleIds: item.RoleIds, IsPlatformSuperAdmin: item.IsPlatformSuperAdmin, IsLastPlatformSuperAdmin: item.IsLastPlatformSuperAdmin, DeptScopeIds: item.DeptScopeIds, ValidFrom: item.ValidFrom, ValidUntil: item.ValidUntil, LockedUntil: item.LockedUntil, IsLocked: item.IsLocked, Status: item.Status, Sort: item.Sort, Remark: item.Remark})
 	}
 	return &v1.UserListRes{SearchableFields: output.SearchableFields, Items: items, Total: output.Total}
 }

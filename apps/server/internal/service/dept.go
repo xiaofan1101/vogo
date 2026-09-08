@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/gogf/gf/v2/database/gdb"
 	"github.com/gogf/gf/v2/errors/gcode"
@@ -48,19 +49,20 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 
 	var items []struct {
 		model.AuditInfo
-		Id     int64  `json:"id"`
-		Pid    int64  `json:"pid"`
-		Name   string `json:"name"`
-		Leader string `json:"leader"`
-		Phone  string `json:"phone"`
-		Email  string `json:"email"`
-		Status int    `json:"status"`
-		Sort   int    `json:"sort"`
-		Remark string `json:"remark"`
+		Id               int64  `json:"id"`
+		Pid              int64  `json:"pid"`
+		IdentitySourceId int64  `json:"identity_source_id"`
+		Name             string `json:"name"`
+		Leader           string `json:"leader"`
+		Phone            string `json:"phone"`
+		Email            string `json:"email"`
+		Status           int    `json:"status"`
+		Sort             int    `json:"sort"`
+		Remark           string `json:"remark"`
 	}
 
 	if err := query.
-		Fields("d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_by, d.updated_by, d.created_at, d.updated_at").
+		Fields("d.identity_source_id, d.id, d.pid, d.name, d.leader, d.phone, d.email, d.status, d.sort, d.remark, d.created_by, d.updated_by, d.created_at, d.updated_at").
 		Order("d.sort ASC, d.id ASC").
 		Scan(&items); err != nil {
 		return nil, err
@@ -70,16 +72,17 @@ func (s *sDept) List(ctx context.Context) (model.DeptListOutput, error) {
 	flat := make([]model.DeptItem, 0, len(items))
 	for _, item := range items {
 		flat = append(flat, model.DeptItem{
-			AuditInfo: item.AuditInfo,
-			Id:        item.Id,
-			Pid:       item.Pid,
-			Name:      item.Name,
-			Leader:    item.Leader,
-			Phone:     item.Phone,
-			Email:     item.Email,
-			Status:    item.Status,
-			Sort:      item.Sort,
-			Remark:    item.Remark,
+			AuditInfo:        item.AuditInfo,
+			IdentitySourceId: item.IdentitySourceId,
+			Id:               item.Id,
+			Pid:              item.Pid,
+			Name:             item.Name,
+			Leader:           item.Leader,
+			Phone:            item.Phone,
+			Email:            item.Email,
+			Status:           item.Status,
+			Sort:             item.Sort,
+			Remark:           item.Remark,
 		})
 	}
 	if err := audituser.Fill(ctx, tenantId, flat, func(item *model.DeptItem) *model.AuditInfo {
@@ -98,6 +101,19 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		tenantId := requestContext.TenantID
 		userId := requestContext.UserID
 
+		if req.Id > 0 {
+			if err := ensureManualDeptTx(ctx, tx, tenantId, req.Id); err != nil {
+				return err
+			}
+		}
+		if req.Pid > 0 {
+			if err := ensureManualDeptTx(ctx, tx, tenantId, req.Pid); err != nil {
+				return err
+			}
+		}
+		if req.Id > 0 && req.Id == req.Pid {
+			return identityError("不能将部门移到自身或下级部门")
+		}
 		// 计算 level 和 tree_path
 		level := 1
 		treePath := "0/"
@@ -118,6 +134,9 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 				}
 				return err
 			}
+			if req.Id > 0 && strings.Contains(parent.TreePath, fmt.Sprintf("/%d/", req.Id)) {
+				return identityError("不能将部门移到自身或下级部门")
+			}
 			level = parent.Level + 1
 			treePath = fmt.Sprintf("%s%d/", parent.TreePath, req.Pid)
 		}
@@ -125,6 +144,20 @@ func (s *sDept) Edit(ctx context.Context, req *model.DeptEditInput) error {
 		if req.Id > 0 {
 			if err := checkDeptDataScopeAccess(ctx, req.Id); err != nil {
 				return err
+			}
+			var before struct {
+				TreePath string `json:"tree_path"`
+				Level    int    `json:"level"`
+			}
+			if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).Fields("tree_path,level").LockUpdate().Scan(&before); err != nil {
+				return err
+			}
+			oldPrefix := fmt.Sprintf("%s%d/", before.TreePath, req.Id)
+			newPrefix := fmt.Sprintf("%s%d/", treePath, req.Id)
+			if oldPrefix != newPrefix {
+				if _, err := tx.ExecContext(ctx, `UPDATE admin_dept SET tree_path=$1 || substring(tree_path from $2),level=level+$3,updated_by=$4,updated_at=NOW() WHERE tenant_id=$5 AND tree_path LIKE $6 AND deleted_at IS NULL`, newPrefix, len(oldPrefix)+1, level-before.Level, userId, tenantId, oldPrefix+"%"); err != nil {
+					return err
+				}
 			}
 			_, err := dao.AdminDept.Ctx(ctx).TX(tx).
 				Where(do.AdminDept{Id: req.Id, TenantId: tenantId}).
@@ -176,6 +209,9 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 	tenantID, actor := requestContext.TenantID, requestContext.UserID
 	return Tenant().WithTenantContext(ctx, tenantID, func(ctx context.Context, tx gdb.TX) error {
 		for _, id := range ids {
+			if err := ensureManualDeptTx(ctx, tx, tenantID, id); err != nil {
+				return err
+			}
 			if err := checkDeptDataScopeAccess(ctx, id); err != nil {
 				return err
 			}
@@ -219,24 +255,28 @@ func (s *sDept) SetStatus(ctx context.Context, ids []int64, status int) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if err = checkDeptDataScopeAccess(ctx, id); err != nil {
+	return Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		for _, id := range ids {
+			if err := checkDeptDataScopeAccess(ctx, id); err != nil {
+				return err
+			}
+			if err := ensureManualDeptTx(ctx, tx, bizctx.TenantID(ctx), id); err != nil {
+				return err
+			}
+		}
+		result, err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: bizctx.TenantID(ctx)}).WhereIn("id", ids).Data(do.AdminDept{Status: status, UpdatedBy: bizctx.UserID(ctx)}).Update()
+		if err != nil {
 			return err
 		}
-	}
-	requestContext := bizctx.Current(ctx)
-	result, err := dao.AdminDept.Ctx(ctx).
-		Where(do.AdminDept{TenantId: requestContext.TenantID}).
-		WhereIn("id", ids).
-		Data(do.AdminDept{Status: status, UpdatedBy: requestContext.UserID}).
-		Update()
-	if err != nil {
-		return err
-	}
-	if affected, _ := result.RowsAffected(); affected != int64(len(ids)) {
-		return gerror.NewCode(gcode.New(consts.CodeParamInvalid, "", nil), "部分部门不存在")
-	}
-	return nil
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != int64(len(ids)) {
+			return identityError("部分部门不存在")
+		}
+		return nil
+	})
 }
 
 // buildDeptTree 构建部门树
@@ -270,4 +310,22 @@ func buildVisibleDeptTree(items []model.DeptItem) []model.DeptItem {
 		}
 	}
 	return roots
+}
+
+// Source-owned structure is changed by validated directory snapshots only.
+func ensureManualDeptTx(ctx context.Context, tx gdb.TX, tenant string, id int64) error {
+	var row struct {
+		Id               int64
+		IdentitySourceId int64 `json:"identity_source_id"`
+	}
+	if err := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: id}).Fields("id,identity_source_id").LockUpdate().Scan(&row); err != nil {
+		return err
+	}
+	if row.Id == 0 {
+		return identityError("部门不存在")
+	}
+	if row.IdentitySourceId != 0 {
+		return identityError("此部门由身份源同步，请在来源系统维护组织结构")
+	}
+	return nil
 }

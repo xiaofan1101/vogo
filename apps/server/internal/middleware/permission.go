@@ -100,6 +100,17 @@ var permissionRules = map[string]permissionRule{
 	"GET /admin/notification-center/deliveries":         {codes: []string{"notification:delivery:list"}},
 	"POST /admin/notification-center/deliveries/retry":  {codes: []string{"notification:delivery:retry"}},
 	"GET /admin/notification-center/sms-templates":      {codes: []string{"notification:send"}},
+	"GET /admin/identity-source/list":                   {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/detail":                 {codes: []string{"system:identity-source:list"}},
+	"POST /admin/identity-source/save":                  {codes: []string{"system:identity-source:manage"}},
+	"POST /admin/identity-source/test":                  {codes: []string{"system:identity-source:test"}},
+	"POST /admin/identity-source/preview":               {codes: []string{"system:identity-source:sync"}},
+	"POST /admin/identity-source/apply":                 {codes: []string{"system:identity-source:sync"}},
+	"GET /admin/identity-source/accounts":               {codes: []string{"system:identity-source:list"}},
+	"POST /admin/identity-source/bind":                  {codes: []string{"system:identity-source:bind"}},
+	"POST /admin/identity-source/revoke":                {codes: []string{"system:identity-source:bind"}},
+	"GET /admin/identity-source/runs":                   {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/items":                  {codes: []string{"system:identity-source:list"}},
 	"GET /admin/open-api/apis":                          {codes: []string{"open-api:api:list"}},
 	"GET /admin/open-api/groups":                        {codes: []string{"open-api:group:list", "open-api:api:list"}},
 	"GET /admin/open-api/options":                       {codes: []string{"open-api:api:manage", "open-api:token:manage"}},
@@ -500,18 +511,19 @@ func AccountGuard(r *ghttp.Request) {
 		ValidFrom          *gtime.Time `json:"valid_from"`
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		MustChangePassword bool        `json:"must_change_password"`
+		IdentitySourceId   int64       `json:"identity_source_id"`
 		SessionVersion     int64       `json:"session_version"`
 	}
 	if err := service.Tenant().WithTenantContext(r.GetCtx(), tenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, status, valid_from, valid_until, must_change_password, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
+			Fields("id, status, identity_source_id, valid_from, valid_until, must_change_password, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&row); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		return nil
+		return service.ValidateAdminIdentityTx(ctx, tx, tenantId, userId, row.IdentitySourceId)
 	}); err != nil {
-		r.SetError(gerror.NewCode(gcode.New(consts.CodeDbError, "", nil), "校验账号状态失败"))
+		r.SetError(gerror.NewCode(gcode.New(consts.CodeNotLoggedIn, "", nil), "账号或身份源状态失效，请重新登录"))
 		return
 	}
 	if row.Id == 0 {

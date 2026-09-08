@@ -62,6 +62,7 @@ type OperLogListOutput struct {
 }
 
 type DeptItem struct {
+	IdentitySourceId int64
 	AuditInfo
 	Id       int64
 	Pid      int64
@@ -474,6 +475,7 @@ type UserListInput struct {
 
 type UserItem struct {
 	AuditInfo
+	IdentitySourceId         int64
 	Id                       int64
 	Username                 string
 	RealName                 string

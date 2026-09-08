@@ -1,0 +1,370 @@
+package service
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"time"
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/directory"
+	"vogo/utility"
+)
+
+func identityHash(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+func identityNonce() (string, error) {
+	var raw [32]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw[:]), nil
+}
+
+// The caller never chooses an enterprise tenant. Resolve it from the trusted HTTP host.
+func identityPublicContext(ctx context.Context) (context.Context, error) {
+	config, err := Tenant().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: bizctx.Host(ctx)})
+	if err != nil {
+		return ctx, err
+	}
+	return bizctx.WithValues(ctx, bizctx.Values{TenantID: config.TenantId}), nil
+}
+func (s *sIdentitySource) Providers(ctx context.Context) ([]model.IdentityPublicProvider, error) {
+	ctx, err := identityPublicContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.IdentityPublicProvider{}
+	err = Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		return dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx), Status: 1}).Fields("id,name,kind").Order("id").Limit(50).Scan(&out)
+	})
+	return out, err
+}
+func publicIdentitySource(ctx context.Context, id int64) (context.Context, entity.AdminIdentitySource, directory.Config, error) {
+	var source entity.AdminIdentitySource
+	var cfg directory.Config
+	ctx, err := identityPublicContext(ctx)
+	if err != nil {
+		return ctx, source, cfg, err
+	}
+	err = Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		source, err = sourceTx(ctx, tx, id, false)
+		if err != nil {
+			return err
+		}
+		if source.Status != 1 {
+			return directory.ErrCredentials
+		}
+		cfg, err = sourceConfig(ctx, source)
+		return err
+	})
+	return ctx, source, cfg, err
+}
+func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, string, error) {
+	ctx, source, cfg, err := publicIdentitySource(ctx, id)
+	if err != nil {
+		return "", "", directory.ErrCredentials
+	}
+	if err := identityLoginRate(ctx, id, "oauth"); err != nil {
+		return "", "", err
+	}
+	state, err := identityNonce()
+	if err != nil {
+		return "", "", err
+	}
+	browser, err := identityNonce()
+	if err != nil {
+		return "", "", err
+	}
+	location, err := cfg.AuthorizationURL(state)
+	if err != nil {
+		return "", "", err
+	}
+	err = Tenant().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		current, err := sourceTx(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current.Status != 1 || current.Version != source.Version {
+			return directory.ErrCredentials
+		}
+		return identityOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Data(do.AdminIdentityTicket{Id: utility.GenID(), TenantId: source.TenantId, SourceId: id, SourceVersion: source.Version, StateHash: identityHash(state), BrowserHash: identityHash(browser), ExpiresAt: gtime.New(time.Now().Add(5 * time.Minute))}).Insert())
+	})
+	return location, browser, err
+}
+func (s *sIdentitySource) Callback(ctx context.Context, state, code, browser string) (*model.LoginOutput, error) {
+	if len(state) != 64 || len(browser) != 64 || code == "" || len(code) > 4096 {
+		return nil, directory.ErrCredentials
+	}
+	ctx, err := identityPublicContext(ctx)
+	if err != nil {
+		return nil, directory.ErrCredentials
+	}
+	var ticket entity.AdminIdentityTicket
+	err = Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var err error
+		ticket, err = consumeIdentityTicketTx(ctx, tx, state, browser)
+		return err
+	})
+	if err != nil {
+		return nil, directory.ErrCredentials
+	}
+	ctx, source, cfg, err := publicIdentitySource(ctx, ticket.SourceId)
+	if err != nil || source.Version != ticket.SourceVersion {
+		return nil, directory.ErrCredentials
+	}
+	provider, err := directory.New(cfg)
+	if err != nil {
+		return nil, directory.ErrCredentials
+	}
+	bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	user, err := provider.Exchange(bounded, code)
+	if err != nil {
+		return nil, directory.ErrCredentials
+	}
+	return completeIdentityLogin(ctx, source, cfg, user)
+}
+
+// Consumption commits before exchanging the code, so provider errors cannot make a ticket reusable.
+func consumeIdentityTicketTx(ctx context.Context, tx gdb.TX, state, browser string) (entity.AdminIdentityTicket, error) {
+	var ticket entity.AdminIdentityTicket
+	if len(state) != 64 || len(browser) != 64 {
+		return ticket, directory.ErrCredentials
+	}
+	if err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: identityHash(state), BrowserHash: identityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,source_id,source_version").LockUpdate().Scan(&ticket); err != nil {
+		return ticket, err
+	}
+	if ticket.Id == 0 {
+		return ticket, directory.ErrCredentials
+	}
+	err := identityOne(dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), Id: ticket.Id}).Delete())
+	return ticket, err
+}
+func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username, password string) (out *model.LoginOutput, err error) {
+	ctx, source, cfg, err := publicIdentitySource(ctx, id)
+	if err != nil || cfg.Kind != "ldap" {
+		return nil, directory.ErrCredentials
+	}
+	defer func() {
+		if err != nil {
+			_ = LoginLog().Record(ctx, source.TenantId, username, false, "企业身份验证失败")
+		}
+	}()
+	if err := identityLoginRate(ctx, id, username); err != nil {
+		return nil, err
+	}
+	provider, err := directory.New(cfg)
+	if err != nil {
+		return nil, directory.ErrCredentials
+	}
+	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	user, err := provider.Authenticate(bounded, username, password)
+	if err != nil {
+		return nil, directory.ErrCredentials
+	}
+	return completeIdentityLogin(ctx, source, cfg, user)
+}
+func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySource, cfg directory.Config, user directory.User) (*model.LoginOutput, error) {
+	var username string
+	var externalID int64
+	err := Tenant().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		current, err := sourceTx(ctx, tx, source.Id, true)
+		if err != nil {
+			return err
+		}
+		if current.Status != 1 || current.Version != source.Version || !user.Eligible(cfg) {
+			return directory.ErrCredentials
+		}
+		_, orgs, err := identityRowsTx(ctx, tx, current)
+		if err != nil {
+			return err
+		}
+		orgMap := map[string]int64{}
+		for _, d := range orgs {
+			if d.Status == "active" {
+				orgMap[d.ExternalId] = d.DeptId
+			}
+		}
+		mappings, err := sourceMappingsTx(ctx, tx, source.Id)
+		if err != nil {
+			return err
+		}
+		id, err := applyIdentityUserTx(ctx, tx, current, cfg, user, orgMap, mappings, current.AutoCreate)
+		if err != nil {
+			return err
+		}
+		if id == 0 {
+			return nil
+		}
+		value, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: source.TenantId, Id: id}).Fields("username").Value()
+		if err != nil {
+			return err
+		}
+		username = value.String()
+		value, err = dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: source.TenantId, SourceId: source.Id, UserId: id, Status: "active"}).Fields("id").Value()
+		if err != nil {
+			return err
+		}
+		externalID = value.Int64()
+		return nil
+	})
+	if err != nil || externalID == 0 {
+		return nil, directory.ErrCredentials
+	}
+	return Auth().Login(ctx, model.LoginInput{Username: username, TenantID: source.TenantId, ExternalIdentityID: externalID})
+}
+
+func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) ([]model.IdentityAccount, int, error) {
+	if err := identityPermission(ctx, "list"); err != nil {
+		return nil, 0, err
+	}
+	items := []model.IdentityAccount{}
+	total := 0
+	err := Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		query := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), SourceId: q.SourceId})
+		if q.Keyword != "" {
+			query = query.Where("username LIKE ? OR display_name LIKE ?", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
+		}
+		if q.Status != "" {
+			query = query.Where("status", q.Status)
+		}
+		var err error
+		total, err = query.Clone().Count()
+		if err != nil {
+			return err
+		}
+		page, size := identityPage(q)
+		return query.Fields("id,source_id,user_id,external_id,username,display_name,status,reason,verified_at,valid_until").OrderDesc("id").Page(page, size).Scan(&items)
+	})
+	return items, total, err
+}
+func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) error {
+	if err := identityPermission(ctx, "bind"); err != nil {
+		return err
+	}
+	tenant := bizctx.TenantID(ctx)
+	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		var row entity.AdminExternalIdentity
+		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("id,source_id,user_id,status").LockUpdate().Scan(&row); err != nil {
+			return err
+		}
+		if row.Id == 0 {
+			return identityError("身份记录不存在")
+		}
+		source, err := sourceTx(ctx, tx, row.SourceId, true)
+		if err != nil {
+			return err
+		}
+		if source.Status != 1 {
+			return identityError("身份源未启用")
+		}
+		if row.UserId > 0 && row.UserId != userID {
+			return identityError("该身份已关联账号，只能重新授权原账号；如需更换账号请先处理原账号")
+		}
+		var user entity.AdminUser
+		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,identity_source_id,username").LockUpdate().Scan(&user); err != nil {
+			return err
+		}
+		if user.Id == 0 || user.IdentitySourceId != 0 && user.IdentitySourceId != row.SourceId {
+			return identityError("账号不存在或已绑定其他身份源")
+		}
+		if err := checkUserDataScopeAccess(ctx, userID); err != nil {
+			return err
+		}
+		protected, err := dao.AdminRole.Ctx(ctx).TX(tx).As("r").InnerJoin("admin_user_role ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id AND ur.deleted_at IS NULL").Where("r.tenant_id", tenant).Where("ur.user_id", userID).Where("r.is_builtin", true).Count()
+		if err != nil {
+			return err
+		}
+		if protected > 0 {
+			return identityError("内置管理员账号必须保留本地登录，不能接管")
+		}
+		if err = identityOne(dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Data(do.AdminUser{IdentitySourceId: row.SourceId, LocalLoginEnabled: false, MustChangePassword: false}).Update()); err != nil {
+			return err
+		}
+		if err = identityOne(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Data(do.AdminExternalIdentity{UserId: userID, Status: "disabled", Reason: "等待目录重新验证", SourceVersion: 0, ValidUntil: gtime.Now()}).Update()); err != nil {
+			return err
+		}
+		return bumpAdminSessionVersionTx(ctx, tx, tenant, userID)
+	})
+}
+func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
+	if err := identityPermission(ctx, "bind"); err != nil {
+		return err
+	}
+	return Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		var row entity.AdminExternalIdentity
+		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), Id: id}).Fields("id,source_id,user_id").LockUpdate().Scan(&row); err != nil {
+			return err
+		}
+		if row.Id == 0 {
+			return identityError("身份记录不存在")
+		}
+		return revokeIdentityTx(ctx, tx, bizctx.TenantID(ctx), row, "revoked", "管理员撤销，必须人工重新绑定")
+	})
+}
+func (s *sIdentitySource) Runs(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncRun, int, error) {
+	if err := identityPermission(ctx, "list"); err != nil {
+		return nil, 0, err
+	}
+	items := []model.IdentitySyncRun{}
+	total := 0
+	err := Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		query := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: bizctx.TenantID(ctx), SourceId: q.SourceId})
+		var err error
+		total, err = query.Clone().Count()
+		if err != nil {
+			return err
+		}
+		page, size := identityPage(q)
+		return query.Fields("id,source_id,source_version,mode,status,error_message,created_at,finished_at,summary").OrderDesc("id").Page(page, size).Scan(&items)
+	})
+	return items, total, err
+}
+func (s *sIdentitySource) Items(ctx context.Context, q model.IdentityQuery) ([]model.IdentitySyncItem, int, error) {
+	if err := identityPermission(ctx, "list"); err != nil {
+		return nil, 0, err
+	}
+	items := []model.IdentitySyncItem{}
+	total := 0
+	err := Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		query := dao.AdminIdentitySyncItem.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncItem{TenantId: bizctx.TenantID(ctx), RunId: q.RunId})
+		var err error
+		total, err = query.Clone().Count()
+		if err != nil {
+			return err
+		}
+		page, size := identityPage(q)
+		return query.Fields("id,object_type,external_id,name,action,reason").Order("object_type,id").Page(page, size).Scan(&items)
+	})
+	return items, total, err
+}
+
+// Shared Redis counters cover all server replicas; keys contain an identity hash.
+func identityLoginRate(ctx context.Context, source int64, username string) error {
+	for _, entry := range []struct {
+		key        string
+		limit, ttl int
+	}{{"ip:" + bizctx.Current(ctx).ClientIP, 30, 60}, {"account:" + strconvIdentity(source) + ":" + username, 10, 300}} {
+		key := "vogo:identity:rate:" + identityHash(bizctx.TenantID(ctx)+":"+entry.key)
+		value, err := g.Redis().Do(ctx, "EVAL", `local n=redis.call('INCR',KEYS[1]);if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end;return n`, 1, key, entry.ttl)
+		if err != nil {
+			return identityError("登录服务暂不可用，请稍后重试")
+		}
+		if value.Int() > entry.limit {
+			return identityError("登录尝试过于频繁，请稍后重试")
+		}
+	}
+	return nil
+}

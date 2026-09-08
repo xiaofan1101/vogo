@@ -801,7 +801,11 @@ func stripApiPrefix(routePath string) string {
 
 func isPublicRoute(key string) bool {
 	switch key {
-	case "POST /admin/auth/login",
+	case "POST /admin/auth/identity/authorize",
+		"POST /admin/auth/identity/callback",
+		"POST /admin/auth/identity/password",
+		"GET /admin/auth/identity/providers",
+		"POST /admin/auth/login",
 		"POST /admin/auth/refresh":
 		return true
 	default:

@@ -557,7 +557,10 @@ useFieldAccess('system:user');
             </a-button>
             <a-button
               v-access:code="'system:user:resetPwd'"
-              :disabled="record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin"
+              :disabled="
+                (record.identitySourceId && record.identitySourceId !== '0') ||
+                (record.isPlatformSuperAdmin && !currentIsPlatformSuperAdmin)
+              "
               size="small"
               type="link"
               @click="handleResetPassword(record)"

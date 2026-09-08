@@ -3,15 +3,12 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { message, Modal } from 'ant-design-vue';
 
-import { deleteDeptApi, type DeptApi, getDeptListApi, setDeptStatusApi } from '#/api/system/dept';
+import { deleteDeptApi, type DeptApi, getDeptListApi } from '#/api/system/dept';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
-import TableBatchActions from '#/components/table-batch-actions.vue';
-import TableStatusSwitch from '#/components/table-status-switch.vue';
 import { useFieldAccess } from '#/composables/use-field-access';
-import { useTableBatchSelection } from '#/composables/use-table-batch-selection';
 import { $t } from '#/locales';
-import { createAuditColumns } from '#/utils/audit-columns';
+import { formatAuditActor } from '#/utils/audit-columns';
 import {
   completeListFilterFields,
   matchesCompleteListFilters,
@@ -20,6 +17,7 @@ import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
 
 import DeptEdit from './edit.vue';
+import DepartmentMembers from './members.vue';
 
 defineOptions({ name: 'DeptManagement' });
 
@@ -31,50 +29,38 @@ const dataSource = ref<DeptApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<DeptApi.Item | undefined>();
 
-const columns = computed(() => [
-  { dataIndex: 'name', title: $t('system.texts.departmentName'), width: 220 },
-  { dataIndex: 'leader', title: $t('system.texts.personInCharge'), width: 120 },
-  { dataIndex: 'phone', title: $t('system.texts.contactNumber'), width: 140 },
-  { dataIndex: 'email', title: $t('system.texts.email'), width: 180 },
-  {
-    dataIndex: 'status',
-    title: $t('system.texts.status'),
-    width: 80,
-  },
-  { dataIndex: 'sort', title: $t('system.texts.sortOrder'), width: 80 },
-  ...createAuditColumns(),
-  { fixed: 'right' as const, key: 'action', title: $t('system.texts.actions'), width: 160 },
-]);
-const {
-  clearSelection: clearBatchSelection,
-  handleBatchDelete,
-  handleBatchStatus,
-  loadingAction: batchLoadingAction,
-  rowSelection: batchRowSelection,
-  selectedRowKeys: batchSelectedRowKeys,
-} = useTableBatchSelection<DeptApi.Item>({
-  deleteRequest: deleteDeptApi,
-  onSuccess: loadData,
-  statusRequest: (ids, enabled) => setDeptStatusApi(ids, enabled ? 1 : 2),
-});
-
+const selectedKeys = ref<string[]>([]);
+const expandedKeys = ref<string[]>([]);
+const initialPid = ref('0');
+function flatten(nodes: DeptApi.Item[]): DeptApi.Item[] {
+  return nodes.flatMap((n) => [n, ...flatten(n.children || [])]);
+}
+const selected = computed(() =>
+  flatten(dataSource.value).find((n) => n.id === selectedKeys.value[0]),
+);
+const manual = (node: DeptApi.Item) => !node.identitySourceId || node.identitySourceId === '0';
+function addChild(node: DeptApi.Item) {
+  initialPid.value = node.id;
+  editRecord.value = undefined;
+  editOpen.value = true;
+}
 async function loadData() {
   loading.value = true;
   try {
     dataSource.value = await getDeptListApi();
+    if (!expandedKeys.value.length) expandedKeys.value = dataSource.value.map((n) => n.id);
+    if (
+      selectedKeys.value.length &&
+      !flatten(dataSource.value).some((n) => n.id === selectedKeys.value[0])
+    )
+      selectedKeys.value = [];
   } finally {
     loading.value = false;
   }
 }
 
-async function handleStatusChange(record: DeptApi.Item, checked: boolean) {
-  await setDeptStatusApi([record.id], checked ? 1 : 2);
-  record.status = checked ? 1 : 2;
-  message.success($t('system.texts.operationSuccessful'));
-  await loadData();
-}
-
 function handleAdd() {
+  initialPid.value = '0';
   editRecord.value = undefined;
   editOpen.value = true;
 }
@@ -121,7 +107,6 @@ const filteredList = computed(() =>
 );
 function handleListSearch() {
   appliedExtraFilters.value = { ...extraFilters };
-  clearBatchSelection();
   appliedListSearch.value = { ...listSearch };
 }
 function handleListReset() {
@@ -138,7 +123,6 @@ useFieldAccess('system:dept');
     :title="$t('system.texts.departmentManagement')"
     resource="system:dept"
     :fields="[{ key: 'name', title: $t('system.texts.departmentName') }]"
-    @change="clearBatchSelection"
     @restored="loadData"
   >
     <template #search>
@@ -172,63 +156,161 @@ useFieldAccess('system:dept');
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button><a-button class="ml-2" @click="handleListReset">
+          <a-button type="primary" @click="handleListSearch">{{ $t('common.search') }}</a-button>
+          <a-button class="ml-2" @click="handleListReset">
             {{ $t('listFilter.reset') }}
           </a-button>
         </a-form-item>
       </a-form>
     </template>
-    <template #actions>
-      <TableBatchActions
-        allow-delete
-        allow-status
-        delete-access-code="system:dept:delete"
-        :loading-action="batchLoadingAction"
-        :selected-count="batchSelectedRowKeys.length"
-        status-access-code="system:dept:edit"
-        @clear="clearBatchSelection"
-        @delete="handleBatchDelete"
-        @disable="handleBatchStatus(false)"
-        @enable="handleBatchStatus(true)"
-      />
-      <a-button type="primary" @click="handleAdd">
-        {{ $t('system.texts.addDepartment') }}
-      </a-button>
-    </template>
-    <div class="px-5 pb-5">
-      <a-table
-        :key="JSON.stringify(appliedListSearch)"
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="filteredList"
-        :loading="loading"
-        :pagination="false"
-        :row-selection="batchRowSelection"
-        children-column-name="children"
-        default-expand-all-rows
-        row-key="id"
-        size="middle"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.dataIndex === 'status'">
-            <TableStatusSwitch
-              v-access:code="'system:dept:edit'"
-              :checked="record.status === 1"
-              :request="(checked: boolean) => handleStatusChange(record, checked)"
-            />
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-button size="small" type="link" @click="handleEdit(record)">
+    <div class="organization-layout">
+      <aside class="organization-tree">
+        <div class="mb-3 flex items-center justify-between">
+          <strong>{{ $t('identity.departmentTree') }}</strong>
+          <a-button
+            v-access:code="'system:dept:edit'"
+            type="primary"
+            size="small"
+            @click="handleAdd"
+          >
+            {{ $t('system.texts.addDepartment') }}
+          </a-button>
+        </div>
+        <a-spin :spinning="loading">
+          <a-tree
+            v-model:selected-keys="selectedKeys"
+            v-model:expanded-keys="expandedKeys"
+            :tree-data="filteredList"
+            :field-names="{ key: 'id', title: 'name', children: 'children' }"
+            block-node
+          >
+            <template #title="node">
+              <div class="organization-node">
+                <span class="truncate" :title="node.name">{{ node.name }}</span>
+                <a-tag v-if="!manual(node)" class="ml-2" color="blue">
+                  {{ $t('identity.synced') }}
+                </a-tag>
+                <span v-else class="organization-node-actions">
+                  <a-button
+                    v-access:code="'system:dept:edit'"
+                    type="text"
+                    size="small"
+                    :aria-label="$t('identity.addChild')"
+                    @click.stop="addChild(node)"
+                  >
+                    +
+                  </a-button>
+                </span>
+              </div>
+            </template>
+          </a-tree>
+        </a-spin>
+      </aside>
+      <section class="organization-members">
+        <div class="organization-heading">
+          <div>
+            <h3>{{ selected?.name || $t('identity.allAccounts') }}</h3>
+            <p v-if="selected">{{ selected.leader }} {{ selected.phone }} {{ selected.email }}</p>
+            <a-tag v-if="selected && !manual(selected)" color="blue">
+              {{ $t('identity.sourceOwned') }}
+            </a-tag>
+          </div>
+          <a-space v-if="selected && manual(selected)">
+            <a-button v-access:code="'system:dept:edit'" @click="handleEdit(selected)">
               {{ $t('system.texts.edit') }}
             </a-button>
-            <a-button danger size="small" type="link" @click="handleDelete(record)">
+            <a-button v-access:code="'system:dept:delete'" danger @click="handleDelete(selected)">
               {{ $t('system.texts.delete') }}
             </a-button>
-          </template>
-        </template>
-      </a-table>
-
-      <DeptEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+          </a-space>
+        </div>
+        <a-descriptions v-if="selected" class="mb-4" size="small" :column="2">
+          <a-descriptions-item :label="$t('system.texts.sortOrder')">
+            {{ selected.sort }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('system.texts.status')">
+            {{ selected.status === 1 ? $t('listFilter.enabled') : $t('listFilter.disabled') }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('identity.createdBy')">
+            {{ formatAuditActor(selected.createdBy, selected.createdByName) }} ·
+            {{ selected.createdAt }}
+          </a-descriptions-item>
+          <a-descriptions-item :label="$t('identity.updatedBy')">
+            {{ formatAuditActor(selected.updatedBy, selected.updatedByName) }} ·
+            {{ selected.updatedAt }}
+          </a-descriptions-item>
+        </a-descriptions>
+        <DepartmentMembers :dept-id="selected?.id" />
+      </section>
+      <DeptEdit
+        v-model:open="editOpen"
+        :record="editRecord"
+        :initial-pid="initialPid"
+        @success="handleSuccess"
+      />
     </div>
   </BusinessDataView>
 </template>
+
+<style scoped>
+.organization-layout {
+  display: grid;
+  grid-template-columns: clamp(220px, 20vw, 300px) minmax(0, 1fr);
+  gap: 24px;
+  min-height: 65vh;
+  padding: 0 20px 20px;
+}
+
+.organization-tree {
+  max-height: 75vh;
+  padding-right: 20px;
+  overflow: auto;
+  border-right: 1px solid var(--ant-color-border-secondary);
+}
+
+.organization-members {
+  min-width: 0;
+}
+
+.organization-heading {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.organization-heading h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.organization-heading p {
+  margin-top: 8px;
+  color: var(--ant-color-text-secondary);
+}
+
+.organization-node {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.organization-node-actions {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .organization-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .organization-tree {
+    max-height: 280px;
+    padding-bottom: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ant-color-border-secondary);
+  }
+}
+</style>

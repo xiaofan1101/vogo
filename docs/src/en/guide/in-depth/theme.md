@@ -2,6 +2,8 @@
 
 The framework is built on [shadcn-vue](https://www.shadcn-vue.com/themes.html) and [tailwindcss](https://tailwindcss.com/), offering a rich theme configuration. You can easily switch between various themes through simple configuration to meet personalized needs. You can choose to use CSS variables or Tailwind CSS utility classes for theme settings.
 
+The default theme mode is `auto` (follow system). On first use, the app follows the system's light or dark appearance and responds to system theme changes. Saved user preferences take precedence over defaults; select the system theme in preferences, or reset preferences to restore the project's defaults.
+
 ## CSS Variables
 
 The project follows the theme configuration of [shadcn-vue](https://www.shadcn-vue.com/themes.html), for example:

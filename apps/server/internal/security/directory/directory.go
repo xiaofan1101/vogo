@@ -1,0 +1,237 @@
+// Package directory implements read-only enterprise authentication and directory adapters.
+// It never persists credentials, grants application roles or writes to an upstream directory.
+package directory
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+var ErrCredentials = errors.New("企业账号验证失败")
+var ErrUnavailable = errors.New("企业身份源暂时不可用，请联系管理员")
+var ErrIncomplete = errors.New("组织目录读取不完整，未应用本次同步")
+
+const MaxObjects = 20000
+
+type Config struct {
+	Kind          string   `json:"kind"`
+	AppID         string   `json:"appId"`
+	Secret        string   `json:"secret"`
+	CorpID        string   `json:"corpId"`
+	AgentID       string   `json:"agentId"`
+	RedirectURL   string   `json:"redirectUrl"`
+	LDAPURL       string   `json:"ldapUrl"`
+	TLSMode       string   `json:"tlsMode"`
+	CAPEM         string   `json:"caPem"`
+	BindDN        string   `json:"bindDn"`
+	UserBase      string   `json:"userBase"`
+	UserFilter    string   `json:"userFilter"`
+	UserQuery     string   `json:"userQuery"`
+	DeptBase      string   `json:"deptBase"`
+	GroupBase     string   `json:"groupBase"`
+	Flavor        string   `json:"flavor"`
+	IDAttr        string   `json:"idAttr"`
+	LoginAttr     string   `json:"loginAttr"`
+	NameAttr      string   `json:"nameAttr"`
+	EmailAttr     string   `json:"emailAttr"`
+	PhoneAttr     string   `json:"phoneAttr"`
+	DisabledAttr  string   `json:"disabledAttr"`
+	DisabledValue string   `json:"disabledValue"`
+	RootIDs       []string `json:"rootIds"`
+	AllowedGroups []string `json:"allowedGroups"`
+}
+
+type Department struct {
+	ID       string `json:"id"`
+	ParentID string `json:"parentId"`
+	Name     string `json:"name"`
+	Sort     int    `json:"sort"`
+}
+type User struct {
+	ID            string          `json:"id"`
+	Username      string          `json:"username"`
+	Name          string          `json:"name"`
+	Email         string          `json:"email"`
+	Phone         string          `json:"phone"`
+	DN            string          `json:"dn,omitempty"`
+	Active        bool            `json:"active"`
+	DepartmentIDs []string        `json:"departmentIds"`
+	Groups        []string        `json:"groups"`
+	ProfileFields map[string]bool `json:"profileFields,omitempty"`
+}
+type Snapshot struct {
+	Departments []Department `json:"departments"`
+	Users       []User       `json:"users"`
+}
+
+type Provider interface {
+	Snapshot(context.Context) (Snapshot, error)
+	User(context.Context, string) (User, error)
+	Authenticate(context.Context, string, string) (User, error)
+	Exchange(context.Context, string) (User, error)
+}
+
+func New(cfg Config) (Provider, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	if cfg.Kind == "ldap" {
+		return newLDAP(cfg), nil
+	}
+	return newCloud(cfg), nil
+}
+
+func (c Config) Validate() error {
+	switch c.Kind {
+	case "ldap":
+		u, e := url.Parse(c.LDAPURL)
+		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
+			return errors.New("LDAP 地址无效")
+		}
+		if u.Scheme != "ldaps" && (u.Scheme != "ldap" || c.TLSMode != "starttls") {
+			return errors.New("LDAP 必须使用 LDAPS 或 StartTLS")
+		}
+		if c.BindDN == "" || c.Secret == "" || c.UserBase == "" || c.IDAttr == "" || c.LoginAttr == "" {
+			return errors.New("请填写目录服务账号、查询范围和身份属性")
+		}
+		if strings.Count(c.UserFilter, "{username}") != 1 {
+			return errors.New("登录过滤器必须包含一个 {username} 占位符")
+		}
+		attribute := regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9;-]*$`)
+		for _, name := range []string{c.IDAttr, c.LoginAttr, c.NameAttr, c.EmailAttr, c.PhoneAttr, c.DisabledAttr} {
+			if name != "" && !attribute.MatchString(name) {
+				return errors.New("目录属性名无效")
+			}
+		}
+		if c.Flavor != "ad" && c.Flavor != "openldap" {
+			return errors.New("请选择 AD 或 OpenLDAP 类型")
+		}
+		if c.Flavor == "openldap" && (c.DisabledAttr == "" || c.DisabledValue == "") {
+			return errors.New("OpenLDAP 需要配置可读取的停用属性")
+		}
+	case "wecom", "feishu", "lark", "dingtalk":
+		if (c.Kind != "wecom" && c.AppID == "") || c.Secret == "" {
+			return errors.New("请填写企业应用标识和密钥")
+		}
+		if (c.Kind == "wecom" || c.Kind == "dingtalk") && c.CorpID == "" {
+			return errors.New("请填写企业标识")
+		}
+		if c.Kind == "wecom" && c.AgentID == "" {
+			return errors.New("请填写企业微信应用 Agent ID")
+		}
+		u, e := url.Parse(c.RedirectURL)
+		if e != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || !strings.HasSuffix(u.Path, "/auth/identity-callback") {
+			return errors.New("回调地址必须是本站的 /auth/identity-callback 页面")
+		}
+		if u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")) {
+			return errors.New("登录回调地址必须使用 HTTPS")
+		}
+	default:
+		return errors.New("不支持的身份源类型")
+	}
+	return nil
+}
+
+func (c Config) AuthorizationURL(state string) (string, error) {
+	q := url.Values{"redirect_uri": {c.RedirectURL}, "state": {state}}
+	switch c.Kind {
+	case "feishu", "lark":
+		q.Set("client_id", c.AppID)
+		q.Set("response_type", "code")
+		host := "accounts.feishu.cn"
+		if c.Kind == "lark" {
+			host = "accounts.larksuite.com"
+		}
+		return "https://" + host + "/open-apis/authen/v1/authorize?" + q.Encode(), nil
+	case "dingtalk":
+		q.Set("client_id", c.AppID)
+		q.Set("response_type", "code")
+		q.Set("scope", "openid")
+		q.Set("prompt", "consent")
+		q.Set("corpId", c.CorpID)
+		return "https://login.dingtalk.com/oauth2/auth?" + q.Encode(), nil
+	case "wecom":
+		q.Set("appid", c.CorpID)
+		q.Set("agentid", c.AgentID)
+		return "https://open.work.weixin.qq.com/wwopen/sso/qrConnect?" + q.Encode(), nil
+	default:
+		return "", errors.New("该身份源不使用授权跳转登录")
+	}
+}
+
+func (s Snapshot) Validate() error {
+	if len(s.Departments)+len(s.Users) > MaxObjects {
+		return ErrIncomplete
+	}
+	depts := map[string]Department{}
+	for _, d := range s.Departments {
+		if d.ID == "" || d.Name == "" || len(d.ID) > 512 || len([]rune(d.Name)) > 64 {
+			return ErrIncomplete
+		}
+		if _, ok := depts[d.ID]; ok {
+			return ErrIncomplete
+		}
+		depts[d.ID] = d
+	}
+	for _, d := range s.Departments {
+		seen := map[string]bool{}
+		id := d.ID
+		for id != "" {
+			if seen[id] || len(seen) > 64 {
+				return ErrIncomplete
+			}
+			seen[id] = true
+			current, ok := depts[id]
+			if !ok {
+				return ErrIncomplete
+			}
+			id = current.ParentID
+		}
+	}
+	users := map[string]bool{}
+	for _, u := range s.Users {
+		if u.Validate() != nil || users[u.ID] {
+			return ErrIncomplete
+		}
+		users[u.ID] = true
+		for _, id := range u.DepartmentIDs {
+			if _, ok := depts[id]; !ok {
+				return fmt.Errorf("%w：成员引用不可见部门", ErrIncomplete)
+			}
+		}
+	}
+	return nil
+}
+
+func (u User) Validate() error {
+	if u.ID == "" || u.Username == "" || len(u.ID) > 512 || len([]rune(u.Username)) > 64 || len([]rune(u.Name)) > 64 || len([]rune(u.Email)) > 128 || len([]rune(u.Phone)) > 20 {
+		return ErrIncomplete
+	}
+	return nil
+}
+
+func (u User) Eligible(c Config) bool {
+	if !u.Active {
+		return false
+	}
+	if len(c.AllowedGroups) == 0 {
+		return true
+	}
+	for _, a := range c.AllowedGroups {
+		for _, g := range u.Groups {
+			if u.sameGroup(a, g) {
+				return true
+			}
+		}
+		for _, d := range u.DepartmentIDs {
+			if a == "dept:"+d {
+				return true
+			}
+		}
+	}
+	return false
+}

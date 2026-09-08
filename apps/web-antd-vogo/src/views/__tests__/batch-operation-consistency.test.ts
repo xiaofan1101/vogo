@@ -47,7 +47,6 @@ describe('table batch operation consistency', () => {
       'views/system/attachment/index.vue',
       'views/system/cron/index.vue',
       'views/system/cron/log-drawer.vue',
-      'views/system/dept/index.vue',
       'views/system/dict/data.vue',
       'views/system/dict/index.vue',
       'views/system/login-log/index.vue',
@@ -70,7 +69,7 @@ describe('table batch operation consistency', () => {
     }
   });
 
-  it('does not expose generic batch actions on readonly, detail, or state-machine tables', () => {
+  it('does not expose generic batch actions on trees, readonly, detail, or state-machine tables', () => {
     for (const path of [
       'views/agent-manager/diagnostics/index.vue',
       'views/config-center/releases/index.vue',
@@ -84,6 +83,8 @@ describe('table batch operation consistency', () => {
       'views/monitor/request/index.vue',
       'views/monitor/server/index.vue',
       'views/notification-center/sms-log.vue',
+      'views/system/dept/index.vue',
+      'views/system/dept/members.vue',
       'views/system/export-task/index.vue',
       'views/system/migration/index.vue',
       'views/system/queue/index.vue',

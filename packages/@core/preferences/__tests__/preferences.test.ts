@@ -7,21 +7,6 @@ describe('preferences', () => {
   let PreferenceManager: typeof import('../src/preferences').PreferenceManager;
   let preferenceManager: InstanceType<typeof import('../src/preferences').PreferenceManager>;
 
-  // 模拟 window.matchMedia 方法
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn().mockImplementation((query) => ({
-      addEventListener: vi.fn(),
-      addListener: vi.fn(), // Deprecated
-      dispatchEvent: vi.fn(),
-      matches: query === '(prefers-color-scheme: dark)',
-      media: query,
-      onchange: null,
-      removeEventListener: vi.fn(),
-      removeListener: vi.fn(), // Deprecated
-    })),
-  );
-
   vi.stubGlobal('localStorage', {
     clear: vi.fn(),
     getItem: vi.fn(() => null),
@@ -45,6 +30,19 @@ describe('preferences', () => {
   });
 
   beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query) => ({
+        addEventListener: vi.fn(),
+        addListener: vi.fn(), // Deprecated
+        dispatchEvent: vi.fn(),
+        matches: query === '(prefers-color-scheme: dark)',
+        media: query,
+        onchange: null,
+        removeEventListener: vi.fn(),
+        removeListener: vi.fn(), // Deprecated
+      })),
+    );
     vi.mocked(localStorage.getItem).mockImplementation(() => null);
     vi.mocked(localStorage.removeItem).mockReset();
     vi.mocked(localStorage.setItem).mockReset();
@@ -95,7 +93,7 @@ describe('preferences', () => {
   });
 
   it.each([false, true])(
-    'follows system changes in auto mode (initial dark: %s)',
+    'follows system changes by default (initial dark: %s)',
     async (initialDark) => {
       let systemDark = initialDark;
       const systemEvents = new EventTarget();
@@ -117,7 +115,6 @@ describe('preferences', () => {
       try {
         await preferenceManager.initPreferences({
           namespace: `system-theme-${initialDark}`,
-          overrides: { theme: { mode: 'auto' } },
         });
         expect(document.documentElement.classList.contains('dark')).toBe(initialDark);
 

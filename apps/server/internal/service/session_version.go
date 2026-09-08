@@ -23,10 +23,11 @@ type sessionVersionRow struct {
 }
 
 type adminCSVExportActorRow struct {
-	Id         int64       `json:"id"`
-	Status     int         `json:"status"`
-	ValidFrom  *gtime.Time `json:"valid_from"`
-	ValidUntil *gtime.Time `json:"valid_until"`
+	IdentitySourceId int64       `json:"identity_source_id"`
+	Id               int64       `json:"id"`
+	Status           int         `json:"status"`
+	ValidFrom        *gtime.Time `json:"valid_from"`
+	ValidUntil       *gtime.Time `json:"valid_until"`
 }
 
 func ensureAdminSessionVersionTx(ctx context.Context, tx gdb.TX, tenantId string, userId int64) (int64, error) {
@@ -112,7 +113,7 @@ func validateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 
 	var actor adminCSVExportActorRow
 	if err := dao.AdminUser.Ctx(ctx).TX(tx).
-		Fields("id, status, valid_from, valid_until").
+		Fields("id, status, identity_source_id, valid_from, valid_until").
 		Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 		Scan(&actor); err != nil && !isNoRowsError(err) {
 		return gerror.Wrap(err, "复核 CSV 导出账号失败")
@@ -130,6 +131,9 @@ func validateAdminCSVExportActorTx(ctx context.Context, tx gdb.TX, tenantId stri
 		   AND principal_id = $3
 	`, tenantId, sessionPrincipalAdmin, userId).Scan(&session); err != nil && !isNoRowsError(err) {
 		return gerror.Wrap(err, "复核 CSV 导出会话版本失败")
+	}
+	if err := ValidateAdminIdentityTx(ctx, tx, tenantId, userId, actor.IdentitySourceId); err != nil {
+		return err
 	}
 	effectiveStatus := AccountEffectiveStatusAt(time.Now(), actor.Status, actor.ValidFrom, actor.ValidUntil)
 	return validateAdminCSVExportActorState(actor.Id, session.Version, expectedVersion, effectiveStatus)

@@ -85,6 +85,8 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 		Status             int         `json:"status"`
 		TenantId           string      `json:"tenant_id"`
 		MustChangePassword bool        `json:"must_change_password"`
+		LocalLoginEnabled  bool        `json:"local_login_enabled"`
+		IdentitySourceId   int64       `json:"identity_source_id"`
 		ValidFrom          *gtime.Time `json:"valid_from"`
 		ValidUntil         *gtime.Time `json:"valid_until"`
 		LockedUntil        *gtime.Time `json:"locked_until"`
@@ -93,7 +95,7 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, password, real_name, avatar, status, tenant_id, must_change_password, valid_from, valid_until, locked_until").
+			Fields("id, username, password, real_name, avatar, status, tenant_id, local_login_enabled, identity_source_id, must_change_password, valid_from, valid_until, locked_until").
 			Where(do.AdminUser{Username: in.Username, TenantId: tenantId}).
 			LockUpdate().
 			Scan(&user)
@@ -112,10 +114,27 @@ func (s *sAuth) Login(ctx context.Context, in model.LoginInput) (res *model.Logi
 			return gerror.NewCode(gcode.New(consts.CodeNoPermission, "", nil), "登录失败次数过多，账号已临时锁定")
 		}
 
-		if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
-			passwordFailed = true
-			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
+		if in.ExternalIdentityID > 0 {
+			count, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenantId, Id: in.ExternalIdentityID, UserId: user.Id, SourceId: user.IdentitySourceId, Status: "active"}).Count()
+			if err != nil {
+				return err
+			}
+			if count != 1 || user.IdentitySourceId == 0 {
+				return authSessionExpiredError()
+			}
+		} else {
+			if !user.LocalLoginEnabled || user.IdentitySourceId != 0 {
+				return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "请使用账号所属的企业身份源登录")
+			}
+			if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(in.Password)); err != nil {
+				passwordFailed = true
+				return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "用户名或密码错误")
+			}
 		}
+		if err := ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId); err != nil {
+			return err
+		}
+
 		sessionVersion, err := ensureAdminSessionVersionTx(ctx, tx, user.TenantId, user.Id)
 		if err != nil {
 			return gerror.Wrap(err, "读取账号会话版本失败")
@@ -232,12 +251,13 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	}
 
 	var user struct {
-		Id             int64       `json:"id"`
-		Username       string      `json:"username"`
-		Status         int         `json:"status"`
-		ValidFrom      *gtime.Time `json:"valid_from"`
-		ValidUntil     *gtime.Time `json:"valid_until"`
-		SessionVersion int64       `json:"session_version"`
+		Id               int64       `json:"id"`
+		Username         string      `json:"username"`
+		Status           int         `json:"status"`
+		ValidFrom        *gtime.Time `json:"valid_from"`
+		ValidUntil       *gtime.Time `json:"valid_until"`
+		SessionVersion   int64       `json:"session_version"`
+		IdentitySourceId int64       `json:"identity_source_id"`
 	}
 
 	var (
@@ -246,7 +266,7 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 	)
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
 		err = dao.AdminUser.Ctx(ctx).TX(tx).
-			Fields("id, username, status, valid_from, valid_until, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
+			Fields("id, username, status, identity_source_id, valid_from, valid_until, COALESCE((SELECT version FROM auth_session_version WHERE tenant_id = admin_user.tenant_id AND principal_type = 'admin' AND principal_id = admin_user.id), 0) AS session_version").
 			Where(do.AdminUser{Id: userId, TenantId: tenantId}).
 			Scan(&user)
 		if err != nil && !isNoRowsError(err) {
@@ -264,6 +284,9 @@ func (s *sAuth) RefreshToken(ctx context.Context, refreshTokenStr string) (strin
 			return authSessionExpiredError()
 		}
 
+		if err := ValidateAdminIdentityTx(ctx, tx, tenantId, user.Id, user.IdentitySourceId); err != nil {
+			return err
+		}
 		refreshRoleIds, roleErr := roleIdsForUserTx(ctx, tx, tenantId, user.Id)
 		if roleErr != nil {
 			return roleErr

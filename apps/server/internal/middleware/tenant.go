@@ -143,6 +143,7 @@ func shouldUseTenantTransaction(method, path string) bool {
 		"POST /admin/user/edit",
 		"POST /admin/user/delete",
 		"POST /admin/user/status",
+		"POST /admin/identity-source/test",
 		"POST /admin/user/reset-password",
 		"POST /admin/user/change-password",
 		"POST /admin/user/import",

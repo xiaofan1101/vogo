@@ -9,6 +9,7 @@ import { $t } from '#/locales';
 defineOptions({ name: 'DeptEdit' });
 
 const props = defineProps<{
+  initialPid?: string;
   record?: DeptApi.Item;
 }>();
 
@@ -23,7 +24,7 @@ const deptTree = ref<TreeSelectProps['treeData']>([]);
 const formRef = ref();
 const formState = ref<DeptApi.EditParams>({
   name: '',
-  pid: '0',
+  pid: props.initialPid || '0',
   leader: '',
   phone: '',
   email: '',
@@ -40,6 +41,7 @@ const rules = computed(() => ({
 function buildTreeData(list: DeptApi.Item[]): TreeSelectProps['treeData'] {
   return list.map((item) => ({
     children: item.children ? buildTreeData(item.children) : [],
+    disabled: Boolean(item.identitySourceId && item.identitySourceId !== '0'),
     title: item.name,
     value: item.id,
   }));
@@ -74,7 +76,7 @@ watch(open, async (val) => {
           leader: '',
           name: '',
           phone: '',
-          pid: '0',
+          pid: props.initialPid || '0',
           remark: '',
           sort: 0,
           status: 1,

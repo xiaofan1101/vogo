@@ -2,7 +2,7 @@ import type { AuditInfo } from '#/api/core/audit';
 
 import { $t } from '#/locales';
 
-function formatAuditActor(id: string, name: string): string {
+export function formatAuditActor(id: string, name: string): string {
   if (name) return name;
   if (!id || id === '0') return $t('operations.common.systemUser');
   return `#${id}`;

@@ -1,13 +1,14 @@
 package model
 
 type CurrentUserProfile struct {
-	UserId   int64
-	Username string
-	RealName string
-	Avatar   string
-	Email    string
-	Phone    string
-	Gender   int
+	IdentitySourceId int64
+	UserId           int64
+	Username         string
+	RealName         string
+	Avatar           string
+	Email            string
+	Phone            string
+	Gender           int
 }
 
 type UpdateCurrentUserProfileInput struct {

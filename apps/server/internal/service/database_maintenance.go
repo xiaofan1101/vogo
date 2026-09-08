@@ -572,6 +572,11 @@ var tenantSoftDeleteTables = map[string]bool{
 // Every relation not listed here is a strong relation and requires an active parent when that
 // parent supports soft deletion. Physical parent loss is still reported for both relation kinds.
 var tenantHistoricalReferences = map[string]bool{
+	"admin_external_identity.user_id":                true,
+	"admin_identity_org_unit.dept_id":                true,
+	"admin_identity_mapping.role_id":                 true,
+	"admin_identity_role_grant.role_id":              true,
+	"admin_identity_role_grant.user_id":              true,
 	"admin_notice_recipient.user_id":                 true,
 	"agent_diagnostic_sample.node_id":                true,
 	"agent_diagnostic_sample.runtime_environment_id": true,

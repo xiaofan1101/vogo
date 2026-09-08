@@ -2,6 +2,8 @@
 
 框架基于 [shadcn-vue](https://www.shadcn-vue.com/themes.html) 和 [tailwindcss](https://tailwindcss.com/) 构建，提供了丰富的主题配置，可以通过简单的配置实现各种主题切换，满足个性化需求。您可以选择使用 CSS 变量或 Tailwind CSS 实用程序类进行主题设置。
 
+默认主题模式为 `auto`（跟随系统），首次使用会根据系统外观显示浅色或深色，并自动响应系统主题变化。已保存的用户主题偏好优先于默认值；可以在偏好设置中选择跟随系统，或重置偏好设置以恢复项目默认值。
+
 ## Css 变量
 
 项目遵循 [shadcn-vue](https://www.shadcn-vue.com/themes.html) 的主题配置，示例：

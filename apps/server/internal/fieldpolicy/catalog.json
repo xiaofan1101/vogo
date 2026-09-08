@@ -2,6 +2,7 @@
   "exclusions": {
     "GET /admin/auth/codes": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/auth/field-access": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/auth/identity/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/deleted-data/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/definitions": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/definitions/detail": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -11,6 +12,11 @@
     "GET /admin/flow-center/instances/detail": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/runtime": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/identity-source/accounts": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/identity-source/detail": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/identity-source/items": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/identity-source/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/identity-source/runs": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/menu/all": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/notification-center/channel-options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/notification-center/channels": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -35,6 +41,9 @@
     "GET /admin/user/info": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/user/notification-preferences": "dedicated infrastructure or aggregate endpoint",
     "GET /admin/user/profile": "dedicated infrastructure or aggregate endpoint",
+    "POST /admin/auth/identity/authorize": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/auth/identity/callback": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/auth/identity/password": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/login": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/logout": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/auth/refresh": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -47,6 +56,12 @@
     "POST /admin/flow-center/instances/action": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/instances/start": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/flow-center/runtime/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/apply": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/bind": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/revoke": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/identity-source/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/monitor/alert-rules/test-channel": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/simulate": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -209,6 +224,54 @@
       ],
       "owner": "system:dept",
       "table": "admin_dept"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_external_identity"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_mapping"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_org_unit"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_role_grant"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_source"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_sync_item"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_sync_run"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "admin_identity_ticket"
     },
     {
       "classification": "resource",
@@ -2956,6 +3019,20 @@
         },
         {
           "allowedModes": [],
+          "code": "identitySourceId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "authority",
+          "group": "fixed",
+          "name": "企业身份源",
+          "nameEn": "Identity source id",
+          "output": true,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
           "code": "isLocked",
           "column": "",
           "columnPath": [],
@@ -4195,6 +4272,20 @@
           "name": "记录 ID",
           "nameEn": "Id",
           "output": false,
+          "sensitive": false,
+          "writable": false
+        },
+        {
+          "allowedModes": [],
+          "code": "identitySourceId",
+          "column": "",
+          "columnPath": [],
+          "defaultMode": "readonly",
+          "fixedReason": "authority",
+          "group": "fixed",
+          "name": "企业身份源",
+          "nameEn": "Identity source id",
+          "output": true,
           "sensitive": false,
           "writable": false
         },
@@ -30930,6 +31021,7 @@
         "[].createdBy": "system:dept.createdBy",
         "[].createdByName": "system:dept.createdByName",
         "[].email": "system:dept.email",
+        "[].identitySourceId": "system:dept.identitySourceId",
         "[].leader": "system:dept.leader",
         "[].name": "system:dept.name",
         "[].phone": "system:dept.phone",
@@ -32714,6 +32806,7 @@
         "items[].deptScopeIds": "system:user.deptScopeIds",
         "items[].email": "system:user.email",
         "items[].gender": "system:user.gender",
+        "items[].identitySourceId": "system:user.identitySourceId",
         "items[].isLastPlatformSuperAdmin": "system:user.isLastPlatformSuperAdmin",
         "items[].isLocked": "system:user.isLocked",
         "items[].lockedUntil": "system:user.lockedUntil",

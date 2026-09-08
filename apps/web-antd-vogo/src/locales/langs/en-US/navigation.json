@@ -331,5 +331,6 @@
   "NotificationInbox": "My notifications",
   "NotificationTemplates": "General templates",
   "NotificationTemplateCenter": "Message templates",
-  "NotificationDeliveryCenter": "Delivery history"
+  "NotificationDeliveryCenter": "Delivery history",
+  "IdentitySourceManagement": "Identity sources"
 }

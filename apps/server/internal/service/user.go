@@ -23,6 +23,7 @@ import (
 	"vogo/internal/listfilter"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/identityaccess"
 	"vogo/internal/security/safelog"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
@@ -40,7 +41,7 @@ func User() *sUser {
 func (s *sUser) GetCurrentProfile(ctx context.Context) (*model.CurrentUserProfile, error) {
 	profile := &model.CurrentUserProfile{}
 	if err := dao.AdminUser.Ctx(ctx).
-		Fields("id AS user_id, username, real_name, avatar, email, phone, gender").
+		Fields("id AS user_id, username, real_name, avatar, email, phone, gender, identity_source_id").
 		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
 		Scan(profile); err != nil && !isNoRowsError(err) {
 		return nil, err
@@ -55,18 +56,23 @@ func (s *sUser) UpdateCurrentProfile(ctx context.Context, input model.UpdateCurr
 	if err := validateOptionalPhone(input.Phone); err != nil {
 		return err
 	}
-	_, err := dao.AdminUser.Ctx(ctx).
-		Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
-		Data(do.AdminUser{
-			RealName:  strings.TrimSpace(input.RealName),
-			Avatar:    strings.TrimSpace(input.Avatar),
-			Email:     strings.TrimSpace(input.Email),
-			Phone:     strings.TrimSpace(input.Phone),
-			Gender:    input.Gender,
-			UpdatedBy: userIdFromContext(ctx),
-		}).
-		Update()
-	return err
+	return Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureDirectoryProfileTx(ctx, tx, tenantIdFromContext(ctx), userIdFromContext(ctx), strings.TrimSpace(input.RealName), strings.TrimSpace(input.Email), strings.TrimSpace(input.Phone), nil); err != nil {
+			return err
+		}
+		_, err := dao.AdminUser.Ctx(ctx).TX(tx).
+			Where(do.AdminUser{Id: userIdFromContext(ctx), TenantId: tenantIdFromContext(ctx)}).
+			Data(do.AdminUser{
+				RealName:  strings.TrimSpace(input.RealName),
+				Avatar:    strings.TrimSpace(input.Avatar),
+				Email:     strings.TrimSpace(input.Email),
+				Phone:     strings.TrimSpace(input.Phone),
+				Gender:    input.Gender,
+				UpdatedBy: userIdFromContext(ctx),
+			}).
+			Update()
+		return err
+	})
 }
 
 func (s *sUser) GetNotificationPreferences(ctx context.Context) (model.NotificationPreferences, error) {
@@ -224,7 +230,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 			model = model.Where(fieldpolicy.KeywordSQL(ctx, "u.email ILIKE ?"), "%"+strings.TrimSpace(req.Email)+"%")
 		}
 		if req.RoleId > 0 {
-			roles := dao.AdminUserRole.Ctx(ctx).TX(tx).As("ur").Fields("ur.user_id").
+			roles := tx.Model(identityaccess.Roles+" ur").Ctx(ctx).Unscoped().Fields("ur.user_id").
 				InnerJoin("admin_role role_filter", "role_filter.id = ur.role_id AND role_filter.tenant_id = ur.tenant_id AND role_filter.deleted_at IS NULL").
 				Where("ur.tenant_id", tenantId).Where("ur.role_id", req.RoleId)
 			model = model.WhereIn("u.id", roles)
@@ -251,26 +257,27 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 	offset := (req.Page - 1) * req.PageSize
 	type userRow struct {
 		model.AuditInfo
-		Id          int64       `json:"id"`
-		Username    string      `json:"username"`
-		RealName    string      `json:"real_name"`
-		Avatar      string      `json:"avatar"`
-		Email       string      `json:"email"`
-		Phone       string      `json:"phone"`
-		Gender      int         `json:"gender"`
-		DeptId      int64       `json:"dept_id"`
-		DeptName    string      `json:"dept_name"`
-		PostIds     string      `json:"post_ids"`
-		ValidFrom   *gtime.Time `json:"valid_from"`
-		ValidUntil  *gtime.Time `json:"valid_until"`
-		LockedUntil *gtime.Time `json:"locked_until"`
-		Status      int         `json:"status"`
-		Sort        int         `json:"sort"`
-		Remark      string      `json:"remark"`
+		Id               int64       `json:"id"`
+		Username         string      `json:"username"`
+		RealName         string      `json:"real_name"`
+		Avatar           string      `json:"avatar"`
+		Email            string      `json:"email"`
+		Phone            string      `json:"phone"`
+		Gender           int         `json:"gender"`
+		IdentitySourceId int64       `json:"identity_source_id"`
+		DeptId           int64       `json:"dept_id"`
+		DeptName         string      `json:"dept_name"`
+		PostIds          string      `json:"post_ids"`
+		ValidFrom        *gtime.Time `json:"valid_from"`
+		ValidUntil       *gtime.Time `json:"valid_until"`
+		LockedUntil      *gtime.Time `json:"locked_until"`
+		Status           int         `json:"status"`
+		Sort             int         `json:"sort"`
+		Remark           string      `json:"remark"`
 	}
 	var items []userRow
 	if err := buildModel().
-		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name").
+		Fields("u.id, u.username, u.real_name, u.avatar, u.email, u.phone, u.gender, u.identity_source_id, u.dept_id, u.post_ids, u.valid_from, u.valid_until, u.locked_until, u.status, u.sort, u.remark, u.created_by, u.updated_by, u.created_at, u.updated_at, COALESCE(d.name, '') as dept_name").
 		Order("u.sort ASC, u.id ASC").
 		Limit(offset, req.PageSize).
 		Scan(&items); err != nil {
@@ -318,6 +325,7 @@ func (s *sUser) listTx(ctx context.Context, tx gdb.TX, tenantId string, req *mod
 		result = append(result, model.UserItem{
 			AuditInfo:                item.AuditInfo,
 			Id:                       item.Id,
+			IdentitySourceId:         item.IdentitySourceId,
 			Username:                 item.Username,
 			RealName:                 item.RealName,
 			Avatar:                   item.Avatar,
@@ -571,6 +579,12 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
+			if err := ensureDirectoryProfileTx(ctx, tx, tenantId, req.Id, req.RealName, req.Email, req.Phone, &req.DeptId); err != nil {
+				return err
+			}
+			if err := ensureDirectoryRolesTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
+				return err
+			}
 			var currentAccess struct {
 				Id         int64       `json:"id"`
 				Username   string      `json:"username"`
@@ -667,6 +681,9 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			}
 
 			if req.Password != "" {
+				if err := ensureLocalCredentialTx(ctx, tx, tenantId, req.Id); err != nil {
+					return err
+				}
 				mustChangePassword := Config().RuntimeBoolForTenantTx(ctx, tx, tenantId, "security.password.forceChangeOnReset", "", true)
 				if _, err = dao.AdminUser.Ctx(ctx).TX(tx).
 					Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
@@ -1079,6 +1096,9 @@ func (s *sUser) Delete(ctx context.Context, ids []int64) error {
 				Delete(); err != nil {
 				return err
 			}
+			if err := revokeUserIdentitiesTx(ctx, tx, tenantId, id, false); err != nil {
+				return err
+			}
 			if err := softDeletePermissionRelationsTx(ctx, tx, tenantId, "admin_user", id, userId, batchID); err != nil {
 				return err
 			}
@@ -1183,6 +1203,9 @@ func (s *sUser) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureLocalCredentialTx(ctx, tx, tenantId, id); err != nil {
+			return err
+		}
 		if err := checkUserDataScopeAccess(ctx, id); err != nil {
 			return err
 		}
@@ -1328,6 +1351,9 @@ func (s *sUser) ChangePassword(ctx context.Context, oldPassword, newPassword str
 		return err
 	}
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := ensureLocalCredentialTx(ctx, tx, tenantId, userId); err != nil {
+			return err
+		}
 		var user struct {
 			Id       int64  `json:"id"`
 			Password string `json:"password"`

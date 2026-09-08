@@ -4,6 +4,7 @@ import { requestClient } from '#/api/request';
 
 export namespace DeptApi {
   export interface Item extends AuditInfo {
+    identitySourceId?: string;
     id: string;
     pid: string;
     name: string;

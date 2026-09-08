@@ -52,6 +52,7 @@ type UserListRes struct {
 // UserItem 用户项
 type UserItem struct {
 	AuditInfo
+	IdentitySourceId         int64       `json:"identitySourceId,string"`
 	Id                       int64       `json:"id,string"`
 	Username                 string      `json:"username"`
 	RealName                 string      `json:"realName"`
@@ -174,13 +175,14 @@ type UserProfileReq struct {
 }
 
 type UserProfileRes struct {
-	UserId   int64  `json:"userId,string"`
-	Username string `json:"username"`
-	RealName string `json:"realName"`
-	Avatar   string `json:"avatar"`
-	Email    string `json:"email"`
-	Phone    string `json:"phone"`
-	Gender   int    `json:"gender"`
+	IdentitySourceId int64  `json:"identitySourceId,string"`
+	UserId           int64  `json:"userId,string"`
+	Username         string `json:"username"`
+	RealName         string `json:"realName"`
+	Avatar           string `json:"avatar"`
+	Email            string `json:"email"`
+	Phone            string `json:"phone"`
+	Gender           int    `json:"gender"`
 }
 
 type UserProfileUpdateReq struct {

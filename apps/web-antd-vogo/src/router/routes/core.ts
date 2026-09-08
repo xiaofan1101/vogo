@@ -49,6 +49,12 @@ const coreRoutes: RouteRecordRaw[] = [
     redirect: LOGIN_PATH,
     children: [
       {
+        name: 'IdentityCallback',
+        path: 'identity-callback',
+        component: () => import('#/views/_core/authentication/identity-callback.vue'),
+        meta: { title: $t('identity.enterpriseLogin') },
+      },
+      {
         name: 'Login',
         path: 'login',
         component: () => import('#/views/_core/authentication/login.vue'),

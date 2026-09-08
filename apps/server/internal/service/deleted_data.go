@@ -372,6 +372,11 @@ func (s *sDeletedData) mutate(ctx context.Context, input *model.DeletedDataMutat
 						}
 						output.RelatedCount += int(n)
 					}
+					if resource.table == "admin_user" {
+						if err := revokeUserIdentitiesTx(ctx, tx, bizctx.TenantID(ctx), id, true); err != nil {
+							return err
+						}
+					}
 					root := resource.query(ctx).TX(tx).Unscoped().Where("id", id).WhereNotNull("deleted_at")
 					if !resource.noTenant {
 						root = root.Where("tenant_id", bizctx.TenantID(ctx))
@@ -585,6 +590,10 @@ func validateDeletedDataReferences(ctx context.Context, tx gdb.TX, table string,
 		owned[relation.table+"."+relation.column] = true
 	}
 	for _, relation := range tenantOrphanRelations() {
+		// Identity tombstones deliberately outlive a hard-deleted account; the purge path nulls this binding.
+		if table == "admin_user" && relation.ChildTable == "admin_external_identity" && relation.ChildColumn == "user_id" {
+			continue
+		}
 		if table == "sys_attachment" && relation.ChildTable == "sys_attachment_delete_queue" {
 			continue
 		}

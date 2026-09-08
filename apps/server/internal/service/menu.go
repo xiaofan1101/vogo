@@ -14,6 +14,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/model"
 	"vogo/internal/model/do"
+	"vogo/internal/security/identityaccess"
 	"vogo/internal/service/audituser"
 	"vogo/internal/utility/batchids"
 	"vogo/utility"
@@ -588,7 +589,7 @@ func roleIdsForUserTx(ctx context.Context, tx gdb.TX, tenantId string, userId in
 func roleIdsForUserModel(roleModel *gdb.Model, tenantId string, userId int64) ([]int64, error) {
 	roleVals, err := roleModel.
 		As("r").
-		InnerJoin("admin_user_role ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id AND ur.deleted_at IS NULL").
+		Unscoped().InnerJoin(identityaccess.Roles+" ur", "ur.role_id = r.id AND ur.tenant_id = r.tenant_id").Where("r.deleted_at IS NULL").
 		Fields("r.id").
 		Where("ur.user_id", userId).
 		Where("ur.tenant_id", tenantId).

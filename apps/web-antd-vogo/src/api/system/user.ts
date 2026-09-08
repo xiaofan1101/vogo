@@ -4,6 +4,7 @@ import { requestClient } from '#/api/request';
 
 export namespace UserApi {
   export interface Item extends AuditInfo {
+    identitySourceId?: string;
     id: string;
     username: string;
     realName: string;
@@ -61,6 +62,7 @@ export namespace UserApi {
     remark?: string;
   }
   export interface Profile {
+    identitySourceId?: string;
     userId: string;
     username: string;
     realName: string;

@@ -96,6 +96,10 @@ var (
 					// 认证路由（无需登录）
 					group.Group("/auth", func(group *ghttp.RouterGroup) {
 						group.Bind(admin.Auth.Login)
+						group.Bind(admin.Auth.IdentityProviders)
+						group.Bind(admin.Auth.IdentityAuthorize)
+						group.Bind(admin.Auth.IdentityCallback)
+						group.Bind(admin.Auth.IdentityPassword)
 						group.Bind(admin.Auth.RefreshToken)
 						group.Bind(admin.Auth.Logout)
 					})
@@ -212,8 +216,20 @@ var (
 							group.Bind(admin.Menu.SetStatus)
 						})
 
+						group.Bind(admin.IdentitySource.List)
+						group.Bind(admin.IdentitySource.Detail)
+						group.Bind(admin.IdentitySource.Save)
+						group.Bind(admin.IdentitySource.Test)
+						group.Bind(admin.IdentitySource.Preview)
+						group.Bind(admin.IdentitySource.Apply)
+						group.Bind(admin.IdentitySource.Accounts)
+						group.Bind(admin.IdentitySource.Bind)
+						group.Bind(admin.IdentitySource.Revoke)
+						group.Bind(admin.IdentitySource.Runs)
+						group.Bind(admin.IdentitySource.Items)
 						group.Group("/dept", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.Dept.List)
+
 							group.Bind(admin.Dept.Edit)
 							group.Bind(admin.Dept.Delete)
 							group.Bind(admin.Dept.SetStatus)
@@ -595,6 +611,7 @@ var (
 			})
 
 			service.MonitorTelemetry().Start(ctx)
+			service.IdentitySource().Start(ctx)
 			service.NotificationCenter().Start(ctx)
 			flowService.FlowCenter().Start(ctx)
 

@@ -18,6 +18,7 @@ import (
 	"vogo/internal/model/do"
 	"vogo/internal/model/entity"
 	fm "vogo/internal/model/flowcenter"
+	"vogo/internal/security/identityaccess"
 	core "vogo/internal/service"
 	"vogo/utility"
 )
@@ -121,7 +122,9 @@ const instanceFields = "i.id,i.definition_id,i.version,i.flow_name,i.number,i.ti
 
 // Launch grants remain effective only while the same-tenant role and membership are active.
 func launchFilter(q *gdb.Model, ctx context.Context) *gdb.Model {
-	return q.Where(`EXISTS(SELECT 1 FROM flow_definition_role fr JOIN admin_user_role ur ON ur.tenant_id=fr.tenant_id AND ur.role_id=fr.role_id AND ur.deleted_at IS NULL JOIN admin_role r ON r.tenant_id=fr.tenant_id AND r.id=fr.role_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW()) WHERE fr.tenant_id=d.tenant_id AND fr.definition_id=d.id AND ur.user_id=?)`, bizctx.UserID(ctx))
+	// flow_definition has no deleted_at column. Each role relation below explicitly
+	// filters its own soft-deleted rows, without ORM predicates on the outer table.
+	return q.Unscoped().Where(`EXISTS(SELECT 1 FROM flow_definition_role fr JOIN `+identityaccess.Roles+` ur ON ur.tenant_id=fr.tenant_id AND ur.role_id=fr.role_id JOIN admin_role r ON r.tenant_id=fr.tenant_id AND r.id=fr.role_id AND r.deleted_at IS NULL AND r.status=1 AND (r.valid_from IS NULL OR r.valid_from<=NOW()) AND (r.valid_until IS NULL OR r.valid_until>=NOW()) WHERE fr.tenant_id=d.tenant_id AND fr.definition_id=d.id AND ur.user_id=?)`, bizctx.UserID(ctx))
 }
 func (s *Service) Definitions(ctx context.Context, q fm.Query) (items []fm.Definition, total int, err error) {
 	items = []fm.Definition{}

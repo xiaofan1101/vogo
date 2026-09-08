@@ -100,20 +100,29 @@ var tenantBackupPublicArrayTables = []string{
 }
 
 var tenantRestoreReferenceColumns = map[string]map[string]string{
-	"flow_definition":       {"published_version_id": "flow_version"},
-	"flow_version":          {"definition_id": "flow_definition"},
-	"flow_definition_role":  {"definition_id": "flow_definition", "role_id": "admin_role"},
-	"flow_instance":         {"definition_id": "flow_definition", "version_id": "flow_version", "initiator_id": "admin_user", "dept_id": "admin_dept"},
-	"flow_task":             {"instance_id": "flow_instance", "assignee_id": "admin_user", "original_user_id": "admin_user"},
-	"flow_event":            {"instance_id": "flow_instance", "task_id": "flow_task", "actor_id": "admin_user"},
-	"flow_delegation":       {"user_id": "admin_user", "delegate_id": "admin_user"},
-	"open_api_registration": {"group_id": "open_api_group", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
-	"notification_delivery": {"notice_id": "admin_notice", "user_id": "admin_user"},
-	"open_api_token":        {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
-	"sys_dict_data":         {"delete_parent_id": "sys_dict_type"},
-	"cms_block":             {"delete_parent_id": "cms_page"},
+	"admin_identity_source":     {"root_dept_id": "admin_dept"},
+	"admin_external_identity":   {"source_id": "admin_identity_source", "user_id": "admin_user"},
+	"admin_identity_org_unit":   {"source_id": "admin_identity_source", "dept_id": "admin_dept"},
+	"admin_identity_mapping":    {"source_id": "admin_identity_source", "role_id": "admin_role"},
+	"admin_identity_role_grant": {"source_id": "admin_identity_source", "identity_id": "admin_external_identity", "mapping_id": "admin_identity_mapping", "user_id": "admin_user", "role_id": "admin_role"},
+	"admin_identity_sync_run":   {"source_id": "admin_identity_source"},
+	"admin_identity_sync_item":  {"run_id": "admin_identity_sync_run"},
+	"admin_identity_ticket":     {"source_id": "admin_identity_source"},
+	"flow_definition":           {"published_version_id": "flow_version"},
+	"flow_version":              {"definition_id": "flow_definition"},
+	"flow_definition_role":      {"definition_id": "flow_definition", "role_id": "admin_role"},
+	"flow_instance":             {"definition_id": "flow_definition", "version_id": "flow_version", "initiator_id": "admin_user", "dept_id": "admin_dept"},
+	"flow_task":                 {"instance_id": "flow_instance", "assignee_id": "admin_user", "original_user_id": "admin_user"},
+	"flow_event":                {"instance_id": "flow_instance", "task_id": "flow_task", "actor_id": "admin_user"},
+	"flow_delegation":           {"user_id": "admin_user", "delegate_id": "admin_user"},
+	"open_api_registration":     {"group_id": "open_api_group", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"notification_delivery":     {"notice_id": "admin_notice", "user_id": "admin_user"},
+	"open_api_token":            {"role_id": "admin_role", "config_app_id": "config_app", "config_environment_id": "config_environment", "job_id": "job_definition"},
+	"sys_dict_data":             {"delete_parent_id": "sys_dict_type"},
+	"cms_block":                 {"delete_parent_id": "cms_page"},
 	"admin_user": {
-		"dept_id": "admin_dept",
+		"identity_source_id": "admin_identity_source",
+		"dept_id":            "admin_dept",
 	},
 	"admin_user_role": {
 		"role_id": "admin_role",
@@ -135,7 +144,8 @@ var tenantRestoreReferenceColumns = map[string]map[string]string{
 		"role_id": "admin_role",
 	},
 	"admin_dept": {
-		"pid": "admin_dept",
+		"identity_source_id": "admin_identity_source",
+		"pid":                "admin_dept",
 	},
 	"admin_role_dept": {
 		"role_id": "admin_role",
@@ -804,6 +814,9 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 	if err := prepareFlowRestore(tenantTables); err != nil {
 		return err
 	}
+	if err := prepareIdentityRestore(tenantTables); err != nil {
+		return err
+	}
 	if err := prepareNotificationRestore(tenantTables); err != nil {
 		return err
 	}
@@ -1111,6 +1124,24 @@ func (r *tenantRestoreRewriter) registerRows(table string, rows []map[string]int
 func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[string]interface{}) error {
 	refs := tenantRestoreReferenceColumns[table]
 	for _, row := range rows {
+		// A backup is not proof of current directory membership or a reusable login challenge.
+		if table == "admin_identity_source" {
+			row["status"] = 2
+			row["version"] = restoreInt64(row["version"]) + 1
+		}
+		if table == "admin_external_identity" {
+			row["valid_until"] = "1970-01-01T00:00:00Z"
+			row["source_version"] = 0
+		}
+		if table == "admin_identity_ticket" {
+			row["expires_at"] = "1970-01-01T00:00:00Z"
+		}
+		if table == "admin_identity_sync_run" {
+			row["status"] = "failed"
+			row["snapshot"] = map[string]any{}
+			row["error_message"] = "备份恢复后请重新预览"
+		}
+
 		for column, refTable := range refs {
 			value, exists := row[column]
 			if !exists || isZeroRestoreRef(value) {
@@ -1345,8 +1376,14 @@ func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, row
 	for _, row := range rows {
 		entityID := restoreInt64(row["id"])
 		switch table {
-		case "notification_channel", "notification_delivery":
+		case "admin_identity_source", "admin_identity_sync_run", "notification_channel", "notification_delivery":
 			column, purpose := "settings", notificationChannelPurpose
+			if table == "admin_identity_source" {
+				purpose = identityConfigPurpose
+			}
+			if table == "admin_identity_sync_run" {
+				column, purpose = "snapshot", identitySnapshotPurpose
+			}
 			if table == "notification_delivery" {
 				column, purpose = "payload", notificationPayloadPurpose
 			}
@@ -1412,8 +1449,14 @@ func (r *tenantRestoreRewriter) encryptTargetSensitivePayloads(table string, row
 	for _, row := range rows {
 		entityID := restoreInt64(row["id"])
 		switch table {
-		case "notification_channel", "notification_delivery":
+		case "admin_identity_source", "admin_identity_sync_run", "notification_channel", "notification_delivery":
 			column, purpose := "settings", notificationChannelPurpose
+			if table == "admin_identity_source" {
+				purpose = identityConfigPurpose
+			}
+			if table == "admin_identity_sync_run" {
+				column, purpose = "snapshot", identitySnapshotPurpose
+			}
 			if table == "notification_delivery" {
 				column, purpose = "payload", notificationPayloadPurpose
 			}

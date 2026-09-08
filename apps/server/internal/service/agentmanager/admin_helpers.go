@@ -18,6 +18,7 @@ import (
 	"vogo/internal/dao"
 	"vogo/internal/dbmodel"
 	"vogo/internal/model/do"
+	"vogo/internal/security/identityaccess"
 	coreService "vogo/internal/service"
 )
 
@@ -132,7 +133,7 @@ func requireAllDataScope(ctx context.Context) error {
 	hasAllDataScope := false
 	err := AgentManager().withTenant(ctx, tenantID, func(txCtx context.Context, tx gdb.TX) error {
 		count, err := tx.Model(dao.AdminRole.Table()).Ctx(txCtx).As("r").
-			InnerJoin(dao.AdminUserRole.Table()+" ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id").
+			Unscoped().InnerJoin(identityaccess.Roles+" ur", "ur.role_id=r.id AND ur.tenant_id=r.tenant_id").
 			Where("ur.user_id", userID).
 			Where("ur.tenant_id", tenantID).
 			Where("r.tenant_id", tenantID).

@@ -3,19 +3,26 @@ import type { Recordable } from '@vben/types';
 
 import type { VbenFormSchema } from '#/adapter/form';
 
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import { ProfilePasswordSetting, z } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
 
 import { message } from 'ant-design-vue';
 
-import { changeCurrentUserPasswordApi } from '#/api/system/user';
+import { changeCurrentUserPasswordApi, getCurrentUserProfileApi } from '#/api/system/user';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
 const authStore = useAuthStore();
 const userStore = useUserStore();
+const directoryManaged = ref(false);
+const loaded = ref(false);
+onMounted(async () => {
+  const profile = await getCurrentUserProfileApi();
+  directoryManaged.value = Boolean(profile.identitySourceId && profile.identitySourceId !== '0');
+  loaded.value = true;
+});
 
 const formSchema = computed((): VbenFormSchema[] => {
   return [
@@ -76,5 +83,11 @@ async function handleSubmit(values: Recordable<any>) {
 }
 </script>
 <template>
-  <ProfilePasswordSetting class="w-1/3" :form-schema="formSchema" @submit="handleSubmit" />
+  <a-alert v-if="directoryManaged" type="info" :message="$t('identity.managedPassword')" />
+  <ProfilePasswordSetting
+    v-else-if="loaded"
+    class="w-1/3"
+    :form-schema="formSchema"
+    @submit="handleSubmit"
+  />
 </template>

@@ -1,9 +1,11 @@
 package model
 
 type LoginInput struct {
-	Username string
-	Password string
-	TenantID string
+	// ExternalIdentityID is set only after server-side enterprise authentication.
+	ExternalIdentityID int64 `json:"-"`
+	Username           string
+	Password           string
+	TenantID           string
 }
 
 type LoginOutput struct {

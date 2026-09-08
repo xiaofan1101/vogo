@@ -1,0 +1,739 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+
+import { useAccess } from '@vben/access';
+
+import { message, Modal } from 'ant-design-vue';
+
+import {
+  applyIdentitySyncApi,
+  bindIdentityAccountApi,
+  getIdentityAccountsApi,
+  getIdentityItemsApi,
+  getIdentityRunsApi,
+  getIdentitySourceApi,
+  getIdentitySourcesApi,
+  type IdentityAccount,
+  type IdentityItem,
+  type IdentityKind,
+  type IdentityRun,
+  type IdentitySource,
+  previewIdentitySourceApi,
+  revokeIdentityAccountApi,
+  saveIdentitySourceApi,
+  testIdentitySourceApi,
+} from '#/api/system/identity-source';
+import { getRoleListApi, type RoleApi } from '#/api/system/role';
+import { getUserListApi } from '#/api/system/user';
+import BusinessDataView from '#/components/business-data-view.vue';
+import { $t } from '#/locales';
+
+defineOptions({ name: 'IdentitySourceManagement' });
+const t = (key: string) => $t(`identity.${key}`);
+const { hasAccessByCodes } = useAccess();
+const can = (code: string) => hasAccessByCodes([`system:identity-source:${code}`]);
+const kinds = computed(() =>
+  ['ldap', 'wecom', 'feishu', 'lark', 'dingtalk'].map((value) => ({ value, label: t(value) })),
+);
+const rows = ref<IdentitySource[]>([]);
+const busy = ref(false);
+const keyword = ref('');
+const paging = reactive({ current: 1, pageSize: 20, total: 0 });
+const drawer = ref(false);
+const tab = ref('base');
+const form = ref<IdentitySource>();
+const roles = ref<RoleApi.Item[]>([]);
+const accounts = ref<IdentityAccount[]>([]);
+const runs = ref<IdentityRun[]>([]);
+const items = ref<IdentityItem[]>([]);
+const subPaging = reactive({ current: 1, pageSize: 20, total: 0 });
+const accountKeyword = ref('');
+const itemPaging = reactive({ current: 1, pageSize: 20, total: 0 });
+const selectedRun = ref<IdentityRun>();
+const previewOpen = ref(false);
+const bindOpen = ref(false);
+const binding = ref<IdentityAccount>();
+const bindUserId = ref<string>();
+const userOptions = ref<{ label: string; value: string }[]>([]);
+const testOpen = ref(false);
+const testUser = ref('');
+const testPassword = ref('');
+let timer: ReturnType<typeof setTimeout> | undefined;
+const columns = computed(() =>
+  ['name', 'kind', 'status', 'lastSyncAt', 'lastError', 'action'].map((key) => ({
+    key,
+    dataIndex: key,
+    title: t(key),
+    width: 180,
+    ...(key === 'action' ? { width: 180, fixed: 'right' as const } : {}),
+  })),
+);
+const accountColumns = computed(() =>
+  ['username', 'displayName', 'externalId', 'userId', 'status', 'reason', 'action'].map((key) => ({
+    key,
+    dataIndex: key,
+    title: t(key),
+    width: 180,
+  })),
+);
+const runColumns = computed(() =>
+  ['createdAt', 'mode', 'status', 'errorMessage', 'action'].map((key) => ({
+    key,
+    dataIndex: key,
+    title: t(key),
+    width: 180,
+  })),
+);
+const itemColumns = computed(() =>
+  ['objectType', 'name', 'externalId', 'action', 'reason'].map((key) => ({
+    key,
+    dataIndex: key,
+    title: t(key),
+    width: 180,
+  })),
+);
+const roleOptions = computed(() =>
+  roles.value
+    .filter((r) => !r.isBuiltin && r.status === 1)
+    .map((r) => ({ value: r.id, label: r.name })),
+);
+async function load() {
+  busy.value = true;
+  try {
+    const data = await getIdentitySourcesApi({
+      keyword: keyword.value,
+      page: paging.current,
+      pageSize: paging.pageSize,
+    });
+    rows.value = data.items;
+    paging.total = data.total;
+  } finally {
+    busy.value = false;
+  }
+}
+function initial(): IdentitySource {
+  return {
+    id: '0',
+    version: 0,
+    name: '',
+    kind: 'ldap',
+    status: 2,
+    autoCreate: false,
+    syncInterval: 3600,
+    staleSeconds: 600,
+    maxRevokePercent: 20,
+    mappings: [],
+    config: {
+      rootIds: [],
+      allowedGroups: [],
+      flavor: 'ad',
+      tlsMode: 'ldaps',
+      idAttr: 'objectGUID',
+      loginAttr: 'sAMAccountName',
+      nameAttr: 'displayName',
+      emailAttr: 'mail',
+      phoneAttr: 'telephoneNumber',
+      userFilter: '(&(objectClass=user)(sAMAccountName={username}))',
+      redirectUrl: `${location.origin}${import.meta.env.BASE_URL}auth/identity-callback`,
+    },
+  };
+}
+async function edit(row?: IdentitySource) {
+  form.value = row ? await getIdentitySourceApi(row.id) : initial();
+  tab.value = 'base';
+  drawer.value = true;
+  if (can('mapping')) {
+    roles.value = (await getRoleListApi({ page: 1, pageSize: 1000 })).items;
+  }
+}
+function switchKind(value: IdentityKind) {
+  if (!form.value) return;
+  form.value.kind = value;
+  form.value.config = { ...initial().config, kind: value };
+  form.value.mappings = [];
+}
+function switchFlavor(value: string) {
+  if (!form.value) return;
+  Object.assign(
+    form.value.config,
+    value === 'ad'
+      ? {
+          idAttr: 'objectGUID',
+          loginAttr: 'sAMAccountName',
+          userFilter: '(&(objectClass=user)(sAMAccountName={username}))',
+        }
+      : {
+          idAttr: 'entryUUID',
+          loginAttr: 'uid',
+          userFilter: '(&(objectClass=inetOrgPerson)(uid={username}))',
+        },
+  );
+}
+async function save() {
+  if (!form.value) return;
+  busy.value = true;
+  try {
+    const data = await saveIdentitySourceApi(form.value);
+    form.value = await getIdentitySourceApi(data.id);
+    message.success(t('saved'));
+    await load();
+  } finally {
+    busy.value = false;
+  }
+}
+async function readSub() {
+  if (!drawer.value || !form.value || form.value.id === '0') return;
+  const sourceId = form.value.id;
+  const activeTab = tab.value;
+  if (timer) clearTimeout(timer);
+  busy.value = true;
+  try {
+    const params = {
+      sourceId: form.value.id,
+      page: subPaging.current,
+      pageSize: subPaging.pageSize,
+      keyword: accountKeyword.value,
+    };
+    if (tab.value === 'accounts') {
+      const data = await getIdentityAccountsApi(params);
+      accounts.value = data.items;
+      subPaging.total = data.total;
+    } else if (tab.value === 'runs') {
+      const data = await getIdentityRunsApi(params);
+      runs.value = data.items;
+      subPaging.total = data.total;
+      if (
+        drawer.value &&
+        form.value?.id === sourceId &&
+        tab.value === activeTab &&
+        data.items.some((row) => ['queued', 'running'].includes(row.status))
+      )
+        timer = setTimeout(readSub, 3000);
+    }
+  } finally {
+    busy.value = false;
+  }
+}
+function changeTab() {
+  subPaging.current = 1;
+  void readSub();
+}
+async function preview() {
+  if (!form.value) return;
+  await previewIdentitySourceApi(form.value.id);
+  tab.value = 'runs';
+  subPaging.current = 1;
+  await readSub();
+  message.success(t('previewQueued'));
+}
+async function openPreview(run: IdentityRun) {
+  selectedRun.value = run;
+  itemPaging.current = 1;
+  previewOpen.value = true;
+  await readItems();
+}
+async function readItems() {
+  if (!selectedRun.value) return;
+  const data = await getIdentityItemsApi({
+    runId: selectedRun.value.id,
+    page: itemPaging.current,
+    pageSize: itemPaging.pageSize,
+  });
+  items.value = data.items;
+  itemPaging.total = data.total;
+}
+function apply(run: IdentityRun) {
+  Modal.confirm({
+    title: t('applyConfirm'),
+    content: t('applyHint'),
+    async onOk() {
+      await applyIdentitySyncApi(run.id);
+      previewOpen.value = false;
+      await readSub();
+      await load();
+    },
+  });
+}
+async function test() {
+  if (!form.value) return;
+  busy.value = true;
+  try {
+    const result = await testIdentitySourceApi({
+      id: form.value.id,
+      username: testUser.value,
+      password: testPassword.value,
+    });
+    message.success(result.message);
+  } finally {
+    testPassword.value = '';
+    busy.value = false;
+  }
+}
+async function searchUsers(value = '') {
+  userOptions.value = (await getUserListApi({ username: value, page: 1, pageSize: 50 })).items
+    .filter((row) => !row.isPlatformSuperAdmin)
+    .map((row) => ({ label: `${row.realName} (${row.username})`, value: row.id }));
+}
+async function openBind(row: IdentityAccount) {
+  binding.value = row;
+  bindUserId.value = undefined;
+  bindOpen.value = true;
+  await searchUsers();
+}
+async function bind() {
+  if (!binding.value || !bindUserId.value) return;
+  await bindIdentityAccountApi(binding.value.id, bindUserId.value);
+  bindOpen.value = false;
+  await readSub();
+  message.success(t('pendingVerification'));
+}
+function revoke(row: IdentityAccount) {
+  Modal.confirm({
+    title: t('revokeConfirm'),
+    content: row.username,
+    async onOk() {
+      await revokeIdentityAccountApi(row.id);
+      await readSub();
+    },
+  });
+}
+function stopPolling() {
+  if (timer) clearTimeout(timer);
+}
+onMounted(load);
+onBeforeUnmount(() => {
+  if (timer) clearTimeout(timer);
+});
+</script>
+<template>
+  <BusinessDataView :title="t('title')" resource="system:identity-source">
+    <template #search>
+      <a-form
+        layout="inline"
+        @submit.prevent="
+          paging.current = 1;
+          load();
+        "
+      >
+        <a-form-item :label="t('name')">
+          <a-input v-model:value="keyword" allow-clear style="width: 240px" />
+        </a-form-item>
+        <a-form-item>
+          <a-button type="primary" html-type="submit">{{ t('search') }}</a-button>
+          <a-button
+            class="ml-2"
+            @click="
+              keyword = '';
+              paging.current = 1;
+              load();
+            "
+          >
+            {{ t('reset') }}
+          </a-button>
+        </a-form-item>
+      </a-form>
+    </template>
+    <template #actions>
+      <a-button @click="load">{{ t('refresh') }}</a-button>
+      <a-button v-if="can('manage') && can('mapping')" type="primary" @click="edit()">
+        {{ t('add') }}
+      </a-button>
+    </template>
+    <a-alert class="mb-4" :message="t('scopeHint')" type="info" show-icon />
+    <a-table
+      row-key="id"
+      :columns="columns"
+      :data-source="rows"
+      :loading="busy"
+      :pagination="paging"
+      :scroll="{ x: 1080 }"
+      @change="
+        (p: { current?: number }) => {
+          paging.current = p.current || 1;
+          load();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'kind'">{{ t(record.kind) }}</template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :color="record.status === 1 ? 'green' : 'default'">
+            {{ record.status === 1 ? t('enabled') : t('disabled') }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <a-button type="link" @click="edit(record)">{{ t('configure') }}</a-button>
+        </template>
+      </template>
+    </a-table>
+  </BusinessDataView>
+  <a-drawer
+    v-model:open="drawer"
+    width="min(960px, 100vw)"
+    :title="form?.name || t('add')"
+    :destroy-on-close="true"
+    @close="stopPolling"
+  >
+    <template v-if="form">
+      <a-tabs v-model:active-key="tab" @change="changeTab">
+        <a-tab-pane key="base" :tab="t('base')">
+          <a-form layout="vertical" :disabled="!can('manage') || !can('mapping')">
+            <div class="identity-grid">
+              <a-form-item :label="t('name')" required>
+                <a-input v-model:value="form.name" :maxlength="64" />
+              </a-form-item>
+              <a-form-item :label="t('kind')">
+                <a-select
+                  :value="form.kind"
+                  :disabled="form.id !== '0'"
+                  :options="kinds"
+                  @change="switchKind"
+                />
+              </a-form-item>
+            </div>
+            <a-form-item :label="t('status')">
+              <a-radio-group v-model:value="form.status">
+                <a-radio :value="2">{{ t('disabled') }}</a-radio>
+                <a-radio :value="1">{{ t('enabled') }}</a-radio>
+              </a-radio-group>
+              <p class="identity-help">{{ t('enabledHint') }}</p>
+            </a-form-item>
+            <template v-if="form.kind === 'ldap'">
+              <div class="identity-grid">
+                <a-form-item :label="t('directoryType')">
+                  <a-select
+                    v-model:value="form.config.flavor"
+                    :options="[
+                      { value: 'ad', label: 'Active Directory' },
+                      { value: 'openldap', label: 'OpenLDAP' },
+                    ]"
+                    @change="switchFlavor"
+                  />
+                </a-form-item>
+                <a-form-item :label="t('ldapUrl')" required>
+                  <a-input
+                    v-model:value="form.config.ldapUrl"
+                    placeholder="ldaps://directory.example.com:636"
+                  />
+                </a-form-item>
+                <a-form-item :label="t('tlsMode')">
+                  <a-select
+                    v-model:value="form.config.tlsMode"
+                    :options="[
+                      { value: 'ldaps', label: 'LDAPS' },
+                      { value: 'starttls', label: 'StartTLS' },
+                    ]"
+                  />
+                </a-form-item>
+                <a-form-item :label="t('bindDn')" required>
+                  <a-input v-model:value="form.config.bindDn" autocomplete="off" />
+                </a-form-item>
+                <a-form-item :label="t('userBase')" required>
+                  <a-input
+                    v-model:value="form.config.userBase"
+                    placeholder="ou=People,dc=example,dc=com"
+                  />
+                </a-form-item>
+                <a-form-item :label="t('deptBase')">
+                  <a-input v-model:value="form.config.deptBase" />
+                </a-form-item>
+                <a-form-item :label="t('groupBase')">
+                  <a-input v-model:value="form.config.groupBase" />
+                </a-form-item>
+              </div>
+              <a-form-item :label="t('userFilter')" required>
+                <a-input v-model:value="form.config.userFilter" />
+              </a-form-item>
+              <a-form-item :label="t('userQuery')">
+                <a-input v-model:value="form.config.userQuery" />
+              </a-form-item>
+              <div class="identity-grid">
+                <a-form-item
+                  v-for="key in [
+                    'idAttr',
+                    'loginAttr',
+                    'nameAttr',
+                    'emailAttr',
+                    'phoneAttr',
+                    'disabledAttr',
+                    'disabledValue',
+                  ] as const"
+                  :key="key"
+                  :label="t(key)"
+                >
+                  <a-input v-model:value="form.config[key]" />
+                </a-form-item>
+              </div>
+              <a-form-item :label="t('caPem')">
+                <a-textarea v-model:value="form.config.caPem" :rows="3" />
+              </a-form-item>
+              <a-alert class="mb-4" :message="t('ldapHint')" type="info" show-icon />
+            </template>
+            <template v-else>
+              <div class="identity-grid">
+                <a-form-item v-if="form.kind !== 'wecom'" :label="t('appId')" required>
+                  <a-input v-model:value="form.config.appId" />
+                </a-form-item>
+                <a-form-item
+                  v-if="['wecom', 'dingtalk'].includes(form.kind)"
+                  :label="t('corpId')"
+                  required
+                >
+                  <a-input v-model:value="form.config.corpId" />
+                </a-form-item>
+                <a-form-item v-if="form.kind === 'wecom'" :label="t('agentId')" required>
+                  <a-input v-model:value="form.config.agentId" />
+                </a-form-item>
+              </div>
+              <a-form-item :label="t('redirectUrl')" required>
+                <a-input v-model:value="form.config.redirectUrl" />
+              </a-form-item>
+              <a-form-item :label="t('rootIds')">
+                <a-select
+                  v-model:value="form.config.rootIds"
+                  mode="tags"
+                  :token-separators="[',']"
+                />
+              </a-form-item>
+            </template>
+            <a-form-item :label="t('secret')" :required="!form.hasSecret">
+              <a-input-password
+                v-model:value="form.config.secret"
+                autocomplete="new-password"
+                :placeholder="form.hasSecret ? t('keepSecret') : t('secret')"
+              />
+            </a-form-item>
+          </a-form>
+        </a-tab-pane>
+        <a-tab-pane key="mapping" :tab="t('mapping')">
+          <a-form layout="vertical" :disabled="!can('mapping') || !can('manage')">
+            <a-form-item :label="t('allowedGroups')">
+              <a-select v-model:value="form.config.allowedGroups" mode="tags" />
+              <p class="identity-help">{{ t('groupsHint') }}</p>
+            </a-form-item>
+            <a-form-item :label="t('autoCreate')">
+              <a-switch v-model:checked="form.autoCreate" />
+              <p class="identity-help">{{ t('autoHint') }}</p>
+            </a-form-item>
+            <div v-for="(mapping, index) in form.mappings" :key="index" class="identity-mapping">
+              <a-input v-model:value="mapping.externalGroup" :placeholder="t('groupPlaceholder')" />
+              <a-select
+                v-model:value="mapping.roleId"
+                :options="roleOptions"
+                show-search
+                option-filter-prop="label"
+                :placeholder="t('role')"
+              />
+              <a-button danger @click="form.mappings.splice(index, 1)">{{ t('remove') }}</a-button>
+            </div>
+            <a-button class="my-4" @click="form.mappings.push({ externalGroup: '', roleId: '' })">
+              {{ t('addMapping') }}
+            </a-button>
+            <div class="identity-grid">
+              <a-form-item :label="t('syncInterval')">
+                <a-input-number v-model:value="form.syncInterval" :min="300" :max="86400" />
+              </a-form-item>
+              <a-form-item :label="t('staleSeconds')">
+                <a-input-number v-model:value="form.staleSeconds" :min="60" :max="3600" />
+              </a-form-item>
+              <a-form-item :label="t('maxRevokePercent')">
+                <a-input-number v-model:value="form.maxRevokePercent" :min="0" :max="100" />
+              </a-form-item>
+            </div>
+            <a-alert :message="t('syncHint')" type="info" show-icon />
+          </a-form>
+        </a-tab-pane>
+        <a-tab-pane key="accounts" :tab="t('accounts')" :disabled="form.id === '0'">
+          <div class="identity-toolbar">
+            <a-input-search
+              v-model:value="accountKeyword"
+              style="width: 260px"
+              :placeholder="t('accountSearch')"
+              @search="
+                subPaging.current = 1;
+                readSub();
+              "
+            />
+            <a-button @click="readSub">{{ t('refresh') }}</a-button>
+          </div>
+          <a-table
+            row-key="id"
+            :columns="accountColumns"
+            :data-source="accounts"
+            :pagination="subPaging"
+            :scroll="{ x: 1260 }"
+            @change="
+              (p: { current?: number }) => {
+                subPaging.current = p.current || 1;
+                readSub();
+              }
+            "
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'status'">{{ t(record.status) }}</template>
+              <a-space v-else-if="column.key === 'action' && can('bind')">
+                <a-button type="link" @click="openBind(record)">{{ t('bind') }}</a-button>
+                <a-button type="link" danger @click="revoke(record)">{{ t('revoke') }}</a-button>
+              </a-space>
+            </template>
+          </a-table>
+        </a-tab-pane>
+        <a-tab-pane key="runs" :tab="t('runs')" :disabled="form.id === '0'">
+          <div class="identity-toolbar">
+            <a-button @click="readSub">{{ t('refresh') }}</a-button>
+            <a-button v-if="can('sync')" type="primary" @click="preview">
+              {{ t('preview') }}
+            </a-button>
+          </div>
+          <a-table
+            row-key="id"
+            :columns="runColumns"
+            :data-source="runs"
+            :pagination="subPaging"
+            :scroll="{ x: 900 }"
+            @change="
+              (p: { current?: number }) => {
+                subPaging.current = p.current || 1;
+                readSub();
+              }
+            "
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'status' || column.key === 'mode'">
+                {{ t(record[column.key]) }}
+              </template>
+              <a-button
+                v-else-if="column.key === 'action'"
+                type="link"
+                @click="openPreview(record)"
+              >
+                {{ t('changes') }}
+              </a-button>
+            </template>
+          </a-table>
+        </a-tab-pane>
+      </a-tabs>
+    </template>
+    <template #footer>
+      <a-space style="float: right">
+        <a-button v-if="form?.id !== '0' && can('test')" @click="testOpen = true">
+          {{ t('test') }}
+        </a-button>
+        <a-button @click="drawer = false">{{ t('close') }}</a-button>
+        <a-button
+          v-if="can('manage') && can('mapping')"
+          type="primary"
+          :loading="busy"
+          @click="save"
+        >
+          {{ t('save') }}
+        </a-button>
+      </a-space>
+    </template>
+  </a-drawer>
+  <a-modal
+    v-model:open="previewOpen"
+    :title="t('changes')"
+    width="min(1050px, 96vw)"
+    :footer="null"
+  >
+    <a-alert class="mb-4" :message="selectedRun?.errorMessage || t('previewHint')" type="info" />
+    <a-table
+      :columns="itemColumns"
+      :data-source="items"
+      :pagination="itemPaging"
+      :scroll="{ x: 900 }"
+      row-key="id"
+      @change="
+        (p: { current?: number }) => {
+          itemPaging.current = p.current || 1;
+          readItems();
+        }
+      "
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'action' || column.key === 'objectType'">
+          {{ t(record[column.key]) }}
+        </template>
+      </template>
+    </a-table>
+    <a-button
+      v-if="selectedRun?.status === 'ready' && can('sync') && can('mapping')"
+      type="primary"
+      @click="apply(selectedRun)"
+    >
+      {{ t('apply') }}
+    </a-button>
+  </a-modal>
+  <a-modal v-model:open="bindOpen" :title="t('bind')" @ok="bind">
+    <a-alert class="mb-4" type="warning" :message="t('bindHint')" />
+    <a-select
+      v-model:value="bindUserId"
+      style="width: 100%"
+      show-search
+      :filter-option="false"
+      :options="userOptions"
+      @search="searchUsers"
+    />
+  </a-modal>
+  <a-modal
+    v-model:open="testOpen"
+    :title="t('test')"
+    :confirm-loading="busy"
+    :ok-text="t('test')"
+    @ok="test"
+    @cancel="testPassword = ''"
+  >
+    <a-alert class="mb-4" :message="t('testHint')" type="info" />
+    <a-form v-if="form?.kind === 'ldap'" layout="vertical">
+      <a-form-item :label="t('username')">
+        <a-input v-model:value="testUser" autocomplete="off" />
+      </a-form-item>
+      <a-form-item :label="t('password')">
+        <a-input-password v-model:value="testPassword" autocomplete="new-password" />
+      </a-form-item>
+    </a-form>
+  </a-modal>
+</template>
+<style scoped>
+.identity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+
+.identity-help {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+}
+
+.identity-mapping {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.identity-toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .identity-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-mapping {
+    grid-template-columns: 1fr;
+  }
+
+  .identity-toolbar {
+    flex-wrap: wrap;
+  }
+}
+</style>

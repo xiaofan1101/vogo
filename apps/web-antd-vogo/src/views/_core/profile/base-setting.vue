@@ -18,6 +18,7 @@ defineOptions({ name: 'ProfileBase' });
 
 const profileBaseSettingRef = ref();
 const userStore = useUserStore();
+const directoryManaged = ref(false);
 
 const formSchema = computed((): VbenFormSchema[] => [
   {
@@ -29,7 +30,11 @@ const formSchema = computed((): VbenFormSchema[] => [
   {
     fieldName: 'realName',
     component: 'Input',
-    componentProps: { maxlength: 100, placeholder: $t('core.profile.namePlaceholder') },
+    componentProps: {
+      maxlength: 100,
+      disabled: directoryManaged.value,
+      placeholder: $t('core.profile.namePlaceholder'),
+    },
     label: $t('core.profile.name'),
   },
   {
@@ -41,13 +46,20 @@ const formSchema = computed((): VbenFormSchema[] => [
   {
     fieldName: 'email',
     component: 'Input',
-    componentProps: { placeholder: $t('core.profile.emailPlaceholder') },
+    componentProps: {
+      disabled: directoryManaged.value,
+      placeholder: $t('core.profile.emailPlaceholder'),
+    },
     label: $t('core.profile.email'),
   },
   {
     fieldName: 'phone',
     component: 'Input',
-    componentProps: { maxlength: 32, placeholder: $t('core.profile.phonePlaceholder') },
+    componentProps: {
+      maxlength: 32,
+      disabled: directoryManaged.value,
+      placeholder: $t('core.profile.phonePlaceholder'),
+    },
     label: $t('core.profile.phone'),
   },
   {
@@ -66,6 +78,7 @@ const formSchema = computed((): VbenFormSchema[] => [
 
 async function loadProfile() {
   const profile = await getCurrentUserProfileApi();
+  directoryManaged.value = Boolean(profile.identitySourceId && profile.identitySourceId !== '0');
   await profileBaseSettingRef.value?.getFormApi().setValues(profile);
 }
 
@@ -85,6 +98,12 @@ onMounted(loadProfile);
 </script>
 
 <template>
+  <a-alert
+    v-if="directoryManaged"
+    class="mb-4"
+    type="info"
+    :message="$t('identity.managedProfile')"
+  />
   <ProfileBaseSetting
     ref="profileBaseSettingRef"
     class="w-full max-w-xl"

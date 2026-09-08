@@ -11,6 +11,7 @@ import { notification } from 'ant-design-vue';
 import { defineStore } from 'pinia';
 
 import { getAccessCodesApi, getUserInfoApi, loginApi, logoutApi } from '#/api';
+import { type AuthApi, identityCallbackLoginApi, identityPasswordLoginApi } from '#/api/core/auth';
 import { $t } from '#/locales';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -26,12 +27,16 @@ export const useAuthStore = defineStore('auth', () => {
    * Asynchronously handle the login process
    * @param params 登录表单数据
    */
-  async function authLogin(params: Recordable<any>, onSuccess?: () => Promise<void> | void) {
+  async function authLogin(
+    params: Recordable<any>,
+    onSuccess?: () => Promise<void> | void,
+    loginRequest?: () => Promise<AuthApi.LoginResult>,
+  ) {
     // 异步处理用户登录操作并获取 accessToken
     let userInfo: null | UserInfo = null;
     try {
       loginLoading.value = true;
-      const loginResult = await loginApi(params);
+      const loginResult = await (loginRequest ? loginRequest() : loginApi(params));
       const { accessToken } = loginResult;
 
       // 如果成功获取到 accessToken
@@ -78,6 +83,14 @@ export const useAuthStore = defineStore('auth', () => {
     };
   }
 
+  async function authIdentityLogin(
+    data: { code: string; state: string } | { id: string; password: string; username: string; },
+  ) {
+    return authLogin({}, undefined, () =>
+      'code' in data ? identityCallbackLoginApi(data) : identityPasswordLoginApi(data),
+    );
+  }
+
   async function logout(redirect: boolean = true) {
     await logoutApi();
     resetAllStores();
@@ -107,6 +120,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     $reset,
     authLogin,
+    authIdentityLogin,
     fetchUserInfo,
     loginLoading,
     logout,

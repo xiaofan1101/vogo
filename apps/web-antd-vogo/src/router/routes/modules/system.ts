@@ -11,6 +11,12 @@ const routes: RouteRecordRaw[] = [
     path: '/system',
     children: [
       {
+        name: 'IdentitySourceManagement',
+        path: '/system/identity-source',
+        component: () => import('#/views/system/identity-source/index.vue'),
+        meta: { icon: 'lucide:network', title: 'navigation.IdentitySourceManagement' },
+      },
+      {
         name: 'UserManagement',
         path: '/system/user',
         component: () => import('#/views/system/user/index.vue'),

@@ -8,11 +8,37 @@ import { AuthenticationLogin, z } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
 import { getTenantPublicConfigApi } from '#/api/core/tenant';
+import {
+  authorizeIdentityApi,
+  getIdentityProvidersApi,
+  type IdentityProvider,
+} from '#/api/system/identity-source';
 import { useAuthStore } from '#/store';
 
 defineOptions({ name: 'Login' });
 
 const authStore = useAuthStore();
+const providers = ref<IdentityProvider[]>([]);
+const providerId = ref('local');
+const redirecting = ref(false);
+async function enterpriseRedirect() {
+  if (redirecting.value) return;
+  redirecting.value = true;
+  try {
+    const result = await authorizeIdentityApi(providerId.value);
+    window.location.assign(result.url);
+  } finally {
+    redirecting.value = false;
+  }
+}
+onMounted(async () => {
+  try {
+    providers.value = await getIdentityProvidersApi();
+  } catch {
+    providers.value = [];
+  }
+});
+
 const BUILT_IN_SYSTEM_NAME = 'Vogo SaaS \u5e73\u53f0';
 const detectedTenantId = ref('default');
 const rememberAccountEnabled = ref(true);
@@ -53,6 +79,12 @@ const formSchema = computed<VbenFormSchema[]>(() => {
 });
 
 function handleLogin(values: Recordable<any>) {
+  if (providerId.value !== 'local')
+    return authStore.authIdentityLogin({
+      id: providerId.value,
+      username: values.username,
+      password: values.password,
+    });
   return authStore.authLogin({
     ...values,
     tenantId: detectedTenantId.value,
@@ -77,7 +109,33 @@ onMounted(async () => {
 </script>
 
 <template>
+  <div v-if="providers.length" class="mb-6">
+    <a-select
+      v-model:value="providerId"
+      style="width: 100%"
+      :aria-label="$t('identity.loginMethod')"
+      :options="[
+        { value: 'local', label: $t('identity.localLogin') },
+        ...providers.map((p) => ({ value: p.id, label: p.name })),
+      ]"
+    />
+  </div>
+  <template
+    v-if="providerId !== 'local' && providers.find((p) => p.id === providerId)?.kind !== 'ldap'"
+    >
+<h2 class="mb-6 text-xl font-semibold">{{ $t('identity.enterpriseLogin') }}</h2>
+    <a-button
+      type="primary"
+      size="large"
+      block
+      :loading="redirecting"
+      @click="enterpriseRedirect"
+      >
+{{ $t('identity.continueLogin') }}
+</a-button>
+</template>
   <AuthenticationLogin
+    v-else
     :form-schema="formSchema"
     :loading="authStore.loginLoading"
     :show-code-login="false"

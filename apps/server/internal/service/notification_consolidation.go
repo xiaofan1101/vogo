@@ -346,10 +346,17 @@ func consolidateLegacySMSChannelTx(ctx context.Context, tx gdb.TX, tenant string
 // Migration-only insertion preserves the original creation/deletion timestamps
 // and deletion batch, unlike a new business grant with automatic timestamps.
 func insertNotificationMigratedGrantTx(ctx context.Context, tx gdb.TX, tenant string, menuID int64, grant entity.AdminRoleMenu) error {
-	var deletedAt any
+	var createdAt, deletedAt, deleteBatchID any
+	if grant.CreatedAt != nil {
+		createdAt = grant.CreatedAt.Time
+	}
 	if grant.DeletedAt != nil {
 		deletedAt = grant.DeletedAt.Time
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO admin_role_menu(id,tenant_id,role_id,menu_id,created_at,deleted_at,deleted_by,delete_batch_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, utility.GenID(), tenant, grant.RoleId, menuID, grant.CreatedAt.Time, deletedAt, grant.DeletedBy, grant.DeleteBatchId)
+	// The entity represents SQL NULL as zero; zero is not an actual deletion batch.
+	if grant.DeleteBatchId != 0 {
+		deleteBatchID = grant.DeleteBatchId
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO admin_role_menu(id,tenant_id,role_id,menu_id,created_at,deleted_at,deleted_by,delete_batch_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, utility.GenID(), tenant, grant.RoleId, menuID, createdAt, deletedAt, grant.DeletedBy, deleteBatchID)
 	return err
 }

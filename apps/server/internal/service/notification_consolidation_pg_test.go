@@ -46,6 +46,10 @@ func TestNotificationConsolidationPreservesTenantGrantsPostgres(t *testing.T) {
 				return err
 			}
 		}
+		// Legacy imports allowed a NULL creation timestamp on role associations.
+		if _, err := tx.ExecContext(ctx, "UPDATE admin_role_menu SET created_at=NULL WHERE tenant_id=$1 AND role_id=$2", tenant, f.role); err != nil {
+			return err
+		}
 		deletedID, batch := utility.GenID(), utility.GenID()
 		deletedAt := gtime.Now()
 		if _, err := dao.AdminMenu.Ctx(ctx).TX(tx).Data(do.AdminMenu{Id: deletedID, TenantId: tenant, Pid: oldRoot, Name: "SmsVariable", Title: "短信变量", Type: 2, Status: 1, Level: 2, TreePath: fmt.Sprintf("0/%d/", oldRoot), Path: "/sms/variable", Component: "#/views/sms/variable/index.vue", DeletedAt: deletedAt, DeleteBatchId: batch}).Insert(); err != nil {
@@ -82,6 +86,9 @@ func TestNotificationConsolidationPreservesTenantGrantsPostgres(t *testing.T) {
 		}
 		granted := map[int64]bool{}
 		for _, grant := range grants {
+			if grant.CreatedAt != nil {
+				return fmt.Errorf("migration replaced a legacy NULL creation time")
+			}
 			granted[grant.MenuId] = true
 		}
 		for _, id := range []int64{button, leaf, notice, byName["NotificationCenter"].Id, byName["NotificationTemplateCenter"].Id} {
@@ -91,6 +98,13 @@ func TestNotificationConsolidationPreservesTenantGrantsPostgres(t *testing.T) {
 		}
 		if granted[byName["NotificationChannels"].Id] || len(byName) != 5 {
 			return fmt.Errorf("migration created unrelated functionality")
+		}
+		nonNullBatches, err := dao.AdminRoleMenu.Ctx(ctx).TX(tx).Where(do.AdminRoleMenu{TenantId: tenant, RoleId: f.role}).WhereNotNull("delete_batch_id").Count()
+		if err != nil {
+			return err
+		}
+		if nonNullBatches != 0 {
+			return fmt.Errorf("migration changed absent deletion batches into zero-valued batches")
 		}
 		var deleted entity.AdminMenu
 		if err := dao.AdminMenu.Ctx(ctx).TX(tx).Unscoped().Where(do.AdminMenu{TenantId: tenant, Id: deletedID}).Scan(&deleted); err != nil {

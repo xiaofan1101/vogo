@@ -15420,10 +15420,10 @@
       "admin.system.NoticeDeliverySettingsInput": {
         "properties": {
           "channels": {
+            "description": "可选 inbox、email、sms，服务层拒绝无效或重复渠道，最多3项",
             "items": {
               "type": "string"
             },
-            "maxItems": 3,
             "type": "array"
           },
           "smsTemplateId": {
@@ -15658,11 +15658,11 @@
       "admin.system.NoticeInboxReadBatchReq": {
         "properties": {
           "ids": {
+            "description": "通知收件记录ID，服务层限制最多100项",
             "items": {
               "format": "int64",
               "type": "integer"
             },
-            "maxItems": 500,
             "type": "array"
           }
         },

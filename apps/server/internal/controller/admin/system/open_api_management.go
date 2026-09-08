@@ -12,38 +12,50 @@ var OpenAPI = cOpenAPI{}
 
 type cOpenAPI struct{}
 
+// Empty service results must remain JSON arrays for list and select consumers.
+func openAPIListItems[T any](items any) ([]T, error) {
+	var result []T
+	if err := gconv.Scan(items, &result); err != nil {
+		return nil, err
+	}
+	if result == nil {
+		result = []T{}
+	}
+	return result, nil
+}
+
 func (c *cOpenAPI) List(ctx context.Context, req *api.OpenAPIListReq) (*api.OpenAPIListRes, error) {
 	items, err := service.OpenAPIManagement().APIs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res := &api.OpenAPIListRes{}
-	if err := gconv.Scan(items, &res.Items); err != nil {
+	values, err := openAPIListItems[api.OpenAPIRegistrationItem](items)
+	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return &api.OpenAPIListRes{Items: values}, nil
 }
 func (c *cOpenAPI) Groups(ctx context.Context, req *api.OpenAPIGroupListReq) (*api.OpenAPIGroupListRes, error) {
 	items, err := service.OpenAPIManagement().Groups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res := &api.OpenAPIGroupListRes{}
-	if err := gconv.Scan(items, &res.Items); err != nil {
+	values, err := openAPIListItems[api.OpenAPIGroupItem](items)
+	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return &api.OpenAPIGroupListRes{Items: values}, nil
 }
 func (c *cOpenAPI) Options(ctx context.Context, req *api.OpenAPIOptionsReq) (*api.OpenAPIOptionsRes, error) {
 	items, err := service.OpenAPIManagement().Options(ctx, req.Kind, req.Keyword, req.ParentId)
 	if err != nil {
 		return nil, err
 	}
-	res := &api.OpenAPIOptionsRes{}
-	if err := gconv.Scan(items, &res.Items); err != nil {
+	values, err := openAPIListItems[api.OpenAPIOption](items)
+	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return &api.OpenAPIOptionsRes{Items: values}, nil
 }
 func (c *cOpenAPI) SaveGroup(ctx context.Context, req *api.OpenAPIGroupSaveReq) (*api.OpenAPIGroupSaveRes, error) {
 	var in model.OpenAPIGroupInput
@@ -90,11 +102,11 @@ func (c *cOpenAPI) Tokens(ctx context.Context, req *api.OpenAPITokenListReq) (*a
 	if err != nil {
 		return nil, err
 	}
-	res := &api.OpenAPITokenListRes{Total: total}
-	if err := gconv.Scan(items, &res.Items); err != nil {
+	values, err := openAPIListItems[api.OpenAPITokenItem](items)
+	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return &api.OpenAPITokenListRes{Items: values, Total: total}, nil
 }
 func (c *cOpenAPI) SaveToken(ctx context.Context, req *api.OpenAPITokenSaveReq) (*api.OpenAPITokenSaveRes, error) {
 	var in model.OpenAPITokenInput

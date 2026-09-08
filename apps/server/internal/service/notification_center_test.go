@@ -1,9 +1,22 @@
 package service
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"vogo/internal/model"
 )
+
+func TestNotificationReadBatchRetainsItemCountLimit(t *testing.T) {
+	ids := make([]int64, 101)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	err := Notice().MarkInboxReadBatch(context.Background(), ids)
+	if err == nil || !strings.Contains(err.Error(), "100") {
+		t.Fatalf("expected the item-count limit before any database mutation, got %v", err)
+	}
+}
 
 func TestNotificationChannelsAndRetryBoundaries(t *testing.T) {
 	for _, invalid := range [][]string{{"email", "email"}, {"unknown"}, {"sms", "inbox", "email", "sms"}} {

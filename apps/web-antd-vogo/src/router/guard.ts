@@ -1,17 +1,18 @@
-import type { Router } from "vue-router";
+import type { Router } from 'vue-router';
 
-import { LOGIN_PATH } from "@vben/constants";
-import { preferences } from "@vben/preferences";
-import { useAccessStore, useUserStore } from "@vben/stores";
-import { startProgress, stopProgress } from "@vben/utils";
+import { LOGIN_PATH } from '@vben/constants';
+import { preferences } from '@vben/preferences';
+import { useAccessStore, useUserStore } from '@vben/stores';
+import { startProgress, stopProgress } from '@vben/utils';
 
-import { accessRoutes, coreRouteNames } from "#/router/routes";
-import { useAuthStore } from "#/store";
+import { accessRoutes, coreRouteNames } from '#/router/routes';
+import { useAuthStore } from '#/store';
 
-import { generateAccess } from "./access";
+import { generateAccess } from './access';
+import { canOpenPage, resolveAccessibleHomePath, resolveLoginRedirect } from './login-landing';
 
-const FORCE_PASSWORD_PATH = "/profile";
-const FORCE_PASSWORD_QUERY = { forcePassword: "1", tab: "password" };
+const FORCE_PASSWORD_PATH = '/profile';
+const FORCE_PASSWORD_QUERY = { forcePassword: '1', tab: 'password' };
 
 /**
  * 通用守卫配置
@@ -56,6 +57,21 @@ function setupAccessGuard(router: Router) {
     // 基本路由，这些路由不需要进入权限拦截
     if (coreRouteNames.includes(to.name as string)) {
       if (to.path === LOGIN_PATH && accessStore.accessToken) {
+        if (accessStore.isAccessChecked) {
+          const homePath = resolveAccessibleHomePath(
+            router,
+            accessStore.accessMenus,
+            accessStore.accessRoutes,
+            userStore.userInfo?.homePath,
+            preferences.app.defaultHomePath,
+          );
+          return resolveLoginRedirect(
+            router,
+            to.query.redirect,
+            homePath,
+            accessStore.accessRoutes,
+          );
+        }
         return decodeURIComponent(
           (to.query?.redirect as string) ||
             userStore.userInfo?.homePath ||
@@ -97,6 +113,19 @@ function setupAccessGuard(router: Router) {
           replace: true,
         };
       }
+      if (
+        to.path === preferences.app.defaultHomePath &&
+        !canOpenPage(router, to.fullPath, accessStore.accessRoutes)
+      ) {
+        const homePath = resolveAccessibleHomePath(
+          router,
+          accessStore.accessMenus,
+          accessStore.accessRoutes,
+          userStore.userInfo?.homePath,
+          preferences.app.defaultHomePath,
+        );
+        return { path: homePath, replace: true };
+      }
       return true;
     }
 
@@ -117,6 +146,14 @@ function setupAccessGuard(router: Router) {
     accessStore.setAccessMenus(accessibleMenus);
     accessStore.setAccessRoutes(accessibleRoutes);
     accessStore.setIsAccessChecked(true);
+    const homePath = resolveAccessibleHomePath(
+      router,
+      accessibleMenus,
+      accessibleRoutes,
+      userInfo.homePath,
+      preferences.app.defaultHomePath,
+    );
+    userStore.setUserInfo({ ...userInfo, homePath });
     if (userInfo.mustChangePassword && to.path !== FORCE_PASSWORD_PATH) {
       return {
         path: FORCE_PASSWORD_PATH,
@@ -124,13 +161,14 @@ function setupAccessGuard(router: Router) {
         replace: true,
       };
     }
-    const redirectPath = (from.query.redirect ??
-      (to.path === preferences.app.defaultHomePath
-        ? userInfo.homePath || preferences.app.defaultHomePath
-        : to.fullPath)) as string;
+    const redirectPath = from.query.redirect
+      ? resolveLoginRedirect(router, from.query.redirect, homePath, accessibleRoutes)
+      : to.path === preferences.app.defaultHomePath || to.path === userInfo.homePath
+        ? homePath
+        : to.fullPath;
 
     return {
-      ...router.resolve(decodeURIComponent(redirectPath)),
+      ...router.resolve(redirectPath),
       replace: true,
     };
   });

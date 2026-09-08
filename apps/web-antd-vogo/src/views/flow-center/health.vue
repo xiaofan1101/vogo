@@ -68,7 +68,10 @@ onMounted(load);
 </ListPageToolbar><a-alert class="mb-5" type="info" show-icon :message="t('healthHint')" /><a-spin
         :spinning="loading"
       >
-        <a-empty v-if="!items.length" :description="t('noIssues')" /><a-list :data-source="items">
+        <a-empty v-if="!items.length" :description="t('noIssues')" /><a-list
+          v-else
+          :data-source="items"
+        >
           <template #renderItem="{ item }">
             <a-list-item>
               <a-list-item-meta :title="item.name" :description="item.message" /><a-tag

@@ -2868,7 +2868,8 @@ WHERE tenant_id = 'default'
     7040, 7041, 7042, 7043, 7044, 7050, 7051, 7052, 7053,
     16010, 16011, 16020, 16021, 16030, 16031
   );
--- 平台管理员默认拥有当前平台菜单，但仍受超级管理员账号保护等后端权限边界约束。
+-- 平台管理员默认继承原有模块的菜单基线，仍受超级管理员账号保护等后端权限边界约束。
+-- 下文 API 管理、通知中心和流程中心仅预授超管，普通角色须显式授权，不在此基线中自动继承。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at
 FROM shared.admin_role_menu

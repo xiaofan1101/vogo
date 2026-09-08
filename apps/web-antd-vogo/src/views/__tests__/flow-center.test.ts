@@ -6,6 +6,7 @@ import Antd from 'ant-design-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import labels from '../../locales/langs/zh-CN/flow-center.json';
+import ActorSelect from '../flow-center/components/actor-select.vue';
 import Instances from '../flow-center/instances.vue';
 import Runtime from '../flow-center/runtime.vue';
 import Launch from '../flow-center/start.vue';
@@ -46,10 +47,10 @@ async function flush() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
-async function mount(component: Component) {
+async function mount(component: Component, props: Record<string, unknown> = {}) {
   const host = document.createElement('div');
   document.body.append(host);
-  const app = createApp({ render: () => h(component) });
+  const app = createApp({ render: () => h(component, props) });
   app.use(Antd);
   app.mount(host);
   clean.push(() => {
@@ -85,6 +86,18 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 describe('Flow center', () => {
+  it.each(['0', ''])('shows a placeholder for the empty delegate value %j', async (value) => {
+    const host = await mount(ActorSelect, { value });
+    expect(host.querySelector('.ant-select-selection-item')).toBeNull();
+    expect(host.querySelector('.ant-select-selection-placeholder')?.textContent).toBe(
+      labels.selectUsers,
+    );
+  });
+  it('keeps a missing nonzero delegate reference visible as its original ID', async () => {
+    const id = '90071992547409931';
+    const host = await mount(ActorSelect, { value: id });
+    expect(host.querySelector('.ant-select-selection-item')?.textContent).toBe(id);
+  });
   it('keeps private scope by default and sends the typed keyword', async () => {
     const host = await mount(Instances);
     expect(host.textContent).not.toContain('管理视角');

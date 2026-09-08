@@ -1,0 +1,219 @@
+import type { RouteRecordRaw } from 'vue-router';
+
+import type { MenuRecordRaw } from '@vben/types';
+
+import { createMemoryHistory, createRouter } from 'vue-router';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  access: {
+    accessToken: '',
+    isAccessChecked: false,
+    accessMenus: [] as MenuRecordRaw[],
+    accessRoutes: [] as RouteRecordRaw[],
+    setAccessMenus(menus: MenuRecordRaw[]) {
+      this.accessMenus = menus;
+    },
+    setAccessRoutes(routes: RouteRecordRaw[]) {
+      this.accessRoutes = routes;
+    },
+    setIsAccessChecked(value: boolean) {
+      this.isAccessChecked = value;
+    },
+  },
+  user: {
+    userInfo: { roles: ['qa_flow'], homePath: '/analytics', mustChangePassword: false },
+    setUserInfo(info: { homePath: string; mustChangePassword: boolean; roles: string[] }) {
+      this.userInfo = info;
+    },
+  },
+  menus: [] as MenuRecordRaw[],
+  routes: [] as RouteRecordRaw[],
+}));
+
+vi.mock('@vben/constants', () => ({ LOGIN_PATH: '/auth/login' }));
+vi.mock('@vben/preferences', () => ({
+  preferences: { app: { defaultHomePath: '/analytics' }, transition: { progress: false } },
+}));
+vi.mock('@vben/stores', () => ({
+  useAccessStore: () => state.access,
+  useUserStore: () => state.user,
+}));
+vi.mock('@vben/utils', () => ({ startProgress: vi.fn(), stopProgress: vi.fn() }));
+vi.mock('#/router/routes', () => ({
+  accessRoutes: [],
+  coreRouteNames: ['Root', 'Login'],
+  protectedRouteNames: new Set(['Inbox', 'Profile']),
+}));
+vi.mock('#/store', () => ({
+  useAuthStore: () => ({ fetchUserInfo: async () => state.user.userInfo }),
+}));
+vi.mock('../access', () => ({
+  generateAccess: async ({ router }: { router: ReturnType<typeof createRouter> }) => {
+    state.routes.forEach((route) => router.addRoute('Root', route));
+    return { accessibleMenus: state.menus, accessibleRoutes: state.routes };
+  },
+}));
+
+import { createRouterGuard } from '../guard';
+
+const component = { template: '<div />' };
+function routerForLogin() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/',
+        name: 'Root',
+        component,
+        redirect: '/analytics',
+        children: [{ path: '/profile', name: 'Profile', component }],
+      },
+      { path: '/auth/login', name: 'Login', component },
+      { path: '/:path(.*)*', name: 'FallbackNotFound', component },
+    ],
+  });
+  createRouterGuard(router);
+  return router;
+}
+
+beforeEach(() => {
+  state.access.accessToken = '';
+  state.access.isAccessChecked = false;
+  state.access.accessMenus = [];
+  state.access.accessRoutes = [];
+  state.user.userInfo = { roles: ['qa_flow'], homePath: '/analytics', mustChangePassword: false };
+  state.menus = [
+    {
+      name: '流程中心',
+      path: '/flow-center',
+      children: [
+        { name: '我的待办', path: '/flow-center/todo' },
+        { name: '发起流程', path: '/flow-center/start' },
+      ],
+    },
+  ];
+  state.routes = [
+    {
+      name: 'FlowCenter',
+      path: '/flow-center',
+      children: [
+        { name: 'FlowTodo', path: '/flow-center/todo', component },
+        { name: 'FlowStart', path: '/flow-center/start', component },
+      ],
+    },
+  ];
+});
+
+describe('login landing with backend menu permissions', () => {
+  it('lands a flow-only account on its first authorized page instead of analytics 404', async () => {
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.name).toBe('FlowTodo');
+    expect(state.user.userInfo.homePath).toBe('/flow-center/todo');
+    await router.push('/flow-center/start');
+    await router.push('/');
+    expect(router.currentRoute.value.name).toBe('FlowTodo');
+  });
+
+  it('keeps an authorized configured home page', async () => {
+    state.routes.push({ name: 'Analytics', path: '/analytics', component });
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.name).toBe('Analytics');
+  });
+
+  it('does not reuse a previous account route as the new account home', async () => {
+    const router = routerForLogin();
+    router.addRoute('Root', { name: 'Analytics', path: '/analytics', component });
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.name).toBe('FlowTodo');
+  });
+
+  it('does not block manual visits to analytics when another authorized home is configured', async () => {
+    state.user.userInfo.homePath = '/flow-center/start';
+    state.routes.push({ name: 'Analytics', path: '/analytics', component });
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/flow-center/start');
+    await router.push('/analytics');
+    expect(router.currentRoute.value.name).toBe('Analytics');
+  });
+
+  it.each([
+    ['/flow-center/start?priority=high', '/flow-center/start?priority=high'],
+    ['/system/user', '/flow-center/todo'],
+  ])(
+    'resolves the saved login target %s against current permissions',
+    async (redirect, expected) => {
+      const router = routerForLogin();
+      await router.push({ path: '/auth/login', query: { redirect: encodeURIComponent(redirect) } });
+      state.access.accessToken = 'fixture';
+      await router.push('/analytics');
+      expect(router.currentRoute.value.fullPath).toBe(expected);
+    },
+  );
+
+  it('preserves the mandatory first password change', async () => {
+    state.user.userInfo.mustChangePassword = true;
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.path).toBe('/profile');
+    expect(router.currentRoute.value.query.forcePassword).toBe('1');
+  });
+
+  it('uses the existing profile page when no business page is granted', async () => {
+    state.menus = [];
+    state.routes = [];
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.name).toBe('Profile');
+  });
+
+  it('skips external, disabled and visible-but-forbidden menu destinations', async () => {
+    state.routes.unshift({
+      name: 'Denied',
+      path: '/denied',
+      component,
+      meta: { menuVisibleWithForbidden: true, title: 'Denied' },
+    });
+    state.menus.unshift(
+      { name: 'External', path: 'https://example.invalid' },
+      { name: 'Disabled', path: '/profile', disabled: true },
+      { name: 'Denied', path: '/denied' },
+    );
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    expect(router.currentRoute.value.name).toBe('FlowTodo');
+  });
+
+  it('keeps a real unknown URL as 404 outside the login landing flow', async () => {
+    const router = routerForLogin();
+    state.access.accessToken = 'fixture';
+    await router.push('/unknown-page');
+    expect(router.currentRoute.value.name).toBe('FallbackNotFound');
+  });
+
+  it('returns a signed-in account from the login page to its accessible home', async () => {
+    const router = routerForLogin();
+    await router.push('/auth/login');
+    state.access.accessToken = 'fixture';
+    await router.push('/analytics');
+    await router.push('/auth/login?redirect=%25invalid');
+    expect(router.currentRoute.value.name).toBe('FlowTodo');
+  });
+});

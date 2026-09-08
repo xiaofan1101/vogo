@@ -44,11 +44,13 @@ export interface APIOption {
   name: string;
 }
 const base = '/admin/open-api';
-export function getManagedAPIsApi() {
-  return requestClient.get<{ items: APIRegistration[] }>(`${base}/apis`);
+export async function getManagedAPIsApi() {
+  const result = await requestClient.get<{ items: APIRegistration[] | null }>(`${base}/apis`);
+  return { ...result, items: result.items ?? [] };
 }
-export function getAPIGroupsApi() {
-  return requestClient.get<{ items: APIGroup[] }>(`${base}/groups`);
+export async function getAPIGroupsApi() {
+  const result = await requestClient.get<{ items: APIGroup[] | null }>(`${base}/groups`);
+  return { ...result, items: result.items ?? [] };
 }
 export function saveManagedAPIApi(data: Partial<APIRegistration>) {
   return requestClient.post<{ id: string }>(`${base}/apis/save`, data);
@@ -62,8 +64,12 @@ export function deleteManagedAPIApi(id: string) {
 export function deleteAPIGroupApi(id: string) {
   return requestClient.post(`${base}/groups/delete`, { id });
 }
-export function getAPITokensApi(params: { keyword: string; page: number; pageSize: number }) {
-  return requestClient.get<{ items: APIToken[]; total: number }>(`${base}/tokens`, { params });
+export async function getAPITokensApi(params: { keyword: string; page: number; pageSize: number }) {
+  const result = await requestClient.get<{ items: APIToken[] | null; total: number }>(
+    `${base}/tokens`,
+    { params },
+  );
+  return { ...result, items: result.items ?? [] };
 }
 export function saveAPITokenApi(data: Partial<APIToken>) {
   return requestClient.post<{ id: string; token?: string }>(`${base}/tokens/save`, data);
@@ -74,8 +80,9 @@ export function rotateAPITokenApi(id: string) {
 export function deleteAPITokenApi(id: string) {
   return requestClient.post(`${base}/tokens/delete`, { id });
 }
-export function getAPIBindingOptionsApi(kind: string, keyword = '', parentId = '0') {
-  return requestClient.get<{ items: APIOption[] }>(`${base}/options`, {
+export async function getAPIBindingOptionsApi(kind: string, keyword = '', parentId = '0') {
+  const result = await requestClient.get<{ items: APIOption[] | null }>(`${base}/options`, {
     params: { kind, keyword, parentId },
   });
+  return { ...result, items: result.items ?? [] };
 }

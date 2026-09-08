@@ -16,7 +16,19 @@ func (c *cRole) Workspace(ctx context.Context, req *v1.RoleWorkspaceReq) (*v1.Ro
 	if err != nil {
 		return nil, err
 	}
-	res := &v1.RoleWorkspaceRes{CanGrantAllData: output.CanGrantAllData, MenuIds: output.Snapshot.MenuIds, Version: output.Snapshot.Version, CatalogVersion: output.CatalogVersion}
+	return roleWorkspaceResponse(output)
+}
+
+func roleWorkspaceResponse(output *model.RolePermissionWorkspace) (*v1.RoleWorkspaceRes, error) {
+	// gconv.Scan leaves empty source slices untouched. Initialize every workspace
+	// list so an empty catalog remains a JSON array for permission editors.
+	res := &v1.RoleWorkspaceRes{
+		CanGrantAllData: output.CanGrantAllData,
+		MenuIds:         append([]string{}, output.Snapshot.MenuIds...),
+		Version:         output.Snapshot.Version, CatalogVersion: output.CatalogVersion,
+		Menus: []v1.RolePermissionMenu{}, Fields: []v1.FieldPermissionResource{},
+		APIs: []v1.OpenAPIPermission{}, Departments: []v1.RolePermissionDept{},
+	}
 	if err := gconv.Scan(output.Snapshot.Role, &res.Role); err != nil {
 		return nil, err
 	}

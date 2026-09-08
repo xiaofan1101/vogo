@@ -443,9 +443,6 @@ func (s *sNotice) MarkInboxReadBatch(ctx context.Context, ids []int64) error {
 	if err != nil {
 		return err
 	}
-	if len(ids) > 500 {
-		return deletedDataInputError("一次最多处理500条通知")
-	}
 	tenant, user := tenantIdFromContext(ctx), userIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		records, err := dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: tenant, UserId: user}).WhereIn("id", ids).WhereNull("dismissed_at").Fields("id").Order("id").LockUpdate().Array()

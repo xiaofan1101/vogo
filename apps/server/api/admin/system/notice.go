@@ -142,7 +142,7 @@ type NoticeDeliverySettings struct {
 	SMSVariables  map[string]string `json:"smsVariables"`
 }
 type NoticeDeliverySettingsInput struct {
-	Channels      []string          `json:"channels" v:"max-length:3"`
+	Channels      []string          `json:"channels" dc:"可选 inbox、email、sms，服务层拒绝无效或重复渠道，最多3项"`
 	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0"`
 	SMSVariables  map[string]string `json:"smsVariables"`
 }
@@ -156,6 +156,6 @@ type NoticeInboxDetailRes struct {
 }
 type NoticeInboxReadBatchReq struct {
 	g.Meta `path:"/inbox/read-batch" method:"post" tags:"消息中心" summary:"批量标记本人通知已读"`
-	Ids    []int64 `json:"ids" v:"required|max-length:500"`
+	Ids    []int64 `json:"ids" v:"required" dc:"通知收件记录ID，服务层限制最多100项"`
 }
 type NoticeInboxReadBatchRes struct{}

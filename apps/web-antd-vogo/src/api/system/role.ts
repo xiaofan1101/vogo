@@ -150,10 +150,24 @@ export async function getFieldPermissionCatalogApi() {
   return response.resources;
 }
 
-export async function getRoleWorkspaceApi(id?: string) {
-  return requestClient.get<RoleApi.Workspace>('/admin/role/workspace', {
+type WorkspaceListKey = 'apis' | 'departments' | 'fields' | 'menuIds' | 'menus';
+type WorkspaceResponse = Omit<RoleApi.Workspace, WorkspaceListKey> & {
+  [Key in WorkspaceListKey]: null | RoleApi.Workspace[Key];
+};
+
+export async function getRoleWorkspaceApi(id?: string): Promise<RoleApi.Workspace> {
+  const response = await requestClient.get<WorkspaceResponse>('/admin/role/workspace', {
     params: { id: id || '0' },
   });
+  // Older servers serialized empty catalogs as null; views consume array lists.
+  return {
+    ...response,
+    menuIds: response.menuIds ?? [],
+    menus: response.menus ?? [],
+    departments: response.departments ?? [],
+    fields: response.fields ?? [],
+    apis: response.apis ?? [],
+  };
 }
 
 export async function saveRolePermissionsApi(data: RoleApi.EditParams) {

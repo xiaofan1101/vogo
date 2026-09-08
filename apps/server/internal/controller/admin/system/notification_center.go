@@ -51,5 +51,8 @@ func (c *cNotificationCenter) Templates(ctx context.Context, req *api.Notificati
 	}
 	res := &api.NotificationTemplatesRes{}
 	err = gconv.Scan(items, &res.Items)
+	if res.Items == nil {
+		res.Items = []api.NotificationTemplateItem{}
+	}
 	return res, err
 }

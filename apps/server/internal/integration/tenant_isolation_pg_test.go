@@ -469,7 +469,7 @@ func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
 		t.Fatalf("unexpected platform account bindings: %s", accountBindings)
 	}
 
-	var superMenuCount, adminMenuCount int
+	var superMenuCount, adminMenuCount, unexpectedAdminMenus int
 	if err := db.QueryRow(`
 		SELECT COUNT(*) FILTER (WHERE role_id = 1), COUNT(*) FILTER (WHERE role_id = 2)
 		  FROM shared.admin_role_menu
@@ -477,8 +477,43 @@ func TestPostgresSeedsProtectedRoleIdentities(t *testing.T) {
 	`).Scan(&superMenuCount, &adminMenuCount); err != nil {
 		t.Fatalf("query platform role menu bindings failed: %v", err)
 	}
-	if superMenuCount == 0 || adminMenuCount != superMenuCount {
-		t.Fatalf("expected platform admin menu count %d, got %d", superMenuCount, adminMenuCount)
+	// Superadmin access is granted by its protected role identity, not by an
+	// exhaustive role-menu list. The explicit bindings still seed admin's baseline.
+	if superMenuCount == 0 {
+		t.Fatal("expected a non-empty platform superadmin menu baseline")
+	}
+	// New management modules require an explicit grant for ordinary roles. Keep
+	// the original admin baseline intact without automatically granting these.
+	const superOnlyMenus = "1800,1801,1802,1803,1900,1901,1902,2000,2001,2002,2003,2004,2005,2006,18010,18011,18012,18020,18021,18030,18031,19010,19011,19012,19020,19021,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060,20061"
+	var actualSuperOnlyMenus string
+	if err := db.QueryRow(`
+		SELECT COALESCE(string_agg(super.menu_id::text, ',' ORDER BY super.menu_id), '')
+		  FROM shared.admin_role_menu super
+		 WHERE super.tenant_id = 'default' AND super.role_id = 1 AND super.deleted_at IS NULL
+		   AND NOT EXISTS (
+		       SELECT 1 FROM shared.admin_role_menu admin
+		        WHERE admin.tenant_id = super.tenant_id AND admin.role_id = 2
+		          AND admin.menu_id = super.menu_id AND admin.deleted_at IS NULL
+		   )
+	`).Scan(&actualSuperOnlyMenus); err != nil {
+		t.Fatalf("query explicit-grant management menus failed: %v", err)
+	}
+	if actualSuperOnlyMenus != superOnlyMenus {
+		t.Fatalf("unexpected superadmin-only menu set: want %s, got %s", superOnlyMenus, actualSuperOnlyMenus)
+	}
+	if err := db.QueryRow(`
+		SELECT COUNT(*) FROM shared.admin_role_menu admin
+		 WHERE admin.tenant_id = 'default' AND admin.role_id = 2 AND admin.deleted_at IS NULL
+		   AND NOT EXISTS (
+		       SELECT 1 FROM shared.admin_role_menu super
+		        WHERE super.tenant_id = admin.tenant_id AND super.role_id = 1
+		          AND super.menu_id = admin.menu_id AND super.deleted_at IS NULL
+		   )
+	`).Scan(&unexpectedAdminMenus); err != nil {
+		t.Fatalf("query unexpected admin menu grants failed: %v", err)
+	}
+	if adminMenuCount == 0 || unexpectedAdminMenus != 0 {
+		t.Fatalf("invalid original admin menu baseline: count=%d, unexpected=%d", adminMenuCount, unexpectedAdminMenus)
 	}
 
 	if _, err := db.Exec(`
@@ -522,6 +557,9 @@ func TestPostgresConfigCenterTenantIsolationAndInstanceIdentity(t *testing.T) {
 	`)
 
 	execInTenantScope(t, db, "tenant_cfg_a", "shared", `
+		INSERT INTO config_environment (id, tenant_id, app_id, code, name, status)
+		VALUES (921001, 'tenant_cfg_a', 920001, 'integration', 'Integration', 1);
+
 		INSERT INTO config_instance
 			(id, tenant_id, app_id, environment_id, cluster_name, data_center, namespace_name, key_id, client_ip)
 		VALUES

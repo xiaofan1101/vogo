@@ -150,8 +150,8 @@ func (s *sNotificationCenter) Templates(ctx context.Context, keyword string) ([]
 	if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
 		return nil, err
 	}
-	var items []model.NotificationTemplateItem
-	q := dao.SmsTemplate.Ctx(ctx).Where(do.SmsTemplate{TenantId: tenantIdFromContext(ctx), Status: 1}).Fields("id,name,content").Order("sort,id").Limit(100)
+	items := make([]model.NotificationTemplateItem, 0)
+	q := dao.SmsTemplate.Ctx(ctx).Where(do.SmsTemplate{TenantId: tenantIdFromContext(ctx), Status: 1}).Fields("id,name,content").Order("id").Limit(100)
 	if keyword != "" {
 		q = q.Where(fieldpolicy.KeywordSQL(ctx, "name ILIKE ?"), "%"+keyword+"%")
 	}

@@ -42,4 +42,4 @@ const coreRouteNames = traverseTreeValues(coreRoutes, (route) => route.name).fil
 
 /** 有权限校验的路由列表，包含动态路由和静态路由 */
 const accessRoutes = [...dynamicRoutes, ...staticRoutes];
-export { accessRoutes, coreRouteNames, routes };
+export { accessRoutes, coreRouteNames, protectedRouteNames, routes };

@@ -17,7 +17,7 @@ import {
   markAllInboxReadApi,
   markInboxReadApi,
   subscribeInboxApi,
-} from '#/api/system/notice';
+} from '#/api/notification-center/notice';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';

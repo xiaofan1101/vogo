@@ -25,7 +25,7 @@ type NotificationChannelColumns struct {
 	TenantId  string //
 	Channel   string //
 	Status    string //
-	Settings  string // 加密的SMTP或短信HTTP网关配置，密钥禁止回显
+	Settings  string // 加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显
 	CreatedBy string // 操作人弱引用，允许系统0或人员清理后失联
 	UpdatedBy string // 最后操作人弱引用，允许人员清理后失联
 	CreatedAt string //

@@ -175,6 +175,13 @@ func (s *sNotificationCenter) processOne(ctx context.Context, tenant string, sen
 	return true, err
 }
 func sendNotificationDelivery(ctx context.Context, row entity.NotificationDelivery, config model.NotificationChannelInput, payload map[string]any) (string, error) {
+	if notification.IsSharedChannel(row.Channel) {
+		var snapshot model.NotificationChannelInput
+		if err := gconv.Scan(payload["botConfig"], &snapshot); err != nil || snapshot.Channel != row.Channel {
+			return "failed", fmt.Errorf("通知渠道快照无效")
+		}
+		return notification.SendBot(ctx, notificationBotConfig(snapshot), fmt.Sprintf("notification-%d-%d", row.Id, row.Attempts), row.Title, gconv.String(payload["content"]))
+	}
 	receiver := gconv.String(payload["receiver"])
 	if row.Channel == "email" {
 		err := notification.SendEmailWithConfig(ctx, notification.SMTPConfig{Host: config.Host, Port: config.Port, Username: config.Username, Password: config.Password, From: config.From, TLSMode: config.TLSMode}, receiver, row.Title, gconv.String(payload["content"]))

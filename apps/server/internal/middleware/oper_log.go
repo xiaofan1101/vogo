@@ -231,8 +231,9 @@ func persistOperationLog(entry operationLogEntry) {
 
 func isOperationLogModuleEnabled(ctx context.Context, module string) bool {
 	// Recovery changes effective permissions and purge is irreversible. These
-	// lifecycle operations retain an audit trail regardless of optional modules.
-	if module == "deleted-data" {
+	// lifecycle operations and notification channel changes retain an audit trail
+	// regardless of optional modules.
+	if module == "deleted-data" || module == "notification-center" {
 		return true
 	}
 	value := service.Config().RuntimeString(ctx, "sys.log.module", "", "auth,user,role,menu,dept,post,dict,config,config-center,job-center,agent-manager,attachment,cron,notice,member,cms")
@@ -256,6 +257,17 @@ func sanitizeOperationBody(path, body string) string {
 	var data any
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
 		return "***"
+	}
+	// Custom bot URLs embed the credential in a path or query, not a secret key.
+	if normalizedPath == "/admin/notification-center/channels/save" {
+		if fields, ok := data.(map[string]any); ok {
+			for key := range fields {
+				normalized := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(key, "_", ""), "-", ""))
+				if normalized == "endpoint" {
+					fields[key] = "***"
+				}
+			}
+		}
 	}
 	redactOperationValue(
 		data,

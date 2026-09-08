@@ -16,7 +16,7 @@ type NotificationDelivery struct {
 	Id             any         //
 	TenantId       any         //
 	NoticeId       any         // 消息历史快照引用，可失联；发送前校验消息有效，删除消息取消排队
-	UserId         any         // 收件人历史快照引用，可失联；保留脱敏接收人，发送前校验用户有效
+	UserId         any         // 历史收件用户；共享机器人目标使用0，每条通知每个共享渠道只发送一次
 	Title          any         //
 	UserName       any         //
 	Channel        any         //

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import labels from '../../locales/langs/zh-CN/notification-center.json';
 import Inbox from '../_core/inbox/index.vue';
 import Channels from '../notification-center/channels.vue';
+import Templates from '../notification-center/templates.vue';
 
 const api = vi.hoisted(() => ({
   inbox: vi.fn(),
@@ -17,6 +18,9 @@ const api = vi.hoisted(() => ({
   changed: vi.fn(),
   channels: vi.fn(),
   save: vi.fn(),
+  simulate: vi.fn(),
+  templates: vi.fn(),
+  preview: vi.fn(),
   manage: true,
 }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
@@ -27,7 +31,7 @@ vi.mock('#/locales', () => ({
   $t: (key: string) =>
     labels[key.replace('notification-center.', '') as keyof typeof labels] || key,
 }));
-vi.mock('#/api/system/notice', () => ({
+vi.mock('#/api/notification-center/notice', () => ({
   getInboxApi: api.inbox,
   getInboxDetailApi: api.detail,
   markInboxReadApi: api.read,
@@ -40,6 +44,20 @@ vi.mock('#/api/system/notice', () => ({
 vi.mock('#/api/notification-center', () => ({
   getNotificationChannelsApi: api.channels,
   saveNotificationChannelApi: api.save,
+  simulateNotificationApi: api.simulate,
+  getMessageTemplatesApi: api.templates,
+  previewMessageTemplateApi: api.preview,
+  saveMessageTemplateApi: vi.fn(),
+  notificationChannels: [
+    'inbox',
+    'email',
+    'sms',
+    'telegram',
+    'lark',
+    'wecom',
+    'dingtalk',
+    'webhook',
+  ],
 }));
 const cleanup: (() => void)[] = [];
 async function flush() {
@@ -156,4 +174,67 @@ describe('notification center interactions', () => {
       expect.objectContaining({ channel: 'email', password: '', token: '' }),
     );
   });
+});
+
+it('shows all eight channels and runs a clearly identified simulation without saving configuration', async () => {
+  api.channels.mockResolvedValue({
+    items: ['inbox', 'email', 'sms', 'telegram', 'lark', 'wecom', 'dingtalk', 'webhook'].map(
+      (channel) => ({ channel, status: channel === 'inbox' ? 1 : 2 }),
+    ),
+  });
+  api.simulate.mockResolvedValue({
+    mode: 'simulation',
+    status: 'unknown',
+    request: '{"event":"notification.published"}',
+  });
+  const host = await mount(Channels);
+  expect(host.querySelectorAll('article')).toHaveLength(8);
+  const card = [...host.querySelectorAll('article')].find((node) =>
+    node.textContent?.includes('Telegram'),
+  )!;
+  button(card, '模拟测试').click();
+  await flush();
+  expect(document.querySelector('.ant-modal-body')?.textContent).toContain('不发送真实通知');
+  button(document, '运行模拟').click();
+  await flush();
+  expect(api.simulate).toHaveBeenCalledWith(
+    expect.objectContaining({ channel: 'telegram', outcome: 'accepted' }),
+  );
+  expect(document.querySelector('.ant-modal-body')?.textContent).toContain('结果待确认');
+  expect(api.save).not.toHaveBeenCalled();
+});
+it('previews template variables as text and keeps management unavailable to read-only roles', async () => {
+  api.manage = false;
+  api.templates.mockResolvedValue({
+    items: [
+      {
+        id: '123',
+        name: '流程提醒',
+        code: 'flow',
+        title: '${name}',
+        content: '消息',
+        channels: ['inbox'],
+        variables: ['name'],
+        status: 1,
+      },
+    ],
+    total: 1,
+  });
+  api.preview.mockResolvedValue({ title: '<script>alert(1)</script>', content: '测试内容' });
+  const host = await mount(Templates);
+  expect(host.textContent).not.toContain('新建模板');
+  button(host, '预览').click();
+  await flush();
+  const dialog = document.querySelector('.ant-modal')!;
+  const input = dialog.querySelector<HTMLInputElement>('input')!;
+  input.value = 'Alice';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  button(dialog, '预览').click();
+  await flush();
+  expect(api.preview).toHaveBeenCalledWith(
+    expect.objectContaining({ variables: { name: 'Alice' } }),
+  );
+  expect(dialog.textContent).toContain('<script>alert(1)</script>');
+  expect(dialog.querySelector('script')).toBeNull();
 });

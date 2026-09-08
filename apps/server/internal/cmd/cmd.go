@@ -132,6 +132,11 @@ var (
 							group.Bind(admin.NotificationCenter.Deliveries)
 							group.Bind(admin.NotificationCenter.Retry)
 							group.Bind(admin.NotificationCenter.Templates)
+							group.Bind(admin.NotificationCenter.MessageTemplates)
+							group.Bind(admin.NotificationCenter.SaveMessageTemplate)
+							group.Bind(admin.NotificationCenter.PreviewTemplate)
+							group.Bind(admin.NotificationCenter.Simulate)
+							group.Bind(admin.NotificationCenter.ChannelOptions)
 						})
 						group.Group("/open-api", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.OpenAPI.List)

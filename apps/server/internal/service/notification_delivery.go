@@ -126,6 +126,30 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 	if err != nil {
 		return err
 	}
+	for _, channel := range settings.Channels {
+		if !notification.IsSharedChannel(channel) {
+			continue
+		}
+		_, config, err := notificationChannelTx(ctx, tx, tenant, channel)
+		if err != nil {
+			return err
+		}
+		if err := notification.ValidateBotContent(channel, notice.Title, notice.Content); err != nil {
+			return deletedDataInputError(err.Error())
+		}
+		id := utility.GenID()
+		// Pin the destination and credentials to the publication; later configuration
+		// changes must never redirect an already queued confidential notification.
+		payload := map[string]any{"content": notice.Content, "botConfig": gconv.Map(config)}
+		encrypted, err := jobpayload.EncryptJSONObject(key, tenant, id, notificationPayloadPurpose, payload)
+		if err != nil {
+			return err
+		}
+		_, err = dao.NotificationDelivery.Ctx(ctx).TX(tx).Data(do.NotificationDelivery{Id: id, TenantId: tenant, NoticeId: noticeID, UserId: 0, Title: notice.Title, UserName: config.TargetName, Channel: channel, ReceiverMasked: config.TargetName, Payload: gjson.New(encrypted), Status: "queued", CreatedBy: userIdFromContext(ctx)}).InsertIgnore()
+		if err != nil {
+			return err
+		}
+	}
 	for _, userID := range users {
 		var user entity.AdminUser
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID, Status: 1}).Fields("id,username,real_name,email,phone").LockUpdate().Scan(&user); err != nil {
@@ -135,7 +159,7 @@ func enqueueNoticeDeliveriesTx(ctx context.Context, tx gdb.TX, tenant string, no
 			return deletedDataInputError("收件用户已失效")
 		}
 		for _, channel := range settings.Channels {
-			if channel == "inbox" {
+			if channel == "inbox" || notification.IsSharedChannel(channel) {
 				continue
 			}
 			receiver := strings.TrimSpace(user.Email)
@@ -237,6 +261,13 @@ func (s *sNotificationCenter) Retry(ctx context.Context, id int64) error {
 		if err := validateNotificationDeliveryParentTx(ctx, tx, row); err != nil {
 			return err
 		}
+		if notification.IsSharedChannel(row.Channel) {
+			result, err := dao.NotificationDelivery.Ctx(ctx).TX(tx).Where(do.NotificationDelivery{TenantId: tenant, Id: id, Status: "failed"}).Data(do.NotificationDelivery{Status: "queued", Error: ""}).Update()
+			if err != nil {
+				return err
+			}
+			return requireSingleSmsLogRow(result, "投递状态已变化")
+		}
 		user, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: row.UserId, Status: 1}).Fields("email,phone").One()
 		if err != nil {
 			return err
@@ -283,7 +314,15 @@ func validateNotificationDeliveryParentTx(ctx context.Context, tx gdb.TX, row en
 		}
 		return err
 	}
-	for _, q := range []*gdb.Model{dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: row.TenantId, Id: row.NoticeId, Status: 1}), dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: row.TenantId, Id: row.UserId, Status: 1}), dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: row.TenantId, NoticeId: row.NoticeId, UserId: row.UserId})} {
+	parents := []*gdb.Model{dao.AdminNotice.Ctx(ctx).TX(tx).Where(do.AdminNotice{TenantId: row.TenantId, Id: row.NoticeId, Status: 1})}
+	if notification.IsSharedChannel(row.Channel) {
+		if row.UserId != 0 {
+			return deletedDataInputError("共享渠道接收目标无效")
+		}
+	} else {
+		parents = append(parents, dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: row.TenantId, Id: row.UserId, Status: 1}), dao.AdminNoticeRecipient.Ctx(ctx).TX(tx).Where(do.AdminNoticeRecipient{TenantId: row.TenantId, NoticeId: row.NoticeId, UserId: row.UserId}))
+	}
+	for _, q := range parents {
 		count, err := q.Count()
 		if err != nil {
 			return err

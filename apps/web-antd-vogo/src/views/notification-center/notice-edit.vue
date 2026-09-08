@@ -5,10 +5,18 @@ import { useAccess } from '@vben/access';
 
 import { message } from 'ant-design-vue';
 
-import { getNotificationTemplatesApi, type NotificationTemplate } from '#/api/notification-center';
-import { editNoticeApi, type NoticeApi } from '#/api/system/notice';
+import {
+  getMessageTemplatesApi,
+  getNotificationChannelOptionsApi,
+  getNotificationTemplatesApi,
+  type MessageTemplate,
+  type NotificationChannelOption,
+  type NotificationTemplate,
+} from '#/api/notification-center';
+import { editNoticeApi, type NoticeApi } from '#/api/notification-center/notice';
 import { getUserListApi, type UserApi } from '#/api/system/user';
 import { $t } from '#/locales';
+import TemplatePreview from '#/views/notification-center/template-preview.vue';
 
 defineOptions({ name: 'NoticeEdit' });
 
@@ -24,6 +32,28 @@ const open = defineModel<boolean>('open', { default: false });
 
 const { hasAccessByCodes } = useAccess();
 const canSendExternal = computed(() => hasAccessByCodes(['notification:send']));
+const messageTemplates = ref<MessageTemplate[]>([]);
+const selectedTemplate = ref<MessageTemplate>();
+const templatePreviewOpen = ref(false);
+const canUseTemplates = computed(() =>
+  hasAccessByCodes(['notification:template:list', 'notification:send']),
+);
+async function loadMessageTemplates(keyword = '') {
+  messageTemplates.value = (
+    await getMessageTemplatesApi({ keyword, status: 1, page: 1, pageSize: 100 })
+  ).items;
+}
+function applyTemplate(value: {
+  channels: MessageTemplate['channels'];
+  content: string;
+  title: string;
+}) {
+  formState.value.title = value.title;
+  formState.value.content = value.content;
+  if (canSendExternal.value && formState.value.deliverySettings)
+    formState.value.deliverySettings.channels = [...value.channels];
+}
+const channelOptions = ref<NotificationChannelOption[]>([]);
 const templates = ref<NotificationTemplate[]>([]);
 const templateFields = computed(
   () =>
@@ -57,7 +87,11 @@ watch(open, async (val) => {
       label: `${user.realName || user.username} (${user.username})`,
       value: user.id,
     }));
-    if (canSendExternal.value) templates.value = (await getNotificationTemplatesApi()).items;
+    if (canUseTemplates.value) await loadMessageTemplates();
+    if (canSendExternal.value) {
+      templates.value = (await getNotificationTemplatesApi()).items;
+      channelOptions.value = (await getNotificationChannelOptionsApi()).items;
+    }
     await nextTick();
     if (props.record) {
       formState.value = {
@@ -121,6 +155,22 @@ async function handleOk() {
     @ok="handleOk"
   >
     <a-form ref="formRef" :label-col="{ span: 5 }" :model="formState" :rules="rules">
+      <a-form-item v-if="canUseTemplates && !record" :label="$t('notification-center.useTemplate')">
+        <a-select
+          show-search
+          :filter-option="false"
+          :value="undefined"
+          :placeholder="$t('notification-center.selectMessageTemplate')"
+          :options="messageTemplates.map((item) => ({ value: item.id, label: item.name }))"
+          @search="loadMessageTemplates"
+          @change="
+            (id: string) => {
+              selectedTemplate = messageTemplates.find((item) => item.id === id);
+              templatePreviewOpen = true;
+            }
+          "
+        />
+      </a-form-item>
       <a-form-item :label="$t('system.texts.title')" name="title">
         <a-input v-model:value="formState.title" :placeholder="$t('system.texts.enterATitle')" />
       </a-form-item>
@@ -141,11 +191,22 @@ async function handleOk() {
         <a-form-item :label="$t('notification-center.deliveryChannels')">
           <a-checkbox-group
             v-model:value="formState.deliverySettings.channels"
-            :options="[
-              { label: $t('notification-center.inbox'), value: 'inbox', disabled: true },
-              { label: $t('notification-center.email'), value: 'email' },
-              { label: $t('notification-center.sms'), value: 'sms' },
-            ]"
+            :options="
+              channelOptions.map((item) => ({
+                value: item.channel,
+                label: [
+                  $t(`notification-center.${item.channel}`),
+                  item.targetName,
+                  item.status === 1 ? '' : $t('notification-center.disabled'),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                disabled:
+                  item.channel === 'inbox' ||
+                  (item.status !== 1 &&
+                    !formState.deliverySettings?.channels.includes(item.channel)),
+              }))
+            "
           />
           <p class="mt-2 text-xs text-muted-foreground">
             {{ $t('notification-center.deliverySettingsHint') }}
@@ -224,4 +285,10 @@ async function handleOk() {
       </a-form-item>
     </a-form>
   </a-modal>
+  <TemplatePreview
+    v-model:open="templatePreviewOpen"
+    :template="selectedTemplate"
+    allow-apply
+    @apply="applyTemplate"
+  />
 </template>

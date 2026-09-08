@@ -24,7 +24,6 @@ import (
 	"github.com/gogf/gf/v2/errors/gerror"
 	"github.com/gogf/gf/v2/frame/g"
 	"github.com/gogf/gf/v2/os/gtime"
-	"github.com/gogf/gf/v2/util/gmode"
 
 	"vogo/internal/consts"
 	"vogo/internal/dao"
@@ -41,7 +40,6 @@ import (
 )
 
 const (
-	smsProviderMock       = "mock"
 	smsProviderHTTP       = "http"
 	smsResponseMaxSize    = 64 * 1024
 	smsSendingRecoveryAge = 15 * time.Minute
@@ -554,13 +552,20 @@ func (s *sSMS) sendForNotification(ctx context.Context, input *model.SmsSendInpu
 		if err != nil {
 			return err
 		}
-		prepared.Provider = strings.ToLower(strings.TrimSpace(Config().RuntimeStringForTenantTx(ctx, tx, tenantID, "sms.provider", "", smsProviderMock)))
-		if channel != nil {
-			prepared.Provider = smsProviderHTTP
+		if channel == nil {
+			_, config, err := notificationChannelTx(ctx, tx, tenantID, "sms")
+			if err != nil {
+				return err
+			}
+			if config.Status != consts.StatusEnabled {
+				return smsInputError("请先在通知中心配置并启用短信渠道")
+			}
+			if err := validateNotificationChannel(config); err != nil {
+				return err
+			}
+			channel = &config
 		}
-		if prepared.Provider != smsProviderMock && prepared.Provider != smsProviderHTTP {
-			return smsInputError("短信网关配置无效")
-		}
+		prepared.Provider = smsProviderHTTP
 		prepared.TemplateCode, prepared.ProviderTemplateID = template.Code, template.ProviderTemplateId
 		prepared.Signature, prepared.Content = template.Signature, rendered
 		insertResult, err := dao.SmsSendLog.Ctx(ctx).TX(tx).Data(do.SmsSendLog{Id: prepared.LogID, TenantId: tenantID,
@@ -599,13 +604,7 @@ func (s *sSMS) sendForNotification(ctx context.Context, input *model.SmsSendInpu
 		return &model.SmsSendOutput{LogId: prepared.LogID, Status: prepared.Status}, nil
 	}
 
-	var messageID string
-	var sendErr error
-	if channel == nil {
-		messageID, sendErr = sendSMSWithConfiguredProvider(ctx, prepared, phone)
-	} else {
-		messageID, sendErr = sendSMSHTTPWithConfig(ctx, prepared, phone, channel.Endpoint, channel.Token, 10*time.Second)
-	}
+	messageID, sendErr := sendSMSHTTPWithConfig(ctx, prepared, phone, channel.Endpoint, channel.Token, 10*time.Second)
 	status := "sent"
 	publicError := ""
 	if sendErr != nil {
@@ -672,26 +671,6 @@ func smsDeliveryOutcomeUnknown(err error) bool {
 	return errors.As(err, &unknown)
 }
 
-func sendSMSWithConfiguredProvider(ctx context.Context, prepared smsPreparedSend, phone string) (string, error) {
-	switch prepared.Provider {
-	case smsProviderMock:
-		if mode := strings.ToLower(strings.TrimSpace(gmode.Mode())); mode == "product" || mode == "production" {
-			return "", fmt.Errorf("mock SMS provider is disabled in production")
-		}
-		return fmt.Sprintf("mock-%d", prepared.LogID), nil
-	case smsProviderHTTP:
-		return sendSMSHTTP(ctx, prepared, phone)
-	default:
-		return "", fmt.Errorf("unsupported SMS provider")
-	}
-}
-
-func sendSMSHTTP(ctx context.Context, prepared smsPreparedSend, phone string) (string, error) {
-	endpoint := strings.TrimSpace(g.Cfg().MustGet(ctx, "sms.http.endpoint", "").String())
-	token := strings.TrimSpace(g.Cfg().MustGet(ctx, "sms.http.token", "").String())
-	timeout := time.Duration(g.Cfg().MustGet(ctx, "sms.http.timeoutSeconds", 10).Int()) * time.Second
-	return sendSMSHTTPWithConfig(ctx, prepared, phone, endpoint, token, timeout)
-}
 func sendSMSHTTPWithConfig(ctx context.Context, prepared smsPreparedSend, phone, endpoint, token string, timeout time.Duration) (string, error) {
 	if endpoint == "" || token == "" {
 		return "", fmt.Errorf("SMS HTTP provider configuration is incomplete")

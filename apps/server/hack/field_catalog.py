@@ -25,7 +25,7 @@ TABLES = {
  'tenant':'tenant','tenant:backup':'tenant_backup_record','tenant:contract':'tenant_contract','tenant:invoice':'tenant_invoice','tenant:order':'tenant_order','tenant:package':'tenant_package','tenant:payment':'tenant_payment','tenant:reconcile':'tenant_payment_reconcile','tenant:refund':'tenant_refund','tenant:renew-record':'tenant_renewal_record','tenant:quota':'tenant_quota','tenant:subscription':'tenant_subscription','tenant:package-sync':'tenant_package_sync_record',
 }
 ASSOCIATIONS = {'admin_role_menu':'system:role','admin_role_dept':'system:role','admin_user_role':'system:user','admin_user_data_scope':'system:user','tenant_member_group_menu':'member:group','job_dependency':'job-center:job','admin_notice_recipient':'system:notice','tenant_member_notice_recipient':'member:notice'}
-INTERNAL = {'flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','flow_runtime','notification_channel','notification_delivery','open_api_access_locator','open_api_group','open_api_registration','open_api_token','cron_distributed_lock','server_node_lease','config_access_key_locator','agent_identity_locator','job_trigger_identity_locator','tenant_schema_version','auth_session_version','sys_attachment_delete_queue','config_release_message'}
+INTERNAL = {'flow_definition','flow_version','flow_definition_role','flow_instance','flow_task','flow_event','flow_delegation','flow_runtime','notification_channel','notification_message_template','notification_delivery','open_api_access_locator','open_api_group','open_api_registration','open_api_token','cron_distributed_lock','server_node_lease','config_access_key_locator','agent_identity_locator','job_trigger_identity_locator','tenant_schema_version','auth_session_version','sys_attachment_delete_queue','config_release_message'}
 READONLY_TABLES = {'sys_cron_log','sys_log','sys_login_log','platform_audit_log','monitor_host_sample','monitor_request_bucket','monitor_alert_delivery','tenant_member_login_log','tenant_member_points_log','tenant_member_balance_log','tenant_member_checkin','config_release','config_instance','agent_diagnostic_sample','job_execution','job_execution_shard','job_execution_attempt','job_log_chunk','job_alert_event','tenant_package_sync_record','tenant_payment','tenant_payment_reconcile','sms_send_log','tenant_renewal_record'}
 # Route owners that differ from their operation permission family.
 OVERRIDES = {
@@ -101,7 +101,7 @@ RESOURCES={code:{'code':code,'name':TABLEINFO[table]['name'].removesuffix('表')
 RESOURCE_LABELS = {
  'system:user': ('后台用户', 'Admin users'), 'system:role': ('角色', 'Roles'),
  'system:menu': ('菜单', 'Menus'), 'system:dept': ('部门', 'Departments'),
- 'system:post': ('岗位', 'Posts'), 'system:notice': ('通知公告', 'Notices'),
+ 'system:post': ('岗位', 'Posts'), 'system:notice': ('发布通知', 'Publish notifications'),
  'system:dict-type': ('字典类型', 'Dictionary types'), 'system:dict-data': ('字典数据', 'Dictionary entries'),
  'system:config': ('系统配置', 'System settings'), 'system:app-config': ('应用配置', 'Application settings'),
  'system:attachment': ('文件附件', 'Attachments'), 'system:export-task': ('导出任务', 'Export tasks'),
@@ -140,7 +140,7 @@ RESOURCE_LABELS = {
  'monitor:alert-incident': ('监控告警事件', 'Monitoring incidents'),
  'monitor:alert-delivery': ('告警投递记录', 'Alert deliveries'),
  'sms:template': ('短信模板', 'SMS templates'), 'sms:variable': ('短信变量', 'SMS variables'),
- 'sms:log': ('短信发送日志', 'SMS delivery logs'), 'platform:audit': ('平台审计', 'Platform audit'),
+ 'sms:log': ('短信明细', 'SMS delivery details'), 'platform:audit': ('平台审计', 'Platform audit'),
  'dev:gen': ('代码生成', 'Code generation'), 'tenant': ('租户', 'Tenants'),
  'tenant:backup': ('租户备份', 'Tenant backups'), 'tenant:contract': ('合同', 'Contracts'),
  'tenant:invoice': ('发票', 'Invoices'), 'tenant:order': ('订单', 'Orders'),
@@ -152,6 +152,8 @@ RESOURCE_LABELS = {
 assert set(RESOURCE_LABELS) == set(RESOURCES), 'Every resource needs a business-facing label'
 for code, names in RESOURCE_LABELS.items():
  RESOURCES[code]['name'], RESOURCES[code]['nameEn'] = names
+for code in ('system:notice','sms:template','sms:variable','sms:log'):
+ RESOURCES[code]['module']='notification-center'
 ROUTES={}; EXCLUSIONS={}; FIELD_ALIASES={}
 
 def add_field(resource,key,output=False,writable=False):

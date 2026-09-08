@@ -17,7 +17,7 @@ type NotificationChannel struct {
 	TenantId  any         //
 	Channel   any         //
 	Status    any         //
-	Settings  *gjson.Json // 加密的SMTP或短信HTTP网关配置，密钥禁止回显
+	Settings  *gjson.Json // 加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显
 	CreatedBy any         // 操作人弱引用，允许系统0或人员清理后失联
 	UpdatedBy any         // 最后操作人弱引用，允许人员清理后失联
 	CreatedAt *gtime.Time //

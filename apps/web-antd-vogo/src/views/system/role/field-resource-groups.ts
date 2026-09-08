@@ -8,7 +8,6 @@ const resourceGroups = [
     [
       'system:dept',
       'system:menu',
-      'system:notice',
       'system:post',
       'system:role',
       'system:user',
@@ -89,7 +88,18 @@ const resourceGroups = [
       'agent-manager:diagnostic',
     ],
   ],
-  ['sms', ['sms:template', 'sms:variable', 'sms:log']],
+  [
+    'notification-center',
+    [
+      'system:notice',
+      'notification:template',
+      'notification:channel',
+      'notification:delivery',
+      'sms:template',
+      'sms:variable',
+      'sms:log',
+    ],
+  ],
   [
     'monitor',
     [

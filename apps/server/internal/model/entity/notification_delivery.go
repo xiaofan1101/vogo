@@ -14,7 +14,7 @@ type NotificationDelivery struct {
 	Id             int64       `json:"id"              orm:"id"              description:""`
 	TenantId       string      `json:"tenant_id"       orm:"tenant_id"       description:""`
 	NoticeId       int64       `json:"notice_id"       orm:"notice_id"       description:"消息历史快照引用，可失联；发送前校验消息有效，删除消息取消排队"`
-	UserId         int64       `json:"user_id"         orm:"user_id"         description:"收件人历史快照引用，可失联；保留脱敏接收人，发送前校验用户有效"`
+	UserId         int64       `json:"user_id"         orm:"user_id"         description:"历史收件用户；共享机器人目标使用0，每条通知每个共享渠道只发送一次"`
 	Title          string      `json:"title"           orm:"title"           description:""`
 	UserName       string      `json:"user_name"       orm:"user_name"       description:""`
 	Channel        string      `json:"channel"         orm:"channel"         description:""`

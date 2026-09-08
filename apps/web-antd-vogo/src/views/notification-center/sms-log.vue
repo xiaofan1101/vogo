@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { getSmsLogListApi, type SmsApi } from '#/api/sms';
+import { getSmsLogListApi, type SmsApi } from '#/api/notification-center/sms';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';

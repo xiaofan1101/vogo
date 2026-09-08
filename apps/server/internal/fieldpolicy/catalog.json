@@ -12,8 +12,10 @@
     "GET /admin/flow-center/options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/flow-center/runtime": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/menu/all": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/notification-center/channel-options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/notification-center/channels": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/notification-center/deliveries": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/notification-center/templates": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/online/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/apis": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/open-api/groups": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -47,7 +49,10 @@
     "POST /admin/flow-center/runtime/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/monitor/alert-rules/test-channel": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/channels/simulate": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/deliveries/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/templates/preview": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/notification-center/templates/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/online/kick": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/delete": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/open-api/apis/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -1572,6 +1577,26 @@
       ],
       "owner": "",
       "table": "notification_delivery"
+    },
+    {
+      "classification": "internal",
+      "columns": [
+        "id",
+        "tenant_id",
+        "code",
+        "name",
+        "title",
+        "content",
+        "channels",
+        "status",
+        "remark",
+        "created_by",
+        "updated_by",
+        "created_at",
+        "updated_at"
+      ],
+      "owner": "",
+      "table": "notification_message_template"
     },
     {
       "classification": "internal",
@@ -4931,9 +4956,9 @@
         }
       ],
       "hasTenant": true,
-      "module": "system",
-      "name": "通知公告",
-      "nameEn": "Notices",
+      "module": "notification-center",
+      "name": "发布通知",
+      "nameEn": "Publish notifications",
       "permissions": [
         "system:notice:add",
         "system:notice:delete",
@@ -25077,7 +25102,7 @@
         }
       ],
       "hasTenant": true,
-      "module": "sms",
+      "module": "notification-center",
       "name": "短信模板",
       "nameEn": "SMS templates",
       "permissions": ["sms:send", "sms:template:list", "sms:template:manage"],
@@ -25313,7 +25338,7 @@
         }
       ],
       "hasTenant": true,
-      "module": "sms",
+      "module": "notification-center",
       "name": "短信变量",
       "nameEn": "SMS variables",
       "permissions": ["sms:variable:list", "sms:variable:manage"],
@@ -25576,9 +25601,9 @@
         }
       ],
       "hasTenant": true,
-      "module": "sms",
-      "name": "短信发送日志",
-      "nameEn": "SMS delivery logs",
+      "module": "notification-center",
+      "name": "短信明细",
+      "nameEn": "SMS delivery details",
       "permissions": ["sms:log:list"],
       "readOnly": true,
       "schema": "shared",

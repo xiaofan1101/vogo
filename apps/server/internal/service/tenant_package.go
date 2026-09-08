@@ -57,6 +57,12 @@ func tenantPackageMenuDelta(oldMenuIds, newMenuIds []int64) ([]int64, []int64) {
 }
 
 func tenantMenuBusinessKey(row tenantMenuSeedRow) string {
+	// Notification consolidation moves routes without changing the business page.
+	// Stable names also distinguish a page from its same-code permission button.
+	switch row.Name {
+	case "NoticeManagement", "SmsTemplate", "SmsVariable", "SmsLog", "NotificationCenter", "NotificationTemplateCenter", "NotificationDeliveryCenter", "NotificationInbox", "NotificationChannels", "NotificationDeliveries", "NotificationTemplates":
+		return "name:" + row.Name
+	}
 	if row.AuthCode != "" {
 		return "auth:" + row.AuthCode
 	}
@@ -343,18 +349,21 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		Name     string `json:"name"`
 		Path     string `json:"path"`
 		AuthCode string `json:"auth_code"`
+		TreePath string `json:"tree_path"`
 	}
 	var existing []existingMenuRow
 	menuColumns := dao.AdminMenu.Columns()
 	if err := dao.AdminMenu.Ctx(ctx).TX(tx).
-		Fields(menuColumns.Id, menuColumns.Name, menuColumns.Path, menuColumns.AuthCode).
+		Fields(menuColumns.Id, menuColumns.Name, menuColumns.Path, menuColumns.AuthCode, menuColumns.TreePath).
 		Where(do.AdminMenu{TenantId: tenantId}).
 		Scan(&existing); err != nil {
 		return err
 	}
 
 	existingByKey := make(map[string]int64, len(existing))
+	existingPaths := make(map[int64]string, len(existing))
 	for _, row := range existing {
+		existingPaths[row.Id] = row.TreePath
 		existingByKey[tenantMenuBusinessKey(tenantMenuSeedRow{Name: row.Name, Path: row.Path, AuthCode: row.AuthCode})] = row.Id
 	}
 
@@ -382,9 +391,7 @@ func (s *sTenantPackage) syncTenantMenusTx(ctx context.Context, tx gdb.TX, tenan
 		allowedKeys[key] = struct{}{}
 		if existingId, ok := existingByKey[key]; ok {
 			idMap[row.Id] = existingId
-			if row.Pid == 0 {
-				treePathMap[row.Id] = "0/"
-			}
+			treePathMap[row.Id] = existingPaths[existingId]
 			continue
 		}
 

@@ -13,6 +13,7 @@ import { message, Modal } from 'ant-design-vue';
 
 import {
   getNotificationDeliveriesApi,
+  notificationChannels,
   retryNotificationDeliveryApi,
 } from '#/api/notification-center';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
@@ -105,7 +106,11 @@ onMounted(load);
                 allow-clear
                 :placeholder="t('channel')"
                 :style="{ width: '130px' }"
-                :options="['email', 'sms'].map((value) => ({ value, label: t(value) }))"
+                :options="
+                  notificationChannels
+                    .filter((channel) => channel !== 'inbox')
+                    .map((value) => ({ value, label: t(value) }))
+                "
               />
             </a-form-item>
             <a-form-item>

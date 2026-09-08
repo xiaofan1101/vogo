@@ -2260,7 +2260,6 @@ VALUES
   (120033, 'default', 'monitor', '遥测保留天数', 'monitor.telemetryRetentionDays', '30', 'number', 1, 3, '请求聚合桶和宿主机采样保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120034, 'default', 'member', '每日签到积分', 'member.checkinPoints', '1', 'number', 1, 1, '会员每日首次签到奖励积分', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120035, 'default', 'export', '导出保留天数', 'export.retentionDays', '7', 'number', 1, 1, '成功导出文件的保留天数', NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (120036, 'default', 'sms', '短信网关类型', 'sms.provider', 'mock', 'select', 1, 1, 'mock 仅供开发测试，生产环境需配置 http 网关', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120051, 'default', 'upload', '默认存储驱动', 'upload.driver', 'local', 'select', 1, 1, '附件上传默认存储驱动', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120052, 'default', 'upload', '上传大小上限 MB', 'upload.maxSizeMb', '100', 'number', 1, 2, '单文件上传大小上限', NULL, NULL, NULL, NOW(), NOW(), NULL),
   (120053, 'default', 'upload', '允许文件后缀', 'upload.allowedExt', '.jpg,.jpeg,.png,.gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.zip', 'textarea', 1, 3, '逗号分隔，留空表示不限制', NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2306,7 +2305,7 @@ VALUES
   (1201, 'default', 200, 2, '0/200/', 'AppConfigManagement', '应用配置', '/system/app-config', '#/views/system/app-config/index.vue', 'lucide:settings-2', 2, '', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (208, 'default', 200, 2, '0/200/', 'AttachmentManagement', '文件管理', '/system/attachment', '#/views/system/attachment/index.vue', 'lucide:paperclip', 2, '', '', FALSE, FALSE, 1, 9, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (209, 'default', 200, 2, '0/200/', 'CronManagement', '定时任务', '/system/cron', '#/views/system/cron/index.vue', 'lucide:clock', 2, '', '', FALSE, FALSE, 1, 12, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (210, 'default', 200, 2, '0/200/', 'NoticeManagement', '通知公告', '/system/notice', '#/views/system/notice/index.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 13, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (210, 'default', 1900, 2, '0/1900/', 'NoticeManagement', '发布通知', '/notification-center/publish', '#/views/notification-center/publish.vue', 'lucide:bell', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (213, 'default', 200, 2, '0/200/', 'ExportTaskManagement', '导出中心', '/system/export-task', '#/views/system/export-task/index.vue', 'lucide:download', 2, '', '', FALSE, FALSE, 1, 17, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (214, 'default', 200, 2, '0/200/', 'QueueManagement', '业务队列', '/system/queue', '#/views/system/queue/index.vue', 'lucide:list-restart', 2, '', '', FALSE, FALSE, 1, 18, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1300, 'default', 0, 1, '0/', 'ConfigCenter', '配置中心', '/config-center', '', 'lucide:radio-tower', 1, '', '/config-center/config', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2324,10 +2323,9 @@ VALUES
   (1502, 'default', 1500, 2, '0/1500/', 'AgentNodes', 'Agent管理', '/agent-manager/nodes', '#/views/agent-manager/nodes/index.vue', 'lucide:server-cog', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1503, 'default', 1500, 2, '0/1500/', 'AgentConfiguration', 'Agent 配置', '/agent-manager/configuration', '#/views/agent-manager/configuration/index.vue', 'lucide:sliders-horizontal', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (1504, 'default', 1500, 2, '0/1500/', 'AgentDiagnostics', '性能诊断', '/agent-manager/diagnostics', '#/views/agent-manager/diagnostics/index.vue', 'lucide:activity', 2, '', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1600, 'default', 0, 1, '0/', 'SmsCenter', '短信中心', '/sms', '', 'lucide:message-square-text', 1, '', '/sms/template', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1601, 'default', 1600, 2, '0/1600/', 'SmsTemplate', '短信模板', '/sms/template', '#/views/sms/template/index.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1602, 'default', 1600, 2, '0/1600/', 'SmsVariable', '短信变量', '/sms/variable', '#/views/sms/variable/index.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (1603, 'default', 1600, 2, '0/1600/', 'SmsLog', '发送日志', '/sms/log', '#/views/sms/log/index.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1601, 'default', 1906, 3, '0/1900/1906/', 'SmsTemplate', '短信模板', '/notification-center/templates/sms', '#/views/notification-center/sms-template.vue', 'lucide:file-text', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1602, 'default', 1906, 3, '0/1900/1906/', 'SmsVariable', '短信变量', '/notification-center/templates/variables', '#/views/notification-center/sms-variable.vue', 'lucide:braces', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (1603, 'default', 1907, 3, '0/1900/1907/', 'SmsLog', '短信明细', '/notification-center/deliveries/sms', '#/views/notification-center/sms-log.vue', 'lucide:history', 2, '', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (300, 'default', 0, 1, '0/', 'Monitor', '系统监控', '/monitor', '', 'lucide:activity', 1, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (301, 'default', 300, 2, '0/300/', 'OnlineUser', '在线用户', '/monitor/online', '#/views/monitor/online/index.vue', 'lucide:users', 2, '', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (302, 'default', 300, 2, '0/300/', 'ServerMonitor', '服务监控', '/monitor/server', '#/views/monitor/server/index.vue', 'lucide:server', 2, '', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2439,11 +2437,11 @@ VALUES
   (2096, 'default', 209, 3, '0/200/209/', 'CronLogList', '查看定时任务日志', '', '', '', 3, 'system:cron:log-list', '', FALSE, FALSE, 1, 6, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2097, 'default', 209, 3, '0/200/209/', 'CronLogRetry', '重试失败定时任务', '', '', '', 3, 'system:cron:log-retry', '', FALSE, FALSE, 1, 7, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (2098, 'default', 209, 3, '0/200/209/', 'CronLogClear', '清理定时任务日志', '', '', '', 3, 'system:cron:log-clear', '', FALSE, FALSE, 1, 8, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2100, 'default', 210, 3, '0/200/210/', 'NoticeList', '查看通知公告', '', '', '', 3, 'system:notice:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2101, 'default', 210, 3, '0/200/210/', 'NoticeAdd', '新增通知公告', '', '', '', 3, 'system:notice:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2102, 'default', 210, 3, '0/200/210/', 'NoticeEdit', '编辑通知公告', '', '', '', 3, 'system:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2103, 'default', 210, 3, '0/200/210/', 'NoticeDelete', '删除通知公告', '', '', '', 3, 'system:notice:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (2104, 'default', 210, 3, '0/200/210/', 'NoticeStatus', '启停通知公告', '', '', '', 3, 'system:notice:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2100, 'default', 210, 3, '0/1900/210/', 'NoticeList', '查看通知公告', '', '', '', 3, 'system:notice:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2101, 'default', 210, 3, '0/1900/210/', 'NoticeAdd', '新增通知公告', '', '', '', 3, 'system:notice:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2102, 'default', 210, 3, '0/1900/210/', 'NoticeEdit', '编辑通知公告', '', '', '', 3, 'system:notice:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2103, 'default', 210, 3, '0/1900/210/', 'NoticeDelete', '删除通知公告', '', '', '', 3, 'system:notice:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (2104, 'default', 210, 3, '0/1900/210/', 'NoticeStatus', '启停通知公告', '', '', '', 3, 'system:notice:status', '', FALSE, FALSE, 1, 4, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
 
   (3010, 'default', 301, 3, '0/300/301/', 'OnlineList', '查看在线用户', '', '', '', 3, 'monitor:online:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (3011, 'default', 301, 3, '0/300/301/', 'OnlineKick', '踢出在线用户', '', '', '', 3, 'monitor:online:kick', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
@@ -2583,12 +2581,12 @@ VALUES
   (7051, 'default', 705, 3, '0/700/705/', 'CmsPageAdd', '新增页面', '', '', '', 3, 'cms:page:add', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7052, 'default', 705, 3, '0/700/705/', 'CmsPageEdit', '编辑页面', '', '', '', 3, 'cms:page:edit', '', FALSE, FALSE, 1, 2, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
   (7053, 'default', 705, 3, '0/700/705/', 'CmsPageDelete', '删除页面', '', '', '', 3, 'cms:page:delete', '', FALSE, FALSE, 1, 3, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16010, 'default', 1601, 3, '0/1600/1601/', 'SmsTemplateList', '查看短信模板', '', '', '', 3, 'sms:template:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16011, 'default', 1601, 3, '0/1600/1601/', 'SmsTemplateManage', '管理短信模板', '', '', '', 3, 'sms:template:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16020, 'default', 1602, 3, '0/1600/1602/', 'SmsVariableList', '查看短信变量', '', '', '', 3, 'sms:variable:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16021, 'default', 1602, 3, '0/1600/1602/', 'SmsVariableManage', '管理短信变量', '', '', '', 3, 'sms:variable:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16030, 'default', 1603, 3, '0/1600/1603/', 'SmsLogList', '查看短信发送日志', '', '', '', 3, 'sms:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
-  (16031, 'default', 1603, 3, '0/1600/1603/', 'SmsSend', '发送短信', '', '', '', 3, 'sms:send', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
+  (16010, 'default', 1601, 4, '0/1900/1906/1601/', 'SmsTemplateList', '查看短信模板', '', '', '', 3, 'sms:template:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16011, 'default', 1601, 4, '0/1900/1906/1601/', 'SmsTemplateManage', '管理短信模板', '', '', '', 3, 'sms:template:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16020, 'default', 1602, 4, '0/1900/1906/1602/', 'SmsVariableList', '查看短信变量', '', '', '', 3, 'sms:variable:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16021, 'default', 1602, 4, '0/1900/1906/1602/', 'SmsVariableManage', '管理短信变量', '', '', '', 3, 'sms:variable:manage', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16030, 'default', 1603, 4, '0/1900/1907/1603/', 'SmsLogList', '查看短信发送日志', '', '', '', 3, 'sms:log:list', '', FALSE, FALSE, 1, 0, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL),
+  (16031, 'default', 1603, 4, '0/1900/1907/1603/', 'SmsSend', '发送短信', '', '', '', 3, 'sms:send', '', FALSE, FALSE, 1, 1, NULL, NULL, NULL, NULL, NOW(), NOW(), NULL);
 -- seed: shared.admin_post
 INSERT INTO shared.admin_post (id, tenant_id, name, code, status, sort, remark, created_by, updated_by, deleted_by, created_at, updated_at, deleted_at)
 VALUES
@@ -2860,7 +2858,7 @@ FROM shared.admin_menu
 WHERE tenant_id = 'default'
   AND id IN (
     213, 214, 305, 306, 307, 308, 605, 606, 607, 608, 609, 704, 705,
-    1600, 1601, 1602, 1603,
+    1601, 1602, 1603,
     2130, 2131, 2132, 2133, 2134, 2140, 2141, 2142,
     3050, 3060, 3070, 3071, 3080, 3081, 3082, 3083,
     6050, 6051, 6052, 6053, 6060, 6061, 6070,
@@ -2869,7 +2867,7 @@ WHERE tenant_id = 'default'
     16010, 16011, 16020, 16021, 16030, 16031
   );
 -- 平台管理员默认继承原有模块的菜单基线，仍受超级管理员账号保护等后端权限边界约束。
--- 下文 API 管理、通知中心和流程中心仅预授超管，普通角色须显式授权，不在此基线中自动继承。
+-- 下文新增的 API、通知及流程功能仅预授超管；归入通知中心的旧公告与短信仍继承既有授权。
 INSERT INTO shared.admin_role_menu (id, tenant_id, role_id, menu_id, created_at)
 SELECT id + 1000000, tenant_id, 2, menu_id, created_at
 FROM shared.admin_role_menu
@@ -3148,7 +3146,7 @@ CREATE INDEX admin_notice_inbox_category_idx ON shared.admin_notice(tenant_id,so
 CREATE TABLE shared.notification_channel (
     id bigint NOT NULL PRIMARY KEY,
     tenant_id character varying(32) NOT NULL,
-    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms')),
+    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','lark','wecom','dingtalk','webhook')),
     status smallint DEFAULT 2 NOT NULL CHECK (status IN (1,2)),
     settings jsonb NOT NULL CHECK (jsonb_typeof(settings)='object'),
     created_by bigint,
@@ -3164,7 +3162,7 @@ CREATE TABLE shared.notification_delivery (
     user_id bigint NOT NULL,
     title character varying(128) NOT NULL,
     user_name character varying(100) DEFAULT '' NOT NULL,
-    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms')),
+    channel character varying(16) NOT NULL CHECK (channel IN ('email','sms','telegram','lark','wecom','dingtalk','webhook')),
     receiver_masked character varying(200) DEFAULT '' NOT NULL,
     payload jsonb NOT NULL CHECK (jsonb_typeof(payload)='object'),
     status character varying(16) DEFAULT 'queued' NOT NULL CHECK (status IN ('queued','sending','sent','failed','unknown','cancelled')),
@@ -3182,9 +3180,9 @@ CREATE INDEX notification_delivery_retention_idx ON shared.notification_delivery
 CREATE INDEX notification_delivery_lease_idx ON shared.notification_delivery(tenant_id,lease_until,id) WHERE status='sending';
 COMMENT ON TABLE shared.notification_channel IS '租户通知渠道配置，配置整体加密；通过专用功能权限管理';
 COMMENT ON TABLE shared.notification_delivery IS '通知外部投递历史及持久化队列；终态默认保留90天，按租户分批清理';
-COMMENT ON COLUMN shared.notification_channel.settings IS '加密的SMTP或短信HTTP网关配置，密钥禁止回显';
+COMMENT ON COLUMN shared.notification_channel.settings IS '加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显';
 COMMENT ON COLUMN shared.notification_delivery.notice_id IS '消息历史快照引用，可失联；发送前校验消息有效，删除消息取消排队';
-COMMENT ON COLUMN shared.notification_delivery.user_id IS '收件人历史快照引用，可失联；保留脱敏接收人，发送前校验用户有效';
+COMMENT ON COLUMN shared.notification_delivery.user_id IS '历史收件用户；共享机器人目标使用0，每条通知每个共享渠道只发送一次';
 COMMENT ON COLUMN shared.notification_delivery.payload IS '加密的接收地址、内容和短信模板变量快照；模板为可失联引用，发送时重新校验';
 COMMENT ON COLUMN shared.notification_delivery.receiver_masked IS '收件地址脱敏快照，真实地址仅存于加密载荷';
 COMMENT ON COLUMN shared.notification_delivery.status IS 'queued排队，sending发送中，sent已交供应商，failed明确失败，unknown结果待确认，cancelled取消';
@@ -3201,11 +3199,11 @@ COMMENT ON COLUMN shared.notification_delivery.created_by IS '操作人弱引用
 COMMENT ON COLUMN shared.notification_channel.updated_by IS '最后操作人弱引用，允许人员清理后失联';
 INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
 (1900,'default',0,1,'0/','NotificationCenter','通知中心','/notification-center','','lucide:bell',1,'',1,11),
-(1901,'default',1900,2,'0/1900/','NotificationDeliveries','投递记录','/notification-center/deliveries','#/views/notification-center/index.vue','lucide:send',2,'notification:delivery:list',1,1),
-(1902,'default',1900,2,'0/1900/','NotificationChannels','渠道配置','/notification-center/channels','#/views/notification-center/channels.vue','lucide:radio',2,'notification:channel:list',1,2),
-(19010,'default',1901,3,'0/1900/1901/','NotificationDeliveryList','查询投递记录','','','',3,'notification:delivery:list',1,0),
-(19011,'default',1901,3,'0/1900/1901/','NotificationSend','公告外部渠道投递','','','',3,'notification:send',1,1),
-(19012,'default',1901,3,'0/1900/1901/','NotificationRetry','重试明确失败的投递','','','',3,'notification:delivery:retry',1,2),
+(1901,'default',1907,3,'0/1900/1907/','NotificationDeliveries','通知投递','/notification-center/deliveries/notifications','#/views/notification-center/index.vue','lucide:send',2,'notification:delivery:list',1,1),
+(1902,'default',1900,2,'0/1900/','NotificationChannels','渠道配置','/notification-center/channels','#/views/notification-center/channels.vue','lucide:radio',2,'notification:channel:list',1,3),
+(19010,'default',1901,4,'0/1900/1907/1901/','NotificationDeliveryList','查询投递记录','','','',3,'notification:delivery:list',1,0),
+(19011,'default',1901,4,'0/1900/1907/1901/','NotificationSend','公告外部渠道投递','','','',3,'notification:send',1,1),
+(19012,'default',1901,4,'0/1900/1907/1901/','NotificationRetry','重试明确失败的投递','','','',3,'notification:delivery:retry',1,2),
 (19020,'default',1902,3,'0/1900/1902/','NotificationChannelList','查看渠道配置','','','',3,'notification:channel:list',1,0),
 (19021,'default',1902,3,'0/1900/1902/','NotificationChannelManage','配置通知渠道','','','',3,'notification:channel:manage',1,1);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1900000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1900,1901,1902,19010,19011,19012,19020,19021);
@@ -3431,3 +3429,54 @@ INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,
 (20061,'default',2006,3,'0/2000/2006/','FlowRuntimeManage','修改流程运行配置','','','',3,'flow:runtime:manage',1,1);
 INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 2000000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (2000,2001,2002,2003,2004,2005,2006,20010,20011,20020,20030,20031,20040,20041,20042,20050,20060,20061);
 -- END FLOW CENTER
+
+CREATE TABLE shared.notification_message_template (
+    id bigint PRIMARY KEY,
+    tenant_id varchar(32) NOT NULL,
+    code varchar(80) NOT NULL,
+    name varchar(100) NOT NULL,
+    title varchar(128) NOT NULL,
+    content text NOT NULL,
+    channels jsonb NOT NULL DEFAULT '["inbox"]' CHECK(jsonb_typeof(channels)='array'),
+    status smallint NOT NULL DEFAULT 1 CHECK(status IN (1,2)),
+    remark varchar(500) NOT NULL DEFAULT '',
+    created_by bigint,
+    updated_by bigint,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(tenant_id,code)
+);
+COMMENT ON TABLE shared.notification_message_template IS '多渠道通知内容模板，停用保留历史配置，通过专用权限管理';
+COMMENT ON COLUMN shared.notification_message_template.created_by IS '创建人弱引用，可为系统0';
+COMMENT ON COLUMN shared.notification_message_template.updated_by IS '更新人弱引用，可失联';
+COMMENT ON COLUMN shared.notification_message_template.channels IS '发布时建议的渠道；应用模板不绕过发送权限和渠道启用校验';
+CREATE INDEX notification_template_list_idx ON shared.notification_message_template(tenant_id,status,updated_at DESC,id DESC);
+ALTER TABLE shared.notification_message_template ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared.notification_message_template FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation_notification_message_template ON shared.notification_message_template USING (tenant_id=current_setting('app.tenant_id',true)) WITH CHECK (tenant_id=current_setting('app.tenant_id',true));
+GRANT SELECT,INSERT,UPDATE,DELETE ON shared.notification_message_template TO vogo_app;
+INSERT INTO shared.admin_menu (id,tenant_id,pid,level,tree_path,name,title,path,component,icon,type,auth_code,status,sort) VALUES
+(1906,'default',1900,2,'0/1900/','NotificationTemplateCenter','消息模板','/notification-center/templates','','lucide:files',1,'',1,2),
+(1907,'default',1900,2,'0/1900/','NotificationDeliveryCenter','投递记录','/notification-center/deliveries','','lucide:history',1,'',1,4),
+(1903,'default',1900,2,'0/1900/','NotificationInbox','我的通知','/notification-center/inbox','#/views/notification-center/inbox.vue','lucide:inbox',2,'',1,0),
+(1904,'default',1906,3,'0/1900/1906/','NotificationTemplates','通用模板','/notification-center/templates/message','#/views/notification-center/templates.vue','lucide:files',2,'notification:template:list',1,0),
+(19040,'default',1904,4,'0/1900/1906/1904/','NotificationTemplateList','查看消息模板','','','',3,'notification:template:list',1,0),
+(19041,'default',1904,4,'0/1900/1906/1904/','NotificationTemplateManage','管理消息模板','','','',3,'notification:template:manage',1,1)
+;
+INSERT INTO shared.admin_role_menu (id,tenant_id,role_id,menu_id,created_at) SELECT 1900000+m.id,'default',r.id,m.id,CURRENT_TIMESTAMP FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND m.id IN (1903,1904,1906,1907,19040,19041) ;
+-- END NOTIFICATION TEMPLATES
+
+-- Existing notice/SMS role grants need the new directory ancestors, without
+-- granting any additional action, channel configuration or general templates.
+WITH RECURSIVE ancestors AS (
+ SELECT rm.role_id,m.pid AS menu_id FROM shared.admin_role_menu rm
+ JOIN shared.admin_menu m ON m.tenant_id=rm.tenant_id AND m.id=rm.menu_id
+ WHERE rm.tenant_id='default' AND rm.deleted_at IS NULL AND m.deleted_at IS NULL
+ UNION
+ SELECT a.role_id,m.pid FROM ancestors a JOIN shared.admin_menu m
+ ON m.tenant_id='default' AND m.id=a.menu_id WHERE m.pid<>0 AND m.deleted_at IS NULL
+)
+INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at)
+SELECT 8000000+row_number() OVER (ORDER BY a.role_id,a.menu_id),'default',a.role_id,a.menu_id,now()
+FROM ancestors a WHERE a.menu_id IN (1900,1906,1907)
+AND NOT EXISTS (SELECT 1 FROM shared.admin_role_menu r WHERE r.tenant_id='default' AND r.role_id=a.role_id AND r.menu_id=a.menu_id AND r.deleted_at IS NULL);

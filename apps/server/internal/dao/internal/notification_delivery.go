@@ -24,7 +24,7 @@ type NotificationDeliveryColumns struct {
 	Id             string //
 	TenantId       string //
 	NoticeId       string // 消息历史快照引用，可失联；发送前校验消息有效，删除消息取消排队
-	UserId         string // 收件人历史快照引用，可失联；保留脱敏接收人，发送前校验用户有效
+	UserId         string // 历史收件用户；共享机器人目标使用0，每条通知每个共享渠道只发送一次
 	Title          string //
 	UserName       string //
 	Channel        string //

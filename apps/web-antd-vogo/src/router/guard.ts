@@ -5,8 +5,10 @@ import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 import { startProgress, stopProgress } from '@vben/utils';
 
+import { getAccessCodesApi } from '#/api/core/auth';
 import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
+import { notificationLegacyRedirect } from '#/utils/notification-center-route';
 
 import { generateAccess } from './access';
 import { canOpenPage, resolveAccessibleHomePath, resolveLoginRedirect } from './login-landing';
@@ -50,6 +52,9 @@ function setupCommonGuard(router: Router) {
  */
 function setupAccessGuard(router: Router) {
   router.beforeEach(async (to, from) => {
+    const legacy = notificationLegacyRedirect(to);
+    if (legacy) return legacy; // Target still passes the normal authentication and menu checks.
+
     const accessStore = useAccessStore();
     const userStore = useUserStore();
     const authStore = useAuthStore();
@@ -131,7 +136,13 @@ function setupAccessGuard(router: Router) {
 
     // 生成路由表
     // 当前登录用户拥有的角色标识列表
-    const userInfo = userStore.userInfo || (await authStore.fetchUserInfo());
+    // Persisted button codes may predate new grants or revocations. Refresh them
+    // together with the menu rebuild, once per application initialization.
+    const [userInfo, accessCodes] = await Promise.all([
+      userStore.userInfo || authStore.fetchUserInfo(),
+      getAccessCodesApi(),
+    ]);
+    accessStore.setAccessCodes(accessCodes);
     const userRoles = userInfo.roles ?? [];
 
     // 生成菜单和路由

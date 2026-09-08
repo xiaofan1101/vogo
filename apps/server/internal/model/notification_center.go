@@ -7,28 +7,36 @@ type NoticeDeliverySettings struct {
 }
 
 type NotificationChannelInput struct {
-	Channel  string
-	Status   int
-	Host     string
-	Port     int
-	Username string
-	Password string
-	From     string
-	TLSMode  string
-	Endpoint string
-	Token    string
+	Channel     string
+	Status      int
+	Host        string
+	Port        int
+	Username    string
+	Password    string
+	From        string
+	TLSMode     string
+	Endpoint    string
+	Token       string
+	Secret      string
+	ChatID      string
+	TargetName  string
+	ClearSecret bool
 }
 
 type NotificationChannelItem struct {
-	Channel   string
-	Status    int
-	Host      string
-	Port      int
-	Username  string
-	From      string
-	TLSMode   string
-	Endpoint  string
-	HasSecret bool
+	Channel          string
+	Status           int
+	Host             string
+	Port             int
+	Username         string
+	From             string
+	TLSMode          string
+	Endpoint         string
+	HasSecret        bool
+	HasEndpoint      bool
+	HasSigningSecret bool
+	ChatID           string
+	TargetName       string
 }
 
 type NotificationDeliveryInput struct {
@@ -61,4 +69,23 @@ type NotificationTemplateItem struct {
 	Name      string
 	Content   string
 	Variables []string
+}
+
+type NotificationMessageTemplate struct {
+	Id        int64
+	Code      string
+	Name      string
+	Title     string
+	Content   string
+	Channels  []string
+	Variables []string
+	Status    int
+	Remark    string
+	UpdatedAt string
+}
+
+type NotificationChannelOption struct {
+	Channel    string
+	Status     int
+	TargetName string
 }

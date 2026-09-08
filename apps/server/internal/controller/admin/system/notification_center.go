@@ -37,7 +37,7 @@ func (c *cNotificationCenter) Deliveries(ctx context.Context, req *api.Notificat
 	if err != nil {
 		return nil, err
 	}
-	res := &api.NotificationDeliveriesRes{Total: total}
+	res := &api.NotificationDeliveriesRes{Items: []api.NotificationDeliveryItem{}, Total: total}
 	err = gconv.Scan(items, &res.Items)
 	return res, err
 }
@@ -54,5 +54,40 @@ func (c *cNotificationCenter) Templates(ctx context.Context, req *api.Notificati
 	if res.Items == nil {
 		res.Items = []api.NotificationTemplateItem{}
 	}
+	return res, err
+}
+
+func (c *cNotificationCenter) MessageTemplates(ctx context.Context, req *api.NotificationMessageTemplatesReq) (*api.NotificationMessageTemplatesRes, error) {
+	items, total, err := service.NotificationCenter().MessageTemplates(ctx, req.Keyword, req.Status, req.Page, req.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	res := &api.NotificationMessageTemplatesRes{Items: []api.NotificationMessageTemplate{}, Total: total}
+	err = gconv.Scan(items, &res.Items)
+	return res, err
+}
+func (c *cNotificationCenter) SaveMessageTemplate(ctx context.Context, req *api.NotificationMessageTemplateSaveReq) (*api.NotificationMessageTemplateSaveRes, error) {
+	var in model.NotificationMessageTemplate
+	if err := gconv.Scan(req, &in); err != nil {
+		return nil, err
+	}
+	return &api.NotificationMessageTemplateSaveRes{}, service.NotificationCenter().SaveMessageTemplate(ctx, in)
+}
+func (c *cNotificationCenter) PreviewTemplate(ctx context.Context, req *api.NotificationTemplatePreviewReq) (*api.NotificationTemplatePreviewRes, error) {
+	title, content, err := service.NotificationCenter().PreviewTemplate(ctx, req.Title, req.Content, req.Variables)
+	return &api.NotificationTemplatePreviewRes{Title: title, Content: content}, err
+}
+func (c *cNotificationCenter) Simulate(ctx context.Context, req *api.NotificationSimulateReq) (*api.NotificationSimulateRes, error) {
+	status, request, err := service.NotificationCenter().Simulate(ctx, req.Channel, req.Title, req.Content, req.Outcome)
+	return &api.NotificationSimulateRes{Mode: "simulation", Status: status, Request: request}, err
+}
+
+func (c *cNotificationCenter) ChannelOptions(ctx context.Context, req *api.NotificationChannelOptionsReq) (*api.NotificationChannelOptionsRes, error) {
+	items, err := service.NotificationCenter().ChannelOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res := &api.NotificationChannelOptionsRes{Items: []api.NotificationChannelOption{}}
+	err = gconv.Scan(items, &res.Items)
 	return res, err
 }

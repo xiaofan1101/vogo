@@ -10,7 +10,16 @@ export function notifyInboxChanged() {
 }
 export namespace NoticeApi {
   export interface DeliverySettings {
-    channels: ('email' | 'inbox' | 'sms')[];
+    channels: (
+      | 'dingtalk'
+      | 'email'
+      | 'inbox'
+      | 'lark'
+      | 'sms'
+      | 'telegram'
+      | 'webhook'
+      | 'wecom'
+    )[];
     smsTemplateId?: string;
     smsVariables: Record<string, string>;
   }

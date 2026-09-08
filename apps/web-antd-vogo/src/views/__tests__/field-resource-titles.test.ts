@@ -49,7 +49,7 @@ describe('field resource menu titles', () => {
       'agent-manager:node': 'Agent管理',
       'tenant:package': '套餐管理',
       'tenant:backup': '备份恢复',
-      'sms:log': '发送日志',
+      'sms:log': '短信明细',
     }))
       expect(fieldResourceTitle(resource(code))).toBe(title);
   });

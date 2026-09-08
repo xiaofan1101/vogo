@@ -247,7 +247,7 @@
     "editVariable": "Edit SMS variable",
     "example": "Example value",
     "invalidVariables": "Variables must be a valid JSON object",
-    "logTitle": "SMS send logs",
+    "logTitle": "SMS delivery details",
     "phone": "Phone",
     "placeholderHint": "Reference an SMS variable with {{variable}}",
     "previewSend": "Preview and send",

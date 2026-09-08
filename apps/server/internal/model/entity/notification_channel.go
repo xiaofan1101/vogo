@@ -15,7 +15,7 @@ type NotificationChannel struct {
 	TenantId  string      `json:"tenant_id"  orm:"tenant_id"  description:""`
 	Channel   string      `json:"channel"    orm:"channel"    description:""`
 	Status    int         `json:"status"     orm:"status"     description:""`
-	Settings  *gjson.Json `json:"settings"   orm:"settings"   description:"加密的SMTP或短信HTTP网关配置，密钥禁止回显"`
+	Settings  *gjson.Json `json:"settings"   orm:"settings"   description:"加密的SMTP、短信、机器人或Webhook配置；密钥和完整网关URL不回显"`
 	CreatedBy int64       `json:"created_by" orm:"created_by" description:"操作人弱引用，允许系统0或人员清理后失联"`
 	UpdatedBy int64       `json:"updated_by" orm:"updated_by" description:"最后操作人弱引用，允许人员清理后失联"`
 	CreatedAt *gtime.Time `json:"created_at" orm:"created_at" description:""`

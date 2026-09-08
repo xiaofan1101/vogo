@@ -196,10 +196,10 @@
     "agent-manager": "Agent 中心",
     "job-center": "任务中心",
     "monitor": "系统监控",
-    "sms": "短信服务",
     "platform": "平台管理",
     "dev": "开发工具",
-    "tenant": "租户管理"
+    "tenant": "租户管理",
+    "notification-center": "通知中心"
   },
   "functionPrerequisite": "当前角色尚未授予此资源的功能权限。字段设置会保留，使用时仍需同时满足功能权限和数据范围。",
   "sourceConstraint": "此字段同时受以下来源字段的限制：",
@@ -213,9 +213,9 @@
     "config-center": "配置中心",
     "job-center": "任务中心",
     "agent-manager": "Agent 中心",
-    "sms": "短信中心",
     "monitor": "系统监控",
     "tools": "公共与开发工具",
-    "other": "其他资源"
+    "other": "其他资源",
+    "notification-center": "通知中心"
   }
 }

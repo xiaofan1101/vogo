@@ -145,7 +145,7 @@ func TestInitSQLMatchesCurrentRuntimeSchema(t *testing.T) {
 			"#/views/member/group/index.vue",
 			"#/views/cms/docs/index.vue",
 			"#/views/cms/page/index.vue",
-			"#/views/sms/template/index.vue",
+			"#/views/notification-center/sms-template.vue",
 			"ALTER TABLE shared.admin_role_dept ENABLE ROW LEVEL SECURITY",
 			"ALTER TABLE shared.admin_user_data_scope ENABLE ROW LEVEL SECURITY",
 		}
@@ -489,6 +489,7 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 			"../../manifest/sql/migrations/20260907_role_api_permissions.sql",
 			"../../manifest/sql/migrations/20260908_flow_center.sql",
 			"../../manifest/sql/migrations/20260908_notification_center.sql",
+			"../../manifest/sql/migrations/20260908_notification_channels_expand.sql",
 			"../../manifest/sql/migrations/20260908_open_api_management.sql",
 			"../../manifest/sql/public.sql",
 			"../../manifest/sql/shared.sql",

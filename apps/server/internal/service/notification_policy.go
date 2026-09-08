@@ -1,8 +1,6 @@
 package service
 
 import (
-	"net"
-	"net/url"
 	"strings"
 	"vogo/internal/model"
 	"vogo/internal/notification"
@@ -11,13 +9,13 @@ import (
 func normalizeNotificationChannels(channels []string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, channel := range channels {
-		if (channel != "inbox" && channel != "email" && channel != "sms") || seen[channel] {
+		if (channel != "inbox" && channel != "email" && channel != "sms" && !notification.IsSharedChannel(channel)) || seen[channel] {
 			return nil, deletedDataInputError("通知渠道无效或重复")
 		}
 		seen[channel] = true
 	}
 	result := []string{"inbox"}
-	for _, channel := range []string{"email", "sms"} {
+	for _, channel := range externalNotificationChannels {
 		if seen[channel] {
 			result = append(result, channel)
 		}
@@ -43,15 +41,24 @@ func validateNotificationChannel(in model.NotificationChannelInput) error {
 			return deletedDataInputError("SMTP 用户名无效")
 		}
 	case "sms":
-		u, err := url.Parse(in.Endpoint)
-		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
-			return deletedDataInputError("短信网关必须使用 HTTPS 地址")
+		if err := notification.ValidateHTTPSAddress(in.Endpoint); err != nil {
+			return deletedDataInputError(err.Error())
 		}
-		if ip := net.ParseIP(u.Hostname()); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified()) {
-			return deletedDataInputError("短信网关不能使用内网地址")
+	case "telegram", "lark", "wecom", "dingtalk", "webhook":
+		if strings.TrimSpace(in.TargetName) == "" {
+			return deletedDataInputError("请填写共享接收目标名称")
+		}
+		if err := notification.ValidateBotConfig(notificationBotConfig(in)); err != nil {
+			return deletedDataInputError(err.Error())
 		}
 	default:
 		return deletedDataInputError("不支持的通知渠道")
 	}
 	return nil
+}
+
+var externalNotificationChannels = []string{"email", "sms", "telegram", "lark", "wecom", "dingtalk", "webhook"}
+
+func notificationBotConfig(in model.NotificationChannelInput) notification.BotConfig {
+	return notification.BotConfig{Channel: in.Channel, Endpoint: in.Endpoint, Token: in.Token, Secret: in.Secret, ChatID: in.ChatID}
 }

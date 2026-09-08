@@ -9,7 +9,7 @@ type TemplateListReq struct {
 	CreatedFrom        string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo          string `json:"createdTo" v:"max-length:40"`
 
-	g.Meta   `path:"/template/list" method:"get" tags:"短信中心" summary:"获取短信模板列表"`
+	g.Meta   `path:"/template/list" method:"get" tags:"通知中心-短信" summary:"获取短信模板列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Keyword  string `json:"keyword"`
@@ -34,7 +34,7 @@ type TemplateListRes struct {
 }
 
 type TemplateSaveReq struct {
-	g.Meta             `path:"/template/save" method:"post" tags:"短信中心" summary:"创建或更新短信模板"`
+	g.Meta             `path:"/template/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信模板"`
 	Id                 int64  `json:"id"`
 	Code               string `json:"code" v:"required"`
 	Name               string `json:"name" v:"required"`
@@ -50,14 +50,14 @@ type TemplateSaveRes struct {
 }
 
 type TemplateDeleteReq struct {
-	g.Meta `path:"/template/delete" method:"post" tags:"短信中心" summary:"删除短信模板"`
+	g.Meta `path:"/template/delete" method:"post" tags:"通知中心-短信" summary:"删除短信模板"`
 	Ids    []int64 `json:"ids" v:"required"`
 }
 
 type TemplateDeleteRes struct{}
 
 type TemplateStatusReq struct {
-	g.Meta `path:"/template/status" method:"post" tags:"短信中心" summary:"修改短信模板状态"`
+	g.Meta `path:"/template/status" method:"post" tags:"通知中心-短信" summary:"修改短信模板状态"`
 	Ids    []int64 `json:"ids" v:"required"`
 	Status int     `json:"status" v:"required|in:1,2"`
 }
@@ -70,7 +70,7 @@ type VariableListReq struct {
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
-	g.Meta   `path:"/variable/list" method:"get" tags:"短信中心" summary:"获取短信变量列表"`
+	g.Meta   `path:"/variable/list" method:"get" tags:"通知中心-短信" summary:"获取短信变量列表"`
 	Page     int    `json:"page" d:"1" v:"min:1"`
 	PageSize int    `json:"pageSize" d:"20" v:"min:1|max:100"`
 	Keyword  string `json:"keyword"`
@@ -93,7 +93,7 @@ type VariableListRes struct {
 }
 
 type VariableSaveReq struct {
-	g.Meta  `path:"/variable/save" method:"post" tags:"短信中心" summary:"创建或更新短信变量"`
+	g.Meta  `path:"/variable/save" method:"post" tags:"通知中心-短信" summary:"创建或更新短信变量"`
 	Id      int64  `json:"id"`
 	Code    string `json:"code" v:"required"`
 	Name    string `json:"name" v:"required"`
@@ -107,14 +107,14 @@ type VariableSaveRes struct {
 }
 
 type VariableDeleteReq struct {
-	g.Meta `path:"/variable/delete" method:"post" tags:"短信中心" summary:"删除短信变量"`
+	g.Meta `path:"/variable/delete" method:"post" tags:"通知中心-短信" summary:"删除短信变量"`
 	Ids    []int64 `json:"ids" v:"required"`
 }
 
 type VariableDeleteRes struct{}
 
 type VariableStatusReq struct {
-	g.Meta `path:"/variable/status" method:"post" tags:"短信中心" summary:"修改短信变量状态"`
+	g.Meta `path:"/variable/status" method:"post" tags:"通知中心-短信" summary:"修改短信变量状态"`
 	Ids    []int64 `json:"ids" v:"required"`
 	Status int     `json:"status" v:"required|in:1,2"`
 }
@@ -122,7 +122,7 @@ type VariableStatusReq struct {
 type VariableStatusRes struct{}
 
 type PreviewReq struct {
-	g.Meta     `path:"/preview" method:"post" tags:"短信中心" summary:"预览短信模板"`
+	g.Meta     `path:"/preview" method:"post" tags:"通知中心-短信" summary:"预览短信模板"`
 	TemplateId int64             `json:"templateId" v:"required"`
 	Variables  map[string]string `json:"variables"`
 }
@@ -133,7 +133,7 @@ type PreviewRes struct {
 }
 
 type SendReq struct {
-	g.Meta     `path:"/send" method:"post" tags:"短信中心" summary:"发送短信"`
+	g.Meta     `path:"/send" method:"post" tags:"通知中心-短信" summary:"发送短信"`
 	TemplateId int64             `json:"templateId" v:"required"`
 	RequestId  string            `json:"requestId" v:"required|regex:^[A-Za-z0-9_-]{16,64}$#短信发送幂等键不能为空|短信发送幂等键格式无效"`
 	Phone      string            `json:"phone" v:"required"`
@@ -151,7 +151,7 @@ type LogListReq struct {
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
 
-	g.Meta       `path:"/log/list" method:"get" tags:"短信中心" summary:"获取短信发送日志"`
+	g.Meta       `path:"/log/list" method:"get" tags:"通知中心-短信" summary:"获取短信发送日志"`
 	Page         int    `json:"page" d:"1" v:"min:1"`
 	PageSize     int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	TemplateCode string `json:"templateCode"`

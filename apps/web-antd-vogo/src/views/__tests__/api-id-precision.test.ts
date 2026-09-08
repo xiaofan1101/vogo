@@ -24,7 +24,7 @@ describe('admin api id precision', () => {
       '../../api/system/dict-type.ts',
       '../../api/system/login-log.ts',
       '../../api/system/menu.ts',
-      '../../api/system/notice.ts',
+      '../../api/notification-center/notice.ts',
       '../../api/system/oper-log.ts',
       '../../api/system/post.ts',
       '../../api/system/role.ts',

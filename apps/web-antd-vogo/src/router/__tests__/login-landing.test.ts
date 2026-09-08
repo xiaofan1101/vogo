@@ -9,6 +9,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   access: {
     accessToken: '',
+    accessCodes: [] as string[],
+    setAccessCodes(codes: string[]) {
+      this.accessCodes = codes;
+    },
     isAccessChecked: false,
     accessMenus: [] as MenuRecordRaw[],
     accessRoutes: [] as RouteRecordRaw[],
@@ -28,9 +32,12 @@ const state = vi.hoisted(() => ({
       this.userInfo = info;
     },
   },
+  loadCodes: vi.fn(),
   menus: [] as MenuRecordRaw[],
   routes: [] as RouteRecordRaw[],
 }));
+
+vi.mock('#/api/core/auth', () => ({ getAccessCodesApi: state.loadCodes }));
 
 vi.mock('@vben/constants', () => ({ LOGIN_PATH: '/auth/login' }));
 vi.mock('@vben/preferences', () => ({
@@ -80,6 +87,8 @@ function routerForLogin() {
 
 beforeEach(() => {
   state.access.accessToken = '';
+  state.access.accessCodes = [];
+  state.loadCodes.mockReset().mockResolvedValue(['notification:template:manage']);
   state.access.isAccessChecked = false;
   state.access.accessMenus = [];
   state.access.accessRoutes = [];
@@ -216,4 +225,14 @@ describe('login landing with backend menu permissions', () => {
     await router.push('/auth/login?redirect=%25invalid');
     expect(router.currentRoute.value.name).toBe('FlowTodo');
   });
+});
+
+it('refreshes persisted button permissions when rebuilding authorized routes', async () => {
+  const router = routerForLogin();
+  state.access.accessToken = 'fixture';
+  state.access.accessCodes = ['permission:revoked'];
+  await router.push('/analytics');
+  expect(state.access.accessCodes).toEqual(['notification:template:manage']);
+  await router.push('/flow-center/start');
+  expect(state.loadCodes).toHaveBeenCalledTimes(1);
 });

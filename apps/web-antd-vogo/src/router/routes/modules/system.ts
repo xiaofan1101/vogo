@@ -71,12 +71,6 @@ const routes: RouteRecordRaw[] = [
         meta: { icon: 'lucide:clock', title: 'navigation.CronManagement' },
       },
       {
-        name: 'NoticeManagement',
-        path: '/system/notice',
-        component: () => import('#/views/system/notice/index.vue'),
-        meta: { icon: 'lucide:bell', title: 'navigation.NoticeManagement' },
-      },
-      {
         name: 'SystemMigration',
         path: '/system/migration',
         component: () => import('#/views/system/migration/index.vue'),

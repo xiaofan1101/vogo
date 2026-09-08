@@ -196,10 +196,10 @@
     "agent-manager": "Agents",
     "job-center": "Jobs",
     "monitor": "Monitoring",
-    "sms": "Messaging",
     "platform": "Platform",
     "dev": "Developer tools",
-    "tenant": "Tenants"
+    "tenant": "Tenants",
+    "notification-center": "Notifications"
   },
   "functionPrerequisite": "This role has no function permissions for this resource. Field settings are retained; access also requires function permissions and a matching data scope.",
   "sourceConstraint": "Also restricted by these source fields:",
@@ -213,9 +213,9 @@
     "config-center": "Configuration",
     "job-center": "Jobs",
     "agent-manager": "Agents",
-    "sms": "Messaging",
     "monitor": "Monitoring",
     "tools": "Shared & developer tools",
-    "other": "Other resources"
+    "other": "Other resources",
+    "notification-center": "Notifications"
   }
 }

@@ -247,7 +247,7 @@
     "editVariable": "编辑短信变量",
     "example": "示例值",
     "invalidVariables": "变量必须是有效的 JSON 对象",
-    "logTitle": "短信发送日志",
+    "logTitle": "短信明细",
     "phone": "手机号",
     "placeholderHint": "使用 {{variable}} 引用短信变量",
     "previewSend": "预览并发送",

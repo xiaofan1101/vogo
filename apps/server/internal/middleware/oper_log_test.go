@@ -6,6 +6,16 @@ import (
 	"testing"
 )
 
+func TestNotificationChannelAuditRedactsCredentialURLs(t *testing.T) {
+	for _, key := range []string{"endpoint", "Endpoint", "ENDPOINT", "end_point"} {
+		body := strings.ReplaceAll(`{"channel":"lark","$KEY":"https://open.feishu.cn/open-apis/bot/v2/hook/private-hook","token":"private-token","secret":"private-sign","targetName":"Operations"}`, "$KEY", key)
+		got := sanitizeOperationBody("/api/v1/admin/notification-center/channels/save", body)
+		if strings.Contains(got, "private-") || !strings.Contains(got, "Operations") {
+			t.Fatalf("notification audit leaked credentials or lost safe metadata: %s", got)
+		}
+	}
+}
+
 func TestTaskCenterAuditIsEnabledByDefault(t *testing.T) {
 	const requiredModules = "config-center,job-center,agent-manager,attachment"
 	source, err := os.ReadFile("oper_log.go")

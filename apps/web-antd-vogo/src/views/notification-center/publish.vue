@@ -8,7 +8,7 @@ import {
   getNoticeListApi,
   type NoticeApi,
   setNoticeStatusApi,
-} from '#/api/system/notice';
+} from '#/api/notification-center/notice';
 import BusinessDataView from '#/components/business-data-view.vue';
 import ListMoreFilters from '#/components/list-more-filters.vue';
 import TableBatchActions from '#/components/table-batch-actions.vue';
@@ -25,7 +25,7 @@ import {
   resetListFilters,
 } from '#/utils/list-filters';
 
-import NoticeEdit from './edit.vue';
+import NoticeEdit from './notice-edit.vue';
 
 defineOptions({ name: 'NoticeManagement' });
 const extraFilters = reactive<ListFilterValues>({});
@@ -180,7 +180,7 @@ useFieldAccess('system:notice');
 
 <template>
   <BusinessDataView
-    :title="$t('system.texts.noticesAndAnnouncements')"
+    :title="$t('navigation.NoticeManagement')"
     resource="system:notice"
     @restored="loadData"
     @change="handleDataViewChange"

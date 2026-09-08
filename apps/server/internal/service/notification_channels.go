@@ -64,9 +64,9 @@ func (s *sNotificationCenter) Channels(ctx context.Context) ([]model.Notificatio
 	if err := requireNotificationPermission(ctx, "notification:channel:list"); err != nil {
 		return nil, err
 	}
-	result := []model.NotificationChannelItem{}
+	result := []model.NotificationChannelItem{{Channel: "inbox", Status: 1}}
 	err := Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
-		for _, channel := range []string{"email", "sms"} {
+		for _, channel := range externalNotificationChannels {
 			row, config, err := notificationChannelTx(ctx, tx, tenantIdFromContext(ctx), channel)
 			if err != nil {
 				return err
@@ -79,7 +79,11 @@ func (s *sNotificationCenter) Channels(ctx context.Context) ([]model.Notificatio
 				item.Username = config.Username
 				item.From = config.From
 				item.TLSMode = config.TLSMode
-				item.Endpoint = config.Endpoint
+				// Bot URLs contain credentials. All gateway URLs are write-only, too.
+				item.HasEndpoint = config.Endpoint != ""
+				item.TargetName = config.TargetName
+				item.ChatID = config.ChatID
+				item.HasSigningSecret = config.Secret != ""
 				item.HasSecret = config.Password != "" || config.Token != ""
 			}
 			result = append(result, item)
@@ -95,12 +99,9 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 	input.Host = strings.TrimSpace(input.Host)
 	input.From = strings.TrimSpace(input.From)
 	input.Endpoint = strings.TrimSpace(input.Endpoint)
-	if err := validateNotificationChannel(input); err != nil {
-		return err
-	}
 	tenant := tenantIdFromContext(ctx)
 	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
-		// Tenant row is a stable parent for the two channel slots, including concurrent first creation.
+		// Tenant row serializes channel creation and configuration changes.
 		if err := lockNotificationTenantTx(ctx, tx, tenant); err != nil {
 			return err
 		}
@@ -117,8 +118,20 @@ func (s *sNotificationCenter) SaveChannel(ctx context.Context, input model.Notif
 		} else if input.Password == "" {
 			input.Password = previous.Password
 		}
+		if input.Endpoint == "" {
+			input.Endpoint = previous.Endpoint
+		}
+		if input.ClearSecret {
+			input.Secret = ""
+		} else if input.Secret == "" {
+			input.Secret = previous.Secret
+		}
+		input.ClearSecret = false
 		if input.Token == "" {
 			input.Token = previous.Token
+		}
+		if err := validateNotificationChannel(input); err != nil {
+			return err
 		}
 		if input.Status == 1 && ((input.Channel == "email" && (input.Username == "") != (input.Password == "")) || (input.Channel == "sms" && input.Token == "")) {
 			return deletedDataInputError("渠道认证信息不完整")
@@ -162,4 +175,26 @@ func (s *sNotificationCenter) Templates(ctx context.Context, keyword string) ([]
 		items[i].Variables = smsTemplateVariables(items[i].Content)
 	}
 	return items, nil
+}
+
+func (s *sNotificationCenter) ChannelOptions(ctx context.Context) ([]model.NotificationChannelOption, error) {
+	if err := requireNotificationPermission(ctx, "notification:send"); err != nil {
+		return nil, err
+	}
+	result := []model.NotificationChannelOption{{Channel: "inbox", Status: 1}}
+	err := Tenant().WithTenantContext(ctx, tenantIdFromContext(ctx), func(ctx context.Context, tx gdb.TX) error {
+		for _, channel := range externalNotificationChannels {
+			row, config, err := notificationChannelTx(ctx, tx, tenantIdFromContext(ctx), channel)
+			if err != nil {
+				return err
+			}
+			status := 2
+			if row.Id != 0 {
+				status = row.Status
+			}
+			result = append(result, model.NotificationChannelOption{Channel: channel, Status: status, TargetName: config.TargetName})
+		}
+		return nil
+	})
+	return result, err
 }

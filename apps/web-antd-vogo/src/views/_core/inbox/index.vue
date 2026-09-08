@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NoticeApi } from '#/api/system/notice';
+import type { NoticeApi } from '#/api/notification-center/notice';
 
 import {
   computed,
@@ -24,7 +24,7 @@ import {
   markInboxReadApi,
   markInboxReadBatchApi,
   notifyInboxChanged,
-} from '#/api/system/notice';
+} from '#/api/notification-center/notice';
 import HistoryRangePicker from '#/components/history-range-picker.vue';
 import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';

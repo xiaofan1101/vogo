@@ -8,7 +8,7 @@ type NoticeListReq struct {
 	TargetType  string `json:"targetType" v:"in:all,users"`
 	CreatedFrom string `json:"createdFrom" v:"max-length:40"`
 	CreatedTo   string `json:"createdTo" v:"max-length:40"`
-	g.Meta      `path:"/list" method:"get" tags:"通知公告管理" summary:"获取通知公告列表"`
+	g.Meta      `path:"/list" method:"get" tags:"通知中心-发布通知" summary:"获取通知公告列表"`
 	Page        int    `json:"page" d:"1" v:"min:1"`
 	PageSize    int    `json:"pageSize" d:"10" v:"min:1|max:100"`
 	Title       string `json:"title"`
@@ -41,7 +41,7 @@ type NoticeItem struct {
 // NoticeEditReq 通知公告编辑请求（创建/更新）
 type NoticeEditReq struct {
 	DeliverySettings *NoticeDeliverySettingsInput `json:"deliverySettings"`
-	g.Meta           `path:"/edit" method:"post" tags:"通知公告管理" summary:"创建或更新通知公告"`
+	g.Meta           `path:"/edit" method:"post" tags:"通知中心-发布通知" summary:"创建或更新通知公告"`
 	Id               int64   `json:"id"`
 	Title            string  `json:"title" v:"required#标题不能为空"`
 	Content          string  `json:"content" v:"required#内容不能为空"`
@@ -58,7 +58,7 @@ type NoticeEditRes struct{}
 
 // NoticeDeleteReq 通知公告删除请求
 type NoticeDeleteReq struct {
-	g.Meta `path:"/delete" method:"post" tags:"通知公告管理" summary:"删除通知公告"`
+	g.Meta `path:"/delete" method:"post" tags:"通知中心-发布通知" summary:"删除通知公告"`
 	Ids    []int64 `json:"ids" v:"required#请选择要删除的通知公告"`
 }
 
@@ -67,7 +67,7 @@ type NoticeDeleteRes struct{}
 
 // NoticeStatusReq 通知公告状态修改请求
 type NoticeStatusReq struct {
-	g.Meta `path:"/status" method:"post" tags:"通知公告管理" summary:"修改通知公告状态"`
+	g.Meta `path:"/status" method:"post" tags:"通知中心-发布通知" summary:"修改通知公告状态"`
 	Id     int64 `json:"id" v:"required#通知公告ID不能为空"`
 	Status int   `json:"status" v:"required|in:1,2#状态不能为空|状态值无效"`
 }
@@ -142,7 +142,7 @@ type NoticeDeliverySettings struct {
 	SMSVariables  map[string]string `json:"smsVariables"`
 }
 type NoticeDeliverySettingsInput struct {
-	Channels      []string          `json:"channels" dc:"可选 inbox、email、sms，服务层拒绝无效或重复渠道，最多3项"`
+	Channels      []string          `json:"channels" dc:"可选 inbox、email、sms、telegram、lark、wecom、dingtalk、webhook，服务层拒绝无效或重复渠道，最多8项"`
 	SMSTemplateId int64             `json:"smsTemplateId" v:"min:0"`
 	SMSVariables  map[string]string `json:"smsVariables"`
 }

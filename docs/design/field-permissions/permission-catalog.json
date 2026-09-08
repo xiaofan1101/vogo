@@ -694,7 +694,7 @@
     },
     {
       "id": "213",
-      "name": "导出中心",
+      "name": "导出任务",
       "module": "系统管理",
       "path": "/system/export-task",
       "actions": [
@@ -1723,13 +1723,13 @@
     },
     {
       "id": "305",
-      "name": "运维大盘",
+      "name": "监控大盘",
       "module": "系统监控",
       "path": "/monitor/overview",
       "actions": [
         {
           "code": "monitor:overview:view",
-          "name": "查看运维大盘",
+          "name": "查看监控大盘",
           "read": true,
           "sensitive": false
         }

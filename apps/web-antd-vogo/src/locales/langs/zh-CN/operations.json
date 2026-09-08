@@ -88,7 +88,7 @@
     "moduleRanking": "模块请求排行",
     "onlineAdmins": "在线后台用户",
     "overviewHint": "聚合请求、主机、依赖、任务和告警的真实运行数据",
-    "overviewTitle": "统一运维大盘",
+    "overviewTitle": "监控大盘",
     "p95": "P95 耗时",
     "pendingTasks": "待处理任务",
     "processMemory": "进程内存",
@@ -226,7 +226,7 @@
     "queryJson": "筛选条件 JSON",
     "rowCount": "导出行数",
     "submittedAt": "提交时间",
-    "title": "异步导出中心",
+    "title": "导出任务",
     "type": "导出类型"
   },
   "queue": {

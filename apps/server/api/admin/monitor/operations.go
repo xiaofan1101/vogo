@@ -7,7 +7,7 @@ type MonitorRangeReq struct {
 }
 
 type OverviewReq struct {
-	g.Meta `path:"/overview" method:"get" tags:"可观测中心" summary:"获取统一运维概览"`
+	g.Meta `path:"/overview" method:"get" tags:"可观测中心" summary:"获取监控大盘"`
 	MonitorRangeReq
 }
 

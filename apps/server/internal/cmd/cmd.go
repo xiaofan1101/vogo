@@ -308,7 +308,7 @@ var (
 							group.Bind(admin.ConfigCenter.AccessKeyDelete)
 							group.Bind(admin.ConfigCenter.InstanceList)
 						})
-						// 异步导出中心
+						// 导出任务
 						group.Group("/export-task", func(group *ghttp.RouterGroup) {
 							group.Bind(admin.ExportTask.Create)
 							group.Bind(admin.ExportTask.List)

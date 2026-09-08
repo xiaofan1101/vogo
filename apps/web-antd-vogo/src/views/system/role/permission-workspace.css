@@ -12,6 +12,19 @@
   border-radius: 8px;
 }
 
+.role-edit-drawer .ant-drawer-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.role-edit-drawer .permission-workspace {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 .permission-workspace button,
 .permission-workspace input {
   font: inherit;
@@ -151,6 +164,8 @@
 }
 
 .workspace-loading {
+  display: block;
+  width: 100%;
   padding: 160px 0;
 }
 
@@ -400,6 +415,17 @@
   overflow: hidden;
   border: 1px solid var(--permission-border);
   border-radius: 5px;
+}
+
+.function-pagination {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  font-size: 12px;
 }
 
 .function-card header {
@@ -986,6 +1012,10 @@
 }
 
 @media (max-width: 620px) {
+  .role-edit-drawer .ant-drawer-content-wrapper {
+    width: 100% !important;
+  }
+
   .permission-workspace {
     height: calc(100dvh - 110px);
     margin: 10px;

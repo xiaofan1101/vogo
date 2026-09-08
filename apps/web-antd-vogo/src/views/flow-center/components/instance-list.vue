@@ -98,13 +98,7 @@ const columns = computed(() => [
 <template>
   <section class="m-4 rounded-lg border bg-card">
     <header class="flex items-center justify-between border-b px-5 py-4">
-      <h1 class="text-base font-semibold">{{ t(tasks ? 'todoTitle' : 'instances') }}</h1>
-      <a-button
-        v-if="tasks && hasAccessByCodes(['flow:task:handle'])"
-        @click="delegationOpen = true"
-      >
-        {{ t('delegation') }}
-      </a-button>
+      <h1 class="m-0 text-lg font-semibold">{{ t(tasks ? 'todoTitle' : 'instances') }}</h1>
     </header>
     <div class="px-5">
       <a-tabs v-model:active-key="view" @change="search">
@@ -112,16 +106,16 @@ const columns = computed(() => [
       </a-tabs>
     </div>
     <div class="px-5 pb-5">
-      <ListPageToolbar>
+      <ListPageToolbar class="py-4">
         <template #search>
           <a-form layout="inline" @submit.prevent="search">
-            <a-form-item>
+            <a-form-item :label="t('keyword')">
               <a-input
                 v-model:value="filters.keyword"
                 :placeholder="t('searchInstances')"
                 allow-clear
               />
-</a-form-item><a-form-item>
+</a-form-item><a-form-item :label="t('status')">
               <a-select
                 v-model:value="filters.status"
                 :placeholder="t('status')"
@@ -133,7 +127,7 @@ const columns = computed(() => [
                   )
                 "
               />
-</a-form-item><a-form-item>
+</a-form-item><a-form-item :label="t('priority')">
               <a-select
                 v-model:value="filters.priority"
                 :placeholder="t('priority')"
@@ -147,7 +141,7 @@ const columns = computed(() => [
             <a-form-item>
               <a-popover trigger="click" placement="bottomLeft">
                 <template #content>
-                  <div class="grid w-[420px] max-w-full gap-3">
+                  <div class="grid w-[420px] max-w-[calc(100vw-64px)] gap-3">
                     <a-input
                       v-model:value="filters.definitionId"
                       :placeholder="t('definitionId')"
@@ -171,10 +165,17 @@ const columns = computed(() => [
             </a-form-item>
           </a-form>
 </template><template #actions>
+          <a-button
+            v-if="tasks && hasAccessByCodes(['flow:task:handle'])"
+            @click="delegationOpen = true"
+          >
+            {{ t('delegation') }}
+          </a-button>
           <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button>
         </template>
       </ListPageToolbar>
       <a-table
+        size="middle"
         :columns="columns"
         :data-source="items"
         :loading="loading"

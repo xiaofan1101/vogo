@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  type AsyncComponentLoader,
+  type Component,
+  computed,
+  defineAsyncComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
 
-import { message, Modal, theme } from 'ant-design-vue';
+import { message, Modal, Spin, theme } from 'ant-design-vue';
 
 import { getRoleWorkspaceApi, type RoleApi, saveRolePermissionsApi } from '#/api/system/role';
 import { refreshFieldAccess, useFieldAccess } from '#/composables/use-field-access';
@@ -12,11 +23,7 @@ import { $t } from '#/locales';
 import { createFutureDateRangePresets } from '#/utils/date-picker-presets';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
-import APIPermissions from './api-permissions.vue';
-import DataPermissions from './data-permissions.vue';
-import FieldPermissions from './field-permissions.vue';
 import { fieldChangeTitle } from './field-resource-titles';
-import FunctionPermissions from './function-permissions.vue';
 import {
   draftFromWorkspace,
   type PermissionChange,
@@ -32,6 +39,17 @@ defineOptions({ name: 'RoleEdit' });
 const props = defineProps<{ record?: RoleApi.Item }>();
 const emit = defineEmits<{ success: [] }>();
 const open = defineModel<boolean>('open', { default: false });
+function permissionPanel<T extends Component>(loader: AsyncComponentLoader<T>) {
+  return defineAsyncComponent<T>({
+    loader,
+    delay: 100,
+    loadingComponent: { render: () => h(Spin, { class: 'workspace-loading' }) },
+  });
+}
+const FunctionPermissions = permissionPanel(() => import('./function-permissions.vue'));
+const DataPermissions = permissionPanel(() => import('./data-permissions.vue'));
+const FieldPermissions = permissionPanel(() => import('./field-permissions.vue'));
+const APIPermissions = permissionPanel(() => import('./api-permissions.vue'));
 const access = useFieldAccess('system:role');
 const text = (key: string) => $t(`role-permissions.${key}`);
 const { token } = theme.useToken();
@@ -45,15 +63,16 @@ const colors = computed(() => ({
   '--permission-selected': token.value.colorPrimaryBg,
 }));
 const baseline = ref<PermissionDraft>();
-  const draft = ref<PermissionDraft>();
-  const workspace = ref<RoleApi.Workspace>();
+const draft = ref<PermissionDraft>();
+// Catalogs are read-only snapshots; avoid proxying every menu and field during rendering.
+const workspace = shallowRef<RoleApi.Workspace>();
 const conflict = ref(false);
-  const history = ref<PermissionDraft[]>([]);
-  const loadFailed = ref(false);
-  const loading = ref(false);
-  const saving = ref(false);
+const history = ref<PermissionDraft[]>([]);
+const loadFailed = ref(false);
+const loading = ref(false);
+const saving = ref(false);
 const previewOpen = ref(false);
-  const tab = ref<PermissionSection>('features');
+const tab = ref<PermissionSection>('basic');
 const tabs: PermissionSection[] = ['basic', 'features', 'data', 'fields', 'api'];
 type ValidityMode = 'limited' | 'permanent';
 const validityMode = ref<ValidityMode>('permanent');
@@ -135,11 +154,21 @@ async function load() {
 watch(
   () => [open.value, props.record?.id],
   () => {
-    if (open.value) void load();
+    if (open.value) {
+      tab.value = 'basic';
+      previewOpen.value = false;
+      workspace.value = undefined;
+      baseline.value = undefined;
+      draft.value = undefined;
+      void load();
+    } else {
+      sequence++;
+    }
   },
   { immediate: true },
 );
 async function confirmLeave() {
+  if (!open.value) return true;
   if (saving.value) return false;
   if (!changes.value.length) return true;
   return new Promise<boolean>((resolve) =>
@@ -154,11 +183,14 @@ async function confirmLeave() {
   );
 }
 async function back() {
-  if (await confirmLeave()) open.value = false;
+  if (await confirmLeave()) {
+    discard();
+    open.value = false;
+  }
 }
 onBeforeRouteLeave(confirmLeave);
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (changes.value.length) {
+  if (open.value && changes.value.length) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -222,8 +254,8 @@ async function save() {
 async function reloadAfterConflict() {
   if (!draft.value || !workspace.value || !baseline.value) return;
   const previousBaseline = clone(baseline.value);
-    const previousWorkspace = workspace.value;
-    const savedDraft = clone(draft.value);
+  const previousWorkspace = workspace.value;
+  const savedDraft = clone(draft.value);
   const edits = permissionChanges(previousBaseline, savedDraft, previousWorkspace);
   const fresh = await getRoleWorkspaceApi(props.record?.id);
   workspace.value = fresh;
@@ -262,239 +294,248 @@ function changeValue(change: PermissionChange, value: string) {
 </script>
 
 <template>
-  <div class="permission-workspace" :style="colors">
-    <a-spin v-if="loading && !workspace" class="workspace-loading" />
-    <a-result v-else-if="loadFailed" status="error" :title="text('loadFailed')">
-<template #extra>
-<a-button @click="back">{{ text('back') }}</a-button><a-button type="primary" @click="load">{{ text('retry') }}</a-button>
-</template>
-</a-result>
-    <template v-else-if="workspace && draft">
-      <header class="workspace-header">
-        <a-button type="text" :aria-label="text('back')" @click="back">
-<IconifyIcon icon="lucide:arrow-left" />
-</a-button>
-        <div class="workspace-title">
-          <h1>
-            {{ text('title') }}<span>{{ draft.name || text('newRole') }}</span>
-          </h1>
-          <p>
-            {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code><a-tag :color="draft.status === 1 ? 'success' : 'default'">
-{{
-              text(draft.status === 1 ? 'enabled' : 'disabled')
-            }}
-</a-tag>
-          </p>
-        </div>
-        <a-button @click="previewOpen = true">
-<IconifyIcon icon="lucide:eye" />{{ text('previewChanges')
-          }}<a-badge :count="changes.length" :show-zero="true" :overflow-count="9999" />
-</a-button>
-      </header>
-      <nav class="workspace-tabs" :aria-label="text('permissionTypes')">
-        <button
-          v-for="item in tabs"
-          :key="item"
-          :class="{ active: tab === item }"
-          :aria-current="tab === item ? 'page' : undefined"
-          @click="tab = item"
-        >
-          {{ text(item)
-          }}<small v-if="changes.some((change) => change.section === item)">{{
-            changes.filter((change) => change.section === item).length
-          }}</small>
-        </button>
-      </nav>
-      <div class="workspace-description">
-        {{ text(`descriptions.${tab}`)
-        }}<span v-if="protectedRole">{{ text('protectedRole') }}</span>
-      </div>
-      <a-alert
-        v-if="conflict"
-        type="warning"
-        show-icon
-        :message="text('conflictTitle')"
-        :description="text('conflictBody')"
-        >
-<template #action>
-<a-button @click="reloadAfterConflict">{{ text('reloadAndMerge') }}</a-button>
-</template>
-</a-alert>
-      <div class="workspace-content" :aria-busy="saving || loading">
-        <section v-if="tab === 'basic'" class="role-basic">
-          <h2>{{ text('basic') }}</h2>
-          <a-form layout="vertical">
-<div class="basic-grid">
-              <a-form-item :label="text('basicFields.name')" data-field="name" required>
-<a-input
-                  :value="draft.name"
-                  :maxlength="64"
-                  @update:value="(name: string) => update({ name })"
-/>
-</a-form-item><a-form-item :label="text('basicFields.code')" data-field="code" required>
-<a-input
-                  :value="draft.code"
-                  :disabled="workspace.role.isBuiltin"
-                  :maxlength="64"
-                  @update:value="(code: string) => update({ code })"
-/>
-</a-form-item><a-form-item :label="text('basicFields.status')" data-field="status">
-<a-select
-                  :value="draft.status"
-                  :disabled="protectedRole"
-                  :options="[
-                    { value: 1, label: text('enabled') },
-                    { value: 2, label: text('disabled') },
-                  ]"
-                  @change="(status: number) => update({ status })"
-/>
-</a-form-item><a-form-item :label="text('basicFields.sort')" data-field="sort">
-<a-input-number
-                  :value="draft.sort"
-                  :precision="0"
-                  @change="(sort: number) => update({ sort: sort || 0 })"
-/>
-</a-form-item><a-form-item
-                :label="$t('system.texts.roleValidity')"
-                data-field="validityRange"
-                class="col-span-full"
-                >
-<a-space direction="vertical" class="w-full">
-<a-segmented
-                    :value="validityMode"
-                    :disabled="protectedRole || saving"
-                    :options="[
-                      { label: $t('system.texts.permanent'), value: 'permanent' },
-                      { label: $t('system.texts.customValidityPeriod'), value: 'limited' },
-                    ]"
-                    @change="changeValidityMode"
-/><a-range-picker
-                    v-if="validityMode === 'limited'"
-                    v-model:value="validityRange"
-                    :allow-empty="[true, true]"
-                    :disabled="protectedRole || saving"
-                    :presets="futureDateRangePresets"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    show-time
-                    class="w-full"
-/>
-</a-space>
-</a-form-item>
-            </div>
-            <a-form-item :label="text('basicFields.remark')" data-field="remark">
-<a-textarea
-                :value="draft.remark"
-                :rows="4"
-                :maxlength="2000"
-                @update:value="(remark: string) => update({ remark })"
-            />
-</a-form-item>
-            <p class="muted">{{ text('emptyValidity') }}</p>
-</a-form>
-        </section>
-        <FunctionPermissions
-          v-else-if="tab === 'features'"
-          :menus="workspace.menus"
-          :value="displayedMenuIds"
-          :disabled="protectedRole || saving"
-          @change="(menuIds) => update({ menuIds })"
-        />
-        <DataPermissions
-          v-else-if="tab === 'data'"
-          :departments="workspace.departments"
-          :scope="draft.dataScope"
-          :dept-ids="draft.deptIds"
-          :can-grant-all="workspace.canGrantAllData"
-          :disabled="protectedRole || saving"
-          @change="(dataScope, deptIds) => update({ dataScope, deptIds })"
-        />
-        <FieldPermissions
-          v-else-if="tab === 'fields'"
-          :resources="workspace.fields"
-          :menus="workspace.menus"
-          :menu-ids="draft.menuIds"
-          :value="draft.fieldPermissions"
-          :disabled="protectedRole || saving"
-          @change="(fieldPermissions) => update({ fieldPermissions })"
-        />
-        <APIPermissions
-          v-else
-          :apis="workspace.apis"
-          :value="draft.apiPermissions"
-          :disabled="saving"
-          @change="(apiPermissions) => update({ apiPermissions })"
-        />
-      </div>
-      <footer class="workspace-footer">
-        <div>
-          <strong>{{
-            changes.length ? `${text('unsavedChanges')} ${changes.length}` : text('noChanges')
-          }}</strong>
-          <p>{{ text('takesEffect') }}</p>
-        </div>
-        <div>
-          <a-button :disabled="!history.length || saving" @click="undo">
-<IconifyIcon icon="lucide:undo-2" />{{ text('undo') }}
-</a-button><a-button :disabled="!changes.length || saving" @click="discard">
-{{
-            text('discard')
-          }}
-</a-button><a-button
-            type="primary"
-            :loading="saving"
-            :disabled="(!changes.length && !!record?.id) || conflict"
-            @click="save"
-            >
-{{ text('save') }}
-</a-button>
-        </div>
-      </footer>
-      <a-modal
-        v-model:open="previewOpen"
-        :title="text('previewChanges')"
-        width="min(900px, 95vw)"
-        :footer="null"
-        class="permission-change-modal"
-        >
-<a-empty v-if="!changes.length" :description="text('noChanges')" />
-        <div v-else class="permission-changes">
-          <section
-            v-for="section in tabs.filter((item) =>
-              changes.some((change) => change.section === item),
-            )"
-            :key="section"
+  <a-drawer
+    :open="open"
+    :aria-label="text('title')"
+    :closable="false"
+    :keyboard="!saving"
+    :mask-closable="!saving"
+    destroy-on-close
+    placement="right"
+    width="min(1440px, 94vw)"
+    root-class-name="role-edit-drawer"
+    @close="back"
+  >
+    <div class="permission-workspace" :style="colors">
+      <a-spin v-if="loading && !workspace" class="workspace-loading" />
+      <a-result v-else-if="loadFailed" status="error" :title="text('loadFailed')">
+        <template #extra>
+          <a-button @click="back">{{ text('back') }}</a-button><a-button type="primary" @click="load">{{ text('retry') }}</a-button>
+        </template>
+      </a-result>
+      <template v-else-if="workspace && draft">
+        <header class="workspace-header">
+          <a-button type="text" :aria-label="text('close')" :disabled="saving" @click="back">
+            <IconifyIcon icon="lucide:x" />
+          </a-button>
+          <div class="workspace-title">
+            <h1>
+              {{ text('title') }}<span>{{ draft.name || text('newRole') }}</span>
+            </h1>
+            <p>
+              {{ text('roleCode') }} <code>{{ draft.code || '—' }}</code><a-tag :color="draft.status === 1 ? 'success' : 'default'">
+                {{ text(draft.status === 1 ? 'enabled' : 'disabled') }}
+              </a-tag>
+            </p>
+          </div>
+          <a-button @click="previewOpen = true">
+            <IconifyIcon icon="lucide:eye" />{{ text('previewChanges')
+            }}<a-badge :count="changes.length" :show-zero="true" :overflow-count="9999" />
+          </a-button>
+        </header>
+        <nav class="workspace-tabs" :aria-label="text('permissionTypes')">
+          <button
+            v-for="item in tabs"
+            :key="item"
+            :class="{ active: tab === item }"
+            :aria-current="tab === item ? 'page' : undefined"
+            @click="tab = item"
           >
-            <h3>
-              {{ text(section) }}
-              <a-tag>{{ changes.filter((change) => change.section === section).length }}</a-tag>
-            </h3>
-            <div class="change-head">
-              <span>{{ text('changeItem') }}</span><span>{{ text('before') }}</span><span>{{ text('after') }}</span><span></span>
-            </div>
-            <div
-              v-for="change in changes.filter((item) => item.section === section)"
-              :key="`${section}.${change.key}`"
-              class="change-row"
-            >
-              <strong>{{ changeLabel(change) }}</strong><span>{{ changeValue(change, change.before) }}</span><span>{{ changeValue(change, change.after) }}</span><a-button type="link" size="small" :disabled="saving" @click="revert(change)">
-{{
-                text('revert')
-              }}
-</a-button>
-            </div>
+            {{ text(item)
+            }}<small v-if="changes.some((change) => change.section === item)">{{
+              changes.filter((change) => change.section === item).length
+            }}</small>
+          </button>
+        </nav>
+        <div class="workspace-description">
+          {{ text(`descriptions.${tab}`)
+          }}<span v-if="protectedRole">{{ text('protectedRole') }}</span>
+        </div>
+        <a-alert
+          v-if="conflict"
+          type="warning"
+          show-icon
+          :message="text('conflictTitle')"
+          :description="text('conflictBody')"
+        >
+          <template #action>
+            <a-button @click="reloadAfterConflict">{{ text('reloadAndMerge') }}</a-button>
+          </template>
+        </a-alert>
+        <div class="workspace-content" :aria-busy="saving || loading">
+          <section v-if="tab === 'basic'" class="role-basic">
+            <h2>{{ text('basic') }}</h2>
+            <a-form layout="vertical">
+              <div class="basic-grid">
+                <a-form-item :label="text('basicFields.name')" data-field="name" required>
+                  <a-input
+                    :value="draft.name"
+                    :maxlength="64"
+                    @update:value="(name: string) => update({ name })"
+                  />
+</a-form-item><a-form-item :label="text('basicFields.code')" data-field="code" required>
+                  <a-input
+                    :value="draft.code"
+                    :disabled="workspace.role.isBuiltin"
+                    :maxlength="64"
+                    @update:value="(code: string) => update({ code })"
+                  />
+</a-form-item><a-form-item :label="text('basicFields.status')" data-field="status">
+                  <a-select
+                    :value="draft.status"
+                    :disabled="protectedRole"
+                    :options="[
+                      { value: 1, label: text('enabled') },
+                      { value: 2, label: text('disabled') },
+                    ]"
+                    @change="(status: number) => update({ status })"
+                  />
+</a-form-item><a-form-item :label="text('basicFields.sort')" data-field="sort">
+                  <a-input-number
+                    :value="draft.sort"
+                    :precision="0"
+                    @change="(sort: number) => update({ sort: sort || 0 })"
+                  />
+</a-form-item><a-form-item
+                  :label="$t('system.texts.roleValidity')"
+                  data-field="validityRange"
+                  class="col-span-full"
+                >
+                  <a-space direction="vertical" class="w-full">
+                    <a-segmented
+                      :value="validityMode"
+                      :disabled="protectedRole || saving"
+                      :options="[
+                        { label: $t('system.texts.permanent'), value: 'permanent' },
+                        { label: $t('system.texts.customValidityPeriod'), value: 'limited' },
+                      ]"
+                      @change="changeValidityMode"
+                    /><a-range-picker
+                      v-if="validityMode === 'limited'"
+                      v-model:value="validityRange"
+                      :allow-empty="[true, true]"
+                      :disabled="protectedRole || saving"
+                      :presets="futureDateRangePresets"
+                      value-format="YYYY-MM-DD HH:mm:ss"
+                      show-time
+                      class="w-full"
+                    />
+                  </a-space>
+                </a-form-item>
+              </div>
+              <a-form-item :label="text('basicFields.remark')" data-field="remark">
+                <a-textarea
+                  :value="draft.remark"
+                  :rows="4"
+                  :maxlength="2000"
+                  @update:value="(remark: string) => update({ remark })"
+                />
+              </a-form-item>
+              <p class="muted">{{ text('emptyValidity') }}</p>
+            </a-form>
           </section>
+          <KeepAlive>
+            <FunctionPermissions
+              v-if="tab === 'features'"
+              :menus="workspace.menus"
+              :value="displayedMenuIds"
+              :disabled="protectedRole || saving"
+              @change="(menuIds) => update({ menuIds })"
+            />
+            <DataPermissions
+              v-else-if="tab === 'data'"
+              :departments="workspace.departments"
+              :scope="draft.dataScope"
+              :dept-ids="draft.deptIds"
+              :can-grant-all="workspace.canGrantAllData"
+              :disabled="protectedRole || saving"
+              @change="(dataScope, deptIds) => update({ dataScope, deptIds })"
+            />
+            <FieldPermissions
+              v-else-if="tab === 'fields'"
+              :resources="workspace.fields"
+              :menus="workspace.menus"
+              :menu-ids="draft.menuIds"
+              :value="draft.fieldPermissions"
+              :disabled="protectedRole || saving"
+              @change="(fieldPermissions) => update({ fieldPermissions })"
+            />
+            <APIPermissions
+              v-else-if="tab === 'api'"
+              :apis="workspace.apis"
+              :value="draft.apiPermissions"
+              :disabled="saving"
+              @change="(apiPermissions) => update({ apiPermissions })"
+            />
+          </KeepAlive>
         </div>
-        <div class="change-footer">
-          <a-button @click="previewOpen = false">{{ text('continueEditing') }}</a-button><a-button
-            type="primary"
-            :loading="saving"
-            :disabled="!changes.length || conflict"
-            @click="save"
+        <footer class="workspace-footer">
+          <div>
+            <strong>{{
+              changes.length ? `${text('unsavedChanges')} ${changes.length}` : text('noChanges')
+            }}</strong>
+            <p>{{ text('takesEffect') }}</p>
+          </div>
+          <div>
+            <a-button :disabled="!history.length || saving" @click="undo">
+              <IconifyIcon icon="lucide:undo-2" />{{ text('undo') }}
+</a-button><a-button :disabled="!changes.length || saving" @click="discard">
+              {{ text('discard') }}
+</a-button><a-button
+              type="primary"
+              :loading="saving"
+              :disabled="(!changes.length && !!record?.id) || conflict"
+              @click="save"
             >
-{{ text('save') }}
-</a-button>
-        </div>
-</a-modal>
-    </template>
-  </div>
+              {{ text('save') }}
+            </a-button>
+          </div>
+        </footer>
+        <a-modal
+          v-model:open="previewOpen"
+          :title="text('previewChanges')"
+          width="min(900px, 95vw)"
+          :footer="null"
+          class="permission-change-modal"
+        >
+          <a-empty v-if="!changes.length" :description="text('noChanges')" />
+          <div v-else class="permission-changes">
+            <section
+              v-for="section in tabs.filter((item) =>
+                changes.some((change) => change.section === item),
+              )"
+              :key="section"
+            >
+              <h3>
+                {{ text(section) }}
+                <a-tag>{{ changes.filter((change) => change.section === section).length }}</a-tag>
+              </h3>
+              <div class="change-head">
+                <span>{{ text('changeItem') }}</span><span>{{ text('before') }}</span><span>{{ text('after') }}</span><span></span>
+              </div>
+              <div
+                v-for="change in changes.filter((item) => item.section === section)"
+                :key="`${section}.${change.key}`"
+                class="change-row"
+              >
+                <strong>{{ changeLabel(change) }}</strong><span>{{ changeValue(change, change.before) }}</span><span>{{ changeValue(change, change.after) }}</span><a-button type="link" size="small" :disabled="saving" @click="revert(change)">
+                  {{ text('revert') }}
+                </a-button>
+              </div>
+            </section>
+          </div>
+          <div class="change-footer">
+            <a-button @click="previewOpen = false">{{ text('continueEditing') }}</a-button><a-button
+              type="primary"
+              :loading="saving"
+              :disabled="!changes.length || conflict"
+              @click="save"
+            >
+              {{ text('save') }}
+            </a-button>
+          </div>
+        </a-modal>
+      </template>
+    </div>
+  </a-drawer>
 </template>

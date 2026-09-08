@@ -87,20 +87,20 @@ onMounted(load);
 <template>
   <section class="m-4 rounded-lg border bg-card">
     <header class="flex items-center justify-between border-b px-5 py-4">
-      <h1 class="text-base font-semibold">{{ t('deliveryTitle') }}</h1>
+      <h1 class="m-0 text-lg font-semibold">{{ t('deliveryTitle') }}</h1>
     </header>
-    <div class="p-5">
-      <ListPageToolbar>
+    <div class="px-5 pb-5">
+      <ListPageToolbar class="py-4">
         <template #search>
           <a-form layout="inline" @submit.prevent="search">
-            <a-form-item>
+            <a-form-item :label="t('keyword')">
               <a-input
                 v-model:value="filters.keyword"
                 allow-clear
                 :placeholder="t('searchDeliveries')"
               />
             </a-form-item>
-            <a-form-item>
+            <a-form-item :label="t('channel')">
               <a-select
                 v-model:value="filters.channel"
                 allow-clear
@@ -113,7 +113,7 @@ onMounted(load);
                 "
               />
             </a-form-item>
-            <a-form-item>
+            <a-form-item :label="t('status')">
               <a-select
                 v-model:value="filters.status"
                 allow-clear
@@ -137,6 +137,7 @@ onMounted(load);
       </ListPageToolbar>
       <a-alert class="mb-4" type="info" show-icon :message="t('deliveryHint')" />
       <a-table
+        size="middle"
         :columns="columns"
         :data-source="items"
         :loading="loading"

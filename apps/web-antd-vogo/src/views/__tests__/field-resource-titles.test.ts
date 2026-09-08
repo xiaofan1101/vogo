@@ -40,7 +40,7 @@ describe('field resource menu titles', () => {
       'system:menu': '菜单管理',
       'system:post': '岗位管理',
       'system:attachment': '文件管理',
-      'system:export-task': '导出中心',
+      'system:export-task': '导出任务',
       'member:tenant-member': '会员列表',
       'cms:article': '文章管理',
       'cms:page': '页面管理',

@@ -37,31 +37,34 @@ onMounted(load);
 <template>
   <section class="m-4 rounded-lg border bg-card">
     <header class="border-b px-5 py-4">
-      <h1 class="text-base font-semibold">{{ t('health') }}</h1>
+      <h1 class="m-0 text-lg font-semibold">{{ t('health') }}</h1>
     </header>
-    <div class="p-5">
+    <div class="px-5 pb-5">
       <a-tabs v-model:active-key="view" @change="search">
         <a-tab-pane key="definitions" :tab="t('definitionIssues')" /><a-tab-pane
           key="runtime"
           :tab="t('runtimeIssues')"
         />
-</a-tabs><ListPageToolbar>
+</a-tabs><ListPageToolbar class="py-4">
         <template #search>
-          <a-space>
-            <a-input
-              v-model:value="keyword"
-              :placeholder="t('searchName')"
-              allow-clear
-              @press-enter="search"
-            /><a-button type="primary" @click="search">{{ t('search') }}</a-button><a-button
-              @click="
-                keyword = '';
-                search();
-              "
-            >
-              {{ t('reset') }}
-            </a-button>
-          </a-space>
+          <a-form layout="inline" @submit.prevent="search">
+            <a-form-item :label="t('keyword')">
+              <a-input v-model:value="keyword" :placeholder="t('searchName')" allow-clear />
+            </a-form-item>
+            <a-form-item>
+              <a-space>
+                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button>
+                <a-button
+                  @click="
+                    keyword = '';
+                    search();
+                  "
+                  >
+{{ t('reset') }}
+</a-button>
+              </a-space>
+            </a-form-item>
+          </a-form>
 </template><template #actions>
           <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button>
         </template>

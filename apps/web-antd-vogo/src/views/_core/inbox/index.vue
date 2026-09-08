@@ -162,19 +162,19 @@ onBeforeUnmount(() => {
 <template>
   <section class="m-4 rounded-lg border bg-card">
     <header class="flex items-center gap-3 border-b px-5 py-4">
-      <h1 class="text-base font-semibold">{{ t('inboxTitle') }}</h1>
+      <h1 class="m-0 text-lg font-semibold">{{ t('inboxTitle') }}</h1>
       <a-tag v-if="unreadCount > 0" color="blue">
         {{ $t('core.inbox.unreadCount', { count: unreadCount }) }}
       </a-tag>
     </header>
-    <div class="p-5">
-      <ListPageToolbar>
+    <div class="px-5 pb-5">
+      <ListPageToolbar class="py-4">
         <template #search>
           <a-form layout="inline" @submit.prevent="search">
-            <a-form-item>
+            <a-form-item :label="t('keyword')">
               <a-input v-model:value="filter.keyword" allow-clear :placeholder="t('searchInbox')" />
             </a-form-item>
-            <a-form-item>
+            <a-form-item :label="t('category')">
               <a-select
                 v-model:value="filter.sourceKind"
                 allow-clear
@@ -211,6 +211,7 @@ onBeforeUnmount(() => {
         </template>
       </ListPageToolbar>
       <a-table
+        size="middle"
         :columns="columns"
         :data-source="items"
         :loading="loading"

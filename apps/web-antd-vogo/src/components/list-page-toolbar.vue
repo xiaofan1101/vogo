@@ -44,6 +44,11 @@ const slots = useSlots();
 }
 
 .list-page-toolbar__search :deep(.ant-form-item) {
+  max-width: 100%;
   margin: 0;
+}
+
+.list-page-toolbar__search :deep(.ant-form-item-control-input-content > .ant-picker) {
+  max-width: 100%;
 }
 </style>

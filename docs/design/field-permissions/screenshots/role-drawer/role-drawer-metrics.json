@@ -1,0 +1,34 @@
+{
+  "dataset": "isolated fixture using current permission catalog",
+  "menus": 466,
+  "pages": 63,
+  "desktop": {
+    "x": 160,
+    "y": 0,
+    "width": 1440,
+    "height": 1000
+  },
+  "featureMs": 76,
+  "renderedPages": 10,
+  "layout": {
+    "viewport": 390,
+    "footerBottom": 844,
+    "footerVisible": true,
+    "overflow": []
+  },
+  "workspaceRequests": 2,
+  "writes": 0,
+  "errors": [],
+  "checks": [
+    "right drawer",
+    "basic default and reopen",
+    "background list retained",
+    "10 mounted page cards",
+    "cross-page selections",
+    "tab state retained",
+    "one workspace request across tab changes",
+    "mobile dark layout",
+    "Esc unsaved guard",
+    "confirmed close"
+  ]
+}

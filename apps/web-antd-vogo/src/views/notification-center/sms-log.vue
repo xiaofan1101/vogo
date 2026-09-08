@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { getSmsLogListApi, type SmsApi } from '#/api/notification-center/sms';
 import ListMoreFilters from '#/components/list-more-filters.vue';
+import ListPageToolbar from '#/components/list-page-toolbar.vue';
 import { $t } from '#/locales';
 import { completeListFilterFields } from '#/utils/complete-list-filter-fields';
 import {
@@ -72,53 +73,88 @@ function handleListReset() {
 
 <template>
   <div v-access:code="'sms:log:list'" class="p-4">
-    <a-card :title="$t('operations.sms.logTitle')">
-      <a-space class="mb-4" wrap>
-        <a-input
-          @press-enter="handleListSearch"
-          v-model:value="search.templateCode"
-          :placeholder="$t('operations.sms.templateCode')"
-          allow-clear
-        /><a-input
-          @press-enter="handleListSearch"
-          v-model:value="search.phone"
-          :placeholder="$t('operations.sms.phone')"
-          allow-clear
-        /><a-select
-          v-model:value="search.status"
-          :placeholder="$t('operations.common.status')"
-          allow-clear
-          style="width: 140px"
-        >
-          <a-select-option
-            v-for="item in ['sending', 'sent', 'failed', 'unknown']"
-            :key="item"
-            :value="item"
-          >
-            {{ item }}
-          </a-select-option>
-</a-select><ListMoreFilters
-          v-model="extraFilters"
-          :fields="completeFilterFields"
-          @search="handleListSearch"
-        /><a-button @click="handleListSearch"> {{ $t('operations.common.search') }} </a-button><a-button class="ml-2" @click="handleListReset">{{ $t('listFilter.reset') }}</a-button><a-button :loading="loading" @click="loadData">
-          {{ $t('operations.common.refresh') }}
-        </a-button>
-</a-space><a-table
-        :scroll="{ x: 'max-content' }"
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        :pagination="pagination"
-        row-key="id"
-        scroll-x="1400"
-        @change="
-          (page: any) => {
-            pagination.current = page.current || 1;
-            loadData();
-          }
-        "
-      />
-    </a-card>
+    <section class="rounded-lg border bg-card">
+      <header class="border-b px-5 py-4">
+        <h1 class="m-0 text-lg font-semibold">{{ $t('operations.sms.logTitle') }}</h1>
+      </header>
+      <ListPageToolbar class="px-5 py-4">
+        <template #search>
+          <a-form layout="inline" @submit.prevent="handleListSearch">
+            <a-form-item :label="$t('operations.sms.templateCode')">
+              <a-input
+                v-model:value="search.templateCode"
+                :placeholder="$t('operations.sms.templateCode')"
+                allow-clear
+              />
+            </a-form-item>
+            <a-form-item :label="$t('operations.sms.phone')">
+              <a-input
+                v-model:value="search.phone"
+                :placeholder="$t('operations.sms.phone')"
+                allow-clear
+              />
+            </a-form-item>
+            <a-form-item :label="$t('operations.common.status')">
+              <a-select
+                v-model:value="search.status"
+                :placeholder="$t('operations.common.status')"
+                allow-clear
+                style="width: 140px"
+              >
+                <a-select-option
+                  v-for="item in ['sending', 'sent', 'failed', 'unknown']"
+                  :key="item"
+                  :value="item"
+                >
+                  {{ item }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item>
+              <ListMoreFilters
+                v-model="extraFilters"
+                :fields="completeFilterFields"
+                @search="handleListSearch"
+              />
+            </a-form-item>
+            <a-form-item>
+              <a-space>
+                <a-button type="primary" html-type="submit">
+{{
+                  $t('operations.common.search')
+                }}
+</a-button>
+                <a-button @click="handleListReset">{{ $t('listFilter.reset') }}</a-button>
+              </a-space>
+            </a-form-item>
+          </a-form>
+        </template>
+        <template #actions>
+          <a-button :loading="loading" @click="loadData">
+{{
+            $t('operations.common.refresh')
+          }}
+</a-button>
+        </template>
+      </ListPageToolbar>
+      <div class="px-5 pb-5">
+        <a-table
+          size="middle"
+          :scroll="{ x: 'max-content' }"
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          :pagination="pagination"
+          row-key="id"
+          scroll-x="1400"
+          @change="
+            (page: any) => {
+              pagination.current = page.current || 1;
+              loadData();
+            }
+          "
+        />
+      </div>
+    </section>
   </div>
 </template>

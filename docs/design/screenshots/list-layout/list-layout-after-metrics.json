@@ -1,0 +1,696 @@
+{
+  "metrics": [
+    {
+      "view": "role",
+      "width": 1600,
+      "toolbar": {
+        "left": 17,
+        "right": 1583,
+        "top": 116.796875,
+        "bottom": 180.796875,
+        "width": 1566,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 180.796875,
+        "bottom": 394.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "inbox",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 116.796875,
+        "bottom": 228.796875,
+        "width": 1526,
+        "height": 112
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 228.796875,
+        "bottom": 442.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "deliveries",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 116.796875,
+        "bottom": 180.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 220.796875,
+        "bottom": 434.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 56,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "templates",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 140.796875,
+        "bottom": 204.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 204.796875,
+        "bottom": 418.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "smslog",
+      "width": 1600,
+      "toolbar": {
+        "left": 17,
+        "right": 1583,
+        "top": 116.796875,
+        "bottom": 180.796875,
+        "width": 1566,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 180.796875,
+        "bottom": 394.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "todo",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 178.796875,
+        "bottom": 242.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 242.796875,
+        "bottom": 456.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "instances",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 178.796875,
+        "bottom": 242.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 242.796875,
+        "bottom": 456.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "definitions",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 116.796875,
+        "bottom": 180.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 180.796875,
+        "bottom": 394.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "start",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 142.796875,
+        "bottom": 206.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 206.796875,
+        "bottom": 336.796875,
+        "width": 1526,
+        "height": 130
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "health",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 178.796875,
+        "bottom": 242.796875,
+        "width": 1526,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 282.796875,
+        "bottom": 412.796875,
+        "width": 1526,
+        "height": 130
+      },
+      "gap": 56,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "role",
+      "width": 1024,
+      "toolbar": {
+        "left": 17,
+        "right": 1007,
+        "top": 116.796875,
+        "bottom": 228.796875,
+        "width": 990,
+        "height": 112
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 228.796875,
+        "bottom": 442.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "inbox",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 116.796875,
+        "bottom": 272.796875,
+        "width": 950,
+        "height": 156
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 272.796875,
+        "bottom": 486.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "deliveries",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 116.796875,
+        "bottom": 272.796875,
+        "width": 950,
+        "height": 156
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 312.796875,
+        "bottom": 526.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 56,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "templates",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 140.796875,
+        "bottom": 204.796875,
+        "width": 950,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 204.796875,
+        "bottom": 418.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "smslog",
+      "width": 1024,
+      "toolbar": {
+        "left": 17,
+        "right": 1007,
+        "top": 116.796875,
+        "bottom": 272.796875,
+        "width": 990,
+        "height": 156
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 272.796875,
+        "bottom": 486.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "todo",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 178.796875,
+        "bottom": 290.796875,
+        "width": 950,
+        "height": 112
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 290.796875,
+        "bottom": 504.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "instances",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 178.796875,
+        "bottom": 290.796875,
+        "width": 950,
+        "height": 112
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 290.796875,
+        "bottom": 504.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "definitions",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 116.796875,
+        "bottom": 228.796875,
+        "width": 950,
+        "height": 112
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 228.796875,
+        "bottom": 442.796875,
+        "width": 950,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "start",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 142.796875,
+        "bottom": 206.796875,
+        "width": 950,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 206.796875,
+        "bottom": 336.796875,
+        "width": 950,
+        "height": 130
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "health",
+      "width": 1024,
+      "toolbar": {
+        "left": 37,
+        "right": 987,
+        "top": 178.796875,
+        "bottom": 242.796875,
+        "width": 950,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 987,
+        "top": 282.796875,
+        "bottom": 412.796875,
+        "width": 950,
+        "height": 130
+      },
+      "gap": 56,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "role",
+      "width": 390,
+      "toolbar": {
+        "left": 17,
+        "right": 373,
+        "top": 116.796875,
+        "bottom": 504.796875,
+        "width": 356,
+        "height": 388
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 504.796875,
+        "bottom": 718.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "inbox",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 116.796875,
+        "bottom": 520.796875,
+        "width": 316,
+        "height": 404
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 520.796875,
+        "bottom": 734.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "deliveries",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 116.796875,
+        "bottom": 564.796875,
+        "width": 316,
+        "height": 448
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 648.796875,
+        "bottom": 862.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 100,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "templates",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 180.796875,
+        "bottom": 416.796875,
+        "width": 316,
+        "height": 236
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 416.796875,
+        "bottom": 630.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "smslog",
+      "width": 390,
+      "toolbar": {
+        "left": 17,
+        "right": 373,
+        "top": 116.796875,
+        "bottom": 480.796875,
+        "width": 356,
+        "height": 364
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 480.796875,
+        "bottom": 694.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "todo",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 178.796875,
+        "bottom": 542.796875,
+        "width": 316,
+        "height": 364
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 542.796875,
+        "bottom": 756.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "instances",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 178.796875,
+        "bottom": 542.796875,
+        "width": 316,
+        "height": 364
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 542.796875,
+        "bottom": 756.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "definitions",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 116.796875,
+        "bottom": 436.796875,
+        "width": 316,
+        "height": 320
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 436.796875,
+        "bottom": 650.796875,
+        "width": 316,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "start",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 164.796875,
+        "bottom": 444.796875,
+        "width": 316,
+        "height": 280
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 444.796875,
+        "bottom": 596.796875,
+        "width": 316,
+        "height": 152
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "health",
+      "width": 390,
+      "toolbar": {
+        "left": 37,
+        "right": 353,
+        "top": 178.796875,
+        "bottom": 374.796875,
+        "width": 316,
+        "height": 196
+      },
+      "main": {
+        "left": 37,
+        "right": 353,
+        "top": 436.796875,
+        "bottom": 566.796875,
+        "width": 316,
+        "height": 130
+      },
+      "gap": 78,
+      "overflow": false,
+      "overlap": []
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

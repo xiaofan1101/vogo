@@ -66,25 +66,25 @@ const columns = computed(() => [
 <template>
   <section class="m-4 rounded-lg border bg-card">
     <header class="border-b px-5 py-4">
-      <h1 class="text-base font-semibold">{{ t('definitions') }}</h1>
+      <h1 class="m-0 text-lg font-semibold">{{ t('definitions') }}</h1>
     </header>
-    <div class="p-5">
-      <ListPageToolbar>
+    <div class="px-5 pb-5">
+      <ListPageToolbar class="py-4">
         <template #search>
           <a-form layout="inline" @submit.prevent="search">
-            <a-form-item>
+            <a-form-item :label="t('keyword')">
               <a-input
                 v-model:value="filters.keyword"
                 :placeholder="t('searchDefinitions')"
                 allow-clear
               />
-</a-form-item><a-form-item>
+</a-form-item><a-form-item :label="t('category')">
               <a-input
                 v-model:value="filters.category"
                 :placeholder="t('category')"
                 allow-clear
               />
-</a-form-item><a-form-item>
+</a-form-item><a-form-item :label="t('status')">
               <a-select
                 v-model:value="filters.status"
                 :placeholder="t('status')"
@@ -109,6 +109,7 @@ const columns = computed(() => [
         </template>
       </ListPageToolbar>
       <a-table
+        size="middle"
         :columns="columns"
         :data-source="items"
         :loading="loading"

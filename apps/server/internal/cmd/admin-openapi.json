@@ -33260,7 +33260,7 @@
         ],
         "summary": "取消异步导出任务",
         "tags": [
-          "导出中心"
+          "导出任务"
         ],
         "x-permission": "system:export:cancel",
         "x-request-type": "ExportTaskCancelReq",
@@ -33351,7 +33351,7 @@
         ],
         "summary": "创建异步导出任务",
         "tags": [
-          "导出中心"
+          "导出任务"
         ],
         "x-permission": "system:export:create",
         "x-request-type": "ExportTaskCreateReq",
@@ -33443,7 +33443,7 @@
         ],
         "summary": "获取异步导出任务详情",
         "tags": [
-          "导出中心"
+          "导出任务"
         ],
         "x-permission": "system:export:list",
         "x-request-type": "ExportTaskDetailReq",
@@ -33535,7 +33535,7 @@
         ],
         "summary": "下载异步导出文件",
         "tags": [
-          "导出中心"
+          "导出任务"
         ],
         "x-permission": "system:export:download",
         "x-request-type": "ExportTaskDownloadReq",
@@ -33657,7 +33657,7 @@
         ],
         "summary": "获取异步导出任务列表",
         "tags": [
-          "导出中心"
+          "导出任务"
         ],
         "x-permission": "system:export:list",
         "x-request-type": "ExportTaskListReq",
@@ -33748,7 +33748,7 @@
         ],
         "summary": "重试异步导出任务",
         "tags": [
-          "导出中心"
+          "导出任务"
         ],
         "x-permission": "system:export:retry",
         "x-request-type": "ExportTaskRetryReq",
@@ -43312,7 +43312,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "获取统一运维概览",
+        "summary": "获取监控大盘",
         "tags": [
           "可观测中心"
         ],

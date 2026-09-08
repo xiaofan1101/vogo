@@ -95,36 +95,47 @@ onMounted(load);
 <template>
   <section class="m-4 rounded-lg border bg-card">
     <header class="border-b px-5 py-4">
-      <h1 class="text-base font-semibold">{{ t('templatesTitle') }}</h1>
+      <h1 class="m-0 text-lg font-semibold">{{ t('templatesTitle') }}</h1>
       <p class="mb-0 mt-1 text-sm text-muted-foreground">{{ t('templatesHint') }}</p>
     </header>
-    <div class="p-5">
-      <ListPageToolbar>
+    <div class="px-5 pb-5">
+      <ListPageToolbar class="py-4">
         <template #search>
-          <a-input
-            v-model:value="filters.keyword"
-            allow-clear
-            :placeholder="t('searchTemplates')"
-            class="!w-64"
-            @press-enter="search"
-          /><a-select
-            v-model:value="filters.status"
-            allow-clear
-            :placeholder="t('status')"
-            class="!w-32"
-            :options="[
-              { label: t('enabled'), value: 1 },
-              { label: t('disabled'), value: 2 },
-            ]"
-          /><a-button type="primary" @click="search">{{ t('search') }}</a-button><a-button
-            @click="
-              filters.keyword = '';
-              filters.status = undefined;
-              search();
-            "
-          >
-            {{ t('reset') }}
-          </a-button>
+          <a-form layout="inline" @submit.prevent="search">
+            <a-form-item :label="t('keyword')">
+              <a-input
+                v-model:value="filters.keyword"
+                allow-clear
+                :placeholder="t('searchTemplates')"
+              />
+            </a-form-item>
+            <a-form-item :label="t('status')">
+              <a-select
+                v-model:value="filters.status"
+                allow-clear
+                :placeholder="t('status')"
+                style="width: 120px"
+                :options="[
+                  { label: t('enabled'), value: 1 },
+                  { label: t('disabled'), value: 2 },
+                ]"
+              />
+            </a-form-item>
+            <a-form-item>
+              <a-space>
+                <a-button type="primary" html-type="submit">{{ t('search') }}</a-button>
+                <a-button
+                  @click="
+                    filters.keyword = '';
+                    filters.status = undefined;
+                    search();
+                  "
+                >
+                  {{ t('reset') }}
+                </a-button>
+              </a-space>
+            </a-form-item>
+          </a-form>
 </template><template #actions>
           <a-button :loading="loading" @click="load">{{ t('refresh') }}</a-button><a-button v-if="canManage" type="primary" @click="edit()">
             {{ t('newTemplate') }}
@@ -132,6 +143,7 @@ onMounted(load);
         </template>
       </ListPageToolbar>
       <a-table
+        size="middle"
         row-key="id"
         :loading="loading"
         :columns="columns"

@@ -1,0 +1,98 @@
+{
+  "metrics": [
+    {
+      "view": "role",
+      "width": 1600,
+      "toolbar": {
+        "left": 17,
+        "right": 1583,
+        "top": 116.796875,
+        "bottom": 180.796875,
+        "width": 1566,
+        "height": 64
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 180.796875,
+        "bottom": 394.796875,
+        "width": 1526,
+        "height": 214
+      },
+      "gap": 16,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "inbox",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 132.796875,
+        "bottom": 164.796875,
+        "width": 1526,
+        "height": 32
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 164.796875,
+        "bottom": 386.796875,
+        "width": 1526,
+        "height": 222
+      },
+      "gap": 0,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "templates",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 156.796875,
+        "bottom": 188.796875,
+        "width": 1526,
+        "height": 32
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 188.796875,
+        "bottom": 410.796875,
+        "width": 1526,
+        "height": 222
+      },
+      "gap": 0,
+      "overflow": false,
+      "overlap": []
+    },
+    {
+      "view": "instances",
+      "width": 1600,
+      "toolbar": {
+        "left": 37,
+        "right": 1563,
+        "top": 174.796875,
+        "bottom": 206.796875,
+        "width": 1526,
+        "height": 32
+      },
+      "main": {
+        "left": 37,
+        "right": 1563,
+        "top": 206.796875,
+        "bottom": 428.796875,
+        "width": 1526,
+        "height": 222
+      },
+      "gap": 0,
+      "overflow": false,
+      "overlap": []
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

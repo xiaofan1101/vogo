@@ -8,7 +8,8 @@ import { IconifyIcon } from '@vben/icons';
 import { $t } from '#/locales';
 import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
-import { changeMenuGrant, descendants, grantPages } from './permission-draft';
+import { changeMenuGrant, grantPages } from './permission-draft';
+import { buildPermissionMenuIndex } from './permission-menu-index';
 defineOptions({ name: 'RoleFunctionPermissions' });
 const props = defineProps<{
   disabled?: boolean;
@@ -20,48 +21,66 @@ const module = ref('all');
 const search = ref('');
 const onlyGranted = ref(false);
 const selected = ref<string[]>([]);
+const currentPage = ref(1);
+const pageSize = 10;
+const scrollContainer = ref<HTMLDivElement>();
 const text = (key: string) => $t(`role-permissions.${key}`);
 const title = (item: RoleApi.PermissionMenu) => localizeBuiltInMenuTitle(item);
-const modules = computed(() =>
-  props.menus.filter(
-    (item) =>
-      item.type === 1 && (item.pid === '0' || !props.menus.some((other) => other.id === item.pid)),
-  ),
+const index = computed(() => buildPermissionMenuIndex(props.menus));
+const modules = computed(() => index.value.modules);
+const pages = computed(() => index.value.pages);
+const granted = computed(() => new Set(props.value));
+const selectedIds = computed(() => new Set(selected.value));
+const modulePages = computed(() =>
+  module.value === 'all' ? pages.value : (index.value.pagesByModule.get(module.value) ?? []),
 );
-const pages = computed(() => props.menus.filter((item) => item.type === 2));
-const modulePages = computed(() => {
-  const ids = new Set(descendants(module.value, props.menus));
-  return pages.value.filter((item) => module.value === 'all' || ids.has(item.id));
-});
-const operations = (page: RoleApi.PermissionMenu) => {
-  const ids = new Set(descendants(page.id, props.menus));
-  return props.menus.filter((item) => item.type === 3 && ids.has(item.id));
-};
-const visiblePages = computed(() =>
-  modulePages.value.filter((page) => {
-    const query = search.value.trim().toLowerCase();
-    return (
-      (!onlyGranted.value || props.value.includes(page.id)) &&
-      (!query ||
+const operations = (page: RoleApi.PermissionMenu) =>
+  index.value.operationsByPage.get(page.id) ?? [];
+const searchable = computed(
+  () =>
+    new Map(
+      pages.value.map((page) => [
+        page.id,
         [
           title(page),
           page.path,
           ...operations(page).flatMap((item) => [title(item), item.authCode]),
         ]
           .join(' ')
-          .toLowerCase()
-          .includes(query))
+          .toLowerCase(),
+      ]),
+    ),
+);
+const visiblePages = computed(() =>
+  modulePages.value.filter((page) => {
+    const query = search.value.trim().toLowerCase();
+    return (
+      (!onlyGranted.value || granted.value.has(page.id)) &&
+      (!query || searchable.value.get(page.id)?.includes(query))
     );
   }),
+);
+const renderedPages = computed(() =>
+  visiblePages.value.slice((currentPage.value - 1) * pageSize, currentPage.value * pageSize),
 );
 const selectable = computed(() =>
   visiblePages.value.filter((item) => item.assignable).map((item) => item.id),
 );
 watch([module, search, onlyGranted], () => {
   selected.value = [];
+  currentPage.value = 1;
 });
 watch(visiblePages, (pages) => {
-  selected.value = selected.value.filter((id) => pages.some((page) => page.id === id));
+  const ids = new Set(pages.filter((page) => page.assignable).map((page) => page.id));
+  selected.value = selected.value.filter((id) => ids.has(id));
+  currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(pages.length / pageSize)));
+});
+watch(currentPage, () => {
+  if (scrollContainer.value) scrollContainer.value.scrollTop = 0;
+});
+watch(modules, (items) => {
+  if (module.value !== 'all' && !items.some((item) => item.id === module.value))
+    module.value = 'all';
 });
 function select(id: string, checked: boolean) {
   selected.value = checked
@@ -74,10 +93,22 @@ function grant(id: string, checked: boolean) {
 function batch(mode: 'all' | 'none' | 'read') {
   emit('change', grantPages(props.value, selected.value, mode, props.menus));
 }
-const count = (id: string) =>
-  pages.value.filter(
-    (page) => descendants(id, props.menus).includes(page.id) && props.value.includes(page.id),
-  ).length;
+const grantedCount = computed(
+  () => pages.value.filter((page) => granted.value.has(page.id)).length,
+);
+const moduleGrantedCount = computed(
+  () => modulePages.value.filter((page) => granted.value.has(page.id)).length,
+);
+const counts = computed(
+  () =>
+    new Map(
+      modules.value.map((item) => [
+        item.id,
+        (index.value.pagesByModule.get(item.id) ?? []).filter((page) => granted.value.has(page.id))
+          .length,
+      ]),
+    ),
+);
 </script>
 
 <template>
@@ -97,8 +128,7 @@ const count = (id: string) =>
       />
       <nav class="desktop-resources" :aria-label="text('functionModules')">
         <button :class="{ active: module === 'all' }" @click="module = 'all'">
-          <span>{{ text('allModules') }}</span><small>{{ pages.filter((page) => value.includes(page.id)).length }} /
-            {{ pages.length }}</small>
+          <span>{{ text('allModules') }}</span><small>{{ grantedCount }} / {{ pages.length }}</small>
         </button>
         <button
           v-for="item in modules"
@@ -106,7 +136,7 @@ const count = (id: string) =>
           :class="{ active: module === item.id }"
           @click="module = item.id"
         >
-          <span>{{ title(item) }}</span><small>{{ count(item.id) }}</small>
+          <span>{{ title(item) }}</span><small>{{ counts.get(item.id) || 0 }}</small>
         </button>
       </nav>
     </aside>
@@ -124,7 +154,7 @@ const count = (id: string) =>
           <p>{{ text('featureDescription') }}</p>
         </div>
         <div class="permission-metric">
-          <strong>{{ modulePages.filter((page) => value.includes(page.id)).length }}</strong><span>{{ text('grantedPages') }}</span>
+          <strong>{{ moduleGrantedCount }}</strong><span>{{ text('grantedPages') }}</span>
         </div>
       </div>
       <div class="permission-search">
@@ -151,12 +181,12 @@ const count = (id: string) =>
           </a-button>
         </div>
       </div>
-      <div class="permission-scroll">
+      <div ref="scrollContainer" class="permission-scroll">
         <a-empty v-if="!visiblePages.length" :description="text('noResults')" />
-        <article v-for="page in visiblePages" :key="page.id" class="function-card">
+        <article v-for="page in renderedPages" :key="page.id" class="function-card">
           <header>
             <a-checkbox
-              :checked="selected.includes(page.id)"
+              :checked="selectedIds.has(page.id)"
               :disabled="disabled || !page.assignable"
               @change="(event: any) => select(page.id, event.target.checked)"
             />
@@ -165,7 +195,7 @@ const count = (id: string) =>
             </div>
             <a-tag v-if="!page.assignable">{{ text(page.reason) }}</a-tag><a-checkbox
               class="entry-check"
-              :checked="value.includes(page.id)"
+              :checked="granted.has(page.id)"
               :disabled="disabled || !page.assignable"
               @change="(event: any) => grant(page.id, event.target.checked)"
             >
@@ -177,7 +207,7 @@ const count = (id: string) =>
               v-for="action in operations(page)"
               :key="action.id"
               :title="action.authCode"
-              :checked="value.includes(action.id)"
+              :checked="granted.has(action.id)"
               :disabled="disabled || !page.assignable || !action.assignable"
               @change="(event: any) => grant(action.id, event.target.checked)"
             >
@@ -185,6 +215,19 @@ const count = (id: string) =>
             </a-checkbox>
           </div>
         </article>
+      </div>
+      <div v-if="visiblePages.length" class="function-pagination">
+        <span class="muted">{{
+          $t('role-permissions.functionPageTotal', { count: visiblePages.length })
+        }}</span>
+        <a-pagination
+          v-model:current="currentPage"
+          :page-size="pageSize"
+          :total="visiblePages.length"
+          :show-size-changer="false"
+          :hide-on-single-page="true"
+          size="small"
+        />
       </div>
       <p class="permission-note"><IconifyIcon icon="lucide:info" />{{ text('entryRule') }}</p>
     </section>

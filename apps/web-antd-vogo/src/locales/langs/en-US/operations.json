@@ -88,7 +88,7 @@
     "moduleRanking": "Module ranking",
     "onlineAdmins": "Online admins",
     "overviewHint": "Live request, host, dependency, task, and alert data in one view",
-    "overviewTitle": "Operations overview",
+    "overviewTitle": "Monitoring Dashboard",
     "p95": "P95 latency",
     "pendingTasks": "Pending tasks",
     "processMemory": "Process memory",
@@ -226,7 +226,7 @@
     "queryJson": "Filter JSON",
     "rowCount": "Rows",
     "submittedAt": "Submitted at",
-    "title": "Asynchronous export center",
+    "title": "Export Tasks",
     "type": "Export type"
   },
   "queue": {

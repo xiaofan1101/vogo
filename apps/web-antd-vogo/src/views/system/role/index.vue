@@ -189,9 +189,8 @@ useFieldAccess('system:role');
 </script>
 
 <template>
-  <RoleEdit v-if="editOpen" v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
+  <RoleEdit v-model:open="editOpen" :record="editRecord" @success="handleSuccess" />
   <BusinessDataView
-    v-else
     :title="$t('system.texts.roleManagement')"
     resource="system:role"
     :fields="[

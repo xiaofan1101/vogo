@@ -6,6 +6,7 @@
   "health": "Flow health",
   "runtime": "Runtime settings",
   "search": "Search",
+  "keyword": "Keyword",
   "reset": "Reset",
   "refresh": "Refresh",
   "newDefinition": "New flow",

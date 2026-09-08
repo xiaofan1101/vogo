@@ -138,9 +138,11 @@ describe('role edit drawer', () => {
     const { button } = await mountWorkspace();
     button(roleLabels.features, '.workspace-tabs button').click();
     await vi.waitFor(() =>
-      expect(document.body.querySelector('.permission-search input')).not.toBeNull(),
+      expect(document.body.querySelector('.function-menu-nav input[placeholder]')).not.toBeNull(),
     );
-    const input = document.body.querySelector<HTMLInputElement>('.permission-search input')!;
+    const input = document.body.querySelector<HTMLInputElement>(
+      '.function-menu-nav input[placeholder]',
+    )!;
     input.value = '页面筛选';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
@@ -148,9 +150,9 @@ describe('role edit drawer', () => {
     await flush();
     button(roleLabels.features, '.workspace-tabs button').click();
     await flush();
-    expect(document.body.querySelector<HTMLInputElement>('.permission-search input')?.value).toBe(
-      '页面筛选',
-    );
+    expect(
+      document.body.querySelector<HTMLInputElement>('.function-menu-nav input[placeholder]')?.value,
+    ).toBe('页面筛选');
     expect(mocks.get).toHaveBeenCalledOnce();
   });
 

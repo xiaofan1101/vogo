@@ -128,7 +128,6 @@ describe('navigation localization', () => {
     expect(roleEdit).toContain('localizeBuiltInMenuTitle(item)');
     expect(packageEdit).toContain('title: localizeBuiltInMenuTitle(item)');
     expect(menuEdit).toContain("const menuTree = computed<TreeSelectProps['treeData']>");
-    expect(roleEdit).toContain('const modules = computed(');
     expect(packageEdit).toContain('const menuTreeData = computed(');
   });
 });

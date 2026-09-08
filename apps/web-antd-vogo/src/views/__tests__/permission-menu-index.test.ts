@@ -2,16 +2,48 @@ import type { RoleApi } from '#/api/system/role';
 
 import { describe, expect, it } from 'vitest';
 
-import { descendants } from '../system/role/permission-draft';
 import { buildPermissionMenuIndex } from '../system/role/permission-menu-index';
 
 const menu = (id: string, pid: string, type: number) =>
   ({ id, pid, type }) as RoleApi.PermissionMenu;
 
 describe('permission menu index', () => {
-  it('preserves catalog order and every nested page action association', () => {
+  it('builds menu navigation with nested directories and pages in catalog sibling order', () => {
     const menus = [
-      menu('write', 'nested', 3),
+      menu('second-root', '0', 1),
+      menu('root', '0', 1),
+      menu('group', 'root', 1),
+      menu('page', 'group', 2),
+      menu('nested', 'page', 2),
+      menu('action', 'nested', 3),
+      menu('other', 'root', 2),
+      menu('standalone', '0', 2),
+    ];
+    const index = buildPermissionMenuIndex(menus);
+    expect(index.navigationRoots.map((node) => node.menu.id)).toEqual([
+      'second-root',
+      'root',
+      'standalone',
+    ]);
+    expect(index.navigationPages.map((item) => item.id)).toEqual([
+      'page',
+      'nested',
+      'other',
+      'standalone',
+    ]);
+    expect(index.navigationPaths.get('nested')?.map((item) => item.id)).toEqual([
+      'root',
+      'group',
+      'page',
+      'nested',
+    ]);
+    expect(index.navigationPaths.has('action')).toBe(false);
+  });
+
+  it('preserves catalog order and associates each action with its closest page', () => {
+    const menus = [
+      menu('write', 'action-group', 3),
+      menu('action-group', 'nested', 3),
       menu('root', '0', 1),
       menu('nested', 'page', 2),
       menu('group', 'root', 1),
@@ -26,12 +58,12 @@ describe('permission menu index', () => {
       'page',
       'other',
     ]);
-    for (const page of index.pages) {
-      const ids = new Set(descendants(page.id, menus));
-      expect(index.operationsByPage.get(page.id) ?? []).toEqual(
-        menus.filter((item) => item.type === 3 && ids.has(item.id)),
-      );
-    }
+    expect(index.operationsByPage.get('page')?.map((item) => item.id)).toEqual(['read']);
+    expect(index.operationsByPage.get('nested')?.map((item) => item.id)).toEqual([
+      'write',
+      'action-group',
+    ]);
+    expect(index.operationsByPage.has('other')).toBe(false);
   });
 
   it('retains orphan roots and terminates invalid ancestor cycles without duplicates', () => {
@@ -48,6 +80,7 @@ describe('permission menu index', () => {
       'orphan-page',
     ]);
     expect(index.operationsByPage.get('a')?.map((item) => item.id)).toEqual(['action']);
-    expect(index.operationsByPage.get('b')?.map((item) => item.id)).toEqual(['action']);
+    expect(index.operationsByPage.has('b')).toBe(false);
+    expect(index.navigationPages.map((item) => item.id)).toEqual(['orphan-page', 'a', 'b']);
   });
 });

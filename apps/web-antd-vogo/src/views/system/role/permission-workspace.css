@@ -410,59 +410,159 @@
   overflow: auto;
 }
 
-.function-card {
-  margin-bottom: 12px;
-  overflow: hidden;
-  border: 1px solid var(--permission-border);
-  border-radius: 5px;
+.function-menu-nav {
+  width: 300px;
 }
 
-.function-pagination {
+.function-menu-filters {
   display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  padding-top: 12px;
   font-size: 12px;
 }
 
-.function-card header {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 14px 16px;
-  background: var(--permission-muted-bg);
+.function-menu-tree {
+  flex: 1;
 }
 
-.function-card header strong {
+.function-menu-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 38px;
+  padding-left: calc(var(--menu-depth) * 14px);
+  border-radius: 5px;
+}
+
+.function-menu-row.is-active {
+  color: var(--permission-primary);
+  background: var(--permission-selected);
+}
+
+.function-menu-row.is-directory {
+  font-weight: 500;
+}
+
+.function-menu-row > .ant-checkbox-wrapper {
+  flex-shrink: 0;
+  margin: 0 6px 0 0;
+}
+
+.function-menu-tree .function-menu-toggle,
+.function-menu-indent {
+  display: flex;
+  flex: 0 0 22px;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  min-height: 32px;
+  padding: 0;
+}
+
+.function-menu-tree .function-menu-title {
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 6px 8px 0;
   font-size: 13px;
 }
 
-.function-card header code {
+.function-menu-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.function-menu-title .is-granted {
+  color: var(--permission-primary);
+}
+
+.function-menu-tree button:focus-visible {
+  outline: 2px solid var(--permission-primary);
+  outline-offset: -2px;
+}
+
+.function-batch-toolbar {
+  padding-top: 0;
+  margin-bottom: 20px;
+  border-top: 0;
+  border-bottom: 1px solid var(--permission-border);
+}
+
+.function-menu-path {
+  overflow-wrap: anywhere;
+}
+
+.function-page-panel .permission-section-head p {
+  overflow-wrap: anywhere;
+}
+
+.function-entry-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px;
+  margin-bottom: 24px;
+  background: var(--permission-muted-bg);
+  border: 1px solid var(--permission-border);
+  border-radius: 6px;
+}
+
+.function-entry-row p {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.function-entry-row .entry-check {
+  flex-shrink: 0;
+}
+
+.function-operation-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.function-operation-head > span {
+  font-size: 12px;
+}
+
+.function-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.function-actions .ant-checkbox-wrapper {
+  align-items: flex-start;
+  padding: 14px 12px;
+  margin: 0;
+  font-size: 13px;
+  border: 1px solid var(--permission-border);
+  border-radius: 6px;
+}
+
+.function-action-label strong {
   display: block;
+  font-weight: 500;
+}
+
+.function-action-label code {
+  display: block;
+  margin-top: 5px;
   font-size: 11px;
   color: var(--permission-muted);
   overflow-wrap: anywhere;
 }
 
-.function-card .entry-check {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.function-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px 18px;
-  padding: 18px 16px;
-}
-
-.function-actions .ant-checkbox-wrapper {
-  align-items: flex-start;
-  margin: 0;
-  font-size: 12px;
+.mobile-function-selection {
+  display: none;
 }
 
 .permission-note {
@@ -969,6 +1069,11 @@
     border-bottom: 1px solid var(--permission-border);
   }
 
+  .mobile-function-selection {
+    display: inline-flex;
+    margin-bottom: 16px;
+  }
+
   .permission-nav .desktop-resources,
   .permission-nav .nav-bottom {
     display: none;
@@ -1106,13 +1211,13 @@
     padding: 14px 12px;
   }
 
-  .function-card header {
+  .function-entry-row {
     flex-wrap: wrap;
     gap: 8px;
     padding: 12px;
   }
 
-  .function-card .entry-check {
+  .function-entry-row .entry-check {
     font-size: 12px;
   }
 

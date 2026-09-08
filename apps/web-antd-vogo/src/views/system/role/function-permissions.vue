@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { PermissionMenuNode } from './permission-menu-index';
+
 import type { RoleApi } from '#/api/system/role';
 
 import { computed, ref, watch } from 'vue';
@@ -10,6 +12,7 @@ import { localizeBuiltInMenuTitle } from '#/utils/navigation';
 
 import { changeMenuGrant, grantPages } from './permission-draft';
 import { buildPermissionMenuIndex } from './permission-menu-index';
+
 defineOptions({ name: 'RoleFunctionPermissions' });
 const props = defineProps<{
   disabled?: boolean;
@@ -17,23 +20,21 @@ const props = defineProps<{
   value: string[];
 }>();
 const emit = defineEmits<{ change: [string[]] }>();
-const module = ref('all');
 const search = ref('');
 const onlyGranted = ref(false);
 const selected = ref<string[]>([]);
-const currentPage = ref(1);
-const pageSize = 10;
+const activePageId = ref('');
+const expanded = ref(new Set<string>());
+const searchCollapsed = ref(new Set<string>());
 const scrollContainer = ref<HTMLDivElement>();
 const text = (key: string) => $t(`role-permissions.${key}`);
 const title = (item: RoleApi.PermissionMenu) => localizeBuiltInMenuTitle(item);
 const index = computed(() => buildPermissionMenuIndex(props.menus));
-const modules = computed(() => index.value.modules);
-const pages = computed(() => index.value.pages);
+const pages = computed(() => index.value.navigationPages);
 const granted = computed(() => new Set(props.value));
 const selectedIds = computed(() => new Set(selected.value));
-const modulePages = computed(() =>
-  module.value === 'all' ? pages.value : (index.value.pagesByModule.get(module.value) ?? []),
-);
+const query = computed(() => search.value.trim().toLowerCase());
+const filtering = computed(() => Boolean(query.value || onlyGranted.value));
 const operations = (page: RoleApi.PermissionMenu) =>
   index.value.operationsByPage.get(page.id) ?? [];
 const searchable = computed(
@@ -42,8 +43,9 @@ const searchable = computed(
       pages.value.map((page) => [
         page.id,
         [
-          title(page),
+          ...(index.value.navigationPaths.get(page.id) ?? []).map(title),
           page.path,
+          page.authCode,
           ...operations(page).flatMap((item) => [title(item), item.authCode]),
         ]
           .join(' ')
@@ -52,182 +54,299 @@ const searchable = computed(
     ),
 );
 const visiblePages = computed(() =>
-  modulePages.value.filter((page) => {
-    const query = search.value.trim().toLowerCase();
-    return (
+  pages.value.filter(
+    (page) =>
       (!onlyGranted.value || granted.value.has(page.id)) &&
-      (!query || searchable.value.get(page.id)?.includes(query))
-    );
-  }),
+      (!query.value || searchable.value.get(page.id)?.includes(query.value)),
+  ),
 );
-const renderedPages = computed(() =>
-  visiblePages.value.slice((currentPage.value - 1) * pageSize, currentPage.value * pageSize),
-);
+const visibleIds = computed(() => {
+  if (!filtering.value) return new Set(index.value.navigationPaths.keys());
+  return new Set(
+    visiblePages.value.flatMap((page) =>
+      (index.value.navigationPaths.get(page.id) ?? []).map((item) => item.id),
+    ),
+  );
+});
+const visiblePageIds = computed(() => new Set(visiblePages.value.map((page) => page.id)));
 const selectable = computed(() =>
-  visiblePages.value.filter((item) => item.assignable).map((item) => item.id),
+  visiblePages.value.filter((page) => page.assignable).map((page) => page.id),
 );
-watch([module, search, onlyGranted], () => {
-  selected.value = [];
-  currentPage.value = 1;
-});
-watch(visiblePages, (pages) => {
-  const ids = new Set(pages.filter((page) => page.assignable).map((page) => page.id));
-  selected.value = selected.value.filter((id) => ids.has(id));
-  currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(pages.length / pageSize)));
-});
-watch(currentPage, () => {
-  if (scrollContainer.value) scrollContainer.value.scrollTop = 0;
-});
-watch(modules, (items) => {
-  if (module.value !== 'all' && !items.some((item) => item.id === module.value))
-    module.value = 'all';
-});
-function select(id: string, checked: boolean) {
-  selected.value = checked
-    ? [...selected.value, id]
-    : selected.value.filter((value) => value !== id);
-}
-function grant(id: string, checked: boolean) {
-  emit('change', changeMenuGrant(props.value, id, checked, props.menus));
-}
-function batch(mode: 'all' | 'none' | 'read') {
-  emit('change', grantPages(props.value, selected.value, mode, props.menus));
-}
+const activePage = computed(() =>
+  visiblePages.value.find((page) => page.id === activePageId.value),
+);
+const currentPath = computed(() => index.value.navigationPaths.get(activePageId.value) ?? []);
+const currentOperations = computed(() => (activePage.value ? operations(activePage.value) : []));
+const grantedOperations = computed(
+  () => currentOperations.value.filter((action) => granted.value.has(action.id)).length,
+);
 const grantedCount = computed(
   () => pages.value.filter((page) => granted.value.has(page.id)).length,
 );
-const moduleGrantedCount = computed(
-  () => modulePages.value.filter((page) => granted.value.has(page.id)).length,
-);
-const counts = computed(
+const moduleCounts = computed(
   () =>
     new Map(
-      modules.value.map((item) => [
-        item.id,
-        (index.value.pagesByModule.get(item.id) ?? []).filter((page) => granted.value.has(page.id))
-          .length,
+      [...index.value.pagesByModule].map(([id, items]) => [
+        id,
+        { total: items.length, granted: items.filter((page) => granted.value.has(page.id)).length },
       ]),
     ),
 );
+const isExpanded = (id: string) =>
+  filtering.value ? !searchCollapsed.value.has(id) : expanded.value.has(id);
+const navigationRows = computed(() => {
+  const result: { depth: number; hasChildren: boolean; node: PermissionMenuNode }[] = [];
+  const pending = index.value.navigationRoots
+    .slice()
+    .reverse()
+    .map((node) => ({ node, depth: 0 }));
+  while (pending.length) {
+    const { node, depth } = pending.pop()!;
+    if (!visibleIds.value.has(node.menu.id)) continue;
+    const children = node.children.filter((child) => visibleIds.value.has(child.menu.id));
+    result.push({ node, depth, hasChildren: children.length > 0 });
+    if (isExpanded(node.menu.id)) {
+      for (const child of children.slice().reverse())
+        pending.push({ node: child, depth: depth + 1 });
+    }
+  }
+  return result;
+});
+interface NavigationOption {
+  value: string;
+  title: string;
+  selectable: boolean;
+  children: NavigationOption[];
+}
+const mobileOptions = computed(() => {
+  const options = (nodes: PermissionMenuNode[]): NavigationOption[] =>
+    nodes
+      .filter((node) => visibleIds.value.has(node.menu.id))
+      .map((node) => ({
+        value: node.menu.id,
+        title: title(node.menu),
+        selectable: node.menu.type === 2 && visiblePageIds.value.has(node.menu.id),
+        children: options(node.children),
+      }));
+  return options(index.value.navigationRoots);
+});
+watch([search, onlyGranted], () => {
+  selected.value = [];
+  searchCollapsed.value.clear();
+});
+watch(
+  visiblePages,
+  (items) => {
+    const ids = new Set(items.filter((page) => page.assignable).map((page) => page.id));
+    selected.value = selected.value.filter((id) => ids.has(id));
+    if (!items.some((page) => page.id === activePageId.value))
+      activePageId.value = items[0]?.id ?? '';
+  },
+  { immediate: true },
+);
+watch(
+  [activePageId, index],
+  () => {
+    for (const parent of currentPath.value.slice(0, -1)) expanded.value.add(parent.id);
+    if (scrollContainer.value) scrollContainer.value.scrollTop = 0;
+  },
+  { immediate: true },
+);
+function toggle(id: string) {
+  const target = filtering.value ? searchCollapsed.value : expanded.value;
+  if (target.has(id)) target.delete(id);
+  else target.add(id);
+}
+function select(id: string, checked: boolean) {
+  if (props.disabled || !selectable.value.includes(id)) return;
+  selected.value = checked
+    ? [...new Set([...selected.value, id])]
+    : selected.value.filter((value) => value !== id);
+}
+function grant(id: string, checked: boolean) {
+  if (props.disabled || !index.value.byId.get(id)?.assignable) return;
+  emit('change', changeMenuGrant(props.value, id, checked, props.menus));
+}
+function batch(mode: 'all' | 'none' | 'read') {
+  if (props.disabled) return;
+  emit('change', grantPages(props.value, selected.value, mode, props.menus));
+}
 </script>
 
 <template>
-  <div class="permission-split">
-    <aside class="permission-nav">
+  <div class="permission-split function-permission-layout">
+    <aside class="permission-nav function-menu-nav">
       <div class="nav-label">
-        {{ text('functionModules') }} <span>{{ pages.length }}</span>
+        {{ text('functionMenus')
+        }}<span :title="text('grantedPages')">{{ grantedCount }} / {{ pages.length }}</span>
       </div>
-      <a-select
+      <a-input v-model:value="search" allow-clear :placeholder="text('findFunctions')">
+        <template #prefix><IconifyIcon icon="lucide:search" /></template>
+      </a-input>
+      <div class="function-menu-filters">
+        <a-checkbox v-model:checked="onlyGranted">{{ text('onlyGranted') }}</a-checkbox>
+        <small>{{
+          $t('role-permissions.functionPageTotal', { count: visiblePages.length })
+        }}</small>
+      </div>
+      <a-tree-select
         class="mobile-resource"
-        :value="module"
-        :options="[
-          { value: 'all', label: text('allModules') },
-          ...modules.map((item) => ({ value: item.id, label: title(item) })),
-        ]"
-        @change="(value: string) => (module = value)"
+        :value="activePageId || undefined"
+        :tree-data="mobileOptions"
+        :aria-label="text('chooseFunctionPage')"
+        :placeholder="text('chooseFunctionPage')"
+        tree-default-expand-all
+        @change="(value: string) => (activePageId = value)"
       />
-      <nav class="desktop-resources" :aria-label="text('functionModules')">
-        <button :class="{ active: module === 'all' }" @click="module = 'all'">
-          <span>{{ text('allModules') }}</span><small>{{ grantedCount }} / {{ pages.length }}</small>
-        </button>
-        <button
-          v-for="item in modules"
-          :key="item.id"
-          :class="{ active: module === item.id }"
-          @click="module = item.id"
+      <nav class="desktop-resources function-menu-tree" :aria-label="text('functionMenus')">
+        <div
+          v-for="{ node, depth, hasChildren } in navigationRows"
+          :key="node.menu.id"
+          class="function-menu-row"
+          :class="{
+            'is-active': activePageId === node.menu.id,
+            'is-directory': node.menu.type === 1,
+          }"
+          :style="{ '--menu-depth': depth }"
+          :data-menu-id="node.menu.id"
         >
-          <span>{{ title(item) }}</span><small>{{ counts.get(item.id) || 0 }}</small>
-        </button>
+          <button
+            v-if="hasChildren"
+            type="button"
+            class="function-menu-toggle"
+            :aria-expanded="isExpanded(node.menu.id)"
+            :aria-label="$t('role-permissions.toggleFunctionMenu', { name: title(node.menu) })"
+            @click="toggle(node.menu.id)"
+          >
+            <IconifyIcon
+              :icon="isExpanded(node.menu.id) ? 'lucide:chevron-down' : 'lucide:chevron-right'"
+            />
+          </button>
+          <span v-else class="function-menu-indent"></span>
+          <a-checkbox
+            v-if="node.menu.type === 2"
+            :checked="selectedIds.has(node.menu.id)"
+            :disabled="disabled || !node.menu.assignable || !visiblePageIds.has(node.menu.id)"
+            :aria-label="$t('role-permissions.selectFunctionPage', { name: title(node.menu) })"
+            @change="(event: any) => select(node.menu.id, event.target.checked)"
+          />
+          <button
+            type="button"
+            class="function-menu-title"
+            :aria-current="activePageId === node.menu.id ? 'page' : undefined"
+            :title="title(node.menu)"
+            @click="
+              node.menu.type === 2 && visiblePageIds.has(node.menu.id)
+                ? (activePageId = node.menu.id)
+                : toggle(node.menu.id)
+            "
+          >
+            <span>{{ title(node.menu) }}</span>
+            <small v-if="node.menu.type === 1">
+              {{ moduleCounts.get(node.menu.id)?.granted ?? 0 }} /
+              {{ moduleCounts.get(node.menu.id)?.total ?? 0 }}
+            </small>
+            <small v-else-if="!node.menu.assignable" :title="text(node.menu.reason)">
+              <IconifyIcon icon="lucide:lock-keyhole" />
+            </small>
+            <small v-else :class="{ 'is-granted': granted.has(node.menu.id) }">
+              {{ text(granted.has(node.menu.id) ? 'granted' : 'notGranted') }}
+            </small>
+          </button>
+        </div>
+        <p v-if="!navigationRows.length" class="resource-empty">{{ text('noResults') }}</p>
       </nav>
+      <p class="nav-bottom">{{ text('functionSelectionHint') }}</p>
     </aside>
     <section class="permission-main">
-      <div class="permission-section-head">
-        <div>
-          <span class="muted">{{ text('features') }}</span>
-          <h2>
-            {{
-              module === 'all'
-                ? text('allModules')
-                : title(modules.find((item) => item.id === module)!)
-            }}
-          </h2>
-          <p>{{ text('featureDescription') }}</p>
-        </div>
-        <div class="permission-metric">
-          <strong>{{ moduleGrantedCount }}</strong><span>{{ text('grantedPages') }}</span>
-        </div>
-      </div>
-      <div class="permission-search">
-        <a-input v-model:value="search" allow-clear :placeholder="text('findFunctions')">
-          <template #prefix><IconifyIcon icon="lucide:search" /></template>
-</a-input><a-checkbox v-model:checked="onlyGranted">{{ text('onlyGranted') }}</a-checkbox>
-      </div>
-      <div class="permission-batch">
+      <div class="permission-batch function-batch-toolbar">
         <a-checkbox
           :checked="selectable.length > 0 && selected.length === selectable.length"
           :indeterminate="selected.length > 0 && selected.length < selectable.length"
           :disabled="disabled || !selectable.length"
           @change="(event: any) => (selected = event.target.checked ? [...selectable] : [])"
         >
-          {{ text('selectResults') }}
-</a-checkbox><span class="muted">{{ text('selected') }} {{ selected.length }}</span>
+          {{ $t('role-permissions.selectFunctionResults', { count: selectable.length }) }}
+        </a-checkbox>
+        <span class="muted">{{ text('selected') }} {{ selected.length }}</span>
         <div class="batch-actions">
           <a-button :disabled="disabled || !selected.length" @click="batch('read')">
             {{ text('grantRead') }}
-</a-button><a-button :disabled="disabled || !selected.length" @click="batch('all')">
+          </a-button>
+          <a-button :disabled="disabled || !selected.length" @click="batch('all')">
             {{ text('grantAll') }}
-</a-button><a-button :disabled="disabled || !selected.length" @click="batch('none')">
+          </a-button>
+          <a-button :disabled="disabled || !selected.length" @click="batch('none')">
             {{ text('revoke') }}
+          </a-button>
+          <a-button :disabled="!selected.length" @click="selected = []">
+            {{ text('clearSelection') }}
           </a-button>
         </div>
       </div>
-      <div ref="scrollContainer" class="permission-scroll">
-        <a-empty v-if="!visiblePages.length" :description="text('noResults')" />
-        <article v-for="page in renderedPages" :key="page.id" class="function-card">
-          <header>
-            <a-checkbox
-              :checked="selectedIds.has(page.id)"
-              :disabled="disabled || !page.assignable"
-              @change="(event: any) => select(page.id, event.target.checked)"
-            />
+      <div ref="scrollContainer" class="permission-scroll function-page-scroll">
+        <section v-if="activePage" class="function-page-panel" :data-page-id="activePage.id">
+          <div class="permission-section-head">
             <div>
-              <strong>{{ title(page) }}</strong><code>{{ page.path }}</code>
+              <span class="muted function-menu-path">{{
+                currentPath.slice(0, -1).map(title).join(' / ') || text('features')
+              }}</span>
+              <h2>{{ title(activePage) }}</h2>
+              <p>{{ activePage.path }}</p>
             </div>
-            <a-tag v-if="!page.assignable">{{ text(page.reason) }}</a-tag><a-checkbox
-              class="entry-check"
-              :checked="granted.has(page.id)"
-              :disabled="disabled || !page.assignable"
-              @change="(event: any) => grant(page.id, event.target.checked)"
-            >
-              {{ text('pageEntry') }}
-            </a-checkbox>
-          </header>
-          <div class="function-actions">
+            <div class="permission-metric">
+              <strong>{{ grantedOperations }} / {{ currentOperations.length }}</strong>
+              <span>{{ text('grantedOperations') }}</span>
+            </div>
+          </div>
+          <a-checkbox
+            class="mobile-function-selection"
+            :checked="selectedIds.has(activePage.id)"
+            :disabled="disabled || !activePage.assignable"
+            @change="(event: any) => select(activePage!.id, event.target.checked)"
+          >
+            {{ text('addToBatch') }}
+          </a-checkbox>
+          <a-alert
+            v-if="!activePage.assignable"
+            class="mb-4"
+            type="info"
+            show-icon
+            :message="text(activePage.reason)"
+          />
+          <div class="function-entry-row">
+            <div>
+              <strong>{{ text('pageEntry') }}</strong>
+              <p>{{ text('pageEntryHint') }}</p>
+            </div>
             <a-checkbox
-              v-for="action in operations(page)"
+              class="entry-check"
+              :checked="granted.has(activePage.id)"
+              :disabled="disabled || !activePage.assignable"
+              @change="(event: any) => grant(activePage!.id, event.target.checked)"
+            >
+              {{ text('allowPageEntry') }}
+            </a-checkbox>
+          </div>
+          <div class="function-operation-head">
+            <h3>{{ text('pageOperations') }}</h3>
+            <span class="muted">{{ text('featureDescription') }}</span>
+          </div>
+          <div v-if="currentOperations.length" class="function-actions">
+            <a-checkbox
+              v-for="action in currentOperations"
               :key="action.id"
               :title="action.authCode"
               :checked="granted.has(action.id)"
-              :disabled="disabled || !page.assignable || !action.assignable"
+              :disabled="disabled || !activePage.assignable || !action.assignable"
               @change="(event: any) => grant(action.id, event.target.checked)"
             >
-              {{ title(action) }}
+              <span class="function-action-label"><strong>{{ title(action) }}</strong><code>{{ action.authCode }}</code></span>
             </a-checkbox>
           </div>
-        </article>
-      </div>
-      <div v-if="visiblePages.length" class="function-pagination">
-        <span class="muted">{{
-          $t('role-permissions.functionPageTotal', { count: visiblePages.length })
-        }}</span>
-        <a-pagination
-          v-model:current="currentPage"
-          :page-size="pageSize"
-          :total="visiblePages.length"
-          :show-size-changer="false"
-          :hide-on-single-page="true"
-          size="small"
-        />
+          <a-empty v-else :description="text('noPageOperations')" />
+        </section>
+        <a-empty v-else :description="text('noResults')" />
       </div>
       <p class="permission-note"><IconifyIcon icon="lucide:info" />{{ text('entryRule') }}</p>
     </section>

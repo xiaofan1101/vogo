@@ -15741,13 +15741,25 @@
       },
       "admin.system.IdentityAccount": {
         "properties": {
+          "departmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "displayName": {
+            "type": "string"
+          },
+          "email": {
             "type": "string"
           },
           "externalId": {
             "type": "string"
           },
           "id": {
+            "type": "string"
+          },
+          "phone": {
             "type": "string"
           },
           "reason": {
@@ -15884,6 +15896,15 @@
           "deptBase": {
             "type": "string"
           },
+          "directoryAppId": {
+            "type": "string"
+          },
+          "directorySecret": {
+            "type": "string"
+          },
+          "directoryUser": {
+            "type": "string"
+          },
           "disabledAttr": {
             "type": "string"
           },
@@ -15900,6 +15921,9 @@
             "type": "string"
           },
           "idAttr": {
+            "type": "string"
+          },
+          "issuerUrl": {
             "type": "string"
           },
           "kind": {
@@ -15968,6 +15992,9 @@
           },
           "config": {
             "$ref": "#/components/schemas/admin.system.IdentityConnectionConfig"
+          },
+          "hasDirectorySecret": {
+            "type": "boolean"
           },
           "hasSecret": {
             "type": "boolean"
@@ -16329,6 +16356,9 @@
           },
           "config": {
             "$ref": "#/components/schemas/admin.system.IdentityConnectionConfig"
+          },
+          "hasDirectorySecret": {
+            "type": "boolean"
           },
           "hasSecret": {
             "type": "boolean"

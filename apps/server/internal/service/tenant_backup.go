@@ -1379,6 +1379,16 @@ func (r *tenantRestoreRewriter) decryptSourceSensitivePayloads(table string, row
 	for _, row := range rows {
 		entityID := restoreInt64(row["id"])
 		switch table {
+		case "admin_external_identity":
+			payload := restoreJSONObject(row["snapshot"])
+			if len(payload) == 0 {
+				continue
+			}
+			plain, _, err := jobpayload.DecryptJSONObject(r.jobPayloadKey, r.oldTenantId, entityID, identityEmployeePurpose, payload)
+			if err != nil {
+				return err
+			}
+			row["snapshot"] = plain
 		case "admin_identity_source", "admin_identity_sync_run", "notification_channel", "notification_delivery":
 			column, purpose := "settings", notificationChannelPurpose
 			if table == "admin_identity_source" {
@@ -1452,6 +1462,16 @@ func (r *tenantRestoreRewriter) encryptTargetSensitivePayloads(table string, row
 	for _, row := range rows {
 		entityID := restoreInt64(row["id"])
 		switch table {
+		case "admin_external_identity":
+			payload := restoreJSONObject(row["snapshot"])
+			if len(payload) == 0 {
+				continue
+			}
+			sealed, err := jobpayload.EncryptJSONObject(r.jobPayloadKey, r.newTenantId, entityID, identityEmployeePurpose, payload)
+			if err != nil {
+				return err
+			}
+			row["snapshot"] = sealed
 		case "admin_identity_source", "admin_identity_sync_run", "notification_channel", "notification_delivery":
 			column, purpose := "settings", notificationChannelPurpose
 			if table == "admin_identity_source" {

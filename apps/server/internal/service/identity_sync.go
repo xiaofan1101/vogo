@@ -100,13 +100,19 @@ func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIden
 		if exists {
 			action = "update"
 		}
-		if !u.Eligible(cfg) {
+		if !u.Eligible(cfg) && !cfg.DataOnly() {
 			action = "revoke"
 			reason = "账号停用或不在准入范围"
 		}
 		if old.Status == "revoked" || old.Status == "conflict" {
 			action = "skip"
 			reason = "需要人工绑定或重新准入"
+		}
+		if cfg.DataOnly() {
+			reason = "仅同步员工记录，后台登录及权限保持不变"
+			if !u.Active {
+				reason = "同步已停用或离职的员工记录，后台登录及权限保持不变"
+			}
 		}
 		if action == "revoke" && old.UserId > 0 && old.Status == "active" {
 			revoked++
@@ -132,7 +138,11 @@ func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIden
 		if knownOrg[d.ID] {
 			action = "update"
 		}
-		items = append(items, model.IdentitySyncItem{ObjectType: "department", ExternalId: d.ID, Name: d.Name, Action: action})
+		reason := ""
+		if d.Disabled {
+			reason = "来源部门已停用，保留结构并同步停用状态"
+		}
+		items = append(items, model.IdentitySyncItem{ObjectType: "department", ExternalId: d.ID, Name: d.Name, Action: action, Reason: reason})
 	}
 	for _, d := range orgs {
 		if !seenOrg[d.ExternalId] {
@@ -142,14 +152,20 @@ func buildIdentityPlan(snap directory.Snapshot, users []entity.AdminExternalIden
 	return items, revoked, active
 }
 
-func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snapshot, known []entity.AdminExternalIdentity, create bool, items []model.IdentitySyncItem) error {
+func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snapshot, known []entity.AdminExternalIdentity, create bool, mappings []model.IdentityMapping, items []model.IdentitySyncItem) error {
 	bound := map[string]bool{}
 	for _, u := range known {
 		bound[u.ExternalId] = u.UserId > 0
 	}
 	names := []string{}
 	byID := map[string]string{}
+	matched := map[string]bool{}
 	for _, u := range snap.Users {
+		for _, m := range mappings {
+			if u.InGroup(m.ExternalGroup) {
+				matched[u.ID] = true
+			}
+		}
 		if !bound[u.ID] {
 			names = append(names, u.Username)
 			byID[u.ID] = u.Username
@@ -173,6 +189,8 @@ func annotateIdentityPlanTx(ctx context.Context, tx gdb.TX, snap directory.Snaps
 		}
 		if !create {
 			item.Reason = "仅保存目录身份，需人工绑定后台账号"
+		} else if !matched[item.ExternalId] {
+			item.Reason = "未匹配角色映射，仅保存目录身份，不创建后台账号"
 		} else if taken[byID[item.ExternalId]] {
 			item.Action = "conflict"
 			item.Reason = "本地用户名冲突，不会自动接管，请人工绑定"
@@ -302,6 +320,11 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 			parent = ids[d.ParentID]
 		}
 		values := do.AdminDept{Pid: parent, Name: d.Name, Level: levels[d.ParentID], TreePath: paths[d.ParentID], Sort: d.Sort, Status: 1, UpdatedBy: actor}
+		orgStatus := "active"
+		if d.Disabled {
+			values.Status = 2
+			orgStatus = "disabled"
+		}
 		if exists {
 			err = identityOne(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: id, IdentitySourceId: source.Id}).Data(values).Update())
 		} else {
@@ -315,9 +338,9 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 			return nil, err
 		}
 		if exists {
-			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: tenant, Id: old.Id, SourceId: source.Id}).Data(do.AdminIdentityOrgUnit{ParentExternalId: d.ParentID, Status: "active"}).Update())
+			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: tenant, Id: old.Id, SourceId: source.Id}).Data(do.AdminIdentityOrgUnit{ParentExternalId: d.ParentID, Status: orgStatus}).Update())
 		} else {
-			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: d.ID, ParentExternalId: d.ParentID, DeptId: id, Status: "active"}).Insert())
+			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: d.ID, ParentExternalId: d.ParentID, DeptId: id, Status: orgStatus}).Insert())
 		}
 		if err != nil {
 			return nil, err
@@ -354,6 +377,9 @@ func revokeIdentityTx(ctx context.Context, tx gdb.TX, tenant string, row entity.
 func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, cfg directory.Config, u directory.User, orgMap map[string]int64, mappings []model.IdentityMapping, create bool) (int64, error) {
 	if err := u.Validate(); err != nil {
 		return 0, err
+	}
+	if (directory.Config{Kind: source.Kind}).DataOnly() {
+		return applyHREmployeeTx(ctx, tx, source, u)
 	}
 	tenant := source.TenantId
 	var old entity.AdminExternalIdentity
@@ -398,7 +424,7 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			previousRoles = append(previousRoles, r.Int64())
 		}
 	}
-	if old.UserId == 0 && create {
+	if old.UserId == 0 && create && len(nextRoles) > 0 {
 		count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Username: u.Username}).Count()
 		if err != nil {
 			return 0, err

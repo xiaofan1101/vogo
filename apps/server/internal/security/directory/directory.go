@@ -18,31 +18,35 @@ var ErrIncomplete = errors.New("组织目录读取不完整，未应用本次同
 const MaxObjects = 20000
 
 type Config struct {
-	Kind          string   `json:"kind"`
-	AppID         string   `json:"appId"`
-	Secret        string   `json:"secret"`
-	CorpID        string   `json:"corpId"`
-	AgentID       string   `json:"agentId"`
-	RedirectURL   string   `json:"redirectUrl"`
-	LDAPURL       string   `json:"ldapUrl"`
-	TLSMode       string   `json:"tlsMode"`
-	CAPEM         string   `json:"caPem"`
-	BindDN        string   `json:"bindDn"`
-	UserBase      string   `json:"userBase"`
-	UserFilter    string   `json:"userFilter"`
-	UserQuery     string   `json:"userQuery"`
-	DeptBase      string   `json:"deptBase"`
-	GroupBase     string   `json:"groupBase"`
-	Flavor        string   `json:"flavor"`
-	IDAttr        string   `json:"idAttr"`
-	LoginAttr     string   `json:"loginAttr"`
-	NameAttr      string   `json:"nameAttr"`
-	EmailAttr     string   `json:"emailAttr"`
-	PhoneAttr     string   `json:"phoneAttr"`
-	DisabledAttr  string   `json:"disabledAttr"`
-	DisabledValue string   `json:"disabledValue"`
-	RootIDs       []string `json:"rootIds"`
-	AllowedGroups []string `json:"allowedGroups"`
+	Kind            string   `json:"kind"`
+	AppID           string   `json:"appId"`
+	Secret          string   `json:"secret"`
+	CorpID          string   `json:"corpId"`
+	AgentID         string   `json:"agentId"`
+	RedirectURL     string   `json:"redirectUrl"`
+	IssuerURL       string   `json:"issuerUrl"`
+	DirectoryAppID  string   `json:"directoryAppId"`
+	DirectorySecret string   `json:"directorySecret"`
+	DirectoryUser   string   `json:"directoryUser"`
+	LDAPURL         string   `json:"ldapUrl"`
+	TLSMode         string   `json:"tlsMode"`
+	CAPEM           string   `json:"caPem"`
+	BindDN          string   `json:"bindDn"`
+	UserBase        string   `json:"userBase"`
+	UserFilter      string   `json:"userFilter"`
+	UserQuery       string   `json:"userQuery"`
+	DeptBase        string   `json:"deptBase"`
+	GroupBase       string   `json:"groupBase"`
+	Flavor          string   `json:"flavor"`
+	IDAttr          string   `json:"idAttr"`
+	LoginAttr       string   `json:"loginAttr"`
+	NameAttr        string   `json:"nameAttr"`
+	EmailAttr       string   `json:"emailAttr"`
+	PhoneAttr       string   `json:"phoneAttr"`
+	DisabledAttr    string   `json:"disabledAttr"`
+	DisabledValue   string   `json:"disabledValue"`
+	RootIDs         []string `json:"rootIds"`
+	AllowedGroups   []string `json:"allowedGroups"`
 }
 
 type Department struct {
@@ -50,6 +54,7 @@ type Department struct {
 	ParentID string `json:"parentId"`
 	Name     string `json:"name"`
 	Sort     int    `json:"sort"`
+	Disabled bool   `json:"disabled,omitempty"`
 }
 type User struct {
 	ID            string          `json:"id"`
@@ -82,11 +87,16 @@ func New(cfg Config) (Provider, error) {
 	if cfg.Kind == "ldap" {
 		return newLDAP(cfg), nil
 	}
+	if cfg.OIDC() || cfg.DataOnly() {
+		return newEnterprise(cfg)
+	}
 	return newCloud(cfg), nil
 }
 
 func (c Config) Validate() error {
 	switch c.Kind {
+	case "okta", "authing", "entra", "google_workspace", "keycloak", "moka", "beisen":
+		return c.validateEnterprise()
 	case "ldap":
 		u, e := url.Parse(c.LDAPURL)
 		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {

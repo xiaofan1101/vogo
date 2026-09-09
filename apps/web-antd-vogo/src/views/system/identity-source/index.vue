@@ -28,12 +28,17 @@ import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
+import { dataOnly, enterpriseKinds, providerFields } from './provider-fields';
+
 defineOptions({ name: 'IdentitySourceManagement' });
 const t = (key: string) => $t(`identity.${key}`);
 const { hasAccessByCodes } = useAccess();
 const can = (code: string) => hasAccessByCodes([`system:identity-source:${code}`]);
 const kinds = computed(() =>
-  ['ldap', 'wecom', 'feishu', 'lark', 'dingtalk'].map((value) => ({ value, label: t(value) })),
+  ['ldap', 'wecom', 'feishu', 'lark', 'dingtalk', ...enterpriseKinds].map((value) => ({
+    value,
+    label: t(value),
+  })),
 );
 const rows = ref<IdentitySource[]>([]);
 const busy = ref(false);
@@ -42,6 +47,14 @@ const paging = reactive({ current: 1, pageSize: 20, total: 0 });
 const drawer = ref(false);
 const tab = ref('base');
 const form = ref<IdentitySource>();
+const isDataOnly = computed(() => dataOnly(form.value?.kind));
+const isEnterprise = computed(() => !!form.value && enterpriseKinds.includes(form.value.kind));
+const connectionFields = computed(() => (form.value ? providerFields[form.value.kind] || [] : []));
+const secretLabelKey = computed(() => {
+  if (form.value?.kind === 'moka') return 'mokaApiKey';
+  if (form.value?.kind === 'beisen') return 'beisenSecret';
+  return isEnterprise.value ? 'oidcClientSecret' : 'secret';
+});
 const roles = ref<RoleApi.Item[]>([]);
 const accounts = ref<IdentityAccount[]>([]);
 const runs = ref<IdentityRun[]>([]);
@@ -69,7 +82,10 @@ const columns = computed(() =>
   })),
 );
 const accountColumns = computed(() =>
-  ['username', 'displayName', 'externalId', 'userId', 'status', 'reason', 'action'].map((key) => ({
+  (isDataOnly.value
+    ? ['username', 'displayName', 'email', 'phone', 'departmentIds', 'status', 'verifiedAt']
+    : ['username', 'displayName', 'externalId', 'userId', 'status', 'reason', 'action']
+  ).map((key) => ({
     key,
     dataIndex: key,
     title: t(key),
@@ -151,6 +167,9 @@ function switchKind(value: IdentityKind) {
   form.value.kind = value;
   form.value.config = { ...initial().config, kind: value };
   form.value.mappings = [];
+  form.value.autoCreate = false;
+  form.value.hasSecret = false;
+  form.value.hasDirectorySecret = false;
 }
 function switchFlavor(value: string) {
   if (!form.value) return;
@@ -245,7 +264,7 @@ async function readItems() {
 function apply(run: IdentityRun) {
   Modal.confirm({
     title: t('applyConfirm'),
-    content: t('applyHint'),
+    content: t(isDataOnly.value ? 'hrApplyHint' : 'applyHint'),
     async onOk() {
       await applyIdentitySyncApi(run.id);
       previewOpen.value = false;
@@ -396,8 +415,19 @@ onBeforeUnmount(() => {
                 <a-radio :value="2">{{ t('disabled') }}</a-radio>
                 <a-radio :value="1">{{ t('enabled') }}</a-radio>
               </a-radio-group>
-              <p class="identity-help">{{ t('enabledHint') }}</p>
+              <p class="identity-help">{{ t(isDataOnly ? 'hrEnabledHint' : 'enabledHint') }}</p>
             </a-form-item>
+            <div v-if="isEnterprise" class="mb-4 flex items-center justify-between">
+              <a-tag>{{ t(isDataOnly ? 'directoryOnly' : 'oidcAndDirectory') }}</a-tag>
+              <a-popover trigger="click" placement="bottomRight">
+                <template #content>
+                  <p style="max-width: 420px; white-space: pre-line">
+                    {{ t(`providerHelp.${form.kind}`) }}
+                  </p>
+                </template>
+                <a-button type="link">{{ t('integrationHelp') }}</a-button>
+              </a-popover>
+            </div>
             <template v-if="form.kind === 'ldap'">
               <div class="identity-grid">
                 <a-form-item :label="t('directoryType')">
@@ -469,6 +499,47 @@ onBeforeUnmount(() => {
               </a-form-item>
               <a-alert class="mb-4" :message="t('ldapHint')" type="info" show-icon />
             </template>
+            <template v-else-if="isEnterprise">
+              <div class="identity-grid">
+                <a-form-item
+                  v-for="field in connectionFields"
+                  :key="field.key"
+                  :label="t(field.label)"
+                  :required="!field.secret || !form.hasDirectorySecret"
+                >
+                  <a-textarea
+                    v-if="field.multiline"
+                    v-model:value="form.config[field.key]"
+                    :rows="4"
+                    autocomplete="off"
+                    :placeholder="form.hasDirectorySecret ? t('keepSecret') : field.placeholder"
+                  />
+                  <a-input-password
+                    v-else-if="field.secret"
+                    v-model:value="form.config[field.key]"
+                    autocomplete="new-password"
+                    :placeholder="form.hasDirectorySecret ? t('keepSecret') : field.placeholder"
+                  />
+                  <a-input
+                    v-else
+                    v-model:value="form.config[field.key]"
+                    :placeholder="field.placeholder"
+                    autocomplete="off"
+                  />
+                </a-form-item>
+              </div>
+              <a-form-item v-if="!isDataOnly" :label="t('redirectUrl')" required>
+                <a-input v-model:value="form.config.redirectUrl" />
+              </a-form-item>
+              <a-form-item v-if="form.kind === 'beisen'" :label="t('beisenRootId')" required>
+                <a-input
+                  :value="form.config.rootIds[0] || ''"
+                  @update:value="
+                    (value: string) => form && (form.config.rootIds = value ? [value] : [])
+                  "
+                />
+              </a-form-item>
+            </template>
             <template v-else>
               <div class="identity-grid">
                 <a-form-item v-if="form.kind !== 'wecom'" :label="t('appId')" required>
@@ -496,54 +567,65 @@ onBeforeUnmount(() => {
                 />
               </a-form-item>
             </template>
-            <a-form-item :label="t('secret')" :required="!form.hasSecret">
+            <a-form-item :label="t(secretLabelKey)" :required="!form.hasSecret">
               <a-input-password
                 v-model:value="form.config.secret"
                 autocomplete="new-password"
-                :placeholder="form.hasSecret ? t('keepSecret') : t('secret')"
+                :placeholder="form.hasSecret ? t('keepSecret') : t(secretLabelKey)"
               />
             </a-form-item>
           </a-form>
         </a-tab-pane>
-        <a-tab-pane key="mapping" :tab="t('mapping')">
+        <a-tab-pane key="mapping" :tab="t(isDataOnly ? 'syncSettings' : 'mapping')">
           <a-form layout="vertical" :disabled="!can('mapping') || !can('manage')">
-            <a-form-item :label="t('allowedGroups')">
-              <a-select v-model:value="form.config.allowedGroups" mode="tags" />
-              <p class="identity-help">{{ t('groupsHint') }}</p>
-            </a-form-item>
-            <a-form-item :label="t('autoCreate')">
-              <a-switch v-model:checked="form.autoCreate" />
-              <p class="identity-help">{{ t('autoHint') }}</p>
-            </a-form-item>
-            <div v-for="(mapping, index) in form.mappings" :key="index" class="identity-mapping">
-              <a-input v-model:value="mapping.externalGroup" :placeholder="t('groupPlaceholder')" />
-              <a-select
-                v-model:value="mapping.roleId"
-                :options="roleOptions"
-                show-search
-                option-filter-prop="label"
-                :placeholder="t('role')"
-              />
-              <a-button danger @click="form.mappings.splice(index, 1)">{{ t('remove') }}</a-button>
-            </div>
-            <a-button class="my-4" @click="form.mappings.push({ externalGroup: '', roleId: '' })">
-              {{ t('addMapping') }}
-            </a-button>
+            <template v-if="!isDataOnly">
+              <a-form-item :label="t('allowedGroups')">
+                <a-select v-model:value="form.config.allowedGroups" mode="tags" />
+                <p class="identity-help">{{ t('groupsHint') }}</p>
+              </a-form-item>
+              <a-form-item :label="t('autoCreate')">
+                <a-switch v-model:checked="form.autoCreate" />
+                <p class="identity-help">{{ t('autoHint') }}</p>
+              </a-form-item>
+              <div v-for="(mapping, index) in form.mappings" :key="index" class="identity-mapping">
+                <a-input
+                  v-model:value="mapping.externalGroup"
+                  :placeholder="t('groupPlaceholder')"
+                />
+                <a-select
+                  v-model:value="mapping.roleId"
+                  :options="roleOptions"
+                  show-search
+                  option-filter-prop="label"
+                  :placeholder="t('role')"
+                />
+                <a-button danger @click="form.mappings.splice(index, 1)">
+                  {{ t('remove') }}
+                </a-button>
+              </div>
+              <a-button class="my-4" @click="form.mappings.push({ externalGroup: '', roleId: '' })">
+                {{ t('addMapping') }}
+              </a-button>
+            </template>
             <div class="identity-grid">
               <a-form-item :label="t('syncInterval')">
                 <a-input-number v-model:value="form.syncInterval" :min="300" :max="86400" />
               </a-form-item>
-              <a-form-item :label="t('staleSeconds')">
+              <a-form-item v-if="!isDataOnly" :label="t('staleSeconds')">
                 <a-input-number v-model:value="form.staleSeconds" :min="60" :max="3600" />
               </a-form-item>
-              <a-form-item :label="t('maxRevokePercent')">
+              <a-form-item v-if="!isDataOnly" :label="t('maxRevokePercent')">
                 <a-input-number v-model:value="form.maxRevokePercent" :min="0" :max="100" />
               </a-form-item>
             </div>
-            <a-alert :message="t('syncHint')" type="info" show-icon />
+            <p class="identity-help">{{ t(isDataOnly ? 'hrSyncHint' : 'syncHint') }}</p>
           </a-form>
         </a-tab-pane>
-        <a-tab-pane key="accounts" :tab="t('accounts')" :disabled="form.id === '0'">
+        <a-tab-pane
+          key="accounts"
+          :tab="t(isDataOnly ? 'employees' : 'accounts')"
+          :disabled="form.id === '0'"
+        >
           <div class="identity-toolbar">
             <a-input-search
               v-model:value="accountKeyword"
@@ -571,7 +653,10 @@ onBeforeUnmount(() => {
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'status'">{{ t(record.status) }}</template>
-              <a-space v-else-if="column.key === 'action' && can('bind')">
+              <template v-else-if="column.key === 'departmentIds'">
+                {{ record.departmentIds?.join(', ') || '—' }}
+              </template>
+              <a-space v-else-if="column.key === 'action' && !isDataOnly && can('bind')">
                 <a-button type="link" @click="openBind(record)">{{ t('bind') }}</a-button>
                 <a-button type="link" danger @click="revoke(record)">{{ t('revoke') }}</a-button>
               </a-space>
@@ -617,7 +702,7 @@ onBeforeUnmount(() => {
     <template #footer>
       <a-space style="float: right">
         <a-button v-if="form?.id !== '0' && can('test')" @click="testOpen = true">
-          {{ t('test') }}
+          {{ t(isDataOnly ? 'directoryTest' : 'test') }}
         </a-button>
         <a-button @click="drawer = false">{{ t('close') }}</a-button>
         <a-button
@@ -678,13 +763,13 @@ onBeforeUnmount(() => {
   </a-modal>
   <a-modal
     v-model:open="testOpen"
-    :title="t('test')"
+    :title="t(isDataOnly ? 'directoryTest' : 'test')"
     :confirm-loading="busy"
-    :ok-text="t('test')"
+    :ok-text="t(isDataOnly ? 'directoryTest' : 'test')"
     @ok="test"
     @cancel="testPassword = ''"
   >
-    <a-alert class="mb-4" :message="t('testHint')" type="info" />
+    <a-alert class="mb-4" :message="t(isDataOnly ? 'hrTestHint' : 'testHint')" type="info" />
     <a-form v-if="form?.kind === 'ldap'" layout="vertical">
       <a-form-item :label="t('username')">
         <a-input v-model:value="testUser" autocomplete="off" />

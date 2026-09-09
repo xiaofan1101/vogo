@@ -25,11 +25,12 @@ type IdentitySourceInput struct {
 }
 type IdentitySourceItem struct {
 	IdentitySourceInput
-	HasSecret  bool        `json:"hasSecret"`
-	RootDeptId int64       `json:"rootDeptId,string"`
-	LastSyncAt *gtime.Time `json:"lastSyncAt"`
-	LastError  string      `json:"lastError"`
-	BoundUsers int         `json:"boundUsers"`
+	HasSecret          bool        `json:"hasSecret"`
+	HasDirectorySecret bool        `json:"hasDirectorySecret"`
+	RootDeptId         int64       `json:"rootDeptId,string"`
+	LastSyncAt         *gtime.Time `json:"lastSyncAt"`
+	LastError          string      `json:"lastError"`
+	BoundUsers         int         `json:"boundUsers"`
 }
 type IdentityQuery struct {
 	Page     int    `json:"page"`
@@ -45,16 +46,19 @@ type IdentityPublicProvider struct {
 	Kind string `json:"kind"`
 }
 type IdentityAccount struct {
-	Id          int64       `json:"id,string"`
-	SourceId    int64       `json:"sourceId,string"`
-	UserId      int64       `json:"userId,string"`
-	ExternalId  string      `json:"externalId"`
-	Username    string      `json:"username"`
-	DisplayName string      `json:"displayName"`
-	Status      string      `json:"status"`
-	Reason      string      `json:"reason"`
-	VerifiedAt  *gtime.Time `json:"verifiedAt"`
-	ValidUntil  *gtime.Time `json:"validUntil"`
+	Email         string      `json:"email,omitempty"`
+	Phone         string      `json:"phone,omitempty"`
+	DepartmentIDs []string    `json:"departmentIds,omitempty"`
+	Id            int64       `json:"id,string"`
+	SourceId      int64       `json:"sourceId,string"`
+	UserId        int64       `json:"userId,string"`
+	ExternalId    string      `json:"externalId"`
+	Username      string      `json:"username"`
+	DisplayName   string      `json:"displayName"`
+	Status        string      `json:"status"`
+	Reason        string      `json:"reason"`
+	VerifiedAt    *gtime.Time `json:"verifiedAt"`
+	ValidUntil    *gtime.Time `json:"validUntil"`
 }
 type IdentitySyncRun struct {
 	Id            int64          `json:"id,string"`

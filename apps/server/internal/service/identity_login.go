@@ -45,7 +45,7 @@ func (s *sIdentitySource) Providers(ctx context.Context) ([]model.IdentityPublic
 	}
 	out := []model.IdentityPublicProvider{}
 	err = Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
-		return dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx), Status: 1}).Fields("id,name,kind").Order("id").Limit(50).Scan(&out)
+		return dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: bizctx.TenantID(ctx), Status: 1}).WhereNotIn("kind", []string{"moka", "beisen"}).Fields("id,name,kind").Order("id").Limit(50).Scan(&out)
 	})
 	return out, err
 }
@@ -62,7 +62,7 @@ func publicIdentitySource(ctx context.Context, id int64) (context.Context, entit
 		if err != nil {
 			return err
 		}
-		if source.Status != 1 {
+		if source.Status != 1 || (directory.Config{Kind: source.Kind}).DataOnly() {
 			return directory.ErrCredentials
 		}
 		cfg, err = sourceConfig(ctx, source)
@@ -86,7 +86,9 @@ func (s *sIdentitySource) Authorize(ctx context.Context, id int64) (string, stri
 	if err != nil {
 		return "", "", err
 	}
-	location, err := cfg.AuthorizationURL(state)
+	bounded, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	location, err := directory.Authorization(bounded, cfg, state, browser)
 	if err != nil {
 		return "", "", err
 	}
@@ -129,7 +131,7 @@ func (s *sIdentitySource) Callback(ctx context.Context, state, code, browser str
 	}
 	bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	user, err := provider.Exchange(bounded, code)
+	user, err := directory.ExchangeAuthorization(bounded, provider, cfg, code, state, browser)
 	if err != nil {
 		return nil, directory.ErrCredentials
 	}
@@ -177,6 +179,9 @@ func (s *sIdentitySource) PasswordLogin(ctx context.Context, id int64, username,
 	return completeIdentityLogin(ctx, source, cfg, user)
 }
 func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySource, cfg directory.Config, user directory.User) (*model.LoginOutput, error) {
+	if cfg.DataOnly() || (directory.Config{Kind: source.Kind}).DataOnly() {
+		return nil, directory.ErrCredentials
+	}
 	var username string
 	var externalID int64
 	err := Tenant().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
@@ -233,6 +238,10 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 	items := []model.IdentityAccount{}
 	total := 0
 	err := Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error {
+		source, err := sourceTx(ctx, tx, q.SourceId, false)
+		if err != nil {
+			return err
+		}
 		query := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: bizctx.TenantID(ctx), SourceId: q.SourceId})
 		if q.Keyword != "" {
 			query = query.Where("username LIKE ? OR display_name LIKE ?", "%"+q.Keyword+"%", "%"+q.Keyword+"%")
@@ -240,13 +249,25 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		if q.Status != "" {
 			query = query.Where("status", q.Status)
 		}
-		var err error
 		total, err = query.Clone().Count()
 		if err != nil {
 			return err
 		}
 		page, size := identityPage(q)
-		return query.Fields("id,source_id,user_id,external_id,username,display_name,status,reason,verified_at,valid_until").OrderDesc("id").Page(page, size).Scan(&items)
+		var rows []entity.AdminExternalIdentity
+		if err = query.Fields("id,source_id,user_id,external_id,username,display_name,status,reason,verified_at,valid_until,snapshot").OrderDesc("id").Page(page, size).Scan(&rows); err != nil {
+			return err
+		}
+		for _, row := range rows {
+			item := model.IdentityAccount{Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil}
+			if (directory.Config{Kind: source.Kind}).DataOnly() {
+				if err = employeeFields(ctx, row, &item); err != nil {
+					return err
+				}
+			}
+			items = append(items, item)
+		}
+		return nil
 	})
 	return items, total, err
 }
@@ -266,6 +287,9 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		source, err := sourceTx(ctx, tx, row.SourceId, true)
 		if err != nil {
 			return err
+		}
+		if (directory.Config{Kind: source.Kind}).DataOnly() {
+			return identityError("人事数据源仅同步员工记录，不能绑定后台登录账号")
 		}
 		if source.Status != 1 {
 			return identityError("身份源未启用")
@@ -310,6 +334,13 @@ func (s *sIdentitySource) Revoke(ctx context.Context, id int64) error {
 		}
 		if row.Id == 0 {
 			return identityError("身份记录不存在")
+		}
+		source, err := sourceTx(ctx, tx, row.SourceId, true)
+		if err != nil {
+			return err
+		}
+		if (directory.Config{Kind: source.Kind}).DataOnly() {
+			return identityError("人事数据源不提供后台登录授权，员工状态由人事同步更新")
 		}
 		return revokeIdentityTx(ctx, tx, bizctx.TenantID(ctx), row, "revoked", "管理员撤销，必须人工重新绑定")
 	})

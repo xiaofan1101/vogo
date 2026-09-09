@@ -3029,7 +3029,7 @@ CREATE TABLE shared.admin_identity_source (
  id bigint PRIMARY KEY,
  tenant_id varchar(32) NOT NULL,
  name varchar(128) NOT NULL,
-kind varchar(16) NOT NULL CHECK(kind IN ('ldap','wecom','lark','feishu','dingtalk')),
+kind varchar(16) NOT NULL CHECK(kind IN ('ldap','wecom','lark','feishu','dingtalk','okta','authing','entra','google_workspace','keycloak','moka','beisen')),
 status smallint NOT NULL DEFAULT 2 CHECK(status IN (1,2)),
 version bigint NOT NULL DEFAULT 1 CHECK(version>0),
 settings jsonb NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(settings)='object'),
@@ -3087,7 +3087,7 @@ CREATE TABLE shared.admin_identity_org_unit (
 external_id varchar(512) NOT NULL,
 parent_external_id varchar(512) NOT NULL DEFAULT '',
 dept_id bigint NOT NULL,
-status varchar(16) NOT NULL DEFAULT 'active' CHECK(status IN ('active','missing','revoked')),
+status varchar(16) NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled','missing','revoked')),
 updated_at timestamptz NOT NULL DEFAULT now(),
 UNIQUE(tenant_id,source_id,external_id), UNIQUE(tenant_id,dept_id)
 );
@@ -3221,11 +3221,11 @@ ALTER TABLE shared.admin_dept ALTER COLUMN tree_path TYPE text;
 CREATE INDEX IF NOT EXISTS identity_run_retention_idx ON shared.admin_identity_sync_run(tenant_id,created_at,id) WHERE status IN ('applied','failed');
 
 COMMENT ON COLUMN shared.admin_identity_source.name IS '显示名称';
-COMMENT ON COLUMN shared.admin_identity_source.kind IS 'ldap、wecom、feishu、lark、dingtalk';
+COMMENT ON COLUMN shared.admin_identity_source.kind IS '来源类型；登录身份源或仅同步组织员工的人事数据源';
 COMMENT ON COLUMN shared.admin_identity_source.status IS '业务状态，不等同本地后台账号启停状态';
 COMMENT ON COLUMN shared.admin_identity_source.version IS '乐观配置版本；修改后旧身份验证失效';
-COMMENT ON COLUMN shared.admin_identity_source.auto_create IS '允许准入成功后建号；必须配置准入范围和角色映射';
-COMMENT ON COLUMN shared.admin_identity_source.sync_interval IS '配置的全量同步间隔秒数；有效间隔不大于状态有效期的一半';
+COMMENT ON COLUMN shared.admin_identity_source.auto_create IS '登录身份源允许准入且匹配角色后建号；人事数据源禁止建号';
+COMMENT ON COLUMN shared.admin_identity_source.sync_interval IS '全量同步间隔秒数；登录身份源不大于状态有效期一半，人事数据源按配置执行';
 COMMENT ON COLUMN shared.admin_identity_source.stale_seconds IS '目录身份验证结果最大有效秒数';
 COMMENT ON COLUMN shared.admin_identity_source.max_revoke_percent IS '自动同步允许的撤销比例，超过阈值需人工核对';
 COMMENT ON COLUMN shared.admin_identity_source.root_dept_id IS '来源独立根部门；0 表示尚未同步生成';

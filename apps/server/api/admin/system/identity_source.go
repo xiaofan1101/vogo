@@ -83,31 +83,35 @@ type IdentityItemsRes struct {
 }
 
 type IdentityConnectionConfig struct {
-	Kind          string   `json:"kind"`
-	AppID         string   `json:"appId"`
-	Secret        string   `json:"secret"`
-	CorpID        string   `json:"corpId"`
-	AgentID       string   `json:"agentId"`
-	RedirectURL   string   `json:"redirectUrl"`
-	LDAPURL       string   `json:"ldapUrl"`
-	TLSMode       string   `json:"tlsMode"`
-	CAPEM         string   `json:"caPem"`
-	BindDN        string   `json:"bindDn"`
-	UserBase      string   `json:"userBase"`
-	UserFilter    string   `json:"userFilter"`
-	UserQuery     string   `json:"userQuery"`
-	DeptBase      string   `json:"deptBase"`
-	GroupBase     string   `json:"groupBase"`
-	Flavor        string   `json:"flavor"`
-	IDAttr        string   `json:"idAttr"`
-	LoginAttr     string   `json:"loginAttr"`
-	NameAttr      string   `json:"nameAttr"`
-	EmailAttr     string   `json:"emailAttr"`
-	PhoneAttr     string   `json:"phoneAttr"`
-	DisabledAttr  string   `json:"disabledAttr"`
-	DisabledValue string   `json:"disabledValue"`
-	RootIDs       []string `json:"rootIds"`
-	AllowedGroups []string `json:"allowedGroups"`
+	Kind            string   `json:"kind"`
+	AppID           string   `json:"appId"`
+	Secret          string   `json:"secret"`
+	CorpID          string   `json:"corpId"`
+	AgentID         string   `json:"agentId"`
+	RedirectURL     string   `json:"redirectUrl"`
+	IssuerURL       string   `json:"issuerUrl"`
+	DirectoryAppID  string   `json:"directoryAppId"`
+	DirectorySecret string   `json:"directorySecret"`
+	DirectoryUser   string   `json:"directoryUser"`
+	LDAPURL         string   `json:"ldapUrl"`
+	TLSMode         string   `json:"tlsMode"`
+	CAPEM           string   `json:"caPem"`
+	BindDN          string   `json:"bindDn"`
+	UserBase        string   `json:"userBase"`
+	UserFilter      string   `json:"userFilter"`
+	UserQuery       string   `json:"userQuery"`
+	DeptBase        string   `json:"deptBase"`
+	GroupBase       string   `json:"groupBase"`
+	Flavor          string   `json:"flavor"`
+	IDAttr          string   `json:"idAttr"`
+	LoginAttr       string   `json:"loginAttr"`
+	NameAttr        string   `json:"nameAttr"`
+	EmailAttr       string   `json:"emailAttr"`
+	PhoneAttr       string   `json:"phoneAttr"`
+	DisabledAttr    string   `json:"disabledAttr"`
+	DisabledValue   string   `json:"disabledValue"`
+	RootIDs         []string `json:"rootIds"`
+	AllowedGroups   []string `json:"allowedGroups"`
 }
 
 type IdentityMapping struct {
@@ -130,11 +134,12 @@ type IdentitySourceInput struct {
 }
 type IdentitySourceItem struct {
 	IdentitySourceInput
-	HasSecret  bool        `json:"hasSecret"`
-	RootDeptId int64       `json:"rootDeptId,string"`
-	LastSyncAt *gtime.Time `json:"lastSyncAt"`
-	LastError  string      `json:"lastError"`
-	BoundUsers int         `json:"boundUsers"`
+	HasSecret          bool        `json:"hasSecret"`
+	HasDirectorySecret bool        `json:"hasDirectorySecret"`
+	RootDeptId         int64       `json:"rootDeptId,string"`
+	LastSyncAt         *gtime.Time `json:"lastSyncAt"`
+	LastError          string      `json:"lastError"`
+	BoundUsers         int         `json:"boundUsers"`
 }
 type IdentityQuery struct {
 	Page     int    `json:"page"`
@@ -145,16 +150,19 @@ type IdentityQuery struct {
 	Status   string `json:"status"`
 }
 type IdentityAccount struct {
-	Id          int64       `json:"id,string"`
-	SourceId    int64       `json:"sourceId,string"`
-	UserId      int64       `json:"userId,string"`
-	ExternalId  string      `json:"externalId"`
-	Username    string      `json:"username"`
-	DisplayName string      `json:"displayName"`
-	Status      string      `json:"status"`
-	Reason      string      `json:"reason"`
-	VerifiedAt  *gtime.Time `json:"verifiedAt"`
-	ValidUntil  *gtime.Time `json:"validUntil"`
+	Email         string      `json:"email,omitempty"`
+	Phone         string      `json:"phone,omitempty"`
+	DepartmentIDs []string    `json:"departmentIds,omitempty"`
+	Id            int64       `json:"id,string"`
+	SourceId      int64       `json:"sourceId,string"`
+	UserId        int64       `json:"userId,string"`
+	ExternalId    string      `json:"externalId"`
+	Username      string      `json:"username"`
+	DisplayName   string      `json:"displayName"`
+	Status        string      `json:"status"`
+	Reason        string      `json:"reason"`
+	VerifiedAt    *gtime.Time `json:"verifiedAt"`
+	ValidUntil    *gtime.Time `json:"validUntil"`
 }
 type IdentitySyncRun struct {
 	Id            int64          `json:"id,string"`

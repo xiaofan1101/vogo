@@ -35,7 +35,7 @@ func TestIdentityDirectoryGrantsAndRevocationPostgres(t *testing.T) {
 		}
 		cfg := directory.Config{AllowedGroups: []string{"employees"}}
 		plan, _, _ := buildIdentityPlan(snap, nil, nil, cfg)
-		if err = annotateIdentityPlanTx(ctx, tx, snap, nil, true, plan); err != nil {
+		if err = annotateIdentityPlanTx(ctx, tx, snap, nil, true, []model.IdentityMapping{mapping}, plan); err != nil {
 			return err
 		}
 		if plan[0].Action != "conflict" {

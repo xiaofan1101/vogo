@@ -196,7 +196,9 @@ func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentityS
 		}
 		out = identitySourceItem(row)
 		out.HasSecret = cfg.Secret != ""
+		out.HasDirectorySecret = cfg.DirectorySecret != ""
 		cfg.Secret = ""
+		cfg.DirectorySecret = ""
 		out.Config = cfg
 		out.Mappings, err = sourceMappingsTx(ctx, tx, id)
 		if err != nil {
@@ -243,8 +245,11 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			if in.Config.Secret == "" {
 				in.Config.Secret = old.Secret
 			}
+			if in.Config.DirectorySecret == "" {
+				in.Config.DirectorySecret = old.DirectorySecret
+			}
 			// Application or directory authority cannot be silently swapped underneath stable identity bindings.
-			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr {
+			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL {
 				n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).Count()
 				if err != nil {
 					return err
@@ -260,7 +265,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		if err := in.Config.Validate(); err != nil {
 			return identityError(err.Error())
 		}
-		if in.Kind != "ldap" {
+		if in.Kind != "ldap" && !in.Config.DataOnly() {
 			callback, _ := url.Parse(in.Config.RedirectURL)
 			if !requestorigin.IsTrustedOrigin(callback.Scheme+"://"+callback.Host, bizctx.Host(ctx), callback.Scheme, requestorigin.ConfiguredOrigins(ctx)) {
 				return identityError("授权回调必须使用当前管理后台的域名和端口")
@@ -272,6 +277,9 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 		}
 		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {
 			return identityError("首次登录建号必须配置准入组或部门以及角色映射")
+		}
+		if in.Config.DataOnly() && (in.AutoCreate || len(in.Mappings) > 0 || len(in.Config.AllowedGroups) > 0) {
+			return identityError("人事数据源仅同步组织和员工记录，不创建或授权后台账号")
 		}
 		roles := []int64{}
 		seen := map[string]bool{}

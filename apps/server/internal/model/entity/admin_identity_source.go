@@ -14,12 +14,12 @@ type AdminIdentitySource struct {
 	Id               int64       `json:"id"                 orm:"id"                 description:""`
 	TenantId         string      `json:"tenant_id"          orm:"tenant_id"          description:"可信租户上下文，显式查询条件与强制 RLS 同时生效"`
 	Name             string      `json:"name"               orm:"name"               description:"显示名称"`
-	Kind             string      `json:"kind"               orm:"kind"               description:"ldap、wecom、feishu、lark、dingtalk"`
+	Kind             string      `json:"kind"               orm:"kind"               description:"来源类型；登录身份源或仅同步组织员工的人事数据源"`
 	Status           int         `json:"status"             orm:"status"             description:"业务状态，不等同本地后台账号启停状态"`
 	Version          int64       `json:"version"            orm:"version"            description:"乐观配置版本；修改后旧身份验证失效"`
 	Settings         *gjson.Json `json:"settings"           orm:"settings"           description:"使用租户、来源 ID 与用途绑定的加密配置；禁止明文存储服务凭证"`
-	AutoCreate       bool        `json:"auto_create"        orm:"auto_create"        description:"允许准入成功后建号；必须配置准入范围和角色映射"`
-	SyncInterval     int         `json:"sync_interval"      orm:"sync_interval"      description:"配置的全量同步间隔秒数；有效间隔不大于状态有效期的一半"`
+	AutoCreate       bool        `json:"auto_create"        orm:"auto_create"        description:"登录身份源允许准入且匹配角色后建号；人事数据源禁止建号"`
+	SyncInterval     int         `json:"sync_interval"      orm:"sync_interval"      description:"全量同步间隔秒数；登录身份源不大于状态有效期一半，人事数据源按配置执行"`
 	StaleSeconds     int         `json:"stale_seconds"      orm:"stale_seconds"      description:"目录身份验证结果最大有效秒数"`
 	MaxRevokePercent int         `json:"max_revoke_percent" orm:"max_revoke_percent" description:"自动同步允许的撤销比例，超过阈值需人工核对"`
 	RootDeptId       int64       `json:"root_dept_id"       orm:"root_dept_id"       description:"来源独立根部门；0 表示尚未同步生成"`

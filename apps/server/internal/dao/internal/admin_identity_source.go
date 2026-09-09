@@ -24,12 +24,12 @@ type AdminIdentitySourceColumns struct {
 	Id               string //
 	TenantId         string // 可信租户上下文，显式查询条件与强制 RLS 同时生效
 	Name             string // 显示名称
-	Kind             string // ldap、wecom、feishu、lark、dingtalk
+	Kind             string // 来源类型；登录身份源或仅同步组织员工的人事数据源
 	Status           string // 业务状态，不等同本地后台账号启停状态
 	Version          string // 乐观配置版本；修改后旧身份验证失效
 	Settings         string // 使用租户、来源 ID 与用途绑定的加密配置；禁止明文存储服务凭证
-	AutoCreate       string // 允许准入成功后建号；必须配置准入范围和角色映射
-	SyncInterval     string // 配置的全量同步间隔秒数；有效间隔不大于状态有效期的一半
+	AutoCreate       string // 登录身份源允许准入且匹配角色后建号；人事数据源禁止建号
+	SyncInterval     string // 全量同步间隔秒数；登录身份源不大于状态有效期一半，人事数据源按配置执行
 	StaleSeconds     string // 目录身份验证结果最大有效秒数
 	MaxRevokePercent string // 自动同步允许的撤销比例，超过阈值需人工核对
 	RootDeptId       string // 来源独立根部门；0 表示尚未同步生成

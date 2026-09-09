@@ -1,5 +1,17 @@
 import { requestClient } from '#/api/request';
-export type IdentityKind = 'dingtalk' | 'feishu' | 'lark' | 'ldap' | 'wecom';
+export type IdentityKind =
+  | 'authing'
+  | 'beisen'
+  | 'dingtalk'
+  | 'entra'
+  | 'feishu'
+  | 'google_workspace'
+  | 'keycloak'
+  | 'lark'
+  | 'ldap'
+  | 'moka'
+  | 'okta'
+  | 'wecom';
 export interface IdentityConfig {
   kind?: IdentityKind;
   appId?: string;
@@ -7,6 +19,10 @@ export interface IdentityConfig {
   corpId?: string;
   agentId?: string;
   redirectUrl?: string;
+  issuerUrl?: string;
+  directoryAppId?: string;
+  directorySecret?: string;
+  directoryUser?: string;
   ldapUrl?: string;
   tlsMode?: string;
   caPem?: string;
@@ -40,12 +56,16 @@ export interface IdentitySource {
   maxRevokePercent: number;
   mappings: { externalGroup: string; id?: string; roleId: string }[];
   hasSecret?: boolean;
+  hasDirectorySecret?: boolean;
   rootDeptId?: string;
   lastSyncAt?: string;
   lastError?: string;
   boundUsers?: number;
 }
 export interface IdentityAccount {
+  email?: string;
+  phone?: string;
+  departmentIds?: string[];
   id: string;
   sourceId: string;
   userId?: string;
@@ -90,7 +110,7 @@ export const getIdentitySourceApi = (id: string) =>
   requestClient.get<IdentitySource>(`${base}/detail`, { params: { id } });
 export const saveIdentitySourceApi = (data: IdentitySource) =>
   requestClient.post<{ id: string }>(`${base}/save`, data);
-export const testIdentitySourceApi = (data: { id: string; password?: string; username?: string; }) =>
+export const testIdentitySourceApi = (data: { id: string; password?: string; username?: string }) =>
   requestClient.post<{ message: string }>(`${base}/test`, data);
 export const previewIdentitySourceApi = (id: string) =>
   requestClient.post<{ id: string }>(`${base}/preview`, { id });

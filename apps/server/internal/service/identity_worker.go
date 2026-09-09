@@ -75,7 +75,7 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 			return err
 		}
 		var due entity.AdminIdentitySource
-		if err := identityOptional(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Status: 1}).Where("next_sync_at IS NULL OR next_sync_at<=NOW()").Fields("id,tenant_id,version,sync_interval,stale_seconds").Order("next_sync_at,id").Limit(1).LockUpdateSkipLocked().Scan(&due)); err != nil {
+		if err := identityOptional(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Status: 1}).Where("next_sync_at IS NULL OR next_sync_at<=NOW()").Fields("id,tenant_id,kind,version,sync_interval,stale_seconds").Order("next_sync_at,id").Limit(1).LockUpdateSkipLocked().Scan(&due)); err != nil {
 			return err
 		}
 		if due.Id > 0 {
@@ -89,6 +89,9 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 				}
 			}
 			interval := min(due.SyncInterval, max(30, due.StaleSeconds/2))
+			if (directory.Config{Kind: due.Kind}).DataOnly() {
+				interval = due.SyncInterval
+			}
 			if err = identityOne(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Id: due.Id}).Data(do.AdminIdentitySource{NextSyncAt: gtime.New(time.Now().Add(time.Duration(interval) * time.Second))}).Update()); err != nil {
 				return err
 			}
@@ -142,8 +145,14 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 			return err
 		}
 		items, revoked, active := buildIdentityPlan(snap, users, orgs, cfg)
-		if err = annotateIdentityPlanTx(ctx, tx, snap, users, source.AutoCreate, items); err != nil {
-			return err
+		if !cfg.DataOnly() {
+			mappings, err := sourceMappingsTx(ctx, tx, source.Id)
+			if err != nil {
+				return err
+			}
+			if err = annotateIdentityPlanTx(ctx, tx, snap, users, source.AutoCreate, mappings, items); err != nil {
+				return err
+			}
 		}
 		encrypted, err := identityJSON(ctx, tenant, run.Id, identitySnapshotPurpose, snap)
 		if err != nil {

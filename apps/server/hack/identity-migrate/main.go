@@ -18,6 +18,7 @@ import (
 func main() {
 	schema := flag.String("schema", "", "one reviewed shared or tenant_* schema")
 	apply := flag.Bool("apply", false, "apply the additive enterprise identity migration; default is read-only")
+	providers := flag.Bool("providers", false, "extend an existing identity installation with enterprise providers")
 	flag.Parse()
 	ctx := context.Background()
 	if !regexp.MustCompile(`^(shared|tenant_[a-z0-9_]+)$`).MatchString(*schema) {
@@ -43,7 +44,11 @@ func main() {
 		if !exists.Bool() {
 			return fmt.Errorf("target schema has not been initialized")
 		}
-		data, err := os.ReadFile("manifest/sql/migrations/20260908_enterprise_identity.sql")
+		filename := "manifest/sql/migrations/20260908_enterprise_identity.sql"
+		if *providers {
+			filename = "manifest/sql/migrations/20260909_enterprise_identity_providers.sql"
+		}
+		data, err := os.ReadFile(filename)
 		if err != nil {
 			return err
 		}

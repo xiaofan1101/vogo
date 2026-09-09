@@ -23,7 +23,7 @@ const cleanup: (() => void)[] = [];
 afterEach(() => cleanup.splice(0).forEach((dispose) => dispose()));
 
 describe('login layout attribute inheritance', () => {
-  it.each(['local', 'ldap', 'wecom'])(
+  it.each(['local', 'ldap', 'wecom', 'oauth2', 'oidc', 'saml'])(
     'keeps %s login inside the parent layout container',
     async (kind) => {
       providers.mockResolvedValue(
@@ -37,7 +37,7 @@ describe('login layout attribute inheritance', () => {
       app.component(
         'ASelect',
         defineComponent({
-          props: ['value'],
+          props: { value: String, options: Array },
           emits: ['update:value'],
           setup:
             (props, { emit }) =>
@@ -81,7 +81,9 @@ describe('login layout attribute inheritance', () => {
       const container = host.querySelector('.side-content[data-side="right"]');
       expect(container, 'login must inherit parent width and transition attributes').not.toBeNull();
       expect(container!.classList.contains('w-full')).toBe(true);
-      expect(container!.querySelector(kind === 'wecom' ? 'button' : 'form')).not.toBeNull();
+      expect(
+        container!.querySelector(['ldap', 'local'].includes(kind) ? 'form' : 'button'),
+      ).not.toBeNull();
       if (kind !== 'local') expect(container!.querySelector('select')).not.toBeNull();
     },
   );

@@ -2953,6 +2953,29 @@
         },
         "type": "object"
       },
+      "admin.common.IdentitySAMLACSReq": {
+        "properties": {
+          "RelayState": {
+            "maxLength": 64,
+            "minLength": 64,
+            "type": "string"
+          },
+          "SAMLResponse": {
+            "maxLength": 393216,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "RelayState",
+          "SAMLResponse"
+        ],
+        "type": "object"
+      },
+      "admin.common.IdentitySAMLACSRes": {
+        "properties": {},
+        "type": "object"
+      },
       "admin.common.LoginReq": {
         "properties": {
           "password": {
@@ -15914,6 +15937,14 @@
           "emailAttr": {
             "type": "string"
           },
+          "federation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/admin.system.IdentityFederationConfig"
+              }
+            ],
+            "nullable": true
+          },
           "flavor": {
             "type": "string"
           },
@@ -16048,6 +16079,67 @@
         },
         "type": "object"
       },
+      "admin.system.IdentityFederationConfig": {
+        "properties": {
+          "authorizationUrl": {
+            "type": "string"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/admin.system.IdentityFederationFields"
+          },
+          "jwksUrl": {
+            "type": "string"
+          },
+          "saml": {
+            "$ref": "#/components/schemas/admin.system.IdentitySAMLConfig"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tokenAuthMethod": {
+            "type": "string"
+          },
+          "tokenUrl": {
+            "type": "string"
+          },
+          "userInfoUrl": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.IdentityFederationFields": {
+        "properties": {
+          "active": {
+            "type": "string"
+          },
+          "activeValue": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.system.IdentityItemsReq": {
         "properties": {
           "keyword": {
@@ -16137,6 +16229,27 @@
             "type": "string"
           },
           "roleId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.IdentityMetadataReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.system.IdentityMetadataRes": {
+        "properties": {
+          "xml": {
             "type": "string"
           }
         },
@@ -16241,6 +16354,26 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "admin.system.IdentitySAMLConfig": {
+        "properties": {
+          "acsUrl": {
+            "type": "string"
+          },
+          "certificate": {
+            "type": "string"
+          },
+          "idpCert": {
+            "type": "string"
+          },
+          "nameIdFormat": {
+            "type": "string"
+          },
+          "ssoUrl": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -25941,6 +26074,72 @@
         "x-permission": "public",
         "x-request-type": "IdentityProvidersReq",
         "x-response-type": "IdentityProvidersRes"
+      }
+    },
+    "/api/v1/admin/auth/identity/saml/acs": {
+      "post": {
+        "operationId": "IdentitySAMLACS",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.common.IdentitySAMLACSReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.common.IdentitySAMLACSRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "接收 SAML 2.0 签名响应并返回本站",
+        "tags": [
+          "企业登录"
+        ],
+        "x-permission": "public",
+        "x-request-type": "IdentitySAMLACSReq",
+        "x-response-type": "IdentitySAMLACSRes"
       }
     },
     "/api/v1/admin/auth/login": {
@@ -38442,6 +38641,99 @@
         "x-response-type": "IdentityListRes"
       }
     },
+    "/api/v1/admin/identity-source/metadata": {
+      "get": {
+        "operationId": "IdentityMetadata",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.system.IdentityMetadataRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "下载 SAML SP 元数据（不包含私钥）",
+        "tags": [
+          "身份源"
+        ],
+        "x-permission": "system:identity-source:list",
+        "x-request-type": "IdentityMetadataReq",
+        "x-response-type": "IdentityMetadataRes"
+      }
+    },
     "/api/v1/admin/identity-source/preview": {
       "post": {
         "operationId": "IdentityPreview",
@@ -38929,7 +39221,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "测试目录连接或 LDAP 账号",
+        "summary": "检查协议配置、目录连接或 LDAP 账号",
         "tags": [
           "身份源"
         ],

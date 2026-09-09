@@ -497,6 +497,7 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 			"../../manifest/sql/migrations/20260908_notification_channels_expand.sql",
 			"../../manifest/sql/migrations/20260908_open_api_management.sql",
 			"../../manifest/sql/migrations/20260909_enterprise_identity_providers.sql",
+			"../../manifest/sql/migrations/20260909_generic_federation.sql",
 			"../../manifest/sql/migrations/20260909_member_login_menu_titles.sql",
 			"../../manifest/sql/migrations/20260909_member_sms_rules.sql",
 			"../../manifest/sql/public.sql",

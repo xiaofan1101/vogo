@@ -23,6 +23,7 @@ type oidcMetadata struct {
 	TokenEndpoint         string
 	JWKSURI               string
 	AuthMethods           []string
+	UserInfoEndpoint      string
 }
 
 // FlowSecrets derives independent, high-entropy values from the HttpOnly browser
@@ -44,6 +45,16 @@ func FlowSecrets(state, browser string) (verifier, nonce string) {
 }
 
 func Authorization(ctx context.Context, cfg Config, state, browser string) (string, error) {
+	if cfg.Kind == "saml" {
+		return cfg.samlAuthorization(state, browser)
+	}
+	if cfg.Kind == "oauth2" {
+		p, err := newEnterprise(cfg)
+		if err != nil {
+			return "", err
+		}
+		return p.oauthAuthorization(state, browser)
+	}
 	if !cfg.OIDC() {
 		return cfg.AuthorizationURL(state)
 	}
@@ -54,6 +65,13 @@ func Authorization(ctx context.Context, cfg Config, state, browser string) (stri
 	return p.authorization(ctx, state, browser)
 }
 func ExchangeAuthorization(ctx context.Context, provider Provider, cfg Config, code, state, browser string) (User, error) {
+	if cfg.Kind == "oauth2" {
+		p, ok := provider.(*enterpriseProvider)
+		if !ok {
+			return User{}, ErrCredentials
+		}
+		return p.exchangeOAuth(ctx, code, state, browser)
+	}
 	if !cfg.OIDC() {
 		return provider.Exchange(ctx, code)
 	}
@@ -70,11 +88,14 @@ func (p *enterpriseProvider) discover(ctx context.Context) (*oidcMetadata, error
 	}
 	issuer := p.cfg.issuer()
 	var raw object
-	if _, err := p.request(ctx, "GET", issuer+"/.well-known/openid-configuration", nil, nil, &raw); err != nil {
+	// Discovery removes a terminating slash only from the request path. Issuer
+	// and ID Token comparisons retain the exact configured string (OIDC Discovery 4.1).
+	if _, err := p.request(ctx, "GET", strings.TrimSuffix(issuer, "/")+"/.well-known/openid-configuration", nil, nil, &raw); err != nil {
 		return nil, err
 	}
 	m := &oidcMetadata{Issuer: str(raw["issuer"]), AuthorizationEndpoint: str(raw["authorization_endpoint"]),
 		TokenEndpoint: str(raw["token_endpoint"]), JWKSURI: str(raw["jwks_uri"]), AuthMethods: stringsOf(raw["token_endpoint_auth_methods_supported"])}
+	m.UserInfoEndpoint = str(raw["userinfo_endpoint"])
 	if m.Issuer != issuer || !slices.Contains(stringsOf(raw["response_types_supported"]), "code") {
 		return nil, ErrUnavailable
 	}
@@ -82,12 +103,25 @@ func (p *enterpriseProvider) discover(ctx context.Context) (*oidcMetadata, error
 	if err != nil {
 		return nil, ErrUnavailable
 	}
+	pinned := map[string]bool{}
+	if p.cfg.Kind == "oidc" {
+		f := p.cfg.Federation
+		for _, pair := range []struct {
+			value  string
+			target *string
+		}{{f.AuthorizationURL, &m.AuthorizationEndpoint}, {f.TokenURL, &m.TokenEndpoint}, {f.JWKSURL, &m.JWKSURI}, {f.UserInfoURL, &m.UserInfoEndpoint}} {
+			if pair.value != "" {
+				*pair.target = pair.value
+				pinned[pair.value] = true
+			}
+		}
+	}
 	for _, endpoint := range []string{m.AuthorizationEndpoint, m.TokenEndpoint, m.JWKSURI} {
 		u, err := secureURL(endpoint)
 		if err != nil {
 			return nil, ErrUnavailable
 		}
-		if u.Host != origin.Host {
+		if u.Host != origin.Host && !pinned[endpoint] {
 			// Google's discovery uses three published origins.
 			if p.cfg.Kind != "google_workspace" ||
 				!slices.Contains([]string{"https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://www.googleapis.com/oauth2/v3/certs"}, endpoint) {
@@ -112,6 +146,10 @@ func (p *enterpriseProvider) authorization(ctx context.Context, state, browser s
 	q := url.Values{"client_id": {p.cfg.AppID}, "redirect_uri": {p.cfg.RedirectURL}, "response_type": {"code"},
 		"scope": {"openid profile email"}, "state": {state}, "nonce": {nonce},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(hash[:])}, "code_challenge_method": {"S256"}}
+	if p.cfg.Kind == "oidc" {
+		scopes := append([]string{"openid"}, p.cfg.Federation.Scopes...)
+		q.Set("scope", strings.Join(scopes, " "))
+	}
 	return m.AuthorizationEndpoint + "?" + q.Encode(), nil
 }
 
@@ -126,7 +164,16 @@ func (p *enterpriseProvider) exchangeAuthorization(ctx context.Context, code, st
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {p.cfg.RedirectURL}, "code_verifier": {verifier}}
 	headers := http.Header{}
-	if slices.Contains(m.AuthMethods, "client_secret_post") {
+	if p.cfg.Kind == "oidc" {
+		method := p.cfg.Federation.TokenAuthMethod
+		if method == "" {
+			method = "client_secret_basic"
+		}
+		if len(m.AuthMethods) > 0 && !slices.Contains(m.AuthMethods, method) {
+			return User{}, ErrCredentials
+		}
+		headers = p.clientAuthentication(form, method)
+	} else if slices.Contains(m.AuthMethods, "client_secret_post") {
 		form.Set("client_id", p.cfg.AppID)
 		form.Set("client_secret", p.cfg.Secret)
 	} else if len(m.AuthMethods) == 0 || slices.Contains(m.AuthMethods, "client_secret_basic") {
@@ -144,6 +191,12 @@ func (p *enterpriseProvider) exchangeAuthorization(ctx context.Context, code, st
 		return User{}, err
 	}
 	id, _ := claims.GetSubject()
+	if p.cfg.Kind == "oidc" {
+		if p.cfg.Federation.UserInfoURL != "" {
+			return p.federatedUserInfo(ctx, p.cfg.Federation.UserInfoURL, tokens, id)
+		}
+		return mappedUser(p.cfg, object(claims), id, claimAt)
+	}
 	if p.cfg.Kind == "entra" {
 		tenant, _ := claims["tid"].(string)
 		if !strings.EqualFold(tenant, p.cfg.CorpID) {
@@ -206,7 +259,7 @@ func (p *enterpriseProvider) verifyIDToken(ctx context.Context, m *oidcMetadata,
 		}
 		return selected, nil
 	}, jwt.WithValidMethods([]string{"RS256"}), jwt.WithAudience(p.cfg.AppID), jwt.WithExpirationRequired(),
-		jwt.WithIssuedAt(), jwt.WithLeeway(30*time.Second))
+		jwt.WithIssuedAt(), jwt.WithJSONNumber(), jwt.WithLeeway(30*time.Second))
 	if err != nil {
 		return nil, ErrCredentials
 	}

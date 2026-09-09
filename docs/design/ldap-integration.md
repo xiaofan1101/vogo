@@ -14,7 +14,7 @@
 | Lark | 独立 Lark 应用 OAuth 授权 | Lark 应用可见通讯录 | 当前应用内 open_id |
 | 钉钉 | 企业应用 OAuth 授权 | 应用可见部门与成员 | unionId 经企业应用换取的 userid |
 
-飞书与 Lark 的应用和服务域名独立。LDAP Bind 是密码认证；另已适配 Okta、Authing、Entra ID、Google Workspace、Keycloak 的 OIDC 登录与目录读取。Moka People、北森仅同步组织和员工记录。没有实现 Kerberos、SAML 或任意自定义 OIDC 提供方。
+飞书与 Lark 的应用和服务域名独立。LDAP Bind 是密码认证；另已适配 Okta、Authing、Entra ID、Google Workspace、Keycloak 的 OIDC 登录与目录读取。Moka People、北森仅同步组织和员工记录。另支持后台配置的 [通用 OAuth 2.0、OIDC 1.0 和 SAML 2.0 登录](generic-federation.md)。没有实现 Kerberos。
 
 ## 页面与使用顺序
 

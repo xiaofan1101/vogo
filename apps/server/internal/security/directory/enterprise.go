@@ -21,7 +21,7 @@ import (
 func (c Config) DataOnly() bool { return c.Kind == "moka" || c.Kind == "beisen" }
 func (c Config) OIDC() bool {
 	switch c.Kind {
-	case "okta", "authing", "entra", "google_workspace", "keycloak":
+	case "okta", "authing", "entra", "google_workspace", "keycloak", "oidc":
 		return true
 	}
 	return false

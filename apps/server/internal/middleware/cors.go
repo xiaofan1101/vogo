@@ -1,8 +1,10 @@
 package middleware
 
 import (
+	"mime"
 	"net/http"
 	"time"
+	"vogo/internal/security/directory"
 
 	"github.com/gogf/gf/v2/errors/gcode"
 	"github.com/gogf/gf/v2/net/ghttp"
@@ -13,6 +15,19 @@ import (
 
 // CORS 跨域资源共享中间件
 func CORS(r *ghttp.Request) {
+	// This exact route accepts signed IdP form posts, never cookie authentication.
+	// No credentialed CORS response is granted; all session APIs retain origin checks.
+	if r.Method == http.MethodPost && r.URL.Path == directory.SAMLACSPath {
+		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || media != "application/x-www-form-urlencoded" || r.URL.RawQuery != "" {
+			r.Response.WriteStatus(http.StatusUnsupportedMediaType)
+			r.ExitAll()
+			return
+		}
+		r.Body = http.MaxBytesReader(r.Response.BufferWriter, r.Body, 3*directory.MaxSAMLResponse+512)
+		r.Middleware.Next()
+		return
+	}
 	origin := r.GetHeader("Origin")
 	method := r.Method
 	if method == http.MethodOptions {

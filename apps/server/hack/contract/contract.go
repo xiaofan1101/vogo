@@ -833,6 +833,7 @@ func isPublicRoute(key string) bool {
 	switch key {
 	case "POST /admin/auth/identity/authorize",
 		"POST /admin/auth/identity/callback",
+		"POST /admin/auth/identity/saml/acs",
 		"POST /admin/auth/identity/password",
 		"GET /admin/auth/identity/providers",
 		"POST /admin/auth/login",

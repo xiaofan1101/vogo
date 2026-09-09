@@ -34,3 +34,11 @@ type IdentityPublicProvider struct {
 	Name string `json:"name"`
 	Kind string `json:"kind"`
 }
+
+// The ACS accepts a cross-site signed form. Only the browser-bound callback can issue a session.
+type IdentitySAMLACSReq struct {
+	g.Meta       `path:"/identity/saml/acs" method:"post" mime:"application/x-www-form-urlencoded" tags:"企业登录" summary:"接收 SAML 2.0 签名响应并返回本站"`
+	SAMLResponse string `json:"SAMLResponse" v:"required|length:1,393216"`
+	RelayState   string `json:"RelayState" v:"required|length:64,64"`
+}
+type IdentitySAMLACSRes struct{}

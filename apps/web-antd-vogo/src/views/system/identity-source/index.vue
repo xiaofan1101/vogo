@@ -10,6 +10,7 @@ import {
   bindIdentityAccountApi,
   getIdentityAccountsApi,
   getIdentityItemsApi,
+  getIdentityMetadataApi,
   getIdentityRunsApi,
   getIdentitySourceApi,
   getIdentitySourcesApi,
@@ -28,17 +29,26 @@ import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
-import { dataOnly, enterpriseKinds, providerFields } from './provider-fields';
+import FederationFields from './federation-fields.vue';
+import {
+  dataOnly,
+  enterpriseKinds,
+  federationKinds,
+  loginOnly,
+  providerFields,
+} from './provider-fields';
 
 defineOptions({ name: 'IdentitySourceManagement' });
 const t = (key: string) => $t(`identity.${key}`);
 const { hasAccessByCodes } = useAccess();
 const can = (code: string) => hasAccessByCodes([`system:identity-source:${code}`]);
 const kinds = computed(() =>
-  ['ldap', 'wecom', 'feishu', 'lark', 'dingtalk', ...enterpriseKinds].map((value) => ({
-    value,
-    label: t(value),
-  })),
+  ['ldap', 'wecom', 'feishu', 'lark', 'dingtalk', ...enterpriseKinds, ...federationKinds].map(
+    (value) => ({
+      value,
+      label: t(value),
+    }),
+  ),
 );
 const rows = ref<IdentitySource[]>([]);
 const busy = ref(false);
@@ -47,6 +57,7 @@ const paging = reactive({ current: 1, pageSize: 20, total: 0 });
 const drawer = ref(false);
 const tab = ref('base');
 const form = ref<IdentitySource>();
+const isLoginOnly = computed(() => loginOnly(form.value?.kind));
 const isDataOnly = computed(() => dataOnly(form.value?.kind));
 const isEnterprise = computed(() => !!form.value && enterpriseKinds.includes(form.value.kind));
 const connectionFields = computed(() => (form.value ? providerFields[form.value.kind] || [] : []));
@@ -166,6 +177,33 @@ function switchKind(value: IdentityKind) {
   if (!form.value) return;
   form.value.kind = value;
   form.value.config = { ...initial().config, kind: value };
+  if (loginOnly(value)) {
+    form.value.config.federation = {
+      authorizationUrl: '',
+      tokenUrl: '',
+      userInfoUrl: '',
+      jwksUrl: '',
+      tokenAuthMethod: 'client_secret_basic',
+      scopes: value === 'oidc' ? ['profile', 'email'] : [],
+      fields: {
+        subject: value === 'oidc' ? '/sub' : value === 'oauth2' ? '/id' : '',
+        username: value === 'oidc' ? '/preferred_username' : '',
+        name: value === 'saml' ? '' : '/name',
+        email: value === 'saml' ? '' : '/email',
+        phone: '',
+        groups: '',
+        active: '',
+        activeValue: '',
+      },
+      saml: {
+        ssoUrl: '',
+        acsUrl: `${location.origin}/api/v1/admin/auth/identity/saml/acs`,
+        idpCert: '',
+        certificate: '',
+        nameIdFormat: 'persistent',
+      },
+    };
+  }
   form.value.mappings = [];
   form.value.autoCreate = false;
   form.value.hasSecret = false;
@@ -199,6 +237,16 @@ async function save() {
   } finally {
     busy.value = false;
   }
+}
+async function downloadMetadata() {
+  if (!form.value || form.value.id === '0') return;
+  const { xml } = await getIdentityMetadataApi(form.value.id);
+  const url = URL.createObjectURL(new Blob([xml], { type: 'application/samlmetadata+xml' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `saml-sp-${form.value.id}.xml`;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 async function readSub() {
   if (!drawer.value || !form.value || form.value.id === '0') return;
@@ -380,6 +428,9 @@ onBeforeUnmount(() => {
             {{ record.status === 1 ? t('enabled') : t('disabled') }}
           </a-tag>
         </template>
+        <template v-else-if="column.key === 'lastSyncAt' && loginOnly(record.kind)">
+          {{ t('loginOnly') }}
+        </template>
         <template v-else-if="column.key === 'action'">
           <a-button type="link" @click="edit(record)">{{ t('configure') }}</a-button>
         </template>
@@ -415,7 +466,17 @@ onBeforeUnmount(() => {
                 <a-radio :value="2">{{ t('disabled') }}</a-radio>
                 <a-radio :value="1">{{ t('enabled') }}</a-radio>
               </a-radio-group>
-              <p class="identity-help">{{ t(isDataOnly ? 'hrEnabledHint' : 'enabledHint') }}</p>
+              <p class="identity-help">
+                {{
+                  t(
+                    isLoginOnly
+                      ? 'federationEnabledHint'
+                      : isDataOnly
+                        ? 'hrEnabledHint'
+                        : 'enabledHint',
+                  )
+                }}
+              </p>
             </a-form-item>
             <div v-if="isEnterprise" class="mb-4 flex items-center justify-between">
               <a-tag>{{ t(isDataOnly ? 'directoryOnly' : 'oidcAndDirectory') }}</a-tag>
@@ -499,6 +560,12 @@ onBeforeUnmount(() => {
               </a-form-item>
               <a-alert class="mb-4" :message="t('ldapHint')" type="info" show-icon />
             </template>
+            <FederationFields
+              v-else-if="isLoginOnly"
+              v-model:config="form.config"
+              :kind="form.kind"
+              :has-secret="form.hasSecret"
+            />
             <template v-else-if="isEnterprise">
               <div class="identity-grid">
                 <a-form-item
@@ -567,7 +634,7 @@ onBeforeUnmount(() => {
                 />
               </a-form-item>
             </template>
-            <a-form-item :label="t(secretLabelKey)" :required="!form.hasSecret">
+            <a-form-item v-if="!isLoginOnly" :label="t(secretLabelKey)" :required="!form.hasSecret">
               <a-input-password
                 v-model:value="form.config.secret"
                 autocomplete="new-password"
@@ -579,18 +646,20 @@ onBeforeUnmount(() => {
         <a-tab-pane key="mapping" :tab="t(isDataOnly ? 'syncSettings' : 'mapping')">
           <a-form layout="vertical" :disabled="!can('mapping') || !can('manage')">
             <template v-if="!isDataOnly">
-              <a-form-item :label="t('allowedGroups')">
+              <a-form-item :label="t(isLoginOnly ? 'federationGroups' : 'allowedGroups')">
                 <a-select v-model:value="form.config.allowedGroups" mode="tags" />
-                <p class="identity-help">{{ t('groupsHint') }}</p>
+                <p class="identity-help">
+                  {{ t(isLoginOnly ? 'federationGroupsHint' : 'groupsHint') }}
+                </p>
               </a-form-item>
-              <a-form-item :label="t('autoCreate')">
+              <a-form-item :label="t(isLoginOnly ? 'loginAutoCreate' : 'autoCreate')">
                 <a-switch v-model:checked="form.autoCreate" />
                 <p class="identity-help">{{ t('autoHint') }}</p>
               </a-form-item>
               <div v-for="(mapping, index) in form.mappings" :key="index" class="identity-mapping">
                 <a-input
                   v-model:value="mapping.externalGroup"
-                  :placeholder="t('groupPlaceholder')"
+                  :placeholder="t(isLoginOnly ? 'federationGroups' : 'groupPlaceholder')"
                 />
                 <a-select
                   v-model:value="mapping.roleId"
@@ -608,17 +677,24 @@ onBeforeUnmount(() => {
               </a-button>
             </template>
             <div class="identity-grid">
-              <a-form-item :label="t('syncInterval')">
+              <a-form-item v-if="!isLoginOnly" :label="t('syncInterval')">
                 <a-input-number v-model:value="form.syncInterval" :min="300" :max="86400" />
               </a-form-item>
-              <a-form-item v-if="!isDataOnly" :label="t('staleSeconds')">
+              <a-form-item
+                v-if="!isDataOnly"
+                :label="t(isLoginOnly ? 'loginValidity' : 'staleSeconds')"
+              >
                 <a-input-number v-model:value="form.staleSeconds" :min="60" :max="3600" />
               </a-form-item>
-              <a-form-item v-if="!isDataOnly" :label="t('maxRevokePercent')">
+              <a-form-item v-if="!isDataOnly && !isLoginOnly" :label="t('maxRevokePercent')">
                 <a-input-number v-model:value="form.maxRevokePercent" :min="0" :max="100" />
               </a-form-item>
             </div>
-            <p class="identity-help">{{ t(isDataOnly ? 'hrSyncHint' : 'syncHint') }}</p>
+            <p class="identity-help">
+              {{
+                t(isLoginOnly ? 'federationSessionHint' : isDataOnly ? 'hrSyncHint' : 'syncHint')
+              }}
+            </p>
           </a-form>
         </a-tab-pane>
         <a-tab-pane
@@ -663,7 +739,7 @@ onBeforeUnmount(() => {
             </template>
           </a-table>
         </a-tab-pane>
-        <a-tab-pane key="runs" :tab="t('runs')" :disabled="form.id === '0'">
+        <a-tab-pane v-if="!isLoginOnly" key="runs" :tab="t('runs')" :disabled="form.id === '0'">
           <div class="identity-toolbar">
             <a-button @click="readSub">{{ t('refresh') }}</a-button>
             <a-button v-if="can('sync')" type="primary" @click="preview">
@@ -701,8 +777,11 @@ onBeforeUnmount(() => {
     </template>
     <template #footer>
       <a-space style="float: right">
+        <a-button v-if="form?.kind === 'saml' && form.id !== '0'" @click="downloadMetadata">
+          {{ t('samlMetadata') }}
+        </a-button>
         <a-button v-if="form?.id !== '0' && can('test')" @click="testOpen = true">
-          {{ t(isDataOnly ? 'directoryTest' : 'test') }}
+          {{ t(isLoginOnly ? 'protocolTest' : isDataOnly ? 'directoryTest' : 'test') }}
         </a-button>
         <a-button @click="drawer = false">{{ t('close') }}</a-button>
         <a-button
@@ -763,9 +842,9 @@ onBeforeUnmount(() => {
   </a-modal>
   <a-modal
     v-model:open="testOpen"
-    :title="t(isDataOnly ? 'directoryTest' : 'test')"
+    :title="t(isLoginOnly ? 'protocolTest' : isDataOnly ? 'directoryTest' : 'test')"
     :confirm-loading="busy"
-    :ok-text="t(isDataOnly ? 'directoryTest' : 'test')"
+    :ok-text="t(isLoginOnly ? 'protocolTest' : isDataOnly ? 'directoryTest' : 'test')"
     @ok="test"
     @cancel="testPassword = ''"
   >

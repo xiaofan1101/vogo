@@ -19,7 +19,12 @@ func main() {
 	schema := flag.String("schema", "", "one reviewed shared or tenant_* schema")
 	apply := flag.Bool("apply", false, "apply the additive enterprise identity migration; default is read-only")
 	providers := flag.Bool("providers", false, "extend an existing identity installation with enterprise providers")
+	federation := flag.Bool("federation", false, "add generic OAuth 2.0, OIDC 1.0 and SAML 2.0 support")
 	flag.Parse()
+	if *providers && *federation {
+		g.Log().Error(context.Background(), "choose only one migration")
+		os.Exit(1)
+	}
 	ctx := context.Background()
 	if !regexp.MustCompile(`^(shared|tenant_[a-z0-9_]+)$`).MatchString(*schema) {
 		g.Log().Error(ctx, "specify one valid -schema")
@@ -47,6 +52,9 @@ func main() {
 		filename := "manifest/sql/migrations/20260908_enterprise_identity.sql"
 		if *providers {
 			filename = "manifest/sql/migrations/20260909_enterprise_identity_providers.sql"
+		}
+		if *federation {
+			filename = "manifest/sql/migrations/20260909_generic_federation.sql"
 		}
 		data, err := os.ReadFile(filename)
 		if err != nil {

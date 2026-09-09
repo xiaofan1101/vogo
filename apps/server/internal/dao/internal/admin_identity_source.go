@@ -24,7 +24,7 @@ type AdminIdentitySourceColumns struct {
 	Id               string //
 	TenantId         string // 可信租户上下文，显式查询条件与强制 RLS 同时生效
 	Name             string // 显示名称
-	Kind             string // 来源类型；登录身份源或仅同步组织员工的人事数据源
+	Kind             string // 身份源类型：目录适配器、仅人事同步 moka/beisen 或仅登录 oauth2/oidc/saml
 	Status           string // 业务状态，不等同本地后台账号启停状态
 	Version          string // 乐观配置版本；修改后旧身份验证失效
 	Settings         string // 使用租户、来源 ID 与用途绑定的加密配置；禁止明文存储服务凭证

@@ -132,6 +132,7 @@ var (
 						group.Bind(admin.Auth.IdentityProviders)
 						group.Bind(admin.Auth.IdentityAuthorize)
 						group.Bind(admin.Auth.IdentityCallback)
+						group.Bind(admin.Auth.IdentitySAMLACS)
 						group.Bind(admin.Auth.IdentityPassword)
 						group.Bind(admin.Auth.RefreshToken)
 						group.Bind(admin.Auth.Logout)
@@ -251,6 +252,7 @@ var (
 
 						group.Bind(admin.IdentitySource.List)
 						group.Bind(admin.IdentitySource.Detail)
+						group.Bind(admin.IdentitySource.Metadata)
 						group.Bind(admin.IdentitySource.Save)
 						group.Bind(admin.IdentitySource.Test)
 						group.Bind(admin.IdentitySource.Preview)

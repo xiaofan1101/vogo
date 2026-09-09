@@ -14,9 +14,9 @@
 | Moka People | 不接入后台认证 | People 组织 v1、员工 v3 API；Basic API Key + 厂商 RSA 签名 | 部门层级与启停、员工标识、工号、姓名、联系方式、部门和在职状态 |
 | 北森 iTalent | 不接入后台认证 | 连接器 client credentials + TenantBaseExternal v5 API | 指定根组织内的组织层级与启停、当前有效在职员工记录 |
 
-OIDC 是基于 OAuth 2.0 的身份认证协议。五家登录适配复用 OIDC，不再各造一套账号密码入口。SAML 2.0 是可选的另一种单点登录协议，本次未实现 SAML SP；也未实现 SCIM 推送端点。组织同步使用独立目录 API，登录授权本身不会返回完整组织树。
+OIDC 是基于 OAuth 2.0 的身份认证协议。五家登录适配复用 OIDC，不再各造一套账号密码入口。后续已增加 [通用 OAuth 2.0、OIDC 1.0 和 SAML 2.0 登录适配](generic-federation.md)，可在后台独立配置；未实现 SCIM 推送端点。组织同步使用独立目录 API，登录授权本身不会返回完整组织树。
 
-所有 OIDC 客户端采用授权码、S256 PKCE 和 nonce；ID Token 当前支持 RS256。严格校验签名、issuer、audience、azp、有效期、iat 和 nonce。登录后再从目录读取当前用户的启停和组成员关系，校验失败不建号、不发后台 Token。浏览器绑定和一次性 state 继续由现有服务端票据校验。
+本页五家目录适配器的 OIDC 客户端采用授权码、S256 PKCE 和 nonce；ID Token 当前支持 RS256。严格校验签名、issuer、audience、azp、有效期、iat 和 nonce。登录后再从目录读取当前用户的启停和组成员关系，校验失败不建号、不发后台 Token。浏览器绑定和一次性 state 继续由现有服务端票据校验。
 
 ## 本地账号与员工记录
 

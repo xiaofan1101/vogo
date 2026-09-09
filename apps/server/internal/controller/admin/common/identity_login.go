@@ -59,3 +59,16 @@ func (c *cAuth) IdentityPassword(ctx context.Context, in *api.IdentityPasswordRe
 	res := api.IdentityPasswordRes(identityLoginResponse(ctx, out))
 	return &res, nil
 }
+
+func (c *cAuth) IdentitySAMLACS(ctx context.Context, in *api.IdentitySAMLACSReq) (*api.IdentitySAMLACSRes, error) {
+	target, err := service.IdentitySource().SAMLACS(ctx, in.RelayState, in.SAMLResponse)
+	if err != nil {
+		return nil, err
+	}
+	r := ghttp.RequestFromCtx(ctx)
+	r.Response.Header().Set("Cache-Control", "no-store")
+	r.Response.Header().Set("Referrer-Policy", "no-referrer")
+	r.Response.Header().Set("Location", target)
+	r.Response.WriteStatus(http.StatusSeeOther, "正在返回登录页面")
+	return nil, nil
+}

@@ -75,7 +75,7 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 			return err
 		}
 		var due entity.AdminIdentitySource
-		if err := identityOptional(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Status: 1}).Where("next_sync_at IS NULL OR next_sync_at<=NOW()").Fields("id,tenant_id,kind,version,sync_interval,stale_seconds").Order("next_sync_at,id").Limit(1).LockUpdateSkipLocked().Scan(&due)); err != nil {
+		if err := identityOptional(dao.AdminIdentitySource.Ctx(ctx).TX(tx).Where(do.AdminIdentitySource{TenantId: tenant, Status: 1}).WhereNotIn("kind", []string{"oauth2", "oidc", "saml"}).Where("next_sync_at IS NULL OR next_sync_at<=NOW()").Fields("id,tenant_id,kind,version,sync_interval,stale_seconds").Order("next_sync_at,id").Limit(1).LockUpdateSkipLocked().Scan(&due)); err != nil {
 			return err
 		}
 		if due.Id > 0 {

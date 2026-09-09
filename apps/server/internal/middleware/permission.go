@@ -112,6 +112,7 @@ var permissionRules = map[string]permissionRule{
 	"POST /admin/notification-center/deliveries/retry":  {codes: []string{"notification:delivery:retry"}},
 	"GET /admin/notification-center/sms-templates":      {codes: []string{"notification:send"}},
 	"GET /admin/identity-source/list":                   {codes: []string{"system:identity-source:list"}},
+	"GET /admin/identity-source/metadata":               {codes: []string{"system:identity-source:list"}},
 	"GET /admin/identity-source/detail":                 {codes: []string{"system:identity-source:list"}},
 	"POST /admin/identity-source/save":                  {codes: []string{"system:identity-source:manage"}},
 	"POST /admin/identity-source/test":                  {codes: []string{"system:identity-source:test"}},

@@ -9,9 +9,11 @@ export const enterpriseKinds: IdentityKind[] = [
   'moka',
   'beisen',
 ];
+export const federationKinds: IdentityKind[] = ['oauth2', 'oidc', 'saml'];
+export const loginOnly = (kind?: IdentityKind) => !!kind && federationKinds.includes(kind);
 export const dataOnly = (kind?: IdentityKind) => kind === 'moka' || kind === 'beisen';
 export interface ConnectionField {
-  key: Exclude<keyof IdentityConfig, 'allowedGroups' | 'kind' | 'rootIds'>;
+  key: Exclude<keyof IdentityConfig, 'allowedGroups' | 'federation' | 'kind' | 'rootIds'>;
   label: string;
   placeholder?: string;
   multiline?: boolean;

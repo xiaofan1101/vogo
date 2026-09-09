@@ -10,9 +10,38 @@ export type IdentityKind =
   | 'lark'
   | 'ldap'
   | 'moka'
+  | 'oauth2'
+  | 'oidc'
   | 'okta'
+  | 'saml'
   | 'wecom';
+export interface IdentityFederation {
+  authorizationUrl: string;
+  tokenUrl: string;
+  userInfoUrl: string;
+  jwksUrl: string;
+  tokenAuthMethod: 'client_secret_basic' | 'client_secret_post' | 'none';
+  scopes: string[];
+  fields: {
+    active: string;
+    activeValue: string;
+    email: string;
+    groups: string;
+    name: string;
+    phone: string;
+    subject: string;
+    username: string;
+  };
+  saml: {
+    acsUrl: string;
+    certificate: string;
+    idpCert: string;
+    nameIdFormat: string;
+    ssoUrl: string;
+  };
+}
 export interface IdentityConfig {
+  federation?: IdentityFederation;
   kind?: IdentityKind;
   appId?: string;
   secret?: string;
@@ -129,3 +158,6 @@ export const getIdentityProvidersApi = () =>
   requestClient.get<IdentityProvider[]>('/admin/auth/identity/providers');
 export const authorizeIdentityApi = (id: string) =>
   requestClient.post<{ url: string }>('/admin/auth/identity/authorize', { id });
+
+export const getIdentityMetadataApi = (id: string) =>
+  requestClient.get<{ xml: string }>(`${base}/metadata`, { params: { id } });

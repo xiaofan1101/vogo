@@ -18,35 +18,36 @@ var ErrIncomplete = errors.New("组织目录读取不完整，未应用本次同
 const MaxObjects = 20000
 
 type Config struct {
-	Kind            string   `json:"kind"`
-	AppID           string   `json:"appId"`
-	Secret          string   `json:"secret"`
-	CorpID          string   `json:"corpId"`
-	AgentID         string   `json:"agentId"`
-	RedirectURL     string   `json:"redirectUrl"`
-	IssuerURL       string   `json:"issuerUrl"`
-	DirectoryAppID  string   `json:"directoryAppId"`
-	DirectorySecret string   `json:"directorySecret"`
-	DirectoryUser   string   `json:"directoryUser"`
-	LDAPURL         string   `json:"ldapUrl"`
-	TLSMode         string   `json:"tlsMode"`
-	CAPEM           string   `json:"caPem"`
-	BindDN          string   `json:"bindDn"`
-	UserBase        string   `json:"userBase"`
-	UserFilter      string   `json:"userFilter"`
-	UserQuery       string   `json:"userQuery"`
-	DeptBase        string   `json:"deptBase"`
-	GroupBase       string   `json:"groupBase"`
-	Flavor          string   `json:"flavor"`
-	IDAttr          string   `json:"idAttr"`
-	LoginAttr       string   `json:"loginAttr"`
-	NameAttr        string   `json:"nameAttr"`
-	EmailAttr       string   `json:"emailAttr"`
-	PhoneAttr       string   `json:"phoneAttr"`
-	DisabledAttr    string   `json:"disabledAttr"`
-	DisabledValue   string   `json:"disabledValue"`
-	RootIDs         []string `json:"rootIds"`
-	AllowedGroups   []string `json:"allowedGroups"`
+	Federation      *FederationConfig `json:"federation,omitempty"`
+	Kind            string            `json:"kind"`
+	AppID           string            `json:"appId"`
+	Secret          string            `json:"secret"`
+	CorpID          string            `json:"corpId"`
+	AgentID         string            `json:"agentId"`
+	RedirectURL     string            `json:"redirectUrl"`
+	IssuerURL       string            `json:"issuerUrl"`
+	DirectoryAppID  string            `json:"directoryAppId"`
+	DirectorySecret string            `json:"directorySecret"`
+	DirectoryUser   string            `json:"directoryUser"`
+	LDAPURL         string            `json:"ldapUrl"`
+	TLSMode         string            `json:"tlsMode"`
+	CAPEM           string            `json:"caPem"`
+	BindDN          string            `json:"bindDn"`
+	UserBase        string            `json:"userBase"`
+	UserFilter      string            `json:"userFilter"`
+	UserQuery       string            `json:"userQuery"`
+	DeptBase        string            `json:"deptBase"`
+	GroupBase       string            `json:"groupBase"`
+	Flavor          string            `json:"flavor"`
+	IDAttr          string            `json:"idAttr"`
+	LoginAttr       string            `json:"loginAttr"`
+	NameAttr        string            `json:"nameAttr"`
+	EmailAttr       string            `json:"emailAttr"`
+	PhoneAttr       string            `json:"phoneAttr"`
+	DisabledAttr    string            `json:"disabledAttr"`
+	DisabledValue   string            `json:"disabledValue"`
+	RootIDs         []string          `json:"rootIds"`
+	AllowedGroups   []string          `json:"allowedGroups"`
 }
 
 type Department struct {
@@ -57,16 +58,17 @@ type Department struct {
 	Disabled bool   `json:"disabled,omitempty"`
 }
 type User struct {
-	ID            string          `json:"id"`
-	Username      string          `json:"username"`
-	Name          string          `json:"name"`
-	Email         string          `json:"email"`
-	Phone         string          `json:"phone"`
-	DN            string          `json:"dn,omitempty"`
-	Active        bool            `json:"active"`
-	DepartmentIDs []string        `json:"departmentIds"`
-	Groups        []string        `json:"groups"`
-	ProfileFields map[string]bool `json:"profileFields,omitempty"`
+	SessionNotOnOrAfter int64           `json:"sessionNotOnOrAfter,omitempty"`
+	ID                  string          `json:"id"`
+	Username            string          `json:"username"`
+	Name                string          `json:"name"`
+	Email               string          `json:"email"`
+	Phone               string          `json:"phone"`
+	DN                  string          `json:"dn,omitempty"`
+	Active              bool            `json:"active"`
+	DepartmentIDs       []string        `json:"departmentIds"`
+	Groups              []string        `json:"groups"`
+	ProfileFields       map[string]bool `json:"profileFields,omitempty"`
 }
 type Snapshot struct {
 	Departments []Department `json:"departments"`
@@ -87,7 +89,7 @@ func New(cfg Config) (Provider, error) {
 	if cfg.Kind == "ldap" {
 		return newLDAP(cfg), nil
 	}
-	if cfg.OIDC() || cfg.DataOnly() {
+	if cfg.OIDC() || cfg.DataOnly() || cfg.LoginOnly() {
 		return newEnterprise(cfg)
 	}
 	return newCloud(cfg), nil
@@ -95,6 +97,8 @@ func New(cfg Config) (Provider, error) {
 
 func (c Config) Validate() error {
 	switch c.Kind {
+	case "oauth2", "oidc", "saml":
+		return c.validateFederation()
 	case "okta", "authing", "entra", "google_workspace", "keycloak", "moka", "beisen":
 		return c.validateEnterprise()
 	case "ldap":

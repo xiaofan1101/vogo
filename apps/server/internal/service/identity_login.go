@@ -125,6 +125,16 @@ func (s *sIdentitySource) Callback(ctx context.Context, state, code, browser str
 	if err != nil || source.Version != ticket.SourceVersion {
 		return nil, directory.ErrCredentials
 	}
+	if cfg.Kind == "saml" {
+		if code != "saml" {
+			return nil, directory.ErrCredentials
+		}
+		user, err := identitySAMLUser(ctx, ticket)
+		if err != nil {
+			return nil, directory.ErrCredentials
+		}
+		return completeIdentityLogin(ctx, source, cfg, user)
+	}
 	provider, err := directory.New(cfg)
 	if err != nil {
 		return nil, directory.ErrCredentials
@@ -144,7 +154,7 @@ func consumeIdentityTicketTx(ctx context.Context, tx gdb.TX, state, browser stri
 	if len(state) != 64 || len(browser) != 64 {
 		return ticket, directory.ErrCredentials
 	}
-	if err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: identityHash(state), BrowserHash: identityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,source_id,source_version").LockUpdate().Scan(&ticket); err != nil {
+	if err := dao.AdminIdentityTicket.Ctx(ctx).TX(tx).Where(do.AdminIdentityTicket{TenantId: bizctx.TenantID(ctx), StateHash: identityHash(state), BrowserHash: identityHash(browser)}).WhereGT("expires_at", gtime.Now()).Fields("id,tenant_id,source_id,source_version,payload").LockUpdate().Scan(&ticket); err != nil {
 		return ticket, err
 	}
 	if ticket.Id == 0 {

@@ -210,6 +210,12 @@ func (s *sIdentitySource) Detail(ctx context.Context, id int64) (model.IdentityS
 	return out, err
 }
 func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput) (int64, error) {
+	// Preparation may generate SP certificate material. Keep failed saves from
+	// mutating the caller's nested configuration without its matching private key.
+	if in.Config.Federation != nil {
+		federation := *in.Config.Federation
+		in.Config.Federation = &federation
+	}
 	if err := identityPermission(ctx, "manage"); err != nil {
 		return 0, err
 	}
@@ -242,14 +248,22 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			if err != nil {
 				return err
 			}
-			if in.Config.Secret == "" {
+			if in.Kind == "saml" && in.Config.Federation != nil && old.Federation != nil {
+				if in.Config.AppID == "" {
+					in.Config.AppID = old.AppID
+				}
+				if in.Config.Federation.SAML.Certificate == "" {
+					in.Config.Federation.SAML.Certificate = old.Federation.SAML.Certificate
+				}
+			}
+			if in.Config.Secret == "" && !(in.Config.Federation != nil && in.Config.Federation.TokenAuthMethod == "none" && in.Kind != "saml") {
 				in.Config.Secret = old.Secret
 			}
 			if in.Config.DirectorySecret == "" {
 				in.Config.DirectorySecret = old.DirectorySecret
 			}
 			// Application or directory authority cannot be silently swapped underneath stable identity bindings.
-			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL {
+			if old.AppID != in.Config.AppID || old.CorpID != in.Config.CorpID || old.LDAPURL != in.Config.LDAPURL || old.IDAttr != in.Config.IDAttr || old.IssuerURL != in.Config.IssuerURL || federationAuthorityChanged(old, in.Config) {
 				n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: id}).Count()
 				if err != nil {
 					return err
@@ -262,17 +276,29 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			id = utility.GenID()
 		}
 		in.Config.Kind = in.Kind
+		if in.Kind == "saml" && in.Config.AppID == "" {
+			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + strconvIdentity(id)
+		}
+		if err := directory.PrepareSAML(&in.Config); err != nil {
+			return identityError(err.Error())
+		}
 		if err := in.Config.Validate(); err != nil {
 			return identityError(err.Error())
 		}
 		if in.Kind != "ldap" && !in.Config.DataOnly() {
-			callback, _ := url.Parse(in.Config.RedirectURL)
-			if !requestorigin.IsTrustedOrigin(callback.Scheme+"://"+callback.Host, bizctx.Host(ctx), callback.Scheme, requestorigin.ConfiguredOrigins(ctx)) {
-				return identityError("授权回调必须使用当前管理后台的域名和端口")
+			callbacks := []string{in.Config.RedirectURL}
+			if in.Kind == "saml" {
+				callbacks = append(callbacks, in.Config.Federation.SAML.ACSURL)
 			}
-			callbackTenant, err := Tenant().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: callback.Host})
-			if err != nil || callbackTenant.TenantId != tenant {
-				return identityError("授权回调入口不属于当前租户")
+			for _, target := range callbacks {
+				callback, _ := url.Parse(target)
+				if !requestorigin.IsTrustedOrigin(callback.Scheme+"://"+callback.Host, bizctx.Host(ctx), callback.Scheme, requestorigin.ConfiguredOrigins(ctx)) {
+					return identityError("授权回调必须使用当前管理后台的域名和端口")
+				}
+				callbackTenant, err := Tenant().PublicConfig(ctx, &model.TenantPublicConfigInput{Host: callback.Host})
+				if err != nil || callbackTenant.TenantId != tenant {
+					return identityError("授权回调入口不属于当前租户")
+				}
 			}
 		}
 		if in.AutoCreate && (len(in.Config.AllowedGroups) == 0 || len(in.Mappings) == 0) {
@@ -308,6 +334,9 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			return err
 		}
 		values := do.AdminIdentitySource{Name: strings.TrimSpace(in.Name), Kind: in.Kind, Status: in.Status, Version: previous.Version + 1, Settings: encrypted, AutoCreate: in.AutoCreate, SyncInterval: in.SyncInterval, StaleSeconds: in.StaleSeconds, MaxRevokePercent: in.MaxRevokePercent, UpdatedBy: bizctx.UserID(ctx), NextSyncAt: gtime.Now()}
+		if in.Config.LoginOnly() {
+			values.NextSyncAt = nil
+		}
 		if in.Id == 0 {
 			values.Id = id
 			values.TenantId = tenant
@@ -372,6 +401,15 @@ func (s *sIdentitySource) Test(ctx context.Context, id int64, username, password
 	}
 	bounded, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
+	if cfg.LoginOnly() {
+		if err := directory.TestFederationConnection(bounded, cfg); err != nil {
+			return "", identityError(err.Error())
+		}
+		if cfg.Kind == "oidc" {
+			return "协议配置与发现文档验证通过；请通过实际登录验证授权及字段映射", nil
+		}
+		return "协议配置校验通过；请通过实际登录验证授权及字段映射", nil
+	}
 	if username != "" || password != "" {
 		_, err = provider.Authenticate(bounded, username, password)
 	} else {

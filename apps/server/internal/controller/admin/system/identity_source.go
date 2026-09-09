@@ -93,3 +93,8 @@ func identityDTO[T any](value any) (*T, error) {
 func identityQuery(q api.IdentityQuery) model.IdentityQuery {
 	return model.IdentityQuery{Page: q.Page, PageSize: q.PageSize, SourceId: q.SourceId, RunId: q.RunId, Status: q.Status, Keyword: q.Keyword}
 }
+
+func (c *cIdentitySource) Metadata(ctx context.Context, in *api.IdentityMetadataReq) (*api.IdentityMetadataRes, error) {
+	data, err := service.IdentitySource().Metadata(ctx, in.Id)
+	return &api.IdentityMetadataRes{XML: data}, err
+}

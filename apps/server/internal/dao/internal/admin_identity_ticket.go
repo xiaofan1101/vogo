@@ -25,10 +25,11 @@ type AdminIdentityTicketColumns struct {
 	TenantId      string // 可信租户上下文，显式查询条件与强制 RLS 同时生效
 	SourceId      string // 同租户 admin_identity_source.id；身份源仅停用不硬删除
 	SourceVersion string // 本次身份验证或同步绑定的来源配置版本
-	StateHash     string // OAuth 随机 state 的 SHA-256 摘要
+	StateHash     string // OAuth/OIDC state 或 SAML RelayState 的 SHA-256 摘要
 	BrowserHash   string // HttpOnly 浏览器 nonce 的 SHA-256 摘要
-	ExpiresAt     string // OAuth challenge 截止时间，五分钟后失效
+	ExpiresAt     string // 浏览器登录请求截止时间，五分钟后失效
 	CreatedAt     string // 创建时间
+	Payload       string // SAML 已验证身份的加密临时快照；租户和票据 ID 绑定，OAuth/OIDC 留空，随票据消费或过期删除
 }
 
 // adminIdentityTicketColumns holds the columns for the table admin_identity_ticket.
@@ -41,6 +42,7 @@ var adminIdentityTicketColumns = AdminIdentityTicketColumns{
 	BrowserHash:   "browser_hash",
 	ExpiresAt:     "expires_at",
 	CreatedAt:     "created_at",
+	Payload:       "payload",
 }
 
 // NewAdminIdentityTicketDao creates and returns a new DAO object for table data access.

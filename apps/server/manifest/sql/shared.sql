@@ -3029,7 +3029,7 @@ CREATE TABLE shared.admin_identity_source (
  id bigint PRIMARY KEY,
  tenant_id varchar(32) NOT NULL,
  name varchar(128) NOT NULL,
-kind varchar(16) NOT NULL CHECK(kind IN ('ldap','wecom','lark','feishu','dingtalk','okta','authing','entra','google_workspace','keycloak','moka','beisen')),
+kind varchar(16) NOT NULL CHECK(kind IN ('ldap','wecom','lark','feishu','dingtalk','okta','authing','entra','google_workspace','keycloak','moka','beisen','oauth2','oidc','saml')),
 status smallint NOT NULL DEFAULT 2 CHECK(status IN (1,2)),
 version bigint NOT NULL DEFAULT 1 CHECK(version>0),
 settings jsonb NOT NULL DEFAULT '{}' CHECK(jsonb_typeof(settings)='object'),
@@ -3189,11 +3189,12 @@ CREATE TABLE shared.admin_identity_ticket (
 source_version bigint NOT NULL,
 state_hash varchar(64) NOT NULL,
 browser_hash varchar(64) NOT NULL,
+payload jsonb NOT NULL DEFAULT '{}'::jsonb CHECK(jsonb_typeof(payload)='object'),
 expires_at timestamptz NOT NULL,
 created_at timestamptz NOT NULL DEFAULT now(),
 UNIQUE(tenant_id,state_hash)
 );
-COMMENT ON TABLE shared.admin_identity_ticket IS '一次性浏览器绑定的企业 OAuth state，仅保存哈希';
+COMMENT ON TABLE shared.admin_identity_ticket IS '五分钟有效的浏览器绑定登录票据；state 仅摘要，SAML 验证结果加密，消费即删除';
 COMMENT ON COLUMN shared.admin_identity_ticket.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
 ALTER TABLE shared.admin_identity_ticket ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared.admin_identity_ticket FORCE ROW LEVEL SECURITY;
@@ -3221,7 +3222,7 @@ ALTER TABLE shared.admin_dept ALTER COLUMN tree_path TYPE text;
 CREATE INDEX IF NOT EXISTS identity_run_retention_idx ON shared.admin_identity_sync_run(tenant_id,created_at,id) WHERE status IN ('applied','failed');
 
 COMMENT ON COLUMN shared.admin_identity_source.name IS '显示名称';
-COMMENT ON COLUMN shared.admin_identity_source.kind IS '来源类型；登录身份源或仅同步组织员工的人事数据源';
+COMMENT ON COLUMN shared.admin_identity_source.kind IS '身份源类型：目录适配器、仅人事同步 moka/beisen 或仅登录 oauth2/oidc/saml';
 COMMENT ON COLUMN shared.admin_identity_source.status IS '业务状态，不等同本地后台账号启停状态';
 COMMENT ON COLUMN shared.admin_identity_source.version IS '乐观配置版本；修改后旧身份验证失效';
 COMMENT ON COLUMN shared.admin_identity_source.auto_create IS '登录身份源允许准入且匹配角色后建号；人事数据源禁止建号';
@@ -3280,10 +3281,11 @@ COMMENT ON COLUMN shared.admin_identity_sync_item.reason IS '脱敏后的冲突�
 COMMENT ON COLUMN shared.admin_identity_sync_item.created_at IS '创建时间';
 COMMENT ON COLUMN shared.admin_identity_ticket.source_id IS '同租户 admin_identity_source.id；身份源仅停用不硬删除';
 COMMENT ON COLUMN shared.admin_identity_ticket.source_version IS '本次身份验证或同步绑定的来源配置版本';
-COMMENT ON COLUMN shared.admin_identity_ticket.state_hash IS 'OAuth 随机 state 的 SHA-256 摘要';
+COMMENT ON COLUMN shared.admin_identity_ticket.state_hash IS 'OAuth/OIDC state 或 SAML RelayState 的 SHA-256 摘要';
 COMMENT ON COLUMN shared.admin_identity_ticket.browser_hash IS 'HttpOnly 浏览器 nonce 的 SHA-256 摘要';
-COMMENT ON COLUMN shared.admin_identity_ticket.expires_at IS 'OAuth challenge 截止时间，五分钟后失效';
+COMMENT ON COLUMN shared.admin_identity_ticket.expires_at IS '浏览器登录请求截止时间，五分钟后失效';
 COMMENT ON COLUMN shared.admin_identity_ticket.created_at IS '创建时间';
+COMMENT ON COLUMN shared.admin_identity_ticket.payload IS 'SAML 已验证身份的加密临时快照；租户和票据 ID 绑定，OAuth/OIDC 留空，随票据消费或过期删除';
 
 
 

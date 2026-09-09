@@ -35,6 +35,9 @@ func (s *sIdentitySource) Preview(ctx context.Context, id int64) (int64, error) 
 	return runID, err
 }
 func enqueueIdentitySyncTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource, mode string) (int64, error) {
+	if (directory.Config{Kind: source.Kind}).LoginOnly() {
+		return 0, identityError("该协议仅用于登录，不支持组织同步")
+	}
 	q := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: source.TenantId, SourceId: source.Id}).WhereIn("status", []string{"queued", "running"})
 	count, err := q.Count()
 	if err != nil {
@@ -381,6 +384,16 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	if (directory.Config{Kind: source.Kind}).DataOnly() {
 		return applyHREmployeeTx(ctx, tx, source, u)
 	}
+	validUntil := time.Now().Add(time.Duration(source.StaleSeconds) * time.Second)
+	if u.SessionNotOnOrAfter > 0 {
+		deadline := time.Unix(u.SessionNotOnOrAfter, 0)
+		if !deadline.After(time.Now()) {
+			return 0, directory.ErrCredentials
+		}
+		if deadline.Before(validUntil) {
+			validUntil = deadline
+		}
+	}
 	tenant := source.TenantId
 	var old entity.AdminExternalIdentity
 	err := identityOptional(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: source.Id, ExternalId: u.ID}).Fields("id,source_id,user_id,status,username").LockUpdate().Scan(&old))
@@ -445,6 +458,9 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	}
 	if old.UserId > 0 {
 		dept := directory.PrimaryDepartment(u.DepartmentIDs, account.DeptId, orgMap, source.RootDeptId)
+		if cfg.LoginOnly() {
+			dept = account.DeptId
+		}
 		profile := do.AdminUser{DeptId: dept, UpdatedBy: bizctx.UserID(ctx)}
 		if u.ProfileFields == nil || u.ProfileFields["name"] {
 			profile.RealName = u.Name
@@ -464,8 +480,8 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			}
 		}
 	}
-	// Only a live provider read extends validity. Revoked bindings are never resurrected here.
-	values := do.AdminExternalIdentity{Username: u.Username, DisplayName: u.Name, Status: "active", Reason: "", SourceVersion: source.Version, VerifiedAt: gtime.Now(), ValidUntil: gtime.New(time.Now().Add(time.Duration(source.StaleSeconds) * time.Second))}
+	// Only a verified login or live directory read extends validity. Revoked bindings are never resurrected here.
+	values := do.AdminExternalIdentity{Username: u.Username, DisplayName: u.Name, Status: "active", Reason: "", SourceVersion: source.Version, VerifiedAt: gtime.Now(), ValidUntil: gtime.New(validUntil)}
 	if old.UserId > 0 {
 		values.UserId = old.UserId
 	}

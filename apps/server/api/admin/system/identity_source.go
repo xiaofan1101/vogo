@@ -18,6 +18,14 @@ type IdentityDetailReq struct {
 	Id     int64 `json:"id" v:"required|min:1"`
 }
 type IdentityDetailRes struct{ IdentitySourceItem }
+type IdentityMetadataReq struct {
+	g.Meta `path:"/identity-source/metadata" method:"get" tags:"身份源" summary:"下载 SAML SP 元数据（不包含私钥）"`
+	Id     int64 `json:"id" v:"required|min:1"`
+}
+type IdentityMetadataRes struct {
+	XML string `json:"xml"`
+}
+
 type IdentitySaveReq struct {
 	g.Meta `path:"/identity-source/save" method:"post" tags:"身份源" summary:"保存身份源与角色映射"`
 	IdentitySourceInput
@@ -26,7 +34,7 @@ type IdentitySaveRes struct {
 	Id int64 `json:"id,string"`
 }
 type IdentityTestReq struct {
-	g.Meta   `path:"/identity-source/test" method:"post" tags:"身份源" summary:"测试目录连接或 LDAP 账号"`
+	g.Meta   `path:"/identity-source/test" method:"post" tags:"身份源" summary:"检查协议配置、目录连接或 LDAP 账号"`
 	Id       int64  `json:"id" v:"required|min:1"`
 	Username string `json:"username" v:"length:0,128"`
 	Password string `json:"password" v:"length:0,1024"`
@@ -82,7 +90,36 @@ type IdentityItemsRes struct {
 	Total int                `json:"total"`
 }
 
+type IdentityFederationFields struct {
+	Subject     string `json:"subject"`
+	Username    string `json:"username"`
+	Name        string `json:"name"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
+	Groups      string `json:"groups"`
+	Active      string `json:"active"`
+	ActiveValue string `json:"activeValue"`
+}
+type IdentitySAMLConfig struct {
+	SSOURL       string `json:"ssoUrl"`
+	ACSURL       string `json:"acsUrl"`
+	IDPCert      string `json:"idpCert"`
+	Certificate  string `json:"certificate"`
+	NameIDFormat string `json:"nameIdFormat"`
+}
+type IdentityFederationConfig struct {
+	AuthorizationURL string                   `json:"authorizationUrl"`
+	TokenURL         string                   `json:"tokenUrl"`
+	UserInfoURL      string                   `json:"userInfoUrl"`
+	JWKSURL          string                   `json:"jwksUrl"`
+	TokenAuthMethod  string                   `json:"tokenAuthMethod"`
+	Scopes           []string                 `json:"scopes"`
+	Fields           IdentityFederationFields `json:"fields"`
+	SAML             IdentitySAMLConfig       `json:"saml"`
+}
 type IdentityConnectionConfig struct {
+	Federation *IdentityFederationConfig `json:"federation,omitempty"`
+
 	Kind            string   `json:"kind"`
 	AppID           string   `json:"appId"`
 	Secret          string   `json:"secret"`

@@ -312,7 +312,7 @@ func isGenericOperationSensitiveKey(normalizedKey string) bool {
 		strings.Contains(normalizedKey, "token") ||
 		(strings.Contains(normalizedKey, "secret") && normalizedKey != "issecret") ||
 		privateKey ||
-		normalizedKey == "apiv3key"
+		normalizedKey == "apiv3key" || normalizedKey == "samlresponse" || normalizedKey == "relaystate"
 }
 
 func isJobCenterOperationSensitiveKey(normalizedKey string) bool {

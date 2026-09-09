@@ -14,7 +14,7 @@ type AdminIdentitySource struct {
 	Id               int64       `json:"id"                 orm:"id"                 description:""`
 	TenantId         string      `json:"tenant_id"          orm:"tenant_id"          description:"可信租户上下文，显式查询条件与强制 RLS 同时生效"`
 	Name             string      `json:"name"               orm:"name"               description:"显示名称"`
-	Kind             string      `json:"kind"               orm:"kind"               description:"来源类型；登录身份源或仅同步组织员工的人事数据源"`
+	Kind             string      `json:"kind"               orm:"kind"               description:"身份源类型：目录适配器、仅人事同步 moka/beisen 或仅登录 oauth2/oidc/saml"`
 	Status           int         `json:"status"             orm:"status"             description:"业务状态，不等同本地后台账号启停状态"`
 	Version          int64       `json:"version"            orm:"version"            description:"乐观配置版本；修改后旧身份验证失效"`
 	Settings         *gjson.Json `json:"settings"           orm:"settings"           description:"使用租户、来源 ID 与用途绑定的加密配置；禁止明文存储服务凭证"`

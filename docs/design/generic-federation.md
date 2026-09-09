@@ -44,16 +44,9 @@ OAuth/OIDC 字段使用 JSON Pointer，例如 `/data/id`、`/preferred_username`
 
 仅精确的 ACS POST 表单路径允许跨站来源；该入口不颁发会话，也不开放携带凭据的 CORS。其他登录、换码与刷新接口保持来源校验。限制表单和 XML 大小、深度与节点数，拒绝 DTD、重复 ID、多断言和弱签名摘要。SAMLResponse、RelayState、Token、密钥不写审计日志。票据消费即删除，过期由现有批处理清理；备份恢复继续丢弃登录票据。
 
-## 数据迁移与验收
+## 初始化与验收
 
-新安装使用当前 `shared.sql`。已有安装在已完成基础身份源迁移后，确认目标数据库，在 `apps/server/` 执行：
-
-```bash
-go run ./hack/identity-migrate -schema shared -federation
-go run ./hack/identity-migrate -schema shared -federation -apply
-```
-
-对每个已存在的独立租户 schema 分别执行。迁移只扩展来源 CHECK 并增加加密临时 `payload` 字段，不删除业务记录；原有票据默认空对象，不改变 OAuth/OIDC 流程。事务设置五秒锁超时和 120 秒语句超时。CHECK 校验会扫描相关表并短时锁表；适合低峰维护。不在服务启动时自动迁移。生成代码使用 `gf gen dao`，保持原 `default` 数据库组。
+使用当前 `public.sql`、`shared.sql` 初始化，直接创建完整来源类型约束和 SAML 加密临时 `payload` 字段。纯登录来源不需要组织配置，也不创建员工任职。没有历史票据转换、旧结构升级或服务启动自动迁移路径。生成代码使用 `gf gen dao`，数据库组保持 `default`。
 
 认证单元测试覆盖三类客户端认证、PKCE、精确大整数 ID、异常字段、OIDC 签名与 UserInfo sub 对应、SAML 签名请求 / 元数据 / 有效断言及签名篡改、缺签名、包装、Audience、Issuer、请求关联、过期与缺失节点。真实 PostgreSQL 测试覆盖配置密文、JIT 建号、重复绑定、部门保留、上游会话期限、SAML 暂存和消费、防重放及租户关联。CORS 测试覆盖精确 ACS 例外、其他回调保护、表单大小与日志脱敏。
 

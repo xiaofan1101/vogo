@@ -14,9 +14,10 @@ SELECT set_config('app.tenant_id', 'default', false);
 CREATE TABLE shared.admin_dept (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
+    identity_source_id bigint NOT NULL DEFAULT 0,
     pid bigint DEFAULT 0,
     level smallint DEFAULT 1,
-    tree_path character varying(255) DEFAULT ''::character varying,
+    tree_path text DEFAULT ''::text,
     name character varying(64) NOT NULL,
     leader character varying(64) DEFAULT ''::character varying,
     phone character varying(20) DEFAULT ''::character varying,
@@ -188,7 +189,9 @@ CREATE TABLE shared.admin_user (
     id bigint NOT NULL,
     tenant_id character varying(32) DEFAULT 'default'::character varying NOT NULL,
     username character varying(64) NOT NULL,
-    password character varying(128) NOT NULL,
+    password character varying(128),
+    local_login_enabled boolean NOT NULL DEFAULT true,
+    identity_source_id bigint NOT NULL DEFAULT 0,
     real_name character varying(64) DEFAULT ''::character varying,
     avatar character varying(255) DEFAULT ''::character varying,
     email character varying(128) DEFAULT ''::character varying,
@@ -212,6 +215,7 @@ CREATE TABLE shared.admin_user (
     locked_until timestamp with time zone,
     delete_batch_id bigint,
     CONSTRAINT admin_user_pkey PRIMARY KEY (id),
+    CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0)),
     CONSTRAINT chk_admin_user_validity CHECK (valid_from IS NULL OR valid_until IS NULL OR valid_until >= valid_from)
 );
 -- shared.auth_session_version
@@ -3011,19 +3015,10 @@ COMMENT ON COLUMN shared.tenant_member_group_menu.deleted_at IS '软删除时间
 COMMENT ON COLUMN shared.tenant_member_group_menu.delete_batch_id IS '所属会员菜单删除批次；NULL 表示独立取消授权';
 COMMENT ON COLUMN shared.tenant_member_menu.delete_batch_id IS '当前会员菜单软删除批次，用于恢复同批次分组授权';
 
--- Enterprise identity sources: explicit additive migration; run against one reviewed schema.
-ALTER TABLE shared.admin_user ADD COLUMN IF NOT EXISTS local_login_enabled boolean NOT NULL DEFAULT true;
-ALTER TABLE shared.admin_user ADD COLUMN IF NOT EXISTS identity_source_id bigint NOT NULL DEFAULT 0;
-ALTER TABLE shared.admin_user ALTER COLUMN password DROP NOT NULL;
-ALTER TABLE shared.admin_dept ADD COLUMN IF NOT EXISTS identity_source_id bigint NOT NULL DEFAULT 0;
+-- Enterprise identity sources and employee organization records.
 COMMENT ON COLUMN shared.admin_user.local_login_enabled IS '本地密码登录开关；目录账号默认关闭，不允许普通资料编辑修改';
 COMMENT ON COLUMN shared.admin_user.identity_source_id IS '后台账号身份源；0 为本地账号；会员账号不使用该字段';
 COMMENT ON COLUMN shared.admin_dept.identity_source_id IS '组织同步来源；0 为手工部门，来源部门禁止手工修改组织归属';
-DO $$ BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='chk_admin_user_local_credential' AND conrelid='shared.admin_user'::regclass) THEN
- ALTER TABLE shared.admin_user ADD CONSTRAINT chk_admin_user_local_credential CHECK (NOT local_login_enabled OR (password IS NOT NULL AND length(password)>0));
- END IF;
-END $$;
 
 CREATE TABLE shared.admin_identity_source (
  id bigint PRIMARY KEY,
@@ -3057,6 +3052,8 @@ CREATE TABLE shared.admin_external_identity (
  id bigint PRIMARY KEY,
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
+ employee_id bigint NOT NULL DEFAULT 0,
+ employment_status varchar(16) NOT NULL DEFAULT 'unknown' CHECK (employment_status IN ('unknown','active','disabled','missing')),
 external_id varchar(512) NOT NULL,
 user_id bigint,
 username varchar(128) NOT NULL,
@@ -3085,11 +3082,12 @@ CREATE TABLE shared.admin_identity_org_unit (
  tenant_id varchar(32) NOT NULL,
  source_id bigint NOT NULL,
 external_id varchar(512) NOT NULL,
+external_name varchar(128) NOT NULL DEFAULT '',
 parent_external_id varchar(512) NOT NULL DEFAULT '',
 dept_id bigint NOT NULL,
-status varchar(16) NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled','missing','revoked')),
+status varchar(16) NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled','missing','revoked','unresolved')),
 updated_at timestamptz NOT NULL DEFAULT now(),
-UNIQUE(tenant_id,source_id,external_id), UNIQUE(tenant_id,dept_id)
+UNIQUE(tenant_id,source_id,external_id)
 );
 COMMENT ON TABLE shared.admin_identity_org_unit IS '企业组织单位与本地部门的稳定映射';
 COMMENT ON COLUMN shared.admin_identity_org_unit.tenant_id IS '可信租户上下文，显式查询条件与强制 RLS 同时生效';
@@ -3218,7 +3216,6 @@ COMMENT ON COLUMN shared.admin_identity_source.settings IS '使用租户、来�
 COMMENT ON COLUMN shared.admin_identity_sync_run.snapshot IS '只用于有期限的同步执行预览的加密目录快照，不包含用户密码';
 COMMENT ON COLUMN shared.admin_identity_sync_item.run_id IS '同租户同步批次强关系，随批次保留 30 天并分批清理';
 
-ALTER TABLE shared.admin_dept ALTER COLUMN tree_path TYPE text;
 CREATE INDEX IF NOT EXISTS identity_run_retention_idx ON shared.admin_identity_sync_run(tenant_id,created_at,id) WHERE status IN ('applied','failed');
 
 COMMENT ON COLUMN shared.admin_identity_source.name IS '显示名称';
@@ -4070,3 +4067,71 @@ INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,a
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22005,'default',2200,3,'0/200/2200/','IdentitySourceSync','同步组织与账号',3,'system:identity-source:sync',1,5 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:sync' AND deleted_at IS NULL);
 INSERT INTO shared.admin_menu(id,tenant_id,pid,level,tree_path,name,title,type,auth_code,status,sort) SELECT 22006,'default',2200,3,'0/200/2200/','IdentitySourceBind','绑定与撤销企业账号',3,'system:identity-source:bind',1,6 WHERE EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND id=2200) AND NOT EXISTS(SELECT 1 FROM shared.admin_menu WHERE tenant_id='default' AND auth_code='system:identity-source:bind' AND deleted_at IS NULL);
 INSERT INTO shared.admin_role_menu(id,tenant_id,role_id,menu_id,created_at) SELECT 22000000+m.id,'default',r.id,m.id,NOW() FROM shared.admin_menu m JOIN shared.admin_role r ON r.tenant_id='default' AND r.code='superadmin' AND r.deleted_at IS NULL WHERE m.tenant_id='default' AND (m.id=2200 OR m.auth_code LIKE 'system:identity-source:%') AND NOT EXISTS(SELECT 1 FROM shared.admin_role_menu rm WHERE rm.tenant_id='default' AND rm.role_id=r.id AND rm.menu_id=m.id AND rm.deleted_at IS NULL);
+
+CREATE INDEX IF NOT EXISTS idx_identity_employee ON shared.admin_external_identity(tenant_id,employee_id);
+CREATE INDEX IF NOT EXISTS idx_identity_org_dept ON shared.admin_identity_org_unit(tenant_id,dept_id);
+
+CREATE TABLE shared.admin_employee (
+ id bigint PRIMARY KEY,
+ tenant_id varchar(32) NOT NULL,
+ primary_identity_id bigint NOT NULL,
+ primary_dept_id bigint NOT NULL DEFAULT 0,
+ primary_mode varchar(16) NOT NULL DEFAULT 'pending' CHECK (primary_mode IN ('pending','single','upstream','manual')),
+ merged_into_id bigint NOT NULL DEFAULT 0,
+ version bigint NOT NULL DEFAULT 1 CHECK (version > 0),
+ created_by bigint, updated_by bigint,
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(tenant_id,primary_identity_id)
+);
+COMMENT ON TABLE shared.admin_employee IS '跨身份源员工主记录；任职信息不授予后台权限';
+CREATE INDEX IF NOT EXISTS idx_employee_dept ON shared.admin_employee(tenant_id,primary_dept_id) WHERE merged_into_id=0;
+ALTER TABLE shared.admin_employee ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared.admin_employee FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_employee' AND policyname='tenant_isolation_admin_employee') THEN
+ CREATE POLICY tenant_isolation_admin_employee ON shared.admin_employee USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
+END IF; END $$;
+GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_employee TO vogo_app;
+
+CREATE TABLE shared.admin_employee_department (
+ id bigint PRIMARY KEY,
+ tenant_id varchar(32) NOT NULL,
+ employee_id bigint NOT NULL,
+ identity_id bigint NOT NULL,
+ external_dept_id varchar(512) NOT NULL,
+ dept_id bigint NOT NULL DEFAULT 0,
+ status varchar(16) NOT NULL CHECK(status IN ('active','unresolved','missing')),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(tenant_id,identity_id,external_dept_id)
+);
+COMMENT ON TABLE shared.admin_employee_department IS '按外部身份保存的多部门任职；dept_id=0 的关系等待映射';
+CREATE INDEX IF NOT EXISTS idx_employee_department_employee ON shared.admin_employee_department(tenant_id,employee_id);
+CREATE INDEX IF NOT EXISTS idx_employee_department_dept ON shared.admin_employee_department(tenant_id,dept_id,employee_id);
+ALTER TABLE shared.admin_employee_department ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shared.admin_employee_department FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='shared' AND tablename='admin_employee_department' AND policyname='tenant_isolation_admin_employee_department') THEN
+ CREATE POLICY tenant_isolation_admin_employee_department ON shared.admin_employee_department USING(tenant_id=current_setting('app.tenant_id',true)) WITH CHECK(tenant_id=current_setting('app.tenant_id',true));
+END IF; END $$;
+GRANT SELECT,INSERT,UPDATE,DELETE ON shared.admin_employee_department TO vogo_app;
+
+COMMENT ON COLUMN shared.admin_external_identity.employee_id IS '目录身份创建时关联的员工 ID；纯登录身份为 0';
+COMMENT ON COLUMN shared.admin_external_identity.employment_status IS '目录员工状态，与后台登录准入状态分开';
+COMMENT ON COLUMN shared.admin_identity_org_unit.external_name IS '来源部门名称，用于查看来源树';
+COMMENT ON COLUMN shared.admin_employee.id IS '员工主键';
+COMMENT ON COLUMN shared.admin_employee.tenant_id IS '可信租户标识，强制 RLS 隔离';
+COMMENT ON COLUMN shared.admin_employee.primary_identity_id IS '资料主身份，同租户外部身份 ID';
+COMMENT ON COLUMN shared.admin_employee.primary_dept_id IS '员工主部门，0 表示待确认，不直接授予数据权限';
+COMMENT ON COLUMN shared.admin_employee.primary_mode IS '主部门依据：pending/single/upstream/manual';
+COMMENT ON COLUMN shared.admin_employee.merged_into_id IS '显式关联后的目标员工 ID，0 表示当前主记录';
+COMMENT ON COLUMN shared.admin_employee.version IS '同步及人工调整的乐观锁版本';
+COMMENT ON COLUMN shared.admin_employee.created_by IS '创建人';
+COMMENT ON COLUMN shared.admin_employee.updated_by IS '最后操作人';
+COMMENT ON COLUMN shared.admin_employee.created_at IS '创建时间';
+COMMENT ON COLUMN shared.admin_employee.updated_at IS '更新时间';
+COMMENT ON COLUMN shared.admin_employee_department.id IS '任职关系主键';
+COMMENT ON COLUMN shared.admin_employee_department.tenant_id IS '可信租户标识，强制 RLS 隔离';
+COMMENT ON COLUMN shared.admin_employee_department.employee_id IS '同租户独立员工 ID';
+COMMENT ON COLUMN shared.admin_employee_department.identity_id IS '产生本条任职的外部身份 ID';
+COMMENT ON COLUMN shared.admin_employee_department.external_dept_id IS '来源稳定部门 ID 或带 LDAP 属性前缀的未解析值';
+COMMENT ON COLUMN shared.admin_employee_department.dept_id IS '映射到的本地部门 ID，0 表示待映射';
+COMMENT ON COLUMN shared.admin_employee_department.status IS '任职状态：active/unresolved/missing';
+COMMENT ON COLUMN shared.admin_employee_department.updated_at IS '更新时间';

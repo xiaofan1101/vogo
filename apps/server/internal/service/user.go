@@ -579,13 +579,14 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err := checkUserDataScopeAccess(ctx, req.Id); err != nil {
 				return err
 			}
-			if err := ensureDirectoryProfileTx(ctx, tx, tenantId, req.Id, req.RealName, req.Email, req.Phone, &req.DeptId); err != nil {
+			if err := ensureDirectoryProfileTx(ctx, tx, tenantId, req.Id, req.RealName, req.Email, req.Phone, nil); err != nil {
 				return err
 			}
 			if err := ensureDirectoryRolesTx(ctx, tx, tenantId, req.Id, req.RoleIds); err != nil {
 				return err
 			}
 			var currentAccess struct {
+				DeptId     int64       `json:"dept_id"`
 				Id         int64       `json:"id"`
 				Username   string      `json:"username"`
 				RealName   string      `json:"real_name"`
@@ -596,7 +597,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				ValidUntil *gtime.Time `json:"valid_until"`
 			}
 			if err := dao.AdminUser.Ctx(ctx).TX(tx).
-				Fields("id, username, real_name, email, phone, status, valid_from, valid_until").
+				Fields("id, dept_id, username, real_name, email, phone, status, valid_from, valid_until").
 				Where(do.AdminUser{Id: req.Id, TenantId: tenantId}).
 				Scan(&currentAccess); err != nil && !isNoRowsError(err) {
 				return err
@@ -608,6 +609,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 				field   string
 				changed bool
 			}{
+				{field: "deptId", changed: currentAccess.DeptId != req.DeptId},
 				{field: "email", changed: currentAccess.Email != req.Email},
 				{field: "phone", changed: currentAccess.Phone != req.Phone},
 				{field: "realName", changed: currentAccess.RealName != req.RealName},
@@ -645,7 +647,7 @@ func (s *sUser) Edit(ctx context.Context, req *model.UserEditInput) error {
 			if err = validateLastPlatformSuperAdmin(currentPermanentSuper, nextPermanentSuper, otherPermanentSuperCount); err != nil {
 				return err
 			}
-			accountAccessChanged = currentAccess.Username != req.Username ||
+			accountAccessChanged = currentAccess.DeptId != req.DeptId || currentAccess.Username != req.Username ||
 				currentAccess.Status != req.Status ||
 				!sameOptionalGTime(currentAccess.ValidFrom, req.ValidFrom) ||
 				!sameOptionalGTime(currentAccess.ValidUntil, req.ValidUntil) ||

@@ -29,6 +29,7 @@ type AdminIdentityOrgUnitColumns struct {
 	DeptId           string // 同租户生成部门的强关系，源部门失联只标记缺失，业务部门保留历史
 	Status           string // 业务状态，不等同本地后台账号启停状态
 	UpdatedAt        string // 更新时间
+	ExternalName     string // 来源部门名称，用于查看来源树
 }
 
 // adminIdentityOrgUnitColumns holds the columns for the table admin_identity_org_unit.
@@ -41,6 +42,7 @@ var adminIdentityOrgUnitColumns = AdminIdentityOrgUnitColumns{
 	DeptId:           "dept_id",
 	Status:           "status",
 	UpdatedAt:        "updated_at",
+	ExternalName:     "external_name",
 }
 
 // NewAdminIdentityOrgUnitDao creates and returns a new DAO object for table data access.

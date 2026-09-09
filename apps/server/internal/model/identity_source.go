@@ -33,6 +33,8 @@ type IdentitySourceItem struct {
 	BoundUsers         int         `json:"boundUsers"`
 }
 type IdentityQuery struct {
+	DeptId   int64  `json:"deptId,string"`
+	Pending  bool   `json:"pending"`
 	Page     int    `json:"page"`
 	PageSize int    `json:"pageSize"`
 	Keyword  string `json:"keyword"`
@@ -46,6 +48,7 @@ type IdentityPublicProvider struct {
 	Kind string `json:"kind"`
 }
 type IdentityAccount struct {
+	EmployeeId    int64       `json:"employeeId,string"`
 	Email         string      `json:"email,omitempty"`
 	Phone         string      `json:"phone,omitempty"`
 	DepartmentIDs []string    `json:"departmentIds,omitempty"`
@@ -59,6 +62,36 @@ type IdentityAccount struct {
 	Reason        string      `json:"reason"`
 	VerifiedAt    *gtime.Time `json:"verifiedAt"`
 	ValidUntil    *gtime.Time `json:"validUntil"`
+}
+
+type EmployeeDepartment struct {
+	IdentityId     int64  `json:"identityId,string"`
+	SourceId       int64  `json:"sourceId,string"`
+	SourceName     string `json:"sourceName"`
+	ExternalDeptId string `json:"externalDeptId"`
+	DeptId         int64  `json:"deptId,string"`
+	DeptName       string `json:"deptName"`
+	Status         string `json:"status"`
+}
+type EmployeeItem struct {
+	Id                int64                `json:"id,string"`
+	Version           int64                `json:"version"`
+	PrimaryIdentityId int64                `json:"primaryIdentityId,string"`
+	PrimaryDeptId     int64                `json:"primaryDeptId,string"`
+	PrimaryMode       string               `json:"primaryMode"`
+	Username          string               `json:"username"`
+	DisplayName       string               `json:"displayName"`
+	SourceName        string               `json:"sourceName"`
+	EmploymentStatus  string               `json:"employmentStatus"`
+	UserIds           []string             `json:"userIds"`
+	Departments       []EmployeeDepartment `json:"departments"`
+}
+type IdentityOrgUnit struct {
+	ExternalId       string `json:"externalId"`
+	ParentExternalId string `json:"parentExternalId"`
+	ExternalName     string `json:"externalName"`
+	DeptId           int64  `json:"deptId,string"`
+	Status           string `json:"status"`
 }
 type IdentitySyncRun struct {
 	Id            int64          `json:"id,string"`

@@ -1,6 +1,11 @@
 package service
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+
+	"vogo/internal/security/directory"
+)
 
 // Even a same-tenant restore must not re-enable old login assertions or queued sync work.
 func prepareIdentityRestore(tables map[string]json.RawMessage) error {
@@ -35,5 +40,55 @@ func prepareIdentityRestore(tables map[string]json.RawMessage) error {
 		}
 		tables[table] = encoded
 	}
+	return nil
+}
+
+// Configuration is decrypted before references are rewritten and re-encrypted for
+// the restored tenant afterwards. Never retain old-tenant department identifiers.
+func (r *tenantRestoreRewriter) rewriteIdentityOrganization(table string, row map[string]interface{}) error {
+	if table != "admin_identity_source" {
+		return nil
+	}
+	settings := restoreJSONObject(row["settings"])
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	var cfg directory.Config
+	if err = json.Unmarshal(raw, &cfg); err != nil {
+		return err
+	}
+	cfg.Kind, _ = row["kind"].(string)
+	if err = cfg.ValidateOrganization(); err != nil {
+		return err
+	}
+	if cfg.LoginOnly() {
+		return nil
+	}
+	org := restoreJSONObject(settings["organization"])
+	rewrite := func(m map[string]interface{}, key string) error {
+		value := m[key]
+		if isZeroRestoreRef(value) {
+			return nil
+		}
+		next, ok := r.lookupReference("admin_dept", value)
+		if !ok {
+			return fmt.Errorf("organization mapping references missing department")
+		}
+		m[key] = strconvIdentity(restoreInt64(next))
+		return nil
+	}
+	if err := rewrite(org, "rootDeptId"); err != nil {
+		return err
+	}
+	if mappings, ok := org["mappings"].([]interface{}); ok {
+		for _, raw := range mappings {
+			if err := rewrite(restoreJSONObject(raw), "deptId"); err != nil {
+				return err
+			}
+		}
+	}
+	settings["organization"] = org
+	row["settings"] = settings
 	return nil
 }

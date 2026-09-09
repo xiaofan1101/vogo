@@ -25,6 +25,8 @@ var tenantScopeSchemaPattern = regexp.MustCompile(`^tenant_[a-z0-9_]+$`)
 var tenantScopedTables = []string{
 	"admin_identity_source",
 	"admin_external_identity",
+	"admin_employee",
+	"admin_employee_department",
 	"admin_identity_org_unit",
 	"admin_identity_mapping",
 	"admin_identity_role_grant",

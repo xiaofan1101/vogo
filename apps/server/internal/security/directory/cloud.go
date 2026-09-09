@@ -148,10 +148,21 @@ func (p *cloudProvider) ding(ctx context.Context, path string, input object) (ob
 
 func larkUser(v object) User {
 	status := obj(v["status"])
-	return User{ID: str(v["open_id"]), Username: str(v["user_id"]), Name: str(v["name"]), Email: str(v["enterprise_email"]), Phone: str(v["mobile"]), ProfileFields: cloudProfileFields(v, "enterprise_email"), Active: truth(status["is_activated"]) && !truth(status["is_resigned"]) && !truth(status["is_frozen"]) && !truth(status["is_exited"]), DepartmentIDs: stringsOf(v["department_ids"])}
+	primary := ""
+	for _, item := range array(v["orders"]) {
+		order := obj(item)
+		if truth(order["is_primary_dept"]) {
+			if primary != "" && primary != str(order["department_id"]) {
+				primary = "!conflicting-primary"
+				break
+			}
+			primary = str(order["department_id"])
+		}
+	}
+	return User{PrimaryDepartmentID: primary, ID: str(v["open_id"]), Username: str(v["user_id"]), Name: str(v["name"]), Email: str(v["enterprise_email"]), Phone: str(v["mobile"]), ProfileFields: cloudProfileFields(v, "enterprise_email"), Active: truth(status["is_activated"]) && !truth(status["is_resigned"]) && !truth(status["is_frozen"]) && !truth(status["is_exited"]), DepartmentIDs: stringsOf(v["department_ids"])}
 }
 func wecomUser(v object) User {
-	return User{ID: str(v["userid"]), Username: str(v["userid"]), Name: str(v["name"]), Email: str(v["biz_mail"]), Phone: str(v["mobile"]), ProfileFields: cloudProfileFields(v, "biz_mail"), Active: integer(v["status"]) == 1, DepartmentIDs: stringsOf(v["department"])}
+	return User{PrimaryDepartmentID: str(v["main_department"]), ID: str(v["userid"]), Username: str(v["userid"]), Name: str(v["name"]), Email: str(v["biz_mail"]), Phone: str(v["mobile"]), ProfileFields: cloudProfileFields(v, "biz_mail"), Active: integer(v["status"]) == 1, DepartmentIDs: stringsOf(v["department"])}
 }
 func dingUser(v object) User {
 	return User{ID: str(v["userid"]), Username: str(v["userid"]), Name: str(v["name"]), Email: str(v["org_email"]), Phone: str(v["mobile"]), ProfileFields: cloudProfileFields(v, "org_email"), Active: truth(v["active"]), DepartmentIDs: stringsOf(v["dept_id_list"])}
@@ -509,6 +520,8 @@ func (p *cloudProvider) Snapshot(ctx context.Context) (Snapshot, error) {
 		for _, id := range u.DepartmentIDs {
 			if _, ok := depts[id]; ok {
 				ids = append(ids, id)
+			} else {
+				u.UnresolvedDepartmentIDs = append(u.UnresolvedDepartmentIDs, id)
 			}
 		}
 		u.DepartmentIDs = ids

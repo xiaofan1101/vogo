@@ -75,7 +75,7 @@ func identitySnapshot(ctx context.Context, row entity.AdminIdentitySyncRun) (dir
 func identityRowsTx(ctx context.Context, tx gdb.TX, source entity.AdminIdentitySource) ([]entity.AdminExternalIdentity, []entity.AdminIdentityOrgUnit, error) {
 	var users []entity.AdminExternalIdentity
 	var orgs []entity.AdminIdentityOrgUnit
-	err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: source.TenantId, SourceId: source.Id}).Fields("id,source_id,external_id,user_id,username,display_name,status,source_version").Order("id").Limit(directory.MaxObjects + 1).Scan(&users)
+	err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: source.TenantId, SourceId: source.Id}).Fields("id,source_id,external_id,user_id,username,display_name,status,source_version,employee_id").Order("id").Limit(directory.MaxObjects + 1).Scan(&users)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -211,6 +211,9 @@ func (s *sIdentitySource) Apply(ctx context.Context, runID int64) error {
 	return Tenant().WithTenantContext(ctx, bizctx.TenantID(ctx), func(ctx context.Context, tx gdb.TX) error { return applyIdentityRunTx(ctx, tx, runID, false) })
 }
 func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled bool) error {
+	if err := lockEmployeeDirectoryTx(ctx, tx); err != nil {
+		return err
+	}
 	tenant := bizctx.TenantID(ctx)
 	var run entity.AdminIdentitySyncRun
 	if err := dao.AdminIdentitySyncRun.Ctx(ctx).TX(tx).Where(do.AdminIdentitySyncRun{TenantId: tenant, Id: runID, Status: "ready"}).Fields("id,tenant_id,source_id,source_version,snapshot,created_at").LockUpdate().Scan(&run); err != nil {
@@ -254,7 +257,12 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 	if scheduled && (len(snap.Users) == 0 || active > 0 && revoked*100 > active*source.MaxRevokePercent) {
 		return identityError("撤销数量超过阈值，请检查目录权限后人工确认同步预览")
 	}
-	orgMap, err := applyIdentityDepartmentsTx(ctx, tx, &source, snap, orgs)
+	var orgMap map[string]int64
+	if cfg.Organization.Mapped() {
+		orgMap, err = applyMappedOrganizationTx(ctx, tx, &source, cfg, snap, orgs)
+	} else {
+		orgMap, err = applyIdentityDepartmentsTx(ctx, tx, &source, snap, orgs)
+	}
 	if err != nil {
 		return err
 	}
@@ -271,7 +279,13 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 		}
 	}
 	for _, old := range users {
-		if !seen[old.ExternalId] && old.Status != "revoked" {
+		if !seen[old.ExternalId] {
+			if err = markEmployeeMissingTx(ctx, tx, old); err != nil {
+				return err
+			}
+			if old.Status == "revoked" {
+				continue
+			}
 			if err = revokeIdentityTx(ctx, tx, tenant, old, "missing", "完整目录中已不存在"); err != nil {
 				return err
 			}
@@ -285,6 +299,15 @@ func applyIdentityRunTx(ctx context.Context, tx gdb.TX, runID int64, scheduled b
 func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.AdminIdentitySource, snap directory.Snapshot, existing []entity.AdminIdentityOrgUnit) (map[string]int64, error) {
 	tenant := source.TenantId
 	actor := bizctx.UserID(ctx)
+	if source.RootDeptId > 0 {
+		owner, e := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: source.RootDeptId}).Fields("identity_source_id").Value()
+		if e != nil {
+			return nil, e
+		}
+		if owner.Int64() != source.Id {
+			source.RootDeptId = 0
+		}
+	}
 	if source.RootDeptId == 0 {
 		source.RootDeptId = utility.GenID()
 		if err := identityOne(dao.AdminDept.Ctx(ctx).TX(tx).Data(do.AdminDept{Id: source.RootDeptId, TenantId: tenant, Name: source.Name, Pid: 0, Level: 1, TreePath: "0/", Status: 1, IdentitySourceId: source.Id, CreatedBy: actor}).Insert()); err != nil {
@@ -315,6 +338,15 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 	for _, d := range snap.OrderedDepartments() {
 		old, exists := known[d.ID]
 		id := old.DeptId
+		if exists {
+			owner, e := dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: id}).Fields("identity_source_id").Value()
+			if e != nil {
+				return nil, e
+			}
+			if id == 0 || owner.Int64() != source.Id {
+				id = utility.GenID()
+			}
+		}
 		if !exists {
 			id = utility.GenID()
 		}
@@ -328,7 +360,7 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 			values.Status = 2
 			orgStatus = "disabled"
 		}
-		if exists {
+		if exists && id == old.DeptId {
 			err = identityOne(dao.AdminDept.Ctx(ctx).TX(tx).Where(do.AdminDept{TenantId: tenant, Id: id, IdentitySourceId: source.Id}).Data(values).Update())
 		} else {
 			values.Id = id
@@ -341,9 +373,9 @@ func applyIdentityDepartmentsTx(ctx context.Context, tx gdb.TX, source *entity.A
 			return nil, err
 		}
 		if exists {
-			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: tenant, Id: old.Id, SourceId: source.Id}).Data(do.AdminIdentityOrgUnit{ParentExternalId: d.ParentID, Status: orgStatus}).Update())
+			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Where(do.AdminIdentityOrgUnit{TenantId: tenant, Id: old.Id, SourceId: source.Id}).Data(do.AdminIdentityOrgUnit{ParentExternalId: d.ParentID, ExternalName: d.Name, DeptId: id, Status: orgStatus}).Update())
 		} else {
-			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: d.ID, ParentExternalId: d.ParentID, DeptId: id, Status: orgStatus}).Insert())
+			err = identityOne(dao.AdminIdentityOrgUnit.Ctx(ctx).TX(tx).Data(do.AdminIdentityOrgUnit{Id: utility.GenID(), TenantId: tenant, SourceId: source.Id, ExternalId: d.ID, ParentExternalId: d.ParentID, ExternalName: d.Name, DeptId: id, Status: orgStatus}).Insert())
 		}
 		if err != nil {
 			return nil, err
@@ -381,8 +413,8 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	if err := u.Validate(); err != nil {
 		return 0, err
 	}
-	if (directory.Config{Kind: source.Kind}).DataOnly() {
-		return applyHREmployeeTx(ctx, tx, source, u)
+	if err := lockEmployeeDirectoryTx(ctx, tx); err != nil {
+		return 0, err
 	}
 	validUntil := time.Now().Add(time.Duration(source.StaleSeconds) * time.Second)
 	if u.SessionNotOnOrAfter > 0 {
@@ -396,9 +428,17 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 	}
 	tenant := source.TenantId
 	var old entity.AdminExternalIdentity
-	err := identityOptional(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: source.Id, ExternalId: u.ID}).Fields("id,source_id,user_id,status,username").LockUpdate().Scan(&old))
+	err := identityOptional(dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, SourceId: source.Id, ExternalId: u.ID}).Fields("id,source_id,user_id,status,username,employee_id").LockUpdate().Scan(&old))
 	if err != nil {
 		return 0, err
+	}
+	if !(directory.Config{Kind: source.Kind}).LoginOnly() {
+		if err = persistDirectoryEmployeeTx(ctx, tx, source, &old, u, orgMap); err != nil {
+			return 0, err
+		}
+		if (directory.Config{Kind: source.Kind}).DataOnly() {
+			return 0, nil
+		}
 	}
 	if old.Status == "revoked" || old.Status == "conflict" {
 		return 0, nil
@@ -437,6 +477,16 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			previousRoles = append(previousRoles, r.Int64())
 		}
 	}
+	if old.EmployeeId > 0 && old.UserId == 0 {
+		count, e := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: old.EmployeeId}).WhereNotNull("user_id").Count()
+		if e != nil {
+			return 0, e
+		}
+		if count > 0 {
+			create = false
+		}
+	}
+	newAccount := false
 	if old.UserId == 0 && create && len(nextRoles) > 0 {
 		count, err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Username: u.Username}).Count()
 		if err != nil {
@@ -455,9 +505,18 @@ func applyIdentityUserTx(ctx context.Context, tx gdb.TX, source entity.AdminIden
 			return 0, err
 		}
 		old.UserId = account.Id
+		newAccount = true
 	}
 	if old.UserId > 0 {
-		dept := directory.PrimaryDepartment(u.DepartmentIDs, account.DeptId, orgMap, source.RootDeptId)
+		// Existing authorization departments are managed explicitly; multi-membership never expands scope.
+		dept := account.DeptId
+		if newAccount {
+			value, e := dao.AdminEmployee.Ctx(ctx).TX(tx).Where(do.AdminEmployee{TenantId: tenant, Id: old.EmployeeId, MergedIntoId: 0}).Fields("primary_dept_id").Value()
+			if e != nil {
+				return 0, e
+			}
+			dept = value.Int64()
+		}
 		if cfg.LoginOnly() {
 			dept = account.DeptId
 		}

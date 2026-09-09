@@ -147,6 +147,7 @@ func TestIdentityHRSourceSettingsAndPublicLoginPostgres(t *testing.T) {
 	withDeletedDataFixture(t, func(ctx context.Context, tx gdb.TX, f deletedDataFixture) error {
 		ctx = bizctx.WithValues(ctx, bizctx.Values{Host: "localhost:8888"})
 		in := model.IdentitySourceInput{Name: "北森", Kind: "beisen", Status: 1, SyncInterval: 300, StaleSeconds: 600, MaxRevokePercent: 20, Config: directory.Config{AppID: "app-key", Secret: "secret-value", DirectorySecret: "second-secret", RootIDs: []string{"100"}}}
+		in.Config.Organization = &directory.OrganizationConfig{Mode: "independent", Mappings: []directory.OrganizationMapping{}}
 		id, err := IdentitySource().Save(ctx, in)
 		if err != nil {
 			return err

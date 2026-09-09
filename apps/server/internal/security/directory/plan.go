@@ -59,20 +59,3 @@ func (u User) sameGroup(a, b string) bool {
 	}
 	return false
 }
-
-// Keep the existing primary department when possible; otherwise choose a stable ID.
-func PrimaryDepartment(ids []string, existing int64, mapping map[string]int64, root int64) int64 {
-	sorted := append([]string(nil), ids...)
-	sort.Strings(sorted)
-	for _, id := range sorted {
-		if mapping[id] > 0 && mapping[id] == existing {
-			return existing
-		}
-	}
-	for _, id := range sorted {
-		if mapping[id] > 0 {
-			return mapping[id]
-		}
-	}
-	return root
-}

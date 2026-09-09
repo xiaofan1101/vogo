@@ -154,6 +154,7 @@ func (s *sIdentitySource) processIdentitySync(ctx context.Context) error {
 				return err
 			}
 		}
+		annotateOrganizationPlan(snap, cfg, items)
 		encrypted, err := identityJSON(ctx, tenant, run.Id, identitySnapshotPurpose, snap)
 		if err != nil {
 			return err

@@ -101,7 +101,9 @@ var tenantBackupPublicArrayTables = []string{
 
 var tenantRestoreReferenceColumns = map[string]map[string]string{
 	"admin_identity_source":     {"root_dept_id": "admin_dept"},
-	"admin_external_identity":   {"source_id": "admin_identity_source", "user_id": "admin_user"},
+	"admin_external_identity":   {"source_id": "admin_identity_source", "user_id": "admin_user", "employee_id": "admin_employee"},
+	"admin_employee":            {"primary_identity_id": "admin_external_identity", "primary_dept_id": "admin_dept", "merged_into_id": "admin_employee"},
+	"admin_employee_department": {"employee_id": "admin_employee", "identity_id": "admin_external_identity", "dept_id": "admin_dept"},
 	"admin_identity_org_unit":   {"source_id": "admin_identity_source", "dept_id": "admin_dept"},
 	"admin_identity_mapping":    {"source_id": "admin_identity_source", "role_id": "admin_role"},
 	"admin_identity_role_grant": {"source_id": "admin_identity_source", "identity_id": "admin_external_identity", "mapping_id": "admin_identity_mapping", "user_id": "admin_user", "role_id": "admin_role"},
@@ -1164,6 +1166,9 @@ func (r *tenantRestoreRewriter) rewriteReferences(table string, rows []map[strin
 				return fmt.Errorf("restore %s.%s references missing %s row %v", table, column, refTable, value)
 			}
 			row[column] = newValue
+		}
+		if err := r.rewriteIdentityOrganization(table, row); err != nil {
+			return err
 		}
 		if err := r.rewriteFlowConfig(table, row); err != nil {
 			return err

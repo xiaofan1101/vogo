@@ -20,4 +20,5 @@ type AdminIdentityOrgUnit struct {
 	DeptId           any         // 同租户生成部门的强关系，源部门失联只标记缺失，业务部门保留历史
 	Status           any         // 业务状态，不等同本地后台账号启停状态
 	UpdatedAt        *gtime.Time // 更新时间
+	ExternalName     any         // 来源部门名称，用于查看来源树
 }

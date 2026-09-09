@@ -195,6 +195,9 @@ func completeIdentityLogin(ctx context.Context, source entity.AdminIdentitySourc
 	var username string
 	var externalID int64
 	err := Tenant().WithTenantContext(ctx, source.TenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockEmployeeDirectoryTx(ctx, tx); err != nil {
+			return err
+		}
 		current, err := sourceTx(ctx, tx, source.Id, true)
 		if err != nil {
 			return err
@@ -265,11 +268,11 @@ func (s *sIdentitySource) Accounts(ctx context.Context, q model.IdentityQuery) (
 		}
 		page, size := identityPage(q)
 		var rows []entity.AdminExternalIdentity
-		if err = query.Fields("id,source_id,user_id,external_id,username,display_name,status,reason,verified_at,valid_until,snapshot").OrderDesc("id").Page(page, size).Scan(&rows); err != nil {
+		if err = query.Fields("id,source_id,user_id,external_id,username,display_name,status,reason,verified_at,valid_until,snapshot,employee_id").OrderDesc("id").Page(page, size).Scan(&rows); err != nil {
 			return err
 		}
 		for _, row := range rows {
-			item := model.IdentityAccount{Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil}
+			item := model.IdentityAccount{EmployeeId: row.EmployeeId, Id: row.Id, SourceId: row.SourceId, UserId: row.UserId, ExternalId: row.ExternalId, Username: row.Username, DisplayName: row.DisplayName, Status: row.Status, Reason: row.Reason, VerifiedAt: row.VerifiedAt, ValidUntil: row.ValidUntil}
 			if (directory.Config{Kind: source.Kind}).DataOnly() {
 				if err = employeeFields(ctx, row, &item); err != nil {
 					return err
@@ -287,8 +290,11 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 	}
 	tenant := bizctx.TenantID(ctx)
 	return Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		if err := lockEmployeeDirectoryTx(ctx, tx); err != nil {
+			return err
+		}
 		var row entity.AdminExternalIdentity
-		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("id,source_id,user_id,status").LockUpdate().Scan(&row); err != nil {
+		if err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, Id: identityID}).Fields("id,source_id,user_id,status,employee_id").LockUpdate().Scan(&row); err != nil {
 			return err
 		}
 		if row.Id == 0 {
@@ -306,6 +312,15 @@ func (s *sIdentitySource) Bind(ctx context.Context, identityID, userID int64) er
 		}
 		if row.UserId > 0 && row.UserId != userID {
 			return identityError("该身份已关联账号，只能重新授权原账号；如需更换账号请先处理原账号")
+		}
+		if row.EmployeeId > 0 {
+			n, err := dao.AdminExternalIdentity.Ctx(ctx).TX(tx).Where(do.AdminExternalIdentity{TenantId: tenant, EmployeeId: row.EmployeeId}).WhereNotNull("user_id").WhereNot("user_id", userID).Count()
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return identityError("该员工已有其他后台账号，请先处理原账号绑定")
+			}
 		}
 		var user entity.AdminUser
 		if err := dao.AdminUser.Ctx(ctx).TX(tx).Where(do.AdminUser{TenantId: tenant, Id: userID}).Fields("id,identity_source_id,username").LockUpdate().Scan(&user); err != nil {

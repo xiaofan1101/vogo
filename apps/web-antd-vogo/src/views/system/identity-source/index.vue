@@ -29,7 +29,9 @@ import { getUserListApi } from '#/api/system/user';
 import BusinessDataView from '#/components/business-data-view.vue';
 import { $t } from '#/locales';
 
+import DirectoryEmployees from '../dept/employees.vue';
 import FederationFields from './federation-fields.vue';
+import OrganizationFields from './organization-fields.vue';
 import {
   dataOnly,
   enterpriseKinds,
@@ -55,6 +57,7 @@ const busy = ref(false);
 const keyword = ref('');
 const paging = reactive({ current: 1, pageSize: 20, total: 0 });
 const drawer = ref(false);
+const organizationFields = ref<InstanceType<typeof OrganizationFields>>();
 const tab = ref('base');
 const form = ref<IdentitySource>();
 const isLoginOnly = computed(() => loginOnly(form.value?.kind));
@@ -151,6 +154,7 @@ function initial(): IdentitySource {
     maxRevokePercent: 20,
     mappings: [],
     config: {
+      organization: { mode: 'independent', rootDeptId: '0', mappings: [] },
       rootIds: [],
       allowedGroups: [],
       flavor: 'ad',
@@ -178,6 +182,7 @@ function switchKind(value: IdentityKind) {
   form.value.kind = value;
   form.value.config = { ...initial().config, kind: value };
   if (loginOnly(value)) {
+    delete form.value.config.organization;
     form.value.config.federation = {
       authorizationUrl: '',
       tokenUrl: '',
@@ -227,7 +232,7 @@ function switchFlavor(value: string) {
   );
 }
 async function save() {
-  if (!form.value) return;
+  if (!form.value || (organizationFields.value && !organizationFields.value.validate())) return;
   busy.value = true;
   try {
     const data = await saveIdentitySourceApi(form.value);
@@ -642,6 +647,23 @@ onBeforeUnmount(() => {
               />
             </a-form-item>
           </a-form>
+        </a-tab-pane>
+        <a-tab-pane v-if="!isLoginOnly" key="organization" :tab="t('organization.title')">
+          <OrganizationFields
+            ref="organizationFields"
+            v-model="form.config"
+            :disabled="!can('mapping') || !can('manage')"
+            :source-id="form.id"
+            :kind="form.kind"
+            :key="`${form.id}:${form.kind}`"
+          />
+        </a-tab-pane>
+        <a-tab-pane
+          v-if="!isLoginOnly && form.id !== '0'"
+          key="employees"
+          :tab="t('employees.title')"
+        >
+          <DirectoryEmployees :source-id="form.id" />
         </a-tab-pane>
         <a-tab-pane key="mapping" :tab="t(isDataOnly ? 'syncSettings' : 'mapping')">
           <a-form layout="vertical" :disabled="!can('mapping') || !can('manage')">

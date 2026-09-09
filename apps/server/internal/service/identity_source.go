@@ -102,6 +102,9 @@ func sourceConfig(ctx context.Context, s entity.AdminIdentitySource) (directory.
 		err = json.Unmarshal(bytes, &cfg)
 	}
 	cfg.Kind = s.Kind
+	if err == nil {
+		err = cfg.ValidateOrganization()
+	}
 	return cfg, err
 }
 func identityJSON(ctx context.Context, tenant string, id int64, purpose string, value any) (*gjson.Json, error) {
@@ -235,6 +238,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 	id := in.Id
 	err := Tenant().WithTenantContext(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
 		var previous entity.AdminIdentitySource
+		var previousOrganization *directory.OrganizationConfig
 		if id > 0 {
 			var err error
 			previous, err = sourceTx(ctx, tx, id, true)
@@ -248,6 +252,7 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			if err != nil {
 				return err
 			}
+			previousOrganization = old.Organization
 			if in.Kind == "saml" && in.Config.Federation != nil && old.Federation != nil {
 				if in.Config.AppID == "" {
 					in.Config.AppID = old.AppID
@@ -276,6 +281,14 @@ func (s *sIdentitySource) Save(ctx context.Context, in model.IdentitySourceInput
 			id = utility.GenID()
 		}
 		in.Config.Kind = in.Kind
+		if !sameOrganizationConfig(previousOrganization, in.Config.Organization) {
+			if err := requireOrganizationManager(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if err := validateOrganizationTx(ctx, tx, id, in.Config); err != nil {
+			return err
+		}
 		if in.Kind == "saml" && in.Config.AppID == "" {
 			in.Config.AppID = "urn:vogo:saml:" + tenant + ":" + strconvIdentity(id)
 		}

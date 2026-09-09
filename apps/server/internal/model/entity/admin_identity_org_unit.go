@@ -18,4 +18,5 @@ type AdminIdentityOrgUnit struct {
 	DeptId           int64       `json:"dept_id"            orm:"dept_id"            description:"同租户生成部门的强关系，源部门失联只标记缺失，业务部门保留历史"`
 	Status           string      `json:"status"             orm:"status"             description:"业务状态，不等同本地后台账号启停状态"`
 	UpdatedAt        *gtime.Time `json:"updated_at"         orm:"updated_at"         description:"更新时间"`
+	ExternalName     string      `json:"external_name"      orm:"external_name"      description:"来源部门名称，用于查看来源树"`
 }

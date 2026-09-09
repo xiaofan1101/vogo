@@ -225,6 +225,15 @@ func (s *sDept) Delete(ctx context.Context, ids []int64) error {
 			if err := validateDeletedDataReferences(ctx, tx, "admin_dept", id, true); err != nil {
 				return err
 			}
+			for _, table := range []string{"admin_identity_org_unit", "admin_employee_department"} {
+				n, err := tx.Model(table).Where("tenant_id", tenantID).Where("dept_id", id).Where("status", "active").Count()
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					return identityError("部门仍有来源映射或有效任职，请先调整归属后再删除")
+				}
+			}
 			batchID := utility.GenID()
 			if err := softDeletePermissionRelationsTx(ctx, tx, tenantID, "admin_dept", id, actor, batchID); err != nil {
 				return err

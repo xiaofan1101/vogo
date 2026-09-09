@@ -25,7 +25,7 @@ import (
 )
 
 func enterpriseConfig(kind string) Config {
-	return Config{Kind: kind, AppID: "client", Secret: "secret", CorpID: "directory", AgentID: "departments", RedirectURL: "https://vogo.example/auth/identity-callback"}
+	return Config{Kind: kind, Organization: &OrganizationConfig{Mode: "independent", Mappings: []OrganizationMapping{}}, AppID: "client", Secret: "secret", CorpID: "directory", AgentID: "departments", RedirectURL: "https://vogo.example/auth/identity-callback"}
 }
 
 var enterpriseKeyOnce sync.Once

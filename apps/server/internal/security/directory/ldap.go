@@ -140,7 +140,7 @@ func searchLDAP(ctx context.Context, c *ldap.Conn, base, filter string, attrs []
 func (p *ldapProvider) attrs() []string {
 	var attrs []string
 	seen := map[string]bool{}
-	for _, attr := range []string{p.cfg.IDAttr, p.cfg.LoginAttr, p.cfg.NameAttr, p.cfg.EmailAttr, p.cfg.PhoneAttr, "memberOf", "userAccountControl", "accountExpires", p.cfg.DisabledAttr} {
+	for _, attr := range []string{p.cfg.IDAttr, p.cfg.LoginAttr, p.cfg.NameAttr, p.cfg.EmailAttr, p.cfg.PhoneAttr, "memberOf", "userAccountControl", "accountExpires", p.cfg.DisabledAttr, p.cfg.DepartmentAttribute} {
 		if attr != "" && !seen[attr] {
 			attrs = append(attrs, attr)
 			seen[attr] = true
@@ -158,7 +158,7 @@ func ldapID(e *ldap.Entry, attr string) string {
 	return e.GetAttributeValue(attr)
 }
 func (p *ldapProvider) entryUser(ctx context.Context, c *ldap.Conn, e *ldap.Entry) (User, error) {
-	u := User{ID: ldapID(e, p.cfg.IDAttr), Username: e.GetAttributeValue(p.cfg.LoginAttr), Name: e.GetAttributeValue(p.cfg.NameAttr), Email: e.GetAttributeValue(p.cfg.EmailAttr), Phone: e.GetAttributeValue(p.cfg.PhoneAttr), DN: e.DN, Active: true, Groups: e.GetAttributeValues("memberOf")}
+	u := User{DepartmentValues: e.GetAttributeValues(p.cfg.DepartmentAttribute), ID: ldapID(e, p.cfg.IDAttr), Username: e.GetAttributeValue(p.cfg.LoginAttr), Name: e.GetAttributeValue(p.cfg.NameAttr), Email: e.GetAttributeValue(p.cfg.EmailAttr), Phone: e.GetAttributeValue(p.cfg.PhoneAttr), DN: e.DN, Active: true, Groups: e.GetAttributeValues("memberOf")}
 	u.ProfileFields = map[string]bool{}
 	for field, attr := range map[string]string{"name": p.cfg.NameAttr, "email": p.cfg.EmailAttr, "phone": p.cfg.PhoneAttr} {
 		for _, item := range e.Attributes {
@@ -289,7 +289,7 @@ func (p *ldapProvider) Snapshot(ctx context.Context) (Snapshot, error) {
 		if err != nil {
 			return Snapshot{}, err
 		}
-		assignLDAPDepartment(&u, mapping)
+		p.assignDepartment(&u, mapping)
 		out.Users = append(out.Users, u)
 	}
 	return out, out.Validate()
@@ -316,7 +316,7 @@ func (p *ldapProvider) find(ctx context.Context, filter string) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
-	assignLDAPDepartment(&u, mapping)
+	p.assignDepartment(&u, mapping)
 	return u, nil
 }
 func (p *ldapProvider) User(ctx context.Context, id string) (User, error) {
@@ -368,4 +368,16 @@ func (p *ldapProvider) Authenticate(ctx context.Context, username, password stri
 }
 func (p *ldapProvider) Exchange(context.Context, string) (User, error) {
 	return User{}, errors.New("LDAP 使用企业账号密码登录")
+}
+
+func (p *ldapProvider) assignDepartment(u *User, mapping map[string]string) {
+	if p.cfg.DepartmentAttribute == "" {
+		assignLDAPDepartment(u, mapping)
+		return
+	}
+	visible := map[string]bool{}
+	for _, id := range mapping {
+		visible[id] = true
+	}
+	AssignDepartmentAttribute(u, p.cfg, visible)
 }

@@ -117,7 +117,20 @@ type IdentityFederationConfig struct {
 	Fields           IdentityFederationFields `json:"fields"`
 	SAML             IdentitySAMLConfig       `json:"saml"`
 }
+type IdentityOrganizationMapping struct {
+	ExternalID string `json:"externalId"`
+	DeptID     int64  `json:"deptId,string"`
+}
+type IdentityOrganizationConfig struct {
+	Mode       string                        `json:"mode"`
+	RootDeptID int64                         `json:"rootDeptId,string"`
+	Mappings   []IdentityOrganizationMapping `json:"mappings"`
+}
 type IdentityConnectionConfig struct {
+	Organization        *IdentityOrganizationConfig `json:"organization,omitempty" dc:"目录身份源必填，纯登录身份源不使用"`
+	DepartmentAttribute string                      `json:"departmentAttribute"`
+	DepartmentValues    map[string]string           `json:"departmentValues,omitempty"`
+
 	Federation *IdentityFederationConfig `json:"federation,omitempty"`
 
 	Kind            string   `json:"kind"`
@@ -179,6 +192,8 @@ type IdentitySourceItem struct {
 	BoundUsers         int         `json:"boundUsers"`
 }
 type IdentityQuery struct {
+	DeptId   int64  `json:"deptId,string"`
+	Pending  bool   `json:"pending"`
 	Page     int    `json:"page"`
 	PageSize int    `json:"pageSize"`
 	Keyword  string `json:"keyword"`
@@ -187,6 +202,7 @@ type IdentityQuery struct {
 	Status   string `json:"status"`
 }
 type IdentityAccount struct {
+	EmployeeId    int64       `json:"employeeId,string"`
 	Email         string      `json:"email,omitempty"`
 	Phone         string      `json:"phone,omitempty"`
 	DepartmentIDs []string    `json:"departmentIds,omitempty"`

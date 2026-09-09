@@ -18,36 +18,39 @@ var ErrIncomplete = errors.New("组织目录读取不完整，未应用本次同
 const MaxObjects = 20000
 
 type Config struct {
-	Federation      *FederationConfig `json:"federation,omitempty"`
-	Kind            string            `json:"kind"`
-	AppID           string            `json:"appId"`
-	Secret          string            `json:"secret"`
-	CorpID          string            `json:"corpId"`
-	AgentID         string            `json:"agentId"`
-	RedirectURL     string            `json:"redirectUrl"`
-	IssuerURL       string            `json:"issuerUrl"`
-	DirectoryAppID  string            `json:"directoryAppId"`
-	DirectorySecret string            `json:"directorySecret"`
-	DirectoryUser   string            `json:"directoryUser"`
-	LDAPURL         string            `json:"ldapUrl"`
-	TLSMode         string            `json:"tlsMode"`
-	CAPEM           string            `json:"caPem"`
-	BindDN          string            `json:"bindDn"`
-	UserBase        string            `json:"userBase"`
-	UserFilter      string            `json:"userFilter"`
-	UserQuery       string            `json:"userQuery"`
-	DeptBase        string            `json:"deptBase"`
-	GroupBase       string            `json:"groupBase"`
-	Flavor          string            `json:"flavor"`
-	IDAttr          string            `json:"idAttr"`
-	LoginAttr       string            `json:"loginAttr"`
-	NameAttr        string            `json:"nameAttr"`
-	EmailAttr       string            `json:"emailAttr"`
-	PhoneAttr       string            `json:"phoneAttr"`
-	DisabledAttr    string            `json:"disabledAttr"`
-	DisabledValue   string            `json:"disabledValue"`
-	RootIDs         []string          `json:"rootIds"`
-	AllowedGroups   []string          `json:"allowedGroups"`
+	Organization        *OrganizationConfig `json:"organization,omitempty"`
+	DepartmentAttribute string              `json:"departmentAttribute"`
+	DepartmentValues    map[string]string   `json:"departmentValues,omitempty"`
+	Federation          *FederationConfig   `json:"federation,omitempty"`
+	Kind                string              `json:"kind"`
+	AppID               string              `json:"appId"`
+	Secret              string              `json:"secret"`
+	CorpID              string              `json:"corpId"`
+	AgentID             string              `json:"agentId"`
+	RedirectURL         string              `json:"redirectUrl"`
+	IssuerURL           string              `json:"issuerUrl"`
+	DirectoryAppID      string              `json:"directoryAppId"`
+	DirectorySecret     string              `json:"directorySecret"`
+	DirectoryUser       string              `json:"directoryUser"`
+	LDAPURL             string              `json:"ldapUrl"`
+	TLSMode             string              `json:"tlsMode"`
+	CAPEM               string              `json:"caPem"`
+	BindDN              string              `json:"bindDn"`
+	UserBase            string              `json:"userBase"`
+	UserFilter          string              `json:"userFilter"`
+	UserQuery           string              `json:"userQuery"`
+	DeptBase            string              `json:"deptBase"`
+	GroupBase           string              `json:"groupBase"`
+	Flavor              string              `json:"flavor"`
+	IDAttr              string              `json:"idAttr"`
+	LoginAttr           string              `json:"loginAttr"`
+	NameAttr            string              `json:"nameAttr"`
+	EmailAttr           string              `json:"emailAttr"`
+	PhoneAttr           string              `json:"phoneAttr"`
+	DisabledAttr        string              `json:"disabledAttr"`
+	DisabledValue       string              `json:"disabledValue"`
+	RootIDs             []string            `json:"rootIds"`
+	AllowedGroups       []string            `json:"allowedGroups"`
 }
 
 type Department struct {
@@ -58,17 +61,20 @@ type Department struct {
 	Disabled bool   `json:"disabled,omitempty"`
 }
 type User struct {
-	SessionNotOnOrAfter int64           `json:"sessionNotOnOrAfter,omitempty"`
-	ID                  string          `json:"id"`
-	Username            string          `json:"username"`
-	Name                string          `json:"name"`
-	Email               string          `json:"email"`
-	Phone               string          `json:"phone"`
-	DN                  string          `json:"dn,omitempty"`
-	Active              bool            `json:"active"`
-	DepartmentIDs       []string        `json:"departmentIds"`
-	Groups              []string        `json:"groups"`
-	ProfileFields       map[string]bool `json:"profileFields,omitempty"`
+	PrimaryDepartmentID     string          `json:"primaryDepartmentId,omitempty"`
+	UnresolvedDepartmentIDs []string        `json:"unresolvedDepartmentIds,omitempty"`
+	DepartmentValues        []string        `json:"departmentValues,omitempty"`
+	SessionNotOnOrAfter     int64           `json:"sessionNotOnOrAfter,omitempty"`
+	ID                      string          `json:"id"`
+	Username                string          `json:"username"`
+	Name                    string          `json:"name"`
+	Email                   string          `json:"email"`
+	Phone                   string          `json:"phone"`
+	DN                      string          `json:"dn,omitempty"`
+	Active                  bool            `json:"active"`
+	DepartmentIDs           []string        `json:"departmentIds"`
+	Groups                  []string        `json:"groups"`
+	ProfileFields           map[string]bool `json:"profileFields,omitempty"`
 }
 type Snapshot struct {
 	Departments []Department `json:"departments"`
@@ -96,6 +102,21 @@ func New(cfg Config) (Provider, error) {
 }
 
 func (c Config) Validate() error {
+	if len(c.DepartmentValues) > 2000 {
+		return errors.New("LDAP 部门映射数量超过上限")
+	}
+	for value, id := range c.DepartmentValues {
+		if value == "" || id == "" || len(value) > 450 || len(id) > 512 {
+			return errors.New("LDAP 部门映射值或部门 ID 无效")
+		}
+	}
+	if c.Kind == "ldap" && c.DepartmentAttribute != "" && c.DeptBase == "" {
+		return errors.New("属性归属模式仍需配置部门查询范围，用于读取稳定部门 ID")
+	}
+
+	if err := c.ValidateOrganization(); err != nil {
+		return err
+	}
 	switch c.Kind {
 	case "oauth2", "oidc", "saml":
 		return c.validateFederation()
@@ -116,7 +137,7 @@ func (c Config) Validate() error {
 			return errors.New("登录过滤器必须包含一个 {username} 占位符")
 		}
 		attribute := regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9;-]*$`)
-		for _, name := range []string{c.IDAttr, c.LoginAttr, c.NameAttr, c.EmailAttr, c.PhoneAttr, c.DisabledAttr} {
+		for _, name := range []string{c.IDAttr, c.LoginAttr, c.NameAttr, c.EmailAttr, c.PhoneAttr, c.DisabledAttr, c.DepartmentAttribute} {
 			if name != "" && !attribute.MatchString(name) {
 				return errors.New("目录属性名无效")
 			}
@@ -222,6 +243,14 @@ func (s Snapshot) Validate() error {
 }
 
 func (u User) Validate() error {
+	if len(u.DepartmentIDs)+len(u.UnresolvedDepartmentIDs) > 2000 || len(u.PrimaryDepartmentID) > 512 {
+		return ErrIncomplete
+	}
+	for _, id := range append(append([]string{}, u.DepartmentIDs...), u.UnresolvedDepartmentIDs...) {
+		if id == "" || len(id) > 512 {
+			return ErrIncomplete
+		}
+	}
 	if u.ID == "" || u.Username == "" || len(u.ID) > 512 || len([]rune(u.Username)) > 64 || len([]rune(u.Name)) > 64 || len([]rune(u.Email)) > 128 || len([]rune(u.Phone)) > 20 {
 		return ErrIncomplete
 	}

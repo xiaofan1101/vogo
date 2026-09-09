@@ -17,6 +17,7 @@ import { type ListFilterValues, resetListFilters } from '#/utils/list-filters';
 import { filterListTree } from '#/utils/list-filters';
 
 import DeptEdit from './edit.vue';
+import DirectoryEmployees from './employees.vue';
 import DepartmentMembers from './members.vue';
 
 defineOptions({ name: 'DeptManagement' });
@@ -29,7 +30,11 @@ const dataSource = ref<DeptApi.Item[]>([]);
 const editOpen = ref(false);
 const editRecord = ref<DeptApi.Item | undefined>();
 
-const selectedKeys = ref<string[]>([]);
+const ALL_ORGANIZATIONS = 'all-organizations';
+const selectedKeys = ref<string[]>([ALL_ORGANIZATIONS]);
+const treeData = computed(() => [
+  { id: ALL_ORGANIZATIONS, name: $t('identity.organization.all'), children: filteredList.value },
+]);
 const expandedKeys = ref<string[]>([]);
 const initialPid = ref('0');
 function flatten(nodes: DeptApi.Item[]): DeptApi.Item[] {
@@ -48,9 +53,11 @@ async function loadData() {
   loading.value = true;
   try {
     dataSource.value = await getDeptListApi();
-    if (!expandedKeys.value.length) expandedKeys.value = dataSource.value.map((n) => n.id);
+    if (!expandedKeys.value.length)
+      expandedKeys.value = [ALL_ORGANIZATIONS, ...dataSource.value.map((n) => n.id)];
     if (
       selectedKeys.value.length &&
+      selectedKeys.value[0] !== ALL_ORGANIZATIONS &&
       !flatten(dataSource.value).some((n) => n.id === selectedKeys.value[0])
     )
       selectedKeys.value = [];
@@ -180,7 +187,7 @@ useFieldAccess('system:dept');
           <a-tree
             v-model:selected-keys="selectedKeys"
             v-model:expanded-keys="expandedKeys"
-            :tree-data="filteredList"
+            :tree-data="treeData"
             :field-names="{ key: 'id', title: 'name', children: 'children' }"
             block-node
           >
@@ -190,7 +197,7 @@ useFieldAccess('system:dept');
                 <a-tag v-if="!manual(node)" class="ml-2" color="blue">
                   {{ $t('identity.synced') }}
                 </a-tag>
-                <span v-else class="organization-node-actions">
+                <span v-else-if="node.id !== ALL_ORGANIZATIONS" class="organization-node-actions">
                   <a-button
                     v-access:code="'system:dept:edit'"
                     type="text"
@@ -209,7 +216,7 @@ useFieldAccess('system:dept');
       <section class="organization-members">
         <div class="organization-heading">
           <div>
-            <h3>{{ selected?.name || $t('identity.allAccounts') }}</h3>
+            <h3>{{ selected?.name || $t('identity.organization.all') }}</h3>
             <p v-if="selected">{{ selected.leader }} {{ selected.phone }} {{ selected.email }}</p>
             <a-tag v-if="selected && !manual(selected)" color="blue">
               {{ $t('identity.sourceOwned') }}
@@ -240,7 +247,14 @@ useFieldAccess('system:dept');
             {{ selected.updatedAt }}
           </a-descriptions-item>
         </a-descriptions>
-        <DepartmentMembers :dept-id="selected?.id" />
+        <a-tabs default-active-key="employees">
+          <a-tab-pane key="employees" :tab="$t('identity.employees.title')">
+            <DirectoryEmployees :dept-id="selected?.id" />
+          </a-tab-pane>
+          <a-tab-pane key="accounts" :tab="$t('identity.employees.backendAccounts')">
+            <DepartmentMembers :dept-id="selected?.id" />
+          </a-tab-pane>
+        </a-tabs>
       </section>
       <DeptEdit
         v-model:open="editOpen"

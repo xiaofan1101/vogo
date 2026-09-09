@@ -37,6 +37,7 @@ func TestLDAPSLoginTrustPasswordAndStableIdentity(t *testing.T) {
 	}()
 	t.Setenv("VOGO_IDENTITY_LDAP_ALLOWED_ADDRS", listener.Addr().String())
 	cfg := Config{Kind: "ldap", LDAPURL: "ldaps://" + listener.Addr().String(), Flavor: "openldap", CAPEM: ca, BindDN: "cn=reader,dc=example", Secret: "reader-password", UserBase: "dc=example", UserFilter: "(uid={username})", IDAttr: "entryUUID", LoginAttr: "uid", NameAttr: "cn", DisabledAttr: "employeeStatus", DisabledValue: "disabled"}
+	cfg.Organization = &OrganizationConfig{Mode: "independent", Mappings: []OrganizationMapping{}}
 	p := newLDAP(cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()

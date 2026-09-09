@@ -487,7 +487,6 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 		t.AssertNil(err)
 		t.Assert(sqlFiles, []string{
 			"../../manifest/sql/migrations/20260907_role_api_permissions.sql",
-			"../../manifest/sql/migrations/20260908_enterprise_identity.sql",
 			"../../manifest/sql/migrations/20260908_export_task_menu_title.sql",
 			"../../manifest/sql/migrations/20260908_flow_center.sql",
 			"../../manifest/sql/migrations/20260908_member_auth.sql",
@@ -496,8 +495,6 @@ func TestCurrentInitSQLAndExplicitRoleMigrationAreSeparate(t *testing.T) {
 			"../../manifest/sql/migrations/20260908_notification_center.sql",
 			"../../manifest/sql/migrations/20260908_notification_channels_expand.sql",
 			"../../manifest/sql/migrations/20260908_open_api_management.sql",
-			"../../manifest/sql/migrations/20260909_enterprise_identity_providers.sql",
-			"../../manifest/sql/migrations/20260909_generic_federation.sql",
 			"../../manifest/sql/migrations/20260909_member_login_menu_titles.sql",
 			"../../manifest/sql/migrations/20260909_member_sms_rules.sql",
 			"../../manifest/sql/public.sql",

@@ -133,7 +133,7 @@ func TestIdentitySyncApplyVersionAndLocalAccountCreationPostgres(t *testing.T) {
 	withDeletedDataFixture(t, func(ctx context.Context, tx gdb.TX, f deletedDataFixture) error {
 		tenant := bizctx.TenantID(ctx)
 		sourceID, runID := utility.GenID(), utility.GenID()
-		cfg := directory.Config{Kind: "ldap", AllowedGroups: []string{"dept:team"}}
+		cfg := directory.Config{Kind: "ldap", Organization: &directory.OrganizationConfig{Mode: "independent", Mappings: []directory.OrganizationMapping{}}, AllowedGroups: []string{"dept:team"}}
 		settings, err := identityJSON(ctx, tenant, sourceID, identityConfigPurpose, cfg)
 		if err != nil {
 			return err

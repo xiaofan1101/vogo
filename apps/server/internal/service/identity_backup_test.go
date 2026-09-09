@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"vogo/internal/security/directory"
 	"vogo/internal/security/jobpayload"
 )
 
@@ -38,6 +39,35 @@ func TestIdentityRestoreNeverReactivatesAuthority(t *testing.T) {
 	}
 }
 
+func TestIdentityOrganizationRestoreRewritesNestedDepartmentIDs(t *testing.T) {
+	r := newTenantRestoreRewriter("old", "new", func() int64 { return 900 })
+	r.idMaps["admin_dept"] = map[string]interface{}{"11": int64(111), "12": int64(112)}
+	row := map[string]interface{}{"kind": "ldap", "settings": map[string]interface{}{"organization": map[string]interface{}{"mode": "mapped", "rootDeptId": "11", "mappings": []interface{}{map[string]interface{}{"externalId": "upstream-stable", "deptId": "12"}}}}}
+	if err := r.rewriteIdentityOrganization("admin_identity_source", row); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(row["settings"])
+	var cfg directory.Config
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal("restored config no longer decodes", err)
+	}
+	if cfg.Organization.RootDeptID != 111 || cfg.Organization.Mappings[0].DeptID != 112 || cfg.Organization.Mappings[0].ExternalID != "upstream-stable" {
+		t.Fatal("cross-tenant organization mapping retained", string(raw))
+	}
+}
+
+func TestIdentityOrganizationRestoreRequiresCurrentConfiguration(t *testing.T) {
+	r := newTenantRestoreRewriter("source", "target", func() int64 { return 900 })
+	row := map[string]interface{}{"kind": "ldap", "settings": map[string]interface{}{}}
+	if err := r.rewriteIdentityOrganization("admin_identity_source", row); err == nil {
+		t.Fatal("restore silently accepted directory configuration without organization")
+	}
+	row["kind"] = "oidc"
+	if err := r.rewriteIdentityOrganization("admin_identity_source", row); err != nil {
+		t.Fatal("login-only source unexpectedly requires an organization", err)
+	}
+}
+
 func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	t.Setenv("VOGO_JOB_CENTER_AES_KEY", strings.Repeat("h", 32))
 	key, err := jobpayload.Key(context.Background())
@@ -48,7 +78,7 @@ func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal([]map[string]any{{"id": 1, "tenant_id": "old", "external_id": "employee", "user_id": nil, "snapshot": payload}, {"id": 2, "tenant_id": "old", "external_id": "legacy", "snapshot": map[string]any{}}})
+	raw, err := json.Marshal([]map[string]any{{"id": 1, "tenant_id": "old", "external_id": "employee", "user_id": nil, "snapshot": payload}, {"id": 2, "tenant_id": "old", "external_id": "login-only", "snapshot": map[string]any{}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +105,6 @@ func TestIdentityEmployeeRestoreRekeysWithoutCreatingLogin(t *testing.T) {
 		t.Fatal("old tenant can decrypt restored employee")
 	}
 	if len(restoreJSONObject(rows[1]["snapshot"])) != 0 {
-		t.Fatal("legacy login identity unexpectedly gained an HR profile")
+		t.Fatal("login-only identity unexpectedly gained an employee profile")
 	}
 }

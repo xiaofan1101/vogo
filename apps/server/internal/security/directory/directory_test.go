@@ -40,23 +40,14 @@ func TestConfigRejectsUnsafeConnectionAndLoginFilter(t *testing.T) {
 		{Kind: "ldap", LDAPURL: "ldaps://directory.example.com", UserBase: "dc=example,dc=com", UserFilter: "(uid=*)"},
 		{Kind: "feishu", RedirectURL: "https://evil.example.com/callback#token"},
 	} {
+		cfg.Organization = &OrganizationConfig{Mode: "independent", Mappings: []OrganizationMapping{}}
 		if cfg.Validate() == nil {
 			t.Fatal("unsafe config accepted")
 		}
 	}
 }
 
-func TestPrimaryDepartmentDoesNotExpandScopeAndSurvivesOrderChange(t *testing.T) {
-	mapping := map[string]int64{"b": 2, "a": 1}
-	if PrimaryDepartment([]string{"b", "a"}, 2, mapping, 99) != 2 {
-		t.Fatal("current primary department was lost")
-	}
-	if PrimaryDepartment([]string{"b", "a"}, 0, mapping, 99) != 1 {
-		t.Fatal("primary must be deterministic")
-	}
-	if PrimaryDepartment([]string{"unknown"}, 0, mapping, 99) != 99 {
-		t.Fatal("unknown departments must not expand visibility")
-	}
+func TestDepartmentAdmissionRemainsSourceScoped(t *testing.T) {
 	u := User{ID: "id", Active: true, DepartmentIDs: []string{"a"}}
 	if !u.Eligible(Config{AllowedGroups: []string{"dept:a"}}) || u.Eligible(Config{AllowedGroups: []string{"dept:b"}}) {
 		t.Fatal("department admission mismatch")

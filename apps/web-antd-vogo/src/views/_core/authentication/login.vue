@@ -109,42 +109,45 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="providers.length" class="mb-6">
-    <a-select
-      v-model:value="providerId"
-      style="width: 100%"
-      :aria-label="$t('identity.loginMethod')"
-      :options="[
-        { value: 'local', label: $t('identity.localLogin') },
-        ...providers.map((p) => ({ value: p.id, label: p.name })),
-      ]"
+  <!-- A single root inherits the authentication layout's width and transition attributes. -->
+  <div>
+    <div v-if="providers.length" class="mb-6">
+      <a-select
+        v-model:value="providerId"
+        style="width: 100%"
+        :aria-label="$t('identity.loginMethod')"
+        :options="[
+          { value: 'local', label: $t('identity.localLogin') },
+          ...providers.map((p) => ({ value: p.id, label: p.name })),
+        ]"
+      />
+    </div>
+    <template
+      v-if="providerId !== 'local' && providers.find((p) => p.id === providerId)?.kind !== 'ldap'"
+    >
+      <h2 class="mb-6 text-xl font-semibold">{{ $t('identity.enterpriseLogin') }}</h2>
+      <a-button
+        type="primary"
+        size="large"
+        block
+        :loading="redirecting"
+        @click="enterpriseRedirect"
+      >
+        {{ $t('identity.continueLogin') }}
+      </a-button>
+    </template>
+    <AuthenticationLogin
+      v-else
+      :form-schema="formSchema"
+      :loading="authStore.loginLoading"
+      :show-code-login="false"
+      :show-forget-password="false"
+      :show-qrcode-login="false"
+      :show-register="false"
+      :show-remember-me="rememberAccountEnabled"
+      :show-third-party-login="false"
+      :title="localizedSystemName"
+      @submit="handleLogin"
     />
   </div>
-  <template
-    v-if="providerId !== 'local' && providers.find((p) => p.id === providerId)?.kind !== 'ldap'"
-    >
-<h2 class="mb-6 text-xl font-semibold">{{ $t('identity.enterpriseLogin') }}</h2>
-    <a-button
-      type="primary"
-      size="large"
-      block
-      :loading="redirecting"
-      @click="enterpriseRedirect"
-      >
-{{ $t('identity.continueLogin') }}
-</a-button>
-</template>
-  <AuthenticationLogin
-    v-else
-    :form-schema="formSchema"
-    :loading="authStore.loginLoading"
-    :show-code-login="false"
-    :show-forget-password="false"
-    :show-qrcode-login="false"
-    :show-register="false"
-    :show-remember-me="rememberAccountEnabled"
-    :show-third-party-login="false"
-    :title="localizedSystemName"
-    @submit="handleLogin"
-  />
 </template>

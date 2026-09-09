@@ -800,8 +800,14 @@ func (s *sMember) Delete(ctx context.Context, ids []int64) error {
 	tenantId := tenantIdFromContext(ctx)
 	userId := userIdFromContext(ctx)
 	err = Tenant().WithTenantContext(ctx, tenantId, func(ctx context.Context, tx gdb.TX) error {
+		if err := memberAuthLockTx(ctx, tx, tenantId); err != nil {
+			return err
+		}
 		for _, id := range ids {
 			if err := checkCreatorDataScopeAccessTx(ctx, tx, "tenant_member", "m", id); err != nil {
+				return err
+			}
+			if err := memberDeleteCredentialsTx(ctx, tx, tenantId, id); err != nil {
 				return err
 			}
 			if err := bumpMemberSessionVersionTx(ctx, tx, tenantId, id); err != nil {
@@ -884,7 +890,7 @@ func (s *sMember) ResetPassword(ctx context.Context, id int64, password string) 
 		}
 		_, err := dao.TenantMember.Ctx(ctx).TX(tx).
 			Where(do.TenantMember{Id: id, TenantId: tenantId}).
-			Data(do.TenantMember{Password: hash, UpdatedBy: userIdFromContext(ctx)}).
+			Data(do.TenantMember{Password: hash, LocalLoginEnabled: true, UpdatedBy: userIdFromContext(ctx)}).
 			Update()
 		if err != nil {
 			return err
@@ -1247,12 +1253,13 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	}
 	username := normalizeMemberIdentity(input.Username)
 	var member struct {
-		Id       int64  `json:"id"`
-		UserId   string `json:"user_id"`
-		Username string `json:"username"`
-		Password string `json:"password"`
-		Nickname string `json:"nickname"`
-		Status   int    `json:"status"`
+		Id                int64  `json:"id"`
+		UserId            string `json:"user_id"`
+		Username          string `json:"username"`
+		Password          string `json:"password"`
+		LocalLoginEnabled bool   `json:"local_login_enabled"`
+		Nickname          string `json:"nickname"`
+		Status            int    `json:"status"`
 	}
 	defer func() {
 		success := err == nil
@@ -1264,13 +1271,13 @@ func (s *sMember) PortalLogin(ctx context.Context, input *model.MemberPortalLogi
 	var sessionVersion int64
 	err = Tenant().WithTenantContext(ctx, site.TenantId, func(ctx context.Context, tx gdb.TX) error {
 		if err := dao.TenantMember.Ctx(ctx).TX(tx).
-			Fields("id, user_id, username, password, nickname, status").
+			Fields("id, user_id, username, password, nickname, status, local_login_enabled").
 			Where(do.TenantMember{TenantId: site.TenantId, Username: username}).
 			LockUpdate().
 			Scan(&member); err != nil && !isNoRowsError(err) {
 			return err
 		}
-		if member.Id == 0 || bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.Password)) != nil {
+		if member.Id == 0 || !member.LocalLoginEnabled || bcrypt.CompareHashAndPassword([]byte(member.Password), []byte(input.Password)) != nil {
 			return gerror.NewCode(gcode.New(consts.CodePasswordWrong, "", nil), "账号或密码错误")
 		}
 		if member.Status != consts.StatusEnabled {

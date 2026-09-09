@@ -37,4 +37,5 @@ type TenantMember struct {
 	UpdatedAt          *gtime.Time `json:"updated_at"           orm:"updated_at"           description:""`
 	DeletedAt          *gtime.Time `json:"deleted_at"           orm:"deleted_at"           description:""`
 	AvatarAttachmentId int64       `json:"avatar_attachment_id" orm:"avatar_attachment_id" description:"会员头像附件ID"`
+	LocalLoginEnabled  bool        `json:"local_login_enabled"  orm:"local_login_enabled"  description:"仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭"`
 }

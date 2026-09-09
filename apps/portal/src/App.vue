@@ -33,8 +33,10 @@ import {
   updateProfileApi,
 } from './api';
 import { copy, interpolate } from './copy';
-
+import MemberAuthPanel from './MemberAuthPanel.vue';
 defineOptions({ name: 'PortalApp' });
+const memberHasLocalPassword = ref(false);
+import { logoutApi } from './member-auth';
 
 type MemberTab = 'balance' | 'checkin' | 'notices' | 'points' | 'profile' | 'security';
 
@@ -177,10 +179,18 @@ async function handleAuth() {
   }
 }
 
-function logout() {
+function clearMember() {
   localStorage.removeItem('portalToken');
   member.value = undefined;
   memberMenus.value = [];
+}
+
+async function logout() {
+  try {
+    await logoutApi();
+  } finally {
+    clearMember();
+  }
 }
 
 async function saveProfile() {
@@ -192,7 +202,7 @@ async function saveProfile() {
 async function changePassword() {
   if (!passwordForm.oldPassword || !passwordForm.newPassword) return;
   await changePasswordApi(passwordForm);
-  logout();
+  clearMember();
   setFeedback(copy.passwordChanged);
 }
 
@@ -513,7 +523,11 @@ onMounted(loadData);
               <div v-html="noticeHtml"></div>
             </article>
           </div>
-          <form v-else class="security-form" @submit.prevent="changePassword">
+          <form
+            v-else-if="memberHasLocalPassword"
+            class="security-form"
+            @submit.prevent="changePassword"
+          >
             <label>{{ copy.oldPassword
               }}<input v-model="passwordForm.oldPassword" type="password" /></label><label>{{ copy.newPassword
               }}<input v-model="passwordForm.newPassword" type="password" /></label><button class="primary-btn" type="submit">{{ copy.changePassword }}</button>
@@ -553,6 +567,13 @@ onMounted(loadData);
           {{ authLoading ? copy.process : authMode === 'login' ? copy.login : copy.register }}
         </button>
       </div>
+      <MemberAuthPanel
+        v-if="!member || memberTab === 'security'"
+        :authenticated="!!member"
+        @signed-in="loadMemberData"
+        @credentials-changed="clearMember"
+        @security-loaded="memberHasLocalPassword = $event"
+      />
     </section>
 
     <footer>{{ home?.site?.name || 'Vogo' }} © 2026</footer>

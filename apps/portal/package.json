@@ -10,7 +10,9 @@
     "typecheck": "vue-tsc --noEmit --skipLibCheck"
   },
   "dependencies": {
+    "@types/qrcode": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
+    "qrcode": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vue": "catalog:",

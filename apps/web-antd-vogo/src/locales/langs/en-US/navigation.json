@@ -52,7 +52,7 @@
   "TenantMemberList": "Members",
   "TenantMemberLevel": "Member Levels",
   "TenantMemberPointsLog": "Points History",
-  "TenantMemberLoginLog": "Member Login Logs",
+  "TenantMemberLoginLog": "Login Logs",
   "Content": "Content Management",
   "CmsCategory": "Content Categories",
   "CmsArticle": "Articles",
@@ -332,5 +332,7 @@
   "NotificationTemplates": "General templates",
   "NotificationTemplateCenter": "Message templates",
   "NotificationDeliveryCenter": "Delivery history",
-  "IdentitySourceManagement": "Identity sources"
+  "IdentitySourceManagement": "Identity sources",
+  "MemberAuth": "Login Configuration",
+  "PlatformMemberOAuthApps": "Login Apps"
 }

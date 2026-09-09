@@ -15,7 +15,7 @@ import (
 	"vogo/internal/model/do"
 )
 
-var protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:"}
+var protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:", "platform:member-oauth-app:"}
 
 func isProtectedPlatformAuthCode(tenantId, authCode string) bool {
 	if tenantId == "default" || authCode == "" {

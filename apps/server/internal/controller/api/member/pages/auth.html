@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>会员安全登录 / Secure member sign-in</title>
+<style nonce="{{.Nonce}}">body{font:16px/1.65 system-ui,sans-serif;background:#f3f5f9;color:#17223c;margin:0;padding:32px 18px}main{max-width:460px;margin:8vh auto;padding:32px;background:white;border-radius:20px;box-shadow:0 12px 50px #1b305012}h1{font-size:24px}p{overflow-wrap:anywhere}.code{font:600 32px monospace;letter-spacing:6px}button{font:inherit;padding:12px 18px;background:#295fe8;color:#fff;border:0;border-radius:10px;cursor:pointer;width:100%}button:disabled{opacity:.55}.muted{color:#617086;font-size:14px}</style></head>
+<body><main><h1>会员安全登录</h1><p class="muted">Secure member sign-in</p>
+{{if eq .Mode "error"}}<p role="alert">{{.Message}}</p>{{else}}
+{{if ne .Mode "alipay"}}<p>目标网站 / Website<br><strong>{{.Origin}}</strong></p><p>目标设备 / Device<br>{{.Device}}</p><p class="code">{{.DisplayCode}}</p><p>请核对电脑上的网站与校验码。仅批准您本人刚刚发起的登录。</p><p class="muted">Match the site and code on your computer. Approve only a sign-in you initiated.</p>{{end}}
+<button id="continue">{{if eq .Mode "confirm"}}确认登录这台电脑 / Approve this computer{{else}}继续支付宝授权 / Continue with Alipay{{end}}</button><p id="status" role="status" aria-live="polite"></p>
+{{end}}
+</main>
+{{if eq .Mode "alipay"}}<script nonce="{{.Nonce}}" src="https://gw.alipayobjects.com/as/g/h5-lib/alipayjsapi/3.1.1/alipayjsapi.min.js"></script>{{end}}
+<script nonce="{{.Nonce}}">
+const mode={{.Mode}},ticket={{.Ticket}},appId={{.AppID}};
+history.replaceState(null,'',location.pathname);
+const button=document.getElementById('continue'),status=document.getElementById('status');
+const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function post(path,body){const r=await fetch('/api/v1/member/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});const v=await r.json();if(!r.ok||v.code!==0)throw Error('授权失败或已过期，请回到原网站重试。 / Authorization failed or expired.');return v.data}
+if(button)button.addEventListener('click',async()=>{button.disabled=true;try{
+ if(mode==='scan'){
+  const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));sessionStorage.setItem('memberQRMobileProof',verifier);
+  const challenge=base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+  const r=await post('qr/mobile/start',{ticket,challenge});location.assign(r.entryUrl);
+ }else if(mode==='confirm'){
+  const verifier=sessionStorage.getItem('memberQRMobileProof');if(!verifier)throw Error('请在扫码时使用的浏览器中确认。 / Use the same scanning browser.');
+  await post('qr/approve',{ticket,verifier,confirm:true});sessionStorage.removeItem('memberQRMobileProof');status.textContent='已确认，请回到电脑完成登录。 / Approved. Return to your computer.';
+ }else if(mode==='alipay'){
+  if(!window.ap||!/AlipayClient/i.test(navigator.userAgent))throw Error('请在支付宝内打开此页面。 / Open this page in Alipay.');
+  const code=await new Promise((resolve,reject)=>window.ap.getAuthCode({appId,scopes:['auth_base'],showErrorTip:false},r=>r.authCode?resolve(r.authCode):reject(Error('您已取消授权或授权不可用。 / Authorization cancelled or unavailable.'))));
+  const r=await post('oauth/jsapi/code',{entry:ticket,code});location.assign(r.url);
+ }
+}catch(e){status.textContent=e instanceof Error?e.message:'授权失败 / Authorization failed';button.disabled=false}});
+</script></body></html>

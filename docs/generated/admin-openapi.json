@@ -9445,6 +9445,526 @@
       "admin.member.AuditInfo": {
         "$ref": "#/components/schemas/admin.common.AuditInfo"
       },
+      "admin.member.OAuthAvailableReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.member.OAuthConfigBody": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "clientId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "clientSecret": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "migrationDays": {
+            "format": "int32",
+            "maximum": 30,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "platform",
+              "custom",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "platformAppId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "primaryAppId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "privateKey": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "wechat_open",
+              "wechat_mp",
+              "qq",
+              "douyin",
+              "alipay",
+              "github",
+              "google",
+              "apple"
+            ],
+            "type": "string"
+          },
+          "publicKey": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "subjectType": {
+            "enum": [
+              "openid",
+              "open_id",
+              "user_id",
+              "sub",
+              "id"
+            ],
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthEmptyRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.member.OAuthGrantReq": {
+        "properties": {
+          "appId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "tenantId": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "tenantId"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthHealthReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.member.OAuthHealthRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthHealth"
+      },
+      "admin.member.OAuthListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.member.OAuthListRes": {
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object",
+              "x-go-type": "vogo/internal/model.MemberAuthConfigItem"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "admin.member.OAuthPlatformListReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.member.OAuthPlatformSaveReq": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "clientId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "clientSecret": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "migrationDays": {
+            "format": "int32",
+            "maximum": 30,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "platform",
+              "custom",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "platformAppId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "primaryAppId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "privateKey": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "wechat_open",
+              "wechat_mp",
+              "qq",
+              "douyin",
+              "alipay",
+              "github",
+              "google",
+              "apple"
+            ],
+            "type": "string"
+          },
+          "publicKey": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "subjectType": {
+            "enum": [
+              "openid",
+              "open_id",
+              "user_id",
+              "sub",
+              "id"
+            ],
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthRetryRevokeReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthSMSConfig": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "allowedPrefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "codeExpireMinutes": {
+            "description": "验证码有效期（分钟），1–30，默认5",
+            "format": "int32",
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "dayLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hourLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxAttempts": {
+            "description": "每条验证码最多验证次数，1–10，默认5",
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resendIntervalSeconds": {
+            "description": "同一手机号重发间隔（秒），30–300，默认60",
+            "format": "int32",
+            "maximum": 300,
+            "minimum": 30,
+            "type": "integer"
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "tenantDayLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "codeExpireMinutes",
+          "maxAttempts",
+          "resendIntervalSeconds"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthSMSConfigReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "admin.member.OAuthSMSConfigRes": {
+        "$ref": "#/components/schemas/admin.member.OAuthSMSConfig"
+      },
+      "admin.member.OAuthSMSSaveReq": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "allowedPrefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "codeExpireMinutes": {
+            "description": "验证码有效期（分钟），1–30，默认5",
+            "format": "int32",
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "dayLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hourLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxAttempts": {
+            "description": "每条验证码最多验证次数，1–10，默认5",
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resendIntervalSeconds": {
+            "description": "同一手机号重发间隔（秒），30–300，默认60",
+            "format": "int32",
+            "maximum": 300,
+            "minimum": 30,
+            "type": "integer"
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "tenantDayLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "codeExpireMinutes",
+          "maxAttempts",
+          "resendIntervalSeconds"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthSaveReq": {
+        "properties": {
+          "allowRegistration": {
+            "type": "boolean"
+          },
+          "clientId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "clientSecret": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "migrationDays": {
+            "format": "int32",
+            "maximum": 30,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "platform",
+              "custom",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "platformAppId": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "primaryAppId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "privateKey": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "wechat_open",
+              "wechat_mp",
+              "qq",
+              "douyin",
+              "alipay",
+              "github",
+              "google",
+              "apple"
+            ],
+            "type": "string"
+          },
+          "publicKey": {
+            "maxLength": 16384,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              1,
+              2
+            ],
+            "format": "int32",
+            "type": "integer"
+          },
+          "subjectType": {
+            "enum": [
+              "openid",
+              "open_id",
+              "user_id",
+              "sub",
+              "id"
+            ],
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "provider",
+          "status"
+        ],
+        "type": "object"
+      },
+      "admin.member.OAuthSaveRes": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "admin.member.TenantMemberAvatarUploadReq": {
         "properties": {
           "file": {
@@ -20754,6 +21274,406 @@
         },
         "type": "object"
       },
+      "api.member.v1.AlipayNotificationReq": {
+        "properties": {
+          "appRef": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scope": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appRef",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AppleNotificationReq": {
+        "properties": {
+          "appRef": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "payload": {
+            "maxLength": 32768,
+            "type": "string"
+          },
+          "scope": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appRef",
+          "payload",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthAppleCallbackReq": {
+        "properties": {
+          "appRef": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "code": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appRef",
+          "state"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthAppleCallbackRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthBindReq": {
+        "properties": {
+          "grant": {
+            "type": "string"
+          },
+          "newGrant": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant",
+          "newGrant",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthCallbackReq": {
+        "properties": {
+          "appRef": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "auth_code": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "entry": {
+            "maxLength": 43,
+            "type": "string"
+          },
+          "error": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "wechat_open",
+              "wechat_mp",
+              "qq",
+              "douyin",
+              "alipay",
+              "github",
+              "google"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appRef",
+          "provider"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthCallbackRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthCompleteBody": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthCompleteReq": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthCompleteRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthResult"
+      },
+      "api.member.v1.AuthEmptyRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthEntryReq": {
+        "properties": {
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthEntryRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthGrantRes": {
+        "properties": {
+          "grant": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.AuthJSAPIReq": {
+        "properties": {
+          "code": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "entry": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthJSAPIRes": {
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.member.v1.AuthLogoutReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthOptionsReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthOptionsRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthOptions"
+      },
+      "api.member.v1.AuthReauthReq": {
+        "properties": {
+          "action": {
+            "enum": [
+              "bind",
+              "unbind",
+              "bind_phone",
+              "change_phone",
+              "unbind_phone",
+              "set_password"
+            ],
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "password"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthRegisterReq": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthRegisterRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthResult"
+      },
+      "api.member.v1.AuthResumeReq": {
+        "properties": {
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthResumeRes": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthSecurityReq": {
+        "properties": {},
+        "type": "object"
+      },
+      "api.member.v1.AuthSecurityRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberSecurityInfo"
+      },
+      "api.member.v1.AuthSetPasswordReq": {
+        "properties": {
+          "grant": {
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant",
+          "password"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthStartReq": {
+        "properties": {
+          "action": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "challenge": {
+            "type": "string"
+          },
+          "providerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "purpose": {
+            "enum": [
+              "login",
+              "bind",
+              "reauth"
+            ],
+            "type": "string"
+          },
+          "scene": {
+            "enum": [
+              "web",
+              "provider_qr",
+              "in_app"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "providerId",
+          "purpose",
+          "scene"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.AuthStartRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthStartOutput"
+      },
+      "api.member.v1.AuthUnbindReq": {
+        "properties": {
+          "grant": {
+            "type": "string"
+          },
+          "identityId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grant",
+          "identityId"
+        ],
+        "type": "object"
+      },
       "api.member.v1.BalanceLogItem": {
         "properties": {
           "afterBalance": {
@@ -21007,6 +21927,74 @@
         },
         "type": "object"
       },
+      "api.member.v1.PhoneBindReq": {
+        "properties": {
+          "challengeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "grant": {
+            "type": "string"
+          },
+          "newGrant": {
+            "maxLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PhoneChangeBody": {
+        "properties": {
+          "challengeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "grant": {
+            "type": "string"
+          },
+          "newGrant": {
+            "maxLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PhoneChangeReq": {
+        "properties": {
+          "challengeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "grant": {
+            "type": "string"
+          },
+          "newGrant": {
+            "maxLength": 43,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.PhoneUnbindReq": {
+        "properties": {
+          "grant": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "type": "object"
+      },
       "api.member.v1.PointsLogItem": {
         "properties": {
           "balance": {
@@ -21064,6 +22052,302 @@
           }
         },
         "type": "object"
+      },
+      "api.member.v1.QRApproveReq": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRCancelReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRCompleteBody": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 43,
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRCompleteReq": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 43,
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRConfirmReq": {
+        "properties": {
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRMobileStartReq": {
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "ticket"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRRegisterReq": {
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 43,
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberQROutput"
+      },
+      "api.member.v1.QRScanReq": {
+        "properties": {
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRStartReq": {
+        "properties": {
+          "completionChallenge": {
+            "type": "string"
+          },
+          "deviceHint": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "pollChallenge": {
+            "type": "string"
+          },
+          "providerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completionChallenge",
+          "pollChallenge",
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.QRStatusReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.SMSRegisterReq": {
+        "properties": {
+          "challengeId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "grant": {
+            "type": "string"
+          },
+          "termsVersion": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challengeId",
+          "grant",
+          "termsVersion",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.SMSRegisterRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthResult"
+      },
+      "api.member.v1.SMSSendReq": {
+        "properties": {
+          "action": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "challenge": {
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "login",
+              "bind_phone",
+              "change_phone",
+              "reauth"
+            ],
+            "type": "string"
+          },
+          "requestId": {
+            "maxLength": 64,
+            "minLength": 16,
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "phone",
+          "purpose",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.SMSSendRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberSMSSendOutput"
+      },
+      "api.member.v1.SMSVerifyReq": {
+        "properties": {
+          "challengeId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "verifier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challengeId",
+          "code",
+          "verifier"
+        ],
+        "type": "object"
+      },
+      "api.member.v1.SMSVerifyRes": {
+        "additionalProperties": true,
+        "type": "object",
+        "x-go-type": "vogo/internal/model.MemberAuthResult"
       },
       "api.member.v1.UpdateProfileReq": {
         "properties": {
@@ -43438,6 +44722,694 @@
         "x-response-type": "TenantMemberNoticeStatusRes"
       }
     },
+    "/api/v1/admin/member/oauth/health": {
+      "get": {
+        "operationId": "OAuthHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthHealthRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:oauth-provider:list",
+        "x-request-type": "OAuthHealthReq",
+        "x-response-type": "OAuthHealthRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/platform/apps": {
+      "get": {
+        "operationId": "OAuthPlatformList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "platform:member-oauth-app:list",
+        "x-request-type": "OAuthPlatformListReq",
+        "x-response-type": "OAuthListRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/platform/apps/save": {
+      "post": {
+        "operationId": "OAuthPlatformSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.OAuthPlatformSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "platform:member-oauth-app:manage",
+        "x-request-type": "OAuthPlatformSaveReq",
+        "x-response-type": "OAuthSaveRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/platform/available": {
+      "get": {
+        "operationId": "OAuthAvailable",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:oauth-provider:list",
+        "x-request-type": "OAuthAvailableReq",
+        "x-response-type": "OAuthListRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/platform/grant": {
+      "post": {
+        "operationId": "OAuthGrant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.OAuthGrantReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "platform:member-oauth-app:grant",
+        "x-request-type": "OAuthGrantReq",
+        "x-response-type": "OAuthEmptyRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/providers": {
+      "get": {
+        "operationId": "OAuthList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthListRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:oauth-provider:list",
+        "x-request-type": "OAuthListReq",
+        "x-response-type": "OAuthListRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/providers/save": {
+      "post": {
+        "operationId": "OAuthSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.OAuthSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthSaveRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:oauth-provider:manage",
+        "x-request-type": "OAuthSaveReq",
+        "x-response-type": "OAuthSaveRes"
+      }
+    },
+    "/api/v1/admin/member/oauth/revoke/retry": {
+      "post": {
+        "operationId": "OAuthRetryRevoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.OAuthRetryRevokeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:oauth-provider:manage",
+        "x-request-type": "OAuthRetryRevokeReq",
+        "x-response-type": "OAuthEmptyRes"
+      }
+    },
     "/api/v1/admin/member/points-log/list": {
       "get": {
         "operationId": "TenantMemberPointsLogList",
@@ -43788,6 +45760,178 @@
         "x-permission": "member:tenant-member:reset-password",
         "x-request-type": "TenantMemberResetPasswordReq",
         "x-response-type": "TenantMemberResetPasswordRes"
+      }
+    },
+    "/api/v1/admin/member/sms-login/config": {
+      "get": {
+        "operationId": "OAuthSMSConfig",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthSMSConfigRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:sms-login:view",
+        "x-request-type": "OAuthSMSConfigReq",
+        "x-response-type": "OAuthSMSConfigRes"
+      }
+    },
+    "/api/v1/admin/member/sms-login/config/save": {
+      "post": {
+        "operationId": "OAuthSMSSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/admin.member.OAuthSMSSaveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/admin.member.OAuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "会员登录配置"
+        ],
+        "x-permission": "member:sms-login:manage",
+        "x-request-type": "OAuthSMSSaveReq",
+        "x-response-type": "OAuthEmptyRes"
       }
     },
     "/api/v1/admin/member/status": {
@@ -60838,6 +62982,62 @@
         "x-response-type": "TriggerRes"
       }
     },
+    "/api/v1/member/auth/options": {
+      "get": {
+        "operationId": "AuthOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthOptionsRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "查询当前网站可用登录方式",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthOptionsReq",
+        "x-response-type": "AuthOptionsRes"
+      }
+    },
     "/api/v1/member/balance/logs": {
       "get": {
         "operationId": "BalanceLogs",
@@ -61031,6 +63231,188 @@
         "x-response-type": "CheckinStatusRes"
       }
     },
+    "/api/v1/member/identities/bind/confirm": {
+      "post": {
+        "operationId": "AuthBind",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthBindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "确认绑定第三方账号",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthBindReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/identities/unbind": {
+      "post": {
+        "operationId": "AuthUnbind",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthUnbindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "解绑第三方账号",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthUnbindReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
     "/api/v1/member/login": {
       "post": {
         "operationId": "PortalMemberLogin",
@@ -61095,6 +63477,87 @@
         "x-permission": "public",
         "x-request-type": "PortalMemberLoginReq",
         "x-response-type": "PortalMemberLoginRes"
+      }
+    },
+    "/api/v1/member/logout": {
+      "post": {
+        "operationId": "AuthLogout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "退出当前服务端会员会话",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthLogoutReq",
+        "x-response-type": "AuthEmptyRes"
       }
     },
     "/api/v1/member/menus": {
@@ -61299,6 +63762,765 @@
         "x-response-type": "NoticeReadRes"
       }
     },
+    "/api/v1/member/oauth/callback/apple/{appRef}": {
+      "post": {
+        "operationId": "AuthAppleCallback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appRef",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthAppleCallbackReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "授权页面或授权错误提示"
+          },
+          "303": {
+            "description": "前往供应商授权页面或恢复原网站流程",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "Apple 表单回调",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthAppleCallbackReq",
+        "x-response-type": "AuthAppleCallbackRes"
+      }
+    },
+    "/api/v1/member/oauth/callback/{provider}/{appRef}": {
+      "get": {
+        "operationId": "AuthCallback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "wechat_open",
+                "wechat_mp",
+                "qq",
+                "douyin",
+                "alipay",
+                "github",
+                "google"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appRef",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "auth_code",
+            "required": false,
+            "schema": {
+              "maxLength": 8192,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "maxLength": 43,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "授权页面或授权错误提示"
+          },
+          "303": {
+            "description": "前往供应商授权页面或恢复原网站流程",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "会员第三方授权回调",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthCallbackReq",
+        "x-response-type": "AuthCallbackRes"
+      }
+    },
+    "/api/v1/member/oauth/complete": {
+      "post": {
+        "operationId": "AuthComplete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthCompleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "完成本浏览器的会员授权",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthCompleteReq",
+        "x-response-type": "AuthCompleteRes"
+      }
+    },
+    "/api/v1/member/oauth/entry": {
+      "get": {
+        "operationId": "AuthEntry",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticket",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "授权页面或授权错误提示"
+          },
+          "303": {
+            "description": "前往供应商授权页面或恢复原网站流程",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "中央登录域建立浏览器绑定",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthEntryReq",
+        "x-response-type": "AuthEntryRes"
+      }
+    },
+    "/api/v1/member/oauth/events/alipay/{appRef}/{scope}": {
+      "post": {
+        "operationId": "AlipayNotification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appRef",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "enum": [
+                    "success"
+                  ],
+                  "type": "string"
+                }
+              }
+            },
+            "description": "签名通知处理成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "支付宝签名授权取消通知",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AlipayNotificationReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/oauth/events/apple/{appRef}/{scope}": {
+      "post": {
+        "operationId": "AppleNotification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appRef",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AppleNotificationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "enum": [
+                    "success"
+                  ],
+                  "type": "string"
+                }
+              }
+            },
+            "description": "签名通知处理成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "Apple 签名账户通知",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AppleNotificationReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/oauth/jsapi/code": {
+      "post": {
+        "operationId": "AuthJSAPI",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthJSAPIReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthJSAPIRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "支付宝 H5 授权码交换",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthJSAPIReq",
+        "x-response-type": "AuthJSAPIRes"
+      }
+    },
+    "/api/v1/member/oauth/register/confirm": {
+      "post": {
+        "operationId": "AuthRegister",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthRegisterReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "确认首次第三方注册",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthRegisterReq",
+        "x-response-type": "AuthCompleteRes"
+      }
+    },
+    "/api/v1/member/oauth/resume": {
+      "get": {
+        "operationId": "AuthResume",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticket",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "授权页面或授权错误提示"
+          },
+          "303": {
+            "description": "前往供应商授权页面或恢复原网站流程",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "Apple 回调恢复浏览器绑定",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthResumeReq",
+        "x-response-type": "AuthResumeRes"
+      }
+    },
+    "/api/v1/member/oauth/start": {
+      "post": {
+        "operationId": "AuthStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthStartReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthStartRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "发起会员第三方授权",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthStartReq",
+        "x-response-type": "AuthStartRes"
+      }
+    },
     "/api/v1/member/password/change": {
       "post": {
         "operationId": "ChangePassword",
@@ -61363,6 +64585,370 @@
         "x-permission": "public",
         "x-request-type": "ChangePasswordReq",
         "x-response-type": "ChangePasswordRes"
+      }
+    },
+    "/api/v1/member/password/set": {
+      "post": {
+        "operationId": "AuthSetPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthSetPasswordReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "无本地密码会员设置密码",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthSetPasswordReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/phone/bind": {
+      "post": {
+        "operationId": "PhoneBind",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.PhoneBindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "绑定已验证登录手机号",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PhoneBindReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/phone/change": {
+      "post": {
+        "operationId": "PhoneChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.PhoneChangeReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "换绑已验证登录手机号",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PhoneChangeReq",
+        "x-response-type": "AuthEmptyRes"
+      }
+    },
+    "/api/v1/member/phone/unbind": {
+      "post": {
+        "operationId": "PhoneUnbind",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.PhoneUnbindReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthEmptyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "解绑登录手机号",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "PhoneUnbindReq",
+        "x-response-type": "AuthEmptyRes"
       }
     },
     "/api/v1/member/points/logs": {
@@ -61592,6 +65178,578 @@
         "x-response-type": "UpdateProfileRes"
       }
     },
+    "/api/v1/member/qr/approve": {
+      "post": {
+        "operationId": "QRApprove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.QRApproveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.QRRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "手机明确批准电脑登录",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRApproveReq",
+        "x-response-type": "QRRes"
+      }
+    },
+    "/api/v1/member/qr/cancel": {
+      "post": {
+        "operationId": "QRCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.QRCancelReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.QRRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "取消电脑扫码登录",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRCancelReq",
+        "x-response-type": "QRRes"
+      }
+    },
+    "/api/v1/member/qr/complete": {
+      "post": {
+        "operationId": "QRComplete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.QRCompleteReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "原电脑一次性完成扫码登录",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRCompleteReq",
+        "x-response-type": "AuthCompleteRes"
+      }
+    },
+    "/api/v1/member/qr/confirm": {
+      "get": {
+        "operationId": "QRConfirm",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticket",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "授权页面或授权错误提示"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "手机查看目标电脑并确认",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRConfirmReq",
+        "x-response-type": "AuthEntryRes"
+      }
+    },
+    "/api/v1/member/qr/mobile/start": {
+      "post": {
+        "operationId": "QRMobileStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.QRMobileStartReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthStartRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "扫码手机发起独立网页授权",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRMobileStartReq",
+        "x-response-type": "AuthStartRes"
+      }
+    },
+    "/api/v1/member/qr/register/confirm": {
+      "post": {
+        "operationId": "QRRegister",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.QRRegisterReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthCompleteRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "目标电脑确认首次扫码注册",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRRegisterReq",
+        "x-response-type": "AuthCompleteRes"
+      }
+    },
+    "/api/v1/member/qr/scan": {
+      "get": {
+        "operationId": "QRScan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticket",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "授权页面或授权错误提示"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "手机扫码入口",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRScanReq",
+        "x-response-type": "AuthEntryRes"
+      }
+    },
+    "/api/v1/member/qr/start": {
+      "post": {
+        "operationId": "QRStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.QRStartReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.QRRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "创建电脑扫码登录",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRStartReq",
+        "x-response-type": "QRRes"
+      }
+    },
+    "/api/v1/member/qr/status": {
+      "get": {
+        "operationId": "QRStatus",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.QRRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "电脑查询扫码状态",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "QRStatusReq",
+        "x-response-type": "QRRes"
+      }
+    },
     "/api/v1/member/register": {
       "post": {
         "operationId": "PortalMemberRegister",
@@ -61656,6 +65814,376 @@
         "x-permission": "public",
         "x-request-type": "PortalMemberRegisterReq",
         "x-response-type": "PortalMemberRegisterRes"
+      }
+    },
+    "/api/v1/member/security": {
+      "get": {
+        "operationId": "AuthSecurity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthSecurityRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "本人可用登录凭据",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthSecurityReq",
+        "x-response-type": "AuthSecurityRes"
+      }
+    },
+    "/api/v1/member/security/reauth/password": {
+      "post": {
+        "operationId": "AuthReauth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.AuthReauthReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.AuthGrantRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "身份认证失败"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "权限不足"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "当前会员密码再验证",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "AuthReauthReq",
+        "x-response-type": "AuthGrantRes"
+      }
+    },
+    "/api/v1/member/sms/register/confirm": {
+      "post": {
+        "operationId": "SMSRegister",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.SMSRegisterReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.SMSRegisterRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "确认首次短信注册",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "SMSRegisterReq",
+        "x-response-type": "SMSRegisterRes"
+      }
+    },
+    "/api/v1/member/sms/send": {
+      "post": {
+        "operationId": "SMSSend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.SMSSendReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.SMSSendRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "发送会员认证短信",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "SMSSendReq",
+        "x-response-type": "SMSSendRes"
+      }
+    },
+    "/api/v1/member/sms/verify": {
+      "post": {
+        "operationId": "SMSVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.member.v1.SMSVerifyReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessResponse"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/api.member.v1.SMSVerifyRes"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "请求成功"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "请求参数或业务校验失败"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "服务器内部错误"
+          }
+        },
+        "summary": "一次性校验短信验证码",
+        "tags": [
+          "会员认证"
+        ],
+        "x-permission": "public",
+        "x-request-type": "SMSVerifyReq",
+        "x-response-type": "SMSVerifyRes"
       }
     },
     "/api/v1/notifications/v2": {

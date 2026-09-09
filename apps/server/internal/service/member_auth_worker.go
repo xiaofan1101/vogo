@@ -1,0 +1,204 @@
+package service
+
+import (
+	"context"
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/frame/g"
+	"github.com/gogf/gf/v2/os/gtime"
+	"sync"
+	"time"
+	"vogo/internal/bizctx"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/memberoauth"
+	"vogo/internal/security/safelog"
+)
+
+var memberWorkerOnce sync.Once
+
+func (s *sMemberAuth) StartWorker(ctx context.Context) {
+	memberWorkerOnce.Do(func() {
+		go func() {
+			ticker := time.NewTicker(10 * time.Second)
+			defer ticker.Stop()
+			cursor := ""
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					// Disabled tenants still need expiry cleanup and already-committed revocations.
+					var tenants []entity.Tenant
+					err := dbmodel.Public(ctx, dao.Tenant).Fields("id").WhereGT("id", cursor).Order("id").Limit(20).Scan(&tenants)
+					if err != nil {
+						g.Log().Warningf(ctx, "会员认证任务租户读取失败 error=%s", safelog.DiagnosticError(err))
+						continue
+					}
+					if len(tenants) == 0 {
+						cursor = ""
+						continue
+					}
+					cursor = tenants[len(tenants)-1].Id
+					for _, tenant := range tenants {
+						child, cancel := context.WithTimeout(bizctx.WithValues(ctx, bizctx.Values{TenantID: tenant.Id}), 25*time.Second)
+						err = s.cleanupAuth(child, tenant.Id)
+						if err == nil {
+							_, err = s.processRevoke(child, tenant.Id, memberoauth.NewClient().RevokeApple)
+						}
+						cancel()
+						if err != nil {
+							g.Log().Warningf(ctx, "会员认证后台任务失败 tenant=%s error=%s", tenant.Id, safelog.DiagnosticError(err))
+						}
+					}
+				}
+			}
+		}()
+	})
+}
+
+type memberRevokeSender func(context.Context, memberoauth.Config, string) error
+
+func (s *sMemberAuth) processRevoke(ctx context.Context, tenant string, send memberRevokeSender) (bool, error) {
+	var row entity.TenantMemberOauthRevokeTask
+	var payload memberRevokePayload
+	var invalidCredentials bool
+	err := withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		// A crashed revocation is safe to retry: Apple's endpoint explicitly defines repeat revocations as success.
+		if _, err := dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Status: "running"}).WhereLT("lease_until", gtime.Now()).Data(do.TenantMemberOauthRevokeTask{Status: "pending"}).Update(); err != nil {
+			return err
+		}
+		err := dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Status: "pending"}).WhereLTE("next_attempt_at", gtime.Now()).Order("next_attempt_at,id").Limit(1).LockUpdate().Scan(&row)
+		if err != nil && !isNoRowsError(err) {
+			return err
+		}
+		if row.Id == 0 {
+			return nil
+		}
+		if row.GrantId > 0 {
+			var grant entity.PlatformMemberOauthGrant
+			if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId}).Fields("id,status,generation,active_reference_count").LockUpdate().Scan(&grant); err != nil && !isNoRowsError(err) {
+				return err
+			}
+			if grant.Id == 0 || grant.Generation != row.Generation || grant.Status != "revoking" || grant.ActiveReferenceCount != 0 {
+				err := identityOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "done", CredentialCipher: "", LastErrorCode: "obsolete_generation"}).Update())
+				row.Id = 0
+				return err
+			}
+		}
+		if err := memberOpen(ctx, tenant, row.Id, "revoke", row.CredentialCipher, &payload); err != nil || payload.Config.Provider != "apple" || payload.Token == "" {
+			// A damaged task must remain reviewable without starving later revocations.
+			invalidCredentials = true
+			return identityOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "failed", LastErrorCode: "credential_unavailable"}).Update())
+		}
+		return identityOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "pending"}).Data(do.TenantMemberOauthRevokeTask{Status: "running", Attempts: row.Attempts + 1, LeaseUntil: memberSafeExpiry(time.Now(), 60)}).Update())
+	})
+	if err != nil || row.Id == 0 {
+		return row.Id > 0, err
+	}
+	if invalidCredentials {
+		return true, nil
+	}
+	sendErr := send(ctx, payload.Config, payload.Token)
+	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		data := do.TenantMemberOauthRevokeTask{Status: "done", CredentialCipher: "", LastErrorCode: ""}
+		if sendErr != nil {
+			data.Status = "pending"
+			data.CredentialCipher = row.CredentialCipher
+			data.LastErrorCode = "upstream_revoke_failed"
+			data.NextAttemptAt = memberSafeExpiry(time.Now(), min(3600, 30*(1<<min(row.Attempts, 7))))
+			if row.Attempts+1 >= 8 {
+				data.Status = "failed"
+			}
+		}
+		if err := identityOne(dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Id: row.Id, Status: "running", Attempts: row.Attempts + 1}).Data(data).Update()); err != nil {
+			return err
+		}
+		if sendErr == nil && row.GrantId > 0 {
+			return identityOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: row.GrantId, Status: "revoking", Generation: row.Generation, ActiveReferenceCount: 0}).Data(do.PlatformMemberOauthGrant{Status: "revoked", CredentialCipher: ""}).Update())
+		}
+		return nil
+	})
+	return true, err
+}
+
+func (s *sMemberAuth) cleanupAuth(ctx context.Context, tenant string) error {
+	return withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		orphaned, err := memberAuthOrphansTx(ctx, tx, tenant)
+		if err != nil {
+			return err
+		}
+		if orphaned > 0 {
+			g.Log().Warningf(ctx, "会员认证关联异常 tenant=%s count=%d", tenant, orphaned)
+		}
+		now := gtime.Now()
+		flows, err := dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: tenant}).WhereLT("expires_at", now).WhereNotIn("status", []string{"completed", "expired", "failed"}).Fields("id").Order("expires_at,id").Limit(100).Array()
+		if err != nil {
+			return err
+		}
+		if len(flows) > 0 {
+			if _, err := dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: tenant}).WhereIn("id", flows).Data(do.TenantMemberOauthFlow{Status: "expired", PrivateCipher: "", ResultHash: ""}).Update(); err != nil {
+				return err
+			}
+		}
+		codes, err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant}).WhereLT("expires_at", now).WhereIn("status", []string{"active", "verified", "failed"}).Fields("id").Order("expires_at,id").Limit(100).Array()
+		if err != nil {
+			return err
+		}
+		if len(codes) > 0 {
+			if _, err := dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx).Where(do.TenantMemberSmsChallenge{TenantId: tenant}).WhereIn("id", codes).Data(do.TenantMemberSmsChallenge{Status: "expired", CodeMac: "", PhoneCipher: "", OperationHash: ""}).Update(); err != nil {
+				return err
+			}
+		}
+		qrs, err := dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant}).WhereLT("expires_at", now).WhereIn("status", []string{"pending", "approved", "registering"}).Fields("id").Order("expires_at,id").Limit(100).Array()
+		if err != nil {
+			return err
+		}
+		if len(qrs) > 0 {
+			if _, err := dao.TenantMemberQrSession.Ctx(ctx).TX(tx).Where(do.TenantMemberQrSession{TenantId: tenant}).WhereIn("id", qrs).Data(do.TenantMemberQrSession{Status: "expired"}).Update(); err != nil {
+				return err
+			}
+		}
+		// Retain consumed challenge metadata for one day, audit events for 180
+		// days. Failure revocations keep encrypted material for operator retry.
+		dayAgo := gtime.New(time.Now().Add(-24 * time.Hour))
+		for _, q := range []*gdb.Model{
+			dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx), dao.TenantMemberQrSession.Ctx(ctx).TX(tx),
+			dao.TenantMemberSmsChallenge.Ctx(ctx).TX(tx), dao.TenantMemberSmsBudget.Ctx(ctx).TX(tx),
+			dao.TenantMemberOperationGrant.Ctx(ctx).TX(tx),
+		} {
+			q = q.Where("tenant_id", tenant).WhereLT("expires_at", dayAgo)
+			ids, err := q.Clone().Fields("id").Order("expires_at,id").Limit(100).Array()
+			if err != nil {
+				return err
+			}
+			if len(ids) > 0 {
+				if _, err = q.WhereIn("id", ids).Delete(); err != nil {
+					return err
+				}
+			}
+		}
+		audit := dao.TenantMemberIdentityEvent.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentityEvent{TenantId: tenant}).WhereNot("action", "deleted_watermark").WhereLT("created_at", gtime.New(time.Now().Add(-180*24*time.Hour)))
+		ids, err := audit.Clone().Fields("id").Order("created_at,id").Limit(100).Array()
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if _, err = audit.WhereIn("id", ids).Delete(); err != nil {
+				return err
+			}
+		}
+		done := dao.TenantMemberOauthRevokeTask.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthRevokeTask{TenantId: tenant, Status: "done"}).WhereLT("next_attempt_at", gtime.New(time.Now().Add(-30*24*time.Hour)))
+		ids, err = done.Clone().Fields("id").Order("next_attempt_at,id").Limit(100).Array()
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if _, err = done.WhereIn("id", ids).Delete(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

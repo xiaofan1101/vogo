@@ -789,6 +789,9 @@ func (s *sTenantBackup) restoreFromPath(ctx context.Context, path, sourceTenantI
 		return err
 	}
 
+	if err := prepareMemberAuthRestore(snapshot.TenantTables); err != nil {
+		return err
+	}
 	publicTables := snapshot.PublicTables
 	tenantTables := snapshot.TenantTables
 	if sourceTenantId != targetTenantId {

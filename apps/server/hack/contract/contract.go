@@ -417,6 +417,12 @@ func endpointRequiresBearerAuth(endpoint Endpoint) bool {
 	if endpoint.Path == "/api/v1/job/trigger" || endpoint.Path == "/api/v1/member/profile" || endpoint.Path == "/api/v1/notifications/v2" {
 		return true
 	}
+	if strings.HasPrefix(endpoint.Path, "/api/v1/member/") {
+		switch strings.TrimPrefix(endpoint.Path, "/api/v1/member/") {
+		case "security", "security/reauth/password", "identities/bind/confirm", "identities/unbind", "phone/bind", "phone/change", "phone/unbind", "password/set", "logout":
+			return true
+		}
+	}
 	return strings.HasPrefix(endpoint.Path, "/api/v1/configs/") || strings.HasPrefix(endpoint.Path, "/api/v1/configfiles/")
 }
 
@@ -532,9 +538,19 @@ const (
 	directRawConfig     directResponseMode = "raw-config"
 	directPlainCallback directResponseMode = "plain-callback"
 	directJSONCallback  directResponseMode = "json-callback"
+	directMemberPage    directResponseMode = "member-page"
+	directMemberEvent   directResponseMode = "member-event"
 )
 
 var directResponseModes = map[string]directResponseMode{
+	"GET /api/v1/member/oauth/entry":                                 directMemberPage,
+	"GET /api/v1/member/oauth/callback/{provider}/{appRef}":          directMemberPage,
+	"POST /api/v1/member/oauth/callback/apple/{appRef}":              directMemberPage,
+	"GET /api/v1/member/oauth/resume":                                directMemberPage,
+	"GET /api/v1/member/qr/scan":                                     directMemberPage,
+	"GET /api/v1/member/qr/confirm":                                  directMemberPage,
+	"POST /api/v1/member/oauth/events/apple/{appRef}/{scope}":        directMemberEvent,
+	"POST /api/v1/member/oauth/events/alipay/{appRef}/{scope}":       directMemberEvent,
 	"POST /api/v1/admin/agent-manager/configurations/package":        directBinary,
 	"GET /api/v1/attachment/download":                                directAttachment,
 	"GET /api/v1/admin/platform/backup/download":                     directDownload,
@@ -549,7 +565,7 @@ var directResponseModes = map[string]directResponseMode{
 
 func applyDirectRequestContract(operation map[string]interface{}, endpoint Endpoint) {
 	switch endpoint.Method + " " + endpoint.Path {
-	case "POST /api/v1/payment/alipay/callback":
+	case "POST /api/v1/payment/alipay/callback", "POST /api/v1/member/oauth/events/alipay/{appRef}/{scope}":
 		operation["requestBody"] = map[string]interface{}{
 			"required": true,
 			"content": map[string]interface{}{
@@ -591,6 +607,20 @@ func directResponses(endpoint Endpoint, mode directResponseMode) map[string]inte
 		responses["403"] = openAPIJSONResponse("权限不足", "ErrorResponse")
 	}
 	switch mode {
+	case directMemberPage:
+		responses["200"] = openAPIRawResponse("授权页面或授权错误提示", map[string]interface{}{
+			"text/html": openAPIMediaSchema(map[string]interface{}{"type": "string"}),
+		})
+		if strings.Contains(endpoint.Path, "/oauth/") {
+			responses["303"] = map[string]interface{}{
+				"description": "前往供应商授权页面或恢复原网站流程",
+				"headers":     map[string]interface{}{"Location": map[string]interface{}{"schema": map[string]interface{}{"type": "string", "format": "uri"}}},
+			}
+		}
+	case directMemberEvent:
+		responses["200"] = openAPIRawResponse("签名通知处理成功", map[string]interface{}{
+			"text/plain": openAPIMediaSchema(map[string]interface{}{"type": "string", "enum": []string{"success"}}),
+		})
 	case directBinary:
 		responses["200"] = openAPIRawResponse("二进制安装包", map[string]interface{}{
 			"application/octet-stream": openAPIMediaSchema(map[string]interface{}{"type": "string", "format": "binary"}),

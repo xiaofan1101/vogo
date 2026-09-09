@@ -188,7 +188,7 @@ func TestVisualTableDDLIsExposedOnlyThroughThePlatformControlPlane(t *testing.T)
 		t.Fatal("frontend visual table DDL must use the platform-only endpoint")
 	}
 	platformPermission := readRepositoryFile(t, "../service/platform_permission.go")
-	if !strings.Contains(platformPermission, `protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:"}`) ||
+	if !strings.Contains(platformPermission, `protectedPlatformAuthCodePrefixes = []string{"tenant:", "dev:", "platform:member-oauth-app:"}`) ||
 		!strings.Contains(platformPermission, `path == "/dev"`) {
 		t.Fatal("tenant packages and menus must keep developer tools platform-only")
 	}

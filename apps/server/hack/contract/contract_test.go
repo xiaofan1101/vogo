@@ -540,6 +540,51 @@ func generatedOpenAPIDocument(t *gtest.T) map[string]interface{} {
 	return doc
 }
 
+func TestMemberAuthenticationProtocolContracts(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		doc := generatedOpenAPIDocument(t)
+		for _, path := range []string{"security", "security/reauth/password", "identities/bind/confirm", "identities/unbind", "phone/bind", "phone/change", "phone/unbind", "password/set", "logout"} {
+			method := "POST"
+			if path == "security" {
+				method = "GET"
+			}
+			op := operation(t, doc, method, "/api/v1/member/"+path)
+			t.AssertNE(op["security"], nil)
+		}
+		apple := operation(t, doc, "POST", "/api/v1/member/oauth/callback/apple/{appRef}")
+		t.AssertNE(nestedMap(t, apple, "requestBody", "content")["application/x-www-form-urlencoded"], nil)
+		t.AssertNE(nestedMap(t, apple, "responses", "303", "headers")["Location"], nil)
+		assertRawResponseContentType(t, doc, "POST", "/api/v1/member/oauth/callback/apple/{appRef}", "text/html")
+		assertRawResponseContentType(t, doc, "GET", "/api/v1/member/qr/scan", "text/html")
+		alipayPath := "/api/v1/member/oauth/events/alipay/{appRef}/{scope}"
+		alipay := operation(t, doc, "POST", alipayPath)
+		t.Assert(nestedMap(t, alipay, "requestBody", "content", "application/x-www-form-urlencoded", "schema", "additionalProperties")["type"], "string")
+		assertRawResponseContentType(t, doc, "POST", alipayPath, "text/plain")
+		t.AssertNE(nestedMap(t, alipay, "responses", "400", "content")["application/json"], nil)
+	})
+}
+
+func TestMemberSMSRulesAreVisibleInGeneratedContract(t *testing.T) {
+	gtest.C(t, func(t *gtest.T) {
+		schemas := nestedMap(t, generatedOpenAPIDocument(t), "components", "schemas")
+		t.Assert(nestedMap(t, schemas, "admin.member.OAuthSMSConfigRes")["$ref"], "#/components/schemas/admin.member.OAuthSMSConfig")
+		for _, schema := range []string{"admin.member.OAuthSMSSaveReq", "admin.member.OAuthSMSConfig"} {
+			definition := nestedMap(t, schemas, schema)
+			properties := nestedMap(t, definition, "properties")
+			for _, rule := range []struct {
+				name     string
+				min, max float64
+			}{{"codeExpireMinutes", 1, 30}, {"maxAttempts", 1, 10}, {"resendIntervalSeconds", 30, 300}} {
+				field := nestedMap(t, properties, rule.name)
+				t.Assert(field["type"], "integer")
+				t.Assert(field["minimum"], rule.min)
+				t.Assert(field["maximum"], rule.max)
+			}
+			t.Assert(stringSlice(definition["required"]), []string{"codeExpireMinutes", "maxAttempts", "resendIntervalSeconds"})
+		}
+	})
+}
+
 func nestedMap(t *gtest.T, current map[string]interface{}, keys ...string) map[string]interface{} {
 	for _, key := range keys {
 		value, ok := current[key]

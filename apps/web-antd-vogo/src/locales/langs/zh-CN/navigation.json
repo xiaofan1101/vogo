@@ -52,7 +52,7 @@
   "TenantMemberList": "会员列表",
   "TenantMemberLevel": "会员等级",
   "TenantMemberPointsLog": "积分流水",
-  "TenantMemberLoginLog": "会员登录日志",
+  "TenantMemberLoginLog": "登陆日志",
   "Content": "内容管理",
   "CmsCategory": "内容分类",
   "CmsArticle": "文章管理",
@@ -332,5 +332,7 @@
   "NotificationTemplates": "通用模板",
   "NotificationTemplateCenter": "消息模板",
   "NotificationDeliveryCenter": "投递记录",
-  "IdentitySourceManagement": "身份源管理"
+  "IdentitySourceManagement": "身份源管理",
+  "MemberAuth": "登陆配置",
+  "PlatformMemberOAuthApps": "登陆应用"
 }

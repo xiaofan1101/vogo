@@ -11,6 +11,18 @@ const routes: RouteRecordRaw[] = [
     path: '/member',
     children: [
       {
+        name: 'MemberAuth',
+        path: '/member/auth',
+        component: () => import('#/views/member/auth/index.vue'),
+        meta: { icon: 'lucide:shield-check', title: 'navigation.MemberAuth' },
+      },
+      {
+        name: 'PlatformMemberOAuthApps',
+        path: '/member/platform-apps',
+        component: () => import('#/views/member/auth/index.vue'),
+        meta: { icon: 'lucide:key-round', title: 'navigation.PlatformMemberOAuthApps' },
+      },
+      {
         name: 'TenantMemberList',
         path: '/member/list',
         component: () => import('#/views/member/list/index.vue'),

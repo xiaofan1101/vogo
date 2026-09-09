@@ -17,6 +17,11 @@
     "GET /admin/identity-source/items": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/identity-source/list": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/identity-source/runs": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/member/oauth/health": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/member/oauth/platform/apps": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/member/oauth/platform/available": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/member/oauth/providers": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "GET /admin/member/sms-login/config": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/menu/all": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/notification-center/channel-options": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "GET /admin/notification-center/channels": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -62,6 +67,11 @@
     "POST /admin/identity-source/revoke": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/identity-source/test": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/platform/apps/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/platform/grant": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/providers/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/oauth/revoke/retry": "dedicated authority, personal identity, infrastructure or dynamic resource",
+    "POST /admin/member/sms-login/config/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/monitor/alert-rules/test-channel": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/save": "dedicated authority, personal identity, infrastructure or dynamic resource",
     "POST /admin/notification-center/channels/simulate": "dedicated authority, personal identity, infrastructure or dynamic resource",
@@ -1755,6 +1765,24 @@
     },
     {
       "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "platform_member_oauth_app"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "platform_member_oauth_app_tenant"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "platform_member_oauth_grant"
+    },
+    {
+      "classification": "internal",
       "columns": [
         "node_id",
         "instance_id",
@@ -2249,6 +2277,18 @@
       "table": "tenant_member_group_menu"
     },
     {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_identity"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_identity_event"
+    },
+    {
       "classification": "resource",
       "columns": [
         "id",
@@ -2354,6 +2394,36 @@
       "table": "tenant_member_notice_recipient"
     },
     {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_oauth_flow"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_oauth_provider"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_oauth_revoke_task"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_operation_grant"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_phone_identity"
+    },
+    {
       "classification": "resource",
       "columns": [
         "id",
@@ -2368,6 +2438,30 @@
       ],
       "owner": "member:points-log",
       "table": "tenant_member_points_log"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_qr_session"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_sms_budget"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_sms_challenge"
+    },
+    {
+      "classification": "internal",
+      "columns": [],
+      "owner": "",
+      "table": "tenant_member_sms_config"
     },
     {
       "classification": "resource",

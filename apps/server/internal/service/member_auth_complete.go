@@ -1,0 +1,276 @@
+package service
+
+import (
+	"context"
+	"strconv"
+	"time"
+
+	"github.com/gogf/gf/v2/database/gdb"
+	"github.com/gogf/gf/v2/os/gtime"
+	"vogo/internal/dao"
+	"vogo/internal/dbmodel"
+	"vogo/internal/model"
+	"vogo/internal/model/do"
+	"vogo/internal/model/entity"
+	"vogo/internal/security/memberoauth"
+	"vogo/utility"
+)
+
+const memberIdentityFields = "id,tenant_id,member_id,provider,identity_namespace,subject,status,last_provider_id,upstream_grant_id,security_version,display_name,credential_cipher,last_authenticated_at"
+const memberCredentialFields = "id,tenant_id,user_id,username,nickname,password,local_login_enabled,status,phone"
+
+func memberActiveTx(ctx context.Context, tx gdb.TX, tenant string, id int64) (entity.TenantMember, error) {
+	var m entity.TenantMember
+	if err := dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: tenant, Id: id}).Fields(memberCredentialFields).LockUpdate().Scan(&m); err != nil && !isNoRowsError(err) {
+		return m, err
+	}
+	if m.Id == 0 || m.Status != 1 {
+		return m, memberAuthError("member_unavailable")
+	}
+	return m, nil
+}
+func memberExternalIdentityTx(ctx context.Context, tx gdb.TX, tenant string, p memberResolvedProvider, subject string) (entity.TenantMemberIdentity, error) {
+	var identity entity.TenantMemberIdentity
+	err := dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: tenant, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: subject}).WhereNot("status", "unlinked").Fields(memberIdentityFields).Scan(&identity)
+	if err != nil && !isNoRowsError(err) {
+		return identity, err
+	}
+	if identity.Id > 0 && identity.Status != "active" {
+		return identity, memberAuthError("identity_unavailable")
+	}
+	return identity, nil
+}
+func memberCreatePasswordlessTx(ctx context.Context, tx gdb.TX, tenant, nickname, phone string) (entity.TenantMember, error) {
+	id := utility.GenID()
+	username := "member_" + strconv.FormatInt(id, 10)
+	uid, err := insertMemberWithGeneratedUserID(generateMemberUserID, func(uid string) error {
+		return insertMemberInNestedTransaction(ctx, tx, do.TenantMember{Id: id, TenantId: tenant, UserId: uid, Username: username, Password: gdb.Raw("NULL"), LocalLoginEnabled: false, Phone: phone, Nickname: nickname, Status: 1, RegisterAt: gtime.Now(), RegisterIp: registerClientIpFromContext(ctx)})
+	})
+	return entity.TenantMember{Id: id, TenantId: tenant, UserId: uid, Username: username, Nickname: nickname, Status: 1, Phone: phone, LocalLoginEnabled: false}, err
+}
+
+func memberAttachExternalTx(ctx context.Context, tx gdb.TX, tenant string, member entity.TenantMember, p memberResolvedProvider, external memberoauth.Identity) (entity.TenantMemberIdentity, error) {
+	id := utility.GenID()
+	row := entity.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, Status: "active", LastProviderId: p.Row.Id, SecurityVersion: 1, DisplayName: external.Nickname}
+	var cipher string
+	if external.RevokeToken != "" {
+		var err error
+		cipher, err = memberSeal(ctx, tenant, id, "identity-token", external.RevokeToken)
+		if err != nil {
+			return row, err
+		}
+	}
+	if p.Row.Provider == "apple" {
+		grant, err := memberUpstreamGrantTx(ctx, tx, p, external, true)
+		if err != nil {
+			return row, err
+		}
+		row.UpstreamGrantId = grant.Id
+	}
+	err := identityOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Data(do.TenantMemberIdentity{Id: id, TenantId: tenant, MemberId: member.Id, Provider: p.Row.Provider, IdentityNamespace: p.Row.IdentityNamespace, Subject: external.Subject, UnionSubject: external.UnionID, Status: "active", LastProviderId: p.Row.Id, UpstreamGrantId: row.UpstreamGrantId, SecurityVersion: 1, DisplayName: external.Nickname, CredentialCipher: cipher, LastAuthenticatedAt: gtime.Now()}).Insert())
+	if err != nil {
+		return row, err
+	}
+	return row, memberAuthAuditTx(ctx, tx, tenant, member.Id, id, p.Row.Provider, "bind", "success")
+}
+
+func memberUpstreamGrantTx(ctx context.Context, tx gdb.TX, p memberResolvedProvider, identity memberoauth.Identity, add bool) (entity.PlatformMemberOauthGrant, error) {
+	var grant entity.PlatformMemberOauthGrant
+	key, err := memberIdentityHashKey()
+	if err != nil {
+		return grant, err
+	}
+	namespace := memberoauth.Hash("apple-authorization:" + p.Config.TeamID + ":" + p.Config.PrimaryAppID)
+	hash := memberoauth.MAC(key, "apple-grant", namespace, identity.Subject)
+	// The unique key serializes first-use creation across tenant transactions.
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", "member-grant:"+namespace+":"+hash); err != nil {
+		return grant, err
+	}
+	if err := dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{AuthorizationNamespace: namespace, SubjectHash: hash}).Fields("id,app_id,status,generation,active_reference_count,credential_cipher").LockUpdate().Scan(&grant); err != nil && !isNoRowsError(err) {
+		return grant, err
+	}
+	if grant.Status == "revoking" {
+		return grant, memberAuthError("authorization_revoking")
+	}
+	if grant.Id == 0 {
+		grant = entity.PlatformMemberOauthGrant{Id: utility.GenID(), AppId: p.App.Id, Status: "active", Generation: 1, ActiveReferenceCount: 0}
+		if add {
+			grant.ActiveReferenceCount = 1
+		}
+		cipher, err := memberSeal(ctx, "platform", grant.Id, "upstream-token", memberRevokePayload{Config: p.Config, Token: identity.RevokeToken})
+		if err != nil {
+			return grant, err
+		}
+		err = identityOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Data(do.PlatformMemberOauthGrant{Id: grant.Id, AppId: p.App.Id, AuthorizationNamespace: namespace, SubjectHash: hash, Status: "active", Generation: 1, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Insert())
+		return grant, err
+	}
+	if grant.Status == "revoked" {
+		grant.Generation++
+		grant.Status = "active"
+	}
+	if add {
+		grant.ActiveReferenceCount++
+	}
+	cipher := grant.CredentialCipher
+	if identity.RevokeToken != "" {
+		cipher, err = memberSeal(ctx, "platform", grant.Id, "upstream-token", memberRevokePayload{Config: p.Config, Token: identity.RevokeToken})
+		if err != nil {
+			return grant, err
+		}
+	}
+	err = identityOne(dbmodel.PublicTX(ctx, tx, dao.PlatformMemberOauthGrant).Where(do.PlatformMemberOauthGrant{Id: grant.Id}).Data(do.PlatformMemberOauthGrant{Status: grant.Status, Generation: grant.Generation, ActiveReferenceCount: grant.ActiveReferenceCount, CredentialCipher: cipher}).Update())
+	return grant, err
+}
+
+type memberCompletion struct {
+	Result  *model.MemberAuthResult
+	Member  entity.TenantMember
+	Version int64
+	Source  memberSessionSource
+}
+
+func (s *sMemberAuth) Complete(ctx context.Context, in model.MemberAuthCompleteInput) (*model.MemberAuthResult, error) {
+	loc, err := memberGetRoute(ctx, "result", in.Ticket)
+	if err != nil {
+		return nil, err
+	}
+	tenant, err := memberPublicTenant(ctx)
+	if err != nil || tenant != loc.Tenant {
+		return nil, memberAuthError("invalid_member_origin")
+	}
+	if err = memberValidateOrigin(ctx, in.Origin, tenant); err != nil {
+		return nil, err
+	}
+	var output memberCompletion
+	err = withMemberAuthTenant(ctx, tenant, func(ctx context.Context, tx gdb.TX) error {
+		f, err := memberFlowTx(ctx, tx, tenant, loc.ID, true)
+		if err != nil {
+			return err
+		}
+		if f.QrSessionId != 0 || f.Origin != in.Origin || !memberoauth.ValidChallenge(in.Verifier) || !memberoauth.Equal(f.CompletionChallenge, memberoauth.Hash(in.Verifier)) || !memberoauth.Equal(f.ResultHash, memberoauth.Hash(in.Ticket)) || f.ResultExpiresAt == nil || f.ResultExpiresAt.Before(gtime.Now()) {
+			return memberAuthError("authorization_expired")
+		}
+		output, err = s.completeExternalTx(ctx, tx, f, in)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if output.Result != nil {
+		if output.Result.Grant != "" && output.Result.Status != "reauthenticated" {
+			if err = memberPutRoute(ctx, "result", output.Result.Grant, tenant, loc.ID, 60); err != nil {
+				return nil, err
+			}
+		}
+		return output.Result, nil
+	}
+	return issueMemberAuthSession(ctx, tenant, output.Member, output.Version, output.Source)
+}
+
+func (s *sMemberAuth) completeExternalTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow, in model.MemberAuthCompleteInput) (memberCompletion, error) {
+	var out memberCompletion
+	if f.Status != "verified" && f.Status != "awaiting_registration_confirmation" {
+		return out, memberAuthError("authorization_expired")
+	}
+	p, err := memberProviderTx(ctx, tx, f.TenantId, f.ProviderId, true, true)
+	if err != nil {
+		return out, err
+	}
+	if err = memberCheckFlowProvider(f, p); err != nil {
+		return out, err
+	}
+	var private memberFlowPrivate
+	if err = memberOpen(ctx, f.TenantId, f.Id, "flow", f.PrivateCipher, &private); err != nil {
+		return out, err
+	}
+	if err = memberCheckEventWatermarkTx(ctx, tx, f, p.Config, private.Identity.Subject); err != nil {
+		return out, err
+	}
+	if f.Purpose == "bind" {
+		if in.Auth.MemberId != f.MemberId || in.Auth.TenantId != f.TenantId || in.Auth.SessionVersion != f.SessionVersion || !memberoauth.Equal(f.SessionHash, memberoauth.Hash(in.Auth.SessionId)) {
+			return out, memberSessionExpiredError()
+		}
+		if _, err = validatePortalMemberTx(ctx, tx, in.Auth, true); err != nil {
+			return out, err
+		}
+		// The verified external identity remains bound to this flow until an independently reauthenticated bind confirmation.
+		out.Result = &model.MemberAuthResult{Status: "binding_required", Grant: in.Ticket, FlowID: f.Id}
+		return out, nil
+	}
+	identity, err := memberExternalIdentityTx(ctx, tx, f.TenantId, p, private.Identity.Subject)
+	if err != nil {
+		return out, err
+	}
+	if f.Purpose == "reauth" {
+		if identity.Id == 0 || identity.MemberId != f.MemberId || in.Auth.MemberId != f.MemberId || in.Auth.TenantId != f.TenantId || in.Auth.SessionVersion != f.SessionVersion || !memberoauth.Equal(f.SessionHash, memberoauth.Hash(in.Auth.SessionId)) {
+			return out, memberSessionExpiredError()
+		}
+		if _, err = validatePortalMemberTx(ctx, tx, in.Auth, true); err != nil {
+			return out, err
+		}
+		grant, err := memberIssueOperationTx(ctx, tx, in.Auth, private.Action, "social", identity.Id, "")
+		if err != nil {
+			return out, err
+		}
+		out.Result = &model.MemberAuthResult{Status: "reauthenticated", Grant: grant}
+		return out, s.finishFlowTx(ctx, tx, f)
+	}
+	if f.Purpose != "login" {
+		return out, memberAuthError("invalid_auth_request")
+	}
+	if identity.Id == 0 {
+		if !p.Row.AllowRegistration {
+			return out, memberAuthError("registration_disabled")
+		}
+		if !in.Confirm {
+			grant, err := memberoauth.Random()
+			if err != nil {
+				return out, err
+			}
+			if err = identityOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "awaiting_registration_confirmation", ResultHash: memberoauth.Hash(grant), ResultExpiresAt: memberSafeExpiry(time.Now(), 60)}).Update()); err != nil {
+				return out, err
+			}
+			out.Result = &model.MemberAuthResult{Status: "registration_required", Grant: grant, FlowID: f.Id}
+			return out, nil
+		}
+		if f.Status != "awaiting_registration_confirmation" || in.TermsVersion != "member-v1" {
+			return out, memberAuthError("registration_confirmation_required")
+		}
+		out.Member, err = memberCreatePasswordlessTx(ctx, tx, f.TenantId, private.Identity.Nickname, "")
+		if err != nil {
+			return out, err
+		}
+		identity, err = memberAttachExternalTx(ctx, tx, f.TenantId, out.Member, p, private.Identity)
+		if err != nil {
+			return out, err
+		}
+	} else {
+		out.Member, err = memberActiveTx(ctx, tx, f.TenantId, identity.MemberId)
+		if err != nil {
+			return out, err
+		}
+	}
+	out.Version, err = ensureMemberSessionVersionTx(ctx, tx, f.TenantId, out.Member.Id)
+	if err != nil {
+		return out, err
+	}
+	out.Source = memberSessionSource{Method: "social", IdentityID: identity.Id, ProviderID: p.Row.Id, IdentityVersion: identity.SecurityVersion, SourceVersion: p.Row.SecurityVersion, AppVersion: p.App.SecurityVersion, Scene: f.Scene}
+	if identity.UpstreamGrantId > 0 {
+		if _, err = memberUpstreamGrantTx(ctx, tx, p, private.Identity, false); err != nil {
+			return out, err
+		}
+	}
+	if err = identityOne(dao.TenantMemberIdentity.Ctx(ctx).TX(tx).Where(do.TenantMemberIdentity{TenantId: f.TenantId, Id: identity.Id, Status: "active"}).Data(do.TenantMemberIdentity{LastAuthenticatedAt: gtime.Now(), LastProviderId: p.Row.Id}).Update()); err != nil {
+		return out, err
+	}
+	if err = identityOne(dao.TenantMember.Ctx(ctx).TX(tx).Where(do.TenantMember{TenantId: f.TenantId, Id: out.Member.Id}).Data(do.TenantMember{LastLoginAt: gtime.Now()}).Update()); err != nil {
+		return out, err
+	}
+	if err = memberAuthAuditTx(ctx, tx, f.TenantId, out.Member.Id, identity.Id, p.Row.Provider, "login", "success"); err != nil {
+		return out, err
+	}
+	return out, s.finishFlowTx(ctx, tx, f)
+}
+func (s *sMemberAuth) finishFlowTx(ctx context.Context, tx gdb.TX, f entity.TenantMemberOauthFlow) error {
+	return identityOne(dao.TenantMemberOauthFlow.Ctx(ctx).TX(tx).Where(do.TenantMemberOauthFlow{TenantId: f.TenantId, Id: f.Id, Status: f.Status}).Data(do.TenantMemberOauthFlow{Status: "completed", PrivateCipher: "", ResultHash: ""}).Update())
+}

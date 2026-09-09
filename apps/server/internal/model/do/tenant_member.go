@@ -39,4 +39,5 @@ type TenantMember struct {
 	UpdatedAt          *gtime.Time //
 	DeletedAt          *gtime.Time //
 	AvatarAttachmentId any         // 会员头像附件ID
+	LocalLoginEnabled  any         // 仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭
 }

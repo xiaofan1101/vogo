@@ -48,6 +48,7 @@ type TenantMemberColumns struct {
 	UpdatedAt          string //
 	DeletedAt          string //
 	AvatarAttachmentId string // 会员头像附件ID
+	LocalLoginEnabled  string // 仅允许已设置本地密码的会员通过密码登录；第三方与短信新会员默认关闭
 }
 
 // tenantMemberColumns holds the columns for the table tenant_member.
@@ -79,6 +80,7 @@ var tenantMemberColumns = TenantMemberColumns{
 	UpdatedAt:          "updated_at",
 	DeletedAt:          "deleted_at",
 	AvatarAttachmentId: "avatar_attachment_id",
+	LocalLoginEnabled:  "local_login_enabled",
 }
 
 // NewTenantMemberDao creates and returns a new DAO object for table data access.

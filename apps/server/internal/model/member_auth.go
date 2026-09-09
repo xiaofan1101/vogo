@@ -1,0 +1,182 @@
+package model
+
+type MemberAuthProvider struct {
+	ID                int64    `json:"id,string"`
+	Provider          string   `json:"provider"`
+	Mode              string   `json:"mode"`
+	Scenes            []string `json:"scenes"`
+	AllowRegistration bool     `json:"allowRegistration"`
+	MigrationUntil    string   `json:"migrationUntil,omitempty"`
+}
+type MemberAuthOptions struct {
+	Providers       []MemberAuthProvider `json:"providers"`
+	SMS             bool                 `json:"sms"`
+	SMSRegistration bool                 `json:"smsRegistration"`
+	AllowedPrefixes []string             `json:"allowedPrefixes"`
+}
+type MemberAuthConfigInput struct {
+	PrimaryAppID      string
+	ID                int64
+	Provider          string
+	Name              string
+	Mode              string
+	PlatformAppID     int64
+	ClientID          string
+	ClientSecret      string
+	TeamID            string
+	KeyID             string
+	PrivateKey        string
+	PublicKey         string
+	SubjectType       string
+	Status            int
+	AllowRegistration bool
+	MigrationDays     int
+	Version           int64
+}
+type MemberAuthConfigItem struct {
+	EventURL          string   `json:"eventUrl"`
+	PrimaryAppID      string   `json:"primaryAppId"`
+	ID                int64    `json:"id,string"`
+	Provider          string   `json:"provider"`
+	Name              string   `json:"name"`
+	Mode              string   `json:"mode"`
+	PlatformAppID     int64    `json:"platformAppId,string"`
+	ClientID          string   `json:"clientId"`
+	CallbackURL       string   `json:"callbackUrl"`
+	TeamID            string   `json:"teamId"`
+	KeyID             string   `json:"keyId"`
+	SubjectType       string   `json:"subjectType"`
+	Status            int      `json:"status"`
+	Version           int64    `json:"version"`
+	Configured        bool     `json:"configured"`
+	AllowRegistration bool     `json:"allowRegistration"`
+	Primary           bool     `json:"primary"`
+	MigrationUntil    string   `json:"migrationUntil"`
+	Scenes            []string `json:"scenes"`
+}
+type MemberSMSConfig struct {
+	Enabled               bool     `json:"enabled"`
+	AllowRegistration     bool     `json:"allowRegistration"`
+	TemplateID            int64    `json:"templateId,string"`
+	Version               int64    `json:"version"`
+	AllowedPrefixes       []string `json:"allowedPrefixes"`
+	HourLimit             int      `json:"hourLimit"`
+	DayLimit              int      `json:"dayLimit"`
+	TenantDayLimit        int      `json:"tenantDayLimit"`
+	CodeExpireMinutes     int      `json:"codeExpireMinutes"`
+	MaxAttempts           int      `json:"maxAttempts"`
+	ResendIntervalSeconds int      `json:"resendIntervalSeconds"`
+}
+type MemberAuthStartInput struct {
+	Action      string
+	ProviderID  int64
+	Purpose     string
+	Scene       string
+	Challenge   string
+	Origin      string
+	QRSessionID int64
+	Auth        MemberPortalAuthenticatedInput
+}
+type MemberAuthStartOutput struct {
+	EntryURL  string `json:"entryUrl"`
+	FlowID    int64  `json:"flowId,string"`
+	ExpiresIn int    `json:"expiresIn"`
+}
+type MemberAuthResult struct {
+	Status      string `json:"status"`
+	AccessToken string `json:"accessToken,omitempty"`
+	TenantID    string `json:"tenantId,omitempty"`
+	MemberID    int64  `json:"memberId,string,omitempty"`
+	Username    string `json:"username,omitempty"`
+	Nickname    string `json:"nickname,omitempty"`
+	Grant       string `json:"grant,omitempty"`
+	FlowID      int64  `json:"flowId,string,omitempty"`
+}
+type MemberAuthCompleteInput struct {
+	Ticket       string
+	Verifier     string
+	Origin       string
+	Confirm      bool
+	TermsVersion string
+	Auth         MemberPortalAuthenticatedInput
+}
+type MemberIdentityItem struct {
+	ID         int64  `json:"id,string"`
+	Provider   string `json:"provider"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	ProviderID int64  `json:"providerId,string"`
+	Available  bool   `json:"available"`
+}
+type MemberSecurityInfo struct {
+	HasLocalPassword bool                 `json:"hasLocalPassword"`
+	PhoneID          int64                `json:"phoneId,string"`
+	Phone            string               `json:"phone"`
+	Identities       []MemberIdentityItem `json:"identities"`
+}
+type MemberSMSSendInput struct {
+	Action    string
+	Phone     string
+	Purpose   string
+	RequestID string
+	Challenge string
+	Auth      MemberPortalAuthenticatedInput
+}
+type MemberSMSSendOutput struct {
+	ChallengeID    int64  `json:"challengeId,string"`
+	DeliveryStatus string `json:"deliveryStatus"`
+	RetryAfter     int    `json:"retryAfter"`
+	ExpiresIn      int    `json:"expiresIn"`
+}
+type MemberSMSVerifyInput struct {
+	ChallengeID int64
+	Code        string
+	Verifier    string
+	Auth        MemberPortalAuthenticatedInput
+}
+type MemberSMSConfirmInput struct {
+	ChallengeID  int64
+	Grant        string
+	Verifier     string
+	Confirm      bool
+	TermsVersion string
+	Auth         MemberPortalAuthenticatedInput
+}
+type MemberCredentialInput struct {
+	Verifier         string
+	Auth             MemberPortalAuthenticatedInput
+	Action           string
+	Password         string
+	Grant            string
+	NewGrant         string
+	IdentityID       int64
+	PhoneChallengeID int64
+	NewPassword      string
+	Target           string
+}
+type MemberQRStartInput struct {
+	ProviderID          int64
+	PollChallenge       string
+	CompletionChallenge string
+	Origin              string
+	DeviceHint          string
+}
+type MemberQROutput struct {
+	ID          int64  `json:"id,string"`
+	ScanURL     string `json:"scanUrl,omitempty"`
+	DisplayCode string `json:"displayCode,omitempty"`
+	Status      string `json:"status"`
+	Origin      string `json:"origin,omitempty"`
+	DeviceHint  string `json:"deviceHint,omitempty"`
+	ExpiresIn   int    `json:"expiresIn"`
+}
+
+type MemberRevokeItem struct {
+	ID        int64  `json:"id,string"`
+	Attempts  int    `json:"attempts"`
+	ErrorCode string `json:"errorCode"`
+}
+type MemberAuthHealth struct {
+	OrphanCredentials int                `json:"orphanCredentials"`
+	FailedRevocations []MemberRevokeItem `json:"failedRevocations"`
+}
